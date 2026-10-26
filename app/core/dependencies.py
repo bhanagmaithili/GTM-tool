@@ -6,7 +6,6 @@ This single import point makes it trivial to swap the DB backend, add auth,
 rate-limiting, or request-scoped tracing in one place later.
 """
 from typing import Annotated, Any, Optional
-from uuid import UUID
 
 from fastapi import Depends, Header, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,11 +41,7 @@ Pagination = Annotated[PaginationParams, Depends(PaginationParams)]
 
 
 async def _load_user(session: AsyncSession, user_id: Any) -> Optional[User]:
-    try:
-        uid = UUID(str(user_id))
-    except ValueError:
-        return None
-    return (await session.execute(select(User).where(User.id == uid))).scalar_one_or_none()
+    return (await session.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
 
 
 async def get_current_user(
