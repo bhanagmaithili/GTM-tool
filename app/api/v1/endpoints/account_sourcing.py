@@ -59,6 +59,7 @@ from app.services.data_reset import (
     reset_workspace_data,
 )
 from app.services.contact_tracking import apply_contact_tracking, to_contact_read
+from app.services.contact_update import apply_contact_update
 from app.services.contact_access import (
     authorize_contact_edit,
     get_actionable_contact,
@@ -3273,52 +3274,15 @@ async def get_company_contact(contact_id: UUID, _user: CurrentUser, session: DBS
 @router.put("/contacts/{contact_id}", response_model=ContactRead)
 async def update_company_contact(contact_id: UUID, payload: ContactUpdate, _user: CurrentUser, session: DBSession = None):
     contact = await get_actionable_contact(session, _user, contact_id)
-
     update_data = payload.model_dump(exclude_unset=True)
-    from app.services.contact_status_reason import resolve_contact_status_reason, status_reason_note
-
-    status_reason = resolve_contact_status_reason(update_data, contact.account_status)
-    for key, value in update_data.items():
-        setattr(contact, key, value)
-    if status_reason:
-        from app.models.activity import Activity
-
-        session.add(
-            Activity(
-                type="note",
-                source="manual",
-                contact_id=contact.id,
-                content=status_reason_note(contact.account_status, status_reason),
-                created_by_id=_user.id,
-            )
-        )
-
-    if contact.company_id:
-        company = await session.get(Company, contact.company_id)
-        if company:
-            refresh_contact_sequence_plan(contact, company)
-
-    contact.updated_at = datetime.utcnow()
-    session.add(contact)
-    await session.commit()
-    await session.refresh(contact)
-
-    if contact.company_id:
-        company = await session.get(Company, contact.company_id)
-        if company:
-            company_contacts = (
-                await session.execute(
-                    ContactRepository.unscoped_for_background_job(
-                        "authorized prospect update refreshes its account aggregates"
-                    ).where(Contact.company_id == company.id)
-                )
-            ).scalars().all()
-            refresh_company_prospecting_fields(company, company_contacts)
-            company.updated_at = datetime.utcnow()
-            session.add(company)
-            await session.commit()
-            return await to_contact_read(session, contact, company_name=company.name)
-    return await to_contact_read(session, contact)
+    # Same write path as PUT /contacts/{id} — this one is what the status pill
+    # uses, and its own copy used to skip meeting-booked deal linking,
+    # disposition history, the SDR handoff reset and persona reclassification.
+    saved = await apply_contact_update(
+        session, _user, contact, update_data, refresh_sourcing_fields=True
+    )
+    company = await session.get(Company, saved.company_id) if saved.company_id else None
+    return await to_contact_read(session, saved, company_name=company.name if company else None)
 
 
 # ── Notes ─────────────────────────────────────────────────────────────────────
