@@ -63,6 +63,23 @@ describe("useDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("leaves keys alone while focus is in another overlay it opened", () => {
+    const onClose = vi.fn();
+    render(
+      <>
+        <Dialog onClose={onClose} />
+        {/* e.g. ReplyComposer, rendered next to the drawer panel, not in it */}
+        <div><button type="button">Composer send</button></div>
+      </>,
+    );
+    const send = screen.getByRole("button", { name: "Composer send" });
+    send.focus();
+    fireEvent.keyDown(send, { key: "Tab" });
+    expect(send).toHaveFocus();
+    fireEvent.keyDown(send, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("lets only the top-most dialog handle Escape", () => {
     const closeOuter = vi.fn();
     const closeInner = vi.fn();

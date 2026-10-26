@@ -88,6 +88,12 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(
       if (openDialogs[openDialogs.length - 1] !== entry) return;
       const root = panelRef.current;
       if (!root) return;
+      const active = document.activeElement;
+      const inside = active instanceof Node && root.contains(active);
+      // Focus is in something else the dialog opened outside its own panel
+      // (a reply composer, the Zippy panel, a file picker): leave its keys
+      // alone instead of closing the dialog or pulling focus back.
+      if (!inside && active !== null && active !== document.body) return;
       if (event.key === "Escape") {
         if (event.defaultPrevented || isTextEntry(event.target)) return;
         event.preventDefault();
@@ -103,8 +109,6 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(
       }
       const first = items[0];
       const last = items[items.length - 1];
-      const active = document.activeElement;
-      const inside = active instanceof Node && root.contains(active);
       if (event.shiftKey && (!inside || active === first || active === root)) {
         event.preventDefault();
         last.focus();
