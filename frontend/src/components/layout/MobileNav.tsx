@@ -1,7 +1,8 @@
 import { memo, useId, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Building2, CalendarDays, ChartColumnBig, CheckSquare, Database, KanbanSquare, MoreHorizontal, Radar, Repeat, Search, Settings, X } from "lucide-react";
+import { Building2, CalendarDays, ChartColumnBig, CheckSquare, Database, KanbanSquare, Megaphone, MoreHorizontal, Radar, Repeat, Search, Settings, X } from "lucide-react";
 import { useDialog } from "../../hooks/useDialog";
+import { useAuth } from "../../lib/AuthContext";
 import { useZippy } from "../zippy/ZippyContext";
 
 // Four everyday destinations stay one tap away; everything else lives in the
@@ -17,6 +18,7 @@ const PRIMARY = [
 // The desktop sidebar is hidden on phones, so this is the only way to these.
 const MORE = [
   { to: "/account-sourcing", label: "Account Sourcing", icon: Building2 },
+  { to: "/marketing-inbound", label: "Marketing Inbound", icon: Megaphone },
   { to: "/sequences", label: "Sequences", icon: Repeat },
   { to: "/sales-analytics", label: "Sales Analytics", icon: ChartColumnBig },
   { to: "/data-room", label: "Data Room", icon: Database },
@@ -63,6 +65,9 @@ const sheetRowStyle = (isActive: boolean): React.CSSProperties => ({
 function MoreSheet({ onClose, onSearch }: { onClose: () => void; onSearch?: () => void }) {
   const titleId = useId();
   const dialogRef = useDialog<HTMLDivElement>(onClose);
+  const { user } = useAuth();
+  // Same rule as the desktop sidebar: the marketing role doesn't get this entry.
+  const items = MORE.filter((item) => !(item.to === "/marketing-inbound" && user?.role === "marketing"));
   return (
     <>
       <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.35)", zIndex: 210 }} />
@@ -100,7 +105,7 @@ function MoreSheet({ onClose, onSearch }: { onClose: () => void; onSearch?: () =
         >
           <Search size={18} /> Search
         </button>
-        {MORE.map((item) => {
+        {items.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink key={item.to} to={item.to} onClick={onClose} style={({ isActive }) => sheetRowStyle(isActive)}>

@@ -383,6 +383,8 @@ def create_env(monkeypatch, published):
     session.execute = AsyncMock(return_value=MagicMock(first=lambda: None))
     session.commit = AsyncMock(side_effect=lambda: order.append("commit"))
     session.add = MagicMock(side_effect=lambda obj: order.append(f"add:{type(obj).__name__}"))
+    # create_deal looks up the account to flag Marketing Inbound deals.
+    session.get = AsyncMock(return_value=None)
 
     async def fake_create(self, data, *, commit=True):
         order.append(f"create(commit={commit})")

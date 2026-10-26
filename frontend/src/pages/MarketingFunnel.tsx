@@ -19,7 +19,6 @@ const INK = "#1d2b3c";
 const SUB = "#5f7390";
 const FAINT = "#8a9bb0";
 const LINE = "#e3e9f2";
-const GREEN = "#6fae27";
 
 const card: React.CSSProperties = { background: "#fff", border: `1px solid ${LINE}`, borderRadius: 14, padding: "16px 18px" };
 const th: React.CSSProperties = { textAlign: "left", padding: "8px 10px", fontSize: 11, fontWeight: 800, letterSpacing: 0.4, textTransform: "uppercase", color: FAINT, borderBottom: `1px solid ${LINE}`, whiteSpace: "nowrap" };
