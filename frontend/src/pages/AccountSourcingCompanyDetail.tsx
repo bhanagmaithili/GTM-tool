@@ -1,4 +1,5 @@
 import { canEditRecord } from "../lib/recordAccess";
+import { canLogCall } from "../lib/callAccess";
 import "./account-sourcing-refresh.css";
 import { CSSProperties, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -219,6 +220,16 @@ function ContactItem({
     }
   };
 
+  // Any AE/SDR/admin may log a call on a teammate's prospect; a LinkedIn touch
+  // also writes linkedin_status, which stays owner-only on the server.
+  const canCall = canLogCall(user, contact);
+  const canLogLinkedIn = Boolean(contact.linkedin_url) && canEditRecord(user, contact);
+  const linkedInTitle = !contact.linkedin_url
+    ? "Add a LinkedIn URL first to log a LinkedIn touch"
+    : canLogLinkedIn
+      ? "Log a LinkedIn touch"
+      : "Only the assigned AE/SDR or an admin can log LinkedIn touches";
+
   return (
     <div
       onClick={openProspect}
@@ -323,9 +334,9 @@ function ContactItem({
             <button
               type="button"
               onClick={() => setLinkedinDialogOpen(true)}
-              disabled={!contact.linkedin_url}
-              title={contact.linkedin_url ? "Log a LinkedIn touch" : "Add a LinkedIn URL first to log a LinkedIn touch"}
-              style={{ border: `1px solid ${contact.linkedin_url ? "#ddd6fe" : "#e2e8f0"}`, background: contact.linkedin_url ? "#f5f3ff" : "#f6f8fb", color: contact.linkedin_url ? "#6d28d9" : "#9aa8b7", borderRadius: 10, padding: "6px 9px", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, cursor: contact.linkedin_url ? "pointer" : "default", opacity: contact.linkedin_url ? 1 : 0.85 }}
+              disabled={!canLogLinkedIn}
+              title={linkedInTitle}
+              style={{ border: `1px solid ${canLogLinkedIn ? "#ddd6fe" : "#e2e8f0"}`, background: canLogLinkedIn ? "#f5f3ff" : "#f6f8fb", color: canLogLinkedIn ? "#6d28d9" : "#9aa8b7", borderRadius: 10, padding: "6px 9px", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, cursor: canLogLinkedIn ? "pointer" : "default", opacity: canLogLinkedIn ? 1 : 0.85 }}
             >
               <Link2 size={14} /> Log LinkedIn
             </button>
@@ -333,8 +344,8 @@ function ContactItem({
               <button
                 type="button"
                 onClick={() => setCallDrawerOpen(true)}
-                style={{ border: "1px solid #dcfce7", background: "#f0fdf4", color: "#15803d", borderRadius: 10, padding: "6px 9px", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
-                title={`Log a call for ${contact.first_name} ${contact.last_name}`} disabled={!canEditRecord(user, contact)}
+                style={{ border: "1px solid #dcfce7", background: "#f0fdf4", color: "#15803d", borderRadius: 10, padding: "6px 9px", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, cursor: canCall ? "pointer" : "not-allowed", opacity: canCall ? 1 : 0.6 }}
+                title={canCall ? `Log a call for ${contact.first_name} ${contact.last_name}` : "Only AEs, SDRs, admins and the prospect's owner can log calls"} disabled={!canCall}
               >
                 <Phone size={14} />
               </button>

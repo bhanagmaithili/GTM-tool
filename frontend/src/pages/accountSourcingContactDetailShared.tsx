@@ -207,12 +207,16 @@ export function ContactActionButton({
   href,
   onClick,
   tone = "neutral",
+  disabled = false,
+  title,
 }: {
   icon: ReactNode;
   label: string;
   href?: string;
   onClick?: () => void;
   tone?: "neutral" | "primary" | "green";
+  disabled?: boolean;
+  title?: string;
 }) {
   const style = tone === "green"
     ? { color: colors.green, background: colors.greenSoft, border: "#bfe8d1" }
@@ -259,7 +263,13 @@ export function ContactActionButton({
   }
 
   return (
-    <button type="button" onClick={onClick} style={commonStyle}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      style={disabled ? { ...commonStyle, cursor: "not-allowed", opacity: 0.6 } : commonStyle}
+    >
       {icon}
       {label}
     </button>

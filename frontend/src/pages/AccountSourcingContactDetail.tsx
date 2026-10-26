@@ -1,5 +1,6 @@
 import { useAuth } from "../lib/AuthContext";
 import { canEditRecord } from "../lib/recordAccess";
+import { canLogCall } from "../lib/callAccess";
 import "./prospect-detail-refresh.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -231,6 +232,9 @@ function AccountSourcingContactDetailPage() {
   }
 
   const fullName = `${contact.first_name} ${contact.last_name}`.trim();
+  // Logging a LinkedIn touch writes linkedin_status, which the server keeps
+  // owner-only (calls are open to the whole team — see canLogCall).
+  const canLogLinkedIn = Boolean(contact.linkedin_url) && canEditRecord(user, contact);
   const canConvertToDeal = [contact.sequence_status, contact.instantly_status, contact.tracking_stage, contact.tracking_summary]
     .filter(Boolean)
     .join(" ")
@@ -759,6 +763,8 @@ function AccountSourcingContactDetailPage() {
                           onClick={() => setCallDrawerOpen(true)}
                           label={`Call ${contact.phone}`}
                           tone="green"
+                          disabled={!canLogCall(user, contact)}
+                          title={canLogCall(user, contact) ? undefined : "Only AEs, SDRs, admins and the prospect's owner can log calls"}
                         />
                         <button type="button" onClick={() => { setPhoneInput(contact.phone || ""); setEditingPhone(true); }}
                           style={{ height: 36, width: 36, borderRadius: 10, border: `1px solid ${colors.border}`, background: "#f7f9fc", color: colors.sub, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }} disabled={!canEditRecord(user, contact)}>
@@ -791,9 +797,9 @@ function AccountSourcingContactDetailPage() {
                       type="button"
                       className="prospect-detail-secondary-action"
                       onClick={handleOpenLinkedinLogger}
-                      disabled={!canEditRecord(user, contact) || (!contact.linkedin_url)}
-                      title={contact.linkedin_url ? "Log a LinkedIn touch" : "Add a LinkedIn URL first to log a LinkedIn touch"}
-                      style={{ border: `1px solid ${contact.linkedin_url ? "#ddd6fe" : "#e2e8f0"}`, background: contact.linkedin_url ? "#f5f3ff" : "#f6f8fb", color: contact.linkedin_url ? "#6d28d9" : "#9aa8b7", borderRadius: 10, minHeight: 36, padding: "7px 12px", display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13, cursor: contact.linkedin_url ? "pointer" : "default", opacity: contact.linkedin_url ? 1 : 0.85 }}
+                      disabled={!canLogLinkedIn}
+                      title={!contact.linkedin_url ? "Add a LinkedIn URL first to log a LinkedIn touch" : canLogLinkedIn ? "Log a LinkedIn touch" : "Only the assigned AE/SDR or an admin can log LinkedIn touches"}
+                      style={{ border: `1px solid ${canLogLinkedIn ? "#ddd6fe" : "#e2e8f0"}`, background: canLogLinkedIn ? "#f5f3ff" : "#f6f8fb", color: canLogLinkedIn ? "#6d28d9" : "#9aa8b7", borderRadius: 10, minHeight: 36, padding: "7px 12px", display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13, cursor: canLogLinkedIn ? "pointer" : "default", opacity: canLogLinkedIn ? 1 : 0.85 }}
                     >
                       <Link2 size={14} />
                       Log LinkedIn
@@ -856,7 +862,7 @@ function AccountSourcingContactDetailPage() {
                         ) : contact.phone ? (
                           <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
                             <button type="button" onClick={() => setCallDrawerOpen(true)}
-                              style={{ color: colors.green, fontSize: 14, fontWeight: 800, flex: 1, textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0 }} disabled={!canEditRecord(user, contact)}>
+                              style={{ color: colors.green, fontSize: 14, fontWeight: 800, flex: 1, textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0 }} disabled={!canLogCall(user, contact)}>
                               {contact.phone}
                             </button>
                             <button type="button" onClick={(e) => { e.preventDefault(); setPhoneInput(contact.phone || ""); setEditingPhone(true); }}

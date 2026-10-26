@@ -1,5 +1,6 @@
 import { useAuth } from "../../lib/AuthContext";
 import { canEditRecord } from "../../lib/recordAccess";
+import { canLogCall } from "../../lib/callAccess";
 import { CSSProperties, memo, useEffect, useMemo, useRef, useState } from "react";
 import { outreachApi } from "../../lib/api";
 import type { Contact, OutreachSequence, OutreachStep } from "../../types";
@@ -735,7 +736,7 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
                       borderColor: palette.greenBorder,
                       background: "#f4fbf7",
                     }}
-                    title={`Call ${contact.phone} in Aircall`} disabled={readOnly}
+                    title={`Call ${contact.phone} in Aircall`} disabled={!canLogCall(user, contact)}
                   >
                     <Phone size={12} /> {contact.phone}
                   </button>
