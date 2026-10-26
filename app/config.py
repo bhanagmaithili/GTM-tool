@@ -299,6 +299,16 @@ class Settings(BaseSettings):
     ZIPPY_TOP_K: int = 8
     ZIPPY_CHUNK_SIZE: int = 1200
     ZIPPY_CHUNK_OVERLAP: int = 200
+    # Drive knowledge indexing limits (the Celery worker, 1 GiB, does this).
+    # Documents/images larger than this are skipped as "Too large to index"
+    # — checked against Drive's `size` before downloading and again while
+    # streaming (shortcuts and Google-native exports report no size).
+    KNOWLEDGE_MAX_FILE_BYTES: int = 25 * 1024 * 1024
+    # Audio/video is streamed to a temp file and transcribed in chunks; files
+    # above this size or longer than KNOWLEDGE_MAX_MEDIA_MINUTES are skipped
+    # ("Too long to transcribe") to bound download time and transcription cost.
+    KNOWLEDGE_MAX_MEDIA_BYTES: int = 200 * 1024 * 1024
+    KNOWLEDGE_MAX_MEDIA_MINUTES: int = 90
     # How long a Zippy-generated document stays downloadable from
     # /api/v1/zippy/documents/{token}. The bytes are the fallback for a failed
     # Google Drive upload; the Drive copy (which the UI prefers) is permanent.

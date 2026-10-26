@@ -579,6 +579,63 @@ async def download_file_bytes(
         return resp.content, effective, updated_token
 
 
+class DriveFileTooLarge(Exception):
+    """The download passed the caller's byte cap and was abandoned."""
+
+
+async def download_file_to_path(
+    *,
+    file_id: str,
+    mime_type: str,
+    token_data: dict,
+    client_id: str,
+    client_secret: str,
+    dest_path: str,
+    max_bytes: int,
+) -> tuple[Optional[int], str, dict]:
+    """Stream a Drive file (or a Google-native export) into ``dest_path``.
+
+    Returns ``(bytes_written, effective_mime_type, updated_token)``;
+    ``bytes_written`` is None when Drive refuses the file (403/404). Raises
+    DriveFileTooLarge once more than ``max_bytes`` arrive — shortcuts and
+    Google-native exports report no ``size`` up front, so the cap has to be
+    enforced while streaming. ``download_file_bytes`` buffers the whole body
+    in memory, which is what let one large video OOM a 1 GiB pod.
+    """
+    access_token, updated_token = await _ensure_token(token_data, client_id, client_secret)
+
+    export = GOOGLE_EXPORT_MAP.get(mime_type)
+    if export is not None:
+        export_mime, _ = export
+        url = f"{DRIVE_API_BASE}/files/{file_id}/export"
+        params = {"mimeType": export_mime}
+        effective = export_mime
+    else:
+        url = f"{DRIVE_API_BASE}/files/{file_id}"
+        params = {"alt": "media", "supportsAllDrives": "true"}
+        effective = mime_type
+
+    written = 0
+    async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, read=120.0)) as http:
+        async with http.stream(
+            "GET",
+            url,
+            headers={"Authorization": f"Bearer {access_token}"},
+            params=params,
+        ) as resp:
+            if resp.status_code in {403, 404}:
+                logger.info("Drive file %s returned %s — skipping", file_id, resp.status_code)
+                return None, effective, updated_token
+            resp.raise_for_status()
+            with open(dest_path, "wb") as fh:
+                async for chunk in resp.aiter_bytes():
+                    written += len(chunk)
+                    if written > max_bytes:
+                        raise DriveFileTooLarge(f"{file_id} is larger than {max_bytes} bytes")
+                    fh.write(chunk)
+    return written, effective, updated_token
+
+
 async def list_files_in_folder(
     *,
     folder_id: str,
