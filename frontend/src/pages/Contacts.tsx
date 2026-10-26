@@ -239,6 +239,10 @@ const lastCallPresets: { label: string; getRange: () => DateRangeValue }[] = [
 // once, remembered by a flag, then never touch their order again.
 const COLUMN_ORDER_MIGRATION_KEY = "crm.contacts.tableColumns.actionMovedLeft";
 
+// CreateDealModal's company picker searches the server itself (and loads
+// the prefilled company by id), so Prospects passes no catalog.
+const EMPTY_COMPANIES: Company[] = [];
+
 // Icon-only secondary buttons in the pinned Action column.
 const ICON_ACTION_STYLE: React.CSSProperties = {
   width: 34,
@@ -330,7 +334,6 @@ export default function Contacts() {
   // Fetched with the SAME filters as the list, minus the tile filter itself,
   // so each tile keeps showing its category's count while one is active.
   const [engagementStats, setEngagementStats] = useState<ContactEngagementStats | null>(null);
-  const [companyOptions, setCompanyOptions] = useState<Company[]>([]);
   const [teamUsers, setTeamUsers] = useState<User[]>([]);
   const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [contactsTotal, setContactsTotal] = useState(0);
@@ -1022,20 +1025,6 @@ export default function Contacts() {
         );
       })
       .catch(() => setTeamUsers([]));
-  }, []);
-
-  // Seed the company filter with common CRM companies; the searchable selector
-  // also loads the larger CRM + Account Sourcing catalog when opened.
-  useEffect(() => {
-    companiesApi
-      .listAll()
-      .then((rows) => {
-        const opts = rows
-          .filter((company) => company.id && (company.name || company.domain))
-          .sort((a, b) => a.name.localeCompare(b.name));
-        setCompanyOptions(opts);
-      })
-      .catch(() => setCompanyOptions([]));
   }, []);
 
   useEffect(() => {
@@ -1815,6 +1804,9 @@ export default function Contacts() {
       try {
         await activitiesApi.create({
           type: "linkedin",
+          // Reports count LinkedIn touches by medium; without it quick logs
+          // were missing from the Team Activity Report.
+          medium: "linkedin",
           source: "manual",
           content: activityContent,
           contact_id: linkedinContact.id,
@@ -3120,9 +3112,11 @@ export default function Contacts() {
                   {/* Company */}
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     <div style={{ width: "100%" }}>
+                      {/* Searches the server after two characters and loads the
+                          selected company by id — no need to download every
+                          company row on page load just to seed this list. */}
                       <SearchableCompanySelect
                       value={companyFilter}
-                        companies={companyOptions}
                         onChange={(companyId) => setCompanyFilter(companyId ?? "")}
                         placeholder="Search company..."
                         noneLabel="All companies"
@@ -4883,7 +4877,7 @@ export default function Contacts() {
       {convertDealContact ? (
         <CreateDealModal
           defaultStage="qualified_lead"
-          companies={companyOptions}
+          companies={EMPTY_COMPANIES}
           users={teamUsers}
           stages={DEFAULT_DEAL_STAGES}
           initialCompanyId={convertDealContact.company_id ?? undefined}
