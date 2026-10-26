@@ -35,6 +35,7 @@ import { activitiesApi, companiesApi, dealsApi, meetingsApi } from "../lib/api";
 import { getCachedUsers } from "../lib/cachedFetch";
 import { useAuth } from "../lib/AuthContext";
 import { useToast } from "../lib/ToastContext";
+import { humanizeEnum } from "../lib/labels";
 import type { Activity, Company, Deal, Meeting, MeetingPrepMonitor, User as UserType } from "../types/index";
 import { formatOptionalDate, isValidDateValue, suggestCompanyNameFromMeetingTitle } from "../lib/utils";
 
@@ -176,7 +177,7 @@ function activitySnippet(activity: Activity): string {
   if (activity.ai_summary) return activity.ai_summary;
   if (activity.email_subject) return activity.email_subject;
   if (activity.content) return activity.content;
-  if (activity.call_outcome) return `Call outcome: ${activity.call_outcome}`;
+  if (activity.call_outcome) return `Call outcome: ${humanizeEnum(activity.call_outcome)}`;
   return "Activity logged";
 }
 

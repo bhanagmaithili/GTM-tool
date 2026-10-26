@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { avatarColor, getInitials } from "../../lib/utils";
 import SafeLink from "../SafeLink";
+import { humanizeEnum } from "../../lib/labels";
 
 interface Props {
   contact: Contact | null;
@@ -692,7 +693,7 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
                     ...(PERSONA_STYLE[contact.persona] ?? PERSONA_STYLE.unknown),
                     borderRadius: 999, padding: "3px 9px", fontSize: 11, fontWeight: 700,
                   }}>
-                    {PERSONA_LABEL[contact.persona] ?? contact.persona}
+                    {PERSONA_LABEL[contact.persona] ?? humanizeEnum(contact.persona)}
                   </span>
                 )}
                 {isLaunched && (

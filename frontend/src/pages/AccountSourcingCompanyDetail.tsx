@@ -1,5 +1,6 @@
 import { canEditRecord } from "../lib/recordAccess";
 import { canLogCall } from "../lib/callAccess";
+import { humanizeEnum } from "../lib/labels";
 import "./account-sourcing-refresh.css";
 import { CSSProperties, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -2663,7 +2664,7 @@ function AccountSourcingCompanyDetailPage() {
                             ...PERSONA_STYLE[role] ?? { background: "#f1f5f9", color: "#64748b" },
                             borderRadius: 999, fontSize: 11, padding: "4px 10px", fontWeight: 700,
                           }}>
-                            {PERSONA_LABEL[role] ?? role} ({grouped[role].length})
+                            {PERSONA_LABEL[role] ?? humanizeEnum(role)} ({grouped[role].length})
                           </span>
                         ))}
                       </div>

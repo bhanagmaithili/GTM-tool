@@ -18,6 +18,7 @@ import { accountSourcingApi, companiesApi, contactsApi, dealsApi, intelligenceAp
 import type { Company, Contact, Deal, Meeting, Signal } from "../types";
 import { useStageLabels } from "../lib/stageLabels";
 import { isExternalHref, safeHref } from "../lib/safeHref";
+import { humanizeEnum } from "../lib/labels";
 import { formatCurrency, formatDate, formatOptionalDate, avatarColor, getInitials, isValidDateValue, suggestCompanyNameFromMeetingTitle } from "../lib/utils";
 
 // ── Styles ───────────────────────────────────────────────────────────────────
@@ -1480,7 +1481,7 @@ function MeetingDetailPage() {
                           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                             <p style={{ fontSize: 13, fontWeight: 700, color: "#1e3a5f", margin: 0 }}>{c.first_name} {c.last_name}</p>
                             {c.seniority && (
-                              <span style={{ fontSize: 10, padding: "1px 7px", borderRadius: 999, background: "#ede9fe", border: "1px solid #ddd6fe", color: "#5b21b6", fontWeight: 700, textTransform: "capitalize" }}>{c.seniority}</span>
+                              <span style={{ fontSize: 10, padding: "1px 7px", borderRadius: 999, background: "#ede9fe", border: "1px solid #ddd6fe", color: "#5b21b6", fontWeight: 700 }}>{humanizeEnum(String(c.seniority))}</span>
                             )}
                             {c.department && (
                               <span style={{ fontSize: 10, padding: "1px 7px", borderRadius: 999, background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#15803d", fontWeight: 700, textTransform: "capitalize" }}>{c.department}</span>
@@ -1970,7 +1971,7 @@ function MeetingDetailPage() {
                       {(c.persona || c.persona_type) && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold"
                           style={{ color: ps.color, background: ps.bg, border: `1px solid ${ps.border}` }}>
-                          {PERSONA_LABEL[personaKey] ?? personaKey}
+                          {PERSONA_LABEL[personaKey] ?? humanizeEnum(personaKey)}
                         </span>
                       )}
                     </div>

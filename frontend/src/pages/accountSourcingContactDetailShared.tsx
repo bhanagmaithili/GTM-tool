@@ -3,6 +3,7 @@ import { CheckCircle2 } from "lucide-react";
 
 import type { Company, Contact } from "../types";
 import { isExternalHref, safeHref } from "../lib/safeHref";
+import { humanizeEnum } from "../lib/labels";
 
 export const colors = {
   bg: "#f4f7fb",
@@ -61,7 +62,7 @@ export function asList(value: unknown): string[] {
 
 export function prettify(value?: string | null): string {
   if (!value) return "Not set";
-  return value.replace(/_/g, " ");
+  return humanizeEnum(value);
 }
 
 export function toneForLane(value?: string | null): "primary" | "warm" | "violet" | "green" {
@@ -298,7 +299,7 @@ export function SequenceStepCard({
             {index + 1}
           </span>
           <div style={{ color: colors.text, fontWeight: 800, fontSize: 13 }}>
-            Day {String(step.day_offset ?? 0)} · {channel.replace(/_/g, " ")}
+            Day {String(step.day_offset ?? 0)} · {humanizeEnum(channel)}
           </div>
         </div>
         <Chip label={`Step ${index + 1}`} tone={channel.includes("connector") ? "warm" : "primary"} />

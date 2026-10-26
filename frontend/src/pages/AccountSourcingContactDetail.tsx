@@ -1,6 +1,7 @@
 import { useAuth } from "../lib/AuthContext";
 import { canEditRecord } from "../lib/recordAccess";
 import { canLogCall } from "../lib/callAccess";
+import { humanizeEnum } from "../lib/labels";
 import "./prospect-detail-refresh.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -1078,7 +1079,7 @@ function AccountSourcingContactDetailPage() {
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {commsLog.slice(0, 15).map((act) => {
-                    const mediumLabel = act.medium ? act.medium.replace(/_/g, " ") : act.type;
+                    const mediumLabel = act.medium ? humanizeEnum(act.medium) : act.type;
                     const sourceTone =
                       act.source === "instantly"
                         ? { bg: colors.primarySoft, color: colors.primary, border: "#cfe89a", label: "Instantly" }
@@ -1119,7 +1120,7 @@ function AccountSourcingContactDetailPage() {
                         )}
                         {act.call_outcome && (
                           <div style={{ fontSize: 11, color: colors.sub, marginTop: 4 }}>
-                            Outcome: {act.call_outcome.replace(/_/g, " ")}
+                            Outcome: {humanizeEnum(act.call_outcome)}
                           </div>
                         )}
                       </div>
@@ -1475,7 +1476,7 @@ value={editingLinkedIn ? (
               />
               <KV label="Sequence Status" value={prettify(contact.sequence_status)} />
               <KV label="Instantly Status" value={prettify(contact.instantly_status)} />
-              <KV label="Persona" value={contact.persona_type || contact.persona} />
+              <KV label="Persona" value={humanizeEnum(contact.persona_type || contact.persona)} />
               <KV label="Enriched" value={formatDate(contact.enriched_at)} />
               <KV label="Updated" value={formatDate(contact.updated_at)} />
             </Section>

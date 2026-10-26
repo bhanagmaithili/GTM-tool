@@ -40,6 +40,7 @@ import {
 } from "../lib/api/prospecting";
 import { getCachedUsers } from "../lib/cachedFetch";
 import { getAccountPrioritySnapshot } from "../lib/utils";
+import { humanizeEnum } from "../lib/labels";
 import type { AccountSourcingSummary, Company, SourcingBatch, User } from "../types";
 import AssignDropdown from "../components/AssignDropdown";
 import BulkReassignUpload from "../components/BulkReassignUpload";
@@ -468,6 +469,8 @@ function CompanyCard({
   const tier = company.icp_tier || "cold";
   const hasIcp = !!company.icp_tier;  // unscored accounts must not masquerade as "cold"
   const disposition = company.disposition || "";
+  // Stored as snake_case ("not_interested"); show the filter's label.
+  const dispositionLabel = DISPOSITION_OPTIONS.find((option) => option.value === disposition)?.label ?? humanizeEnum(disposition);
   const statusOption = accountStatusOption(company.account_status);
   const rtp = company.recotap;
   const journeyStyle = rtp?.journey_stage ? (JOURNEY_STAGE_STYLE[rtp.journey_stage] ?? NEUTRAL_BADGE) : NEUTRAL_BADGE;
@@ -537,7 +540,7 @@ function CompanyCard({
           <span title={`Account status · ${statusOption.label}`} style={{ background: statusOption.color, color: "#fff", borderRadius: 999, padding: "2px 9px", fontSize: 11, fontWeight: 800, letterSpacing: "0.02em", whiteSpace: "nowrap", boxShadow: `0 1px 3px ${statusOption.color}55` }}>{statusOption.label}</span>
         ) : null}
         {disposition ? (
-          <span style={{ background: "#f4f7fb", color: colors.sub, border: `1px solid ${colors.border}`, borderRadius: 999, padding: "2px 8px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>{disposition}</span>
+          <span style={{ background: "#f4f7fb", color: colors.sub, border: `1px solid ${colors.border}`, borderRadius: 999, padding: "2px 8px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>{dispositionLabel}</span>
         ) : null}
         {rtp?.journey_stage ? (
           <span
@@ -3186,7 +3189,7 @@ export default function AccountSourcing() {
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
                     {[
-                      { label: "Status", value: batch.status.replace(/_/g, " "), hint: batch.progress_message || "Activity tracked automatically", tone: colors.text },
+                      { label: "Status", value: humanizeEnum(batch.status), hint: batch.progress_message || "Activity tracked automatically", tone: colors.text },
                       { label: "Accounts", value: `${batch.created_companies}`, hint: `${batch.processed_rows}/${batch.total_rows} processed`, tone: colors.text },
                       { label: "Contacts", value: `${batch.contacts_found ?? 0}`, hint: "Relevant stakeholders saved", tone: colors.text },
                       { label: "Verdicts", value: `${String((batch.verdict_summary || {}).target || 0)} target`, hint: String((batch.verdict_summary || {}).message || "No uploaded verdicts"), tone: colors.text },
