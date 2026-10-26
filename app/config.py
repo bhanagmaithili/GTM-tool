@@ -23,11 +23,17 @@ class Settings(BaseSettings):
 
     # ── Security / auth policy ────────────────────────────────────────────────
     # Comma-separated Google Workspace domains allowed to sign in. Empty = allow
-    # any Google account (current behaviour). Set e.g. "beacon.li" to lock down.
+    # any Google account outside production; in production an empty value falls
+    # back to the workspace's own domain (see endpoints/auth.py). Set e.g.
+    # "beacon.li" to make the policy explicit.
     ALLOWED_EMAIL_DOMAINS: str = ""
     # Comma-separated emails granted admin on first sign-in. Empty keeps the
-    # legacy "first user to sign in becomes admin" bootstrap.
+    # legacy "first user to sign in becomes admin" bootstrap (development only;
+    # production never hands admin to whoever signs in first).
     ADMIN_BOOTSTRAP_EMAILS: str = ""
+    # Workspace owners who always hold the superadmin role. Enforced on every
+    # sign-in so an accidental role edit cannot remove recovery access.
+    SUPERADMIN_EMAILS: str = "sarthak@beacon.li,rakesh@beacon.li"
     # When true, inbound webhooks without a verifiable signature/secret are
     # rejected (fail-closed). Defaults off so local/dev keeps working; enable in
     # prod via env.
@@ -352,6 +358,62 @@ class Settings(BaseSettings):
     def admin_bootstrap_emails(self) -> set:
         """Lowercased emails auto-granted admin; empty means legacy first-user bootstrap."""
         return {e.strip().lower() for e in self.ADMIN_BOOTSTRAP_EMAILS.split(",") if e.strip()}
+
+    @property
+    def superadmin_emails(self) -> set:
+        """Lowercased emails that always hold the superadmin role."""
+        return {e.strip().lower() for e in self.SUPERADMIN_EMAILS.split(",") if e.strip()}
+
+    def security_warnings(self) -> List[str]:
+        """
+        Non-blocking production misconfigurations, logged at startup.
+
+        Unlike validate_runtime_secrets() these never stop the app: production
+        runs today without a sign-in allowlist or webhook secrets, and refusing
+        to boot would take the CRM down rather than make it safer. The point is
+        to keep the gaps visible in the logs until they are closed.
+        """
+        if not self.is_production:
+            return []
+        warnings: List[str] = []
+        if not self.allowed_email_domains:
+            warnings.append(
+                "ALLOWED_EMAIL_DOMAINS is unset — sign-in falls back to the workspace "
+                "domain and its alias domains. Set it explicitly to make the policy visible."
+            )
+        unverified = [
+            name
+            for name, value in (
+                ("INSTANTLY_WEBHOOK_SECRET", self.INSTANTLY_WEBHOOK_SECRET),
+                ("AIRCALL_WEBHOOK_SECRET", self.AIRCALL_WEBHOOK_SECRET),
+                ("TLDV_WEBHOOK_SECRET", self.TLDV_WEBHOOK_SECRET),
+                ("FIREFLIES_WEBHOOK_SECRET", self.FIREFLIES_WEBHOOK_SECRET),
+                ("RB2B_WEBHOOK_SECRET", self.RB2B_WEBHOOK_SECRET),
+            )
+            if not value
+        ]
+        if unverified:
+            outcome = (
+                "rejected (REQUIRE_WEBHOOK_SECRETS is on)"
+                if self.REQUIRE_WEBHOOK_SECRETS
+                else "accepted WITHOUT verification"
+            )
+            warnings.append(
+                f"Webhook secret(s) unset: {', '.join(unverified)} — calls to those "
+                f"webhooks are {outcome}."
+            )
+        elif not self.REQUIRE_WEBHOOK_SECRETS:
+            warnings.append(
+                "REQUIRE_WEBHOOK_SECRETS is off — a webhook source whose secret is "
+                "removed later would silently fall back to unverified."
+            )
+        if not self.TOKEN_ENCRYPTION_KEY:
+            warnings.append(
+                "TOKEN_ENCRYPTION_KEY is unset — Google OAuth tokens are stored in plaintext."
+            )
+        if self.DB_ECHO:
+            warnings.append("DB_ECHO is on — every SQL statement is logged.")
+        return warnings
 
     def validate_runtime_secrets(self) -> List[str]:
         """

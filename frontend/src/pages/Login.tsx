@@ -99,10 +99,6 @@ export default function Login() {
           </svg>
           Continue with Google
         </a>
-
-        <p style={{ color: "#475569", fontSize: "11px", marginTop: "32px" }}>
-          First sign-in automatically creates an admin account
-        </p>
       </div>
     </div>
   );

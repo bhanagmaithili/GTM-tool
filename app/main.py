@@ -61,6 +61,27 @@ async def _ensure_instantly_webhook() -> None:
         logger.exception("Failed to register Instantly webhook on startup")
 
 
+def _log_security_warnings() -> None:
+    """Log open security settings at startup. Warnings only — never blocks boot.
+
+    Production currently runs without a sign-in allowlist or webhook secrets;
+    refusing to start would take the CRM down, so this just keeps the gaps
+    visible in the logs until they are closed.
+    """
+    try:
+        from app.core.encrypted_json import token_key_problem
+
+        warnings = list(settings.security_warnings())
+        key_problem = token_key_problem()
+        if key_problem:
+            warnings.append(key_problem)
+    except Exception:  # pragma: no cover - a logging helper must not break boot
+        logger.exception("Could not evaluate startup security warnings")
+        return
+    for warning in warnings:
+        logger.warning("Security configuration: %s", warning)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     # Refuse to boot a prod/staging deploy that is still on insecure dev
@@ -73,6 +94,7 @@ async def lifespan(_: FastAPI):
             "Refusing to start: runtime secret validation failed "
             f"({len(secret_problems)} problem(s)). See logs above."
         )
+    _log_security_warnings()
     # Pre-meeting briefs are driven ONLY by Celery beat
     # (app.tasks.pre_meeting_brief.send_due_pre_meeting_briefs) plus the manual
     # "Run now" admin endpoint. The API pods used to run their own 10-minute

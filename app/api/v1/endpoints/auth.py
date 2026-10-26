@@ -1,8 +1,8 @@
 """
 Authentication endpoints — Google OAuth2 login, token exchange, user management.
 
-The first user to sign in is automatically granted the 'admin' role.
-Subsequent users default to 'sdr'.
+New users default to 'sdr'. Outside production the first user to sign in is
+granted 'admin' so a fresh local database is usable; production never does that.
 """
 import logging
 from typing import List, Optional
@@ -37,6 +37,43 @@ ALLOWED_USER_ROLES = {"superadmin", "admin", "ae", "sdr", "marketing"}
 # by username match (e.g. sipra@beaconli.com → sipra@beacon.li).
 _ALIAS_DOMAINS = {"beaconli.com", "beaconli.co"}
 _PRIMARY_DOMAIN = "beacon.li"
+
+
+def _sign_in_domains() -> list[str]:
+    """Domains whose Google accounts may sign in; an empty list means any account.
+
+    ALLOWED_EMAIL_DOMAINS wins whenever it is set. Production never runs open:
+    with the setting unset it falls back to the workspace's own domain, so a
+    stray Google account cannot self-register as an SDR. Outside production an
+    unset value still admits anyone, so local dev and staging keep working with
+    personal test accounts.
+    """
+    configured = settings.allowed_email_domains
+    if configured or not settings.is_production:
+        return configured
+    return [_PRIMARY_DOMAIN]
+
+
+def _domain_may_sign_in(email_domain: str) -> bool:
+    # _ALIAS_DOMAINS (beaconli.com, beaconli.co) are always let through because
+    # they map onto existing beacon.li accounts.
+    allowed = _sign_in_domains()
+    return not allowed or email_domain in _ALIAS_DOMAINS or email_domain in allowed
+
+
+def _role_for_new_user(email: str, user_count: int) -> str:
+    """Role for a first-time sign-in: superadmins always get superadmin, emails
+    on ADMIN_BOOTSTRAP_EMAILS get admin, everyone else sdr. The legacy "first
+    user to sign in becomes admin" fallback only exists for a fresh local/dev
+    database — in production an empty users table must not hand admin to
+    whoever happens to arrive first."""
+    if email in SUPERADMIN_EMAILS:
+        return "superadmin"
+    if email.lower() in settings.admin_bootstrap_emails:
+        return "admin"
+    if user_count == 0 and not settings.is_production:
+        return "admin"
+    return "sdr"
 
 
 # ── Google OAuth flow ────────────────────────────────────────────────────────
@@ -75,24 +112,19 @@ async def google_callback(
 
     email = google_info["email"]
 
-    # Domain allowlist (opt-in). When ALLOWED_EMAIL_DOMAINS is empty the list is
-    # empty and we allow any Google account — preserving the current default so
-    # nobody is locked out. When set (e.g. "beacon.li"), only emails on those
-    # domains may sign in; everyone else is bounced to the login screen with a
-    # machine-readable reason (no sensitive detail leaked).
-    # Note: _ALIAS_DOMAINS (beaconli.com, beaconli.co) are always allowed through
-    # because they map to existing beacon.li accounts.
-    allowed_domains = settings.allowed_email_domains
+    # Domain allowlist (see _sign_in_domains): explicit ALLOWED_EMAIL_DOMAINS,
+    # else the workspace domain in production, else anyone. Rejected accounts
+    # are bounced to the login screen with a machine-readable reason (no
+    # sensitive detail leaked).
     email_domain = email.rsplit("@", 1)[-1].lower() if "@" in email else ""
-    if allowed_domains and email_domain not in _ALIAS_DOMAINS:
-        if email_domain not in allowed_domains:
-            logger.warning(
-                "Rejected sign-in for %s: domain %r not in allowlist",
-                email,
-                email_domain,
-            )
-            error_url = f"{settings.FRONTEND_URL}/login?{urlencode({'error': 'domain_not_allowed'})}"
-            return RedirectResponse(error_url)
+    if not _domain_may_sign_in(email_domain):
+        logger.warning(
+            "Rejected sign-in for %s: domain %r not in allowlist",
+            email,
+            email_domain,
+        )
+        error_url = f"{settings.FRONTEND_URL}/login?{urlencode({'error': 'domain_not_allowed'})}"
+        return RedirectResponse(error_url)
 
     # We treat Google as the source of truth for identity, so the lookup is keyed
     # by Google's stable user id rather than by email.
@@ -174,20 +206,10 @@ async def google_callback(
                 )
 
         if user is None:
-            # Genuinely new user — superadmins always get superadmin; emails on the
-            # ADMIN_BOOTSTRAP_EMAILS allowlist get admin; otherwise the legacy
-            # "first user to sign in becomes admin" fallback applies; everyone
-            # else defaults to sdr. With ADMIN_BOOTSTRAP_EMAILS unset the
-            # bootstrap set is empty, so behaviour is unchanged.
+            # Genuinely new user — role per _role_for_new_user (superadmin list,
+            # ADMIN_BOOTSTRAP_EMAILS, dev-only first-user bootstrap, else sdr).
             user_count = (await session.execute(select(func.count(User.id)))).scalar_one()
-            is_bootstrap_admin = email.lower() in settings.admin_bootstrap_emails
-            role = (
-                "superadmin"
-                if google_info["email"] in SUPERADMIN_EMAILS
-                else "admin"
-                if is_bootstrap_admin or user_count == 0
-                else "sdr"
-            )
+            role = _role_for_new_user(google_info["email"], user_count)
 
             user = User(
                 email=google_info["email"],

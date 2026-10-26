@@ -49,8 +49,9 @@ def decode_access_token(token: str) -> Optional[dict]:
 # Superadmins are a distinct persisted role with all administrator capabilities
 # and role-preview controls. Administrators and superadmins can both use
 # read-only person impersonation; these accounts are enforced on login so an
-# accidental role edit cannot remove recovery access.
-SUPERADMIN_EMAILS = {"sarthak@beacon.li", "rakesh@beacon.li"}
+# accidental role edit cannot remove recovery access. The list comes from the
+# SUPERADMIN_EMAILS setting (default: the two workspace owners).
+SUPERADMIN_EMAILS = settings.superadmin_emails
 
 
 def is_superadmin(user) -> bool:
