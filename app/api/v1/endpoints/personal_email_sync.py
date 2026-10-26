@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlmodel import select as sm_select
@@ -34,13 +34,15 @@ from app.services.email_connections import (
 )
 from app.services.gmail_oauth import (
     CALENDAR_SCOPE,
+    CONNECT_COOKIE,
     DRIVE_FILE_SCOPE,
     DRIVE_SCOPE,
     GMAIL_SEND_SCOPE,
     build_gmail_connect_url,
-    create_gmail_oauth_state,
-    decode_gmail_oauth_state,
+    consume_connect_state,
     exchange_gmail_code,
+    new_connect_state,
+    set_connect_cookie,
 )
 
 router = APIRouter(prefix="/personal-email-sync", tags=["personal-email-sync"])
@@ -92,7 +94,7 @@ async def get_personal_email_status(session: DBSession, current_user: CurrentUse
 
 
 @router.get("/connect")
-async def start_personal_gmail_connect(current_user: DirectUser):
+async def start_personal_gmail_connect(current_user: DirectUser, response: Response):
     """
     Generate a Google OAuth URL for the current user to connect their personal Gmail.
     Returns { url: "https://accounts.google.com/..." }
@@ -100,13 +102,15 @@ async def start_personal_gmail_connect(current_user: DirectUser):
     Refused for view-as tokens: the state names the user the mailbox will be
     attached to, so an admin viewing as a teammate must not be able to mint one.
     """
-    state = create_gmail_oauth_state(str(current_user.id), flow="personal")
+    state, browser_nonce = new_connect_state(str(current_user.id), flow="personal")
+    set_connect_cookie(response, browser_nonce)
     url = build_gmail_connect_url(state)
     return {"url": url}
 
 
 @router.get("/callback")
 async def personal_gmail_callback(
+    request: Request,
     session: DBSession,
     code: str = Query(...),
     state: str = Query(...),
@@ -117,8 +121,12 @@ async def personal_gmail_callback(
     """
     from app.config import settings as app_settings
 
-    payload = decode_gmail_oauth_state(state)
-    if not payload:
+    # Single use, and bound to the browser that asked for the connect URL
+    # where the deployment allows it (see consume_connect_state).
+    payload = await consume_connect_state(state, browser_nonce=request.cookies.get(CONNECT_COOKIE))
+    # This route only ever completes personal connects; a shared-inbox or
+    # report-sender state must not land here as someone's personal mailbox.
+    if not payload or payload.get("flow") != "personal":
         raise ValidationError("Invalid or expired OAuth state")
 
     user_id = payload.get("sub")

@@ -12,7 +12,7 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from sqlmodel import select as sm_select
 
@@ -76,12 +76,14 @@ from app.services.deal_stages import (
 )
 from app.services.gmail_oauth import (
     CALENDAR_SCOPE,
+    CONNECT_COOKIE,
     GMAIL_SEND_SCOPE,
     GOOGLE_EMAIL_SCOPE,
     build_gmail_connect_url,
-    create_gmail_oauth_state,
-    decode_gmail_oauth_state,
+    consume_connect_state,
     exchange_gmail_code,
+    new_connect_state,
+    set_connect_cookie,
 )
 from app.services.meeting_automation import normalize_pre_meeting_settings, run_due_pre_meeting_intel_once
 from app.services.permissions import normalize_role_permissions, require_workspace_permission
@@ -1285,9 +1287,11 @@ async def update_gmail_settings(body: GmailSettingsUpdate, session: DBSession, _
 
 
 # The connect-url endpoints take DirectAdminUser: a view-as token must not
-# mint OAuth state.
+# mint OAuth state. Each state is single-use and, where the SPA and API share an
+# origin, bound to this browser by the cookie set on the response (see
+# consume_connect_state in the callback below).
 @router.get("/email-sync/google/connect-url", response_model=GmailConnectUrlRead)
-async def get_gmail_connect_url(admin: DirectAdminUser, session: DBSession):
+async def get_gmail_connect_url(admin: DirectAdminUser, session: DBSession, response: Response):
     if not settings.gmail_client_id or not settings.gmail_client_secret:
         raise UnauthorizedError("Gmail OAuth is not configured. Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET.")
 
@@ -1295,7 +1299,8 @@ async def get_gmail_connect_url(admin: DirectAdminUser, session: DBSession):
     if not row.gmail_shared_inbox:
         raise ForbiddenError("Set the shared inbox address before connecting Gmail.")
 
-    state = create_gmail_oauth_state(str(admin.id))
+    state, browser_nonce = new_connect_state(str(admin.id), flow="shared")
+    set_connect_cookie(response, browser_nonce)
     return GmailConnectUrlRead(url=build_gmail_connect_url(state))
 
 
@@ -1314,7 +1319,7 @@ async def update_report_sender_settings(body: ReportSenderSettingsUpdate, sessio
 
 
 @router.get("/report-sender/google/connect-url", response_model=GmailConnectUrlRead)
-async def get_report_sender_connect_url(admin: DirectAdminUser, session: DBSession):
+async def get_report_sender_connect_url(admin: DirectAdminUser, session: DBSession, response: Response):
     if not settings.gmail_client_id or not settings.gmail_client_secret:
         raise UnauthorizedError("Gmail OAuth is not configured. Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET.")
 
@@ -1322,28 +1327,34 @@ async def get_report_sender_connect_url(admin: DirectAdminUser, session: DBSessi
     if not row.report_sender_email:
         raise ForbiddenError("Set the report sender email before connecting Gmail.")
 
-    state = create_gmail_oauth_state(str(admin.id), flow="report_sender")
+    state, browser_nonce = new_connect_state(str(admin.id), flow="report_sender")
+    set_connect_cookie(response, browser_nonce)
     return GmailConnectUrlRead(url=build_gmail_connect_url(state, scopes=f"{GOOGLE_EMAIL_SCOPE} {GMAIL_SEND_SCOPE}"))
 
 
 @router.get("/zippy-calendar/google/connect-url", response_model=GmailConnectUrlRead)
-async def get_zippy_calendar_connect_url(admin: DirectAdminUser, _session: DBSession):
+async def get_zippy_calendar_connect_url(admin: DirectAdminUser, _session: DBSession, response: Response):
     """Admin-only: get the OAuth URL to connect zippy@beacon.li's calendar.
     Used by the daily AE meeting reminder Celery task to fetch tomorrow's meetings.
     """
     if not settings.gmail_client_id or not settings.gmail_client_secret:
         raise UnauthorizedError("Gmail OAuth is not configured. Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET.")
-    state = create_gmail_oauth_state(str(admin.id), flow="zippy_calendar")
+    state, browser_nonce = new_connect_state(str(admin.id), flow="zippy_calendar")
+    set_connect_cookie(response, browser_nonce)
     return GmailConnectUrlRead(url=build_gmail_connect_url(state, scopes=CALENDAR_SCOPE))
 
 
 @router.get("/email-sync/google/callback")
 async def gmail_callback(
+    request: Request,
     session: DBSession,
     code: str = Query(...),
     state: str = Query(...),
 ):
-    payload = decode_gmail_oauth_state(state)
+    # Burned here before Google is contacted: a replayed state, or (where
+    # binding is on) one minted for a different browser, never reaches the
+    # code exchange or attaches a mailbox to anyone.
+    payload = await consume_connect_state(state, browser_nonce=request.cookies.get(CONNECT_COOKIE))
     if not payload:
         return RedirectResponse(f"{settings.FRONTEND_URL}/settings?gmail=error")
     flow = str(payload.get("flow") or "shared").lower()
