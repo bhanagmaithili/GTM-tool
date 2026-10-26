@@ -16,6 +16,7 @@ import type { Activity, Company, Contact, CrmImportResponse, Deal, DealStageSett
 import { avatarColor, formatDate, formatDateOnly, getInitials, parseDateOnly } from "../lib/utils";
 import { formatCurrencyAmount } from "../lib/currencies";
 import { formatCurrencyTotals, hasPositiveTotal, totalsByCurrency, type CurrencyTotal } from "./pipeline/currencyTotals";
+import { mergeGateUseCases } from "./pipeline/stageGate";
 import { EVENT_OPTIONS, MARKETING_LEAD_SOURCES, MARKETING_SOURCE_LABELS, parseMarketingSource, serializeMarketingSource } from "../lib/dealSources";
 // Split out of the board chunk: neither renders until the user asks for it
 // (a card click, a view-mode switch), but statically imported they made
@@ -1815,6 +1816,9 @@ export default function Pipeline() {
   // MEDDPICC fields above (optional, feed the score), the move is blocked
   // without at least one of these picked.
   const [qualifyUseCase, setQualifyUseCase] = useState<string[]>([]);
+  // The use cases the picker was pre-filled with, to tell a rep's removal
+  // apart from a use case someone else added while the modal was open.
+  const qualifyUseCaseInitialRef = useRef<string[]>([]);
   const [qualifyUseCaseMenuOpen, setQualifyUseCaseMenuOpen] = useState(false);
   // Bulk close: target stage held while the one-shot reason prompt is open.
   const [bulkCloseStage, setBulkCloseStage] = useState<string | null>(null);
@@ -2740,6 +2744,11 @@ export default function Pipeline() {
     // Fresh reason draft per move — the confirm modal collects it for closes.
     setMoveReason("");
     setMoveReasonDetail("");
+    // Start the Use Case picker from what the deal already has, so confirming
+    // the move adds to its use cases instead of replacing them.
+    const existingUseCases = targetStage === "qualified_lead" ? draggedDeal?.use_case ?? [] : [];
+    setQualifyUseCase(existingUseCases);
+    qualifyUseCaseInitialRef.current = existingUseCases;
     setPendingDealMove({
       dealId: dragItem.id,
       dealName: draggedDeal?.name || "this deal",
@@ -2782,50 +2791,69 @@ export default function Pipeline() {
     // MEDDPICC capture on gated stages (QUALIFIED LEAD, POC AGREED, ...) is
     // optional for now — no longer blocks the move if left blank.
     setBusyStage(pendingDealMove.targetStage);
+    const move = pendingDealMove;
+    // Only fields the rep actually filled in get written — optional now,
+    // so a blank field is left completely untouched rather than stamping
+    // an empty note over whatever (if anything) was there before.
+    const filledFields = gate?.fields.filter((f) => (qualifyFieldValues[f.key] ?? "").trim()) ?? [];
+    const pickedUseCases = move.targetStage === "qualified_lead" ? qualifyUseCase : [];
     try {
-      // Only fields the rep actually filled in get written — optional now,
-      // so a blank field is left completely untouched rather than stamping
-      // an empty note over whatever (if anything) was there before.
-      const filledFields = gate?.fields.filter((f) => (qualifyFieldValues[f.key] ?? "").trim()) ?? [];
-      const useCaseToSave = pendingDealMove.targetStage === "qualified_lead" ? qualifyUseCase : [];
-      if (filledFields.length > 0 || useCaseToSave.length > 0) {
-        // Fetch the full deal first — the board list doesn't carry
-        // `qualification`, and PUT /deals/{id} replaces it wholesale, so a
-        // naive partial payload here would wipe out any MEDDPICC dimensions
-        // already scored on this deal.
-        const fullDeal = await dealsApi.get(pendingDealMove.dealId);
-        const existingQualification = fullDeal.qualification ?? {};
-        const existingMeddpicc = existingQualification.meddpicc ?? {};
-        const existingDetails = existingQualification.meddpicc_details ?? {};
-        const now = new Date().toISOString();
-        const meddpiccUpdates: Record<string, number> = {};
-        const detailUpdates: Record<string, { notes: string; updated_at: string }> = {};
-        for (const field of filledFields) {
-          const pickedLevel = qualifyFieldLevels[field.key] ?? 1;
-          meddpiccUpdates[field.key] = Math.max(existingMeddpicc[field.key] ?? 0, pickedLevel);
-          detailUpdates[field.key] = { ...existingDetails[field.key], notes: qualifyFieldValues[field.key].trim(), updated_at: now };
-        }
-        await dealsApi.update(pendingDealMove.dealId, {
-          ...(useCaseToSave.length > 0 ? { use_case: useCaseToSave } : {}),
-          qualification: {
-            ...existingQualification,
-            meddpicc: { ...existingMeddpicc, ...meddpiccUpdates },
-            meddpicc_details: { ...existingDetails, ...detailUpdates },
-          },
-        } as Partial<Deal>);
-        if (useCaseToSave.length > 0) {
-          await syncUseCaseToCompany(fullDeal.company_id, useCaseToSave);
-        }
-      }
+      // Move FIRST. The gate's notes and use cases belong to the deal in its
+      // new stage; writing them before the move meant a rejected move
+      // (validation, permission, network) still changed MEDDPICC and use cases.
       await dealsApi.moveStage(
-        pendingDealMove.dealId,
-        pendingDealMove.targetStage,
+        move.dealId,
+        move.targetStage,
         closeTarget
           ? { reason: moveReason || undefined, reason_detail: moveReasonDetail.trim() || undefined }
           : undefined,
       );
+      if (filledFields.length > 0 || pickedUseCases.length > 0) {
+        try {
+          // Fetch the deal as it is after the move — PUT /deals/{id} replaces
+          // `qualification` wholesale, so the write must start from the
+          // current MEDDPICC (and any close reason the move just stored).
+          const fullDeal = await dealsApi.get(move.dealId);
+          const existingQualification = fullDeal.qualification ?? {};
+          const existingMeddpicc = existingQualification.meddpicc ?? {};
+          const existingDetails = existingQualification.meddpicc_details ?? {};
+          const now = new Date().toISOString();
+          const meddpiccUpdates: Record<string, number> = {};
+          const detailUpdates: Record<string, { notes: string; updated_at: string }> = {};
+          for (const field of filledFields) {
+            const pickedLevel = qualifyFieldLevels[field.key] ?? 1;
+            meddpiccUpdates[field.key] = Math.max(existingMeddpicc[field.key] ?? 0, pickedLevel);
+            detailUpdates[field.key] = { ...existingDetails[field.key], notes: qualifyFieldValues[field.key].trim(), updated_at: now };
+          }
+          // The picker started from the deal's use cases: keep what the rep
+          // left picked, plus anything added elsewhere since it opened.
+          const useCases = mergeGateUseCases(pickedUseCases, fullDeal.use_case ?? [], qualifyUseCaseInitialRef.current);
+          await dealsApi.update(move.dealId, {
+            ...(pickedUseCases.length > 0 ? { use_case: useCases } : {}),
+            ...(filledFields.length > 0
+              ? {
+                  qualification: {
+                    ...existingQualification,
+                    meddpicc: { ...existingMeddpicc, ...meddpiccUpdates },
+                    meddpicc_details: { ...existingDetails, ...detailUpdates },
+                  },
+                }
+              : {}),
+          } as Partial<Deal>);
+          if (pickedUseCases.length > 0) {
+            await syncUseCaseToCompany(fullDeal.company_id, useCases);
+          }
+        } catch (error) {
+          // The move itself succeeded — say exactly what didn't save.
+          toast.warning(
+            `${move.dealName} moved, but its qualification notes and use cases didn't save: ${error instanceof Error ? error.message : "request failed"}. Add them from the deal.`,
+            "Moved without notes",
+          );
+        }
+      }
       // Deals-only mutation — don't re-download the 500-row prospect list.
-      await loadDealBoard();
+      // A failed refresh here must not report the (successful) move as failed.
+      await loadDealBoard().catch(() => undefined);
     } catch (error) {
       // A rejected move (invalid stage, permission, network) previously closed
       // the modal and did NOTHING visible — the card stayed put and the rep
