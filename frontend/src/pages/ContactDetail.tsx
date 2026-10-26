@@ -18,9 +18,17 @@ import LogLinkedInDialog from "../components/LogLinkedInDialog";
 import AddToSequenceButton from "../components/AddToSequenceButton";
 import EventTagEditor from "../components/EventTagEditor";
 import UnifiedTimeline from "../components/UnifiedTimeline";
+import SafeLink from "../components/SafeLink";
 import { SkeletonList } from "../components/ui/Skeleton";
 
+// Keyed by id so moving to another contact mounts a fresh page: a load still in
+// flight for the previous contact (or a half-typed draft) can't land on this one.
 export default function ContactDetail() {
+  const { id } = useParams<{ id: string }>();
+  return <ContactDetailPage key={id} />;
+}
+
+function ContactDetailPage() {
   const { user } = useAuth();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -218,9 +226,9 @@ export default function ContactDetail() {
                   </button>
                 )}
                 {contact.linkedin_url && (
-                  <a href={contact.linkedin_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#2a5f8c] hover:text-[#9ace3d]">
+                  <SafeLink href={contact.linkedin_url} className="inline-flex items-center gap-1 text-[#2a5f8c] hover:text-[#9ace3d]">
                     <Linkedin size={13} />LinkedIn
-                  </a>
+                  </SafeLink>
                 )}
                 <button
                   onClick={() => setLinkedInDialogOpen(true)}

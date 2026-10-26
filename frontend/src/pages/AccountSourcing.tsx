@@ -40,6 +40,7 @@ import {
 } from "../lib/api/prospecting";
 import { getCachedUsers } from "../lib/cachedFetch";
 import { getAccountPrioritySnapshot } from "../lib/utils";
+import { humanizeEnum } from "../lib/labels";
 import type { AccountSourcingSummary, Company, SourcingBatch, User } from "../types";
 import AssignDropdown from "../components/AssignDropdown";
 import BulkReassignUpload from "../components/BulkReassignUpload";
@@ -468,6 +469,8 @@ function CompanyCard({
   const tier = company.icp_tier || "cold";
   const hasIcp = !!company.icp_tier;  // unscored accounts must not masquerade as "cold"
   const disposition = company.disposition || "";
+  // Stored as snake_case ("not_interested"); show the filter's label.
+  const dispositionLabel = DISPOSITION_OPTIONS.find((option) => option.value === disposition)?.label ?? humanizeEnum(disposition);
   const statusOption = accountStatusOption(company.account_status);
   const rtp = company.recotap;
   const journeyStyle = rtp?.journey_stage ? (JOURNEY_STAGE_STYLE[rtp.journey_stage] ?? NEUTRAL_BADGE) : NEUTRAL_BADGE;
@@ -537,7 +540,7 @@ function CompanyCard({
           <span title={`Account status · ${statusOption.label}`} style={{ background: statusOption.color, color: "#fff", borderRadius: 999, padding: "2px 9px", fontSize: 11, fontWeight: 800, letterSpacing: "0.02em", whiteSpace: "nowrap", boxShadow: `0 1px 3px ${statusOption.color}55` }}>{statusOption.label}</span>
         ) : null}
         {disposition ? (
-          <span style={{ background: "#f4f7fb", color: colors.sub, border: `1px solid ${colors.border}`, borderRadius: 999, padding: "2px 8px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>{disposition}</span>
+          <span style={{ background: "#f4f7fb", color: colors.sub, border: `1px solid ${colors.border}`, borderRadius: 999, padding: "2px 8px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>{dispositionLabel}</span>
         ) : null}
         {rtp?.journey_stage ? (
           <span
@@ -1287,7 +1290,6 @@ export default function AccountSourcing() {
   const [exportingContacts, setExportingContacts] = useState(false);
   const [exportingSelected, setExportingSelected] = useState(false);
   const [selectionExportError, setSelectionExportError] = useState<string | null>(null);
-  const [resettingScope, setResettingScope] = useState<"" | "account-sourcing" | "workspace">("");
   const [activeTab, setActiveTab] = useState<AccountSourcingTab>(() => parseAccountTab(initParams.get("tab")));
   const [expandedBatchIds, setExpandedBatchIds] = useState<Set<string>>(() => new Set());
   const [dismissedBatchIds, setDismissedBatchIds] = useState<string[]>(() => {
@@ -1521,25 +1523,6 @@ export default function AccountSourcing() {
     }
     setPage(1);
   }, [debouncedSearch, dispositionFilter, statusFilter, journeyFilter, laneFilter, hqContinentFilter, eventFilter, ownerFilter, sdrFilter, ownerScope, tierFilter, batchFilter, sortBy, prospectsMin, prospectsMax]);
-
-  const runReset = useCallback(async (scope: "account-sourcing" | "workspace") => {
-    if (scope === "workspace") {
-      const confirmation = window.prompt('Type RESET to clear workspace data (companies, contacts, deals, meetings, demos, sourcing).');
-      if (confirmation !== "RESET") return;
-    } else {
-      const ok = window.confirm("Clear all Account Sourcing imports, sourced companies, related contacts, and batches?");
-      if (!ok) return;
-    }
-
-    setResettingScope(scope);
-    try {
-      const result = await accountSourcingApi.resetData(scope);
-      await load();
-      window.alert(`${scope === "workspace" ? "Workspace" : "Account Sourcing"} cleared.\n${Object.entries(result.summary).map(([key, value]) => `${key}: ${value}`).join("\n")}`);
-    } finally {
-      setResettingScope("");
-    }
-  }, [load]);
 
   // Every sort except Priority is applied by the server across the WHOLE result
   // set, so the rows arrive in order and re-sorting them here would only be
@@ -2198,35 +2181,8 @@ export default function AccountSourcing() {
                           <Users size={14} />
                           Bulk reassign owners
                         </button>
-                        <div style={{ height: 1, background: "#e3e9f2", margin: "4px 6px" }} />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="as-menu-danger"
-                          disabled={Boolean(resettingScope)}
-                          style={{ ...MENU_ITEM_STYLE, color: colors.red, opacity: resettingScope ? 0.7 : 1, cursor: resettingScope ? "not-allowed" : "pointer" }}
-                          onClick={() => {
-                            setMoreMenuOpen(false);
-                            void runReset("account-sourcing");
-                          }}
-                        >
-                          {resettingScope === "account-sourcing" ? <Loader2 size={14} className="animate-spin" /> : <AlertCircle size={14} />}
-                          Clear Account Sourcing
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="as-menu-danger"
-                          disabled={Boolean(resettingScope)}
-                          style={{ ...MENU_ITEM_STYLE, color: colors.red, opacity: resettingScope ? 0.7 : 1, cursor: resettingScope ? "not-allowed" : "pointer" }}
-                          onClick={() => {
-                            setMoreMenuOpen(false);
-                            void runReset("workspace");
-                          }}
-                        >
-                          {resettingScope === "workspace" ? <Loader2 size={14} className="animate-spin" /> : <AlertCircle size={14} />}
-                          Clear Workspace
-                        </button>
+                        {/* Clear Account Sourcing / Clear Workspace live in
+                            Settings → Danger zone behind a typed phrase. */}
                       </>
                     )}
                   </div>
@@ -3233,7 +3189,7 @@ export default function AccountSourcing() {
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
                     {[
-                      { label: "Status", value: batch.status.replace(/_/g, " "), hint: batch.progress_message || "Activity tracked automatically", tone: colors.text },
+                      { label: "Status", value: humanizeEnum(batch.status), hint: batch.progress_message || "Activity tracked automatically", tone: colors.text },
                       { label: "Accounts", value: `${batch.created_companies}`, hint: `${batch.processed_rows}/${batch.total_rows} processed`, tone: colors.text },
                       { label: "Contacts", value: `${batch.contacts_found ?? 0}`, hint: "Relevant stakeholders saved", tone: colors.text },
                       { label: "Verdicts", value: `${String((batch.verdict_summary || {}).target || 0)} target`, hint: String((batch.verdict_summary || {}).message || "No uploaded verdicts"), tone: colors.text },

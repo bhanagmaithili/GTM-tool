@@ -1,6 +1,7 @@
 import { useAuth } from "../../lib/AuthContext";
 import { canEditRecord } from "../../lib/recordAccess";
-import { CSSProperties, memo, useEffect, useMemo, useState } from "react";
+import { canLogCall } from "../../lib/callAccess";
+import { CSSProperties, memo, useEffect, useMemo, useRef, useState } from "react";
 import { outreachApi } from "../../lib/api";
 import type { Contact, OutreachSequence, OutreachStep } from "../../types";
 import {
@@ -9,6 +10,8 @@ import {
   Pencil, Check, Plus, Trash2, Phone, Settings2, Play, Pause,
 } from "lucide-react";
 import { avatarColor, getInitials } from "../../lib/utils";
+import SafeLink from "../SafeLink";
+import { humanizeEnum } from "../../lib/labels";
 
 interface Props {
   contact: Contact | null;
@@ -178,7 +181,13 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
   const [syncing, setSyncing] = useState(false);
   const [campaignStats, setCampaignStats] = useState<Record<string, unknown> | null>(null);
 
+  // The prospect this drawer is showing right now. loadSteps/loadReplies run
+  // after awaits (and from launch/generate), so they compare against it before
+  // writing — switching prospects mid-load must not show A's steps on B.
+  const activeContactIdRef = useRef<string | null>(contact?.id ?? null);
+
   useEffect(() => {
+    activeContactIdRef.current = contact?.id ?? null;
     if (!contact) {
       setSeq(null);
       setSteps([]);
@@ -197,6 +206,8 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
     setTab(stepTabKey(1));
     setShowAdvancedSettings(false);
     setSequenceApproved(false);
+    setReplies([]);
+    setLoadingReplies(false);
 
     outreachApi
       .getSequenceOptional(contact.id)
@@ -232,8 +243,10 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
   }, [contact?.id]);
 
   const loadSteps = async (sequenceId: string, currentSeq?: OutreachSequence | null) => {
+    const forContactId = activeContactIdRef.current;
     try {
       const loaded = await outreachApi.getSteps(sequenceId);
+      if (activeContactIdRef.current !== forContactId) return;
       if (loaded.length > 0) {
         setSteps(loaded);
         return;
@@ -241,6 +254,7 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
     } catch {
       // Fall back to legacy timing if step records are not available yet.
     }
+    if (activeContactIdRef.current !== forContactId) return;
 
     const source = currentSeq ?? seq;
     if (!source) {
@@ -297,14 +311,15 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
   };
 
   const loadReplies = async (sequenceId: string) => {
+    const forContactId = activeContactIdRef.current;
     setLoadingReplies(true);
     try {
       const result = await outreachApi.getReplies(sequenceId);
-      setReplies(result.replies ?? []);
+      if (activeContactIdRef.current === forContactId) setReplies(result.replies ?? []);
     } catch {
       // Non-fatal
     } finally {
-      setLoadingReplies(false);
+      if (activeContactIdRef.current === forContactId) setLoadingReplies(false);
     }
   };
 
@@ -678,7 +693,7 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
                     ...(PERSONA_STYLE[contact.persona] ?? PERSONA_STYLE.unknown),
                     borderRadius: 999, padding: "3px 9px", fontSize: 11, fontWeight: 700,
                   }}>
-                    {PERSONA_LABEL[contact.persona] ?? contact.persona}
+                    {PERSONA_LABEL[contact.persona] ?? humanizeEnum(contact.persona)}
                   </span>
                 )}
                 {isLaunched && (
@@ -722,16 +737,14 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
                       borderColor: palette.greenBorder,
                       background: "#f4fbf7",
                     }}
-                    title={`Call ${contact.phone} in Aircall`} disabled={readOnly}
+                    title={`Call ${contact.phone} in Aircall`} disabled={!canLogCall(user, contact)}
                   >
                     <Phone size={12} /> {contact.phone}
                   </button>
                 )}
                 {contact?.linkedin_url && (
-                  <a
+                  <SafeLink
                     href={contact.linkedin_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     style={{
                       ...ghostBtn,
                       textDecoration: "none",
@@ -740,7 +753,7 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
                     }}
                   >
                     <Linkedin size={12} /> LinkedIn
-                  </a>
+                  </SafeLink>
                 )}
               </div>
             </div>
@@ -1042,13 +1055,12 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
 
               {/* LinkedIn profile link */}
               {currentChannel === "linkedin" && contact?.linkedin_url && (
-                <a
+                <SafeLink
                   href={contact.linkedin_url}
-                  target="_blank" rel="noopener noreferrer"
                   style={{ ...panel, padding: "10px 12px", color: palette.accent, fontWeight: 700, fontSize: 13, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, justifySelf: "start" }}
                 >
                   <Linkedin size={13} /> Open LinkedIn profile
-                </a>
+                </SafeLink>
               )}
 
               {/* ── Launch section ──────────────────────────────────────────── */}

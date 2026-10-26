@@ -12,10 +12,13 @@ import {
 } from "lucide-react";
 import { ZippyDocDropdown } from "../components/zippy/ZippyDocDropdown";
 import TldvRecordingLink from "../components/meetings/TldvRecordingLink";
+import SafeLink from "../components/SafeLink";
 import CallLevelCard from "../components/meetings/CallLevelCard";
 import { accountSourcingApi, companiesApi, contactsApi, dealsApi, intelligenceApi, meetingsApi, signalsApi } from "../lib/api";
 import type { Company, Contact, Deal, Meeting, Signal } from "../types";
 import { useStageLabels } from "../lib/stageLabels";
+import { isExternalHref, safeHref } from "../lib/safeHref";
+import { humanizeEnum } from "../lib/labels";
 import { formatCurrency, formatDate, formatOptionalDate, avatarColor, getInitials, isValidDateValue, suggestCompanyNameFromMeetingTitle } from "../lib/utils";
 
 // ── Styles ───────────────────────────────────────────────────────────────────
@@ -459,7 +462,14 @@ function SearchSelect<T extends { id: string }>({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
+// Keyed by id so moving to another meeting mounts a fresh page: a load still in
+// flight for the previous meeting (or a half-typed draft) can't land on this one.
 export default function MeetingDetail() {
+  const { id } = useParams<{ id: string }>();
+  return <MeetingDetailPage key={id} />;
+}
+
+function MeetingDetailPage() {
   const { stageLabel } = useStageLabels();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -493,27 +503,46 @@ export default function MeetingDetail() {
   const [attendeeList, setAttendeeList]         = useState<Array<{ contact_id: string; name: string; title?: string; email?: string; role?: string }>>([]);
   const [attendeeSaving, setAttendeeSaving]     = useState(false);
 
+  // Why the meeting itself didn't load, and which side data didn't. One failed
+  // side request used to reject the whole load: the page lost its account
+  // ("No company linked") and an intel run that worked reported failure.
+  const [loadError, setLoadError] = useState("");
+  const [sideLoadErrors, setSideLoadErrors] = useState<string[]>([]);
+
   // ── Load all existing DB data on mount ──────────────────────────────────────
   const loadAll = async () => {
     if (!id) return;
     setLoading(true);
     try {
-      const m = await meetingsApi.get(id);
+      let m: Meeting;
+      try {
+        m = await meetingsApi.get(id);
+      } catch (e) {
+        setLoadError(e instanceof Error ? e.message : "Could not load this meeting.");
+        return;
+      }
       setMeeting(m);
+      setLoadError("");
 
       if (m.company_id) {
-        const [c, cts, sig] = await Promise.all([
+        const [c, cts, sig] = await Promise.allSettled([
           companiesApi.get(m.company_id),
           contactsApi.listAllForCompany(m.company_id),
           signalsApi.getCompanySignals(m.company_id),
         ]);
-        setCompany(c);
-        setContacts(cts);
-        setSignals(sig.slice(0, 8));
+        if (c.status === "fulfilled") setCompany(c.value);
+        if (cts.status === "fulfilled") setContacts(cts.value);
+        if (sig.status === "fulfilled") setSignals(sig.value.slice(0, 8));
+        setSideLoadErrors([
+          c.status === "rejected" ? "the linked account" : "",
+          cts.status === "rejected" ? "stakeholders" : "",
+          sig.status === "rejected" ? "signals" : "",
+        ].filter(Boolean));
       } else {
         setCompany(null);
         setContacts([]);
         setSignals([]);
+        setSideLoadErrors([]);
       }
       // Load research gaps in background — doesn't block page render
       meetingsApi.getResearchGaps(m.id).then(g => setResearchGaps(g.gaps)).catch(() => {});
@@ -790,7 +819,14 @@ export default function MeetingDetail() {
   };
 
   if (loading) return <div className="crm-panel" style={{ padding: 18 }}><SkeletonList rows={6} /></div>;
-  if (!meeting) return <div className="crm-panel p-14 text-center crm-muted">Meeting not found.</div>;
+  if (!meeting) {
+    return (
+      <div className="crm-panel p-14 text-center crm-muted" style={{ display: "grid", gap: 12, justifyItems: "center" }}>
+        <span>{loadError ? `Couldn't load this meeting: ${loadError}` : "Meeting not found."}</span>
+        {loadError ? <button type="button" className="crm-button soft" onClick={() => void loadAll()}>Retry</button> : null}
+      </div>
+    );
+  }
 
   const techStack = company?.tech_stack as Record<string, string> | null;
 
@@ -879,6 +915,19 @@ export default function MeetingDetail() {
           </button>
         </div>
       </div>
+
+      {(sideLoadErrors.length > 0 || loadError) && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#f0d4ac] bg-[#fff4e6] px-4 py-3 text-[13px] text-[#a46206]">
+          <span>
+            {loadError ? `Couldn't refresh this meeting (${loadError}). ` : ""}
+            {sideLoadErrors.length > 0 ? `Couldn't load ${sideLoadErrors.join(", ")} — what's shown may be incomplete.` : ""}
+          </span>
+          <button type="button" className="crm-button soft" onClick={() => void loadAll()}>
+            <RefreshCw size={14} />
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* ── Hero ── */}
       <div className="crm-panel p-8" style={{ padding: 28 }}>
@@ -1432,7 +1481,7 @@ export default function MeetingDetail() {
                           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                             <p style={{ fontSize: 13, fontWeight: 700, color: "#1e3a5f", margin: 0 }}>{c.first_name} {c.last_name}</p>
                             {c.seniority && (
-                              <span style={{ fontSize: 10, padding: "1px 7px", borderRadius: 999, background: "#ede9fe", border: "1px solid #ddd6fe", color: "#5b21b6", fontWeight: 700, textTransform: "capitalize" }}>{c.seniority}</span>
+                              <span style={{ fontSize: 10, padding: "1px 7px", borderRadius: 999, background: "#ede9fe", border: "1px solid #ddd6fe", color: "#5b21b6", fontWeight: 700 }}>{humanizeEnum(String(c.seniority))}</span>
                             )}
                             {c.department && (
                               <span style={{ fontSize: 10, padding: "1px 7px", borderRadius: 999, background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#15803d", fontWeight: 700, textTransform: "capitalize" }}>{c.department}</span>
@@ -1443,9 +1492,9 @@ export default function MeetingDetail() {
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: 4, flexShrink: 0, alignItems: "flex-end" }}>
                           {c.linkedin_url && (
-                            <a href={c.linkedin_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: "#0077b5", fontWeight: 600, textDecoration: "none", display: "flex", alignItems: "center", gap: 3 }}>
+                            <SafeLink href={c.linkedin_url} style={{ fontSize: 11, color: "#0077b5", fontWeight: 600, textDecoration: "none", display: "flex", alignItems: "center", gap: 3 }}>
                               LinkedIn <ExternalLink size={10} />
-                            </a>
+                            </SafeLink>
                           )}
                           {c.phone_number && (
                             <span style={{ fontSize: 11, color: "#64748b" }}>{String(c.phone_number)}</span>
@@ -1489,9 +1538,9 @@ export default function MeetingDetail() {
                   {/* Social links */}
                   <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                     {cachedHunterCompany.linkedin_url && (
-                      <a href={String(cachedHunterCompany.linkedin_url)} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: "#0077b5", fontWeight: 600, textDecoration: "none", display: "flex", alignItems: "center", gap: 3 }}>
+                      <SafeLink href={String(cachedHunterCompany.linkedin_url)} style={{ fontSize: 12, color: "#0077b5", fontWeight: 600, textDecoration: "none", display: "flex", alignItems: "center", gap: 3 }}>
                         LinkedIn <ExternalLink size={10} />
-                      </a>
+                      </SafeLink>
                     )}
                     {cachedHunterCompany.twitter && (
                       <a href={`https://twitter.com/${cachedHunterCompany.twitter}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: "#1d9bf0", fontWeight: 600, textDecoration: "none", display: "flex", alignItems: "center", gap: 3 }}>
@@ -1510,7 +1559,7 @@ export default function MeetingDetail() {
                 <div style={{ display: "grid", gap: 8 }}>
                   <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#7d8fa3", margin: 0 }}>Recent News</p>
                   {cachedGoogleNews.slice(0, 4).map((item, i) => (
-                    <a key={i} href={item.url} target="_blank" rel="noopener noreferrer"
+                    <SafeLink key={i} href={item.url}
                       style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "8px 12px", borderRadius: 10, background: "#f8fafc", border: "1px solid #e8edf5", textDecoration: "none" }}>
                       <Newspaper size={13} style={{ color: "#7d8fa3", marginTop: 2, flexShrink: 0 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
@@ -1522,7 +1571,7 @@ export default function MeetingDetail() {
                         )}
                       </div>
                       <ExternalLink size={10} style={{ color: "#94a3b8", flexShrink: 0, marginTop: 3 }} />
-                    </a>
+                    </SafeLink>
                   ))}
                 </div>
               </>
@@ -1615,14 +1664,9 @@ export default function MeetingDetail() {
                       <p className="readiness-signal-title">{item.title}</p>
                       <p className="readiness-signal-copy">{item.detail}</p>
                       {item.url && (
-                        <a
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="readiness-source-link"
-                        >
+                        <SafeLink href={item.url} className="readiness-source-link">
                           Source <ExternalLink size={10} />
-                        </a>
+                        </SafeLink>
                       )}
                     </div>
                   ))}
@@ -1665,9 +1709,9 @@ export default function MeetingDetail() {
                             <p className="stakeholder-focus-title">{card.title ?? card.role_label ?? "Stakeholder"}</p>
                           </div>
                           {card.linkedin_url && (
-                            <a href={card.linkedin_url} target="_blank" rel="noopener noreferrer" className="stakeholder-linkedin">
+                            <SafeLink href={card.linkedin_url} className="stakeholder-linkedin">
                               LinkedIn <ExternalLink size={10} />
-                            </a>
+                            </SafeLink>
                           )}
                         </div>
                         {card.likely_focus && (
@@ -1812,10 +1856,9 @@ export default function MeetingDetail() {
                 <div className="account-card-heading">
                   <p className="intel-label">Company Background</p>
                   {webResearch.company_background.url && (
-                    <a href={webResearch.company_background.url} target="_blank" rel="noopener noreferrer"
-                      className="account-source-link">
+                    <SafeLink href={webResearch.company_background.url} className="account-source-link">
                       Source <ExternalLink size={10} />
-                    </a>
+                    </SafeLink>
                   )}
                 </div>
                 {webResearch.company_background.description && (
@@ -1838,7 +1881,7 @@ export default function MeetingDetail() {
                 </p>
                 <div className="space-y-2" style={{ rowGap: 10, display: "grid" }}>
                   {webResearch.recent_news!.map((item, i) => (
-                    <a key={i} href={item.url} target="_blank" rel="noopener noreferrer"
+                    <SafeLink key={i} href={item.url}
                       className="flex items-start gap-3 rounded-xl border border-[#e3eaf3] bg-white px-4 py-3 hover:border-[#9ace3d] transition-colors">
                       <Newspaper size={13} className="text-[#9eb0c3] mt-0.5 shrink-0" />
                       <div className="min-w-0">
@@ -1846,7 +1889,7 @@ export default function MeetingDetail() {
                         {item.snippet && <p className="text-[12px] text-[#6f8399] mt-0.5 line-clamp-2">{item.snippet}</p>}
                       </div>
                       <ExternalLink size={11} className="text-[#9eb0c3] shrink-0 mt-0.5" />
-                    </a>
+                    </SafeLink>
                   ))}
                 </div>
               </div>
@@ -1860,7 +1903,7 @@ export default function MeetingDetail() {
                 </p>
                 <div className="space-y-2" style={{ rowGap: 10, display: "grid" }}>
                   {webResearch.milestones!.map((item, i) => (
-                    <a key={i} href={item.url} target="_blank" rel="noopener noreferrer"
+                    <SafeLink key={i} href={item.url}
                       className="flex items-start gap-3 rounded-xl border border-[#e3eaf3] bg-white px-4 py-3 hover:border-[#9ace3d] transition-colors">
                       <TrendingUp size={13} className="text-[#9eb0c3] mt-0.5 shrink-0" />
                       <div className="min-w-0">
@@ -1868,7 +1911,7 @@ export default function MeetingDetail() {
                         {item.snippet && <p className="text-[12px] text-[#6f8399] mt-0.5 line-clamp-2">{item.snippet}</p>}
                       </div>
                       <ExternalLink size={11} className="text-[#9eb0c3] shrink-0 mt-0.5" />
-                    </a>
+                    </SafeLink>
                   ))}
                 </div>
               </div>
@@ -1928,7 +1971,7 @@ export default function MeetingDetail() {
                       {(c.persona || c.persona_type) && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold"
                           style={{ color: ps.color, background: ps.bg, border: `1px solid ${ps.border}` }}>
-                          {PERSONA_LABEL[personaKey] ?? personaKey}
+                          {PERSONA_LABEL[personaKey] ?? humanizeEnum(personaKey)}
                         </span>
                       )}
                     </div>
@@ -1936,10 +1979,10 @@ export default function MeetingDetail() {
                     {c.email && <p className="text-[12px] text-[#4a7fa5] mt-0.5">{c.email}</p>}
                   </div>
                   {c.linkedin_url && (
-                    <a href={c.linkedin_url} target="_blank" rel="noopener noreferrer"
+                    <SafeLink href={c.linkedin_url}
                       className="text-[11px] text-[#0077b5] font-semibold hover:underline shrink-0 flex items-center gap-1">
                       LinkedIn <ExternalLink size={10} />
-                    </a>
+                    </SafeLink>
                   )}
                 </div>
               );
@@ -1976,10 +2019,10 @@ export default function MeetingDetail() {
                 </div>
                 <span className="text-[11px] font-semibold text-[#0d9488] bg-[#d5ebe6] px-2 py-0.5 rounded-full">{hc.confidence}%</span>
                 {hc.linkedin_url && (
-                  <a href={hc.linkedin_url} target="_blank" rel="noopener noreferrer"
+                  <SafeLink href={hc.linkedin_url}
                     className="text-[11px] text-[#0077b5] font-semibold hover:underline shrink-0">
                     LinkedIn <ExternalLink size={10} />
-                  </a>
+                  </SafeLink>
                 )}
               </div>
             ))}
@@ -2030,7 +2073,7 @@ export default function MeetingDetail() {
           badge={String(webResearch.google_news!.length)} defaultOpen={false}>
           <div className="space-y-2" style={{ rowGap: 8, display: "grid" }}>
             {webResearch.google_news!.map((item, i) => (
-              <a key={i} href={item.url} target="_blank" rel="noopener noreferrer"
+              <SafeLink key={i} href={item.url}
                 className="flex items-start gap-3 rounded-xl border border-[#e3eaf3] bg-white px-4 py-3 hover:border-[#3b82f6] transition-colors">
                 <Newspaper size={13} className="text-[#9eb0c3] mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1">
@@ -2041,7 +2084,7 @@ export default function MeetingDetail() {
                   </div>
                 </div>
                 <ExternalLink size={11} className="text-[#9eb0c3] shrink-0 mt-0.5" />
-              </a>
+              </SafeLink>
             ))}
           </div>
         </Section>
@@ -2073,6 +2116,7 @@ export default function MeetingDetail() {
         <Section title="Competitive Landscape" icon={<Crosshair size={15} className="text-[#ef4444]" />}>
           <div className="intel-competitor-grid">
             {competitiveItems.map((item, i) => {
+              const competitorHref = safeHref(item.url);
               const content = (
                 <>
                   <Target size={14} className="text-[#ef4444] mt-0.5 shrink-0" />
@@ -2080,11 +2124,11 @@ export default function MeetingDetail() {
                     <p className="intel-competitor-title">{item.title}</p>
                     {item.snippet && <p className="intel-competitor-copy">{item.snippet}</p>}
                   </div>
-                  {item.url && <ExternalLink size={12} className="text-[#9eb0c3] shrink-0 mt-0.5" />}
+                  {competitorHref && <ExternalLink size={12} className="text-[#9eb0c3] shrink-0 mt-0.5" />}
                 </>
               );
-              return item.url ? (
-                <a key={`${item.title}-${i}`} href={item.url} target="_blank" rel="noopener noreferrer" className="intel-competitor-card">
+              return competitorHref ? (
+                <a key={`${item.title}-${i}`} href={competitorHref} target={isExternalHref(competitorHref) ? "_blank" : undefined} rel={isExternalHref(competitorHref) ? "noopener noreferrer" : undefined} className="intel-competitor-card">
                   {content}
                 </a>
               ) : (

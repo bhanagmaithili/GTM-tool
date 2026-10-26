@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Clock3, MessageSquare, Plus, Sparkles, Trash2, Wrench, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, MessageSquare, Plus, Trash2, X } from "lucide-react";
 
 import { tasksApi } from "../../lib/api";
 import { getCachedUsers } from "../../lib/cachedFetch";
@@ -7,6 +7,7 @@ import { useAuth } from "../../lib/AuthContext";
 import type { TaskItem, User as UserType } from "../../types";
 import { formatDate } from "../../lib/utils";
 import { getSystemTaskGuidance } from "./systemTaskGuidance";
+import { localDateTimeToIso } from "./taskDue";
 
 const colors = {
   border: "#d9e1ec",
@@ -43,13 +44,6 @@ const PRIORITY_LABEL_STYLE = {
   P1: { bg: colors.amberSoft, border: "#ffe3b3", color: colors.amber },
   P2: { bg: colors.primarySoft, border: "#d5e5ff", color: colors.primary },
 } as const;
-
-// Manual-tasks-only product: system/Beacon-recommended tasks are no longer
-// generated (backend settings.ENABLE_SYSTEM_TASKS=False). Keep the renderers in
-// tree but gate every system-task surface behind this flag so the Task Center
-// shows only human-created tasks. Mirrors DealDetailDrawer.SYSTEM_TASKS_ENABLED;
-// flip back to true to restore the AI/recommendation sections.
-const SYSTEM_TASKS_ENABLED = false;
 
 const TASK_CACHE_TTL_MS = 5 * 60 * 1000;
 const taskListCache = new Map<string, { items: TaskItem[]; fetchedAt: number }>();
@@ -427,8 +421,14 @@ function TaskCenterModal({
   const cacheKey = taskCacheKey(entityType, entityId);
   const [tasks, setTasks] = useState<TaskItem[]>(() => getCachedTaskList(cacheKey)?.items ?? []);
   const [loading, setLoading] = useState(() => !getCachedTaskList(cacheKey));
-  const [refreshing, setRefreshing] = useState(false);
-  const [queuedRefresh, setQueuedRefresh] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  // Failures of create/complete/comment/delete used to be unhandled rejections:
+  // the click just seemed to do nothing.
+  const [actionError, setActionError] = useState("");
+  const [creating, setCreating] = useState(false);
+  // Synchronous in-flight guard: a double click fires twice before `creating`
+  // re-renders the button disabled, which created duplicate tasks.
+  const creatingRef = useRef(false);
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -445,29 +445,26 @@ function TaskCenterModal({
     if (!isVisible) return;
     const cached = getCachedTaskList(cacheKey);
     const shouldBlock = options?.showSpinner ?? !cached;
-    if (shouldBlock) {
-      setLoading(true);
-    } else {
-      setRefreshing(true);
-    }
+    if (shouldBlock) setLoading(true);
     try {
       const result = await tasksApi.listDetailed(entityType, entityId, true, refreshMode);
       setTasks(result.items);
+      setLoadError("");
       taskListCache.set(cacheKey, { items: result.items, fetchedAt: Date.now() });
-      const didQueueRefresh = result.refreshMode === "queued";
-      setQueuedRefresh(didQueueRefresh);
       if (refreshPollRef.current) {
         window.clearTimeout(refreshPollRef.current);
         refreshPollRef.current = null;
       }
-      if (didQueueRefresh) {
+      if (result.refreshMode === "queued") {
         refreshPollRef.current = window.setTimeout(() => {
           void load("none", { showSpinner: false });
         }, 1800);
       }
+    } catch (e) {
+      // A failed load used to fall through to "No open manual tasks".
+      setLoadError(e instanceof Error ? e.message : "Could not load tasks.");
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
@@ -475,8 +472,8 @@ function TaskCenterModal({
     const cached = getCachedTaskList(cacheKey);
     setTasks(cached?.items ?? []);
     setLoading(!cached);
-    setQueuedRefresh(false);
-    setRefreshing(false);
+    setLoadError("");
+    setActionError("");
     if (refreshPollRef.current) {
       window.clearTimeout(refreshPollRef.current);
       refreshPollRef.current = null;
@@ -498,35 +495,17 @@ function TaskCenterModal({
     setAssignedToId(user?.id || "");
   }, [entityType, entityId, user?.id]);
 
-  const openSystemTasks = useMemo(
-    () => (SYSTEM_TASKS_ENABLED ? tasks.filter((task) => task.status === "open" && task.task_type === "system") : []),
-    [tasks],
-  );
-  const openCriticalTasks = useMemo(
-    () => openSystemTasks.filter((task) => task.task_track === "critical"),
-    [openSystemTasks],
-  );
-  const openSalesAiTasks = useMemo(
-    () => openSystemTasks.filter((task) => task.task_track === "sales_ai"),
-    [openSystemTasks],
-  );
-  const openHygieneTasks = useMemo(
-    // Catch-all for anything that isn't critical or sales_ai — covers the
-    // explicit "hygiene" track plus any legacy rows that predate the migration.
-    () => openSystemTasks.filter((task) => task.task_track !== "critical" && task.task_track !== "sales_ai"),
-    [openSystemTasks],
-  );
+  // Manual-tasks-only product: system/Beacon-recommended tasks are no longer
+  // generated (backend ENABLE_SYSTEM_TASKS=False), so only human-created
+  // tasks are listed — historical auto-tasks stay out of History too.
   const openManualTasks = useMemo(
     () => tasks.filter((task) => task.status === "open" && task.task_type === "manual"),
     [tasks],
   );
   const historyTasks = useMemo(
-    // Manual-only mode also keeps historical (dismissed) auto-tasks out of the
-    // History section so the Task Center is purely human-created tasks.
-    () => tasks.filter((task) => task.status !== "open" && (SYSTEM_TASKS_ENABLED || task.task_type === "manual")),
+    () => tasks.filter((task) => task.status !== "open" && task.task_type === "manual"),
     [tasks],
   );
-  const [hygieneOpen, setHygieneOpen] = useState(false);
 
   const resetForm = () => {
     setTitle("");
@@ -539,76 +518,101 @@ function TaskCenterModal({
 
   const assigneeOptions = useMemo(() => users, [users]);
 
-  const createTask = async () => {
-    if (!isMeaningfulTaskTitle(title)) return;
-    await tasksApi.create({
-      entity_type: entityType,
-      entity_id: entityId,
-      title: title.trim(),
-      description: description.trim() || undefined,
-      priority,
-      due_at: dueAt || undefined,
-      assigned_to_id: assignedToId || undefined,
-    });
-    resetForm();
-    onChanged?.();
-    await load("none", { showSpinner: false });
-  };
-
-  const patchTask = async (taskId: string, data: Parameters<typeof tasksApi.update>[1]) => {
-    await tasksApi.update(taskId, data);
-    onChanged?.();
-    await load("none", { showSpinner: false });
-  };
-
-  const completeTask = async (task: TaskItem) => {
-    const outcome = (outcomeDrafts[task.id] || "").trim();
-    if (outcome) {
-      await tasksApi.addComment(task.id, outcome.startsWith("Outcome:") ? outcome : `Outcome: ${outcome}`);
-      setOutcomeDrafts((current) => ({ ...current, [task.id]: "" }));
+  const runAction = async (label: string, action: () => Promise<void>) => {
+    setActionError("");
+    try {
+      await action();
+    } catch (e) {
+      setActionError(`${label}: ${e instanceof Error ? e.message : "something went wrong"}`);
     }
-    await patchTask(task.id, { status: "completed" });
   };
 
-  const addComment = async (taskId: string) => {
-    const body = (commentDrafts[taskId] || "").trim();
-    if (!body) return;
-    await tasksApi.addComment(taskId, body);
-    setCommentDrafts((current) => ({ ...current, [taskId]: "" }));
-    onChanged?.();
-    await load("none", { showSpinner: false });
+  const createTask = async () => {
+    if (!isMeaningfulTaskTitle(title) || creatingRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
+    try {
+      await runAction("Couldn't save the task", async () => {
+        await tasksApi.create({
+          entity_type: entityType,
+          entity_id: entityId,
+          title: title.trim(),
+          description: description.trim() || undefined,
+          priority,
+          // datetime-local is wall-clock time with no zone; send the real
+          // instant so the backend (UTC) doesn't shift it by the UTC offset.
+          due_at: localDateTimeToIso(dueAt),
+          assigned_to_id: assignedToId || undefined,
+        });
+        resetForm();
+        onChanged?.();
+        await load("none", { showSpinner: false });
+      });
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
+    }
   };
 
-  const acceptTask = async (taskId: string) => {
-    await tasksApi.accept(taskId);
-    onChanged?.();
-    await load("none", { showSpinner: false });
-  };
-
-  const takeManualOwnership = async (task: TaskItem) => {
-    await tasksApi.create({
-      entity_type: task.entity_type,
-      entity_id: task.entity_id,
-      title: task.title,
-      description: task.description ? `${task.description}\n\nManual follow-up chosen by rep.` : "Manual follow-up chosen by rep.",
-      priority: task.priority === "high" ? "high" : task.priority === "low" ? "low" : "medium",
-      due_at: task.due_at,
-      assigned_to_id: user?.id,
+  const patchTask = (taskId: string, data: Parameters<typeof tasksApi.update>[1], label = "Couldn't update the task") =>
+    runAction(label, async () => {
+      await tasksApi.update(taskId, data);
+      onChanged?.();
+      await load("none", { showSpinner: false });
     });
-    await tasksApi.update(task.id, { status: "dismissed" });
-    onChanged?.();
-    await load("none", { showSpinner: false });
-  };
 
-  const deleteTask = async (task: TaskItem) => {
-    if (!window.confirm(`Delete "${task.title}"?`)) return;
-    await tasksApi.remove(task.id);
-    onChanged?.();
-    await load("none", { showSpinner: false });
-  };
+  const completeTask = (task: TaskItem) =>
+    runAction("Couldn't complete the task", async () => {
+      const outcome = (outcomeDrafts[task.id] || "").trim();
+      if (outcome) {
+        await tasksApi.addComment(task.id, outcome.startsWith("Outcome:") ? outcome : `Outcome: ${outcome}`);
+        setOutcomeDrafts((current) => ({ ...current, [task.id]: "" }));
+      }
+      await tasksApi.update(task.id, { status: "completed" });
+      onChanged?.();
+      await load("none", { showSpinner: false });
+    });
 
-  const refreshRecommendations = async () => {
-    await load("force", { showSpinner: false });
+  const addComment = (taskId: string) =>
+    runAction("Couldn't add the comment", async () => {
+      const body = (commentDrafts[taskId] || "").trim();
+      if (!body) return;
+      await tasksApi.addComment(taskId, body);
+      setCommentDrafts((current) => ({ ...current, [taskId]: "" }));
+      onChanged?.();
+      await load("none", { showSpinner: false });
+    });
+
+  const acceptTask = (taskId: string) =>
+    runAction("Couldn't accept the recommendation", async () => {
+      await tasksApi.accept(taskId);
+      onChanged?.();
+      await load("none", { showSpinner: false });
+    });
+
+  const takeManualOwnership = (task: TaskItem) =>
+    runAction("Couldn't take the task over", async () => {
+      await tasksApi.create({
+        entity_type: task.entity_type,
+        entity_id: task.entity_id,
+        title: task.title,
+        description: task.description ? `${task.description}\n\nManual follow-up chosen by rep.` : "Manual follow-up chosen by rep.",
+        priority: task.priority === "high" ? "high" : task.priority === "low" ? "low" : "medium",
+        due_at: task.due_at,
+        assigned_to_id: user?.id,
+      });
+      await tasksApi.update(task.id, { status: "dismissed" });
+      onChanged?.();
+      await load("none", { showSpinner: false });
+    });
+
+  const deleteTask = (task: TaskItem) => {
+    if (!window.confirm(`Delete "${task.title}"?`)) return Promise.resolve();
+    return runAction("Couldn't delete the task", async () => {
+      await tasksApi.remove(task.id);
+      onChanged?.();
+      await load("none", { showSpinner: false });
+    });
   };
 
   if (!isVisible) return null;
@@ -642,28 +646,8 @@ function TaskCenterModal({
             <div style={{ color: colors.sub, fontSize: 13, lineHeight: 1.55 }}>
               Manual follow-ups created by you and your teammates. Assign each task to its owner so it lands in their personal queue.
             </div>
-            {SYSTEM_TASKS_ENABLED && entityType === "deal" && (refreshing || queuedRefresh) ? (
-              <div style={{ color: colors.faint, fontSize: 12.5, lineHeight: 1.5 }}>
-                {queuedRefresh ? "Beacon is updating recommendations in the background. Stored tasks stay visible while it refreshes." : "Checking whether this deal has fresher recommendation inputs..."}
-              </div>
-            ) : null}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {SYSTEM_TASKS_ENABLED ? (
-              <>
-                {openCriticalTasks.length > 0 ? (
-                  <span style={{ borderRadius: 999, padding: "5px 10px", background: colors.redSoft, color: colors.red, border: "1px solid #ffd0d8", fontSize: 12, fontWeight: 800 }}>
-                    {openCriticalTasks.length} critical
-                  </span>
-                ) : null}
-                <span style={{ borderRadius: 999, padding: "5px 10px", background: colors.violetSoft, color: colors.violet, border: "1px solid #eadbff", fontSize: 12, fontWeight: 800 }}>
-                  {openSalesAiTasks.length} sales AI
-                </span>
-                <span style={{ borderRadius: 999, padding: "5px 10px", background: "#f4f7fb", color: colors.sub, border: `1px solid ${colors.border}`, fontSize: 12, fontWeight: 800 }}>
-                  {openHygieneTasks.length} hygiene
-                </span>
-              </>
-            ) : null}
             <span style={{ borderRadius: 999, padding: "5px 10px", background: colors.primarySoft, color: colors.primary, border: "1px solid #d5e5ff", fontSize: 12, fontWeight: 800 }}>
               {openManualTasks.length} manual
             </span>
@@ -701,111 +685,33 @@ function TaskCenterModal({
               <button type="button" onClick={resetForm} style={{ borderRadius: 10, border: `1px solid ${colors.border}`, background: "#fff", color: colors.sub, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
                 Cancel
               </button>
-              <button type="button" onClick={createTask} disabled={!isMeaningfulTaskTitle(title)} style={{ borderRadius: 10, border: "none", background: isMeaningfulTaskTitle(title) ? colors.primary : "#e8eef5", color: isMeaningfulTaskTitle(title) ? "#fff" : "#94a3b8", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: isMeaningfulTaskTitle(title) ? "pointer" : "default" }}>
-                Save task
+              <button type="button" onClick={() => void createTask()} disabled={!isMeaningfulTaskTitle(title) || creating} style={{ borderRadius: 10, border: "none", background: isMeaningfulTaskTitle(title) && !creating ? colors.primary : "#e8eef5", color: isMeaningfulTaskTitle(title) && !creating ? "#fff" : "#94a3b8", padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: isMeaningfulTaskTitle(title) && !creating ? "pointer" : "default" }}>
+                {creating ? "Saving…" : "Save task"}
               </button>
             </div>
           </div>
         ) : null}
 
+        {actionError ? (
+          <div role="alert" style={{ border: "1px solid #ffd0d8", background: colors.redSoft, color: colors.red, borderRadius: 12, padding: "10px 12px", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><AlertTriangle size={14} />{actionError}</span>
+            <button type="button" aria-label="Dismiss error" onClick={() => setActionError("")} style={{ background: "none", border: "none", color: colors.red, cursor: "pointer", padding: 0 }}>
+              <X size={14} />
+            </button>
+          </div>
+        ) : null}
+
         {loading ? (
           <div style={{ color: colors.faint, padding: "8px 4px" }}>Loading tasks…</div>
+        ) : loadError ? (
+          <div role="alert" style={{ border: "1px solid #ffd0d8", background: colors.redSoft, color: colors.red, borderRadius: 16, padding: "16px 18px", fontSize: 13, display: "grid", gap: 10, justifyItems: "start" }}>
+            <span>Couldn't load tasks: {loadError}</span>
+            <button type="button" onClick={() => void load("none", { showSpinner: true })} style={{ borderRadius: 10, border: `1px solid ${colors.border}`, background: "#fff", color: colors.sub, padding: "7px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+              Retry
+            </button>
+          </div>
         ) : (
           <>
-            {openCriticalTasks.length > 0 ? (
-              <div style={{ display: "grid", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, color: colors.red, fontWeight: 800 }}>
-                  <AlertTriangle size={14} color={colors.red} />
-                  <span>Critical — Action Required</span>
-                </div>
-                {openCriticalTasks.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    entityLabel={entityLabel}
-                    commentDraft={commentDrafts[task.id] || ""}
-                    outcomeDraft={outcomeDrafts[task.id] || ""}
-                    onCommentDraftChange={(value) => setCommentDrafts((current) => ({ ...current, [task.id]: value }))}
-                    onOutcomeDraftChange={(value) => setOutcomeDrafts((current) => ({ ...current, [task.id]: value }))}
-                    onAddComment={() => addComment(task.id)}
-                    onComplete={() => completeTask(task)}
-                    onDismiss={() => patchTask(task.id, { status: "dismissed" })}
-                    onAccept={() => acceptTask(task.id)}
-                    onManualTakeover={() => takeManualOwnership(task)}
-                    onDelete={() => deleteTask(task)}
-                    canDelete={Boolean(user && ((user.role === "admin" || user.role === "superadmin") || user.id === task.created_by_id))}
-                  />
-                ))}
-              </div>
-            ) : null}
-
-            {SYSTEM_TASKS_ENABLED ? (
-            <div style={{ display: "grid", gap: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, color: colors.text, fontWeight: 800 }}>
-                <Sparkles size={14} color={colors.violet} />
-                <span>Sales AI — CRM Updates</span>
-              </div>
-              {openSalesAiTasks.length === 0 ? (
-                <div style={{ border: `1px dashed ${colors.border}`, borderRadius: 16, background: "#fff", padding: "22px 18px", color: colors.faint }}>
-                  No active CRM-update recommendations. When buyer signals imply a stage, amount, close-date, MEDDPICC, or stakeholder change, Beacon will surface it here.
-                </div>
-              ) : (
-                openSalesAiTasks.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    entityLabel={entityLabel}
-                    commentDraft={commentDrafts[task.id] || ""}
-                    outcomeDraft={outcomeDrafts[task.id] || ""}
-                    onCommentDraftChange={(value) => setCommentDrafts((current) => ({ ...current, [task.id]: value }))}
-                    onOutcomeDraftChange={(value) => setOutcomeDrafts((current) => ({ ...current, [task.id]: value }))}
-                    onAddComment={() => addComment(task.id)}
-                    onComplete={() => completeTask(task)}
-                    onDismiss={() => patchTask(task.id, { status: "dismissed" })}
-                    onAccept={() => acceptTask(task.id)}
-                    onManualTakeover={() => takeManualOwnership(task)}
-                    onDelete={() => deleteTask(task)}
-                    canDelete={Boolean(user && ((user.role === "admin" || user.role === "superadmin") || user.id === task.created_by_id))}
-                  />
-                ))
-              )}
-            </div>
-            ) : null}
-
-            {openHygieneTasks.length > 0 ? (
-              <div style={{ display: "grid", gap: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => setHygieneOpen((current) => !current)}
-                  style={{ display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", color: colors.sub, fontWeight: 800, cursor: "pointer", padding: 0, textAlign: "left" }}
-                >
-                  {hygieneOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                  <Wrench size={13} color={colors.faint} />
-                  <span>Hygiene ({openHygieneTasks.length})</span>
-                </button>
-                {hygieneOpen
-                  ? openHygieneTasks.map((task) => (
-                      <TaskCard
-                        key={task.id}
-                        task={task}
-                        entityLabel={entityLabel}
-                        commentDraft={commentDrafts[task.id] || ""}
-                        outcomeDraft={outcomeDrafts[task.id] || ""}
-                        onCommentDraftChange={(value) => setCommentDrafts((current) => ({ ...current, [task.id]: value }))}
-                        onOutcomeDraftChange={(value) => setOutcomeDrafts((current) => ({ ...current, [task.id]: value }))}
-                        onAddComment={() => addComment(task.id)}
-                        onComplete={() => completeTask(task)}
-                        onDismiss={() => patchTask(task.id, { status: "dismissed" })}
-                        onAccept={() => acceptTask(task.id)}
-                        onManualTakeover={() => takeManualOwnership(task)}
-                        onDelete={() => deleteTask(task)}
-                        canDelete={Boolean(user && ((user.role === "admin" || user.role === "superadmin") || user.id === task.created_by_id))}
-                      />
-                    ))
-                  : null}
-              </div>
-            ) : null}
-
             <div style={{ display: "grid", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, color: colors.text, fontWeight: 800 }}>
                 <MessageSquare size={14} color={colors.primary} />
@@ -883,11 +789,6 @@ function TaskCenterModal({
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            {SYSTEM_TASKS_ENABLED && entityType === "deal" ? (
-              <button type="button" onClick={() => void refreshRecommendations()} disabled={refreshing} style={{ borderRadius: 10, border: `1px solid ${colors.border}`, background: "#fff", color: colors.sub, padding: "9px 12px", fontSize: 12, fontWeight: 700, cursor: refreshing ? "default" : "pointer", display: "inline-flex", gap: 6, alignItems: "center", opacity: refreshing ? 0.7 : 1 }}>
-                <Sparkles size={14} /> {refreshing ? "Refreshing..." : "Refresh AI"}
-              </button>
-            ) : null}
             <button type="button" onClick={() => setShowCreate((current) => !current)} style={{ borderRadius: 10, border: `1px solid ${colors.primary}`, background: colors.primary, color: "#fff", padding: "9px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "inline-flex", gap: 6, alignItems: "center" }}>
               <Plus size={14} /> Manual task
             </button>
@@ -914,11 +815,6 @@ function TaskCenterModal({
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              {SYSTEM_TASKS_ENABLED && entityType === "deal" ? (
-                <button type="button" onClick={() => void refreshRecommendations()} disabled={refreshing} style={{ borderRadius: 10, border: `1px solid ${colors.border}`, background: "#fff", color: colors.sub, padding: "9px 12px", fontSize: 12, fontWeight: 700, cursor: refreshing ? "default" : "pointer", display: "inline-flex", gap: 6, alignItems: "center", opacity: refreshing ? 0.7 : 1 }}>
-                  <Sparkles size={14} /> {refreshing ? "Refreshing..." : "Refresh AI"}
-                </button>
-              ) : null}
               <button type="button" onClick={() => setShowCreate((current) => !current)} style={{ borderRadius: 10, border: `1px solid ${colors.primary}`, background: colors.primary, color: "#fff", padding: "9px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "inline-flex", gap: 6, alignItems: "center" }}>
                 <Plus size={14} /> Manual task
               </button>

@@ -1,22 +1,18 @@
 /**
- * Performance Analytics tab surfaces — Scorecard / Funnel / Risk / Forecast /
- * Rankings / Targets. All six live inside the Sales Analytics page as tabs.
+ * Performance Analytics tab surfaces — Funnel / Forecast / Pipeline Health /
+ * Outreach Analysis / Incentive, shown as tabs inside the Sales Analytics page.
  *
  * Visual language matches SalesAnalytics.tsx: inline styles, warm/cool pastel
  * palette, 18–22px radii, 11px uppercase labels, generous whitespace.
  * Charts via recharts (already a dep).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   LabelList,
   Legend,
-  PolarAngleAxis,
-  RadialBar,
-  RadialBarChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -27,23 +23,16 @@ import {
   AlertTriangle,
   BarChart3,
   Building2,
-  CheckCircle2,
   Download,
-  Gauge,
   Layers,
   LoaderCircle,
   Medal,
-  Save,
-  Target,
-  TrendingDown,
   TrendingUp,
   Trophy,
-  Users as UsersIcon,
 } from "lucide-react";
 import {
   analyticsApi,
   performanceApi,
-  type AnalyticsSettings,
   type DealHealthResponse,
   type RedAlertDeal,
   type PipelineBucketDeal,
@@ -54,11 +43,7 @@ import {
   type SalesDashboard,
   type SalesStageBucket,
   type SalesPipelineOwnerRow,
-  type SalesRepActivityRow,
   type SalesRepWeeklyActivityRow,
-  type ScorecardBlock,
-  type ScorecardMetric,
-  type ScorecardResponse,
   type IncentiveResponse,
   type IncentiveDealRow,
   type IncentiveDealsResponse,
@@ -336,340 +321,6 @@ function prettyStage(s: string): string {
     .split("_")
     .map((w) => STAGE_WORD_OVERRIDES[w.toLowerCase()] ?? w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
-}
-
-function fmtMoney(v: number): string {
-  if (!v) return "$0";
-  if (Math.abs(v) >= 1_000_000) return `$${(v / 1_000_000).toFixed(2)}M`;
-  if (Math.abs(v) >= 1_000) return `$${(v / 1_000).toFixed(0)}K`;
-  return `$${v.toFixed(0)}`;
-}
-
-function fmtScorecardValue(key: string, value: number): string {
-  if (["connect_rate", "reply_rate", "demo_show_up_rate", "win_rate"].includes(key)) {
-    return `${(value * 100).toFixed(1)}%`;
-  }
-  if (key === "avg_cycle_time_days") return value ? `${value.toFixed(1)}d` : "—";
-  if (key === "touches_per_won") return value ? value.toFixed(1) : "—";
-  return Number.isInteger(value) ? `${value}` : value.toFixed(1);
-}
-
-// ── Scorecard tab ──────────────────────────────────────────────────────────
-
-function ScorecardMetricCard({ m }: { m: ScorecardMetric }) {
-  const rag = m.rag ?? "neutral";
-  const tint = m.rag ? RAG_TINT[m.rag] : { bg: "#fff", border: PALETTE.hairline, text: PALETTE.muted, dot: PALETTE.subtle };
-  const pct = m.attainment == null ? null : Math.round(m.attainment * 100);
-  return (
-    <div
-      style={{
-        padding: 16,
-        borderRadius: 16,
-        background: PALETTE.panel,
-        border: `1px solid ${PALETTE.hairline}`,
-        display: "flex",
-        flexDirection: "column",
-        gap: 12,
-        minHeight: 118,
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", color: PALETTE.subtle, textTransform: "uppercase" }}>
-          {m.label}
-        </span>
-        {m.rag && (
-          <span
-            title={m.rag.toUpperCase()}
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: 999,
-              background: tint.dot,
-              flexShrink: 0,
-              marginTop: 4,
-            }}
-          />
-        )}
-      </div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-        <span style={{ fontSize: 26, lineHeight: 1, fontWeight: 800, color: PALETTE.text }}>
-          {fmtScorecardValue(m.key, m.value)}
-        </span>
-        {m.target != null && (
-          <span style={{ fontSize: 12, color: PALETTE.subtle }}>/ {fmtScorecardValue(m.key, m.target)}</span>
-        )}
-      </div>
-      {pct != null && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div style={{ flex: 1, height: 5, background: "#f1f5fa", borderRadius: 999, overflow: "hidden" }}>
-            <div
-              style={{
-                width: `${Math.min(100, pct)}%`,
-                height: "100%",
-                background: tint.dot,
-                transition: "width 0.3s",
-              }}
-            />
-          </div>
-          <span style={{ fontSize: 11, fontWeight: 700, color: tint.text, fontVariantNumeric: "tabular-nums", minWidth: 32, textAlign: "right" }}>
-            {pct}%
-          </span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ScorecardBlockPanel({ block, icon }: { block: ScorecardBlock; icon: React.ReactNode }) {
-  const title = (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-      <span
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: 8,
-          background: PALETTE.tintBlue,
-          color: PALETTE.tintBlueText,
-          display: "grid",
-          placeItems: "center",
-        }}
-      >
-        {icon}
-      </span>
-      {block.title}
-    </span>
-  );
-  return (
-    <Panel title={title}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
-        {block.metrics.map((m) => (
-          <ScorecardMetricCard key={m.key} m={m} />
-        ))}
-      </div>
-    </Panel>
-  );
-}
-
-export function ScorecardTab({ reps }: { reps: RepSummary[] }) {
-  const { user, isAdmin } = useAuth();
-  const [repId, setRepId] = useState<string | undefined>(isAdmin ? undefined : user?.id);
-  const [period, setPeriod] = useState<"week" | "month">("week");
-  const [data, setData] = useState<ScorecardResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Every fetch in this file guards with the same `cancelled` flag as the
-  // Overview page: switching filters fires overlapping requests, and without it
-  // a slow earlier response lands last and wins over the scope now on screen.
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    performanceApi
-      .getScorecard({ rep_id: repId, period })
-      .then((payload) => {
-        if (!cancelled) setData(payload);
-      })
-      .catch((e: Error) => {
-        if (!cancelled) setError(e.message ?? "Failed to load scorecard");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [repId, period]);
-
-  const attainment = data?.header.overall_attainment ?? 0;
-  const attainmentPct = Math.min(150, Math.round(attainment * 100));
-  const rag = data?.header.overall_rag ?? "red";
-  const tint = RAG_TINT[rag] ?? RAG_TINT.red;
-
-  return (
-    <div style={{ display: "grid", gap: 18 }}>
-      <Panel>
-        <div style={{ display: "flex", gap: 24, alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ width: 170, height: 170, flexShrink: 0, position: "relative" }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <RadialBarChart
-                innerRadius="68%"
-                outerRadius="100%"
-                data={[{ name: "att", value: attainmentPct, fill: tint.dot }]}
-                startAngle={90}
-                endAngle={-270}
-              >
-                <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-                <RadialBar background={{ fill: "#f1f5fa" }} dataKey="value" cornerRadius={10} />
-              </RadialBarChart>
-            </ResponsiveContainer>
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                display: "grid",
-                placeItems: "center",
-                pointerEvents: "none",
-              }}
-            >
-              <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: 32, fontWeight: 800, color: PALETTE.text, lineHeight: 1 }}>{attainmentPct}%</div>
-                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: PALETTE.subtle, textTransform: "uppercase", marginTop: 4 }}>
-                  Attainment
-                </div>
-              </div>
-            </div>
-          </div>
-          <div style={{ flex: 1, minWidth: 260, display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <Pill tone="neutral">{data?.header.period_label ?? "—"}</Pill>
-              {data?.header.role && <Pill tone="blue">{data.header.role.toUpperCase()}</Pill>}
-              <Pill tone={rag === "green" ? "green" : rag === "amber" ? "amber" : "red"}>
-                {rag === "green" ? "On track" : rag === "amber" ? "At risk" : "Off target"}
-              </Pill>
-            </div>
-            <h2 style={{ margin: 0, fontSize: 28, fontWeight: 800, color: PALETTE.text, letterSpacing: "-0.02em" }}>
-              {data?.header.rep_name ?? "—"}
-            </h2>
-            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.65, color: PALETTE.muted, maxWidth: 520 }}>
-              Performance scorecard summarizes activity, outcomes, and efficiency against the configured
-              {period === "week" ? " weekly" : " monthly"} target. RAG badges reflect attainment against role-specific targets.
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            {isAdmin && <RepPicker reps={reps} value={repId} onChange={setRepId} />}
-            <SegmentedControl
-              value={period}
-              onChange={setPeriod}
-              options={[
-                { value: "week", label: "Week" },
-                { value: "month", label: "Month" },
-              ]}
-            />
-          </div>
-        </div>
-      </Panel>
-
-      {error && <ErrorBanner message={error} />}
-      {loading && !data && <Loading />}
-
-      {data && (
-        <>
-          <ScorecardBlockPanel block={data.activity} icon={<TrendingUp size={15} />} />
-          <ScorecardBlockPanel block={data.outcomes} icon={<Target size={15} />} />
-          <ScorecardBlockPanel block={data.efficiency} icon={<Gauge size={15} />} />
-
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 18 }}>
-            <Panel title="Pipeline delta" subtitle={`New deal flow during this ${period}`}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
-                <StatTile label="New opportunities" value={String(data.pipeline_delta.created_count)} hint="Deals created" />
-                <StatTile label="Added ACV" value={fmtMoney(data.pipeline_delta.created_value)} hint="Sum of new deal value" />
-                <StatTile label="Not Fit / Lost" value={String(data.pipeline_delta.exited_count)} hint="Deals moved out" tone="red" />
-              </div>
-            </Panel>
-
-            <Panel
-              title="At-risk deals"
-              subtitle="Open deals over the stuck-dwell threshold for their current stage."
-              action={
-                <span style={{ fontSize: 12, fontWeight: 700, color: PALETTE.tintRedText }}>
-                  {data.at_risk_deals.length} flagged
-                </span>
-              }
-            >
-              {data.at_risk_deals.length === 0 ? (
-                <EmptyState icon={<CheckCircle2 size={22} />} text="No stuck deals. 🎉" />
-              ) : (
-                <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column" }}>
-                  {data.at_risk_deals.slice(0, 8).map((d) => (
-                    <li
-                      key={d.deal_id}
-                      style={{
-                        padding: "12px 0",
-                        borderBottom: `1px solid ${PALETTE.hairline}`,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 12,
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <Link
-                          to={`/deals/${d.deal_id}`}
-                          style={{ fontSize: 14, fontWeight: 700, color: PALETTE.text, textDecoration: "none" }}
-                        >
-                          {d.deal_name}
-                        </Link>
-                        <div style={{ fontSize: 12, color: PALETTE.muted, marginTop: 2 }}>
-                          {prettyStage(d.stage)} · {d.dwell_days}d in stage · target {d.threshold_days}d
-                        </div>
-                      </div>
-                      <Pill tone="red">+{d.over_by_days}d over</Pill>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function StatTile({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  tone?: "red";
-}) {
-  const color = tone === "red" ? PALETTE.tintRedText : PALETTE.text;
-  return (
-    <div
-      style={{
-        padding: 16,
-        borderRadius: 14,
-        border: `1px solid ${PALETTE.hairline}`,
-        background: "#fcfdff",
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-      }}
-    >
-      <span style={{ fontSize: 11, fontWeight: 700, color: PALETTE.subtle, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-        {label}
-      </span>
-      <span style={{ fontSize: 24, fontWeight: 800, color, lineHeight: 1 }}>{value}</span>
-      <span style={{ fontSize: 12, color: PALETTE.muted }}>{hint}</span>
-    </div>
-  );
-}
-
-function EmptyState({ icon, text }: { icon: React.ReactNode; text: string }) {
-  return (
-    <div
-      style={{
-        padding: "32px 20px",
-        display: "grid",
-        placeItems: "center",
-        gap: 8,
-        border: `1px dashed ${PALETTE.hairline}`,
-        borderRadius: 14,
-        background: "#fafcff",
-        color: PALETTE.muted,
-        fontSize: 13,
-      }}
-    >
-      <span style={{ color: PALETTE.tintGreenText }}>{icon}</span>
-      {text}
-    </div>
-  );
 }
 
 // ── Funnel tab ─────────────────────────────────────────────────────────────
@@ -2059,204 +1710,6 @@ export function RankingsTab() {
   );
 }
 
-// ── Targets (Settings) tab ─────────────────────────────────────────────────
-
-function TargetCard({
-  title,
-  subtitle,
-  data,
-  onChange,
-  step = 1,
-}: {
-  title: string;
-  subtitle?: string;
-  data: Record<string, number>;
-  onChange: (next: Record<string, number>) => void;
-  step?: number;
-}) {
-  return (
-    <Panel title={title} subtitle={subtitle}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
-        {Object.entries(data).map(([key, value]) => (
-          <label key={key} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: PALETTE.subtle, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              {prettyStage(key)}
-            </span>
-            <input
-              type="number"
-              step={step}
-              value={value}
-              onChange={(e) => onChange({ ...data, [key]: Number(e.target.value) })}
-              style={{
-                height: 38,
-                padding: "0 12px",
-                borderRadius: 10,
-                border: `1px solid ${PALETTE.hairline}`,
-                background: "#fff",
-                fontSize: 14,
-                fontWeight: 600,
-                color: PALETTE.text,
-                outline: "none",
-                fontVariantNumeric: "tabular-nums",
-              }}
-            />
-          </label>
-        ))}
-      </div>
-    </Panel>
-  );
-}
-
-export function TargetsTab() {
-  const { isAdmin } = useAuth();
-  const [settings, setSettings] = useState<AnalyticsSettings | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const savedTimeoutRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    performanceApi
-      .getSettings()
-      .then(setSettings)
-      .catch((e: Error) => setError(e.message));
-  }, []);
-
-  if (!isAdmin) {
-    return (
-      <Panel
-        title="Performance targets"
-        subtitle="Only admins can edit weekly/monthly targets, stuck-deal thresholds, and stage probabilities."
-      >
-        <div style={{ padding: 24, border: `1px dashed ${PALETTE.hairline}`, borderRadius: 14, background: "#fafcff", textAlign: "center", color: PALETTE.muted, fontSize: 13 }}>
-          You need admin permissions to edit these settings.
-        </div>
-      </Panel>
-    );
-  }
-
-  if (error) return <ErrorBanner message={error} />;
-  if (!settings) return <Loading />;
-
-  async function save() {
-    if (!settings) return;
-    setSaving(true);
-    setSaved(false);
-    try {
-      const next = await performanceApi.updateSettings(settings);
-      setSettings(next);
-      setSaved(true);
-      if (savedTimeoutRef.current) window.clearTimeout(savedTimeoutRef.current);
-      savedTimeoutRef.current = window.setTimeout(() => setSaved(false), 2500);
-    } catch (e: any) {
-      setError(e?.message ?? "Failed to save");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div style={{ display: "grid", gap: 18 }}>
-      <Panel
-        title="Performance targets"
-        subtitle="Edit per-role weekly and monthly targets, stuck-deal thresholds by stage, stage probabilities, and RAG bands. Changes apply to all dashboards immediately."
-        action={
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            {saved && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: PALETTE.tintGreenText }}>
-                <CheckCircle2 size={14} /> Saved
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={save}
-              disabled={saving}
-              style={{
-                height: 36,
-                padding: "0 18px",
-                borderRadius: 999,
-                border: "none",
-                background: PALETTE.text,
-                color: "#fff",
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: saving ? "wait" : "pointer",
-                opacity: saving ? 0.6 : 1,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <Save size={14} />
-              {saving ? "Saving…" : "Save changes"}
-            </button>
-          </div>
-        }
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <Pill tone="blue">
-            <UsersIcon size={12} /> AE + SDR roles
-          </Pill>
-          <Pill tone="coral">
-            <Layers size={12} /> {Object.keys(settings.stuck_thresholds_days).length} stage thresholds
-          </Pill>
-          <Pill tone="green">
-            <Trophy size={12} /> Workspace TZ {settings.workspace_timezone}
-          </Pill>
-        </div>
-      </Panel>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 18 }}>
-        <TargetCard
-          title="Weekly targets — AE"
-          subtitle="Activities and outcomes expected per AE per ISO week."
-          data={settings.weekly_targets.ae ?? {}}
-          onChange={(next) => setSettings({ ...settings, weekly_targets: { ...settings.weekly_targets, ae: next } })}
-        />
-        <TargetCard
-          title="Weekly targets — SDR"
-          subtitle="Prospecting-heavy targets for SDRs."
-          data={settings.weekly_targets.sdr ?? {}}
-          onChange={(next) => setSettings({ ...settings, weekly_targets: { ...settings.weekly_targets, sdr: next } })}
-        />
-        <TargetCard
-          title="Monthly targets — AE"
-          data={settings.monthly_targets.ae ?? {}}
-          onChange={(next) => setSettings({ ...settings, monthly_targets: { ...settings.monthly_targets, ae: next } })}
-        />
-        <TargetCard
-          title="Monthly targets — SDR"
-          data={settings.monthly_targets.sdr ?? {}}
-          onChange={(next) => setSettings({ ...settings, monthly_targets: { ...settings.monthly_targets, sdr: next } })}
-        />
-      </div>
-
-      <TargetCard
-        title="Stuck-deal thresholds"
-        subtitle="Dwell time (days) in a stage before a deal is flagged on the Risk tab. Keep these tight — they exist to force movement."
-        data={settings.stuck_thresholds_days}
-        onChange={(next) => setSettings({ ...settings, stuck_thresholds_days: next })}
-      />
-
-      <TargetCard
-        title="Stage probabilities"
-        subtitle="Used for weighted pipeline math. Values between 0 and 1."
-        data={settings.stage_probabilities}
-        step={0.05}
-        onChange={(next) => setSettings({ ...settings, stage_probabilities: next })}
-      />
-
-      <TargetCard
-        title="RAG bands"
-        subtitle="Attainment thresholds. green_min = 1.0 means ≥100% is Green; amber_min = 0.70 means 70–99% is Amber; below is Red."
-        data={settings.rag_bands as unknown as Record<string, number>}
-        step={0.05}
-        onChange={(next) => setSettings({ ...settings, rag_bands: next as typeof settings.rag_bands })}
-      />
-    </div>
-  );
-}
-
 // ── Tab strip + router integration ─────────────────────────────────────────
 
 // ── Outreach Analysis tab ─────────────────────────────────────────────────
@@ -2618,7 +2071,7 @@ function IncentiveDealsModal({
   onClose: () => void;
 }) {
   const bucketLabel = bucket === "direct_sql" ? "Direct SQL" : "Qualified";
-  const dateHeader = bucket === "direct_sql" ? "Date of Meeting" : "Date of Conversion";
+  const dateHeader = bucket === "direct_sql" ? "Date of Meeting" : "Date Qualified";
   return (
     <div
       role="dialog"
@@ -2965,18 +2418,15 @@ function IncentiveTab({ filters = EMPTY_FILTER_SCOPE }: { filters?: AnalyticsFil
   );
 }
 
-// Visibility flags — set to false to hide a tab, true to show
-const SHOW_TAB_SCORECARD   = false;
+// Visibility flags — set to false to hide a tab, true to show. (The Scorecard
+// and Targets tabs sat behind always-false flags and were removed.)
 const SHOW_TAB_FUNNEL      = true;
 const SHOW_TAB_FORECAST    = true;
-const SHOW_TAB_TARGETS     = false;
 
 const _ALL_PERFORMANCE_TABS = [
-  { key: "scorecard",          label: "Scorecard",         icon: Target,        show: SHOW_TAB_SCORECARD },
   { key: "funnel",             label: "Funnel",            icon: Layers,        show: SHOW_TAB_FUNNEL },
   { key: "forecast",           label: "Forecast",          icon: TrendingUp,    show: SHOW_TAB_FORECAST },
   { key: "risk",               label: "Pipeline Health",   icon: AlertTriangle, show: true },
-  { key: "targets",            label: "Targets",           icon: Gauge,         show: SHOW_TAB_TARGETS },
   { key: "outreach-analysis",  label: "Outreach Analysis", icon: BarChart3,     show: true },
   { key: "incentive",          label: "Incentive",         icon: Trophy,        show: true },
 ] as const;
@@ -2996,21 +2446,16 @@ export function PerformanceTabContent({
   filters?: AnalyticsFilterScope;
 }) {
   switch (tab) {
-    // Scorecard / Forecast / Targets are behind SHOW_TAB_* flags and keep
-    // their own period + rep controls; they are not wired to the global bar
-    // until they are turned back on. Funnel now reads the global bar's
-    // Custom Range box (see FunnelTab's customRangeActive) but otherwise
-    // keeps its own Week/Month/Quarter control the same as before.
-    case "scorecard":
-      return <ScorecardTab reps={reps} />;
+    // Forecast keeps its own period + rep controls; it is not wired to the
+    // global bar. Funnel reads the global bar's Custom Range box (see
+    // FunnelTab's customRangeActive) but otherwise keeps its own
+    // Week/Month/Quarter control.
     case "funnel":
       return <FunnelTab reps={reps} filters={filters} />;
     case "risk":
       return <RiskTab filters={filters} />;
     case "forecast":
       return <ForecastTab reps={reps} />;
-    case "targets":
-      return <TargetsTab />;
     case "outreach-analysis":
       return <OutreachAnalysisTab filters={filters} />;
     case "incentive":

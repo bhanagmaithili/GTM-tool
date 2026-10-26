@@ -2,6 +2,7 @@ import { CSSProperties, ReactNode } from "react";
 import { CheckCircle2, ExternalLink } from "lucide-react";
 
 import type { Contact, DealStageSetting } from "../types";
+import { isExternalHref, safeHref } from "../lib/safeHref";
 
 export const colors = {
   bg: "#f4f7fb",
@@ -246,14 +247,16 @@ export function NewsSignalCard({
   borderColor: string;
   background: string;
 }) {
+  // News/signal URLs come from enrichment vendors; unsafe schemes render as a plain card.
+  const href = safeHref(item.url);
   const content = (
     <>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
         <div style={{ color: colors.text, fontSize: 13, fontWeight: 700 }}>{item.title}</div>
-        {item.url ? <ExternalLink size={14} style={{ color: colors.primary, flexShrink: 0, marginTop: 1 }} /> : null}
+        {href ? <ExternalLink size={14} style={{ color: colors.primary, flexShrink: 0, marginTop: 1 }} /> : null}
       </div>
       {item.snippet ? <div style={{ color: colors.sub, fontSize: 12.5, lineHeight: 1.5, marginTop: 4 }}>{item.snippet}</div> : null}
-      {item.url ? <div style={{ marginTop: 8, fontSize: 11, fontWeight: 700, color: colors.primary }}>Open source</div> : null}
+      {href ? <div style={{ marginTop: 8, fontSize: 11, fontWeight: 700, color: colors.primary }}>Open source</div> : null}
     </>
   );
 
@@ -265,12 +268,13 @@ export function NewsSignalCard({
     textDecoration: "none",
   };
 
-  if (!item.url) {
+  if (!href) {
     return <div style={sharedStyle}>{content}</div>;
   }
 
+  const external = isExternalHref(href);
   return (
-    <a href={item.url} target="_blank" rel="noreferrer" style={{ ...sharedStyle, display: "block" }}>
+    <a href={href} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined} style={{ ...sharedStyle, display: "block" }}>
       {content}
     </a>
   );
@@ -354,32 +358,46 @@ export function SourceLinks({ items }: { items: EvidenceSource[] }) {
     <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
       <div style={{ color: colors.faint, fontSize: 11, fontWeight: 800, letterSpacing: 0.3 }}>SOURCES</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {items.map((item) => (
-          <a
-            key={`${item.url}-${item.title}`}
-            href={item.url}
-            target="_blank"
-            rel="noreferrer"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              textDecoration: "none",
-              borderRadius: 999,
-              border: `1px solid ${colors.border}`,
-              background: "#fff",
-              color: colors.primary,
-              padding: "6px 10px",
-              fontSize: 12,
-              fontWeight: 700,
-              maxWidth: "100%",
-            }}
-            title={item.snippet || item.title}
-          >
-            <ExternalLink size={12} />
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>{item.title}</span>
-          </a>
-        ))}
+        {items.map((item) => {
+          const href = safeHref(item.url);
+          const chipStyle: CSSProperties = {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            textDecoration: "none",
+            borderRadius: 999,
+            border: `1px solid ${colors.border}`,
+            background: "#fff",
+            color: href ? colors.primary : colors.sub,
+            padding: "6px 10px",
+            fontSize: 12,
+            fontWeight: 700,
+            maxWidth: "100%",
+          };
+          const label = <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>{item.title}</span>;
+          // Source URLs come from AI research output; unsafe schemes stay plain text.
+          if (!href) {
+            return (
+              <span key={`${item.url}-${item.title}`} style={chipStyle} title={item.snippet || item.title}>
+                {label}
+              </span>
+            );
+          }
+          const external = isExternalHref(href);
+          return (
+            <a
+              key={`${item.url}-${item.title}`}
+              href={href}
+              target={external ? "_blank" : undefined}
+              rel={external ? "noreferrer" : undefined}
+              style={chipStyle}
+              title={item.snippet || item.title}
+            >
+              <ExternalLink size={12} />
+              {label}
+            </a>
+          );
+        })}
       </div>
     </div>
   );

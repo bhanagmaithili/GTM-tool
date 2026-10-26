@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import type { DataRoomItem } from "../../types";
+import { isExternalHref, safeHref } from "../../lib/safeHref";
 
 const ACCENT = "#4d7c0f";
 const BORDER = "#e8eef5";
@@ -17,6 +18,10 @@ export default function PreviewModal({
   item: DataRoomItem;
   onClose: () => void;
 }) {
+  // embed_url is typed in by users; a javascript: URL in the iframe or the
+  // link would run inside the CRM's origin, so only web links are embedded.
+  const href = safeHref(item.embed_url);
+  const embeddable = isExternalHref(href);
   return (
     <div
       onClick={onClose}
@@ -67,16 +72,23 @@ export default function PreviewModal({
           </button>
         </div>
         <div style={{ flex: 1, minHeight: 0, background: "#f8fbff" }}>
-          <iframe
-            title={item.title}
-            src={item.embed_url}
-            style={{ width: "100%", height: "100%", minHeight: "60vh", border: 0, display: "block", background: "#fff" }}
-          />
+          {embeddable ? (
+            <iframe
+              title={item.title}
+              src={href}
+              style={{ width: "100%", height: "100%", minHeight: "60vh", border: 0, display: "block", background: "#fff" }}
+            />
+          ) : (
+            <div style={{ padding: "48px 16px", textAlign: "center", fontSize: 13, color: MUTED }}>
+              This link can't be previewed. Only http(s) links can be embedded.
+            </div>
+          )}
         </div>
+        {href ? (
         <a
-          href={item.embed_url}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={href}
+          target={isExternalHref(href) ? "_blank" : undefined}
+          rel={isExternalHref(href) ? "noopener noreferrer" : undefined}
           style={{
             display: "flex",
             alignItems: "center",
@@ -92,6 +104,7 @@ export default function PreviewModal({
         >
           Open in new tab
         </a>
+        ) : null}
       </div>
     </div>
   );

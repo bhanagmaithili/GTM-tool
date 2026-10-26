@@ -1,23 +1,11 @@
 import "./sales-analytics-refresh.css";
 import { formatDateOnly, parseDateOnly } from "../lib/utils";
-
-// ── Visibility flags — set to false to hide, true to show ────────────────────
-// Beacon Readout is also gated server-side (SHOW_BEACON_READOUT in
-// app/api/v1/endpoints/analytics.py, which now returns an empty highlights
-// list). Both must be flipped to bring the card back.
-const SHOW_BEACON_READOUT   = false;
-const SHOW_DEAL_VELOCITY    = false;
-const SHOW_FORECAST_VIEW    = false;
-const SHOW_MONTHLY_FUNNEL   = false;
-// ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  Label,
-  Legend,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -26,7 +14,6 @@ import {
   type TooltipProps,
 } from "recharts";
 import {
-  AlertTriangle,
   ArrowUpRight,
   BarChart3,
   CalendarRange,
@@ -40,7 +27,6 @@ import {
   Phone,
   RotateCw,
   Search,
-  Sigma,
   TrendingUp,
   Trophy,
   X,
@@ -48,15 +34,8 @@ import {
 } from "lucide-react";
 import {
   analyticsApi,
-  dealsApi,
-  tasksApi,
-  type SalesHighlight,
-  type MonthlyUniqueFunnelRow,
   type SalesActivityDrilldown,
-  type SalesActivityDrilldownRow,
   type SalesDashboard,
-  type SalesForecastRow,
-  type SalesPipelineOwnerRow,
   type MilestoneDealRow,
   type MeetingBucketDeal,
   type MeetingBookedFromDealItem,
@@ -64,25 +43,24 @@ import {
   type SalesQuotaState,
   type SalesRepActivityRow,
   type SalesRepWeeklyActivityRow,
-  type SalesStageBucket,
-  type SalesVelocityRow,
 } from "../lib/api";
 import { getCachedUsers } from "../lib/cachedFetch";
-import type { Deal, User } from "../types";
+import type { User } from "../types";
 import { useAuth } from "../lib/AuthContext";
 import { performanceApi, type RepSummary, type PodSummary } from "../lib/api";
 import { SkeletonList } from "../components/ui/Skeleton";
 import EventChips, { MqlChip } from "../components/EventChips";
-import { useStageLabels } from "../lib/stageLabels";
 import {
   PerformanceTabContent,
   PERFORMANCE_TABS,
   type AnalyticsFilterScope,
   type PerformanceTabKey,
 } from "./sales-analytics/PerformanceTabs";
+import { resolveCustomRange } from "./sales-analytics/customRange";
 
-// "All time" is modeled as a very large day-window so the existing
-// window_days → date-range math on the backend keeps working unchanged.
+// "All" is modeled as a very large day-window so the existing window_days →
+// date-range math on the backend keeps working unchanged. The backend caps it
+// at 3 years, so the button says so rather than promising all time.
 const ALL_TIME_DAYS = 36500;
 // Today / week / month / quarter / all — the spans reviews actually happen on.
 // Anything in between goes through the custom date pickers next to these.
@@ -93,7 +71,7 @@ const WINDOW_PRESETS = [
   { days: 7, label: "1W" },
   { days: 30, label: "1M" },
   { days: 90, label: "3M" },
-  { days: ALL_TIME_DAYS, label: "All" },
+  { days: ALL_TIME_DAYS, label: "All (3y)" },
 ] as const;
 const windowPresetLabel = (days: number): string =>
   WINDOW_PRESETS.find((preset) => preset.days === days)?.label ?? `${days}d`;
@@ -106,7 +84,6 @@ const PARAM_TO = "to";
 const PARAM_REPS = "reps";
 const PARAM_GEO = "geo";
 const GEO_OPTIONS = ["all", "unassigned", "America", "Rest of the World"] as const;
-const DEVELOPER_EMAILS = new Set(["sarthak@beacon.li"]);
 type SalesActivityMetric = "emails" | "manual_emails" | "instantly_emails" | "email_replies" | "calls" | "connected_calls" | "live_calls" | "linkedin_reachouts" | "meetings" | "total" | "demos_scheduled" | "demos_done" | "demos_converted" | "ae_demos_scheduled" | "ae_demos_done" | "ae_demos_converted";
 // MIRROR of the backend's connected_calls definition in
 // app/api/v1/endpoints/analytics.py. The drilldown's "Connected" toggle used to
@@ -262,20 +239,11 @@ function ChartLegend({ items }: { items: { label: string; color: string }[] }) {
     </div>
   );
 }
-// Sequential funnel colors, light → deep green, gold for the closed-won crown.
-const FUNNEL_COLORS: Record<string, string> = {
-  demo_done: "#bfe08a",
-  poc_agreed: "#9ace3d",
-  poc_wip: "#6fae27",
-  poc_done: "#4d7c0f",
-  closed_won: "#d9952b",
-};
-
-function isDeveloperUser(user?: Pick<User, "email" | "name"> | null) {
-  if (!user) return false;
-  const email = (user.email || "").trim().toLowerCase();
-  const name = (user.name || "").trim().toLowerCase();
-  return DEVELOPER_EMAILS.has(email) || name === "sarthak aitha";
+// Superadmins are the app's developers, not reps: for a superadmin viewer they
+// are hidden from the rep filter and leaderboards. This used to match one
+// hard-coded email and display name.
+function isDeveloperUser(user?: Pick<User, "role"> | null) {
+  return user?.role === "superadmin";
 }
 
 function formatShortCurrency(value?: number | null) {
@@ -701,169 +669,6 @@ function PipelineDealModal({
                   </tr>
                 </tfoot>
               )}
-            </table>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function HighlightDealsModal({
-  title,
-  subtitle,
-  deals,
-  loading,
-  creatingTasks,
-  taskMessage,
-  onCreateTasks,
-  onClose,
-}: {
-  title: string;
-  subtitle: string;
-  deals: Deal[];
-  loading: boolean;
-  creatingTasks?: boolean;
-  taskMessage?: string;
-  onCreateTasks?: () => void;
-  onClose: () => void;
-}) {
-  const { stageLabel } = useStageLabels();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const total = deals.reduce((sum, deal) => sum + Number(deal.value ?? 0), 0);
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      onClick={onClose}
-      style={{
-        position: "fixed", inset: 0, zIndex: 120,
-        background: "rgba(15, 26, 42, 0.55)",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        padding: 24, backdropFilter: "blur(4px)",
-      }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "min(980px, 100%)", maxHeight: "86vh",
-          background: "#fff", borderRadius: 18, overflow: "hidden",
-          display: "flex", flexDirection: "column",
-          boxShadow: "0 40px 80px rgba(10, 22, 40, 0.25)",
-        }}
-      >
-        <div style={{
-          padding: "18px 22px", borderBottom: "1px solid #ebeff5",
-          display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
-        }}>
-          <div>
-            <p style={{ margin: 0, fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", color: "#7556cb", textTransform: "uppercase" }}>Beacon Readout Drilldown</p>
-            <h3 style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 800, color: "#1d2b3a" }}>{title}</h3>
-            <p style={{ margin: "6px 0 0", fontSize: 13, color: "#62748a", lineHeight: 1.5 }}>{subtitle}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            style={{
-              width: 36, height: 36, borderRadius: 10, background: "#f4f6fa",
-              border: "1px solid #e0e6ef", color: "#5d6f84", fontSize: 18, lineHeight: 1,
-              cursor: "pointer", display: "grid", placeItems: "center",
-            }}
-          >×</button>
-        </div>
-        <div style={{ padding: "14px 22px", borderBottom: "1px solid #ebeff5", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, background: "#fafbfd" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: "#203244" }}>
-              {loading ? "Loading deals..." : `${deals.length} deal${deals.length === 1 ? "" : "s"}`}
-            </span>
-            {taskMessage ? <span style={{ fontSize: 12, color: "#2b8a5d", fontWeight: 700 }}>{taskMessage}</span> : null}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-            {!loading && total > 0 && (
-              <span style={{ fontSize: 13, fontWeight: 700, color: "#4561d5" }}>
-                {formatCurrency(total)} total
-              </span>
-            )}
-            {!loading && deals.length > 0 && (
-              <button
-                type="button"
-                onClick={() => downloadCsv(
-                  `${title.toLowerCase().replace(/\s+/g, "-")}`,
-                  ["Deal", "Company", "Stage", "Owner", "Close Date", "Days In Stage", "Amount"],
-                  deals.map((d) => [d.name || "", d.company_name || "", stageLabel(d.stage), d.assigned_rep_name || "Unassigned", fmtMilestoneDate(d.close_date_est), d.days_in_stage ?? 0, Number(d.value ?? 0)]),
-                )}
-                style={exportBtnStyle}
-              >
-                <Download size={13} /> Export CSV
-              </button>
-            )}
-            {!loading && deals.length > 0 && onCreateTasks ? (
-              <button
-                type="button"
-                onClick={onCreateTasks}
-                disabled={creatingTasks}
-                style={{
-                  border: "1px solid #d5e5ff",
-                  background: "#eef5ff",
-                  color: "#1f6feb",
-                  borderRadius: 10,
-                  padding: "7px 10px",
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: creatingTasks ? "default" : "pointer",
-                }}
-              >
-                {creatingTasks ? "Creating tasks..." : "Create hygiene tasks"}
-              </button>
-            ) : null}
-          </div>
-        </div>
-        <div style={{ flex: 1, overflowY: "auto", padding: loading ? 24 : "8px 0" }}>
-          {loading ? (
-            <div style={{ minHeight: 220 }}>
-              <SkeletonList rows={5} />
-            </div>
-          ) : deals.length === 0 ? (
-            <div style={{ display: "grid", placeItems: "center", gap: 8, minHeight: 220, color: "#6f8095", padding: 24, textAlign: "center" }}>
-              <strong style={{ color: "#203244" }}>No matching deals found.</strong>
-              <span>There are no current board deals that match this readout item.</span>
-            </div>
-          ) : (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <thead>
-                <tr style={{ background: "#fafbfd", position: "sticky", top: 0 }}>
-                  <th style={thSty}>Deal</th>
-                  <th style={thSty}>Company</th>
-                  <th style={thSty}>Stage</th>
-                  <th style={thSty}>Owner</th>
-                  <th style={thSty}>Close Date</th>
-                  <th style={{ ...thSty, textAlign: "right" }}>Days In Stage</th>
-                  <th style={{ ...thSty, textAlign: "right" }}>Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {deals.map((deal) => (
-                  <tr key={deal.id} style={{ borderBottom: "1px solid #f0f3f8" }}>
-                    <td style={tdSty}><span style={{ fontWeight: 700, color: "#1d2b3a" }}>{deal.name || "—"}</span></td>
-                    <td style={{ ...tdSty, color: "#62748a" }}>{deal.company_name || "—"}</td>
-                    <td style={{ ...tdSty, color: "#62748a" }}>{stageLabel(deal.stage)}</td>
-                    <td style={{ ...tdSty, color: "#62748a" }}>{deal.assigned_rep_name || "Unassigned"}</td>
-                    <td style={{ ...tdSty, color: "#62748a", whiteSpace: "nowrap" }}>{fmtMilestoneDate(deal.close_date_est)}</td>
-                    <td style={{ ...tdSty, textAlign: "right", fontWeight: 700, color: (deal.days_in_stage ?? 0) >= 30 ? "#b45309" : "#62748a" }}>{deal.days_in_stage ?? 0}d</td>
-                    <td style={{ ...tdSty, textAlign: "right", fontWeight: 700, color: Number(deal.value ?? 0) > 0 ? "#4561d5" : "#aab4c2", whiteSpace: "nowrap" }}>
-                      {Number(deal.value ?? 0) > 0 ? formatCurrency(deal.value) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
             </table>
           )}
         </div>
@@ -1554,69 +1359,6 @@ function SectionCard({
   );
 }
 
-function HighlightsCard({
-  highlights,
-  onOpenHighlight,
-}: {
-  // Accept either the current backend shape (SalesHighlight objects) or
-  // the legacy shape (plain strings) — prod currently returns strings but
-  // the frontend type says objects. Handled defensively inside the map.
-  highlights: Array<SalesHighlight | string>;
-  onOpenHighlight: (item: SalesHighlight) => void;
-}) {
-  return (
-    <SectionCard
-      title="Beacon Readout"
-      subtitle="A quick operating narrative built from the live dashboard so managers can see the signal before drilling into charts."
-      action={
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 999, background: "#f3fbe3", border: "1px solid #d8ecb4", color: "#4d7c0f", fontSize: 12, fontWeight: 700 }}>
-          <Sigma size={14} />
-          Operating summary
-        </div>
-      }
-    >
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 12 }}>
-        {highlights.map((rawItem, index) => {
-          // Backend shape shifted from `list[str]` to `list[SalesHighlight]`
-          // during a refactor; prod runs the old shape while the frontend
-          // expects the new one. Coerce here so either shape renders safely
-          // instead of throwing React #31 ("object is not a valid child").
-          const item: SalesHighlight = typeof rawItem === "string"
-            ? { key: `hl-${index}`, message: rawItem }
-            : (rawItem as SalesHighlight);
-          return (
-          <button
-            key={`${index}-${item.key ?? "hl"}`}
-            type="button"
-            onClick={() => onOpenHighlight(item)}
-            style={{
-              borderRadius: 14,
-              border: "1px solid #e3e9f2",
-              background: "linear-gradient(180deg, #fff 0%, #fbfdf6 100%)",
-              padding: 14,
-              display: "flex",
-              gap: 12,
-              alignItems: "flex-start",
-              width: "100%",
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
-            <div style={{ width: 28, height: 28, borderRadius: 10, background: "#f3fbe3", color: "#4d7c0f", display: "grid", placeItems: "center", flexShrink: 0, marginTop: 2 }}>
-              <ArrowUpRight size={14} />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#142335" }}>{item.message}</p>
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#4d7c0f" }}>Open drilldown →</span>
-            </div>
-          </button>
-          );
-        })}
-      </div>
-    </SectionCard>
-  );
-}
-
 // Headline metric + its period-over-period badge, sized to sit inline in the
 // dense leaderboard row header. Presentational only — no hooks.
 function PopStat({ label, curr, prev }: { label: string; curr: number; prev: number }) {
@@ -1931,36 +1673,6 @@ function WeeklyRepTooltip({ active, payload, label }: TooltipProps<number, strin
           >
             <span style={{ fontSize: 11.5, fontWeight: 700, color: "#8496aa", textTransform: "uppercase", letterSpacing: "0.06em" }}>Total</span>
             <span style={{ fontSize: 12.5, fontWeight: 800, color: "#1f3144", fontVariantNumeric: "tabular-nums" }}>{total}</span>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// Shared tooltip for currency-valued bar charts (forecast + pipeline). Renders
-// each series with a colored dot, its name, and a short-currency value, plus an
-// optional deal-count footer carried on the datum.
-function CurrencyBarTooltip({ active, payload, label }: TooltipProps<number, string>) {
-  if (!active || !payload || payload.length === 0) return null;
-  const dealCount = (payload[0]?.payload as { deal_count?: number } | undefined)?.deal_count;
-  return (
-    <div style={{ borderRadius: 14, border: "1px solid #dfe7f2", background: "rgba(255,255,255,0.96)", boxShadow: "0 18px 34px rgba(21, 42, 68, 0.12)", padding: "12px 14px", minWidth: 190 }}>
-      <p style={{ margin: 0, fontSize: 12, fontWeight: 800, color: "#1f3144" }}>{label}</p>
-      <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-        {payload.map((entry) => (
-          <div key={String(entry.dataKey)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: "#62748a" }}>
-              <span style={{ width: 9, height: 9, borderRadius: 999, background: entry.color ?? CHART.primary }} />
-              {entry.name}
-            </span>
-            <span style={{ fontSize: 12, fontWeight: 800, color: "#203244" }}>{formatShortCurrency(Number(entry.value ?? 0))}</span>
-          </div>
-        ))}
-        {typeof dealCount === "number" && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 6, marginTop: 2, borderTop: "1px solid #eef2f8" }}>
-            <span style={{ fontSize: 11, color: "#8696aa" }}>Deals</span>
-            <span style={{ fontSize: 12, fontWeight: 800, color: "#203244" }}>{dealCount}</span>
           </div>
         )}
       </div>
@@ -2415,175 +2127,6 @@ function RepWeeklyActivityFocus({
 }
 
 
-
-function VelocityView({
-  rows,
-  onOpenStalledDeals,
-}: {
-  rows: SalesVelocityRow[];
-  onOpenStalledDeals: (row: SalesVelocityRow) => void;
-}) {
-  const maxDays = useMemo(() => Math.max(...rows.map((row) => row.average_days_in_stage), 1), [rows]);
-
-  if (rows.length === 0) {
-    return <p className="crm-muted" style={{ margin: 0 }}>No stage velocity data yet.</p>;
-  }
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      {rows.map((row) => (
-        <button
-          key={row.key}
-          type="button"
-          onClick={() => onOpenStalledDeals(row)}
-          disabled={row.stale_deals === 0}
-          title={row.stale_deals > 0 ? `Open ${row.stale_deals} stalled deal${row.stale_deals === 1 ? "" : "s"} in ${row.label}` : "No stalled deals in this stage"}
-          style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(170px, 1fr) minmax(180px, 3fr) auto",
-            gap: 12,
-            alignItems: "center",
-            width: "100%",
-            padding: 0,
-            border: "none",
-            background: "transparent",
-            textAlign: "left",
-            cursor: row.stale_deals > 0 ? "pointer" : "default",
-            opacity: row.stale_deals > 0 ? 1 : 0.72,
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#203244", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{row.label}</p>
-            <p style={{ margin: "4px 0 0", fontSize: 12, color: row.stale_deals > 0 ? "#5a9216" : "#76879b" }}>
-              {row.deal_count} deals • {row.stale_deals} stale{row.stale_deals > 0 ? " · click to open" : ""}
-            </p>
-          </div>
-          <div style={{ height: 12, borderRadius: 999, background: "#edf2f8", overflow: "hidden" }}>
-            <div style={{ width: `${Math.max((row.average_days_in_stage / maxDays) * 100, row.average_days_in_stage > 0 ? 8 : 0)}%`, height: "100%", borderRadius: 999, background: row.color }} />
-          </div>
-          <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#203244", textAlign: "right" }}>{row.average_days_in_stage.toFixed(1)}d</p>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function ForecastView({ rows }: { rows: SalesForecastRow[] }) {
-  const totalRaw = useMemo(() => rows.reduce((sum, row) => sum + row.amount, 0), [rows]);
-  const totalWeighted = useMemo(() => rows.reduce((sum, row) => sum + row.weighted_amount, 0), [rows]);
-  const totalDeals = useMemo(() => rows.reduce((sum, row) => sum + row.deal_count, 0), [rows]);
-  const chartData = useMemo(
-    () => rows.map((row) => ({ label: row.label, raw: row.amount, weighted: row.weighted_amount, deal_count: row.deal_count })),
-    [rows],
-  );
-
-  if (rows.length === 0) {
-    return <p className="crm-muted" style={{ margin: 0 }}>No dated pipeline yet. Add close dates to unlock forecast timing.</p>;
-  }
-
-  // Give each bucket a minimum slot so weekly views (26+ buckets) stay readable;
-  // the wrapper scrolls horizontally rather than crushing bars together. When
-  // there are few buckets, minWidth is small and the chart simply fills 100%.
-  const minWidth = Math.max(rows.length * 78, 480);
-
-  const totals: Array<{ label: string; value: string; color: string }> = [
-    { label: "Total Raw", value: formatShortCurrency(totalRaw), color: "#223547" },
-    { label: "Total Weighted", value: formatShortCurrency(totalWeighted), color: CHART.weighted },
-    { label: "Deals", value: String(totalDeals), color: "#223547" },
-    { label: "Buckets", value: String(rows.length), color: "#223547" },
-  ];
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {/* Totals strip — quick read above the chart */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10 }}>
-        {totals.map((item) => (
-          <div key={item.label} style={{ borderRadius: 14, background: CHART.primarySoft, border: "1px solid #e4f0cd", padding: "12px 14px" }}>
-            <span style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#6f8a4f", textTransform: "uppercase", letterSpacing: "0.06em" }}>{item.label}</span>
-            <span style={{ display: "block", marginTop: 6, fontSize: 19, fontWeight: 800, color: item.color }}>{item.value}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Real grouped bar chart — scrolls horizontally when buckets overflow */}
-      <div style={{ overflowX: "auto", paddingBottom: 4 }}>
-        <div style={{ width: "100%", minWidth, height: 300 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 12, right: 8, bottom: 0, left: -6 }} barGap={4}>
-              <CartesianGrid vertical={false} stroke={CHART.grid} />
-              <XAxis dataKey="label" tick={{ fill: CHART.axis, fontSize: 11 }} axisLine={false} tickLine={false} interval={0} angle={rows.length > 8 ? -25 : 0} textAnchor={rows.length > 8 ? "end" : "middle"} height={rows.length > 8 ? 56 : 30} />
-              <YAxis tick={{ fill: CHART.axis, fontSize: 11 }} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => formatShortCurrency(Number(v))} />
-              <Tooltip content={<CurrencyBarTooltip />} cursor={{ fill: "rgba(111, 174, 39, 0.06)" }} />
-              <Legend verticalAlign="top" align="left" iconType="circle" wrapperStyle={{ paddingBottom: 8, fontSize: 12 }} />
-              <Bar dataKey="raw" name="Raw" fill={CHART.raw} radius={[6, 6, 0, 0]} maxBarSize={34} />
-              <Bar dataKey="weighted" name="Weighted" fill={CHART.weighted} radius={[6, 6, 0, 0]} maxBarSize={34} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-
-function FunnelCountTooltip({ active, payload, label }: TooltipProps<number, string>) {
-  if (!active || !payload || payload.length === 0) return null;
-  return (
-    <div style={{ borderRadius: 14, border: "1px solid #dfe7f2", background: "rgba(255,255,255,0.96)", boxShadow: "0 18px 34px rgba(21, 42, 68, 0.12)", padding: "12px 14px", minWidth: 190 }}>
-      <p style={{ margin: 0, fontSize: 12, fontWeight: 800, color: "#1f3144" }}>{label}</p>
-      <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-        {payload.map((entry) => (
-          <div key={String(entry.dataKey)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, color: "#62748a" }}>
-              <span style={{ width: 9, height: 9, borderRadius: 999, background: entry.color ?? CHART.primary }} />
-              {entry.name}
-            </span>
-            <span style={{ fontSize: 12, fontWeight: 800, color: "#203244" }}>{Number(entry.value ?? 0)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function MonthlyUniqueFunnelView({ rows }: { rows: MonthlyUniqueFunnelRow[] }) {
-  const series = [
-    { key: "demo_done" as const, label: "Demo Done", color: FUNNEL_COLORS.demo_done },
-    { key: "poc_agreed" as const, label: "POC Agreed", color: FUNNEL_COLORS.poc_agreed },
-    { key: "poc_wip" as const, label: "POC WIP", color: FUNNEL_COLORS.poc_wip },
-    { key: "poc_done" as const, label: "POC Done", color: FUNNEL_COLORS.poc_done },
-    { key: "closed_won" as const, label: "Closed Won", color: FUNNEL_COLORS.closed_won },
-  ];
-
-  if (rows.length === 0) {
-    return <p className="crm-muted" style={{ margin: 0 }}>No milestone history available yet.</p>;
-  }
-
-  // One grouped column cluster per month, five bars per cluster. Each month
-  // needs enough room for the cluster, so the chart scrolls horizontally when
-  // there are many months rather than smashing the bars into slivers.
-  const minWidth = Math.max(rows.length * 132, 520);
-
-  return (
-    <div style={{ width: "100%", overflowX: "auto", paddingBottom: 4 }}>
-      <div style={{ width: "100%", minWidth, height: 340 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ top: 12, right: 8, bottom: 0, left: -18 }} barGap={2} barCategoryGap="22%">
-            <CartesianGrid vertical={false} stroke={CHART.grid} />
-            <XAxis dataKey="label" tick={{ fill: CHART.axis, fontSize: 11 }} axisLine={false} tickLine={false} interval={0} />
-            <YAxis tick={{ fill: CHART.axis, fontSize: 11 }} axisLine={false} tickLine={false} width={34} allowDecimals={false} />
-            <Tooltip content={<FunnelCountTooltip />} cursor={{ fill: "rgba(111, 174, 39, 0.06)" }} />
-            <Legend verticalAlign="top" align="left" iconType="circle" wrapperStyle={{ paddingBottom: 8, fontSize: 12 }} />
-            {series.map((item) => (
-              <Bar key={item.key} dataKey={item.key} name={item.label} fill={item.color} radius={[5, 5, 0, 0]} maxBarSize={22} />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
-
 interface MultiSelectOption {
   value: string;
   label: string;
@@ -2840,6 +2383,12 @@ function readDateParam(search: string, key: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : "";
 }
 
+// A link with only one end, or an inverted pair, falls back to the window.
+function initialCustomRange(search: string): { from: string; to: string } {
+  const { range } = resolveCustomRange(readDateParam(search, PARAM_FROM), readDateParam(search, PARAM_TO));
+  return range ?? { from: "", to: "" };
+}
+
 export default function SalesAnalytics() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -2876,17 +2425,16 @@ export default function SalesAnalytics() {
   const [teamUsers, setTeamUsers] = useState<User[]>([]);
   const [repFilter, setRepFilter] = useState<string[]>(() => readListParam(window.location.search, PARAM_REPS));
   const [geographyFilter, setGeographyFilter] = useState<string[]>(() => readListParam(window.location.search, PARAM_GEO));
-  const [fromDate, setFromDate] = useState(() => readDateParam(window.location.search, PARAM_FROM));
-  const [toDate, setToDate] = useState(() => readDateParam(window.location.search, PARAM_TO));
+  // fromDate/toDate are the APPLIED custom range — set only as a complete,
+  // ordered pair (see resolveCustomRange). The pickers edit the drafts.
+  const [fromDate, setFromDate] = useState(() => initialCustomRange(window.location.search).from);
+  const [toDate, setToDate] = useState(() => initialCustomRange(window.location.search).to);
+  const [fromDraft, setFromDraft] = useState(fromDate);
+  const [toDraft, setToDraft] = useState(toDate);
   // Bumped by the refresh button; the fetch effect reads the ref and clears it
   // so only that one request bypasses the 45s server cache.
   const [refreshNonce, setRefreshNonce] = useState(0);
   const forceRefreshRef = useRef(false);
-  const [forecastGranularity, setForecastGranularity] = useState<"week" | "month" | "custom">("month");
-  const [forecastLoading, setForecastLoading] = useState(false);
-  const [forecastRows, setForecastRows] = useState<SalesForecastRow[]>([]);
-  const [forecastCustomFrom, setForecastCustomFrom] = useState("");
-  const [forecastCustomTo, setForecastCustomTo] = useState("");
   const [data, setData] = useState<SalesDashboard | null>(null);
   const [activityDrilldown, setActivityDrilldown] = useState<SalesActivityDrilldown | null>(null);
   const [activityDrilldownTitle, setActivityDrilldownTitle] = useState("");
@@ -2901,12 +2449,6 @@ export default function SalesAnalytics() {
   const [activityDrilldownLoadingMore, setActivityDrilldownLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [boardDeals, setBoardDeals] = useState<Deal[] | null>(null);
-  const [highlightModal, setHighlightModal] = useState<{ title: string; subtitle: string; deals: Deal[] } | null>(null);
-  const [highlightLoading, setHighlightLoading] = useState(false);
-  const [creatingHighlightTasks, setCreatingHighlightTasks] = useState(false);
-  const [highlightTaskMessage, setHighlightTaskMessage] = useState("");
-  const [createdHighlightTaskKeys, setCreatedHighlightTaskKeys] = useState<Set<string>>(new Set());
   const [meetingBucketModal, setMeetingBucketModal] = useState<{ bucket: "next_1w" | "next_2w" | "beyond_2w" | "direct_sql" | "demo_rescheduled"; title: string; userId: string | null | undefined } | null>(null);
   const [meetingBucketDeals, setMeetingBucketDeals] = useState<MeetingBucketDeal[]>([]);
   const [meetingBucketLoading, setMeetingBucketLoading] = useState(false);
@@ -2920,6 +2462,24 @@ export default function SalesAnalytics() {
 
   // When a custom date range is set, window buttons are ignored
   const usingCustomRange = !!(fromDate && toDate);
+  const customRangeError = resolveCustomRange(fromDraft, toDraft).error;
+
+  const updateCustomRange = (nextFrom: string, nextTo: string) => {
+    setFromDraft(nextFrom);
+    setToDraft(nextTo);
+    const { range } = resolveCustomRange(nextFrom, nextTo);
+    if (range) {
+      setFromDate(range.from);
+      setToDate(range.to);
+    }
+  };
+
+  const clearCustomRange = () => {
+    setFromDraft("");
+    setToDraft("");
+    setFromDate("");
+    setToDate("");
+  };
   const hideDeveloper = isDeveloperUser(user);
 
   const visibleTeamUsers = useMemo(
@@ -3014,6 +2574,15 @@ export default function SalesAnalytics() {
   }, [filterSearch, location.search, navigate]);
 
   useEffect(() => {
+    // Only the Overview renders this payload. The performance tabs request
+    // what they need themselves (Pipeline Health and Outreach Analysis ask for
+    // the same dashboard), so fetching it here too ran the heaviest query in
+    // the app twice per filter change.
+    if (activeTab !== "overview") {
+      forceRefreshRef.current = false;
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -3022,14 +2591,9 @@ export default function SalesAnalytics() {
     forceRefreshRef.current = false;
 
     analyticsApi
-      .salesDashboard(windowDays, repFilter, geographyFilter, fromDate || undefined, toDate || undefined, forecastGranularity === "custom" ? undefined : forecastGranularity, bypassCache)
+      .salesDashboard(windowDays, repFilter, geographyFilter, fromDate || undefined, toDate || undefined, "month", bypassCache)
       .then((payload) => {
-        if (!cancelled) {
-          setData(payload);
-          // week/month forecast rows are derived from `data` (both arrays now
-          // ship in the payload) — see displayForecastRows. `forecastRows` state
-          // is only used for the custom-range fetch below.
-        }
+        if (!cancelled) setData(payload);
       })
       .catch((err: Error) => {
         if (!cancelled) setError(err.message || "Failed to load sales analytics");
@@ -3041,28 +2605,7 @@ export default function SalesAnalytics() {
     return () => {
       cancelled = true;
     };
-  }, [windowDays, repFilter, geographyFilter, fromDate, toDate, refreshNonce]);
-
-  // Week/month forecast buckets both ship in the main payload, so toggling
-  // granularity is now instant and client-side (no refetch). Only a custom date
-  // range needs its own request, since it scopes the data differently.
-  useEffect(() => {
-    if (forecastGranularity !== "custom" || !forecastCustomFrom || !forecastCustomTo) return;
-    let cancelled = false;
-    setForecastLoading(true);
-    analyticsApi
-      .salesDashboard(windowDays, repFilter, geographyFilter, forecastCustomFrom, forecastCustomTo, undefined)
-      .then((payload) => {
-        if (!cancelled) {
-          setForecastRows(payload.forecast_buckets && payload.forecast_buckets.length > 0 ? payload.forecast_buckets : payload.forecast_by_month);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setForecastLoading(false);
-      });
-    return () => { cancelled = true; };
-  }, [forecastGranularity, forecastCustomFrom, forecastCustomTo, windowDays, repFilter, geographyFilter]);
+  }, [activeTab, windowDays, repFilter, geographyFilter, fromDate, toDate, refreshNonce]);
 
   // The window the BACKEND actually resolved, echoed back in the payload. This
   // is what the "As of" strip shows and what CSV filenames carry — never the
@@ -3101,14 +2644,6 @@ export default function SalesAnalytics() {
 
   const activityGranularity = data?.activity_bucket_granularity === "daily" ? "daily" : "weekly";
 
-  // The rows the Forecast chart actually renders: custom uses the fetched rows;
-  // week/month read straight from the already-loaded dashboard payload.
-  const displayForecastRows = useMemo<SalesForecastRow[]>(() => {
-    if (forecastGranularity === "custom") return forecastRows;
-    if (forecastGranularity === "week") return data?.forecast_by_week ?? [];
-    return data?.forecast_by_month ?? [];
-  }, [forecastGranularity, forecastRows, data?.forecast_by_week, data?.forecast_by_month]);
-
   // Monotonic request ids for the drilldown modals: only the latest in-flight
   // request per modal is allowed to write state. Reopening a modal (or opening a
   // different bucket) while the first request is still in the air used to let the
@@ -3132,10 +2667,10 @@ export default function SalesAnalytics() {
       total: "Touches",
       demos_scheduled: "Demos Scheduled",
       demos_done: "Demos Done",
-      demos_converted: "Converted Demos",
+      demos_converted: "Qualified",
       ae_demos_scheduled: "Demos Scheduled",
       ae_demos_done: "Demos Done",
-      ae_demos_converted: "Converted Demos",
+      ae_demos_converted: "Qualified",
     };
     const seq = ++activityDrilldownSeqRef.current;
     setActivityDrilldown(null);
@@ -3404,9 +2939,15 @@ export default function SalesAnalytics() {
     ];
   })() : [];
 
+  const developerIds = useMemo(() => {
+    const ids = new Set(teamUsers.filter((teamUser) => isDeveloperUser(teamUser)).map((teamUser) => teamUser.id));
+    if (user?.id) ids.add(user.id);
+    return ids;
+  }, [teamUsers, user?.id]);
+
   const visibleRepActivity = useMemo(
-    () => (!hideDeveloper ? data?.rep_activity ?? [] : (data?.rep_activity ?? []).filter((row) => row.user_id !== user?.id && row.rep_name.toLowerCase() !== "sarthak aitha")),
-    [data?.rep_activity, hideDeveloper, user?.id],
+    () => (!hideDeveloper ? data?.rep_activity ?? [] : (data?.rep_activity ?? []).filter((row) => !row.user_id || !developerIds.has(row.user_id))),
+    [data?.rep_activity, hideDeveloper, developerIds],
   );
 
   // Split the leaderboard by role. SDRs get the demo funnel columns; AEs keep
@@ -3422,166 +2963,9 @@ export default function SalesAnalytics() {
   );
 
   const visibleRepWeeklyActivity = useMemo(
-    () => (!hideDeveloper ? data?.rep_weekly_activity ?? [] : (data?.rep_weekly_activity ?? []).filter((row) => row.user_id !== user?.id && row.rep_name.toLowerCase() !== "sarthak aitha")),
-    [data?.rep_weekly_activity, hideDeveloper, user?.id],
+    () => (!hideDeveloper ? data?.rep_weekly_activity ?? [] : (data?.rep_weekly_activity ?? []).filter((row) => !row.user_id || !developerIds.has(row.user_id))),
+    [data?.rep_weekly_activity, hideDeveloper, developerIds],
   );
-
-
-
-  const loadBoardDeals = async () => {
-    if (boardDeals) return boardDeals;
-    const board = await dealsApi.board("deal");
-    const nextDeals = Object.values(board).flat();
-    setBoardDeals(nextDeals);
-    return nextDeals;
-  };
-
-  // The board endpoint is unscoped, but every tile these lists drill into was
-  // computed by sales-dashboard under the page's rep filter (`Deal.assigned_to_id
-  // IN rep_id`). Mirror that here or the modal contradicts the number that
-  // opened it. NOTE: geography is NOT mirrored — the backend buckets raw region
-  // values through _normalize_geography_key, and duplicating that mapping in the
-  // client would just drift; these lists can still over-list under a region filter.
-  const scopeBoardDealsToFilter = (deals: Deal[]) =>
-    repFilter.length === 0
-      ? deals
-      : deals.filter((deal) => deal.assigned_to_id && repFilter.includes(deal.assigned_to_id));
-
-  const openDealModal = (title: string, subtitle: string, deals: Deal[]) => {
-    setHighlightModal({ title, subtitle, deals });
-    setHighlightLoading(false);
-    setHighlightTaskMessage("");
-  };
-
-  const buildHygieneTask = (deal: Deal, title: string, subtitle: string) => {
-    const lower = `${title} ${subtitle}`.toLowerCase();
-    const isOverdue = lower.includes("overdue");
-    const isMissingClose = lower.includes("missing") && lower.includes("close");
-    const isStalled = lower.includes("stalled") || lower.includes("stage");
-    const priority: "medium" | "high" = isOverdue || isStalled ? "high" : "medium";
-    const taskTitle = isOverdue
-      ? `Update overdue close date: ${deal.name}`
-      : isMissingClose
-        ? `Add close date: ${deal.name}`
-        : isStalled
-          ? `Unblock stalled deal: ${deal.name}`
-          : `Fix pipeline hygiene: ${deal.name}`;
-    const description = [
-      `Created from Beacon Readout: ${title}`,
-      subtitle,
-      isOverdue ? "Rep action: confirm the real close timing, update the forecast date, and log the buyer-confirmed next step." : "",
-      isMissingClose ? "Rep action: add the best-known close date or explicitly note why timing is unknown." : "",
-      isStalled ? "Rep action: confirm whether the deal is still active, add the next step, or move it to the correct lane." : "",
-    ].filter(Boolean).join("\n\n");
-
-    return {
-      title: taskTitle,
-      description,
-      priority,
-      due_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
-      assigned_to_id: deal.assigned_to_id || undefined,
-    };
-  };
-
-  const createHighlightTasks = async () => {
-    if (!highlightModal || highlightModal.deals.length === 0) return;
-    setCreatingHighlightTasks(true);
-    setHighlightTaskMessage("");
-    try {
-      const taskCandidates = highlightModal.deals
-        .filter((deal) => !createdHighlightTaskKeys.has(`${highlightModal.title}:${deal.id}`))
-        .slice(0, 25);
-      await Promise.all(taskCandidates.map((deal) => {
-        const task = buildHygieneTask(deal, highlightModal.title, highlightModal.subtitle);
-        return tasksApi.create({
-          entity_type: "deal",
-          entity_id: deal.id,
-          title: task.title,
-          description: task.description,
-          priority: task.priority,
-          due_at: task.due_at,
-          assigned_to_id: task.assigned_to_id,
-        });
-      }));
-      setCreatedHighlightTaskKeys((current) => {
-        const next = new Set(current);
-        for (const deal of taskCandidates) next.add(`${highlightModal.title}:${deal.id}`);
-        return next;
-      });
-      setHighlightTaskMessage(taskCandidates.length === 0 ? "Tasks already created for this drilldown." : `Created ${taskCandidates.length} task${taskCandidates.length === 1 ? "" : "s"}.`);
-    } catch (error) {
-      setHighlightTaskMessage(error instanceof Error ? error.message : "Could not create tasks right now.");
-    } finally {
-      setCreatingHighlightTasks(false);
-    }
-  };
-
-  const handleOpenStalledDeals = (row: SalesVelocityRow) => {
-    if (row.stale_deals === 0) return;
-    void (async () => {
-      setHighlightLoading(true);
-      setHighlightModal({ title: `${row.label} stalled deals`, subtitle: "Loading drilldown...", deals: [] });
-      try {
-        const deals = scopeBoardDealsToFilter(await loadBoardDeals());
-        const filtered = deals
-          .filter((deal) => deal.stage === row.key && (deal.days_in_stage ?? 0) >= 30)
-          .sort((a, b) => (b.days_in_stage ?? 0) - (a.days_in_stage ?? 0));
-        openDealModal(
-          `${row.label} stalled deals`,
-          "Deals in this stage that have been sitting for 30 days or more.",
-          filtered,
-        );
-      } catch {
-        openDealModal(`${row.label} stalled deals`, "Unable to load the drilldown right now.", []);
-      }
-    })();
-  };
-
-  const handleOpenHighlight = (item: SalesHighlight) => {
-    void (async () => {
-      setHighlightLoading(true);
-      setHighlightModal({ title: item.title || "Beacon Readout drilldown", subtitle: item.subtitle || "Loading drilldown...", deals: [] });
-      try {
-        const deals = scopeBoardDealsToFilter(await loadBoardDeals());
-        const closedStageIds = new Set(["closed_won", "closed_lost", "not_a_fit", "cold", "on_hold", "nurture", "churned", "closed"]);
-        const activeDeals = deals.filter((deal) => !closedStageIds.has(deal.stage));
-        const today = new Date();
-        const drilldown = item.drilldown;
-        if (!drilldown || drilldown.entity_type !== "deal") {
-          openDealModal(item.title || "Beacon Readout drilldown", item.subtitle || item.message, []);
-          return;
-        }
-
-        let filtered = deals.slice();
-        if (drilldown.stage_key) filtered = filtered.filter((deal) => deal.stage === drilldown.stage_key);
-        if (drilldown.rep_user_id) filtered = filtered.filter((deal) => deal.assigned_to_id === drilldown.rep_user_id);
-        if (drilldown.stalled_only) filtered = filtered.filter((deal) => (deal.days_in_stage ?? 0) >= 30);
-        if (drilldown.overdue_close_date) {
-          const todayStart = new Date();
-          todayStart.setHours(0, 0, 0, 0);
-          filtered = filtered.filter((deal) => {
-            if (closedStageIds.has(deal.stage) || !deal.close_date_est) return false;
-            // Local-calendar parse — UTC parse flagged deals closing today as
-            // overdue from the previous local evening.
-            const closeDate = parseDateOnly(deal.close_date_est);
-            return closeDate !== null && closeDate < todayStart;
-          });
-        }
-        if (drilldown.missing_close_date) filtered = filtered.filter((deal) => !closedStageIds.has(deal.stage) && !deal.close_date_est);
-        if (drilldown.close_month) filtered = filtered.filter((deal) => (deal.close_date_est ?? "").slice(0, 7) === drilldown.close_month);
-
-        if (!drilldown.overdue_close_date && !drilldown.missing_close_date) {
-          filtered = filtered.sort((a, b) => (b.days_in_stage ?? 0) - (a.days_in_stage ?? 0));
-        } else {
-          filtered = filtered.sort((a, b) => new Date(a.close_date_est ?? "").getTime() - new Date(b.close_date_est ?? "").getTime());
-        }
-
-        openDealModal(item.title || "Beacon Readout drilldown", item.subtitle || item.message, filtered);
-      } catch {
-        openDealModal(item.title || "Beacon Readout drilldown", "Unable to load the drilldown right now.", []);
-      }
-    })();
-  };
 
   return (
     <div className="sales-analytics-page" style={{ display: "flex", flexDirection: "column", gap: 14, padding: "6px 2px 18px" }}>
@@ -3607,7 +2991,7 @@ export default function SalesAnalytics() {
                 <button
                   key={preset.days}
                   type="button"
-                  onClick={() => { setWindowDays(preset.days); setFromDate(""); setToDate(""); }}
+                  onClick={() => { setWindowDays(preset.days); clearCustomRange(); }}
                   style={{
                     height: 34,
                     padding: "0 12px",
@@ -3629,25 +3013,35 @@ export default function SalesAnalytics() {
         {/* Date range */}
         <div style={{ display: "grid", gap: 5 }}>
           <span style={saFilterLabelStyle}>Custom range</span>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 10px", height: 34, borderRadius: 8, border: usingCustomRange ? "1px solid #cfe89a" : "1px solid #e3e9f2", background: usingCustomRange ? "#f3fbe3" : "#fff" }}>
+          <div
+            title={customRangeError || (fromDraft && !toDraft ? "Pick an end date to apply the range" : !fromDraft && toDraft ? "Pick a start date to apply the range" : undefined)}
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 10px", height: 34, borderRadius: 8, border: customRangeError ? "1px solid #f3c7cd" : usingCustomRange ? "1px solid #cfe89a" : "1px solid #e3e9f2", background: customRangeError ? "#fff5f6" : usingCustomRange ? "#f3fbe3" : "#fff" }}
+          >
             <CalendarRange size={13} style={{ color: usingCustomRange ? "#4d7c0f" : "#94a3b8", flexShrink: 0 }} />
             <input
               type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              aria-label="Custom range start"
+              value={fromDraft}
+              max={toDraft || undefined}
+              onChange={(e) => updateCustomRange(e.target.value, toDraft)}
               style={{ border: "none", background: "transparent", fontSize: 13, fontWeight: 600, color: "#142335", outline: "none", width: 108 }}
             />
             <span style={{ fontSize: 11, color: "#94a3b8" }}>→</span>
             <input
               type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
+              aria-label="Custom range end"
+              value={toDraft}
+              min={fromDraft || undefined}
+              onChange={(e) => updateCustomRange(fromDraft, e.target.value)}
               style={{ border: "none", background: "transparent", fontSize: 13, fontWeight: 600, color: "#142335", outline: "none", width: 108 }}
             />
-            {usingCustomRange && (
-              <button type="button" onClick={() => { setFromDate(""); setToDate(""); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#4d7c0f", fontSize: 11, fontWeight: 700, padding: 0, lineHeight: 1 }}>✕</button>
+            {(usingCustomRange || fromDraft || toDraft) && (
+              <button type="button" aria-label="Clear custom range" onClick={clearCustomRange} style={{ background: "none", border: "none", cursor: "pointer", color: "#4d7c0f", fontSize: 11, fontWeight: 700, padding: 0, lineHeight: 1 }}>✕</button>
             )}
           </div>
+          {customRangeError ? (
+            <span role="alert" style={{ fontSize: 11, fontWeight: 600, color: "#b42336" }}>{customRangeError}</span>
+          ) : null}
         </div>
         {/* Mine */}
         {user?.id && !hideDeveloper && (
@@ -3727,12 +3121,16 @@ export default function SalesAnalytics() {
             manual refresh that bypasses the 45s server-side cache. */}
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "flex-end", gap: 8 }}>
           <div style={{ display: "grid", gap: 2, textAlign: "right", lineHeight: 1.35 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#68788d", whiteSpace: "nowrap" }}>
-              {data?.generated_at ? `As of ${formatSnapshotTime(data.generated_at)}` : loading ? "Loading…" : "—"}
-            </span>
+            {/* The snapshot time and resolved window describe the Overview
+                payload, which other tabs don't load — don't show a stale one. */}
+            {activeTab === "overview" ? (
+              <span style={{ fontSize: 11, fontWeight: 700, color: "#68788d", whiteSpace: "nowrap" }}>
+                {data?.generated_at ? `As of ${formatSnapshotTime(data.generated_at)}` : loading ? "Loading…" : "—"}
+              </span>
+            ) : null}
             <span style={{ fontSize: 11, fontWeight: 600, color: "#94a3b8", whiteSpace: "nowrap" }}>
               {usingCustomRange ? "Custom" : windowPresetLabel(windowDays)}
-              {resolvedWindowLabel ? ` · ${resolvedWindowLabel}` : ""}
+              {activeTab === "overview" && resolvedWindowLabel ? ` · ${resolvedWindowLabel}` : ""}
             </span>
           </div>
           {/* Visuals live in sales-analytics-refresh.css (.sa-refresh-button) —
@@ -3784,10 +3182,6 @@ export default function SalesAnalytics() {
             </div>
           )}
 
-
-          {SHOW_BEACON_READOUT && data.highlights.length > 0 && (
-            <HighlightsCard highlights={data.highlights} onOpenHighlight={handleOpenHighlight} />
-          )}
 
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em", color: "#142335" }}>Overall Performance</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
@@ -3851,114 +3245,11 @@ export default function SalesAnalytics() {
             />
           </SectionCard>
 
-          {SHOW_DEAL_VELOCITY && <SectionCard
-            title="Deal Velocity / Aging"
-            subtitle="Average time each stage holds deals, plus how many are already stale enough to deserve a pipeline review."
-          >
-            <VelocityView rows={data.velocity_by_stage} onOpenStalledDeals={handleOpenStalledDeals} />
-          </SectionCard>}
-
-          {SHOW_FORECAST_VIEW && <SectionCard
-            title="Forecast View"
-            subtitle="Raw versus weighted pipeline by expected close date. Switch between weekly and monthly buckets, or set a custom date range below to scope the chart."
-          >
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "#6e8095" }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 999, background: "#cfe89a" }} /> Raw</span>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 999, background: "#5a9216" }} /> Weighted</span>
-                  {forecastGranularity === "custom" && forecastCustomFrom && forecastCustomTo && (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 999, background: "#f1f9e2", color: "#5a9216", fontWeight: 700 }}>
-                      {forecastCustomFrom} → {forecastCustomTo}
-                    </span>
-                  )}
-                </div>
-                <div role="group" aria-label="Forecast granularity" style={{ display: "inline-flex", borderRadius: 10, overflow: "hidden", border: "1px solid #d8e0ec" }}>
-                  {(["week", "month", "custom"] as const).map((option) => {
-                    const active = forecastGranularity === option;
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        onClick={() => setForecastGranularity(option)}
-                        style={{
-                          padding: "6px 14px",
-                          fontSize: 12,
-                          fontWeight: 700,
-                          background: active ? "#5a9216" : "#fff",
-                          color: active ? "#fff" : "#3f5066",
-                          border: "none",
-                          cursor: "pointer",
-                          textTransform: "capitalize",
-                        }}
-                      >
-                        {option === "week" ? "Weekly" : option === "month" ? "Monthly" : "Custom"}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              {forecastGranularity === "custom" && (
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 12, border: "1.5px solid #a5b4fc", background: "#eef2ff" }}>
-                    <CalendarRange size={13} style={{ color: "#4f46e5", flexShrink: 0 }} />
-                    <input
-                      type="date"
-                      value={forecastCustomFrom}
-                      onChange={(e) => setForecastCustomFrom(e.target.value)}
-                      style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: "#374151", outline: "none", width: 120 }}
-                      placeholder="From"
-                    />
-                    <span style={{ fontSize: 11, color: "#94a3b8" }}>→</span>
-                    <input
-                      type="date"
-                      value={forecastCustomTo}
-                      onChange={(e) => setForecastCustomTo(e.target.value)}
-                      style={{ border: "none", background: "transparent", fontSize: 12, fontWeight: 600, color: "#374151", outline: "none", width: 120 }}
-                      placeholder="To"
-                    />
-                    {(forecastCustomFrom || forecastCustomTo) && (
-                      <button type="button" onClick={() => { setForecastCustomFrom(""); setForecastCustomTo(""); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#6366f1", fontSize: 11, fontWeight: 700, padding: 0, lineHeight: 1 }}>✕</button>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-            {forecastLoading ? (
-              <div style={{ display: "grid", placeItems: "center", padding: "40px 20px", color: "#6f8095", gap: 8 }}>
-                <LoaderCircle size={20} className="spin" />
-                <span style={{ fontSize: 12 }}>Loading forecast...</span>
-              </div>
-            ) : (
-              <ForecastView rows={displayForecastRows} />
-            )}
-          </SectionCard>}
-
-          {SHOW_MONTHLY_FUNNEL && <SectionCard
-            title="Monthly Unique Funnel Counts"
-            subtitle="Each company is counted once per milestone, based on the first time it reaches Demo Done, POC WIP, POC Done, or Closed Won. Repeats and reschedules do not inflate the count."
-          >
-            <MonthlyUniqueFunnelView rows={data.monthly_unique_funnel} />
-          </SectionCard>}
         </>
       )}
         </>
         )}
       </div>
-      {highlightModal && (
-        <HighlightDealsModal
-          title={highlightModal.title}
-          subtitle={highlightModal.subtitle}
-          deals={highlightModal.deals}
-          loading={highlightLoading}
-          creatingTasks={creatingHighlightTasks}
-          taskMessage={highlightTaskMessage}
-          onCreateTasks={() => void createHighlightTasks()}
-          onClose={() => {
-            if (!highlightLoading) setHighlightModal(null);
-          }}
-        />
-      )}
       {(activityDrilldownLoading || activityDrilldown || activityDrilldownError) && (
         <ActivityDrilldownModal
           title={activityDrilldownTitle}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { meetingsApi } from "../../lib/api";
+import { isExternalHref, safeHref } from "../../lib/safeHref";
 
 type Props = {
   meetingId: string;
@@ -35,7 +36,9 @@ export default function TldvRecordingLink({
     setError(null);
     try {
       const { url } = await meetingsApi.getRecordingUrl(meetingId);
-      if (url) window.open(url, "_blank", "noopener,noreferrer");
+      // The URL comes from tl;dv; only open real web links.
+      const href = safeHref(url);
+      if (href && isExternalHref(href)) window.open(href, "_blank", "noopener,noreferrer");
       else setError("No recording available");
     } catch (err: any) {
       setError(err?.message ?? "Could not fetch recording");

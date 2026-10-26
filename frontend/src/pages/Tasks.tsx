@@ -5,11 +5,13 @@ import { Link, useSearchParams } from "react-router-dom";
 import { globalSearchApi, sequencesApi, tasksApi } from "../lib/api";
 import type { Sequence } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
+import { useToast } from "../lib/ToastContext";
 import { formatDate, formatDomain, isPlaceholderDomain } from "../lib/utils";
 import type { GlobalSearchItem, TaskWorkspaceItem } from "../types";
 import { getSystemTaskGuidance } from "../components/tasks/systemTaskGuidance";
 import { SkeletonList } from "../components/ui/Skeleton";
 import CadenceStepAction from "../components/CadenceStepAction";
+import { dueLocalDay, isDateOnlyDue, localDateToEndOfDayIso, rescheduleToLocalDate, toLocalDateInput } from "../components/tasks/taskDue";
 
 const colors = {
   border: "#e3e9f2",
@@ -195,6 +197,22 @@ type DueBadge = {
   bucket: Exclude<DueDateFilter, "all">;
 };
 
+// At ≤1080 px the page renders only the "My tasks" list (media query below).
+const COMPACT_TASKS_QUERY = "(max-width: 1080px)";
+
+function useCompactTasksLayout() {
+  const [compact, setCompact] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(COMPACT_TASKS_QUERY).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(COMPACT_TASKS_QUERY);
+    const update = () => setCompact(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return compact;
+}
+
 function startOfLocalDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
@@ -204,14 +222,16 @@ function diffInDays(from: Date, to: Date) {
 }
 
 function getDueBadge(dueAt?: string | null, status?: string): DueBadge | null {
-  if (!dueAt) return null;
-
-  const dueDate = new Date(dueAt);
-  if (Number.isNaN(dueDate.getTime())) return null;
+  // Bucket by the local calendar day (legacy date-only values saved as UTC
+  // midnight count as that date, not as the evening before in US zones).
+  const dueDate = dueLocalDay(dueAt);
+  if (!dueAt || !dueDate) return null;
 
   const today = startOfLocalDay(new Date());
   const daysUntilDue = diffInDays(today, dueDate);
-  const exactLabel = formatDate(dueAt);
+  const exactLabel = isDateOnlyDue(dueAt)
+    ? dueDate.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    : formatDate(dueAt);
 
   if (status === "completed") {
     return {
@@ -431,7 +451,7 @@ function TaskWorkspaceCard({
             <input
               type="date"
               autoFocus
-              defaultValue={task.due_at ? task.due_at.slice(0, 10) : ""}
+              defaultValue={toLocalDateInput(task.due_at)}
               onBlur={(e) => { setShowReschedule(false); if (e.target.value) onReschedule(e.target.value); }}
               onKeyDown={(e) => { if (e.key === "Enter") { setShowReschedule(false); if ((e.target as HTMLInputElement).value) onReschedule((e.target as HTMLInputElement).value); } if (e.key === "Escape") setShowReschedule(false); }}
               style={{ fontSize: 12, border: `1px solid ${colors.border}`, borderRadius: 8, padding: "3px 6px" }}
@@ -584,9 +604,13 @@ function TaskWorkspaceCard({
 
 export default function TasksPage() {
   const { user } = useAuth();
+  const toast = useToast();
+  const compactLayout = useCompactTasksLayout();
   const [searchParams, setSearchParams] = useSearchParams();
   const [tasks, setTasks] = useState<TaskWorkspaceItem[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed load used to fall through to "No tasks match these filters".
+  const [loadError, setLoadError] = useState("");
   // Rapid filter toggles fire overlapping load()s; the sequence counter lets
   // only the latest response write state (same pattern as Contacts).
   const loadSeqRef = useRef(0);
@@ -608,6 +632,8 @@ export default function TasksPage() {
   const [outcomeDrafts, setOutcomeDrafts] = useState<Record<string, string>>({});
   const [showCreateTask, setShowCreateTask] = useState(() => searchParams.get("new") === "task");
   const [creatingTask, setCreatingTask] = useState(false);
+  // Synchronous double-submit guard (the disabled state lands a render late).
+  const creatingTaskRef = useRef(false);
   const [createTaskForm, setCreateTaskForm] = useState({
     title: "",
     description: "",
@@ -722,22 +748,27 @@ export default function TasksPage() {
         // tasks. Pinning task_type to "manual" also hides any historical (now
         // dismissed) auto-tasks from the "all statuses" view.
         taskType: "manual",
-        entityType: entityFilter === "all" ? undefined : entityFilter,
-        dealId: dealFilter || undefined,
-        scope: isAdmin ? queueScope : "mine",
+        // The compact "My tasks" list has no filter controls, so it must not
+        // inherit the hidden desktop ones (team queue, entity, deal, sequence).
+        entityType: compactLayout || entityFilter === "all" ? undefined : entityFilter,
+        dealId: compactLayout ? undefined : dealFilter || undefined,
+        scope: compactLayout || !isAdmin ? "mine" : queueScope,
         // Manual tab: everything except cadence (unchanged from before the
         // split — cadence tasks just moved to their own tab). Sequences tab:
         // cadence only, optionally narrowed to one specific Sequence template.
         source: viewMode === "sequences" ? "cadence" : undefined,
-        sequenceId: viewMode === "sequences" && sequenceFilter ? sequenceFilter : undefined,
+        sequenceId: viewMode === "sequences" && sequenceFilter && !compactLayout ? sequenceFilter : undefined,
       });
       // A newer request superseded this one — drop the stale response.
       if (seq !== loadSeqRef.current) return;
       setTasks(viewMode === "manual" ? rows.filter((task) => task.source !== "cadence") : rows);
+      setLoadError("");
       if (dealFilter && !dealFilterLabel) {
         const matched = rows.find((task) => task.entity_type === "deal" && task.entity_id === dealFilter);
         if (matched) setDealFilterLabel(matched.entity_name);
       }
+    } catch (e) {
+      if (seq === loadSeqRef.current) setLoadError(e instanceof Error ? e.message : "Could not load tasks.");
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
@@ -745,7 +776,7 @@ export default function TasksPage() {
 
   useEffect(() => {
     void load();
-  }, [entityFilter, queueScope, dealFilter, isAdmin, viewMode, sequenceFilter]);
+  }, [entityFilter, queueScope, dealFilter, isAdmin, viewMode, sequenceFilter, compactLayout]);
 
   const visibleTasks = useMemo(() => {
     const filtered = statusFilter === "all" ? tasks : tasks.filter((task) => task.status === statusFilter);
@@ -786,35 +817,51 @@ export default function TasksPage() {
   }), [tasks]);
   const summaryValue = (value: number) => loading && tasks.length === 0 ? "—" : value;
 
-  const patchTask = async (taskId: string, data: Parameters<typeof tasksApi.update>[1]) => {
-    await tasksApi.update(taskId, data);
-    await load();
-  };
-
-  const acceptTask = async (taskId: string) => {
-    await tasksApi.accept(taskId);
-    await load();
-  };
-
-  const addComment = async (taskId: string) => {
-    const body = (commentDrafts[taskId] || "").trim();
-    if (!body) return;
-    await tasksApi.addComment(taskId, body);
-    setCommentDrafts((current) => ({ ...current, [taskId]: "" }));
-    await load();
-  };
-
-  const completeTask = async (task: TaskWorkspaceItem) => {
-    const outcome = (outcomeDrafts[task.id] || "").trim();
-    if (outcome) {
-      await tasksApi.addComment(task.id, outcome.startsWith("Outcome:") ? outcome : `Outcome: ${outcome}`);
-      setOutcomeDrafts((current) => ({ ...current, [task.id]: "" }));
+  // Every task action reports its failure; they used to be unhandled
+  // rejections, so a click that failed just looked like it did nothing.
+  const runTaskAction = async (title: string, action: () => Promise<void>) => {
+    try {
+      await action();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Please try again.", title);
     }
-    await patchTask(task.id, { status: "completed" });
   };
+
+  const patchTask = (taskId: string, data: Parameters<typeof tasksApi.update>[1], title = "Couldn't update the task") =>
+    runTaskAction(title, async () => {
+      await tasksApi.update(taskId, data);
+      await load();
+    });
+
+  const acceptTask = (taskId: string) =>
+    runTaskAction("Couldn't accept the recommendation", async () => {
+      await tasksApi.accept(taskId);
+      await load();
+    });
+
+  const addComment = (taskId: string) =>
+    runTaskAction("Couldn't add the comment", async () => {
+      const body = (commentDrafts[taskId] || "").trim();
+      if (!body) return;
+      await tasksApi.addComment(taskId, body);
+      setCommentDrafts((current) => ({ ...current, [taskId]: "" }));
+      await load();
+    });
+
+  const completeTask = (task: TaskWorkspaceItem) =>
+    runTaskAction("Couldn't complete the task", async () => {
+      const outcome = (outcomeDrafts[task.id] || "").trim();
+      if (outcome) {
+        await tasksApi.addComment(task.id, outcome.startsWith("Outcome:") ? outcome : `Outcome: ${outcome}`);
+        setOutcomeDrafts((current) => ({ ...current, [task.id]: "" }));
+      }
+      await tasksApi.update(task.id, { status: "completed" });
+      await load();
+    });
 
   const createManualTask = async () => {
-    if (!createTaskForm.title.trim() || !createTaskForm.entity_id.trim()) return;
+    if (!createTaskForm.title.trim() || !createTaskForm.entity_id.trim() || creatingTaskRef.current) return;
+    creatingTaskRef.current = true;
     setCreatingTask(true);
     try {
       await tasksApi.create({
@@ -823,7 +870,9 @@ export default function TasksPage() {
         title: createTaskForm.title.trim(),
         description: createTaskForm.description.trim() || undefined,
         priority: createTaskForm.priority,
-        due_at: createTaskForm.due_at ? new Date(createTaskForm.due_at).toISOString() : undefined,
+        // Date-only picker: due at the end of that local day (new Date("YYYY-MM-DD")
+        // is UTC midnight — the previous evening in US time zones).
+        due_at: localDateToEndOfDayIso(createTaskForm.due_at),
         assigned_to_id: user?.id,
       });
       setShowCreateTask(false);
@@ -831,37 +880,44 @@ export default function TasksPage() {
       setEntitySearch("");
       setEntityOptions([]);
       await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Please try again.", "Couldn't create the task");
     } finally {
+      creatingTaskRef.current = false;
       setCreatingTask(false);
     }
   };
 
-  const deleteTask = async (task: TaskWorkspaceItem) => {
-    if (!window.confirm(`Delete "${task.title}"?`)) return;
-    await tasksApi.remove(task.id);
-    await load();
+  const deleteTask = (task: TaskWorkspaceItem) => {
+    if (!window.confirm(`Delete "${task.title}"?`)) return Promise.resolve();
+    return runTaskAction("Couldn't delete the task", async () => {
+      await tasksApi.remove(task.id);
+      await load();
+    });
   };
 
-  const takeManualOwnership = async (task: TaskWorkspaceItem) => {
-    await tasksApi.create({
-      entity_type: task.entity_type,
-      entity_id: task.entity_id,
-      title: task.title,
-      description: task.description ? `${task.description}\n\nManual follow-up chosen by rep.` : "Manual follow-up chosen by rep.",
-      priority: task.priority === "high" ? "high" : task.priority === "low" ? "low" : "medium",
-      due_at: task.due_at,
-      assigned_to_id: user?.id,
+  const takeManualOwnership = (task: TaskWorkspaceItem) =>
+    runTaskAction("Couldn't take the task over", async () => {
+      await tasksApi.create({
+        entity_type: task.entity_type,
+        entity_id: task.entity_id,
+        title: task.title,
+        description: task.description ? `${task.description}\n\nManual follow-up chosen by rep.` : "Manual follow-up chosen by rep.",
+        priority: task.priority === "high" ? "high" : task.priority === "low" ? "low" : "medium",
+        due_at: task.due_at,
+        assigned_to_id: user?.id,
+      });
+      await tasksApi.update(task.id, { status: "dismissed" });
+      await load();
     });
-    await tasksApi.update(task.id, { status: "dismissed" });
-    await load();
-  };
 
   // ── Mobile-only: a strict subset of the desktop workspace. Show only the
   // current user's open tasks, sorted with overdue first, then due-today,
-  // then upcoming, then unscheduled. One CTA per card: Complete. Filters,
-  // pagination, team queue, and task creation all stay desktop-only.
+  // then upcoming, then unscheduled. One CTA per card: Complete (or the
+  // sequence step's own action). Filters, pagination, team queue, and task
+  // creation all stay desktop-only — load() drops those filters at this width.
   const mobileTasks = useMemo(() => {
-    const openTasks = tasks.filter((task) => task.status === "open");
+    const openTasks = tasks.filter((task) => task.status === "open" && task.assigned_to_id === user?.id);
     const bucketRank: Record<string, number> = { overdue: 0, today: 1, tomorrow: 2, this_week: 3, upcoming: 4 };
     return openTasks.slice().sort((a, b) => {
       const aBadge = getDueBadge(a.due_at, a.status);
@@ -873,7 +929,7 @@ export default function TasksPage() {
       const bDue = b.due_at ? new Date(b.due_at).getTime() : Number.MAX_SAFE_INTEGER;
       return aDue - bDue;
     });
-  }, [tasks]);
+  }, [tasks, user?.id]);
 
   return (
     <>
@@ -972,6 +1028,12 @@ export default function TasksPage() {
             <div className="tasks-mobile-card" style={{ textAlign: "center", color: colors.faint, fontWeight: 700 }}>
               Loading tasks…
             </div>
+          ) : loadError ? (
+            <div role="alert" className="tasks-mobile-card" style={{ textAlign: "center", color: colors.red }}>
+              <div style={{ fontWeight: 800 }}>Couldn't load your tasks</div>
+              <div style={{ fontSize: 12.5, marginTop: 4 }}>{loadError}</div>
+              <button type="button" className="crm-button soft" onClick={() => void load()} style={{ marginTop: 10, justifySelf: "center" }}>Retry</button>
+            </div>
           ) : mobileTasks.length === 0 ? (
             <div className="tasks-mobile-card" style={{ textAlign: "center" }}>
               <CheckCircle2 size={28} style={{ margin: "0 auto 6px", color: colors.green }} />
@@ -1014,9 +1076,9 @@ export default function TasksPage() {
                     </Link>
                   )}
                   {task.source === "cadence" ? (
-                    <div style={{ fontSize: 12, color: colors.faint, fontWeight: 600 }}>
-                      Log the {task.step_type} on the full Tasks view to advance this sequence.
-                    </div>
+                    // Same reused Call/LinkedIn/Email dialog as the desktop row,
+                    // so a sequence step can be advanced from a phone too.
+                    <CadenceStepAction task={task} onAdvanced={() => void load()} />
                   ) : (
                     <button
                       type="button"
@@ -1224,6 +1286,12 @@ export default function TasksPage() {
       <section style={{ display: "grid", gap: 10 }}>
         {loading ? (
           <div className="crm-panel" style={{ padding: 18 }}><SkeletonList rows={6} /></div>
+        ) : loadError ? (
+          <div role="alert" className="crm-panel" style={{ padding: 28, color: colors.red, display: "grid", gap: 8, justifyItems: "start" }}>
+            <div style={{ fontWeight: 800 }}>Couldn't load tasks</div>
+            <div style={{ color: colors.sub }}>{loadError}</div>
+            <button type="button" className="crm-button soft" onClick={() => void load()}>Retry</button>
+          </div>
         ) : visibleTasks.length === 0 ? (
           <div className="crm-panel" style={{ padding: 28, color: colors.faint, display: "grid", gap: 8 }}>
             <div style={{ fontWeight: 800, color: colors.text }}>No tasks match these filters</div>
@@ -1244,7 +1312,7 @@ export default function TasksPage() {
                 onComplete={() => completeTask(task)}
                 onDismiss={() => patchTask(task.id, { status: "dismissed" })}
                 onManualTakeover={() => takeManualOwnership(task)}
-                onReschedule={(newDate) => patchTask(task.id, { due_at: new Date(newDate).toISOString() })}
+                onReschedule={(newDate) => patchTask(task.id, { due_at: rescheduleToLocalDate(newDate, task.due_at) })}
                 onDelete={() => deleteTask(task)}
                 canDelete={Boolean(user && (isAdmin || user.id === task.created_by_id))}
                 onCadenceAdvanced={load}

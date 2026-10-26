@@ -6,6 +6,7 @@ import {
 import { timelineApi, type TimelineEvent } from "../lib/api";
 import { formatDate } from "../lib/utils";
 import { useStageLabels } from "../lib/stageLabels";
+import SafeLink from "./SafeLink";
 
 interface Props {
   scope: { type: "contact" | "deal" | "company"; id: string };
@@ -183,20 +184,20 @@ export default function UnifiedTimeline({ scope, limit, emptyMessage }: Props) {
                   {(recordingUrl || meetingUrl) && (
                     <div style={{ marginTop: 8, display: "flex", gap: 10 }}>
                       {recordingUrl && (
-                        <a
-                          href={recordingUrl} target="_blank" rel="noopener noreferrer"
+                        <SafeLink
+                          href={recordingUrl}
                           style={{ fontSize: 12, color: "#0a66c2", display: "inline-flex", alignItems: "center", gap: 4 }}
                         >
                           <ExternalLink size={11} /> Recording
-                        </a>
+                        </SafeLink>
                       )}
                       {meetingUrl && (
-                        <a
-                          href={meetingUrl} target="_blank" rel="noopener noreferrer"
+                        <SafeLink
+                          href={meetingUrl}
                           style={{ fontSize: 12, color: "#7c3aed", display: "inline-flex", alignItems: "center", gap: 4 }}
                         >
                           <ExternalLink size={11} /> Meeting link
-                        </a>
+                        </SafeLink>
                       )}
                     </div>
                   )}

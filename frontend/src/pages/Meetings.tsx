@@ -1,23 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CalendarDays, Check, ChevronDown, Filter, Plus, Search, X } from "lucide-react";
-import { authApi, companiesApi, contactsApi, dealsApi, meetingsApi } from "../lib/api";
+import { authApi, companiesApi, contactsApi, meetingsApi } from "../lib/api";
 import { getCachedUsers } from "../lib/cachedFetch";
 import TldvRecordingLink from "../components/meetings/TldvRecordingLink";
+import SearchableCompanySelect from "../components/SearchableCompanySelect";
+import SearchableDealSelect from "../components/SearchableDealSelect";
+import { useStageLabels } from "../lib/stageLabels";
 import { useAuth } from "../lib/AuthContext";
-import type { Company, Contact, Deal, Meeting, User } from "../types";
+import type { Company, Contact, Meeting, User } from "../types";
 import { formatOptionalDate, isValidDateValue } from "../lib/utils";
 import { SkeletonList } from "../components/ui/Skeleton";
 
 const MEETING_TYPES = ["discovery", "demo", "poc", "qbr", "other"];
 const PAGE_SIZE = 25;
-const DEVELOPER_EMAILS = new Set(["sarthak@beacon.li"]);
-
-function isDeveloperUser(user?: Pick<User, "email" | "name"> | null) {
-  if (!user) return false;
-  const email = (user.email || "").trim().toLowerCase();
-  const name = (user.name || "").trim().toLowerCase();
-  return DEVELOPER_EMAILS.has(email) || name === "sarthak aitha";
+// Superadmins are the app's developers, not reps: they're hidden from the Rep
+// filter (for each other). This used to match one hard-coded email and name.
+function isDeveloperUser(user?: Pick<User, "role"> | null) {
+  return user?.role === "superadmin";
 }
 
 function meetingTiming(meeting: Meeting): "upcoming" | "overdue" | "completed" | "cancelled" {
@@ -308,10 +308,10 @@ function MultiSelectDropdown({
 
 export default function Meetings() {
   const { isAdmin, user } = useAuth();
+  const { stageLabel } = useStageLabels();
   const [searchParams, setSearchParams] = useSearchParams();
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const [deals, setDeals] = useState<Deal[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -367,7 +367,13 @@ export default function Meetings() {
     }, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  // Page and filter changes fire overlapping loadData()s; only the latest
+  // response may write state, or an older page/filter result lands last and
+  // shows the wrong rows (same pattern as PreMeetingAssistance/Contacts).
+  const loadSeqRef = useRef(0);
+
   const loadData = async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       // Translate "recently synced" shortcut into an ISO timestamp the
@@ -402,6 +408,7 @@ export default function Meetings() {
         syncedAfter: syncedAfterIso,
         internalScope: showInternal ? "only" : "exclude",
       });
+      if (seq !== loadSeqRef.current) return;
 
       const ms = pageResp.items;
       setMeetings(ms);
@@ -428,7 +435,6 @@ export default function Meetings() {
       }
 
       const companyIds = Array.from(new Set(ms.map((meeting) => meeting.company_id).filter(Boolean))) as string[];
-      const dealIds = Array.from(new Set(ms.map((meeting) => meeting.deal_id).filter(Boolean))) as string[];
 
       // Load the team roster unconditionally so the "Added by" column can
       // resolve synced_by_user_id → user name for every rep, not just admins.
@@ -436,17 +442,18 @@ export default function Meetings() {
       const rosterPromise: Promise<User[]> = isAdmin
         ? getCachedUsers().catch(() => [])
         : authApi.listUsers().catch(() => []);
-      const [companyResults, dealResults, us] = await Promise.all([
+      // Per-row deal fetches used to feed only the New-meeting deal picker,
+      // which now searches deals itself.
+      const [companyResults, us] = await Promise.all([
         Promise.all(companyIds.map((id) => companiesApi.get(id).catch(() => null))),
-        Promise.all(dealIds.map((id) => dealsApi.get(id).catch(() => null))),
         rosterPromise,
       ]);
+      if (seq !== loadSeqRef.current) return;
 
       setCompanies(companyResults.filter((item): item is Company => Boolean(item)));
-      setDeals(dealResults.filter((item): item is Deal => Boolean(item)));
       setUsers(us);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   };
 
@@ -473,9 +480,6 @@ export default function Meetings() {
   }, [showModal, form.company_id]);
 
   const companyName = useMemo(() => Object.fromEntries(companies.map((c) => [c.id, c.name])), [companies]);
-  const companyDeals = useMemo(() => {
-    return deals.filter((d) => !form.company_id || d.company_id === form.company_id);
-  }, [deals, form.company_id]);
 
   const hideDeveloper = isDeveloperUser(user);
   const visibleUsers = useMemo(
@@ -997,31 +1001,33 @@ export default function Meetings() {
                   onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
                 />
 
+                {/* Both pickers search the whole workspace — they used to list
+                    only the accounts/deals linked to meetings on the current
+                    page of the table. */}
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
-                  <select
-                    style={styles.input}
-                    value={form.company_id}
-                    onChange={(e) => setForm((f) => ({ ...f, company_id: e.target.value, deal_id: "", attendee_ids: [] }))}
-                  >
-                    <option value="">Select company (optional)</option>
-                    {companies.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
+                  <SearchableCompanySelect
+                    value={form.company_id || undefined}
+                    companies={companies}
+                    onChange={(companyId) => setForm((f) => (
+                      (companyId ?? "") === f.company_id ? f : { ...f, company_id: companyId ?? "", deal_id: "", attendee_ids: [] }
                     ))}
-                  </select>
-                  <select
-                    style={styles.input}
-                    value={form.deal_id}
-                    onChange={(e) => setForm((f) => ({ ...f, deal_id: e.target.value }))}
-                  >
-                    <option value="">Select deal (optional)</option>
-                    {companyDeals.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Select company (optional)"
+                  />
+                  <SearchableDealSelect
+                    value={form.deal_id || undefined}
+                    companyId={form.company_id || undefined}
+                    stageLabel={stageLabel}
+                    onChange={(deal) => setForm((f) => {
+                      // Picking a deal first fills in its account (and resets
+                      // attendees, which belong to the account).
+                      const dealCompanyId = deal?.company_id ?? "";
+                      if (deal && dealCompanyId && dealCompanyId !== f.company_id) {
+                        return { ...f, deal_id: deal.id, company_id: dealCompanyId, attendee_ids: [] };
+                      }
+                      return { ...f, deal_id: deal?.id ?? "" };
+                    })}
+                    placeholder="Select deal (optional)"
+                  />
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>

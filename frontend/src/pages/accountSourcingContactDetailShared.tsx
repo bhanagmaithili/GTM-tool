@@ -2,6 +2,8 @@ import { CSSProperties, ReactNode } from "react";
 import { CheckCircle2 } from "lucide-react";
 
 import type { Company, Contact } from "../types";
+import { isExternalHref, safeHref } from "../lib/safeHref";
+import { humanizeEnum } from "../lib/labels";
 
 export const colors = {
   bg: "#f4f7fb",
@@ -60,7 +62,7 @@ export function asList(value: unknown): string[] {
 
 export function prettify(value?: string | null): string {
   if (!value) return "Not set";
-  return value.replace(/_/g, " ");
+  return humanizeEnum(value);
 }
 
 export function toneForLane(value?: string | null): "primary" | "warm" | "violet" | "green" {
@@ -206,12 +208,16 @@ export function ContactActionButton({
   href,
   onClick,
   tone = "neutral",
+  disabled = false,
+  title,
 }: {
   icon: ReactNode;
   label: string;
   href?: string;
   onClick?: () => void;
   tone?: "neutral" | "primary" | "green";
+  disabled?: boolean;
+  title?: string;
 }) {
   const style = tone === "green"
     ? { color: colors.green, background: colors.greenSoft, border: "#bfe8d1" }
@@ -237,8 +243,20 @@ export function ContactActionButton({
   };
 
   if (href) {
+    // Stored LinkedIn URLs and imports can carry javascript: links; those
+    // render as plain text instead of a clickable link.
+    const safe = safeHref(href);
+    if (!safe) {
+      return (
+        <span style={{ ...commonStyle, cursor: "default", boxShadow: "none" }} title="Link hidden: unsupported URL">
+          {icon}
+          {label}
+        </span>
+      );
+    }
+    const external = isExternalHref(safe);
     return (
-      <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel={href.startsWith("http") ? "noreferrer" : undefined} style={commonStyle}>
+      <a href={safe} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined} style={commonStyle}>
         {icon}
         {label}
       </a>
@@ -246,7 +264,13 @@ export function ContactActionButton({
   }
 
   return (
-    <button type="button" onClick={onClick} style={commonStyle}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      style={disabled ? { ...commonStyle, cursor: "not-allowed", opacity: 0.6 } : commonStyle}
+    >
       {icon}
       {label}
     </button>
@@ -275,7 +299,7 @@ export function SequenceStepCard({
             {index + 1}
           </span>
           <div style={{ color: colors.text, fontWeight: 800, fontSize: 13 }}>
-            Day {String(step.day_offset ?? 0)} · {channel.replace(/_/g, " ")}
+            Day {String(step.day_offset ?? 0)} · {humanizeEnum(channel)}
           </div>
         </div>
         <Chip label={`Step ${index + 1}`} tone={channel.includes("connector") ? "warm" : "primary"} />
