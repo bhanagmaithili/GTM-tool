@@ -636,13 +636,17 @@ async def bulk_update_deals(
     # don't own; ids they can't see are simply absent from the map and the loop
     # skips them (no error — same as a missing id, so a mixed batch still
     # applies to the visible deals).
+    # Row-locked (FOR NO KEY UPDATE, in id order so two overlapping bulk
+    # updates can't deadlock): a closing move merges into each deal's stored
+    # qualification, so a concurrent drawer edit must not be overwritten.
     deals_by_id = {
         deal.id: deal
         for deal in (
             await session.execute(
-                DealRepository.visible_to(_user).where(
-                    Deal.id.in_(payload.deal_ids),
-                )
+                DealRepository.visible_to(_user)
+                .where(Deal.id.in_(payload.deal_ids))
+                .order_by(Deal.id)
+                .with_for_update(key_share=True)
             )
         ).scalars()
     }

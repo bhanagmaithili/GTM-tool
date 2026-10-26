@@ -97,6 +97,10 @@ async def test_bulk_update_returns_count_and_broadcasts_each_deal(published, no_
     assert [event[1] for event in published] == [str(first.id), str(second.id)]
     assert all(event[0] == "deal.updated" for event in published)
     session.commit.assert_awaited()
+    from sqlalchemy.dialects import postgresql
+
+    select_sql = str(session.execute.call_args_list[0].args[0].compile(dialect=postgresql.dialect()))
+    assert "FOR NO KEY UPDATE" in select_sql and "ORDER BY deals.id" in select_sql
 
 
 async def test_bulk_update_skips_unchanged_deals_in_count_and_broadcast(published, no_side_effects):
