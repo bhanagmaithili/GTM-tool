@@ -2496,6 +2496,31 @@ html[data-dialog-open] .mobile-nav {
   display: none !important;
 }
 
+/* Tall form modals (New Deal, …): never taller than the screen, so the
+   primary button stays reachable on short phones and landscape laptops. */
+.crm-modal-panel {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Deal and prospect drawers are inset 12px with a calc(100vw - 24px) width
+   on desktop; on a phone that measured wider than the screen and started
+   12px off the left edge. Take the whole screen instead. */
+@media (max-width: 768px) {
+  .crm-drawer-panel {
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

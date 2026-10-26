@@ -551,6 +551,8 @@ function FunnelSettingsModal({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<PipelineSummarySectionConfig>(config);
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(() => { if (!saving) onClose(); });
   const toggle = (bucket: FunnelKey, stageId: string) => setDraft((current) => ({
     ...current,
     [bucket]: current[bucket].includes(stageId) ? current[bucket].filter((item) => item !== stageId) : [...current[bucket], stageId],
@@ -570,10 +572,10 @@ function FunnelSettingsModal({
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 60 }} onClick={onClose} />
       <div style={{ position: "fixed", inset: 0, zIndex: 61, display: "grid", placeItems: "center", padding: 16 }}>
-        <div style={{ width: "100%", maxWidth: 1080, background: "#fff", borderRadius: 20, border: "1px solid #dbe6f2", boxShadow: "0 20px 60px rgba(15,23,42,0.15)", padding: 24 }}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-modal-panel" style={{ width: "100%", maxWidth: 1080, background: "#fff", borderRadius: 20, border: "1px solid #dbe6f2", boxShadow: "0 20px 60px rgba(15,23,42,0.15)", padding: 24, outline: "none" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
             <div>
-              <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>{title}</h3>
+              <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>{title}</h3>
               <p style={{ fontSize: 12, color: "#6b7f95", marginTop: 4 }}>{description}</p>
             </div>
             <button className="crm-button soft" onClick={onClose} disabled={saving}>Close</button>
@@ -632,6 +634,8 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
   // choice to open that deal instead, or resubmit with confirm_duplicate.
   const [duplicateWarning, setDuplicateWarning] = useState<{ id: string; name: string; stage: string; created_at: string | null } | null>(null);
   const [, setSearchParams] = useSearchParams();
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
   const [validationErrors, setValidationErrors] = useState<{ name: boolean; company_id: boolean; source: boolean; assigned_to_id: boolean; sdr_id: boolean; meeting_booked_with: boolean; meeting_booked_from: boolean; close_date_est: boolean; marketing_source: boolean; marketing_custom: boolean }>({ name: false, company_id: false, source: false, assigned_to_id: false, sdr_id: false, meeting_booked_with: false, meeting_booked_from: false, close_date_est: false, marketing_source: false, marketing_custom: false });
   // Marketing Lead (MQL) is a workspace-configurable stage (its id varies by
   // workspace, e.g. "new_stage_19"), so it's detected by label rather than a
@@ -722,10 +726,12 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 40 }} onClick={onClose} />
       <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "grid", placeItems: "center", padding: 16 }}>
-        <div style={{ width: "100%", maxWidth: 520, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28 }}>
+        {/* crm-modal-panel: capped at the screen height and scrollable, so
+            "Create deal" stays reachable on short phones. */}
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-modal-panel" style={{ width: "100%", maxWidth: 520, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28, outline: "none" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>New Deal</h3>
-            <button onClick={onClose} style={{ color: "#7a8ea4", cursor: "pointer", background: "none", border: "none" }}>Close</button>
+            <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>New Deal</h3>
+            <button type="button" onClick={onClose} style={{ color: "#7a8ea4", cursor: "pointer", background: "none", border: "none" }}>Close</button>
           </div>
 
           <style>{`
@@ -990,7 +996,7 @@ function CrmImportModal({
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 40 }} onClick={importing ? undefined : onClose} />
       <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "grid", placeItems: "center", padding: 16 }}>
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={{ width: "100%", maxWidth: 560, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28, outline: "none" }}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-modal-panel" style={{ width: "100%", maxWidth: 560, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28, outline: "none" }}>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
             <div>
               <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>Import from CRM</h3>
@@ -1335,6 +1341,8 @@ function ProspectDetailDrawer({
 }) {
   const [currentContact, setCurrentContact] = useState(contact);
   const [editingProspect, setEditingProspect] = useState(false);
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
   const [editForm, setEditForm] = useState({
     first_name: contact.first_name ?? "",
     last_name: contact.last_name ?? "",
@@ -1382,11 +1390,11 @@ function ProspectDetailDrawer({
   return (
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.22)", backdropFilter: "blur(3px)", zIndex: 50 }} onClick={onClose} />
-      <div style={{ position: "fixed", top: 12, right: 12, bottom: 12, width: "min(760px, calc(100vw - 24px))", zIndex: 51, background: "#fff", border: "1px solid #dfe8f2", borderRadius: 22, boxShadow: "-18px 0 60px rgba(15, 23, 42, 0.16)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-drawer-panel" style={{ position: "fixed", top: 12, right: 12, bottom: 12, width: "min(760px, calc(100vw - 24px))", zIndex: 51, background: "#fff", border: "1px solid #dfe8f2", borderRadius: 22, boxShadow: "-18px 0 60px rgba(15, 23, 42, 0.16)", display: "flex", flexDirection: "column", overflow: "hidden", outline: "none" }}>
         <div style={{ padding: "22px 28px 18px", borderBottom: "1px solid #e8eef5", display: "flex", flexDirection: "column", gap: 12, background: "linear-gradient(180deg, #ffffff 0%, #fbfdff 100%)" }}>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#1f2d3d" }}>{fullName}</div>
+              <div id={titleId} style={{ fontSize: 24, fontWeight: 800, color: "#1f2d3d" }}>{fullName}</div>
               <div style={{ marginTop: 6, color: "#5e738b", fontSize: 14 }}>{currentContact.title || "Prospect"} {currentCompany ? `at ${currentCompany.name}` : ""}</div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1399,7 +1407,7 @@ function ProspectDetailDrawer({
                   Edit prospect
                 </button>
               )}
-              <button onClick={onClose} style={{ color: "#7a96b0", cursor: "pointer", background: "none", border: "none" }}>Close</button>
+              <button type="button" onClick={onClose} style={{ color: "#7a96b0", cursor: "pointer", background: "none", border: "none" }}>Close</button>
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -1630,6 +1638,8 @@ function AddProspectModal({ companies, onClose, onCreated }: { companies: Compan
   const [form, setForm] = useState({ first_name: "", last_name: "", email: "", phone: "", title: "", company_id: "", linkedin_url: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
 
   const handleCreate = async () => {
     if (!form.first_name.trim() && !form.last_name.trim()) {
@@ -1665,9 +1675,9 @@ function AddProspectModal({ companies, onClose, onCreated }: { companies: Compan
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 40 }} onClick={onClose} />
       <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "grid", placeItems: "center", padding: 16 }}>
-        <div style={{ width: "100%", maxWidth: 480, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28 }}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-modal-panel" style={{ width: "100%", maxWidth: 480, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28, outline: "none" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>Add Prospect</h3>
+            <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>Add Prospect</h3>
             <button className="crm-button soft" onClick={onClose}>Close</button>
           </div>
           {error && <div style={{ color: "#dc2626", fontSize: 13, marginBottom: 12, fontWeight: 600 }}>{error}</div>}
@@ -3033,6 +3043,22 @@ export default function Pipeline() {
     }
   };
 
+  const cancelPendingMove = () => {
+    setPendingDealMove(null);
+    setQualifyFieldValues({});
+    setQualifyFieldLevels({});
+    setQualifyUseCase([]);
+    setQualifyUseCaseMenuOpen(false);
+  };
+  // The board's own confirm modals: dialog semantics, Escape = Cancel
+  // (ignored while the request they started is still running).
+  const moveDialogTitleId = useId();
+  const moveDialogRef = useDialog<HTMLDivElement>(() => { if (!busyStage) cancelPendingMove(); }, Boolean(pendingDealMove));
+  const bulkCloseTitleId = useId();
+  const bulkCloseDialogRef = useDialog<HTMLDivElement>(() => { if (!bulkBusy) setBulkCloseStage(null); }, Boolean(bulkCloseStage));
+  const convertDialogTitleId = useId();
+  const convertDialogRef = useDialog<HTMLDivElement>(() => { if (!convertingProspect) setPendingConvertProspect(null); }, Boolean(pendingConvertProspect));
+
   const handleProspectMigration = async (file: File) => {
     setMigratingProspects(true);
     try {
@@ -3514,8 +3540,8 @@ export default function Pipeline() {
             onClick={bulkBusy ? undefined : () => setBulkCloseStage(null)}
           />
           <div style={{ position: "fixed", inset: 0, zIndex: 71, display: "grid", placeItems: "center", padding: 16 }}>
-            <div className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18 }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>
+            <div ref={bulkCloseDialogRef} role="dialog" aria-modal="true" aria-labelledby={bulkCloseTitleId} tabIndex={-1} className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18, outline: "none" }}>
+              <div id={bulkCloseTitleId} style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>
                 Close {selectedDealIds.size} {selectedDealIds.size === 1 ? "deal" : "deals"}?
               </div>
               <div style={{ color: "#5e738b", fontSize: 14, lineHeight: 1.7, marginBottom: 18 }}>
@@ -3593,8 +3619,8 @@ export default function Pipeline() {
             {/* overflow: visible overrides .crm-panel's `overflow: hidden` — the
                 Use Case dropdown below pops outside the panel's own bounds, and
                 hidden would clip it after only 2-3 options. */}
-            <div className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18, overflow: "visible" }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>Move this deal?</div>
+            <div ref={moveDialogRef} role="dialog" aria-modal="true" aria-labelledby={moveDialogTitleId} tabIndex={-1} className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18, overflow: "visible", outline: "none" }}>
+              <div id={moveDialogTitleId} style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>Move this deal?</div>
               <div style={{ color: "#5e738b", fontSize: 14, lineHeight: 1.7, marginBottom: 18 }}>
                 <strong style={{ color: "#182042" }}>{pendingDealMove.dealName}</strong> will move from{" "}
                 <strong>{dealStageLabelMap.get(pendingDealMove.fromStage) ?? pendingDealMove.fromStage}</strong> to{" "}
@@ -3765,13 +3791,7 @@ export default function Pipeline() {
                   type="button"
                   className="crm-button soft"
                   disabled={Boolean(busyStage)}
-                  onClick={() => {
-                    setPendingDealMove(null);
-                    setQualifyFieldValues({});
-                    setQualifyFieldLevels({});
-                    setQualifyUseCase([]);
-                    setQualifyUseCaseMenuOpen(false);
-                  }}
+                  onClick={cancelPendingMove}
                 >
                   Cancel
                 </button>
@@ -3796,8 +3816,8 @@ export default function Pipeline() {
         <>
           <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.22)", zIndex: 60 }} onClick={() => setPendingConvertProspect(null)} />
           <div style={{ position: "fixed", inset: 0, zIndex: 61, display: "grid", placeItems: "center", padding: 16 }}>
-            <div className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18 }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>Convert this prospect to a deal?</div>
+            <div ref={convertDialogRef} role="dialog" aria-modal="true" aria-labelledby={convertDialogTitleId} tabIndex={-1} className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18, outline: "none" }}>
+              <div id={convertDialogTitleId} style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>Convert this prospect to a deal?</div>
               <div style={{ color: "#5e738b", fontSize: 14, lineHeight: 1.7, marginBottom: 18 }}>
                 {contactName(pendingConvertProspect)} was moved to <strong>Meeting Booked</strong>. You can create a deal now, or skip and convert later from the prospect card.
               </div>

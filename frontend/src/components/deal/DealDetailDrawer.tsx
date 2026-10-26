@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   X, ChevronDown, Building2, CalendarDays, UserCircle2,
@@ -29,6 +29,7 @@ import RichTextField from "../RichTextField";
 import { sameRichText } from "../richText";
 import { isExternalHref, safeHref } from "../../lib/safeHref";
 import { useFieldDraft } from "../../hooks/useFieldDraft";
+import { useDialog } from "../../hooks/useDialog";
 import { createSerialQueue, meddpiccLevelPatch, meddpiccNotesPatch } from "./qualificationWrites";
 
 interface Props {
@@ -620,6 +621,18 @@ function BeaconSuggestions({ dealId, onChanged }: { dealId: string; onChanged: (
 
 function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdated, onDealDeleted, onConvert }: Props) {
   const toast = useToast();
+  // True while "Log a call" is recording or uploading audio. Closing the
+  // drawer then would unmount the recorder and drop the call's audio.
+  const [callBusy, setCallBusy] = useState(false);
+  const requestClose = () => {
+    if (callBusy) {
+      toast.info("Stop the recording (or wait for the upload) before closing this deal.", "Call recording in progress");
+      return;
+    }
+    onClose();
+  };
+  const titleId = useId();
+  const panelRef = useDialog<HTMLDivElement>(requestClose);
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -1187,6 +1200,13 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
     setEmailDraftBody(`Hi,\n\nFollowing up on our conversation around ${companyName}. The next best step from our side is:\n\n\nDoes this still work for you?\n\nBest,\n${users.find((u) => u.id === deal.assigned_to_id)?.name ?? ""}`.trim());
   };
 
+  // The two overlays the drawer opens on top of itself are dialogs too; as
+  // the top-most entries they take Escape and Tab while open.
+  const closePromptTitleId = useId();
+  const closePromptRef = useDialog<HTMLDivElement>(() => { if (!closingDeal) setCloseStagePrompt(null); }, Boolean(closeStagePrompt));
+  const previewTitleId = useId();
+  const previewRef = useDialog<HTMLDivElement>(() => closeDocumentPreview(), Boolean(previewDoc));
+
   const copyEmailDraft = async () => {
     const ccLine = canUseSharedEmailSync && emailSyncAddress ? `CC: ${emailSyncAddress}\n` : "";
     const draft = `To: ${emailDraftTo}\n${ccLine}Subject: ${emailDraftSubject}\n\n${emailDraftBody}`;
@@ -1212,11 +1232,16 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
           style={{ position: "fixed", inset: 0, background: "rgba(16, 22, 55, 0.6)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
         >
           <div
+            ref={previewRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={previewTitleId}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 860, height: "85vh", display: "flex", flexDirection: "column", boxShadow: "0 20px 40px rgba(16, 22, 55, 0.25)", overflow: "hidden" }}
+            style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 860, height: "85vh", display: "flex", flexDirection: "column", boxShadow: "0 20px 40px rgba(16, 22, 55, 0.25)", overflow: "hidden", outline: "none" }}
           >
             <div style={{ padding: "16px 20px", borderBottom: "1px solid #eceffa", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: "#182042", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <div id={previewTitleId} style={{ fontSize: 15, fontWeight: 800, color: "#182042", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {previewDoc.filename}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
@@ -1269,8 +1294,8 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
           onClick={() => { if (!closingDeal) setCloseStagePrompt(null); }}
           style={{ position: "fixed", inset: 0, zIndex: 9998, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
         >
-          <div onClick={(e) => e.stopPropagation()} style={{ width: 440, maxWidth: "94vw", background: "#fff", borderRadius: 16, padding: "20px 22px", boxShadow: "0 24px 60px rgba(15,39,68,0.28)" }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: "#0f2744" }}>
+          <div ref={closePromptRef} role="dialog" aria-modal="true" aria-labelledby={closePromptTitleId} tabIndex={-1} onClick={(e) => e.stopPropagation()} style={{ width: 440, maxWidth: "94vw", background: "#fff", borderRadius: 16, padding: "20px 22px", boxShadow: "0 24px 60px rgba(15,39,68,0.28)", outline: "none" }}>
+            <div id={closePromptTitleId} style={{ fontSize: 16, fontWeight: 800, color: "#0f2744" }}>
               Close · {stages.find((s) => s.id === closeStagePrompt)?.label ?? closeStagePrompt}
             </div>
             <div style={{ fontSize: 12.5, color: "#62748a", margin: "6px 0 12px", lineHeight: 1.5 }}>
@@ -1317,11 +1342,19 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
           backdropFilter: "blur(3px)",
           zIndex: 50,
         }}
-        onClick={onClose}
+        onClick={requestClose}
       />
 
-      {/* Drawer panel */}
-      <div style={{
+      {/* Drawer panel — full-screen below 768px (.crm-drawer-panel, index.css) */}
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="crm-drawer-panel"
+        style={{
+        outline: "none",
         position: "fixed",
         top: 12,
         right: 12,
@@ -1348,6 +1381,8 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
             {/* Name */}
             {editingName ? (
               <input
+                id={titleId}
+                aria-label="Deal name"
                 autoFocus
                 value={nameVal}
                 onChange={(e) => setNameVal(e.target.value)}
@@ -1362,6 +1397,7 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
             ) : (
               <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
                 <h2
+                  id={titleId}
                   onClick={() => { setEditingName(true); setNameVal(deal.name); }}
                   style={{
                     fontSize: 19, fontWeight: 800, color: "#142335", cursor: "pointer", letterSpacing: "-0.01em",
@@ -1397,7 +1433,7 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                 )}
               </div>
             )}
-            <button onClick={onClose} style={{ color: "#7a96b0", cursor: "pointer", background: "none", border: "none", marginLeft: 12 }}>
+            <button type="button" onClick={requestClose} aria-label="Close deal" title={callBusy ? "Stop the recording first" : "Close"} style={{ color: "#7a96b0", cursor: "pointer", background: "none", border: "none", marginLeft: 12 }}>
               <X size={20} />
             </button>
           </div>
@@ -1579,6 +1615,7 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
               void dealsApi.get(deal.id).then(onDealUpdated).catch(() => {});
             }}
             onPatchDeal={patchDeal}
+            onBusyChange={setCallBusy}
           />
 
           <SectionLabel>Deal Details</SectionLabel>
