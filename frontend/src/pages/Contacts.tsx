@@ -1,6 +1,6 @@
 import { canEditRecord, canDeleteProspects } from "../lib/recordAccess";
 import "./prospects-refresh.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { accountSourcingApi, activitiesApi, angelMappingApi, assignmentsApi, buildContactQuery, companiesApi, contactsApi, dealsApi, outreachApi, pushApi, remindersApi, sequencesApi, eventsApi } from "../lib/api";
 import { getCachedRolePermissions, getCachedUsers } from "../lib/cachedFetch";
@@ -66,6 +66,8 @@ import type { ProspectImportSummary, ProspectingTab } from "./contacts/types";
 import { EMAIL_LOG_OUTCOME_OPTIONS, ProgressCell, deriveSequenceStatusFromEmailLog, getManualEmailLog } from "./contacts/ProgressCell";
 import { LifecycleDrawer } from "./contacts/LifecycleDrawer";
 import { CallRecordingPanel, type AISuggestion, type CallRecordingPanelHandle } from "./contacts/CallRecordingPanel";
+import { hasRecordingConsent } from "./contacts/callRecordingConsent";
+import { useDialog } from "../hooks/useDialog";
 import { PreCallIntelPanel } from "./contacts/PreCallIntelPanel";
 import { ProspectingTabButton } from "./contacts/ProspectingTabButton";
 import { AngelOverviewCard, SnapshotRow, StrengthBadge } from "./contacts/AngelOverviewCard";
@@ -396,6 +398,9 @@ export default function Contacts() {
   // if any. Threaded into the Activity row's metadata on save so the
   // lifecycle drawer can later surface the transcript.
   const [currentRecordingId, setCurrentRecordingId] = useState<string | null>(null);
+  // True while the drawer's recorder is recording or uploading. Skip / close
+  // would unmount it then and drop the audio (or hand it to the next prospect).
+  const [recordingBusy, setRecordingBusy] = useState(false);
   const [callStatus, setCallStatus] = useState("attempted");
   const [savingDisposition, setSavingDisposition] = useState(false);
   // Activities logged during the current call session — prepended to the
@@ -1525,7 +1530,9 @@ export default function Contacts() {
     // recording auto-starts. Previously this fired only at the END of the
     // countdown, so there was nothing to dial during the wait.
     performDial(contact);
-    startDialCountdown(contact);
+    // The countdown auto-starts the mic, so it waits for the one-time
+    // recording notice; until it is acknowledged the panel shows the notice.
+    if (hasRecordingConsent()) startDialCountdown(contact);
   };
 
   // Re-dial a different number for the same prospect while the call drawer is
@@ -1577,6 +1584,20 @@ export default function Contacts() {
   const saveCallDisposition = async (opts?: { advance?: boolean }) => {
     if (!callContact || !callDisposition) return;
     setSavingDisposition(true);
+    // Stop + upload a running recording before saving, so it is attached to
+    // THIS prospect's call. Save & next used to drop it mid-recording, or
+    // attach an upload that finished later to the next prospect.
+    let recordingId = currentRecordingId;
+    try {
+      recordingId = (await callRecordingRef.current?.finishRecording()) ?? currentRecordingId;
+    } catch (error) {
+      setSavingDisposition(false);
+      toast.error(
+        `${error instanceof Error ? error.message : "The recording didn't upload."} Save again to log the call without it.`,
+        "Recording not saved",
+      );
+      return;
+    }
     try {
       const derivedSeqStatus = deriveSequenceStatusFromCallDisposition(
         callDisposition,
@@ -1647,7 +1668,7 @@ export default function Contacts() {
             call_status: callStatus,
             followup_at: followupIso,
             logged_at: nowIso,
-            ...(currentRecordingId ? { recording_id: currentRecordingId } : {}),
+            ...(recordingId ? { recording_id: recordingId } : {}),
           },
           // Link to the recording if one was attached. The lifecycle
           // drawer's activity timeline reads this to surface the
@@ -1716,12 +1737,23 @@ export default function Contacts() {
   // Skip — discard any unsaved input and jump straight to the next callable
   // prospect. If there's no next prospect, just close the drawer.
   const handleSkip = () => {
+    if (recordingBusy) return;
     if (nextCallable) {
       void openCallSidebar(nextCallable);
     } else {
       setCallContact(null);
     }
   };
+
+  const requestCloseCallDrawer = () => {
+    if (recordingBusy) {
+      toast.info("Stop the recording (or wait for the upload) before closing.", "Call recording in progress");
+      return;
+    }
+    setCallContact(null);
+  };
+  const callDrawerTitleId = useId();
+  const callDrawerRef = useDialog<HTMLDivElement>(requestCloseCallDrawer, Boolean(callContact));
 
   const saveLinkedinTouch = async () => {
     if (!linkedinContact || !linkedinStatus) return;
@@ -5271,7 +5303,8 @@ export default function Contacts() {
           }}>
             <div className="prospect-call-drawer-backdrop" style={{ flex: 1, background: "rgba(10,20,40,0.45)", backdropFilter: "blur(2px)" }} />
 
-            <div className="prospect-call-drawer-panel" style={{
+            <div ref={callDrawerRef} role="dialog" aria-modal="true" aria-labelledby={callDrawerTitleId} tabIndex={-1} className="prospect-call-drawer-panel" style={{
+              outline: "none",
               width: "min(1180px, 95vw)", maxWidth: "100vw",
               background: "#ffffff",
               borderLeft: "1px solid #d5e3ef",
@@ -5339,9 +5372,11 @@ export default function Contacts() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setCallContact(null)}
+                      onClick={requestCloseCallDrawer}
+                      disabled={recordingBusy}
                       aria-label="Close"
-                      style={{ width: 30, height: 30, borderRadius: 9, border: "1px solid #d5e3ef", background: "#fff", color: "#546679", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                      title={recordingBusy ? "Stop the recording first" : "Close"}
+                      style={{ width: 30, height: 30, borderRadius: 9, border: "1px solid #d5e3ef", background: "#fff", color: "#546679", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: recordingBusy ? "not-allowed" : "pointer", opacity: recordingBusy ? 0.5 : 1 }}
                     >
                       <X size={14} />
                     </button>
@@ -5351,7 +5386,7 @@ export default function Contacts() {
                       {getInitials(`${callContact.first_name} ${callContact.last_name}`)}
                     </div>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 21, fontWeight: 800, color: "#0f1f33", letterSpacing: "-0.02em", lineHeight: 1.2 }}>
+                      <div id={callDrawerTitleId} style={{ fontSize: 21, fontWeight: 800, color: "#0f1f33", letterSpacing: "-0.02em", lineHeight: 1.2 }}>
                         {callContact.first_name} {callContact.last_name}
                       </div>
                       {callContact.title && (
@@ -5491,6 +5526,7 @@ export default function Contacts() {
                   ref={callRecordingRef}
                   contactId={callContact.id}
                   onRecordingChange={setCurrentRecordingId}
+                  onBusyChange={setRecordingBusy}
                   onSuggestion={(s: AISuggestion) => {
                     handleCallDispositionChange(s.disposition);
                     // Don't clobber notes the rep already typed — only
@@ -5906,7 +5942,8 @@ export default function Contacts() {
                   <button
                     type="button"
                     onClick={handleSkip}
-                    title={nextCallable ? `Skip to ${nextCallable.first_name} ${nextCallable.last_name}` : "Close drawer"}
+                    disabled={recordingBusy}
+                    title={recordingBusy ? "Stop the recording first — or Save to keep it" : nextCallable ? `Skip to ${nextCallable.first_name} ${nextCallable.last_name}` : "Close drawer"}
                     style={{
                       flexShrink: 0,
                       padding: "13px 16px",
@@ -5916,7 +5953,8 @@ export default function Contacts() {
                       color: "#64748b",
                       fontSize: 13.5,
                       fontWeight: 700,
-                      cursor: "pointer",
+                      cursor: recordingBusy ? "not-allowed" : "pointer",
+                      opacity: recordingBusy ? 0.5 : 1,
                       display: "flex",
                       alignItems: "center",
                       gap: 6,

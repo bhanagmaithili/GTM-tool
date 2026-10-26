@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Building2, Phone, Clock, Mail, Link2, X, Mic, CheckCircle2, Loader2, ArrowRight, Linkedin } from "lucide-react";
 import type { Activity, Contact } from "../../types";
 import { contactsApi, activitiesApi, remindersApi, pushApi, accountSourcingApi } from "../../lib/api";
@@ -13,6 +13,9 @@ import {
 } from "../../lib/prospectWorkflow";
 import { shouldSyncContactStatusToAccount } from "../../lib/contactStatusSync";
 import { CallRecordingPanel, type AISuggestion, type CallRecordingPanelHandle } from "./CallRecordingPanel";
+import { hasRecordingConsent } from "./callRecordingConsent";
+import { safeHref } from "../../lib/safeHref";
+import { useDialog } from "../../hooks/useDialog";
 import { PreCallIntelPanel } from "./PreCallIntelPanel";
 import { canonicalTimezone, formatTimezoneLabel } from "./timezones";
 import LogLinkedInDialog from "../../components/LogLinkedInDialog";
@@ -88,6 +91,18 @@ export default function CallDispositionDrawer({
   const [linkedinDialogOpen, setLinkedinDialogOpen] = useState(false);
   const [tasksModalOpen, setTasksModalOpen] = useState(false);
   const aircallEnabled = typeof window !== "undefined" && localStorage.getItem("crm.aircall.enabled") === "true";
+  // While the mic records or the audio uploads, Skip / close would unmount
+  // the recorder and drop the audio — they wait until it is done.
+  const [recordingBusy, setRecordingBusy] = useState(false);
+  const requestClose = () => {
+    if (recordingBusy) {
+      toast.info("Stop the recording (or wait for the upload) before closing.", "Call recording in progress");
+      return;
+    }
+    onClose();
+  };
+  const titleId = useId();
+  const panelRef = useDialog<HTMLDivElement>(requestClose);
 
   const clearDialTimer = () => {
     if (dialTimerRef.current != null) {
@@ -164,6 +179,19 @@ export default function CallDispositionDrawer({
   const saveCallDisposition = async (opts?: { advance?: boolean }) => {
     if (!callDisposition) return;
     setSavingDisposition(true);
+    // Stop + upload a running recording first so it is attached to THIS
+    // call — moving on used to drop the audio or hand it to the next prospect.
+    let recordingId = currentRecordingId;
+    try {
+      recordingId = (await callRecordingRef.current?.finishRecording()) ?? currentRecordingId;
+    } catch (error) {
+      setSavingDisposition(false);
+      toast.error(
+        `${error instanceof Error ? error.message : "The recording didn't upload."} Save again to log the call without it.`,
+        "Recording not saved",
+      );
+      return;
+    }
     try {
       const derivedSeqStatus = deriveSequenceStatusFromCallDisposition(callDisposition, contact.sequence_status);
       const derivedAccountStatus = deriveAccountStatusFromCallDisposition(callDisposition, contact.account_status);
@@ -223,7 +251,7 @@ export default function CallDispositionDrawer({
             call_status: callStatus,
             followup_at: followupIso,
             logged_at: nowIso,
-            ...(currentRecordingId ? { recording_id: currentRecordingId } : {}),
+            ...(recordingId ? { recording_id: recordingId } : {}),
           },
         } as Partial<Activity>);
       } catch {
@@ -271,6 +299,7 @@ export default function CallDispositionDrawer({
   };
 
   const handleSkip = () => {
+    if (recordingBusy) return;
     if (nextContact) {
       onAdvance?.(nextContact);
     } else {
@@ -299,9 +328,11 @@ export default function CallDispositionDrawer({
   }, [contact.id]);
 
   // Dial + countdown on mount, mirroring the list page's openCallSidebar.
+  // The countdown auto-starts the mic, so it only runs once the rep has
+  // acknowledged the recording notice; until then the panel shows it.
   useEffect(() => {
     performDial(contact);
-    startDialCountdown(contact);
+    if (hasRecordingConsent()) startDialCountdown(contact);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -347,9 +378,10 @@ export default function CallDispositionDrawer({
       position: "fixed", inset: 0, zIndex: 200,
       display: "flex", justifyContent: "flex-end",
     }}>
-      <div className="prospect-call-drawer-backdrop" style={{ flex: 1, background: "rgba(10,20,40,0.45)", backdropFilter: "blur(2px)" }} onClick={onClose} />
+      <div className="prospect-call-drawer-backdrop" style={{ flex: 1, background: "rgba(10,20,40,0.45)", backdropFilter: "blur(2px)" }} onClick={requestClose} />
 
-      <div className="prospect-call-drawer-panel" style={{
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="prospect-call-drawer-panel" style={{
+        outline: "none",
         width: "min(1180px, 95vw)", maxWidth: "100vw",
         background: "#ffffff",
         borderLeft: "1px solid #d5e3ef",
@@ -411,9 +443,11 @@ export default function CallDispositionDrawer({
               </span>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
+                disabled={recordingBusy}
                 aria-label="Close"
-                style={{ width: 30, height: 30, borderRadius: 9, border: "1px solid #d5e3ef", background: "#fff", color: "#546679", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                title={recordingBusy ? "Stop the recording first" : "Close"}
+                style={{ width: 30, height: 30, borderRadius: 9, border: "1px solid #d5e3ef", background: "#fff", color: "#546679", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: recordingBusy ? "not-allowed" : "pointer", opacity: recordingBusy ? 0.5 : 1 }}
               >
                 <X size={14} />
               </button>
@@ -423,7 +457,7 @@ export default function CallDispositionDrawer({
                 {getInitials(`${contact.first_name} ${contact.last_name}`)}
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 21, fontWeight: 800, color: "#0f1f33", letterSpacing: "-0.02em", lineHeight: 1.2 }}>
+                <div id={titleId} style={{ fontSize: 21, fontWeight: 800, color: "#0f1f33", letterSpacing: "-0.02em", lineHeight: 1.2 }}>
                   {contact.first_name} {contact.last_name}
                 </div>
                 {contact.title && (
@@ -476,9 +510,9 @@ export default function CallDispositionDrawer({
                   <Mail size={12} /> Email
                 </a>
               )}
-              {contact.linkedin_url ? (
+              {safeHref(contact.linkedin_url) ? (
                 <a
-                  href={contact.linkedin_url}
+                  href={safeHref(contact.linkedin_url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Open this prospect's LinkedIn profile"
@@ -524,6 +558,7 @@ export default function CallDispositionDrawer({
                 ref={callRecordingRef}
                 contactId={contact.id}
                 onRecordingChange={setCurrentRecordingId}
+                onBusyChange={setRecordingBusy}
                 onSuggestion={(s: AISuggestion) => {
                   handleCallDispositionChange(s.disposition);
                   setCallNotes((existing) => existing.trim() ? existing : s.summary);
@@ -919,7 +954,8 @@ export default function CallDispositionDrawer({
             <button
               type="button"
               onClick={handleSkip}
-              title={nextContact ? `Skip to ${nextContact.first_name} ${nextContact.last_name}` : "Close drawer"}
+              disabled={recordingBusy}
+              title={recordingBusy ? "Stop the recording first — or Save to keep it" : nextContact ? `Skip to ${nextContact.first_name} ${nextContact.last_name}` : "Close drawer"}
               style={{
                 flexShrink: 0,
                 padding: "13px 16px",
@@ -929,7 +965,8 @@ export default function CallDispositionDrawer({
                 color: "#64748b",
                 fontSize: 13.5,
                 fontWeight: 700,
-                cursor: "pointer",
+                cursor: recordingBusy ? "not-allowed" : "pointer",
+                opacity: recordingBusy ? 0.5 : 1,
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
