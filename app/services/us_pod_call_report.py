@@ -607,14 +607,39 @@ async def _heal_orphaned_meeting_booked_deal_links(
         )
 
 
+def _deal_meeting_times(meetings, now: datetime) -> dict[UUID, datetime]:
+    """Per deal: its earliest upcoming meeting, else its most recent past one.
+
+    ``meetings`` must be ordered by scheduled_at ascending. Until an upcoming
+    meeting turns up, each later past meeting replaces the one before — the
+    old loop never replaced a past meeting, so the fallback was the OLDEST.
+    """
+    times: dict[UUID, datetime] = {}
+    for meeting in meetings:
+        existing = times.get(meeting.deal_id)
+        if existing is None or existing < now:
+            times[meeting.deal_id] = meeting.scheduled_at
+    return times
+
+
+def _meeting_time_label(meeting_at: datetime, tz: ZoneInfo) -> str:
+    """Meeting start in the report's label zone, with the zone named.
+    Stored times are naive UTC and used to be printed as-is, unlabelled."""
+    local = meeting_at.replace(tzinfo=timezone.utc).astimezone(tz)
+    return f"{local.strftime('%b %d, %I:%M %p')} {local.tzname()}"
+
+
 async def _build_call_detail_rows(
-    session: AsyncSession, candidates: list[dict[str, Any]]
+    session: AsyncSession,
+    candidates: list[dict[str, Any]],
+    report_settings: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Enrich raw per-call rows with contact/company/meeting names.
 
     One batched query per lookup table (contacts, companies, meetings) rather
     than N+1 per call — the daily call volume across a pod can be 50-100+.
     """
+    label_tz = _report_zone(report_settings, "report_label_timezone", REPORT_TIMEZONE)
     if not candidates:
         return []
 
@@ -647,23 +672,15 @@ async def _build_call_detail_rows(
     meeting_by_deal: dict[UUID, datetime] = {}
     booked_deal_ids = {c["deal_id"] for c in candidates if c["deal_id"] and c["is_meeting_booked"]}
     if booked_deal_ids:
+        # Two columns, not whole Meeting rows (which carry transcripts).
         meetings = (
             await session.execute(
-                select(Meeting)
+                select(Meeting.deal_id, Meeting.scheduled_at)
                 .where(Meeting.deal_id.in_(booked_deal_ids), Meeting.scheduled_at.is_not(None))
                 .order_by(Meeting.scheduled_at.asc())
             )
-        ).scalars().all()
-        now = datetime.utcnow()
-        for meeting in meetings:
-            existing = meeting_by_deal.get(meeting.deal_id)
-            if existing is None:
-                meeting_by_deal[meeting.deal_id] = meeting.scheduled_at
-                continue
-            # Prefer the first upcoming meeting found; otherwise keep whichever
-            # is closest to now among past meetings already seen.
-            if meeting.scheduled_at >= now and existing < now:
-                meeting_by_deal[meeting.deal_id] = meeting.scheduled_at
+        ).all()
+        meeting_by_deal = _deal_meeting_times(meetings, datetime.utcnow())
 
     close_date_by_deal: dict[UUID, date] = {}
     deals = (
@@ -683,7 +700,7 @@ async def _build_call_detail_rows(
         meeting_at = meeting_by_deal.get(deal_id) if deal_id else None
         close_date = close_date_by_deal.get(deal_id) if deal_id else None
         if meeting_at:
-            meeting_date_display = meeting_at.strftime("%b %d, %I:%M %p")
+            meeting_date_display = _meeting_time_label(meeting_at, label_tz)
         elif close_date:
             meeting_date_display = close_date.strftime("%b %d, %Y")
         else:
@@ -1109,7 +1126,7 @@ async def _build_us_pod_call_report_for_period(
     # still counts every call; this section is a spotlight on the calls that
     # actually converted, not a full per-call log.
     meeting_booked_candidates = [c for c in call_detail_candidates if c["is_meeting_booked"]]
-    call_details = await _build_call_detail_rows(session, meeting_booked_candidates)
+    call_details = await _build_call_detail_rows(session, meeting_booked_candidates, config)
 
     report = {
         "report_type": report_type,
