@@ -28,6 +28,7 @@ from app.services.company_stage_milestones import record_deal_stage_milestone
 from app.services.contact_access import get_visible_contact
 from app.services.deal_stage_history import CLOSE_REASONS, record_stage_transition
 from app.services.deal_stages import get_configured_deal_stage_ids, get_configured_default_deal_stage
+from app.services.json_merge_patch import merge_patch
 from app.services.meddpicc_assist import generate_meddpicc_assist
 from app.services.permissions import can_view_all_deals
 from app.services.realtime import broadcaster
@@ -60,6 +61,24 @@ def _default_next_step_due() -> datetime:
         if d.weekday() < 5:  # Mon–Fri
             added += 1
     return d.replace(hour=9, minute=0, second=0, microsecond=0)
+
+
+async def _get_deal_for_update(session, deal_id: UUID) -> Deal:
+    """Load a deal row-locked for a read-merge-write.
+
+    PUT/PATCH merge ``qualification`` into what is stored, so two concurrent
+    writes must not both merge into the same old copy. FOR NO KEY UPDATE (not
+    FOR UPDATE) so it never waits on transactions that only insert rows
+    referencing the deal — those hold KEY SHARE locks, which a long email sync
+    can keep open for minutes. populate_existing re-reads a row the session
+    may already hold.
+    """
+    deal = await session.get(
+        Deal, deal_id, with_for_update={"key_share": True}, populate_existing=True
+    )
+    if deal is None:
+        raise NotFoundError(f"Deal {deal_id} not found")
+    return deal
 
 
 def _summarize_text_change(label: str, value: str | None) -> str:
@@ -578,7 +597,7 @@ async def get_deal(deal_id: UUID, session: DBSession, _user: CurrentUser):
 @router.put("/{deal_id}", response_model=DealRead)
 async def update_deal(deal_id: UUID, payload: DealUpdate, session: DBSession, _user: CurrentUser):
     repo = DealRepository(session)
-    deal = await repo.get_or_raise(deal_id)
+    deal = await _get_deal_for_update(session, deal_id)
     view_all = _user.is_admin or await can_view_all_deals(session, _user)
     if not can_see_deal(deal, _user, view_all):
         raise NotFoundError(f"Deal {deal_id} not found")
@@ -586,6 +605,13 @@ async def update_deal(deal_id: UUID, payload: DealUpdate, session: DBSession, _u
     stage_changed = False
     previous_stage = deal.stage
     previous_company_id = deal.company_id
+
+    if "qualification" in update_data and update_data["qualification"] is not None:
+        # Merge per key (RFC 7386) instead of replacing the column: a drawer
+        # holding a stale copy must not erase close reasons, AI output or
+        # another rep's MEDDPICC edit it never saw. An explicit null clears
+        # one key; `qualification: null` still clears the whole column.
+        update_data["qualification"] = merge_patch(deal.qualification, update_data["qualification"])
 
     if "description" in update_data:
         update_data["description"] = _normalize_optional_text(update_data.get("description"))
@@ -757,7 +783,11 @@ async def auto_fill_meddpicc(deal_id: UUID, session: DBSession, _user: CurrentUs
     deal = await repo.get_or_raise(deal_id)
 
     assist_payload = await generate_meddpicc_assist(session, deal)
-    qualification = dict(deal.qualification or {})
+    # The assist call takes seconds; re-read (and lock) the row before writing
+    # so edits saved meanwhile — notes, close reasons — survive. Only the two
+    # keys the assist owns are replaced.
+    deal = await _get_deal_for_update(session, deal_id)
+    qualification = dict(deal.qualification) if isinstance(deal.qualification, dict) else {}
     qualification["meddpicc"] = assist_payload["meddpicc"]
     qualification["meddpicc_ai"] = assist_payload["meddpicc_ai"]
 

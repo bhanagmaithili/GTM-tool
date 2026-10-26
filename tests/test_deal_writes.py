@@ -111,3 +111,58 @@ async def test_bulk_update_skips_unchanged_deals_in_count_and_broadcast(publishe
     # broadcast (every broadcast makes every open Pipeline tab refetch).
     assert result == {"updated": 1}
     assert [event[1] for event in published] == [str(untagged.id)]
+
+
+# ── D6: PUT/PATCH merge qualification per key ────────────────────────────────
+
+
+@pytest.fixture
+def put_env(monkeypatch, no_side_effects, published):
+    """A stub session around one stored deal, for update_deal/patch_deal."""
+
+    def build(deal: Deal):
+        session = _session()
+        session.get = AsyncMock(return_value=deal)
+        monkeypatch.setattr(deals, "can_view_all_deals", AsyncMock(return_value=True))
+        monkeypatch.setattr(deals.DealRepository, "get_with_joins", AsyncMock(return_value=deal))
+        return session
+
+    return build
+
+
+async def test_put_merges_qualification_into_stored_copy(put_env):
+    deal = _deal(qualification={
+        "close_reason": "budget",
+        "close_reason_detail": "Cut in Q3",
+        "meddpicc": {"metrics": 1, "champion": 2},
+    })
+    session = put_env(deal)
+
+    payload = deals.DealUpdate(qualification={"meddpicc": {"metrics": 3}})
+    await deals.update_deal(deal.id, payload, session, _user())
+
+    assert deal.qualification == {
+        "close_reason": "budget",
+        "close_reason_detail": "Cut in Q3",
+        "meddpicc": {"metrics": 3, "champion": 2},
+    }
+
+
+async def test_put_null_key_clears_only_that_key(put_env):
+    deal = _deal(qualification={"meddpicc": {"metrics": 1}, "meddpicc_ai": {"generated_at": "x"}})
+    session = put_env(deal)
+
+    await deals.update_deal(deal.id, deals.DealUpdate(qualification={"meddpicc_ai": None}), session, _user())
+
+    assert deal.qualification == {"meddpicc": {"metrics": 1}}
+
+
+async def test_put_locks_the_row_before_merging(put_env):
+    deal = _deal(qualification={"meddpicc": {"metrics": 1}})
+    session = put_env(deal)
+
+    await deals.update_deal(deal.id, deals.DealUpdate(qualification={"meddpicc": {"metrics": 2}}), session, _user())
+
+    _, kwargs = session.get.call_args
+    assert kwargs["with_for_update"] == {"key_share": True}
+    assert kwargs["populate_existing"] is True
