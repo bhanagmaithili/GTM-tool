@@ -12,7 +12,14 @@ from unittest.mock import AsyncMock
 import pytest
 from pydantic import ValidationError
 
-from app.core.report_recipients import is_valid_report_recipient, normalize_recipient_input
+from app.core.report_recipients import (
+    ReportRecipientDefaults,
+    default_team_activity_report_recipients,
+    default_weekly_digest_recipients,
+    is_valid_report_recipient,
+    normalize_recipient_input,
+    parse_recipient_list,
+)
 from app.models.settings import (
     SalesReportSettingsUpdate,
     TeamActivityReportSettingsUpdate,
@@ -52,6 +59,35 @@ def test_settings_save_rejects_a_malformed_address_by_name(model):
     with pytest.raises(ValidationError):
         model(nonprod_recipients=["not-an-address"])
     assert model(recipients=["OK@beacon.li"]).recipients == ["ok@beacon.li"]
+
+
+def test_default_lists_are_unchanged():
+    assert default_weekly_digest_recipients() == [
+        "vaisakh@beacon.li",
+        "raghav@beacon.li",
+        "maithili@beacon.li",
+        "avinash@beacon.li",
+        "annie@beacon.li",
+    ]
+    assert default_team_activity_report_recipients() == ["maithili@beacon.li", "sarthak@beacon.li"]
+
+
+def test_default_lists_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("TEAM_ACTIVITY_REPORT_DEFAULT_RECIPIENTS", " Ops@Beacon.li, ops@beacon.li ,lead@beacon.li")
+    assert parse_recipient_list(ReportRecipientDefaults().TEAM_ACTIVITY_REPORT_DEFAULT_RECIPIENTS) == [
+        "ops@beacon.li",
+        "lead@beacon.li",
+    ]
+
+
+def test_report_modules_use_the_configured_defaults():
+    from app.services import team_activity_report, weekly_digest
+
+    assert weekly_digest.DEFAULT_WEEKLY_DIGEST_SETTINGS["recipients"] == default_weekly_digest_recipients()
+    assert team_activity_report.DEFAULT_TEAM_ACTIVITY_REPORT_SETTINGS["recipients"] == (
+        default_team_activity_report_recipients()
+    )
+    assert weekly_digest.DEFAULT_WEEKLY_DIGEST_SETTINGS["nonprod_recipients"] == ["sarthak@beacon.li"]
 
 
 def _sender_row():

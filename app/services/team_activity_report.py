@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.report_recipients import default_nonprod_report_recipients, default_team_activity_report_recipients
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
 from app.services import performance_metrics as pm
@@ -39,10 +40,9 @@ TEAM_ACTIVITY_REPORT_CONFIG_KEY = "team_activity_report"
 
 TEAM_ACTIVITY_REPORT_ROLES = ("ae", "sdr")
 
-DEFAULT_TEAM_ACTIVITY_REPORT_RECIPIENTS = [
-    "maithili@beacon.li",
-    "sarthak@beacon.li",
-]
+# Configurable (TEAM_ACTIVITY_REPORT_DEFAULT_RECIPIENTS); defaults to the original list.
+DEFAULT_TEAM_ACTIVITY_REPORT_RECIPIENTS = default_team_activity_report_recipients()
+NONPROD_DEFAULT_RECIPIENTS = default_nonprod_report_recipients()
 
 DEFAULT_TEAM_ACTIVITY_REPORT_SETTINGS = {
     "enabled": True,
@@ -52,7 +52,7 @@ DEFAULT_TEAM_ACTIVITY_REPORT_SETTINGS = {
     "send_minute": 30,
     "send_days": ["mon"],
     "nonprod_scheduled_enabled": False,
-    "nonprod_recipients": ["sarthak@beacon.li"],
+    "nonprod_recipients": NONPROD_DEFAULT_RECIPIENTS,
     "last_scheduled_send_key": None,
     "last_scheduled_send_at": None,
     "partial_send_key": None,
@@ -104,7 +104,7 @@ def normalize_team_activity_report_settings(value: dict | None) -> dict[str, Any
         "send_minute": max(0, min(59, int(merged.get("send_minute") or 0))),
         "send_days": send_days,
         "nonprod_scheduled_enabled": bool(merged.get("nonprod_scheduled_enabled")),
-        "nonprod_recipients": _emails(merged.get("nonprod_recipients"), ["sarthak@beacon.li"]),
+        "nonprod_recipients": _emails(merged.get("nonprod_recipients"), NONPROD_DEFAULT_RECIPIENTS),
         "last_scheduled_send_key": merged.get("last_scheduled_send_key"),
         "last_scheduled_send_at": merged.get("last_scheduled_send_at"),
         "partial_send_key": merged.get("partial_send_key"),
@@ -136,7 +136,7 @@ def _resolve_report_recipients(
         email.strip().lower()
         for email in settings.SALES_REPORT_NONPROD_RECIPIENTS.split(",")
         if email.strip()
-    ] or report_settings.get("nonprod_recipients") or ["sarthak@beacon.li"]
+    ] or report_settings.get("nonprod_recipients") or NONPROD_DEFAULT_RECIPIENTS
     allowed = set(nonprod)
     safe = [r for r in requested if r.lower() in allowed]
     blocked = [r for r in requested if r.lower() not in allowed]

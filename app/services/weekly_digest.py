@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.config import settings
+from app.core.report_recipients import default_nonprod_report_recipients, default_weekly_digest_recipients
 from app.models.company import Company
 from app.models.contact import Contact
 from app.models.contact_disposition_history import ContactDispositionHistory
@@ -41,13 +42,9 @@ logger = logging.getLogger(__name__)
 
 WEEKLY_DIGEST_CONFIG_KEY = "weekly_digest"
 
-WEEKLY_DIGEST_RECIPIENTS = [
-    "vaisakh@beacon.li",
-    "raghav@beacon.li",
-    "maithili@beacon.li",
-    "avinash@beacon.li",
-    "annie@beacon.li",
-]
+# Configurable (WEEKLY_DIGEST_DEFAULT_RECIPIENTS); defaults to the original list.
+WEEKLY_DIGEST_RECIPIENTS = default_weekly_digest_recipients()
+NONPROD_DEFAULT_RECIPIENTS = default_nonprod_report_recipients()
 
 ACCOUNT_STATUS_TARGETS = ("dnd", "not_a_fit", "reach_out_later")
 
@@ -69,7 +66,7 @@ DEFAULT_WEEKLY_DIGEST_SETTINGS = {
     "send_minute": 0,
     "send_days": ["mon"],
     "nonprod_scheduled_enabled": False,
-    "nonprod_recipients": ["sarthak@beacon.li"],
+    "nonprod_recipients": NONPROD_DEFAULT_RECIPIENTS,
     "last_scheduled_send_key": None,
     "last_scheduled_send_at": None,
 }
@@ -119,7 +116,7 @@ def normalize_weekly_digest_settings(value: dict | None) -> dict[str, Any]:
         "send_minute": max(0, min(59, int(merged.get("send_minute") or 0))),
         "send_days": send_days,
         "nonprod_scheduled_enabled": bool(merged.get("nonprod_scheduled_enabled")),
-        "nonprod_recipients": _emails(merged.get("nonprod_recipients"), ["sarthak@beacon.li"]),
+        "nonprod_recipients": _emails(merged.get("nonprod_recipients"), NONPROD_DEFAULT_RECIPIENTS),
         "last_scheduled_send_key": merged.get("last_scheduled_send_key"),
         "last_scheduled_send_at": merged.get("last_scheduled_send_at"),
         "partial_send_key": merged.get("partial_send_key"),
@@ -155,7 +152,7 @@ def _resolve_digest_recipients(
         email.strip().lower()
         for email in settings.SALES_REPORT_NONPROD_RECIPIENTS.split(",")
         if email.strip()
-    ] or digest_settings.get("nonprod_recipients") or ["sarthak@beacon.li"]
+    ] or digest_settings.get("nonprod_recipients") or NONPROD_DEFAULT_RECIPIENTS
     allowed = set(nonprod)
     safe = [r for r in requested if r.lower() in allowed]
     blocked = [r for r in requested if r.lower() not in allowed]
