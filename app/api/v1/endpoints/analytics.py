@@ -217,12 +217,26 @@ def _month_label(month_key: str) -> str:
     return datetime.strptime(month_key, "%Y-%m").strftime("%b %Y")
 
 
-def _month_key_for_datetime(value: datetime) -> str:
-    return value.strftime("%Y-%m")
+def _local_date(value: datetime, tz: ZoneInfo | None = None) -> date:
+    """The calendar day a naive-UTC timestamp falls on in the workspace zone.
+
+    Windows are cut at workspace-local midnights (_resolve_analytics_window),
+    so chart buckets must use the same calendar. Keying them by the UTC date
+    put 00:00-05:30 IST activity on the previous day's bar and left the last
+    day of an explicit range without a bar at all.
+    """
+    if tz is None:
+        return value.date()
+    return value.replace(tzinfo=timezone.utc).astimezone(tz).date()
 
 
-def _start_of_week(value: datetime) -> date:
-    return (value.date() - timedelta(days=value.weekday()))
+def _month_key_for_datetime(value: datetime, tz: ZoneInfo | None = None) -> str:
+    return _local_date(value, tz).strftime("%Y-%m")
+
+
+def _start_of_week(value: datetime, tz: ZoneInfo | None = None) -> date:
+    day = _local_date(value, tz)
+    return day - timedelta(days=day.weekday())
 
 
 def _week_key(week_start: date) -> str:
@@ -243,9 +257,9 @@ def _period_label(period_start: date, daily: bool) -> str:
     return _week_label(period_start)
 
 
-def _rolling_week_starts(start: datetime, end: datetime) -> list[date]:
-    first_week = _start_of_week(start)
-    last_week = _start_of_week(end)
+def _rolling_week_starts(start: datetime, end: datetime, tz: ZoneInfo | None = None) -> list[date]:
+    first_week = _start_of_week(start, tz)
+    last_week = _start_of_week(end, tz)
     weeks: list[date] = []
     cursor = first_week
     while cursor <= last_week:
@@ -254,16 +268,23 @@ def _rolling_week_starts(start: datetime, end: datetime) -> list[date]:
     return weeks
 
 
-def _rolling_period_starts(start: datetime, end: datetime, *, daily: bool, bucket_end_date: date | None = None) -> list[date]:
+def _rolling_period_starts(
+    start: datetime,
+    end: datetime,
+    *,
+    daily: bool,
+    bucket_end_date: date | None = None,
+    tz: ZoneInfo | None = None,
+) -> list[date]:
     if daily:
-        end_date = bucket_end_date or end.date()
-        cursor = start.date()
+        end_date = bucket_end_date or _local_date(end, tz)
+        cursor = _local_date(start, tz)
         periods: list[date] = []
         while cursor <= end_date:
             periods.append(cursor)
             cursor += timedelta(days=1)
         return periods
-    return _rolling_week_starts(start, end)
+    return _rolling_week_starts(start, end, tz)
 
 
 # Windows spanning at most this many days get DAILY activity buckets; anything
@@ -915,8 +936,9 @@ def _build_monthly_unique_funnel_rows(
     milestone_rows,
     *,
     months: int,
+    tz: ZoneInfo | None = None,
 ) -> list[MonthlyUniqueFunnelRow]:
-    keys = _rolling_month_keys(months)
+    keys = _rolling_month_keys(months, end=workspace_today(tz) if tz else None)
     counts = {
         month_key: {
             "demo_done": 0,
@@ -928,7 +950,7 @@ def _build_monthly_unique_funnel_rows(
         for month_key in keys
     }
     for row in milestone_rows:
-        month_key = _month_key_for_datetime(row.first_reached_at)
+        month_key = _month_key_for_datetime(row.first_reached_at, tz)
         if month_key not in counts or row.milestone_key not in counts[month_key]:
             continue
         counts[month_key][row.milestone_key] += 1
@@ -953,10 +975,13 @@ async def _load_monthly_unique_funnel(
     months: int = 12,
     rep_ids: list[UUID] | None = None,
     geography: list[str] | None = None,
+    tz: ZoneInfo | None = None,
 ) -> list[MonthlyUniqueFunnelRow]:
     await backfill_company_stage_milestones(session)
-    month_keys = _rolling_month_keys(months)
+    month_keys = _rolling_month_keys(months, end=workspace_today(tz) if tz else None)
     earliest_month = datetime.strptime(month_keys[0], "%Y-%m")
+    if tz is not None:
+        earliest_month = local_midnight_utc(earliest_month.date(), tz)
     stmt = (
         select(
             CompanyStageMilestone.milestone_key,
@@ -984,7 +1009,7 @@ async def _load_monthly_unique_funnel(
     if geography:
         normalized_geos = {_normalize_geography_key(g) for g in geography}
         milestone_rows = [row for row in milestone_rows if _normalize_geography_key(row.deal_geography) in normalized_geos]
-    return _build_monthly_unique_funnel_rows(milestone_rows, months=months)
+    return _build_monthly_unique_funnel_rows(milestone_rows, months=months, tz=tz)
 
 
 @router.get("/monthly-funnel-summary", response_model=list[MonthlyUniqueFunnelRow])
@@ -993,7 +1018,8 @@ async def monthly_funnel_summary(
     _user: CurrentUser,
     months: Annotated[int, Query(ge=3, le=24)] = 12,
 ):
-    return await _load_monthly_unique_funnel(session, months=months)
+    tz = workspace_zoneinfo(await get_analytics_settings(session))
+    return await _load_monthly_unique_funnel(session, months=months, tz=tz)
 
 
 SOURCE_LABELS: dict[str, str] = {
@@ -1964,6 +1990,7 @@ async def sales_dashboard(
         months=12,
         rep_ids=filter_rep_ids or None,
         geography=list(filter_geographies) if filter_geographies else None,
+        tz=_tz,
     )
 
     stage_settings = await get_configured_deal_stages(session)
@@ -2068,12 +2095,16 @@ async def sales_dashboard(
     # daily bars — see _activity_bucket_granularity.
     activity_bucket_granularity = _activity_bucket_granularity(window_start, window_end)
     use_daily_activity_buckets = activity_bucket_granularity == "daily"
-    bucket_end_date = (window_end - timedelta(days=1)).date() if to_date else window_end.date()
+    # Buckets are workspace-local days, like the window itself (window_end is
+    # exclusive: "now", or local midnight after to_date).
+    bucket_end_date = _local_date(window_end - timedelta(microseconds=1), _tz)
     if use_daily_activity_buckets:
-        period_starts = _rolling_period_starts(window_start, window_end, daily=True, bucket_end_date=bucket_end_date)
+        period_starts = _rolling_period_starts(
+            window_start, window_end, daily=True, bucket_end_date=bucket_end_date, tz=_tz
+        )
     else:
         week_window_start = max(window_start, window_end - timedelta(weeks=52))
-        period_starts = _rolling_week_starts(week_window_start, window_end)
+        period_starts = _rolling_week_starts(week_window_start, window_end, _tz)
     user_rows = (await session.execute(select(User.id, User.name, User.email, User.role, User.is_active))).all()
     users = {row.id: row.name for row in user_rows}
     user_emails = {row.id: str(row.email or "").strip().lower() for row in user_rows}
@@ -2447,10 +2478,10 @@ async def sales_dashboard(
             },
         )
         if use_daily_activity_buckets:
-            period_start = row.created_at.date()
+            period_start = _local_date(row.created_at, _tz)
             period_key = _period_key(period_start)
         else:
-            period_start = _start_of_week(row.created_at)
+            period_start = _start_of_week(row.created_at, _tz)
             period_key = _week_key(period_start)
         period_counts = weekly_bucket["weeks"].get(period_key)
         medium = str(row.medium or "").strip().lower()
@@ -2667,10 +2698,10 @@ async def sales_dashboard(
             },
         )
         if use_daily_activity_buckets:
-            period_start = meeting_timestamp.date()
+            period_start = _local_date(meeting_timestamp, _tz)
             period_key = _period_key(period_start)
         else:
-            period_key = _week_key(_start_of_week(meeting_timestamp))
+            period_key = _week_key(_start_of_week(meeting_timestamp, _tz))
         period_counts = weekly_bucket["weeks"].get(period_key)
         meeting_bucket["meetings"] += 1
         # Meetings do not add to the touch total (see activity bump). A meeting
@@ -3992,8 +4023,8 @@ async def sales_dashboard(
     # filenames with no dates in the common case. window_end is exclusive, so
     # step back to land on the last day actually covered ("now" -> today for the
     # default branch, to_date + 1 day -> to_date for the explicit one).
-    resolved_from = window_start.date().isoformat()
-    resolved_to = (window_end - timedelta(microseconds=1)).date().isoformat()
+    resolved_from = _local_date(window_start, _tz).isoformat()
+    resolved_to = _local_date(window_end - timedelta(microseconds=1), _tz).isoformat()
 
     result = SalesDashboardRead(
         generated_at=now,
