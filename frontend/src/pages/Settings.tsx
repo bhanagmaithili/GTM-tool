@@ -1446,7 +1446,7 @@ export default function SettingsPage() {
         })
         .catch(() => setStageAlertEmailsLoaded(true));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [activeTab, stageAlertEmailsLoaded]);
 
   const stageAlertInvalid = parseEmailList(stageAlertEmailsDraft).invalid;
@@ -1534,7 +1534,7 @@ export default function SettingsPage() {
   // Load scheduled-job health whenever the admin opens the System Health tab.
   useEffect(() => {
     if (activeTab === "system-health" && isAdmin) loadJobHealth();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [activeTab, isAdmin]);
 
   const loadTrash = () => {
@@ -1552,7 +1552,7 @@ export default function SettingsPage() {
   // Lazy: only fetched when an admin actually opens Trash.
   useEffect(() => {
     if (activeTab === "trash" && isAdmin) loadTrash();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [activeTab, isAdmin]);
 
   const restoreCompany = async (row: CompanyTrashRow) => {

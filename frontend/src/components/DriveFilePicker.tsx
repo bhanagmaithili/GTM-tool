@@ -65,7 +65,7 @@ export function DriveFilePicker({
     setCrumbs([{ id: null, name: "My Drive" }]);
     setSelected(null);
     void loadLevel(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [open]);
 
   async function loadLevel(parentId: string | null) {

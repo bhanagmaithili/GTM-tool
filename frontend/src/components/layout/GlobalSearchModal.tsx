@@ -316,7 +316,7 @@ export default function GlobalSearchModal({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [open, flatEntries, activeIndex, navigate, onClose, debouncedQuery]);
 
   // Keep the keyboard-highlighted row visible as the rep arrows through a long

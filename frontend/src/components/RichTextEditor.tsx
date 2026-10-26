@@ -259,7 +259,7 @@ export function RichTextEditor({
     if (next !== current) {
       editor.commands.setContent(toEditorHtml(next), { emitUpdate: false });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [value, editor]);
 
   return (

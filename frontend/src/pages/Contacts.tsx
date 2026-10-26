@@ -1008,7 +1008,7 @@ export default function Contacts() {
     if (tab !== "angel-mapping" || angelsLoadedRef.current) return;
     angelsLoadedRef.current = true;
     loadAngels();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [tab]);
 
   useEffect(() => {
@@ -1574,11 +1574,11 @@ export default function Contacts() {
       clearDialTimer();
       setDialCountdown(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [callContact]);
 
   // Clear any running countdown only when the page itself unmounts.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   useEffect(() => () => clearDialTimer(), []);
 
   const handleCallDispositionChange = (value: string) => {

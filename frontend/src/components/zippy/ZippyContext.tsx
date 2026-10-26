@@ -32,7 +32,7 @@ export function ZippyProvider({ children }: { children: ReactNode }) {
   // are referentially stable, so only the three values need to be deps.
   const value = useMemo<ZippyContextValue>(
     () => ({ open, setOpen, activeConversationId, setActiveConversationId, pendingMessage, setPendingMessage }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [open, activeConversationId, pendingMessage],
   );
 

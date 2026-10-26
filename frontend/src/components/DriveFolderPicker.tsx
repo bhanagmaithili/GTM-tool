@@ -64,7 +64,7 @@ export function DriveFolderPicker({
     setSearchQuery("");
     setIsSearchMode(false);
     void loadFolders(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [open]);
 
   async function loadFolders(parentId: string | null) {
