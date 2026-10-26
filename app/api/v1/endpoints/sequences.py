@@ -235,8 +235,19 @@ async def update_sequence(sequence_id: UUID, payload: SequenceCreatePayload, ses
                 instantly_campaign_id=step.instantly_campaign_id if step.type == "email" else None,
                 linkedin_category=step.linkedin_category if step.type == "linkedin" else None,
             ))
-    for extra in existing_steps[len(payload.steps):]:
+    removed_steps = existing_steps[len(payload.steps):]
+    # Open tasks on a removed step would otherwise keep running with
+    # step_id NULL (no action button, enrollment active forever).
+    await close_tasks_for_removed_steps(session, step_ids=[s.id for s in removed_steps])
+    for extra in removed_steps:
         await session.delete(extra)
+    await session.flush()
+    kept_steps = (
+        await session.execute(
+            select(SequenceStep).where(SequenceStep.sequence_id == sequence_id).order_by(SequenceStep.order)
+        )
+    ).scalars().all()
+    await retitle_open_step_tasks(session, sequence_name=sequence.name, steps=list(kept_steps))
     await session.commit()
     await session.refresh(sequence)
     read = SequenceRead.model_validate(sequence)
@@ -254,13 +265,31 @@ async def update_sequence(sequence_id: UUID, payload: SequenceCreatePayload, ses
 
 @router.delete("/{sequence_id}", status_code=204)
 async def delete_sequence(sequence_id: UUID, session: DBSession, current_user: CurrentUser):
-    """Deleting a template never deletes past Enrollments or their Task
-    history — only future enrollment into this exact template stops being
-    possible.
+    """Delete a template that has never been used.
+
+    A sequence with enrollments (active or finished) is refused with 409:
+    enrollments.sequence_id is a NOT NULL foreign key, so deleting the row
+    would mean deleting every enrollment — the record of who ran this cadence
+    and how far they got. That history is kept instead (the delete used to
+    hit the FK and 500).
     """
     sequence = await _get_sequence_or_raise(session, sequence_id)
     if not _can_edit(sequence, current_user):
         raise ForbiddenError("Only the creator or an admin can delete this sequence")
+    counts = dict(
+        (await session.execute(
+            select(Enrollment.status, func.count(Enrollment.id))
+            .where(Enrollment.sequence_id == sequence_id)
+            .group_by(Enrollment.status)
+        )).all()
+    )
+    total = sum(counts.values())
+    if total:
+        active = counts.get("active", 0)
+        raise ConflictError(
+            f"This sequence has {total} enrollment(s) ({active} active), so deleting it would erase "
+            "their history. Remove the active contacts and stop using it instead."
+        )
     steps = (
         await session.execute(select(SequenceStep).where(SequenceStep.sequence_id == sequence_id))
     ).scalars().all()

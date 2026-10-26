@@ -33,6 +33,7 @@ from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository
 from app.repositories.deal import DealRepository
 from app.services.deal_stages import get_stage_label_map, stage_display_label
+from app.services.sequences import complete_cadence_step, remove_enrollment
 from app.services.tasks import (
     backfill_open_task_assignments,
     complete_system_task,
@@ -534,6 +535,18 @@ async def update_task(task_id: UUID, payload: TaskUpdate, session: DBSession, cu
     update_data = payload.model_dump(exclude_unset=True)
     if "priority" in update_data:
         _validate_priority(update_data["priority"])
+    # A sequence step task is one step of an Enrollment. Closing it here must
+    # move the enrollment too — complete advances it, dismiss ends it — or the
+    # contact stays "in sequence" forever with no next step and can't be
+    # re-enrolled. The sequence service sets the task's own status.
+    cadence_close = None
+    if (
+        task.source == "cadence"
+        and task.enrollment_id
+        and task.status == "open"
+        and update_data.get("status") in {"completed", "dismissed"}
+    ):
+        cadence_close = update_data.pop("status")
     if "status" in update_data:
         _validate_status(update_data["status"])
         if update_data["status"] in {"completed", "dismissed"} and not task.completed_at:
@@ -549,7 +562,14 @@ async def update_task(task_id: UUID, payload: TaskUpdate, session: DBSession, cu
         setattr(task, key, value)
     task.updated_at = datetime.utcnow()
     session.add(task)
-    await session.commit()
+    if cadence_close == "completed":
+        await session.flush()
+        await complete_cadence_step(session, task_id=task.id)
+    elif cadence_close == "dismissed":
+        await session.flush()
+        await remove_enrollment(session, enrollment_id=task.enrollment_id)
+    else:
+        await session.commit()
     await session.refresh(task)
     reads = await _build_task_reads(session, [task])
     return reads[0]
@@ -611,6 +631,11 @@ async def delete_task(task_id: UUID, session: DBSession, current_user: CurrentUs
     await _visible_entity_or_raise(
         session, current_user, task.entity_type, task.entity_id
     )
+
+    # Deleting an open sequence step ends its enrollment, same as dismissing
+    # it; otherwise the enrollment stays active with no task to advance it.
+    if task.source == "cadence" and task.enrollment_id and task.status == "open":
+        await remove_enrollment(session, enrollment_id=task.enrollment_id)
 
     # Delete dependent comments first to satisfy FK constraints reliably.
     await session.execute(delete(TaskComment).where(TaskComment.task_id == task_id))
