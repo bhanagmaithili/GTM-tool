@@ -537,6 +537,9 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
                 await reconcile_deal_stakeholders(session, deal, create_from_signals=False)
         except Exception:
             logger.exception("deal create: stakeholder link failed for %s", deal.id)
+            # Rolling back the savepoint expired the deal (the linker touched
+            # stakeholder_count); re-read it now, while awaiting is allowed.
+            await session.refresh(deal)
         # A contact whose status pill was set to "Meeting Booked" before this
         # account had any deal never got promoted to Meeting Contact —
         # link_contact_as_meeting_booked only links deals that exist at save
@@ -879,6 +882,9 @@ async def update_deal(
                 await reconcile_deal_stakeholders(session, updated, create_from_signals=False)
         except Exception:
             logger.exception("deal update: stakeholder link failed for %s", deal_id)
+            # Rolling back the savepoint expired the deal (the linker touched
+            # stakeholder_count); re-read it now, while awaiting is allowed.
+            await session.refresh(updated)
 
     if stage_changed:
         await _finish_stage_transition(session, updated, source="deal_update", at=now)
