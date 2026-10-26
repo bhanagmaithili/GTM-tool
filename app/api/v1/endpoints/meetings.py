@@ -344,6 +344,23 @@ def _attendees_key(attendees) -> frozenset:
     return frozenset()
 
 
+def _is_same_meeting(incoming: dict, candidate: Meeting) -> bool:
+    """Same title in the same window is only the same meeting if something
+    real ties them: an attendee in common, or the same account or deal.
+
+    "Neither has attendees" used to count as a match, so a rep logging a
+    meeting called "Intro call" got a teammate's unrelated "Intro call" back
+    and theirs was never created.
+    """
+    incoming_attendees = _attendees_key(incoming.get("attendees"))
+    if incoming_attendees & _attendees_key(candidate.attendees):
+        return True
+    company_id, deal_id = incoming.get("company_id"), incoming.get("deal_id")
+    if company_id and candidate.company_id and str(company_id) == str(candidate.company_id):
+        return True
+    return bool(deal_id and candidate.deal_id and str(deal_id) == str(candidate.deal_id))
+
+
 async def _classify_internal_from_attendees(session: DBSession, attendees) -> Optional[bool]:
     if not isinstance(attendees, list) or not attendees:
         return None
@@ -367,8 +384,9 @@ async def _with_call_level_suggestion(session: DBSession, meeting: Meeting) -> M
 async def create_meeting(payload: MeetingCreate, session: DBSession, current_user: CurrentUser):
     data = payload.model_dump()
 
-    # Dedup: reject if a meeting with same title + overlapping attendees already exists
-    # within a 2-hour window around the scheduled_at (same name on different days is fine)
+    # Dedup: return the existing meeting when one with the same title, within a
+    # 2-hour window around scheduled_at (same name on different days is fine),
+    # shares an attendee or the account/deal (see _is_same_meeting).
     scheduled_at = data.get("scheduled_at")
     title = (data.get("title") or "").strip()
     if scheduled_at and title:
@@ -382,11 +400,8 @@ async def create_meeting(payload: MeetingCreate, session: DBSession, current_use
             )
         )).scalars().all())
 
-        incoming_attendees = _attendees_key(data.get("attendees"))
         for candidate in existing_candidates:
-            existing_attendees = _attendees_key(candidate.attendees)
-            # Same title + same time window + overlapping attendees = duplicate
-            if not incoming_attendees or not existing_attendees or incoming_attendees & existing_attendees:
+            if _is_same_meeting(data, candidate):
                 return candidate  # return existing instead of creating duplicate
 
     data.setdefault("synced_by_user_id", str(current_user.id))
