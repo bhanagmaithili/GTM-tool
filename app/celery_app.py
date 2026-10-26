@@ -34,6 +34,12 @@ celery_app = Celery(
         # 2026-06-26, so the Account Sourcing funnel presented stale data as live
         # ABM intent.
         "app.tasks.recotap",
+        # Browser push sends, queued so a notification never waits on up to 5 s
+        # per device inside the request that created it.
+        "app.tasks.push",
+        # Drive knowledge indexing: long-running, so it runs here instead of
+        # inside the admin's API request.
+        "app.tasks.knowledge_indexing",
     ],
 )
 

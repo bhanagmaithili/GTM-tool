@@ -1233,7 +1233,7 @@ Generate a Demo Strategy with:
 6. Suggested next step / call to action
 """.strip()
 
-    result = await ai.complete(system, user, max_tokens=600)
+    result = await ai.complete(system, user, max_tokens=600, tier="complex")
 
     return result
 
@@ -1821,7 +1821,7 @@ DEAL STATUS:{deal_lines or '  No deal linked.'}
 """.strip()
 
     try:
-        result = await ai.complete(system, user, max_tokens=1200)
+        result = await ai.complete(system, user, max_tokens=1200, tier="complex")
         return result
     except Exception as e:
         logger.warning("Executive briefing generation failed: %s", safe_error_message(e))
@@ -1917,7 +1917,7 @@ async def _generate_meeting_game_plan(
         f"BRIEF:\n{executive_briefing[:4000]}"
     )
     try:
-        raw = await ai.complete(system, user, max_tokens=400)
+        raw = await ai.complete(system, user, max_tokens=400, tier="complex")
     except Exception as e:
         logger.warning("Meeting game plan generation failed: %s", safe_error_message(e))
         return []

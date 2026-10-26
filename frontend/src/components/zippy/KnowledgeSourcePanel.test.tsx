@@ -74,3 +74,34 @@ describe("KnowledgeSourcePanel auto-sync", () => {
     await waitFor(() => expect(api.reindex).toHaveBeenCalledTimes(1));
   });
 });
+
+describe("KnowledgeSourcePanel background indexing", () => {
+  beforeEach(() => {
+    api.status.mockReset();
+    api.reindex.mockReset();
+  });
+
+  it("follows a queued run until it finishes instead of claiming it is complete", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const report = {
+        folder_id: "folder-b", folder_name: "Sales", scope: "user" as const, files_scanned: 4, files_indexed: 4,
+        files_skipped_unchanged: 0, files_skipped_unsupported: 0, files_failed: 0, chunks_written: 12, errors: [],
+      };
+      api.status
+        .mockResolvedValueOnce({ ...indexed, total_files: 0, successful: 0, total_chunks: 0 })
+        .mockResolvedValueOnce({ ...indexed, indexing: true })
+        .mockResolvedValueOnce({ ...indexed, indexing: true })
+        .mockResolvedValue({ ...indexed, indexing: false, last_report: report });
+      api.reindex.mockResolvedValue({ ok: true, report: { status: "queued" } });
+
+      const { findByText } = renderPanel(folder("folder-b"));
+      expect(await findByText(/Indexing started/)).toBeTruthy();
+      // Three 5 s polls: indexing, indexing, done.
+      for (let i = 0; i < 3; i += 1) await vi.advanceTimersByTimeAsync(5000);
+      expect(await findByText(/indexed 4 \/ 4 files/)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -64,6 +64,14 @@ export function KnowledgeSourcePanel({
   const seenUserFolderRef = useRef<string | null | undefined>(undefined);
   const seenAdminFolderRef = useRef<string | null | undefined>(undefined);
   const [statusLoaded, setStatusLoaded] = useState(false);
+  // Reindex runs in the background now; one status poll per scope while it does.
+  const pollTimersRef = useRef<Partial<Record<"user" | "admin", number>>>({});
+  useEffect(() => {
+    const timers = pollTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
 
   async function refresh() {
     try {
@@ -118,6 +126,35 @@ export function KnowledgeSourcePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adminFolder?.folder_id, connected, isAdmin, statusLoaded, driveLoading]);
 
+  function describeReport(scope: "user" | "admin", r: IndexReport) {
+    return (
+      `${scope === "admin" ? "Workspace" : "Your"} folder · ` +
+      `indexed ${r.files_indexed} / ${r.files_scanned} files · ` +
+      `${r.chunks_written} chunks · ${r.files_skipped_unchanged} unchanged · ` +
+      `${r.files_failed} failed.`
+    );
+  }
+
+  function pollUntilIndexed(scope: "user" | "admin", attempt = 0) {
+    window.clearTimeout(pollTimersRef.current[scope]);
+    pollTimersRef.current[scope] = window.setTimeout(async () => {
+      try {
+        const status = await knowledgeApi.status(scope);
+        if (scope === "admin") setAdminStatus(status);
+        else setUserStatus(status);
+        // A run can take up to ~55 min on the worker; stop polling after 60.
+        if (status.indexing && attempt < 720) {
+          pollUntilIndexed(scope, attempt + 1);
+          return;
+        }
+        const report = status.last_report;
+        setIndexMessage(report && "files_indexed" in report ? describeReport(scope, report) : "Indexing finished.");
+      } catch (e) {
+        setIndexError(formatError(e));
+      }
+    }, 5000);
+  }
+
   async function runReindex(
     scope: "user" | "admin",
     force: boolean,
@@ -131,14 +168,18 @@ export function KnowledgeSourcePanel({
         scope === "admin"
           ? await knowledgeApi.reindexAdmin(force)
           : await knowledgeApi.reindex(force);
-      const r = res.report as IndexReport;
+      const r = res.report as IndexReport | { status?: string };
       if (r && typeof r === "object" && "files_indexed" in r) {
+        setIndexMessage(describeReport(scope, r));
+      } else if (r && typeof r === "object" && (r.status === "queued" || r.status === "already_running")) {
+        // The server indexes in a background job and answers at once; follow
+        // its progress instead of claiming the sync is already complete.
         setIndexMessage(
-          `${scope === "admin" ? "Workspace" : "Your"} folder · ` +
-            `indexed ${r.files_indexed} / ${r.files_scanned} files · ` +
-            `${r.chunks_written} chunks · ${r.files_skipped_unchanged} unchanged · ` +
-            `${r.files_failed} failed.`,
+          r.status === "queued"
+            ? "Indexing started — large folders take a few minutes."
+            : "Indexing is already running for this folder.",
         );
+        pollUntilIndexed(scope);
       } else {
         setIndexMessage("Sync complete.");
       }

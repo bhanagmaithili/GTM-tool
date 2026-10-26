@@ -66,10 +66,6 @@ from app.models.outreach import OutreachSequence
 from app.repositories.outreach import latest_sequence_first
 from app.services.tasks import _upsert_system_task, _resolve_system_task
 
-# Registers app.tasks.push (queued browser pushes) on the worker: this module
-# is in celery_app.include and that one is not yet. Drop once it is listed.
-import app.tasks.push  # noqa: E402,F401
-
 logger = logging.getLogger(__name__)
 
 _TERMINAL = {

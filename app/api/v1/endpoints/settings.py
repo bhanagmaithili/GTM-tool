@@ -962,6 +962,12 @@ SYNC_DEFAULTS = {
 
 def _normalized_sync_schedule(value: dict | None) -> SyncScheduleSettingsRead:
     merged = {**SYNC_DEFAULTS, **(value or {})}
+    # The tl;dv sync now keeps its cursor in its own block
+    # (tldv_sync.last_synced_at) instead of the legacy top-level key; surface
+    # the live value so the Settings "Last synced" label doesn't freeze.
+    tldv_block = merged.get("tldv_sync")
+    if isinstance(tldv_block, dict) and tldv_block.get("last_synced_at"):
+        merged["tldv_last_synced_at"] = tldv_block["last_synced_at"]
     return SyncScheduleSettingsRead(**merged)
 
 

@@ -185,7 +185,7 @@ Prospecting Priorities:
 """
 
     try:
-        response = await ai_client.complete(system, user, max_tokens=650)
+        response = await ai_client.complete(system, user, max_tokens=650, tier="complex")
         if response:
             return response
     except Exception as exc:
