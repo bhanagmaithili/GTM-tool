@@ -16,10 +16,11 @@ import email.utils
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from app.config import settings
 from app.services.gmail_oauth import GMAIL_SCOPE, GOOGLE_TOKEN_URL
@@ -28,6 +29,17 @@ logger = logging.getLogger(__name__)
 
 # Scopes: read-only access to the shared inbox
 SCOPES = [GMAIL_SCOPE]
+
+# A single messages.get can fail on a transient 429/5xx or a dropped socket.
+# Retry it a couple of times before the caller has to treat the message as
+# failed (and hold its cursor) — most of these clear within seconds.
+FETCH_ATTEMPTS = 3
+FETCH_BACKOFF_SECONDS = (1.0, 3.0)
+# Gmail's after:/before: search is only second-precise and a just-received
+# message can take a little while to become searchable, so a cursor set to
+# "now" could step past mail that simply wasn't listed yet. Each window starts
+# this far behind the cursor; the syncs' Message-ID dedupe absorbs repeats.
+WINDOW_OVERLAP_SECONDS = 300
 
 
 @dataclass
@@ -44,6 +56,71 @@ class EmailMessage:
     body_text: str = ""      # Plain text body (truncated to 3000 chars)
     date: str = ""           # RFC 2822 date string
     thread_id: str = ""
+    # When Gmail received it (epoch seconds) — the clock the after:/before:
+    # search operators use, so it is what sync cursors must be built from.
+    internal_date: int = 0
+
+
+class MessageFetchError(Exception):
+    """A listed message could not be fetched/parsed even after retries."""
+
+    def __init__(self, gmail_id: str, reason: str) -> None:
+        super().__init__(f"{gmail_id}: {reason}")
+        self.gmail_id = gmail_id
+        self.reason = reason
+
+
+@dataclass
+class InboxWindow:
+    """One bounded slice of a mailbox, as listed by ``list_window``."""
+
+    after_epoch: int
+    end_epoch: int
+    message_ids: list[str]
+    # True when even the narrowest window held more ids than we would list;
+    # the oldest messages in it were not returned.
+    overflow: bool = False
+
+
+def _http_status(exc: Exception) -> Optional[int]:
+    """Status code of a googleapiclient HttpError, without importing it."""
+    resp = getattr(exc, "resp", None)
+    status = getattr(resp, "status", None)
+    try:
+        return int(status) if status is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def plan_window(
+    list_ids: Callable[[int, int, int], tuple[list[str], bool]],
+    *,
+    after_epoch: int,
+    until_epoch: int,
+    cap: int,
+    min_span_seconds: int = 900,
+) -> InboxWindow:
+    """Pick the widest window [after_epoch, end) that holds at most ``cap`` ids.
+
+    Gmail lists newest-first, so a window that holds more than we can process
+    hides its OLDEST messages — advancing a cursor past such a window loses
+    them for good (the old "more than N messages; older ones will be skipped"
+    log line). Halving the window until it fits keeps every pass complete, so
+    the caller can always advance its cursor to ``end_epoch``.
+
+    ``list_ids(after, before, limit)`` returns ``(ids, truncated)``.
+    """
+    end = max(until_epoch, after_epoch + 1)
+    while True:
+        ids, truncated = list_ids(after_epoch, end, cap)
+        if not truncated:
+            return InboxWindow(after_epoch=after_epoch, end_epoch=end, message_ids=ids)
+        span = end - after_epoch
+        if span <= min_span_seconds:
+            # Pathological burst: more than `cap` messages inside the minimum
+            # span. Report it so the caller can decide; never loop forever.
+            return InboxWindow(after_epoch=after_epoch, end_epoch=end, message_ids=ids, overflow=True)
+        end = after_epoch + max(span // 2, min_span_seconds)
 
 
 def _extract_addrs(header_value: str) -> list[str]:
@@ -118,111 +195,134 @@ class GmailInboxClient:
         self.token_payload = token_payload
         self.updated_token_payload: Optional[dict] = None
         self.enabled = bool(self.inbox and (self.token_payload or settings.GMAIL_TOKEN_JSON))
+        self._api = None
 
-    def fetch_new_messages(
-        self, after_epoch: int, max_results: int = 50, max_pages: int = 10
-    ) -> list[EmailMessage]:
+    def _service(self):
+        """Build the API client once per sync run.
+
+        Raises on a credential failure instead of returning nothing — callers
+        must be able to tell "no new mail" apart from "fetch failed" so they
+        don't advance their sync cursor past a window that was never read.
         """
-        Fetch messages received after `after_epoch` (unix timestamp).
+        if self._api is None:
+            service, updated_token_payload = _build_service(self.token_payload)
+            if updated_token_payload:
+                self.updated_token_payload = updated_token_payload
+            if not service:
+                raise RuntimeError("Gmail credentials not valid — run setup first")
+            self._api = service
+        return self._api
 
-        Uses Gmail search query `after:EPOCH` which is simple, reliable,
-        and doesn't require historyId management.
+    def list_message_ids(
+        self, *, after_epoch: int, before_epoch: Optional[int] = None, limit: int = 100
+    ) -> tuple[list[str], bool]:
+        """Ids of messages received in (after_epoch, before_epoch), newest first.
 
-        Raises on Gmail API/credential failure instead of returning [] —
-        callers must be able to tell "no new mail" apart from "fetch failed"
-        so they don't advance their sync cursor past a window that was never
-        actually read (which silently loses those emails forever).
+        Returns ``(ids, truncated)``; ``truncated`` means the window holds more
+        than ``limit`` messages and the oldest ones were not listed.
         """
         if not self.enabled:
-            logger.debug("Gmail sync disabled — no inbox configured")
-            return []
-
-        service, updated_token_payload = _build_service(self.token_payload)
-        if updated_token_payload:
-            self.updated_token_payload = updated_token_payload
-        if not service:
-            raise RuntimeError("Gmail credentials not valid — run setup first")
-
-        try:
-            query = f"after:{after_epoch}"
-            msg_ids: list[dict] = []
-            page_token: Optional[str] = None
-            # Follow nextPageToken so a burst/backlog larger than one page
-            # isn't dropped — the cursor jump used to skip everything beyond
-            # the first `max_results` messages in the window.
-            for _ in range(max_pages):
-                params: dict = {"userId": "me", "q": query, "maxResults": max_results}
-                if page_token:
-                    params["pageToken"] = page_token
-                results = service.users().messages().list(**params).execute()
-                msg_ids.extend(results.get("messages", []))
-                page_token = results.get("nextPageToken")
-                if not page_token:
-                    break
+            return [], False
+        query = f"after:{int(after_epoch)}"
+        if before_epoch is not None:
+            query += f" before:{int(before_epoch)}"
+        ids: list[str] = []
+        page_token: Optional[str] = None
+        while len(ids) < limit:
+            params: dict = {"userId": "me", "q": query, "maxResults": min(500, limit - len(ids))}
             if page_token:
-                logger.error(
-                    "Gmail sync: window holds more than %d messages; older "
-                    "messages in this window will be skipped",
-                    max_pages * max_results,
-                )
+                params["pageToken"] = page_token
+            results = self._service().users().messages().list(**params).execute()
+            ids.extend(ref["id"] for ref in results.get("messages", []) if ref.get("id"))
+            page_token = results.get("nextPageToken")
+            if not page_token:
+                return ids, False
+        return ids[:limit], True
 
-            if not msg_ids:
-                return []
+    def list_window(
+        self, *, after_epoch: int, until_epoch: int, cap: int, min_span_seconds: int = 900
+    ) -> InboxWindow:
+        """List the widest window starting at ``after_epoch`` that fits ``cap``."""
+        return plan_window(
+            lambda after, before, limit: self.list_message_ids(
+                after_epoch=after, before_epoch=before, limit=limit
+            ),
+            after_epoch=after_epoch,
+            until_epoch=until_epoch,
+            cap=cap,
+            min_span_seconds=min_span_seconds,
+        )
 
-            messages: list[EmailMessage] = []
-            for msg_ref in msg_ids:
-                parsed = self._fetch_message(service, msg_ref["id"])
-                if parsed:
-                    messages.append(parsed)
+    def fetch_message(self, gmail_id: str) -> Optional[EmailMessage]:
+        """Fetch and parse one message, retrying transient failures.
 
-            logger.info(f"Gmail sync: fetched {len(messages)} new messages")
-            return messages
+        Returns None when Gmail says the message no longer exists (deleted
+        between list and get — nothing to sync). Raises MessageFetchError when
+        it still fails after FETCH_ATTEMPTS, so the caller can count it and
+        hold its cursor instead of silently skipping it.
+        """
+        last_error = "unknown error"
+        for attempt in range(FETCH_ATTEMPTS):
+            try:
+                raw = self._service().users().messages().get(
+                    userId="me", id=gmail_id, format="full",
+                ).execute()
+            except Exception as exc:
+                status = _http_status(exc)
+                if status == 404:
+                    logger.info("Gmail message %s no longer exists; skipping", gmail_id)
+                    return None
+                last_error = f"{type(exc).__name__}: {exc}"[:300]
+                # 400 means the request itself is wrong; retrying won't help.
+                if status == 400 or attempt == FETCH_ATTEMPTS - 1:
+                    break
+                time.sleep(FETCH_BACKOFF_SECONDS[min(attempt, len(FETCH_BACKOFF_SECONDS) - 1)])
+                continue
+            try:
+                return self._parse_message(raw, gmail_id)
+            except Exception as exc:
+                # A malformed payload parses the same way every time.
+                raise MessageFetchError(gmail_id, f"unparseable message: {exc}"[:300]) from exc
+        raise MessageFetchError(gmail_id, last_error)
 
-        except Exception as e:
-            logger.error(f"Gmail fetch failed: {e}")
-            raise
+    def _parse_message(self, msg: dict, gmail_id: str) -> EmailMessage:
+        headers = {h["name"].lower(): h["value"] for h in msg.get("payload", {}).get("headers", [])}
 
-    def _fetch_message(self, service, gmail_id: str) -> Optional[EmailMessage]:
-        """Fetch and parse a single Gmail message."""
+        message_id = headers.get("message-id", gmail_id)
+        subject = headers.get("subject", "(no subject)")
+        from_raw = headers.get("from", "")
+        to_raw = headers.get("to", "")
+        cc_raw = headers.get("cc", "")
+        bcc_raw = headers.get("bcc", "")
+        date_raw = headers.get("date", "")
+
+        # Parse sender
+        from_pairs = email.utils.getaddresses([from_raw])
+        from_name = from_pairs[0][0] if from_pairs else ""
+        from_addr = from_pairs[0][1].lower() if from_pairs else ""
+
+        # Extract body text
+        body_text = self._extract_body(msg.get("payload", {}))
+
         try:
-            msg = service.users().messages().get(
-                userId="me", id=gmail_id, format="full",
-            ).execute()
+            internal_date = int(msg.get("internalDate") or 0) // 1000
+        except (TypeError, ValueError):
+            internal_date = 0
 
-            headers = {h["name"].lower(): h["value"] for h in msg.get("payload", {}).get("headers", [])}
-
-            message_id = headers.get("message-id", gmail_id)
-            subject = headers.get("subject", "(no subject)")
-            from_raw = headers.get("from", "")
-            to_raw = headers.get("to", "")
-            cc_raw = headers.get("cc", "")
-            bcc_raw = headers.get("bcc", "")
-            date_raw = headers.get("date", "")
-
-            # Parse sender
-            from_pairs = email.utils.getaddresses([from_raw])
-            from_name = from_pairs[0][0] if from_pairs else ""
-            from_addr = from_pairs[0][1].lower() if from_pairs else ""
-
-            # Extract body text
-            body_text = self._extract_body(msg.get("payload", {}))
-
-            return EmailMessage(
-                message_id=message_id,
-                gmail_id=gmail_id,
-                subject=subject,
-                from_addr=from_addr,
-                from_name=from_name,
-                to_addrs=_extract_addrs(to_raw),
-                cc_addrs=_extract_addrs(cc_raw),
-                bcc_addrs=_extract_addrs(bcc_raw),
-                body_text=body_text[:3000],  # Truncate for cost efficiency
-                date=date_raw,
-                thread_id=msg.get("threadId", ""),
-            )
-        except Exception as e:
-            logger.error(f"Failed to parse message {gmail_id}: {e}")
-            return None
+        return EmailMessage(
+            message_id=message_id,
+            gmail_id=gmail_id,
+            subject=subject,
+            from_addr=from_addr,
+            from_name=from_name,
+            to_addrs=_extract_addrs(to_raw),
+            cc_addrs=_extract_addrs(cc_raw),
+            bcc_addrs=_extract_addrs(bcc_raw),
+            body_text=body_text[:3000],  # Truncate for cost efficiency
+            date=date_raw,
+            thread_id=msg.get("threadId", ""),
+            internal_date=internal_date,
+        )
 
     def _extract_body(self, payload: dict) -> str:
         """Recursively extract plain text body from Gmail message payload."""

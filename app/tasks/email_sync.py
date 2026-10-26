@@ -97,10 +97,11 @@ async def _record_zippy_tagged_email(session, msg, *, contact_id) -> bool:
 
     from app.models.activity import Activity
     from app.models.user import User
-    from app.services.personal_email_sync import _normalize_beacon_sender
+    from app.services.personal_email_sync import _normalize_beacon_sender, lock_email_message
 
     if not msg.message_id:
         return False
+    await lock_email_message(session, msg.message_id)
     existing = (
         await session.execute(
             select(Activity.id).where(Activity.email_message_id == msg.message_id).limit(1)
@@ -148,6 +149,11 @@ async def _record_zippy_tagged_email(session, msg, *, contact_id) -> bool:
     )
     # A rep send on a prospect (even outside a deal) is engagement — surface it
     # on the parent account as in_progress (forward-only; best-effort).
+    # Most tagged sends name no known prospect: contact_id is None, and
+    # session.get(Contact, None) is what logged "fully NULL primary key
+    # identity cannot load any object" in the production worker.
+    if contact_id is None:
+        return True
     try:
         from app.models.contact import Contact
         from app.services.account_status import bump_company_account_status
@@ -224,44 +230,389 @@ async def _notify_unmatched_zippy_alias(session, msg, aliases: list[str]) -> Non
         logger.exception("Failed to notify sender of unmatched zippy alias %s", alias_str)
 
 
+# The shared inbox is polled every 3 minutes (concurrency 2), and before this
+# lock two overlapping runs read the same cursor and raced the dedupe check
+# into duplicate activities (and double Claude spend). The TTL sits above the
+# task's hard time limit so a killed worker's lock always expires first.
+SHARED_INBOX_LOCK = "email_sync:shared_inbox"
+SHARED_INBOX_TIME_LIMIT = 900
+SHARED_INBOX_LOCK_TTL = SHARED_INBOX_TIME_LIMIT + 60
+# Messages processed per run. A backlog (e.g. after an outage) is worked off a
+# window at a time instead of one unbounded run; the cursor only ever moves to
+# the end of a window that was read completely.
+SHARED_SYNC_WINDOW_CAP = 100
+# Per-message failed-attempt counters (see app.services.inbox_cursor): a failing
+# message holds the cursor for a few runs, then is reported and let go.
+FAILURE_KEY_PREFIX = "email_sync:failures"
+
+
 @celery_app.task(
     name="app.tasks.email_sync.sync_gmail_inbox",
     bind=True,
     max_retries=2,
     default_retry_delay=120,
+    time_limit=SHARED_INBOX_TIME_LIMIT,
+    soft_time_limit=SHARED_INBOX_TIME_LIMIT - 60,
 )
 def sync_gmail_inbox(self) -> dict:
     """Poll shared Gmail inbox and log emails as deal activities."""
-    try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
+    from app.core.locks import single_run_lock
+
+    with single_run_lock(SHARED_INBOX_LOCK, SHARED_INBOX_LOCK_TTL) as acquired:
+        if not acquired:
+            return {"status": "skipped", "reason": "previous shared inbox sync still running"}
         try:
-            result = loop.run_until_complete(_async_sync())
-        finally:
-            loop.close()
-        return result
-    except Exception as exc:
-        logger.error(f"Email sync failed: {exc}")
-        raise self.retry(exc=exc)
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            try:
+                result = loop.run_until_complete(_async_sync())
+            finally:
+                loop.close()
+            return result
+        except Exception as exc:
+            logger.error(f"Email sync failed: {exc}")
+            raise self.retry(exc=exc)
 
 
-async def _async_sync() -> dict:
-    import redis
+async def _process_shared_message(
+    session,
+    msg,
+    *,
+    inbox: str,
+    zippy_only: bool,
+    gmail,
+    token_payload,
+    thread_context_cache: dict,
+    touched_deal_ids: set,
+) -> int:
+    """Match one shared-inbox message and log it. Returns activities created.
+
+    Does not commit — the caller commits (or rolls back) per message.
+    """
     from sqlalchemy import and_, func, select
-    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-    from sqlalchemy.orm import sessionmaker
 
     from app.clients.google_docs import fetch_google_doc_context
-    from app.clients.gmail_inbox import GmailInboxClient
     from app.models.activity import Activity
     from app.models.company import Company
     from app.models.contact import Contact
     from app.models.deal import Deal, DealContact
     from app.repositories.company import CompanyRepository
     from app.repositories.deal import DealRepository
-    from app.models.settings import WorkspaceSettings
     from app.services.activity_signal_classifier import detect_latest_intent_from_segments
-    from app.services.personal_email_sync import _load_existing_thread_segments, _normalize_beacon_sender
+    from app.services.personal_email_sync import _load_existing_thread_segments, lock_email_message
+
+    activities_created = 0
+    # Taken before any dedupe check so a personal-inbox sync logging the same
+    # Message-ID waits for this transaction instead of racing it.
+    await lock_email_message(session, msg.message_id)
+    # Collect all email addresses from this message
+    all_addrs = set()
+    all_addrs.add(msg.from_addr)
+    all_addrs.update(msg.to_addrs)
+    all_addrs.update(msg.cc_addrs)
+    # Remove the shared inbox address itself
+    all_addrs.discard(inbox.lower())
+    all_addrs.discard("")
+
+    if not all_addrs:
+        return activities_created
+
+    matched_via = "contacts"
+    matched_aliases = _extract_deal_aliases(all_addrs, inbox)
+    deal_ids: list = []
+
+    # Zippy-only mode: no zippy+<alias> in the headers.
+    #
+    # This is NOT proof the rep failed to tag the message. It is
+    # the normal shape of a plain CC to zippy@beacon.li, and the
+    # ONLY possible shape of a BCC — a BCC'd copy carries no
+    # trace of the recipient in any header, as the no-deal branch
+    # below already documents. Skipping outright therefore
+    # dropped every BCC-tagged send and every rep who CCs plain
+    # zippy@beacon.li, which is most of them: after this mode was
+    # switched on in prod, tracked manual sends fell from ~255-370
+    # a week to 21, and SDRs who own no deal have no alias to use
+    # in the first place (Awinja owns 0 deals, so there was no
+    # address that could ever have worked for her).
+    #
+    # Being in Zippy's mailbox IS the tag. The sending-address
+    # guard is what actually enforces zippy-only intent: a
+    # prospect's reply-all and any other inbound still do not
+    # count, and no contact-email fallback runs here.
+    if zippy_only and not matched_aliases:
+        if is_our_sending_address(msg.from_addr):
+            # Attach to a known prospect when the recipients name
+            # one, purely so the send lands on their timeline.
+            tagged_contact = (
+                await session.execute(
+                    select(Contact.id).where(
+                        func.lower(Contact.email).in_(list(all_addrs))
+                    ).limit(1)
+                )
+            ).first()
+            if await _record_zippy_tagged_email(
+                session,
+                msg,
+                contact_id=tagged_contact.id if tagged_contact else None,
+            ):
+                activities_created += 1
+        return activities_created
+
+    if matched_aliases:
+        matched_via = "alias"
+        deal_rows = await session.execute(
+            select(Deal.id).where(Deal.email_cc_alias.in_(matched_aliases))
+        )
+        deal_ids = list(dict.fromkeys([row.id for row in deal_rows.all()]))
+        if not deal_ids:
+            # Alias present but no deal owns it. In zippy-only mode
+            # tell the sender so they can fix it — we never auto-
+            # create a deal (a CC typo shouldn't spawn junk).
+            if zippy_only:
+                await _notify_unmatched_zippy_alias(session, msg, matched_aliases)
+            logger.warning(
+                "Email sync: alias %s did not map to a deal for message %s",
+                ", ".join(matched_aliases),
+                msg.message_id,
+            )
+            # The alias names a deal we don't have — a typo, or more
+            # often a prospecting thread where no deal exists yet.
+            # The rep still tagged Zippy on their own send, which is
+            # the whole point of Zippy, so count it. This is the
+            # dominant shape: reps use zippy+<alias> on 59 of every
+            # 72 tagged emails, so returning early here dropped
+            # nearly all prospecting mail.
+            if is_our_sending_address(msg.from_addr):
+                if await _record_zippy_tagged_email(
+                    session, msg, contact_id=None
+                ):
+                    activities_created += 1
+            return activities_created
+
+    # Find matching contacts (case-insensitive: parsed addresses
+    # are lowercased, but stored contact emails may not be)
+    contact_result = await session.execute(
+        select(Contact.id, Contact.email, Contact.company_id).where(
+            func.lower(Contact.email).in_(list(all_addrs))
+        )
+    )
+    matched_contacts = contact_result.all()
+
+    contact_ids = [c.id for c in matched_contacts]
+    matched_contact_emails = {str(c.email or "").strip().lower() for c in matched_contacts if c.email}
+
+    # Find deals linked to these contacts
+    if not deal_ids and contact_ids:
+        deal_result = await session.execute(
+            select(DealContact.deal_id).where(
+                DealContact.contact_id.in_(contact_ids)
+            ).distinct()
+        )
+        deal_ids = [row.deal_id for row in deal_result.all()]
+
+    if not deal_ids:
+        # No deal — but if the rep CC'd Zippy on their own outbound,
+        # that IS the send we are here to track. Zippy exists so a
+        # rep can tag any email from any of their sending addresses
+        # without connecting that mailbox; prospecting mail by
+        # definition has no deal yet, so requiring one silently
+        # dropped exactly the emails the Emails Out metric needs.
+        # Being in Zippy's mailbox IS the tag. Do not look for a Zippy
+        # address in the headers: `all_addrs` has the inbox address
+        # discarded above, bcc_addrs is never added to it, and a BCC'd
+        # copy carries no trace of the recipient at all — so a header
+        # check silently missed every plain-CC and BCC tag. The
+        # sender guard is what keeps a prospect's reply-all out.
+        if is_our_sending_address(msg.from_addr):
+            if await _record_zippy_tagged_email(
+                session,
+                msg,
+                contact_id=contact_ids[0] if contact_ids else None,
+            ):
+                activities_created += 1
+        return activities_created
+
+    # Determine sender contact (for activity.contact_id)
+    sender_contact_id = None
+    for c in matched_contacts:
+        if str(c.email or "").strip().lower() == msg.from_addr:
+            sender_contact_id = c.id
+            break
+
+    # Batch-fetch all linked Deals and their Companies in two queries
+    # instead of N individual session.get() calls (avoids N+1 pattern).
+    deals_result = await session.execute(
+        DealRepository.unscoped_for_background_job(
+            "scheduled email sync deal activity refresh"
+        ).where(Deal.id.in_(deal_ids))
+    )
+    deals_by_id: dict = {str(deal.id): deal for deal in deals_result.scalars().all()}
+    company_ids = list({deal.company_id for deal in deals_by_id.values() if deal and deal.company_id})
+    companies_result = await session.execute(
+        CompanyRepository.unscoped_for_background_job(
+            "scheduled email sync company activity refresh"
+        ).where(Company.id.in_(company_ids))
+    ) if company_ids else None
+    companies_by_id: dict = {str(c.id): c for c in (companies_result.scalars().all() if companies_result else [])}
+
+    # Dedup check: skip this message entirely if already logged for all linked deals.
+    # This avoids calling Claude when the email is already fully processed.
+    new_deal_ids = []
+    for deal_id in deal_ids:
+        existing = await session.execute(
+            select(Activity.id).where(
+                and_(
+                    Activity.email_message_id == msg.message_id,
+                    Activity.deal_id == deal_id,
+                )
+            )
+        )
+        if not existing.first():
+            new_deal_ids.append(deal_id)
+
+    if not new_deal_ids:
+        return activities_created  # All deals already have this email — skip Claude entirely
+
+    # Only call Claude and Google Docs after confirming at least one deal needs this email
+    google_doc_contexts, updated_token = await fetch_google_doc_context(
+        msg.body_text,
+        token_data=gmail.updated_token_payload or token_payload,
+        client_id=settings.gmail_client_id,
+        client_secret=settings.gmail_client_secret,
+    )
+    if updated_token and updated_token != (gmail.updated_token_payload or token_payload):
+        gmail.updated_token_payload = updated_token
+    google_doc_transcript = "\n\n".join(context["text"] for context in google_doc_contexts if context.get("text")).strip()
+    latest_message_text = "\n".join(
+        part for part in [msg.subject or "", msg.body_text or "", google_doc_transcript] if part
+    ).strip()
+
+    ai_summary = None
+    if len(msg.body_text) >= settings.EMAIL_SUMMARY_MIN_CHARS:
+        ai_summary = await _summarize_email(msg.subject, msg.body_text)
+
+    # Create activity for each deal that doesn't already have this email
+    for deal_id in new_deal_ids:
+        deal = deals_by_id.get(str(deal_id))
+        company = companies_by_id.get(str(deal.company_id)) if deal and deal.company_id else None
+        company_domain = _normalize_domain(company.domain if company else None)
+        linked_contact_rows = (
+            await session.execute(
+                select(Contact.id, Contact.email)
+                .join(DealContact, DealContact.contact_id == Contact.id)
+                .where(DealContact.deal_id == deal_id)
+            )
+        ).all()
+        linked_contact_ids = {row.id for row in linked_contact_rows}
+        linked_contact_emails = {
+            str(row.email or "").strip().lower() for row in linked_contact_rows if row.email
+        }
+        suggested_existing_contacts = []
+        for contact in matched_contacts:
+            if matched_via != "alias":
+                continue
+            if contact.id in linked_contact_ids:
+                continue
+            suggested_existing_contacts.append({
+                "contact_id": str(contact.id),
+                "email": str(contact.email or "").strip().lower(),
+            })
+
+        suggested_new_participants = []
+        if matched_via == "alias" and company_domain and not company_domain.endswith(".unknown"):
+            for addr in sorted(all_addrs):
+                normalized_addr = (addr or "").strip().lower()
+                if not normalized_addr or "@" not in normalized_addr:
+                    continue
+                if normalized_addr in linked_contact_emails or normalized_addr in matched_contact_emails:
+                    continue
+                addr_domain = _normalize_domain(normalized_addr.split("@", 1)[1])
+                if addr_domain != company_domain:
+                    continue
+                display_name = _build_display_name(
+                    normalized_addr,
+                    msg.from_name if normalized_addr == msg.from_addr else None,
+                )
+                first_name, last_name = _infer_name_from_email(normalized_addr)
+                suggested_new_participants.append({
+                    "email": normalized_addr,
+                    "display_name": display_name,
+                    "first_name": first_name,
+                    "last_name": last_name,
+                })
+
+        thread_cache_key = (str(deal_id), msg.thread_id or msg.message_id)
+        if thread_cache_key not in thread_context_cache:
+            thread_context_cache[thread_cache_key] = await _load_existing_thread_segments(
+                session,
+                deal_id=deal_id,
+                thread_id=msg.thread_id or msg.message_id,
+            )
+        thread_segments = [*thread_context_cache[thread_cache_key], latest_message_text]
+        thread_latest_intent = detect_latest_intent_from_segments(thread_segments)
+        thread_context_excerpt = "\n\n".join(thread_segments[-4:])[:4000]
+
+        activity = Activity(
+            type="email",
+            source="gmail_sync",
+            deal_id=deal_id,
+            contact_id=sender_contact_id,
+            content=msg.body_text[:2000] if msg.body_text else None,
+            ai_summary=ai_summary,
+            email_message_id=msg.message_id,
+            email_subject=msg.subject,
+            email_from=msg.from_addr,
+            email_to=", ".join(msg.to_addrs),
+            email_cc=", ".join(msg.cc_addrs),
+            email_bcc=", ".join(msg.bcc_addrs) if msg.bcc_addrs else None,
+            event_metadata={
+                "matched_via": matched_via,
+                "raw_email_from": msg.from_addr,
+                "matched_aliases": matched_aliases or None,
+                "gmail_thread_id": msg.thread_id or None,
+                "suggested_existing_contacts": suggested_existing_contacts or None,
+                "suggested_new_participants": suggested_new_participants or None,
+                "thread_latest_intent": thread_latest_intent,
+                "thread_latest_message_text": latest_message_text[:2500],
+                "thread_context_excerpt": thread_context_excerpt,
+                "google_doc_links": [context["url"] for context in google_doc_contexts] or None,
+                "google_doc_transcript": google_doc_transcript[:4000] or None,
+            },
+        )
+        session.add(activity)
+        activities_created += 1
+        touched_deal_ids.add(deal_id)
+        thread_context_cache[thread_cache_key] = thread_segments
+        # An email on a deal-linked contact confirms the account has
+        # a live deal — reflect that on account status (forward-only;
+        # best-effort). Legacy accounts pre-dating the automation get
+        # bumped to in_pipeline here.
+        if sender_contact_id:
+            try:
+                from app.models.contact import Contact
+                from app.services.account_status import bump_company_account_status
+
+                contact = await session.get(Contact, sender_contact_id)
+                if contact and contact.company_id:
+                    await bump_company_account_status(
+                        session, contact.company_id, "in_pipeline"
+                    )
+            except Exception:
+                logger.exception(
+                    "deal email: account_status bump failed for contact %s",
+                    sender_contact_id,
+                )
+    return activities_created
+
+
+async def _async_sync() -> dict:
+    import redis
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.clients.gmail_inbox import WINDOW_OVERLAP_SECONDS, GmailInboxClient, MessageFetchError
+    from app.models.settings import WorkspaceSettings
+    from app.services.inbox_cursor import MAX_MESSAGE_ATTEMPTS, MessageFailureTracker, next_cursor
     from app.services.tasks import refresh_system_tasks_for_entity
 
     # Fresh engine per task
@@ -270,6 +621,7 @@ async def _async_sync() -> dict:
 
     # Redis for cursor tracking
     r = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True)
+    failure_tracker = MessageFailureTracker(r, FAILURE_KEY_PREFIX)
 
     try:
         async with SessionLocal() as session:
@@ -297,355 +649,89 @@ async def _async_sync() -> dict:
 
         current_epoch = int(time.time())
 
-        # Fetch new emails
+        # List one bounded window of new mail. A window that would hold more
+        # than SHARED_SYNC_WINDOW_CAP messages is narrowed (Gmail lists newest
+        # first, so an over-full window would hide its oldest messages).
         gmail = GmailInboxClient(inbox=inbox, token_payload=token_payload)
-        messages = gmail.fetch_new_messages(after_epoch=last_epoch, max_results=50)
+        window = gmail.list_window(
+            after_epoch=max(0, last_epoch - WINDOW_OVERLAP_SECONDS),
+            until_epoch=current_epoch,
+            cap=SHARED_SYNC_WINDOW_CAP,
+        )
+        if window.overflow:
+            logger.error(
+                "Email sync: more than %d messages inside the minimum window ending %s; "
+                "older messages in that window were not listed",
+                SHARED_SYNC_WINDOW_CAP, window.end_epoch,
+            )
 
-        if not messages:
-            if gmail.updated_token_payload:
-                async with SessionLocal() as session:
-                    settings_row = await session.get(WorkspaceSettings, 1)
-                    if settings_row:
-                        settings_row.gmail_token_data = gmail.updated_token_payload
-                        settings_row.gmail_last_error = None
-                        session.add(settings_row)
-                        await session.commit()
-            r.set(REDIS_KEY_LAST_SYNC, str(current_epoch))
-            return {"status": "completed", "emails_found": 0, "activities_created": 0}
+        messages = []
+        # (gmail_id, internal_date or None) for every message that failed.
+        failures: list[tuple[str, int | None]] = []
+        for gmail_id in window.message_ids:
+            try:
+                msg = gmail.fetch_message(gmail_id)
+            except MessageFetchError as exc:
+                logger.warning("Email sync: fetching message %s failed: %s", gmail_id, exc.reason)
+                failures.append((gmail_id, None))
+                continue
+            if msg is not None:
+                messages.append(msg)
+        logger.info("Gmail sync: fetched %d new messages", len(messages))
 
         activities_created = 0
         touched_deal_ids: set = set()
         thread_context_cache: dict[tuple[str, str], list[str]] = {}
-        failed_message_ids: list[str] = []
 
         async with SessionLocal() as session:
             for msg in messages:
                 try:
-                    # Collect all email addresses from this message
-                    all_addrs = set()
-                    all_addrs.add(msg.from_addr)
-                    all_addrs.update(msg.to_addrs)
-                    all_addrs.update(msg.cc_addrs)
-                    # Remove the shared inbox address itself
-                    all_addrs.discard(inbox.lower())
-                    all_addrs.discard("")
-
-                    if not all_addrs:
-                        continue
-
-                    matched_via = "contacts"
-                    matched_aliases = _extract_deal_aliases(all_addrs, inbox)
-                    deal_ids: list = []
-
-                    # Zippy-only mode: no zippy+<alias> in the headers.
-                    #
-                    # This is NOT proof the rep failed to tag the message. It is
-                    # the normal shape of a plain CC to zippy@beacon.li, and the
-                    # ONLY possible shape of a BCC — a BCC'd copy carries no
-                    # trace of the recipient in any header, as the no-deal branch
-                    # below already documents. Skipping outright therefore
-                    # dropped every BCC-tagged send and every rep who CCs plain
-                    # zippy@beacon.li, which is most of them: after this mode was
-                    # switched on in prod, tracked manual sends fell from ~255-370
-                    # a week to 21, and SDRs who own no deal have no alias to use
-                    # in the first place (Awinja owns 0 deals, so there was no
-                    # address that could ever have worked for her).
-                    #
-                    # Being in Zippy's mailbox IS the tag. The sending-address
-                    # guard is what actually enforces zippy-only intent: a
-                    # prospect's reply-all and any other inbound still do not
-                    # count, and no contact-email fallback runs here.
-                    if zippy_only and not matched_aliases:
-                        if is_our_sending_address(msg.from_addr):
-                            # Attach to a known prospect when the recipients name
-                            # one, purely so the send lands on their timeline.
-                            tagged_contact = (
-                                await session.execute(
-                                    select(Contact.id).where(
-                                        func.lower(Contact.email).in_(list(all_addrs))
-                                    ).limit(1)
-                                )
-                            ).first()
-                            if await _record_zippy_tagged_email(
-                                session,
-                                msg,
-                                contact_id=tagged_contact.id if tagged_contact else None,
-                            ):
-                                activities_created += 1
-                        continue
-
-                    if matched_aliases:
-                        matched_via = "alias"
-                        deal_rows = await session.execute(
-                            select(Deal.id).where(Deal.email_cc_alias.in_(matched_aliases))
-                        )
-                        deal_ids = list(dict.fromkeys([row.id for row in deal_rows.all()]))
-                        if not deal_ids:
-                            # Alias present but no deal owns it. In zippy-only mode
-                            # tell the sender so they can fix it — we never auto-
-                            # create a deal (a CC typo shouldn't spawn junk).
-                            if zippy_only:
-                                await _notify_unmatched_zippy_alias(session, msg, matched_aliases)
-                            logger.warning(
-                                "Email sync: alias %s did not map to a deal for message %s",
-                                ", ".join(matched_aliases),
-                                msg.message_id,
-                            )
-                            # The alias names a deal we don't have — a typo, or more
-                            # often a prospecting thread where no deal exists yet.
-                            # The rep still tagged Zippy on their own send, which is
-                            # the whole point of Zippy, so count it. This is the
-                            # dominant shape: reps use zippy+<alias> on 59 of every
-                            # 72 tagged emails, so returning early here dropped
-                            # nearly all prospecting mail.
-                            if is_our_sending_address(msg.from_addr):
-                                if await _record_zippy_tagged_email(
-                                    session, msg, contact_id=None
-                                ):
-                                    activities_created += 1
-                            continue
-
-                    # Find matching contacts (case-insensitive: parsed addresses
-                    # are lowercased, but stored contact emails may not be)
-                    contact_result = await session.execute(
-                        select(Contact.id, Contact.email, Contact.company_id).where(
-                            func.lower(Contact.email).in_(list(all_addrs))
-                        )
+                    activities_created += await _process_shared_message(
+                        session,
+                        msg,
+                        inbox=inbox,
+                        zippy_only=zippy_only,
+                        gmail=gmail,
+                        token_payload=token_payload,
+                        thread_context_cache=thread_context_cache,
+                        touched_deal_ids=touched_deal_ids,
                     )
-                    matched_contacts = contact_result.all()
-
-                    contact_ids = [c.id for c in matched_contacts]
-                    matched_contact_emails = {str(c.email or "").strip().lower() for c in matched_contacts if c.email}
-
-                    # Find deals linked to these contacts
-                    if not deal_ids and contact_ids:
-                        deal_result = await session.execute(
-                            select(DealContact.deal_id).where(
-                                DealContact.contact_id.in_(contact_ids)
-                            ).distinct()
-                        )
-                        deal_ids = [row.deal_id for row in deal_result.all()]
-
-                    if not deal_ids:
-                        # No deal — but if the rep CC'd Zippy on their own outbound,
-                        # that IS the send we are here to track. Zippy exists so a
-                        # rep can tag any email from any of their sending addresses
-                        # without connecting that mailbox; prospecting mail by
-                        # definition has no deal yet, so requiring one silently
-                        # dropped exactly the emails the Emails Out metric needs.
-                        # Being in Zippy's mailbox IS the tag. Do not look for a Zippy
-                        # address in the headers: `all_addrs` has the inbox address
-                        # discarded above, bcc_addrs is never added to it, and a BCC'd
-                        # copy carries no trace of the recipient at all — so a header
-                        # check silently missed every plain-CC and BCC tag. The
-                        # sender guard is what keeps a prospect's reply-all out.
-                        if is_our_sending_address(msg.from_addr):
-                            if await _record_zippy_tagged_email(
-                                session,
-                                msg,
-                                contact_id=contact_ids[0] if contact_ids else None,
-                            ):
-                                activities_created += 1
-                        continue
-
-                    # Determine sender contact (for activity.contact_id)
-                    sender_contact_id = None
-                    for c in matched_contacts:
-                        if str(c.email or "").strip().lower() == msg.from_addr:
-                            sender_contact_id = c.id
-                            break
-
-                    # Batch-fetch all linked Deals and their Companies in two queries
-                    # instead of N individual session.get() calls (avoids N+1 pattern).
-                    deals_result = await session.execute(
-                        DealRepository.unscoped_for_background_job(
-                            "scheduled email sync deal activity refresh"
-                        ).where(Deal.id.in_(deal_ids))
-                    )
-                    deals_by_id: dict = {str(deal.id): deal for deal in deals_result.scalars().all()}
-                    company_ids = list({deal.company_id for deal in deals_by_id.values() if deal and deal.company_id})
-                    companies_result = await session.execute(
-                        CompanyRepository.unscoped_for_background_job(
-                            "scheduled email sync company activity refresh"
-                        ).where(Company.id.in_(company_ids))
-                    ) if company_ids else None
-                    companies_by_id: dict = {str(c.id): c for c in (companies_result.scalars().all() if companies_result else [])}
-
-                    # Dedup check: skip this message entirely if already logged for all linked deals.
-                    # This avoids calling Claude when the email is already fully processed.
-                    new_deal_ids = []
-                    for deal_id in deal_ids:
-                        existing = await session.execute(
-                            select(Activity.id).where(
-                                and_(
-                                    Activity.email_message_id == msg.message_id,
-                                    Activity.deal_id == deal_id,
-                                )
-                            )
-                        )
-                        if not existing.first():
-                            new_deal_ids.append(deal_id)
-
-                    if not new_deal_ids:
-                        continue  # All deals already have this email — skip Claude entirely
-
-                    # Only call Claude and Google Docs after confirming at least one deal needs this email
-                    google_doc_contexts, updated_token = await fetch_google_doc_context(
-                        msg.body_text,
-                        token_data=gmail.updated_token_payload or token_payload,
-                        client_id=settings.gmail_client_id,
-                        client_secret=settings.gmail_client_secret,
-                    )
-                    if updated_token and updated_token != (gmail.updated_token_payload or token_payload):
-                        gmail.updated_token_payload = updated_token
-                    google_doc_transcript = "\n\n".join(context["text"] for context in google_doc_contexts if context.get("text")).strip()
-                    latest_message_text = "\n".join(
-                        part for part in [msg.subject or "", msg.body_text or "", google_doc_transcript] if part
-                    ).strip()
-
-                    ai_summary = None
-                    if len(msg.body_text) >= settings.EMAIL_SUMMARY_MIN_CHARS:
-                        ai_summary = await _summarize_email(msg.subject, msg.body_text)
-
-                    # Create activity for each deal that doesn't already have this email
-                    for deal_id in new_deal_ids:
-                        deal = deals_by_id.get(str(deal_id))
-                        company = companies_by_id.get(str(deal.company_id)) if deal and deal.company_id else None
-                        company_domain = _normalize_domain(company.domain if company else None)
-                        linked_contact_rows = (
-                            await session.execute(
-                                select(Contact.id, Contact.email)
-                                .join(DealContact, DealContact.contact_id == Contact.id)
-                                .where(DealContact.deal_id == deal_id)
-                            )
-                        ).all()
-                        linked_contact_ids = {row.id for row in linked_contact_rows}
-                        linked_contact_emails = {
-                            str(row.email or "").strip().lower() for row in linked_contact_rows if row.email
-                        }
-                        suggested_existing_contacts = []
-                        for contact in matched_contacts:
-                            if matched_via != "alias":
-                                continue
-                            if contact.id in linked_contact_ids:
-                                continue
-                            suggested_existing_contacts.append({
-                                "contact_id": str(contact.id),
-                                "email": str(contact.email or "").strip().lower(),
-                            })
-
-                        suggested_new_participants = []
-                        if matched_via == "alias" and company_domain and not company_domain.endswith(".unknown"):
-                            for addr in sorted(all_addrs):
-                                normalized_addr = (addr or "").strip().lower()
-                                if not normalized_addr or "@" not in normalized_addr:
-                                    continue
-                                if normalized_addr in linked_contact_emails or normalized_addr in matched_contact_emails:
-                                    continue
-                                addr_domain = _normalize_domain(normalized_addr.split("@", 1)[1])
-                                if addr_domain != company_domain:
-                                    continue
-                                display_name = _build_display_name(
-                                    normalized_addr,
-                                    msg.from_name if normalized_addr == msg.from_addr else None,
-                                )
-                                first_name, last_name = _infer_name_from_email(normalized_addr)
-                                suggested_new_participants.append({
-                                    "email": normalized_addr,
-                                    "display_name": display_name,
-                                    "first_name": first_name,
-                                    "last_name": last_name,
-                                })
-
-                        thread_cache_key = (str(deal_id), msg.thread_id or msg.message_id)
-                        if thread_cache_key not in thread_context_cache:
-                            thread_context_cache[thread_cache_key] = await _load_existing_thread_segments(
-                                session,
-                                deal_id=deal_id,
-                                thread_id=msg.thread_id or msg.message_id,
-                            )
-                        thread_segments = [*thread_context_cache[thread_cache_key], latest_message_text]
-                        thread_latest_intent = detect_latest_intent_from_segments(thread_segments)
-                        thread_context_excerpt = "\n\n".join(thread_segments[-4:])[:4000]
-
-                        activity = Activity(
-                            type="email",
-                            source="gmail_sync",
-                            deal_id=deal_id,
-                            contact_id=sender_contact_id,
-                            content=msg.body_text[:2000] if msg.body_text else None,
-                            ai_summary=ai_summary,
-                            email_message_id=msg.message_id,
-                            email_subject=msg.subject,
-                            email_from=msg.from_addr,
-                            email_to=", ".join(msg.to_addrs),
-                            email_cc=", ".join(msg.cc_addrs),
-                            email_bcc=", ".join(msg.bcc_addrs) if msg.bcc_addrs else None,
-                            event_metadata={
-                                "matched_via": matched_via,
-                                "raw_email_from": msg.from_addr,
-                                "matched_aliases": matched_aliases or None,
-                                "gmail_thread_id": msg.thread_id or None,
-                                "suggested_existing_contacts": suggested_existing_contacts or None,
-                                "suggested_new_participants": suggested_new_participants or None,
-                                "thread_latest_intent": thread_latest_intent,
-                                "thread_latest_message_text": latest_message_text[:2500],
-                                "thread_context_excerpt": thread_context_excerpt,
-                                "google_doc_links": [context["url"] for context in google_doc_contexts] or None,
-                                "google_doc_transcript": google_doc_transcript[:4000] or None,
-                            },
-                        )
-                        session.add(activity)
-                        activities_created += 1
-                        touched_deal_ids.add(deal_id)
-                        thread_context_cache[thread_cache_key] = thread_segments
-                        # An email on a deal-linked contact confirms the account has
-                        # a live deal — reflect that on account status (forward-only;
-                        # best-effort). Legacy accounts pre-dating the automation get
-                        # bumped to in_pipeline here.
-                        if sender_contact_id:
-                            try:
-                                from app.models.contact import Contact
-                                from app.services.account_status import bump_company_account_status
-
-                                contact = await session.get(Contact, sender_contact_id)
-                                if contact and contact.company_id:
-                                    await bump_company_account_status(
-                                        session, contact.company_id, "in_pipeline"
-                                    )
-                            except Exception:
-                                logger.exception(
-                                    "deal email: account_status bump failed for contact %s",
-                                    sender_contact_id,
-                                )
+                    # Commit every message, whichever path it took. The zippy-
+                    # tagged paths used to return without committing, so a later
+                    # message's rollback silently discarded them while the
+                    # cursor moved on.
                     await session.commit()
+                    failure_tracker.clear(msg.gmail_id)
                 except Exception:
-                    # One malformed message must not wedge the whole inbox.
-                    # Before this isolation, a single poison message aborted
-                    # the batch, froze the Redis cursor, and the task then
-                    # re-fetched and died on the same message every 3 minutes
-                    # — while the backlog behind it grew past the fetch cap
-                    # and was silently dropped. Roll back this message's
-                    # partial state and keep going; each processed message
-                    # commits individually, so earlier work is already safe.
-                    failed_message_ids.append(msg.message_id)
+                    # One malformed message must not wedge the whole inbox:
+                    # roll back just this message and keep going. It is counted
+                    # and holds the cursor below, so it is retried next run.
+                    failures.append((msg.gmail_id, msg.internal_date or None))
                     logger.exception(
-                        "Email sync: message %s failed; skipping it", msg.message_id
+                        "Email sync: message %s failed; it will be retried", msg.message_id
                     )
                     await session.rollback()
+
+            held, given_up = failure_tracker.triage(failures)
 
             settings_row = await session.get(WorkspaceSettings, 1)
             if settings_row:
                 if gmail.updated_token_payload:
                     settings_row.gmail_token_data = gmail.updated_token_payload
-                if failed_message_ids:
-                    # Skipped-message failures must stay visible: clearing the
-                    # error field here while silently skipping messages would
-                    # recreate the "green badge, missing data" pattern.
-                    settings_row.gmail_last_error = (
-                        f"{len(failed_message_ids)} message(s) failed and were "
-                        f"skipped this run: {', '.join(failed_message_ids[:3])}"
-                    )[:500]
+                if failures:
+                    # Failed messages must stay visible: clearing the error
+                    # field while messages fail would recreate the "green
+                    # badge, missing data" pattern.
+                    retrying = len(failures) - len(given_up)
+                    parts = []
+                    if retrying:
+                        parts.append(f"{retrying} message(s) failed and will be retried")
+                    if given_up:
+                        parts.append(
+                            f"{len(given_up)} message(s) skipped after {MAX_MESSAGE_ATTEMPTS} "
+                            f"failed attempts: {', '.join(given_up[:3])}"
+                        )
+                    settings_row.gmail_last_error = "; ".join(parts)[:500]
                 else:
                     settings_row.gmail_last_error = None
                 session.add(settings_row)
@@ -656,18 +742,22 @@ async def _async_sync() -> dict:
                 await refresh_system_tasks_for_entity(session, "deal", deal_id)
             await session.commit()
 
-        # Update cursor
-        r.set(REDIS_KEY_LAST_SYNC, str(current_epoch))
+        # Advance the cursor only past what was read completely: the end of
+        # the listed window, held back to the oldest message still failing.
+        cursor = next_cursor(window_end=window.end_epoch, last_epoch=last_epoch, held_failures=held)
+        r.set(REDIS_KEY_LAST_SYNC, str(cursor))
 
         logger.info(
-            "Email sync complete: %d emails → %d activities (%d failed/skipped)",
-            len(messages), activities_created, len(failed_message_ids),
+            "Email sync complete: %d emails → %d activities (%d failed)",
+            len(messages), activities_created, len(failures),
         )
         return {
             "status": "completed",
             "emails_found": len(messages),
             "activities_created": activities_created,
-            "messages_failed": len(failed_message_ids),
+            "messages_failed": len(failures),
+            "messages_given_up": len(given_up),
+            "caught_up": window.end_epoch >= current_epoch,
         }
     except Exception as exc:
         async with SessionLocal() as session:

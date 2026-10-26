@@ -3,11 +3,13 @@ Celery task: sync personal Gmail inbox for a single user.
 
 Flow per user:
   1. Load UserEmailConnection row (token, last_sync_epoch, backfill state)
-  2. Determine time range: backfill (90 days) on first run, else incremental
-  3. Fetch emails via GmailInboxClient using the user's personal token
+  2. Cursor: last_sync_epoch, or backfill_days ago on the first run
+  3. Read the mailbox forward from the cursor in bounded windows (oldest
+     first), committing each message and persisting the cursor as it goes,
+     until caught up or the run's time budget is spent
   4. Refresh token if expired, write updated token back to DB
   5. Call process_personal_emails() for matching + gap-fill + task gen
-  6. Update last_sync_epoch and backfill_completed flag
+  6. Mark the backfill complete only once the cursor reaches the present
 
 Beat schedule:
   A single beat task `sync-all-personal-inboxes` fires every 10 minutes.
@@ -27,6 +29,19 @@ from app.tasks._runner import run_async_task as _run_async_task
 
 logger = logging.getLogger(__name__)
 
+# One window holds at most this many messages; a backlog (the 90-day backfill)
+# is read as a series of windows instead of one 2,000-message list whose
+# overflow was silently dropped while the backfill was marked complete.
+PERSONAL_SYNC_WINDOW_CAP = 200
+# Stop starting new messages after this long so a run always ends (and persists
+# its cursor) well inside the 1500s soft time limit; the next fan-out tick —
+# 10 minutes later — picks up where it stopped.
+PERSONAL_SYNC_RUN_BUDGET_SECONDS = 900
+# Persist the cursor every N messages so even a killed run keeps its progress.
+PERSONAL_SYNC_CURSOR_EVERY = 25
+PERSONAL_SYNC_TIME_LIMIT = 1800
+
+
 def _is_invalid_grant(exc: Exception) -> bool:
     message = str(exc).lower()
     return "invalid_grant" in message or "expired or revoked" in message
@@ -37,56 +52,39 @@ def _is_invalid_grant(exc: Exception) -> bool:
     bind=True,
     max_retries=2,
     default_retry_delay=180,
-    time_limit=1800,  # 30 min hard limit (backfill can be large)
+    time_limit=PERSONAL_SYNC_TIME_LIMIT,  # 30 min hard limit (backfill can be large)
     soft_time_limit=1500,
 )
 def sync_personal_inbox(self, connection_id: str) -> dict:
     """Sync one user's personal Gmail inbox. Called per-user."""
-    import redis
-
-    from app.config import settings as app_settings
+    from app.core.locks import single_run_lock
 
     # Per-connection overlap guard. The 10-minute fan-out re-enqueues every
     # connection each tick while one sync may legitimately run up to the
     # 30-minute time limit (backfills); without this, two workers sync the same
-    # mailbox from the same cursor concurrently and race the check-then-insert
-    # dedup into duplicate email activities. TTL sits above time_limit so a
-    # killed worker's lock always expires before the next legitimate run.
-    lock_key = f"personal_sync:lock:{connection_id}"
-    r = redis.Redis.from_url(app_settings.REDIS_URL, decode_responses=True)
-    try:
-        acquired = r.set(lock_key, "1", nx=True, ex=1900)
+    # mailbox from the same cursor concurrently. The lock is owner-checked, so
+    # a run whose lock already expired can't release a newer run's lock; its
+    # TTL sits above time_limit so a killed worker's lock always expires.
+    with single_run_lock(f"personal_sync:{connection_id}", PERSONAL_SYNC_TIME_LIMIT + 100) as acquired:
         if not acquired:
             logger.info(
                 "Personal email sync for connection %s already in flight; skipping",
                 connection_id,
             )
             return {"status": "skipped", "reason": "sync already in flight"}
-    except redis.RedisError:
-        # If Redis is unreachable the broker is down too — let the task run
-        # rather than adding a new failure mode for the lock itself.
-        logger.warning("Personal sync lock unavailable; running unlocked")
-        acquired = False
-
-    try:
-        return _run_async_task(_async_sync_inbox(connection_id))
-    except Exception as exc:
-        if _is_invalid_grant(exc):
-            logger.warning(
-                "Personal email sync needs reconnect for connection %s: %s",
-                connection_id,
-                exc,
-            )
-            _run_async_task(_mark_connection_reconnect_required(connection_id, str(exc)))
-            return {"status": "reconnect_required", "reason": "invalid_grant"}
-        logger.error("Personal email sync failed for connection %s: %s", connection_id, exc)
-        raise self.retry(exc=exc)
-    finally:
-        if acquired:
-            try:
-                r.delete(lock_key)
-            except redis.RedisError:
-                pass  # TTL expires it
+        try:
+            return _run_async_task(_async_sync_inbox(connection_id))
+        except Exception as exc:
+            if _is_invalid_grant(exc):
+                logger.warning(
+                    "Personal email sync needs reconnect for connection %s: %s",
+                    connection_id,
+                    exc,
+                )
+                _run_async_task(_mark_connection_reconnect_required(connection_id, str(exc)))
+                return {"status": "reconnect_required", "reason": "invalid_grant"}
+            logger.error("Personal email sync failed for connection %s: %s", connection_id, exc)
+            raise self.retry(exc=exc)
 
 
 @celery_app.task(
@@ -162,14 +160,86 @@ async def _mark_connection_reconnect_required(connection_id: str, error: str) ->
         await session.commit()
 
 
+class _WindowProgress:
+    """Follows one window's pass so the cursor can be persisted mid-window.
+
+    Messages are processed oldest first, so once message N has been attempted
+    every earlier message in the window has been too; failures (triaged at the
+    end of the window) can only pull the cursor back from there.
+    """
+
+    def __init__(self, session, connection, failure_tracker, start_cursor: int, failures: list) -> None:
+        self.session = session
+        self.connection = connection
+        self.failure_tracker = failure_tracker
+        self.start_cursor = start_cursor
+        self.failures = failures
+        self.attempted = 0
+
+    async def on_message_done(self, msg, ok: bool) -> None:
+        from app.services.inbox_cursor import next_cursor
+
+        self.attempted += 1
+        if ok:
+            self.failure_tracker.clear(msg.gmail_id)
+        else:
+            self.failures.append((msg.gmail_id, msg.internal_date or None))
+        if self.attempted % PERSONAL_SYNC_CURSOR_EVERY == 0 and msg.internal_date:
+            self.connection.last_sync_epoch = next_cursor(
+                window_end=msg.internal_date,
+                last_epoch=self.start_cursor,
+                held_failures=[d for _gid, d in self.failures],
+            )
+            await self.session.commit()
+
+
+async def _sync_calendar(session, connection, user, stats: dict) -> None:
+    """Upsert this user's upcoming calendar events. Never blocks the mail sync."""
+    from app.clients.google_calendar import fetch_upcoming_events
+    from app.services.calendar_sync import sync_calendar_events
+
+    try:
+        cal_events, updated_token = await fetch_upcoming_events(
+            token_data=connection.token_data,
+            client_id=settings.gmail_client_id,
+            client_secret=settings.gmail_client_secret,
+            days_ahead=60,
+            max_results=100,
+        )
+        # Persist refreshed token if calendar refresh rotated it
+        if updated_token is not connection.token_data:
+            connection.token_data = updated_token
+        if cal_events:
+            cal_stats = await sync_calendar_events(
+                session=session,
+                events=cal_events,
+                user_email=connection.email_address,
+                owner_user_id=user.id,
+            )
+            stats["meetings_from_calendar"] = cal_stats["meetings_created"]
+            stats["meetings_updated_from_calendar"] = cal_stats["meetings_updated"]
+            logger.info(
+                "calendar_sync: %s → %d new, %d updated meetings",
+                connection.email_address,
+                cal_stats["meetings_created"],
+                cal_stats["meetings_updated"],
+            )
+    except Exception as cal_exc:
+        if _is_invalid_grant(cal_exc):
+            raise
+        # Calendar failure must not block email sync
+        logger.warning("calendar_sync failed for %s: %s", connection.email_address, cal_exc)
+
+
 async def _async_sync_inbox(connection_id: str) -> dict:
+    import redis
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
-    from sqlmodel import select
 
-    from app.clients.gmail_inbox import GmailInboxClient
+    from app.clients.gmail_inbox import WINDOW_OVERLAP_SECONDS, GmailInboxClient, MessageFetchError
     from app.models.user import User
     from app.models.user_email_connection import UserEmailConnection
+    from app.services.inbox_cursor import MessageFailureTracker, next_cursor
     from app.services.personal_email_sync import process_personal_emails
 
     engine = create_async_engine(settings.DATABASE_URL, echo=False)
@@ -185,146 +255,157 @@ async def _async_sync_inbox(connection_id: str) -> dict:
             if not user or not user.is_active:
                 return {"status": "skipped", "reason": "user not found or inactive"}
 
-            # Determine time range
-            if not connection.backfill_completed:
-                # First run: scan back backfill_days
-                after_epoch = int(time.time()) - (connection.backfill_days * 86400)
+            now = int(time.time())
+            # The cursor means "everything Gmail received before this epoch is
+            # handled". During a backfill it walks forward from backfill_days
+            # ago, run by run, and the backfill is only complete once it
+            # reaches the present.
+            if connection.last_sync_epoch is not None:
+                cursor = connection.last_sync_epoch
+            elif not connection.backfill_completed:
+                cursor = now - (connection.backfill_days * 86400)
                 logger.info(
                     "personal_email_sync: starting backfill for %s (back %d days)",
                     connection.email_address, connection.backfill_days,
                 )
             else:
-                after_epoch = connection.last_sync_epoch or (int(time.time()) - 600)
+                cursor = now - 600
 
-            current_epoch = int(time.time())
-
-            # Fetch emails (use larger batch for backfill)
-            max_results = 200 if not connection.backfill_completed else 50
+            failure_tracker = MessageFailureTracker(
+                redis.Redis.from_url(settings.REDIS_URL, decode_responses=True),
+                f"personal_sync:failures:{connection_id}",
+            )
             gmail = GmailInboxClient(
                 inbox=connection.email_address,
                 token_payload=connection.token_data,
             )
-            messages = gmail.fetch_new_messages(
-                after_epoch=after_epoch,
-                max_results=max_results,
-            )
+            started = time.monotonic()
 
-            # Persist refreshed token if Google rotated it
-            if gmail.updated_token_payload:
-                connection.token_data = gmail.updated_token_payload
-                connection.updated_at = __import__("datetime").datetime.utcnow()
+            def out_of_time() -> bool:
+                return time.monotonic() - started > PERSONAL_SYNC_RUN_BUDGET_SECONDS
 
-            if not messages and gmail.updated_token_payload:
-                await session.commit()
-
-            if not messages:
-                # No emails — still run calendar sync
-                cal_meetings_created = 0
-                try:
-                    from app.clients.google_calendar import fetch_upcoming_events
-                    from app.services.calendar_sync import sync_calendar_events
-
-                    cal_events, updated_token = await fetch_upcoming_events(
-                        token_data=connection.token_data,
-                        client_id=settings.gmail_client_id,
-                        client_secret=settings.gmail_client_secret,
-                        days_ahead=60,
-                        max_results=100,
+            totals: dict = {
+                "emails_found": 0,
+                "emails_processed": 0,
+                "emails_failed": 0,
+                "activities_created": 0,
+                "contacts_created": 0,
+                "companies_created": 0,
+                "tasks_created": 0,
+            }
+            caught_up = False
+            given_up_total = 0
+            while True:
+                window = gmail.list_window(
+                    after_epoch=max(0, cursor - WINDOW_OVERLAP_SECONDS),
+                    until_epoch=now,
+                    cap=PERSONAL_SYNC_WINDOW_CAP,
+                )
+                if window.overflow:
+                    logger.error(
+                        "personal_email_sync: %s received more than %d messages within the minimum "
+                        "window ending %s; older messages in it were not listed",
+                        connection.email_address, PERSONAL_SYNC_WINDOW_CAP, window.end_epoch,
                     )
-                    if updated_token is not connection.token_data:
-                        connection.token_data = updated_token
-                    if cal_events:
-                        cal_stats = await sync_calendar_events(
-                            session=session,
-                            events=cal_events,
-                            user_email=connection.email_address,
-                            owner_user_id=user.id,
-                        )
-                        cal_meetings_created = cal_stats["meetings_created"]
-                except Exception as cal_exc:
-                    if _is_invalid_grant(cal_exc):
-                        raise
-                    logger.warning("calendar_sync (no-mail path) failed: %s", cal_exc)
+                # Persist refreshed token if Google rotated it
+                if gmail.updated_token_payload:
+                    connection.token_data = gmail.updated_token_payload
+                    connection.updated_at = datetime.utcnow()
 
-                connection.last_sync_epoch = current_epoch
-                if not connection.backfill_completed:
-                    connection.backfill_completed = True
-                connection.last_error = None
+                messages = []
+                failures: list[tuple[str, int | None]] = []
+                for gmail_id in window.message_ids:
+                    try:
+                        msg = gmail.fetch_message(gmail_id)
+                    except MessageFetchError as exc:
+                        logger.warning(
+                            "personal_email_sync: fetching %s failed for %s: %s",
+                            gmail_id, connection.email_address, exc.reason,
+                        )
+                        failures.append((gmail_id, None))
+                        continue
+                    if msg is not None:
+                        messages.append(msg)
+                # Oldest first, so the cursor can follow the work.
+                messages.sort(key=lambda m: m.internal_date or 0)
+                totals["emails_found"] += len(messages)
+                totals["emails_failed"] += len(failures)
+                window_start_cursor = cursor
+                progress = _WindowProgress(session, connection, failure_tracker, window_start_cursor, failures)
+
+                stats = await process_personal_emails(
+                    session=session,
+                    messages=messages,
+                    connection=connection,
+                    sync_user=user,
+                    on_message_done=progress.on_message_done,
+                    should_stop=out_of_time,
+                )
+                for key in totals:
+                    if key in stats:
+                        totals[key] += stats[key]
+
+                stopped_early = bool(stats.get("stopped_early"))
+                if stopped_early:
+                    resume_at = messages[progress.attempted].internal_date
+                    window_end = resume_at - 1 if resume_at else window_start_cursor
+                else:
+                    window_end = window.end_epoch
+                held, given_up = failure_tracker.triage(failures)
+                given_up_total += len(given_up)
+                cursor = next_cursor(window_end=window_end, last_epoch=window_start_cursor, held_failures=held)
+                connection.last_sync_epoch = cursor
+                connection.updated_at = datetime.utcnow()
                 session.add(connection)
                 await session.commit()
-                return {
-                    "status": "completed",
-                    "emails_found": 0,
-                    "activities_created": 0,
-                    "meetings_from_calendar": cal_meetings_created,
-                }
 
-            # Process emails
-            stats = await process_personal_emails(
-                session=session,
-                messages=messages,
-                connection=connection,
-                sync_user=user,
-            )
+                if stopped_early or out_of_time():
+                    break
+                if window.end_epoch >= now:
+                    caught_up = True
+                    break
+                if cursor <= window_start_cursor:
+                    # Every message in the window failed — no progress is
+                    # possible this run; the held messages are retried next run.
+                    break
 
             # ── Calendar sync (runs every cycle, not just backfill) ───────
-            try:
-                from app.clients.google_calendar import fetch_upcoming_events
-                from app.services.calendar_sync import sync_calendar_events
-
-                cal_events, updated_token = await fetch_upcoming_events(
-                    token_data=connection.token_data,
-                    client_id=settings.gmail_client_id,
-                    client_secret=settings.gmail_client_secret,
-                    days_ahead=60,
-                    max_results=100,
-                )
-
-                # Persist refreshed token if calendar refresh rotated it
-                if updated_token is not connection.token_data:
-                    connection.token_data = updated_token
-
-                if cal_events:
-                    cal_stats = await sync_calendar_events(
-                        session=session,
-                        events=cal_events,
-                        user_email=connection.email_address,
-                        owner_user_id=user.id,
-                    )
-                    stats["meetings_from_calendar"] = cal_stats["meetings_created"]
-                    stats["meetings_updated_from_calendar"] = cal_stats["meetings_updated"]
-                    logger.info(
-                        "calendar_sync: %s → %d new, %d updated meetings",
-                        connection.email_address,
-                        cal_stats["meetings_created"],
-                        cal_stats["meetings_updated"],
-                    )
-            except Exception as cal_exc:
-                if _is_invalid_grant(cal_exc):
-                    raise
-                # Calendar failure must not block email sync
-                logger.warning("calendar_sync failed for %s: %s", connection.email_address, cal_exc)
+            await _sync_calendar(session, connection, user, totals)
 
             # Update connection state
-            connection.last_sync_epoch = current_epoch
-            connection.backfill_completed = True
-            connection.last_error = None
-            connection.updated_at = __import__("datetime").datetime.utcnow()
+            if caught_up:
+                connection.backfill_completed = True
+            if totals["emails_failed"] or given_up_total:
+                connection.last_error = (
+                    f"{totals['emails_failed']} message(s) failed this run"
+                    + (f"; {given_up_total} skipped after repeated failures" if given_up_total else "")
+                )[:500]
+            else:
+                connection.last_error = None
+            connection.updated_at = datetime.utcnow()
             session.add(connection)
             await session.commit()
 
             logger.info(
                 "personal_email_sync: %s → %d emails, %d activities, %d contacts, "
-                "%d companies, %d tasks, %d meetings (calendar)",
+                "%d companies, %d tasks, %d meetings (calendar), %d failed, caught_up=%s",
                 connection.email_address,
-                stats["emails_processed"],
-                stats["activities_created"],
-                stats["contacts_created"],
-                stats["companies_created"],
-                stats["tasks_created"],
-                stats.get("meetings_from_calendar", 0),
+                totals["emails_processed"],
+                totals["activities_created"],
+                totals["contacts_created"],
+                totals["companies_created"],
+                totals["tasks_created"],
+                totals.get("meetings_from_calendar", 0),
+                totals["emails_failed"],
+                caught_up,
             )
-            return {"status": "completed", **stats}
+            return {
+                "status": "completed",
+                **totals,
+                "messages_given_up": given_up_total,
+                "caught_up": caught_up,
+                "backfill_completed": bool(connection.backfill_completed),
+            }
 
     except Exception as exc:
         # Write error back to connection row so UI can surface it

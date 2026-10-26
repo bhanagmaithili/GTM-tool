@@ -18,10 +18,10 @@ import email.utils
 import logging
 import re
 from datetime import datetime
-from typing import Optional
+from typing import Awaitable, Callable, Optional
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.lifecycle import closing_client
@@ -43,6 +43,31 @@ from app.services.prospect_hygiene import is_valid_prospect_candidate
 from app.services.tasks import refresh_system_tasks_for_entity
 
 logger = logging.getLogger(__name__)
+
+# First key of pg_advisory_xact_lock(int, int) for email-message dedupe, so
+# these locks can never collide with an advisory lock taken for anything else.
+_EMAIL_DEDUPE_LOCK_NAMESPACE = 0x454D  # "EM"
+
+
+async def lock_email_message(session: AsyncSession, message_id: str | None) -> None:
+    """Serialise every writer that logs the same email.
+
+    The shared-inbox sync and each rep's personal sync all ask "is this
+    Message-ID already logged?" before inserting, and activities has no unique
+    index on it (adding one needs a migration plus a de-duplication pass). Two
+    writers could pass that check at the same moment and both insert. Taking a
+    transaction-scoped advisory lock on the Message-ID first makes the second
+    writer wait until the first commits — after which its dedupe query sees
+    the row. Postgres releases the lock at commit/rollback.
+    """
+    if not message_id:
+        return
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(:ns, hashtext(:mid))"),
+        {"ns": _EMAIL_DEDUPE_LOCK_NAMESPACE, "mid": message_id},
+    )
+
+
 FREE_EMAIL_PROVIDERS = {
     "gmail.com",
     "yahoo.com",
@@ -620,12 +645,21 @@ async def process_personal_emails(
     messages: list[EmailMessage],
     connection: UserEmailConnection,
     sync_user: User,
+    *,
+    on_message_done: Callable[[EmailMessage, bool], Awaitable[None]] | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> dict:
     """
     Process a batch of EmailMessages fetched from a user's personal inbox.
 
+    Each message commits on its own; a failing message is rolled back, counted
+    in ``emails_failed`` and reported to ``on_message_done(msg, ok=False)`` so
+    the caller can hold its cursor. ``should_stop`` is checked before each
+    message (the caller's time budget).
+
     Returns summary dict: {activities_created, contacts_created,
-                           companies_created, tasks_created, emails_processed}
+                           companies_created, tasks_created, emails_processed,
+                           emails_failed}
     """
     stats = {
         "activities_created": 0,
@@ -633,10 +667,13 @@ async def process_personal_emails(
         "companies_created": 0,
         "tasks_created": 0,
         "emails_processed": 0,
+        "emails_failed": 0,
     }
 
     if not messages:
         return stats
+
+    connection_email = connection.email_address
 
     # Pre-load all company domains for fast lookup (avoid N+1 queries)
     all_companies_result = await session.execute(unscoped_for_background_job(Company, "personal email sync system work"))
@@ -691,10 +728,11 @@ async def process_personal_emails(
         google_doc_contexts: list[dict] | None = None,
         google_doc_transcript: str = "",
     ) -> bool:
-        dedup_filters = [
-            Activity.email_message_id == msg.message_id,
-            Activity.created_by_id == sync_user.id,
-        ]
+        # Keyed on the message (and deal), never on who synced it: the shared
+        # inbox or a teammate's inbox may already have logged this email, and
+        # keying on created_by_id logged it a second time for every mailbox
+        # that received a copy.
+        dedup_filters = [Activity.email_message_id == msg.message_id]
         if deal_id:
             dedup_filters.append(Activity.deal_id == deal_id)
         else:
@@ -720,7 +758,7 @@ async def process_personal_emails(
             created_at=_parse_message_datetime(msg.date),
             event_metadata={
                 "synced_by_user_id": str(sync_user.id),
-                "synced_by_email": connection.email_address,
+                "synced_by_email": connection_email,
                 "raw_email_from": msg.from_addr,
                 "gmail_thread_id": msg.thread_id or None,
                 "intent_detected": thread_latest_intent,
@@ -738,12 +776,12 @@ async def process_personal_emails(
             touched_deal_ids.add(deal_id)
         return True
 
-    for msg in messages:
-        stats["emails_processed"] += 1
+    async def _handle(msg: EmailMessage) -> None:
+        """Match one message and log it. The caller commits or rolls back."""
         if _is_automated_email(msg):
-            continue
+            return
 
-        user_domain = _domain_from_email(connection.email_address)
+        user_domain = _domain_from_email(connection_email)
 
         # Collect all addresses in this message, excluding the user's own address
         all_addrs: set[str] = set()
@@ -755,7 +793,7 @@ async def process_personal_emails(
             for addr in all_addrs
             if addr and addr.strip()
         }
-        all_addrs.discard(connection.email_address.lower())
+        all_addrs.discard(connection_email.lower())
         # Never use internal rep addresses for CRM entity matching. Internal
         # contacts may be linked on deals for collaboration, but they should
         # not cause personal inbox sync to attach external threads to those deals.
@@ -765,28 +803,22 @@ async def process_personal_emails(
         }
 
         if not all_addrs:
-            continue
+            return
 
         # Dedup BEFORE any AI spend (mirrors app/tasks/email_sync.py): if this
-        # sync user already logged this message — with or without a deal — the
-        # downstream create_email_activity would detect the duplicate and
-        # return False anyway, but only AFTER the pass-4 Haiku classification
-        # and the Haiku summary were re-billed. Skip the message up-front so
-        # already-processed mail costs nothing. The dedup check inside
-        # create_email_activity stays as the second line of defence, and the
-        # final DB state / stats counters match the old duplicate path
-        # (emails_processed was already incremented above; activities_created
-        # and touched_deal_ids were never bumped for duplicates).
+        # email is already logged — by this inbox, a teammate's inbox or the
+        # shared inbox, with or without a deal — skip it up-front so
+        # already-processed mail costs nothing. It used to key on
+        # created_by_id, so a message the shared inbox (or a CC'd teammate)
+        # had logged was logged again. The advisory lock makes this check
+        # race-safe against those other writers; create_email_activity's own
+        # check stays as the second line of defence.
+        await lock_email_message(session, msg.message_id)
         already_logged = await session.execute(
-            select(Activity.id).where(
-                and_(
-                    Activity.email_message_id == msg.message_id,
-                    Activity.created_by_id == sync_user.id,
-                )
-            )
+            select(Activity.id).where(Activity.email_message_id == msg.message_id).limit(1)
         )
         if already_logged.first():
-            continue
+            return
 
         google_doc_contexts, updated_token = await fetch_google_doc_context(
             msg.body_text,
@@ -933,7 +965,7 @@ async def process_personal_emails(
                 matched_company_id=deterministic_account_match_id,
             )
             if not deterministic_account_match_id and not matched_contact_ids:
-                continue
+                return
 
             refreshed_contact_ids: list[UUID] = []
             for addr in all_addrs:
@@ -956,7 +988,7 @@ async def process_personal_emails(
                 google_doc_contexts=google_doc_contexts,
                 google_doc_transcript=google_doc_transcript,
             )
-            continue
+            return
 
         # ── Gap-fill: create missing contacts ────────────────────────────────
         newly_created_contact_ids: list[tuple[UUID, UUID | None]] = []  # (contact_id, deal_id_hint)
@@ -1043,6 +1075,36 @@ async def process_personal_emails(
             # on the deal, which is the correct place for them.  A real meeting
             # row should come from a real meeting source (tldv, Google Calendar),
             # never from inbox parsing.
+
+    for msg in messages:
+        if should_stop is not None and should_stop():
+            stats["stopped_early"] = True
+            break
+        stats["emails_processed"] += 1
+        created_before = (stats["activities_created"], stats["contacts_created"])
+        try:
+            await _handle(msg)
+            # Commit every message. The whole batch used to be one transaction
+            # under a 25-minute limit: a timeout rolled back everything, the
+            # cursor never moved, and the next run re-billed the same Haiku
+            # calls — forever, for a large enough backfill.
+            await session.commit()
+            ok = True
+        except Exception:
+            logger.exception(
+                "personal_email_sync: message %s failed for %s; it will be retried",
+                msg.message_id, connection_email,
+            )
+            await session.rollback()
+            stats["activities_created"], stats["contacts_created"] = created_before
+            stats["emails_failed"] += 1
+            # rollback() expires every loaded instance; reload the two the
+            # loop keeps reading so the next message doesn't trip a lazy load.
+            await session.refresh(connection)
+            await session.refresh(sync_user)
+            ok = False
+        if on_message_done is not None:
+            await on_message_done(msg, ok)
 
     await session.commit()
     for deal_id in touched_deal_ids:
