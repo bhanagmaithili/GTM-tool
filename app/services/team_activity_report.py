@@ -19,18 +19,18 @@ import html
 import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
-from typing import Any
+from typing import Any, Awaitable, Callable
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.clients.gmail_sender import GMAIL_RECONNECT_REQUIRED_ERROR, send_gmail_email
 from app.config import settings
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
 from app.services import performance_metrics as pm
+from app.services.report_delivery import deliver_report
 from app.services.weekly_digest import is_production_environment
 
 logger = logging.getLogger(__name__)
@@ -400,7 +400,10 @@ async def send_team_activity_report_email(
     *,
     recipients: list[str] | None = None,
     report_settings: dict[str, Any] | None = None,
+    on_result: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
 ) -> TeamActivityReport:
+    """Build and email the report. ``on_result`` runs after each recipient —
+    the scheduled task uses it to record delivery progress as it goes."""
     config = report_settings or await load_team_activity_report_settings(session)
     report = await build_team_activity_report(session, period_start, period_end, report_settings=config)
 
@@ -420,65 +423,14 @@ async def send_team_activity_report_email(
         ]
         return report
 
-    settings_row = await session.get(WorkspaceSettings, 1)
-    if (
-        not settings_row
-        or not settings_row.report_sender_email
-        or not settings_row.report_sender_connected_email
-        or not settings_row.report_sender_token_data
-    ):
-        report.send_results = [
-            {"status": "not_configured", "error": "Report sender Gmail account is not connected in Settings."}
-        ]
-        return report
-
-    if settings_row.report_sender_email.lower() != settings_row.report_sender_connected_email.lower():
-        report.send_results = [
-            {
-                "status": "failed",
-                "error": (
-                    f"Configured report sender {settings_row.report_sender_email} does not match "
-                    f"connected Gmail account {settings_row.report_sender_connected_email}."
-                ),
-            }
-        ]
-        return report
-
-    send_results = []
-    token_data = settings_row.report_sender_token_data
-    reconnect_failure: dict[str, Any] | None = None
-    for recipient in report.recipients:
-        if reconnect_failure is not None:
-            result = dict(reconnect_failure)
-        else:
-            try:
-                result, token_data = await send_gmail_email(
-                    token_data=token_data,
-                    from_email=settings_row.report_sender_email,
-                    to=recipient,
-                    subject=report.subject,
-                    body=report.body,
-                    html_body=report.html_body,
-                    from_name="Beacon CRM",
-                )
-            except Exception as exc:
-                logger.exception("Gmail send raised for %s: %s", recipient, exc)
-                result = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
-            if result.get("reconnect_required"):
-                reconnect_failure = dict(result)
-        send_results.append({"to": recipient, **result})
-
-    if token_data != settings_row.report_sender_token_data:
-        settings_row.report_sender_token_data = token_data
-    failures = [f"{r['to']}: {r.get('error') or 'Gmail send failed'}" for r in send_results if r.get("status") != "sent"]
-    if reconnect_failure is not None:
-        settings_row.report_sender_last_error = GMAIL_RECONNECT_REQUIRED_ERROR
-    elif failures:
-        settings_row.report_sender_last_error = " | ".join(failures)[:500]
-    else:
-        settings_row.report_sender_last_error = None
-    session.add(settings_row)
-    await session.commit()
-
+    send_results = await deliver_report(
+        session,
+        recipients=report.recipients,
+        subject=report.subject,
+        body=report.body,
+        html_body=report.html_body,
+        from_name="Beacon CRM",
+        on_result=on_result,
+    )
     report.send_results = send_results
     return report

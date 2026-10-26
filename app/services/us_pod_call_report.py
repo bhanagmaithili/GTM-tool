@@ -3,7 +3,7 @@ import logging
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
-from typing import Any
+from typing import Any, Awaitable, Callable
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -11,7 +11,6 @@ from sqlalchemy import func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
-from app.clients.gmail_sender import GMAIL_RECONNECT_REQUIRED_ERROR, send_gmail_email
 from app.repositories.visibility import unscoped_for_background_job
 from app.config import settings
 from app.core.pods import get_pod
@@ -24,6 +23,7 @@ from app.models.deal_stage_history import DealStageHistory
 from app.models.meeting import Meeting
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
+from app.services.report_delivery import deliver_report
 
 logger = logging.getLogger(__name__)
 
@@ -1377,7 +1377,10 @@ async def send_us_pod_call_report_email(
     config_key: str = "sales_report",
     config_defaults: dict | None = None,
     pod_label: str = "US Pod",
+    on_result: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
 ) -> dict[str, Any]:
+    """Build and email the report. ``on_result`` runs after each recipient —
+    the scheduled task uses it to record delivery progress as it goes."""
     report_settings = await load_sales_report_settings(session, key=config_key, defaults=config_defaults)
     report = await build_us_pod_period_call_report(
         session,
@@ -1411,81 +1414,18 @@ async def send_us_pod_call_report_email(
         ]
         return report
 
-    settings_row = await session.get(WorkspaceSettings, 1)
-    if (
-        not settings_row
-        or not settings_row.report_sender_email
-        or not settings_row.report_sender_connected_email
-        or not settings_row.report_sender_token_data
-    ):
-        report["send_results"] = [
-            {
-                "status": "not_configured",
-                "error": "Report sender Gmail account is not connected in Settings.",
-            }
-        ]
-        return report
-
-    if settings_row.report_sender_email.lower() != settings_row.report_sender_connected_email.lower():
-        report["send_results"] = [
-            {
-                "status": "failed",
-                "error": (
-                    f"Configured report sender {settings_row.report_sender_email} does not match "
-                    f"connected Gmail account {settings_row.report_sender_connected_email}."
-                ),
-            }
-        ]
-        return report
-
-    send_results = []
-    token_data = settings_row.report_sender_token_data
-    reconnect_failure: dict[str, Any] | None = None
-    # Attempt every recipient. Earlier this loop did `break` on the first
-    # non-"sent" result, which meant a single transient Gmail hiccup
-    # silently skipped every later recipient (Pulkit was at position 6 of
-    # 7 — incident on 2026-05-22). Now we attempt each independently and
-    # accumulate any errors so the operator gets one combined report,
-    # while still letting the caller decide whether to commit the
-    # scheduled send_key based on whether every recipient succeeded.
-    failures: list[str] = []
-    for recipient in report["recipients"]:
-        if reconnect_failure is not None:
-            result = dict(reconnect_failure)
-        else:
-            try:
-                result, token_data = await send_gmail_email(
-                    token_data=token_data,
-                    from_email=settings_row.report_sender_email,
-                    to=recipient,
-                    subject=report["subject"],
-                    body=report["body"],
-                    html_body=report.get("html_body"),
-                    from_name="Beacon Sales Ops",
-                )
-            except Exception as exc:  # network/timeout/quota/auth — never crash the whole report
-                logger.exception("Gmail send raised for %s: %s", recipient, exc)
-                result = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
-            if result.get("reconnect_required"):
-                reconnect_failure = dict(result)
-        send_results.append({"to": recipient, **result})
-        if result.get("status") != "sent":
-            failures.append(f"{recipient}: {result.get('error') or 'Gmail send failed'}")
-
-    if token_data != settings_row.report_sender_token_data:
-        settings_row.report_sender_token_data = token_data
-    if reconnect_failure is not None:
-        settings_row.report_sender_last_error = GMAIL_RECONNECT_REQUIRED_ERROR
-    elif failures:
-        # Cap the combined error so it fits the 500-char column. Multi-line
-        # so the UI/log can show each failure on its own line.
-        joined = " | ".join(failures)
-        settings_row.report_sender_last_error = joined[:500]
-    else:
-        settings_row.report_sender_last_error = None
-    session.add(settings_row)
-    await session.commit()
-
+    # Every recipient is attempted independently (a `break` on the first
+    # failure once skipped Pulkit, 6th of 7, on 2026-05-22); the caller decides
+    # from send_results whether the scheduled send key is complete.
+    send_results = await deliver_report(
+        session,
+        recipients=report["recipients"],
+        subject=report["subject"],
+        body=report["body"],
+        html_body=report.get("html_body"),
+        from_name="Beacon Sales Ops",
+        on_result=on_result,
+    )
     report["send_results"] = send_results
     sent_ok = sum(1 for r in send_results if r.get("status") == "sent")
     logger.info(

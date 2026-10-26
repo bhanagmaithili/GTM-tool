@@ -18,14 +18,13 @@ import html
 import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
-from typing import Any
+from typing import Any, Awaitable, Callable
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
-from app.clients.gmail_sender import GMAIL_RECONNECT_REQUIRED_ERROR, send_gmail_email
 from app.config import settings
 from app.models.company import Company
 from app.models.contact import Contact
@@ -36,6 +35,7 @@ from app.models.deal_stage_history import DealStageHistory
 from app.models.settings import WorkspaceSettings
 from app.models.sourcing_batch import SourcingBatch
 from app.models.user import User
+from app.services.report_delivery import deliver_report
 
 logger = logging.getLogger(__name__)
 
@@ -635,7 +635,10 @@ async def send_weekly_digest_email(
     *,
     recipients: list[str] | None = None,
     digest_settings: dict[str, Any] | None = None,
+    on_result: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
 ) -> WeeklyDigest:
+    """Build and email the digest. ``on_result`` runs after each recipient —
+    the scheduled task uses it to record delivery progress as it goes."""
     config = digest_settings or await load_weekly_digest_settings(session)
     digest = await build_weekly_digest(session, period_start, period_end, digest_settings=config)
 
@@ -655,68 +658,15 @@ async def send_weekly_digest_email(
         ]
         return digest
 
-    settings_row = await session.get(WorkspaceSettings, 1)
-    if (
-        not settings_row
-        or not settings_row.report_sender_email
-        or not settings_row.report_sender_connected_email
-        or not settings_row.report_sender_token_data
-    ):
-        digest.send_results = [
-            {"status": "not_configured", "error": "Report sender Gmail account is not connected in Settings."}
-        ]
-        return digest
-
-    if settings_row.report_sender_email.lower() != settings_row.report_sender_connected_email.lower():
-        digest.send_results = [
-            {
-                "status": "failed",
-                "error": (
-                    f"Configured report sender {settings_row.report_sender_email} does not match "
-                    f"connected Gmail account {settings_row.report_sender_connected_email}."
-                ),
-            }
-        ]
-        return digest
-
-    send_results = []
-    token_data = settings_row.report_sender_token_data
-    reconnect_failure: dict[str, Any] | None = None
-    failures: list[str] = []
-    for recipient in digest.recipients:
-        if reconnect_failure is not None:
-            result = dict(reconnect_failure)
-        else:
-            try:
-                result, token_data = await send_gmail_email(
-                    token_data=token_data,
-                    from_email=settings_row.report_sender_email,
-                    to=recipient,
-                    subject=digest.subject,
-                    body=digest.body,
-                    html_body=digest.html_body,
-                    from_name="Beacon CRM",
-                )
-            except Exception as exc:  # never let one bad mailbox crash the whole send
-                logger.exception("Gmail send raised for %s: %s", recipient, exc)
-                result = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
-            if result.get("reconnect_required"):
-                reconnect_failure = dict(result)
-        send_results.append({"to": recipient, **result})
-        if result.get("status") != "sent":
-            failures.append(f"{recipient}: {result.get('error') or 'Gmail send failed'}")
-
-    if token_data != settings_row.report_sender_token_data:
-        settings_row.report_sender_token_data = token_data
-    if reconnect_failure is not None:
-        settings_row.report_sender_last_error = GMAIL_RECONNECT_REQUIRED_ERROR
-    elif failures:
-        settings_row.report_sender_last_error = " | ".join(failures)[:500]
-    else:
-        settings_row.report_sender_last_error = None
-    session.add(settings_row)
-    await session.commit()
-
+    send_results = await deliver_report(
+        session,
+        recipients=digest.recipients,
+        subject=digest.subject,
+        body=digest.body,
+        html_body=digest.html_body,
+        from_name="Beacon CRM",
+        on_result=on_result,
+    )
     digest.send_results = send_results
     sent_ok = sum(1 for r in send_results if r.get("status") == "sent")
     logger.info(
