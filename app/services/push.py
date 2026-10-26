@@ -4,8 +4,7 @@ Web Push (VAPID) sender.
 Thin wrapper around pywebpush so endpoint code stays free of crypto / HTTP
 plumbing. The send_to_user() helper looks up every PushSubscription row for
 the user and fans the same payload out, deleting any subscription the push
-service reports as gone (HTTP 404 / 410 — the standard "this user uninstalled
-the PWA / cleared site data" signals).
+service rejects for good (see _DEAD_SUBSCRIPTION_STATUSES).
 
 Why this is small
 -----------------
@@ -26,9 +25,20 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.url_safety import UnsafeURLError, ensure_public_http_url
 from app.models.push_subscription import PushSubscription
 
 logger = logging.getLogger(__name__)
+
+# Push-service answers that mean this subscription will never work again, so
+# the row is deleted: 404/410 are the standard "unsubscribed / PWA removed /
+# site data cleared"; 403 is a subscription made for different VAPID keys; 400
+# is a malformed subscription. Keeping them meant retrying every device that
+# could never succeed, on every notification.
+_DEAD_SUBSCRIPTION_STATUSES = {400, 403, 404, 410}
+# _send_one's status for an endpoint we refuse to POST to (not a public
+# http(s) URL). Treated as dead too.
+_UNSAFE_ENDPOINT = -1
 
 # pywebpush is an optional runtime dependency — keep the import lazy so the
 # rest of the app boots even if the wheel failed to install in some dev
@@ -50,12 +60,24 @@ def _send_one(subscription: PushSubscription, payload: dict[str, Any]) -> tuple[
     """Push one notification. Returns (ok, http_status).
 
     A None status means we failed before getting any HTTP response (e.g.
-    network / VAPID misconfig). Status 404 / 410 signals the subscription
-    should be deleted by the caller — that's how browsers tell servers a
-    user uninstalled the PWA or revoked permission.
+    network / VAPID misconfig). A status in _DEAD_SUBSCRIPTION_STATUSES (or
+    _UNSAFE_ENDPOINT) means the caller should delete the subscription.
+
+    The endpoint URL came from a browser via /push/subscribe, so the server
+    only ever POSTs to it if it is a public http(s) address — never to an
+    in-cluster service or a metadata endpoint.
     """
     if not vapid_configured():
         return False, None
+    try:
+        ensure_public_http_url(subscription.endpoint)
+    except UnsafeURLError as exc:
+        logger.warning("push send refused for subscription %s: %s", subscription.id, exc)
+        # A DNS failure may be a blip — skip this send but keep the device.
+        # Anything else (private address, bad scheme) never becomes safe.
+        if "does not resolve" in str(exc):
+            return False, None
+        return False, _UNSAFE_ENDPOINT
     sub_info = {
         "endpoint": subscription.endpoint,
         "keys": {"p256dh": subscription.p256dh, "auth": subscription.auth},
@@ -88,7 +110,7 @@ async def send_to_user(
 
     Returns a small summary so the calling endpoint can hand it back to the
     UI ("Rang 2 devices, 0 invalid"). Auto-deletes subscriptions the push
-    service reports as gone (404/410) — keeps the table from growing stale.
+    service rejects for good — keeps the table from growing stale.
     """
     if not vapid_configured():
         # No keys = no-op. The endpoint will return 0/0 and the UI can show
@@ -109,7 +131,7 @@ async def send_to_user(
             sent += 1
             sub.last_used_at = datetime.utcnow()
             session.add(sub)
-        elif status in (404, 410):
+        elif status in _DEAD_SUBSCRIPTION_STATUSES or status == _UNSAFE_ENDPOINT:
             stale_ids.append(sub.id)
             removed += 1
 

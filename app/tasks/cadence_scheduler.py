@@ -42,17 +42,24 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.celery_app import celery_app
+from app.config import settings
 from app.database import task_session
 from app.models.activity import Activity
 from app.models.company import Company
 from app.models.contact import Contact
+from app.models.task import Task
 from app.repositories.contact import ContactRepository
 from app.models.outreach import OutreachSequence
+from app.repositories.outreach import latest_sequence_first
 from app.services.tasks import _upsert_system_task, _resolve_system_task
+
+# Registers app.tasks.push (queued browser pushes) on the worker: this module
+# is in celery_app.include and that one is not yet. Drop once it is listed.
+import app.tasks.push  # noqa: E402,F401
 
 logger = logging.getLogger(__name__)
 

@@ -19,6 +19,7 @@ from typing import Any, Optional
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.notification import Notification
@@ -36,24 +37,26 @@ async def create_notification(
     action_payload: Optional[dict[str, Any]] = None,
     dedup_key: Optional[str] = None,
     push: bool = True,
+    commit: bool = True,
 ) -> Notification:
-    """Create (or return existing) notification, then optionally fire a push.
+    """Create (or return existing) notification, then optionally queue a push.
 
     - When `dedup_key` is provided and a row already exists for
       (user_id, dedup_key), return that row unchanged. This makes the
       function safe to call from re-delivered webhooks.
-    - `push=True` (default) sends a browser push via
-      `app.services.push.send_to_user` so reps on a closed tab still
-      see the alert. Push failures are logged and swallowed — the
-      in-app notification row is the source of truth.
+    - `commit=False` only flushes, so the notification commits (or rolls
+      back) with the caller's own work. Callers in the middle of a
+      transaction should pass it; committing here used to commit their
+      half-done work too. The default stays True because several callers
+      (the reminder jobs, the records-added alerts) rely on it and never
+      commit themselves.
+    - `push=True` (default) queues a browser push (app.tasks.push) so reps on
+      a closed tab still see the alert, without the caller waiting on the
+      push services. Push failures are logged and swallowed — the in-app
+      notification row is the source of truth.
     """
     if dedup_key:
-        existing = (await session.execute(
-            select(Notification).where(
-                Notification.user_id == user_id,
-                Notification.dedup_key == dedup_key,
-            )
-        )).scalar_one_or_none()
+        existing = await _find_by_dedup_key(session, user_id, dedup_key)
         if existing:
             return existing
 
@@ -65,31 +68,47 @@ async def create_notification(
         action_payload=action_payload,
         dedup_key=dedup_key,
     )
-    session.add(notification)
-    await session.commit()
-    await session.refresh(notification)
+    try:
+        # Savepoint: two deliveries of the same event can both pass the check
+        # above; the (user_id, dedup_key) unique constraint stops the second
+        # here without aborting the caller's transaction.
+        async with session.begin_nested():
+            session.add(notification)
+            await session.flush()
+    except IntegrityError:
+        existing = await _find_by_dedup_key(session, user_id, dedup_key) if dedup_key else None
+        if existing:
+            return existing
+        raise
+    if commit:
+        await session.commit()
+        await session.refresh(notification)
 
     if push:
-        try:
-            from app.services.push import send_to_user
+        from app.tasks.push import queue_push
 
-            await send_to_user(
-                session,
-                user_id,
-                {
-                    "title": title,
-                    "body": body or "",
-                    "data": {
-                        "type": type,
-                        "notification_id": str(notification.id),
-                    },
+        queue_push(
+            user_id,
+            {
+                "title": title,
+                "body": body or "",
+                "data": {
+                    "type": type,
+                    "notification_id": str(notification.id),
                 },
-            )
-        except Exception:
-            # Push is best-effort — the bell is the source of truth.
-            logger.exception("Push delivery failed for notification %s", notification.id)
+            },
+        )
 
     return notification
+
+
+async def _find_by_dedup_key(session: AsyncSession, user_id: UUID, dedup_key: str) -> Optional[Notification]:
+    return (await session.execute(
+        select(Notification).where(
+            Notification.user_id == user_id,
+            Notification.dedup_key == dedup_key,
+        )
+    )).scalars().first()
 
 
 async def notify_records_added(

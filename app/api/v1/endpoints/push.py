@@ -29,6 +29,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.core.dependencies import CurrentUser, DBSession
+from app.core.url_safety import UnsafeURLError, ensure_public_http_url_async
 from app.models.push_subscription import PushSubscription, PushSubscriptionRead
 from app.services.contact_access import get_actionable_contact
 from app.services.push import send_to_user, vapid_configured
@@ -106,7 +107,18 @@ async def subscribe(
     them), but if the user revoked permission and re-granted it the endpoint
     will change. Either way we key on `endpoint` so the table converges to
     one row per active subscription per device.
+
+    The server later POSTs to `endpoint`, so it must be an https URL on a
+    public host (every browser push service is) — not an address inside the
+    cluster.
     """
+    try:
+        if not payload.endpoint.lower().startswith("https://"):
+            raise UnsafeURLError("Push endpoints must be https URLs")
+        await ensure_public_http_url_async(payload.endpoint)
+    except UnsafeURLError as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid push endpoint: {exc}")
+
     existing = (
         await session.execute(
             select(PushSubscription).where(PushSubscription.endpoint == payload.endpoint)

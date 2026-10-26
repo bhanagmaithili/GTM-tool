@@ -1005,6 +1005,8 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
                                     "reply_event_id": event_external_id,
                                 },
                                 dedup_key=f"meeting_booked:{contact.id}:{event_external_id}",
+                                # Committed with the reply's activity below.
+                                commit=False,
                             )
                         except Exception as exc:
                             logger.warning("notification create failed for reply %s: %s", event_external_id, exc)
