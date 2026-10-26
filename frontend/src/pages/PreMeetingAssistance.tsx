@@ -37,7 +37,6 @@ import { useAuth } from "../lib/AuthContext";
 import { useToast } from "../lib/ToastContext";
 import type { Activity, Company, Deal, Meeting, MeetingPrepMonitor, User as UserType } from "../types/index";
 import { formatOptionalDate, isValidDateValue, suggestCompanyNameFromMeetingTitle } from "../lib/utils";
-const DEVELOPER_EMAILS = new Set(["sarthak@beacon.li"]);
 
 const colors = {
   border: "#d9e1ec",
@@ -58,11 +57,10 @@ const colors = {
   redSoft: "#fff5f5",
 };
 
-function isDeveloperUser(user?: Pick<UserType, "email" | "name"> | null) {
-  if (!user) return false;
-  const email = (user.email || "").trim().toLowerCase();
-  const name = (user.name || "").trim().toLowerCase();
-  return DEVELOPER_EMAILS.has(email) || name === "sarthak aitha";
+// Superadmins are the app's developers, not reps: they're hidden from the Rep
+// filter (for each other). This used to match one hard-coded email and name.
+function isDeveloperUser(user?: Pick<UserType, "role"> | null) {
+  return user?.role === "superadmin";
 }
 
 function hoursUntil(dateStr?: string): number | null {
