@@ -141,8 +141,10 @@ async def test_subscribe_rejects_unsafe_endpoints(monkeypatch, endpoint):
 def test_queue_push_never_raises(monkeypatch):
     from app.tasks import push as push_task
 
-    monkeypatch.setattr(push_task.send_push_notification, "delay", Mock(side_effect=ConnectionError("redis down")))
+    publish = Mock(side_effect=ConnectionError("redis down"))
+    monkeypatch.setattr(push_task.send_push_notification, "apply_async", publish)
     push_task.queue_push(uuid4(), {"title": "x"})
+    assert publish.call_args.kwargs == {"retry": False}
 
 
 def test_push_task_is_registered_for_the_worker():

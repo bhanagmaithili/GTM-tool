@@ -40,8 +40,12 @@ def send_push_notification(user_id: str, payload: dict[str, Any]) -> dict[str, i
 
 
 def queue_push(user_id: UUID, payload: dict[str, Any]) -> None:
-    """Best-effort enqueue — the in-app notification is the source of truth."""
+    """Best-effort enqueue — the in-app notification is the source of truth.
+
+    retry=False: if the broker is unreachable, give up at once rather than
+    hold the caller through Celery's publish retries for a push.
+    """
     try:
-        send_push_notification.delay(str(user_id), payload)
+        send_push_notification.apply_async((str(user_id), payload), retry=False)
     except Exception:
         logger.exception("Could not queue push for user %s", user_id)
