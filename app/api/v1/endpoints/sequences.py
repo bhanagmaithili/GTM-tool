@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 
 from app.services.contact_access import get_actionable_contact
 from app.core.dependencies import CurrentUser, DBSession
-from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.models.sequence import (
     SEQUENCE_EMAIL_SEND_VIA,
     SEQUENCE_LINKEDIN_CATEGORIES,
@@ -34,7 +34,15 @@ from app.models.sequence import (
     SequenceUpdate,
 )
 from app.models.user import User
-from app.services.sequences import enroll_contact, remove_enrollment
+from app.services.disposition_effects import outreach_stop_reason
+from app.services.sequences import (
+    AlreadyEnrolledError,
+    close_tasks_for_removed_steps,
+    enroll_contact,
+    remove_enrollment,
+    retitle_open_step_tasks,
+    stop_contact_enrollments,
+)
 
 router = APIRouter(prefix="/sequences", tags=["sequences"])
 
@@ -274,6 +282,8 @@ async def enroll(payload: EnrollPayload, session: DBSession, current_user: Curre
         enrollment = await enroll_contact(
             session, contact_id=payload.contact_id, sequence_id=payload.sequence_id, enrolled_by=current_user.id
         )
+    except AlreadyEnrolledError as e:
+        raise ConflictError(str(e))
     except ValueError as e:
         raise ValidationError(str(e))
     sequence = await session.get(Sequence, enrollment.sequence_id)
@@ -344,6 +354,17 @@ async def add_task_contact_to_instantly(task_id: UUID, session: DBSession, curre
     contact = await get_actionable_contact(session, current_user, task.entity_id)
     if not contact or not contact.email:
         raise ValidationError("Contact has no email on file")
+    stop_reason = outreach_stop_reason(contact)
+    if stop_reason:
+        # Never hand a prospect who said no / booked / bounced to Instantly;
+        # their sequence ends here instead of waiting on a send that must not
+        # happen.
+        await stop_contact_enrollments(session, contact_id=contact.id, reason=stop_reason)
+        await session.commit()
+        raise ValidationError(
+            f"This prospect is marked {stop_reason}, so they were not added to Instantly "
+            "and their sequence has been stopped."
+        )
 
     result = await InstantlyClient().add_lead(
         campaign_id=step.instantly_campaign_id,

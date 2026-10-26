@@ -11,18 +11,37 @@ cadence task — which is how a step actually advances.
 delay_minutes anchoring: a step's delay_minutes is added to the moment the
 PREVIOUS step was completed (self-correcting if a rep falls behind), not to
 the original enrollment date. Step 1 anchors to enrollment.
+
+A prospect with a terminal outcome (DNC, not interested, bounced,
+unsubscribed, meeting booked — see disposition_effects.outreach_stop_reason)
+can't be enrolled, and an enrollment that reaches one stops instead of
+creating its next step.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from typing import Optional
 from uuid import UUID
 
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from app.models.contact import Contact
 from app.models.sequence import Enrollment, Sequence, SequenceStep
 from app.models.task import Task
+from app.services.disposition_effects import outreach_stop_reason
+
+logger = logging.getLogger(__name__)
+
+# Partial unique index from migration 140: one ACTIVE enrollment per contact.
+_ONE_ACTIVE_ENROLLMENT_INDEX = "ix_enrollments_one_active_per_contact"
+
+
+class AlreadyEnrolledError(ValueError):
+    """The contact already has an active enrollment — a conflict (409), not bad input."""
 
 
 async def _sequence_steps(session: AsyncSession, sequence_id: UUID) -> list[SequenceStep]:
@@ -53,6 +72,7 @@ async def _create_step_task(
     total_steps: int,
     sequence_name: str,
     due_at: datetime,
+    assigned_to_id: Optional[UUID] = None,
 ) -> Task:
     task = Task(
         entity_type="contact",
@@ -69,14 +89,45 @@ async def _create_step_task(
         due_at=due_at,
         enrollment_id=enrollment.id,
         step_id=step.id,
-        # Assigned to whoever enrolled the contact — this is what makes the
-        # task land in that rep's "My Queue" on the Tasks page.
         created_by_id=enrollment.enrolled_by,
-        assigned_to_id=enrollment.enrolled_by,
+        # Lands in that rep's "My Queue" on the Tasks page. Step 1 goes to
+        # whoever enrolled the contact; later steps follow the previous step's
+        # assignee, so a prospect handed to a new owner (see
+        # reassign_open_cadence_tasks) keeps their sequence with that owner.
+        assigned_to_id=assigned_to_id or enrollment.enrolled_by,
     )
     session.add(task)
     await session.flush()
     return task
+
+
+async def _dismiss_open_step_tasks(session: AsyncSession, enrollment_id: UUID, now: datetime) -> int:
+    open_tasks = (
+        await session.execute(
+            select(Task).where(Task.enrollment_id == enrollment_id, Task.status == "open")
+        )
+    ).scalars().all()
+    for t in open_tasks:
+        t.status = "dismissed"
+        t.completed_at = now
+        t.updated_at = now
+        session.add(t)
+    return len(open_tasks)
+
+
+async def _close_enrollment(
+    session: AsyncSession,
+    enrollment: Enrollment,
+    *,
+    status: str,
+    now: datetime,
+) -> int:
+    """End an enrollment and dismiss its still-open step task(s) so nothing is
+    left dangling in Tasks. Caller commits. Returns how many tasks closed."""
+    enrollment.status = status
+    enrollment.completed_at = now
+    session.add(enrollment)
+    return await _dismiss_open_step_tasks(session, enrollment.id, now)
 
 
 async def enroll_contact(
@@ -86,17 +137,25 @@ async def enroll_contact(
     sequence_id: UUID,
     enrolled_by: UUID,
 ) -> Enrollment:
-    """Enroll one contact into one sequence. Raises ValueError if the
-    contact already has an active enrollment (enforced here, and backed by
-    a partial unique index at the DB level as the final guard).
+    """Enroll one contact into one sequence.
+
+    Raises AlreadyEnrolledError if the contact already has an active
+    enrollment (checked here, and by the partial unique index when two
+    enrolls race past the check), ValueError for anything else invalid —
+    including a prospect who must not get outreach any more.
     """
     existing = (
         await session.execute(
             select(Enrollment).where(Enrollment.contact_id == contact_id, Enrollment.status == "active")
         )
-    ).scalar_one_or_none()
+    ).scalars().first()
     if existing:
-        raise ValueError("Contact already has an active sequence enrollment")
+        raise AlreadyEnrolledError("Contact already has an active sequence enrollment")
+
+    contact = await session.get(Contact, contact_id)
+    stop_reason = outreach_stop_reason(contact) if contact else None
+    if stop_reason:
+        raise ValueError(f"This prospect is marked {stop_reason} and can't be enrolled in a sequence")
 
     steps = await _sequence_steps(session, sequence_id)
     if not steps:
@@ -114,7 +173,13 @@ async def enroll_contact(
         status="active",
     )
     session.add(enrollment)
-    await session.flush()
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        await session.rollback()
+        if _ONE_ACTIVE_ENROLLMENT_INDEX in str(exc.orig):
+            raise AlreadyEnrolledError("Contact already has an active sequence enrollment") from exc
+        raise
 
     # Step 1 anchors to enrollment (now), not a prior step's completion.
     await _create_step_task(
@@ -131,7 +196,12 @@ async def enroll_contact(
     return enrollment
 
 
-async def complete_cadence_step(session: AsyncSession, *, task_id: UUID) -> Optional[Enrollment]:
+async def complete_cadence_step(
+    session: AsyncSession,
+    *,
+    task_id: UUID,
+    contact_id: Optional[UUID] = None,
+) -> Optional[Enrollment]:
     """Mark a cadence task's step complete and advance its Enrollment.
 
     Called after the SAME save that already happened in the reused Call /
@@ -139,19 +209,52 @@ async def complete_cadence_step(session: AsyncSession, *, task_id: UUID) -> Opti
     it only reacts to it having already succeeded. Silently no-ops if the
     task isn't a still-open cadence task (already completed, or not a
     cadence task at all) so a stale/duplicate call is harmless.
+
+    The task is claimed with a conditional UPDATE (still 'open') before
+    anything else, so a double submit — two tabs, a retried request, the
+    Instantly webhook racing a click — advances the step once: the loser's
+    UPDATE matches no row. When the caller knows which prospect was just
+    saved, ``contact_id`` must be the task's prospect; a task id belonging to
+    someone else is ignored instead of advancing their sequence.
+
+    If the prospect has reached a terminal outcome, the enrollment stops
+    here rather than creating the next step.
     """
-    task = await session.get(Task, task_id)
-    if not task or task.source != "cadence" or task.status != "open" or not task.enrollment_id:
-        return None
-
-    enrollment = await session.get(Enrollment, task.enrollment_id)
-    if not enrollment or enrollment.status != "active":
-        return None
-
     now = datetime.utcnow()
-    task.status = "completed"
-    task.completed_at = now
-    session.add(task)
+    claim = (
+        update(Task)
+        .where(
+            Task.id == task_id,
+            Task.status == "open",
+            Task.source == "cadence",
+            Task.enrollment_id.is_not(None),
+        )
+        .values(status="completed", completed_at=now, updated_at=now)
+        .returning(Task.enrollment_id, Task.entity_id, Task.assigned_to_id)
+    )
+    if contact_id is not None:
+        claim = claim.where(Task.entity_type == "contact", Task.entity_id == contact_id)
+    claimed = (await session.execute(claim)).first()
+    if not claimed:
+        return None
+    enrollment_id, task_contact_id, assignee_id = claimed
+
+    enrollment = (
+        await session.execute(select(Enrollment).where(Enrollment.id == enrollment_id).with_for_update())
+    ).scalars().first()
+    if not enrollment or enrollment.status != "active":
+        # The step's work was done; there is just no live enrollment to move.
+        await session.commit()
+        return None
+
+    contact = await session.get(Contact, task_contact_id)
+    stop_reason = outreach_stop_reason(contact) if contact else None
+    if stop_reason:
+        logger.info("Stopping enrollment %s: prospect is marked %s", enrollment.id, stop_reason)
+        await _close_enrollment(session, enrollment, status="stopped", now=now)
+        await session.commit()
+        await session.refresh(enrollment)
+        return enrollment
 
     steps = await _sequence_steps(session, enrollment.sequence_id)
     sequence = await session.get(Sequence, enrollment.sequence_id)
@@ -169,6 +272,7 @@ async def complete_cadence_step(session: AsyncSession, *, task_id: UUID) -> Opti
             total_steps=len(steps),
             sequence_name=sequence.name if sequence else "Sequence",
             due_at=now + timedelta(minutes=next_step.delay_minutes),
+            assigned_to_id=assignee_id,
         )
     else:
         enrollment.status = "completed"
@@ -188,15 +292,103 @@ async def remove_enrollment(session: AsyncSession, *, enrollment_id: UUID) -> No
     enrollment = await session.get(Enrollment, enrollment_id)
     if not enrollment:
         return
-    enrollment.status = "removed"
-    session.add(enrollment)
+    now = datetime.utcnow()
+    if enrollment.status == "active":
+        await _close_enrollment(session, enrollment, status="removed", now=now)
+    else:
+        # Already over (completed/stopped) — keep its outcome, just make sure
+        # no step task is left open.
+        await _dismiss_open_step_tasks(session, enrollment.id, now)
+    await session.commit()
 
-    open_tasks = (
+
+async def stop_contact_enrollments(session: AsyncSession, *, contact_id: UUID, reason: str) -> int:
+    """End a prospect's active enrollment because they reached a terminal
+    outcome (DNC, not interested, meeting booked, reply, unsubscribe, bounce).
+    Its open step task is dismissed. Caller commits. Returns how many ended.
+    """
+    active = (
         await session.execute(
-            select(Task).where(Task.enrollment_id == enrollment_id, Task.status == "open")
+            select(Enrollment).where(Enrollment.contact_id == contact_id, Enrollment.status == "active")
         )
     ).scalars().all()
-    for t in open_tasks:
-        t.status = "dismissed"
-        session.add(t)
-    await session.commit()
+    now = datetime.utcnow()
+    for enrollment in active:
+        await _close_enrollment(session, enrollment, status="stopped", now=now)
+        logger.info("Stopped enrollment %s for contact %s (%s)", enrollment.id, contact_id, reason)
+    return len(active)
+
+
+async def close_tasks_for_removed_steps(session: AsyncSession, *, step_ids: list[UUID]) -> int:
+    """Before a sequence edit deletes trailing steps: an open task on one of
+    them belongs to an enrollment that has already done every step the
+    sequence still has, so the enrollment is complete — close the task rather
+    than let the delete null its step_id (which hid its action in Tasks and
+    left the enrollment active forever). Caller commits."""
+    if not step_ids:
+        return 0
+    open_tasks = (
+        await session.execute(
+            select(Task).where(Task.step_id.in_(step_ids), Task.status == "open")
+        )
+    ).scalars().all()
+    now = datetime.utcnow()
+    for task in open_tasks:
+        enrollment = await session.get(Enrollment, task.enrollment_id) if task.enrollment_id else None
+        if enrollment and enrollment.status == "active":
+            await _close_enrollment(session, enrollment, status="completed", now=now)
+        task.status = "dismissed"
+        task.completed_at = now
+        task.updated_at = now
+        session.add(task)
+    return len(open_tasks)
+
+
+async def retitle_open_step_tasks(
+    session: AsyncSession,
+    *,
+    sequence_name: str,
+    steps: list[SequenceStep],
+) -> None:
+    """Keep open step tasks' stored titles ("<name> — Step 2/4: Call") in step
+    with an edited sequence (renamed, steps changed or removed). Caller commits."""
+    if not steps:
+        return
+    position = {step.id: index for index, step in enumerate(steps)}
+    open_tasks = (
+        await session.execute(
+            select(Task).where(Task.step_id.in_(list(position)), Task.status == "open")
+        )
+    ).scalars().all()
+    for task in open_tasks:
+        index = position[task.step_id]
+        title = _step_task_title(sequence_name, index + 1, len(steps), steps[index])
+        if task.title != title:
+            task.title = title
+            session.add(task)
+
+
+async def reassign_open_cadence_tasks(
+    session: AsyncSession,
+    *,
+    contact_id: UUID,
+    assigned_to_id: UUID,
+) -> int:
+    """Hand a prospect's open sequence-step tasks to their new owner.
+
+    Call wherever a prospect's owner changes; later steps then follow too,
+    because complete_cadence_step assigns each next step to the previous
+    step's assignee. Caller commits. Returns how many tasks moved.
+    """
+    result = await session.execute(
+        update(Task)
+        .where(
+            Task.entity_type == "contact",
+            Task.entity_id == contact_id,
+            Task.source == "cadence",
+            Task.status == "open",
+            Task.assigned_to_id.is_distinct_from(assigned_to_id),
+        )
+        .values(assigned_to_id=assigned_to_id, updated_at=datetime.utcnow())
+    )
+    return int(result.rowcount or 0)

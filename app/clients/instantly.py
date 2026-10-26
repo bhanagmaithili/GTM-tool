@@ -384,6 +384,54 @@ class InstantlyClient:
             json={"email": email, "campaign_id": campaign_id, "label": label},
         )
 
+    async def delete_lead(self, lead_id: str) -> None:
+        """Delete one lead record. In v2 a lead record is one email in one
+        campaign, so this stops that campaign's remaining steps for this
+        person only — everyone else in the campaign keeps receiving theirs."""
+        if self.is_mock:
+            logger.warning("InstantlyClient mock — deleted lead %s", lead_id)
+            return
+        await self._request("DELETE", f"/leads/{lead_id}", timeout=15)
+
+    async def remove_lead_from_campaigns(self, email: str) -> int:
+        """Remove ``email`` from every campaign it is enrolled in; returns how
+        many lead records were deleted.
+
+        For prospects who hit a terminal outcome (DNC, not interested, meeting
+        booked). Pausing the campaign instead used to stop every other prospect
+        sharing it — or, when the CRM saw other prospects on it, nothing at all,
+        so the DNC prospect kept getting steps. Matches the exact email (the
+        search is fuzzy) and leaves leads that only sit in a lead list alone.
+        """
+        target = (email or "").strip().lower()
+        if not target or self.is_mock:
+            return 0
+        # One person is in a handful of campaigns at most; one page covers it.
+        page = await self.list_leads(search=target, limit=100)
+        items = page.get("items") if isinstance(page, dict) else None
+        removed = 0
+        for lead in items or []:
+            if (lead.get("email") or "").strip().lower() != target:
+                continue
+            if not (lead.get("campaign") or lead.get("campaign_id")) or not lead.get("id"):
+                continue
+            await self.delete_lead(str(lead["id"]))
+            removed += 1
+        if removed:
+            logger.info("InstantlyClient: removed %s from %d campaign(s)", target, removed)
+        return removed
+
+    async def blocklist_email(self, email: str) -> dict | None:
+        """Add ``email`` to the workspace blocklist, so no campaign — including
+        ones created later or straight in the Instantly UI — can send to it."""
+        value = (email or "").strip().lower()
+        if not value:
+            return None
+        if self.is_mock:
+            logger.warning("InstantlyClient mock — blocklisted %s", value)
+            return {"bl_value": value}
+        return await self._request("POST", "/block-lists-entries", json={"bl_value": value}, timeout=15)
+
     # ── Unibox / Emails ───────────────────────────────────────────────────────
 
     async def list_emails(
