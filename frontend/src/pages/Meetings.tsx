@@ -14,13 +14,10 @@ import { SkeletonList } from "../components/ui/Skeleton";
 
 const MEETING_TYPES = ["discovery", "demo", "poc", "qbr", "other"];
 const PAGE_SIZE = 25;
-const DEVELOPER_EMAILS = new Set(["sarthak@beacon.li"]);
-
-function isDeveloperUser(user?: Pick<User, "email" | "name"> | null) {
-  if (!user) return false;
-  const email = (user.email || "").trim().toLowerCase();
-  const name = (user.name || "").trim().toLowerCase();
-  return DEVELOPER_EMAILS.has(email) || name === "sarthak aitha";
+// Superadmins are the app's developers, not reps: they're hidden from the Rep
+// filter (for each other). This used to match one hard-coded email and name.
+function isDeveloperUser(user?: Pick<User, "role"> | null) {
+  return user?.role === "superadmin";
 }
 
 function meetingTiming(meeting: Meeting): "upcoming" | "overdue" | "completed" | "cancelled" {
