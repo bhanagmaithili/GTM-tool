@@ -12,9 +12,13 @@ desktop and 375 px (no JS errors, CSP violations or failed API calls).
 
 ## Before deploying — blocker
 
-Production currently runs a build that is **not in git** (image tag
-`…-mktinbound1`: a marketing-inbound feature with migrations 147–151). Land
-that source on `main` first and merge this branch on top of it. Expect
+Production currently runs builds that are **not in git**. The frontend is
+`gtm-fe:…-mktinbound1` (a marketing-inbound feature). Since 2026-10-26 the
+backend, workers and beat (prod and staging) run
+`gtm-be:v0.261026-83c6ec5-podroster1`: further unpublished changes on top of
+the marketing-inbound backend, still carrying its migrations 147–151 (that
+deploy's migration step found nothing to apply). Land that source on `main`
+first and merge this branch on top of it. Expect
 conflicts in the files both touched (account sourcing, assignments, contacts,
 deals, events, router, celery_app, the company/contact/notification/settings
 models, the contact repository, account_assignment_notify,
