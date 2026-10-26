@@ -13,6 +13,7 @@ return 422 — they iterate on their API frequently.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import Any, Optional
 from uuid import uuid4
@@ -52,6 +53,12 @@ EVENT_CAMPAIGN_COMPLETED = "campaign_completed"
 EVENT_INTERESTED = "lead_interested"
 EVENT_NOT_INTERESTED = "lead_not_interested"
 EVENT_MEETING_BOOKED = "lead_meeting_booked"
+
+# Header Instantly sends back on each delivery; /webhooks/instantly checks it
+# against INSTANTLY_WEBHOOK_SECRET.
+WEBHOOK_SECRET_HEADER = "X-Beacon-Webhook-Secret"
+# (webhook id, sha256(secret)) pairs this process has already verified/patched.
+_webhook_headers_synced: set[tuple[str, str]] = set()
 
 
 class InstantlyError(Exception):
@@ -463,6 +470,9 @@ class InstantlyClient:
         Instantly v2 requires one event_type per webhook registration.
         This method registers a webhook for each event type and returns
         the result of the last registration.
+
+        `secret_header` is sent back by Instantly on every delivery as
+        X-Beacon-Webhook-Secret, which /webhooks/instantly verifies.
         """
         last_result = None
         for event_type in event_types:
@@ -471,8 +481,10 @@ class InstantlyClient:
                 "event_type": event_type,
             }
             if secret_header:
-                payload["add_header"] = True
-                payload["header_value"] = secret_header
+                # v2's CreateWebhook schema has `headers` (sent with every
+                # delivery) and rejects unknown fields, so the old
+                # add_header/header_value pair would have failed outright.
+                payload["headers"] = {WEBHOOK_SECRET_HEADER: secret_header}
 
             result = await self._request("POST", "/webhooks", json=payload)
             if result:
@@ -492,12 +504,41 @@ class InstantlyClient:
         result = await self._request("DELETE", f"/webhooks/{webhook_id}")
         return result is not None
 
+    async def _list_all_webhooks(self) -> list[dict]:
+        """Every workspace webhook, following Instantly's cursor pagination.
+
+        A single page could miss hooks we already registered and make
+        ensure_webhook register duplicates of them.
+        """
+        hooks: list[dict] = []
+        params: dict[str, Any] = {"limit": 100}
+        for _ in range(20):  # seatbelt against a cursor that never ends
+            result = await self._request("GET", "/webhooks", params=params)
+            if result is None:
+                break
+            if isinstance(result, list):
+                hooks.extend(result)
+                break
+            hooks.extend(result.get("items") or [])
+            cursor = result.get("next_starting_after")
+            if not cursor:
+                break
+            params = {"limit": 100, "starting_after": cursor}
+        return hooks
+
     async def ensure_webhook(self, url: str, event_types: list[str]) -> dict | None:
         """
         Idempotent webhook registration — checks each event type individually
         to avoid re-registering while ensuring all requested event types are covered.
+
+        With INSTANTLY_WEBHOOK_SECRET set, every webhook for `url` must carry it
+        as the X-Beacon-Webhook-Secret header: new ones are registered with it,
+        and ones registered before the secret existed (or with an old value)
+        are patched in place. Otherwise the receiver would reject them once
+        REQUIRE_WEBHOOK_SECRETS is on.
         """
-        existing = await self.list_webhooks()
+        secret = settings.INSTANTLY_WEBHOOK_SECRET or ""
+        existing = await self._list_all_webhooks()
         existing_events: set[str] = set()
         for hook in existing:
             stored_url = hook.get("target_hook_url") or hook.get("webhook_url") or hook.get("url") or ""
@@ -507,6 +548,8 @@ class InstantlyClient:
                     existing_events.update(stored_event)
                 elif isinstance(stored_event, str):
                     existing_events.add(stored_event)
+                if secret:
+                    await self._sync_webhook_secret_header(hook, secret)
 
         missing = [e for e in event_types if e not in existing_events]
         if not missing:
@@ -514,7 +557,39 @@ class InstantlyClient:
             return existing[0] if existing else None
 
         logger.info("InstantlyClient: registering %d missing event types for %s", len(missing), url)
-        return await self.register_webhook(url, missing)
+        return await self.register_webhook(url, missing, secret_header=secret or None)
+
+    async def _sync_webhook_secret_header(self, hook: dict, secret: str) -> None:
+        """PATCH the secret header onto an existing webhook when it lacks it."""
+        hook_id = str(hook.get("id") or "")
+        if not hook_id:
+            return
+        # ensure_webhook runs on every campaign launch; remember what this
+        # process already fixed so a list response that masks header values
+        # doesn't cause a PATCH per hook per launch.
+        memo_key = (hook_id, hashlib.sha256(secret.encode()).hexdigest())
+        if memo_key in _webhook_headers_synced:
+            return
+        headers = hook.get("headers") if isinstance(hook.get("headers"), dict) else {}
+        current = next(
+            (value for key, value in headers.items() if str(key).lower() == WEBHOOK_SECRET_HEADER.lower()),
+            None,
+        )
+        if current != secret:
+            merged = {key: value for key, value in headers.items() if str(key).lower() != WEBHOOK_SECRET_HEADER.lower()}
+            merged[WEBHOOK_SECRET_HEADER] = secret
+            try:
+                await self._request("PATCH", f"/webhooks/{hook_id}", json={"headers": merged})
+            except InstantlyError as exc:
+                # Keep going: the other hooks and any missing registrations
+                # still matter. Not memoised, so the next call retries.
+                logger.warning(
+                    "InstantlyClient: could not add the secret header to webhook %s (HTTP %s)",
+                    hook_id, exc.status_code,
+                )
+                return
+            logger.info("InstantlyClient: added the secret header to existing webhook %s", hook_id)
+        _webhook_headers_synced.add(memo_key)
 
     # ── Leads (bulk listing) ───────────────────────────────────────────────────
 

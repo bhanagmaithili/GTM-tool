@@ -39,7 +39,10 @@ class Settings(BaseSettings):
     # prod via env.
     REQUIRE_WEBHOOK_SECRETS: bool = False
     # Per-source webhook shared secrets. INSTANTLY_/AIRCALL_ equivalents already
-    # exist further down; these cover the previously-unverified sources.
+    # exist further down; these cover the previously-unverified sources. A
+    # caller proves it knows the secret with an X-Beacon-Webhook-Secret header
+    # or, for providers that only let you configure a URL, a ?secret= query
+    # parameter on the registered webhook URL.
     FIREFLIES_WEBHOOK_SECRET: str = ""
     TLDV_WEBHOOK_SECRET: str = ""
     RB2B_WEBHOOK_SECRET: str = ""
@@ -94,7 +97,10 @@ class Settings(BaseSettings):
     BUILTWITH_API_KEY: str = ""
     INSTANTLY_API_KEY: str = ""
     INSTANTLY_WEBHOOK_URL: str = ""  # e.g. https://yourdomain.com/api/v1/webhooks/instantly
-    INSTANTLY_WEBHOOK_SECRET: str = ""  # Shared secret sent as X-Beacon-Webhook-Secret header
+    # Shared secret Instantly sends as the X-Beacon-Webhook-Secret header.
+    # InstantlyClient.ensure_webhook registers (and back-fills) the header on
+    # every webhook it manages, so setting this is the only step needed.
+    INSTANTLY_WEBHOOK_SECRET: str = ""
     FIREFLIES_API_KEY: str = ""
     NEWS_API_KEY: str = ""  # No longer required — news client uses Google News RSS
 
@@ -242,7 +248,11 @@ class Settings(BaseSettings):
     AIRCALL_API_ID: str = ""
     AIRCALL_API_TOKEN: str = ""
     AIRCALL_WEBHOOK_URL: str = ""
-    AIRCALL_WEBHOOK_SECRET: str = ""  # Shared secret sent as X-Beacon-Webhook-Secret header
+    # The token Aircall generates for the webhook (Aircall dashboard →
+    # Integrations → Webhooks, or the `token` returned by
+    # POST /api/v1/aircall/register-webhook). Aircall can't send custom headers;
+    # it puts this token in every payload's `token` field instead.
+    AIRCALL_WEBHOOK_SECRET: str = ""
     AIRCALL_DEFAULT_NUMBER: str = ""  # E.164 digits of the default outbound number
 
     # Google Chat Incoming Webhook — AE meeting reminders
