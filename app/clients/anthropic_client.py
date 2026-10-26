@@ -17,6 +17,12 @@ logger = logging.getLogger(__name__)
 
 _client: Optional[anthropic.AsyncAnthropic] = None
 
+# Per-request timeout for Zippy's model calls. The SDK default is 10 minutes,
+# which held a chat request (and an API worker) open long after the browser
+# had given up; a ZIPPY_MAX_TOKENS reply on the standard model finishes well
+# inside this.
+ZIPPY_REQUEST_TIMEOUT_SECONDS = 120.0
+
 
 def get_anthropic_client() -> Optional[anthropic.AsyncAnthropic]:
     """Return a cached async Anthropic client, or None if no key is set."""
@@ -25,5 +31,5 @@ def get_anthropic_client() -> Optional[anthropic.AsyncAnthropic]:
     if not api_key:
         return None
     if _client is None:
-        _client = anthropic.AsyncAnthropic(api_key=api_key)
+        _client = anthropic.AsyncAnthropic(api_key=api_key, timeout=ZIPPY_REQUEST_TIMEOUT_SECONDS)
     return _client

@@ -8,10 +8,11 @@ from typing import Any, Optional
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import func
+from sqlalchemy.orm.attributes import flag_modified
 from sqlmodel import select as sm_select
 
 from app.config import settings
@@ -20,6 +21,7 @@ from app.models.zippy import (
     ZippyConversation,
     ZippyMessage,
 )
+from app.services import zippy_actions
 from app.services.zippy_agent import AgentTurn, run_turn
 from app.services.zippy_docs.storage import load_document, retention_days
 
@@ -69,6 +71,16 @@ class SendMessageRequest(BaseModel):
     # the image — it only travels into the current Claude call.
     image_base64: Optional[str] = None
     image_media_type: Optional[str] = None
+    # The browser's IANA time zone (e.g. "Asia/Kolkata"), so "tomorrow" means
+    # the user's tomorrow. Falls back to the workspace time zone.
+    timezone: Optional[str] = None
+
+
+# The model API rejects images over 5 MB; the composer caps attachments below
+# that, and anything larger that still arrives gets a clear 413 here instead
+# of a generic "Zippy failed" from the model call.
+MAX_IMAGE_BASE64_CHARS = 5 * 1024 * 1024
+ALLOWED_IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 
 
 class SendMessageResponse(BaseModel):
@@ -275,6 +287,11 @@ async def send_message(
     """Send a user message, run the agent, return the assistant reply."""
     if not payload.message.strip():
         raise HTTPException(status_code=400, detail="message cannot be empty")
+    if payload.image_base64:
+        if len(payload.image_base64) > MAX_IMAGE_BASE64_CHARS:
+            raise HTTPException(status_code=413, detail="Image is too large — attach one under 3.5 MB.")
+        if (payload.image_media_type or "").lower() not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(status_code=415, detail="Attach a PNG, JPEG, GIF or WebP image.")
 
     try:
         turn = await run_turn(
@@ -285,6 +302,7 @@ async def send_message(
             source_ids=payload.source_ids,
             image_base64=payload.image_base64,
             image_media_type=payload.image_media_type,
+            timezone_name=payload.timezone,
         )
     except RuntimeError:
         # Config errors (missing API key etc.) — surface as 503 so the UI can
@@ -488,6 +506,131 @@ async def delete_conversation(
     await session.delete(convo)
     await session.commit()
     return Response(status_code=204)
+
+
+# ── Pending actions (Confirm / Cancel on a Zippy proposal card) ─────────────
+
+
+class PendingActionResponse(BaseModel):
+    message_id: UUID
+    action: dict
+
+
+async def _load_message_for_update(session, message_id: UUID, user_id: UUID) -> ZippyMessage:
+    """The caller's own message, row-locked so two clicks can't both claim it."""
+    stmt = (
+        sm_select(ZippyMessage)
+        .join(ZippyConversation, ZippyConversation.id == ZippyMessage.conversation_id)
+        .where(ZippyMessage.id == message_id, ZippyConversation.user_id == user_id)
+        .with_for_update(of=ZippyMessage)
+        .execution_options(populate_existing=True)
+    )
+    message = (await session.execute(stmt)).scalar_one_or_none()
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found")
+    return message
+
+
+async def _save_action(session, message: ZippyMessage, action_id: str, **updates) -> dict:
+    message.artifacts = zippy_actions.with_action(list(message.artifacts or []), action_id, **updates)
+    flag_modified(message, "artifacts")
+    session.add(message)
+    await session.commit()
+    return zippy_actions.find_action(message.artifacts, action_id) or {}
+
+
+@router.post(
+    "/messages/{message_id}/actions/{action_id}/confirm",
+    response_model=PendingActionResponse,
+)
+async def confirm_action(
+    message_id: UUID,
+    action_id: str,
+    session: DBSession,
+    current_user: CurrentUser,
+    background_tasks: BackgroundTasks,
+) -> PendingActionResponse:
+    """Apply a change Zippy proposed — the only way a Zippy write happens."""
+    message = await _load_message_for_update(session, message_id, current_user.id)
+    action = zippy_actions.find_action(message.artifacts, action_id)
+    if action is None:
+        raise HTTPException(status_code=404, detail="Action not found")
+    now = datetime.utcnow()
+    if not zippy_actions.can_claim(action, now):
+        status = action.get("status")
+        detail = {
+            zippy_actions.STATUS_APPLIED: "This change was already applied.",
+            zippy_actions.STATUS_CANCELLED: "This change was cancelled.",
+            zippy_actions.STATUS_APPLYING: "This change is being applied.",
+        }.get(status, f"This change can't be applied (status: {status}).")
+        raise HTTPException(status_code=409, detail=detail)
+
+    # Claim before applying: the apply path commits, which ends the row lock,
+    # so the claim is what stops a double click from applying twice.
+    action = await _save_action(
+        session, message, action_id, status=zippy_actions.STATUS_APPLYING, claimed_at=now.isoformat()
+    )
+    try:
+        result = await zippy_actions.apply_action(session, user=current_user, action=action)
+    except zippy_actions.ActionError as exc:
+        await session.rollback()
+        message = await _load_message_for_update(session, message_id, current_user.id)
+        await _save_action(session, message, action_id, status=zippy_actions.STATUS_FAILED, error=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception:
+        logger.exception("Zippy action %s failed", action_id)
+        await session.rollback()
+        message = await _load_message_for_update(session, message_id, current_user.id)
+        await _save_action(
+            session, message, action_id, status=zippy_actions.STATUS_FAILED, error="Something went wrong applying this change."
+        )
+        raise HTTPException(status_code=500, detail="Something went wrong applying this change.")
+
+    message = await _load_message_for_update(session, message_id, current_user.id)
+    action = await _save_action(
+        session,
+        message,
+        action_id,
+        status=zippy_actions.STATUS_APPLIED,
+        applied_at=datetime.utcnow().isoformat(),
+        applied_by=str(current_user.id),
+        result=result,
+    )
+
+    if result.get("stage_changed"):
+        # Same live alert a manual stage move sends (PATCH /deals/{id}/stage).
+        from app.api.v1.endpoints.deals import _send_stage_change_alert_background
+
+        background_tasks.add_task(
+            _send_stage_change_alert_background,
+            result.get("deal_name") or "",
+            result.get("from_stage") or "",
+            result.get("to_stage") or "",
+            current_user.name or current_user.email,
+            now,
+        )
+    return PendingActionResponse(message_id=message_id, action=action)
+
+
+@router.post(
+    "/messages/{message_id}/actions/{action_id}/cancel",
+    response_model=PendingActionResponse,
+)
+async def cancel_action(
+    message_id: UUID,
+    action_id: str,
+    session: DBSession,
+    current_user: CurrentUser,
+) -> PendingActionResponse:
+    """Dismiss a proposal without applying it."""
+    message = await _load_message_for_update(session, message_id, current_user.id)
+    action = zippy_actions.find_action(message.artifacts, action_id)
+    if action is None:
+        raise HTTPException(status_code=404, detail="Action not found")
+    if action.get("status") != zippy_actions.STATUS_PENDING:
+        raise HTTPException(status_code=409, detail=f"This change is already {action.get('status')}.")
+    action = await _save_action(session, message, action_id, status=zippy_actions.STATUS_CANCELLED)
+    return PendingActionResponse(message_id=message_id, action=action)
 
 
 @router.get("/companies", response_model=list[str])

@@ -16,6 +16,16 @@ from app.clients.qdrant import SearchHit, get_qdrant_client
 logger = logging.getLogger(__name__)
 
 
+class KnowledgeSearchUnavailable(Exception):
+    """The vector store couldn't be queried (down, misconfigured, timed out).
+
+    Raised instead of letting a Qdrant client error escape: Zippy runs a
+    retrieval preview on every turn, so an outage used to 500 every message.
+    The agent's preview degrades to no snippets; the search tool tells the
+    model the knowledge base is down.
+    """
+
+
 @dataclass
 class KnowledgeSnippet:
     """What the agent / UI sees for a single citation."""
@@ -72,13 +82,17 @@ async def search_knowledge(
     if not vector:
         return []
 
-    hits: List[SearchHit] = await qdrant.search(
-        query_vector=vector,
-        user_id=str(user_id) if user_id else None,
-        include_admin=include_admin,
-        top_k=top_k,
-        source_ids=source_ids,
-    )
+    try:
+        hits: List[SearchHit] = await qdrant.search(
+            query_vector=vector,
+            user_id=str(user_id) if user_id else None,
+            include_admin=include_admin,
+            top_k=top_k,
+            source_ids=source_ids,
+        )
+    except Exception as exc:
+        logger.warning("Knowledge search unavailable: %s", exc)
+        raise KnowledgeSearchUnavailable(str(exc)) from exc
     return [
         KnowledgeSnippet(
             source_id=hit.source_id,
