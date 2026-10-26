@@ -8,9 +8,12 @@ metadata:
 spec:
   replicas: {{ .Values.beat.replicas }}
   # Recreate, never a rolling update: two beat schedulers side by side during
-  # a rollout enqueue every scheduled job twice.
+  # a rollout enqueue every scheduled job twice. The explicit null clears the
+  # API server's defaulted rollingUpdate block, which Kubernetes rejects next
+  # to Recreate and Helm would otherwise leave in place.
   strategy:
     type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       {{- include "beacon.selectorLabels" (dict "context" . "component" "beat") | nindent 6 }}

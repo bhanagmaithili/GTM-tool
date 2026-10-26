@@ -19,6 +19,8 @@ spec:
   # scheduler is harmless — the report and sync jobs catch up on their next tick.
   strategy:
     type: Recreate
+    # Clears the live rollingUpdate block, which Kubernetes rejects next to Recreate.
+    rollingUpdate: null
   template:
     metadata:
       labels:
