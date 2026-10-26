@@ -31,7 +31,11 @@ from app.services.permissions import require_workspace_permission
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-ALLOWED_USER_ROLES = {"superadmin", "admin", "ae", "sdr", "marketing"}
+# `agency` (outsourced prospecting partners) is assignable as an AE/SDR owner in
+# assignments.py / account_sourcing.py, so user management has to accept it too.
+_ROLE_ORDER = ("superadmin", "admin", "ae", "sdr", "marketing", "agency")
+ALLOWED_USER_ROLES = set(_ROLE_ORDER)
+_ROLE_CHOICES_MESSAGE = "Role must be one of: " + ", ".join(_ROLE_ORDER)
 
 # Alternate domains whose users are auto-linked to their beacon.li primary account
 # by username match (e.g. sipra@beaconli.com → sipra@beacon.li).
@@ -307,7 +311,7 @@ def _validate_seed_user(email: str, name: str, role: str) -> tuple[str, str, str
     if not normalized_name:
         raise ForbiddenError("Name is required")
     if normalized_role not in ALLOWED_USER_ROLES:
-        raise ForbiddenError("Role must be one of: superadmin, admin, ae, sdr, marketing")
+        raise ForbiddenError(_ROLE_CHOICES_MESSAGE)
     return normalized_email, normalized_name, normalized_role
 
 
@@ -343,8 +347,10 @@ async def update_user(
     if not user:
         raise NotFoundError("User not found")
 
-    if data.role and data.role not in ALLOWED_USER_ROLES:
-        raise ForbiddenError("Role must be one of: superadmin, admin, ae, sdr, marketing")
+    # Checked whenever `role` was sent at all: a blank or null role used to slip
+    # past a truthiness check and be saved onto the user.
+    if "role" in data.model_fields_set and data.role not in ALLOWED_USER_ROLES:
+        raise ForbiddenError(_ROLE_CHOICES_MESSAGE)
 
     # A delegated team manager can administer ordinary teammates but must not
     # be able to create or modify administrator accounts.

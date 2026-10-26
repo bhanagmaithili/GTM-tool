@@ -13,7 +13,9 @@ class User(SQLModel, table=True):
     name: str
     avatar_url: Optional[str] = None
     google_id: str = Field(index=True, unique=True)
-    role: str = Field(default="sdr")  # superadmin | admin | ae | sdr | marketing
+    # superadmin | admin | ae | sdr | marketing | agency. Anything else (a blank
+    # role included) is treated as least-privileged, never as an error.
+    role: str = Field(default="sdr")
     is_active: bool = Field(default=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

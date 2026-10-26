@@ -31,6 +31,18 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, dict[str, bool]] = {
         "run_pre_meeting_intel": False,
         "manage_reports": False,
     },
+    # Outsourced prospecting partners. They can own accounts/prospects as the
+    # AE or SDR (assignments.py) but get none of the workspace-level powers:
+    # no CRM/prospect imports, team management, paid pre-meeting intel runs or
+    # report settings. Any role not listed here (including a blank one) gets
+    # nothing, via user_has_permission's fallback.
+    "agency": {
+        "crm_import": False,
+        "prospect_migration": False,
+        "manage_team": False,
+        "run_pre_meeting_intel": False,
+        "manage_reports": False,
+    },
 }
 
 
