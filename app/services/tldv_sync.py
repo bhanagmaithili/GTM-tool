@@ -647,7 +647,7 @@ async def _build_followup_email_draft(
         "- a soft closing asking them to confirm or adjust anything\n"
         "Return only the email body."
     )
-    draft = await ai.complete(system, user, max_tokens=450)
+    draft = await ai.complete(system, user, max_tokens=450, tier="standard")
     if draft and draft.strip():
         return draft.strip()
     return _fallback_followup_email_draft(

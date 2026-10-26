@@ -239,7 +239,7 @@ class WebSearchClient:
         )
 
         try:
-            response = await ai_client.complete(system, user, max_tokens=300)
+            response = await ai_client.complete(system, user, max_tokens=300, tier="standard")
             if not response:
                 return None
             return _parse_ai_company_profile(response, company_name, source_url)
