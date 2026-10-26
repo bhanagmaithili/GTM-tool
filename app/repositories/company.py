@@ -244,9 +244,17 @@ class CompanyRepository(BaseRepository[Company]):
         return result.scalars().first()
 
     async def get_by_name(self, name: str) -> Optional[Company]:
-        """Case-insensitive, whitespace-trimmed name lookup."""
+        """Case-insensitive, whitespace-trimmed name lookup over LIVE accounts.
+
+        Used for import/manual-add dedupe: a match on a soft-deleted or
+        merged-away account would attach prospects (and backfill orphans) to
+        an account nobody can see, and silently skip creating the new one.
+        """
         result = await self.session.execute(
-            select(Company).where(func.lower(func.trim(Company.name)) == name.strip().lower())
+            select(Company).where(
+                Company.deleted_at.is_(None),
+                func.lower(func.trim(Company.name)) == name.strip().lower(),
+            )
         )
         return result.scalars().first()
 
@@ -289,7 +297,11 @@ class CompanyRepository(BaseRepository[Company]):
             )
         )
         result = await self.session.execute(
-            stmt.where(func.lower(Company.name).like(f"{prefix}%"))
+            stmt.where(
+                # Live accounts only, for the same reason as get_by_name.
+                Company.deleted_at.is_(None),
+                func.lower(Company.name).like(f"{prefix}%"),
+            )
         )
         matches: list[Company] = []
         for candidate in result.scalars().all():
