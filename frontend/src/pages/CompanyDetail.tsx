@@ -35,6 +35,7 @@ import {
 } from "../lib/prospectTracking";
 import { useAuth } from "../lib/AuthContext";
 import { formatCurrency, formatDate, formatDateOnly, avatarColor, getInitials } from "../lib/utils";
+import SafeLink from "../components/SafeLink";
 import OutreachDrawer from "../components/outreach/OutreachDrawer";
 import { SkeletonList } from "../components/ui/Skeleton";
 
@@ -480,9 +481,9 @@ export default function CompanyDetail() {
                               <div className="flex flex-wrap items-center gap-2 mt-3 text-[12px] text-[#688097]">
                                 {c.email && <span className="rounded-full bg-[#f2f6fa] px-2.5 py-1">{c.email}</span>}
                                 {c.linkedin_url && (
-                                  <a href={c.linkedin_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="rounded-full bg-[#eef5ff] px-2.5 py-1 text-[#335f93] hover:text-[#9ace3d]">
+                                  <SafeLink href={c.linkedin_url} onClick={(e) => e.stopPropagation()} className="rounded-full bg-[#eef5ff] px-2.5 py-1 text-[#335f93] hover:text-[#9ace3d]">
                                     LinkedIn
-                                  </a>
+                                  </SafeLink>
                                 )}
                               </div>
                             </div>

@@ -9,6 +9,7 @@ import {
   Pencil, Check, Plus, Trash2, Phone, Settings2, Play, Pause,
 } from "lucide-react";
 import { avatarColor, getInitials } from "../../lib/utils";
+import SafeLink from "../SafeLink";
 
 interface Props {
   contact: Contact | null;
@@ -728,10 +729,8 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
                   </button>
                 )}
                 {contact?.linkedin_url && (
-                  <a
+                  <SafeLink
                     href={contact.linkedin_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     style={{
                       ...ghostBtn,
                       textDecoration: "none",
@@ -740,7 +739,7 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
                     }}
                   >
                     <Linkedin size={12} /> LinkedIn
-                  </a>
+                  </SafeLink>
                 )}
               </div>
             </div>
@@ -1042,13 +1041,12 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
 
               {/* LinkedIn profile link */}
               {currentChannel === "linkedin" && contact?.linkedin_url && (
-                <a
+                <SafeLink
                   href={contact.linkedin_url}
-                  target="_blank" rel="noopener noreferrer"
                   style={{ ...panel, padding: "10px 12px", color: palette.accent, fontWeight: 700, fontSize: 13, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, justifySelf: "start" }}
                 >
                   <Linkedin size={13} /> Open LinkedIn profile
-                </a>
+                </SafeLink>
               )}
 
               {/* ── Launch section ──────────────────────────────────────────── */}

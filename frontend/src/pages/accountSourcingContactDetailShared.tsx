@@ -2,6 +2,7 @@ import { CSSProperties, ReactNode } from "react";
 import { CheckCircle2 } from "lucide-react";
 
 import type { Company, Contact } from "../types";
+import { isExternalHref, safeHref } from "../lib/safeHref";
 
 export const colors = {
   bg: "#f4f7fb",
@@ -237,8 +238,20 @@ export function ContactActionButton({
   };
 
   if (href) {
+    // Stored LinkedIn URLs and imports can carry javascript: links; those
+    // render as plain text instead of a clickable link.
+    const safe = safeHref(href);
+    if (!safe) {
+      return (
+        <span style={{ ...commonStyle, cursor: "default", boxShadow: "none" }} title="Link hidden: unsupported URL">
+          {icon}
+          {label}
+        </span>
+      );
+    }
+    const external = isExternalHref(safe);
     return (
-      <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel={href.startsWith("http") ? "noreferrer" : undefined} style={commonStyle}>
+      <a href={safe} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined} style={commonStyle}>
         {icon}
         {label}
       </a>

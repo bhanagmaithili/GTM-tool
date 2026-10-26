@@ -16,6 +16,7 @@ import {
   type IndexReport,
   type SelectedDriveFolder,
 } from "../../lib/api";
+import SafeLink from "../SafeLink";
 
 /**
  * Single merged panel that replaces both the "Google Drive Folders" and
@@ -563,10 +564,8 @@ function FolderCard({
                     fontSize: 12,
                   }}
                 >
-                  <a
-                    href={f.web_view_link || "#"}
-                    target="_blank"
-                    rel="noreferrer"
+                  <SafeLink
+                    href={f.web_view_link}
                     style={{
                       color: "#3d4678",
                       fontWeight: 600,
@@ -583,7 +582,7 @@ function FolderCard({
                   >
                     <FileText size={12} style={{ color: "#7c86a6" }} />
                     {f.name}
-                  </a>
+                  </SafeLink>
                   <span
                     style={{
                       color: !f.last_error

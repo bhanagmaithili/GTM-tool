@@ -60,6 +60,7 @@ import EventChips from "../components/EventChips";
 
 const STATUS_REASON_REQUIRED = new Set(["not_a_fit", "reach_out_later", "dnd"]);
 import ProvenanceBar from "../components/ProvenanceBar";
+import SafeLink from "../components/SafeLink";
 import TaskCenterModal from "../components/tasks/TaskCenterModal";
 import {
   asList,
@@ -2544,9 +2545,9 @@ export default function AccountSourcingCompanyDetail() {
                       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
                         <div style={{ color: colors.text, fontWeight: 800 }}>{String(item.name || `Competitor ${idx + 1}`)}</div>
                         {item.website ? (
-                          <a href={String(item.website)} target="_blank" rel="noreferrer" style={{ color: colors.primary, fontSize: 12, fontWeight: 700, textDecoration: "none" }}>
+                          <SafeLink href={String(item.website)} style={{ color: colors.primary, fontSize: 12, fontWeight: 700, textDecoration: "none" }}>
                             Visit site <ExternalLink size={11} style={{ display: "inline" }} />
-                          </a>
+                          </SafeLink>
                         ) : null}
                       </div>
                       {item.summary ? <div style={{ marginTop: 8, color: colors.sub, fontSize: 13.5, lineHeight: 1.6 }}>{String(item.summary)}</div> : null}

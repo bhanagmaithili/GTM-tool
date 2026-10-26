@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, ExternalLink, Link2, Loader2, X } from "lucide-react";
 import { activitiesApi, contactsApi } from "../lib/api";
 import { LINKEDIN_STATUS_OPTIONS, deriveSequenceStatusFromLinkedinStatus } from "../lib/prospectWorkflow";
+import SafeLink from "./SafeLink";
 
 // Use the same outcome taxonomy as the prospecting-table logger so logging from
 // the detail pages updates `linkedin_status` and drives the same progress-bar
@@ -116,10 +117,10 @@ export default function LogLinkedInDialog({ contactId, contactName, linkedinUrl,
         {/* Form */}
         <div style={{ padding: "18px 22px 22px", display: "grid", gap: 14 }}>
           {linkedinUrl && (
-            <a href={linkedinUrl} target="_blank" rel="noopener noreferrer"
+            <SafeLink href={linkedinUrl}
               style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "#0a66c2", fontWeight: 600, textDecoration: "none" }}>
               <ExternalLink size={13} /> Open LinkedIn profile
-            </a>
+            </SafeLink>
           )}
 
           <div>

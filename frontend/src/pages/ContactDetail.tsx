@@ -18,6 +18,7 @@ import LogLinkedInDialog from "../components/LogLinkedInDialog";
 import AddToSequenceButton from "../components/AddToSequenceButton";
 import EventTagEditor from "../components/EventTagEditor";
 import UnifiedTimeline from "../components/UnifiedTimeline";
+import SafeLink from "../components/SafeLink";
 import { SkeletonList } from "../components/ui/Skeleton";
 
 export default function ContactDetail() {
@@ -218,9 +219,9 @@ export default function ContactDetail() {
                   </button>
                 )}
                 {contact.linkedin_url && (
-                  <a href={contact.linkedin_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#2a5f8c] hover:text-[#9ace3d]">
+                  <SafeLink href={contact.linkedin_url} className="inline-flex items-center gap-1 text-[#2a5f8c] hover:text-[#9ace3d]">
                     <Linkedin size={13} />LinkedIn
-                  </a>
+                  </SafeLink>
                 )}
                 <button
                   onClick={() => setLinkedInDialogOpen(true)}
