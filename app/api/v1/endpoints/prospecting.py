@@ -38,6 +38,8 @@ from app.config import settings
 from app.core.dependencies import CurrentUser, DBSession
 from app.models.company import Company
 from app.repositories.company import CompanyRepository
+from app.services.account_sourcing import _parse_employee_count as parse_employee_count
+from app.services.account_sourcing_tabular import decode_csv_bytes
 from app.services.icp_scorer import score_company
 from app.tasks.enrichment import enrich_company_task
 
@@ -104,17 +106,10 @@ def _parse_number(val: str) -> Optional[float]:
 
 
 def _parse_employee_count(val: str) -> Optional[int]:
-    """Parse '51+ (Jul 17, 2025)' or '1000' into an integer."""
-    if not val:
-        return None
-    # strip annotations like "(Jul 17, 2025)"
-    base = val.split("(")[0]
-    # keep only digits
-    digits = re.sub(r"[^\d]", "", base)
-    try:
-        return int(digits) if digits else None
-    except ValueError:
-        return None
+    """Parse '51+ (Jul 17, 2025)', '1000' or a range like '11-50' (its first
+    number) into an integer — the same parser the account-sourcing import uses;
+    this copy used to glue range ends together ("11-50" -> 1150)."""
+    return parse_employee_count(val)
 
 
 def _parse_csv(content: bytes) -> list[dict]:
@@ -122,7 +117,8 @@ def _parse_csv(content: bytes) -> list[dict]:
     Parse CSV bytes into a list of normalised dicts (all keys lowercased,
     values stripped). Rows without at least a name or domain are skipped.
     """
-    text = content.decode("utf-8-sig")  # strip BOM
+    # UTF-8 (BOM stripped), else Excel's cp1252, else a clean 400.
+    text = decode_csv_bytes(content)
     reader = csv.DictReader(io.StringIO(text))
     rows = []
     for row in reader:

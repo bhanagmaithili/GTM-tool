@@ -288,15 +288,32 @@ def _slugify(name: str) -> str:
     return s or "unknown"
 
 
+# First number in a headcount cell: a thousands-grouped number ("1,001",
+# "1.234") or a plain one, optionally scaled by a k/m suffix ("10k+", "1.5K").
+_EMPLOYEE_NUMBER = re.compile(r"(\d{1,3}(?:[,.]\d{3})+|\d+(?:\.\d+)?)(?:\s*([kKmM])(?![a-zA-Z]))?")
+
+
 def _parse_employee_count(val: str) -> Optional[int]:
+    """Headcount from a sheet cell, e.g. "1000", "1,001", "51+ (Jul 17, 2025)".
+
+    A range ("11-50", "1,001-5,000") yields its FIRST number. The old
+    strip-every-non-digit version glued the ends together — "11-50" became
+    1150 and "1,001-5,000" 10,015,000 — which put accounts in the wrong ICP
+    band. Shared by the prospecting CSV import.
+    """
     if not val:
         return None
-    base = val.split("(")[0]
-    digits = re.sub(r"[^\d]", "", base)
-    try:
-        return int(digits) if digits else None
-    except ValueError:
+    base = str(val).split("(")[0]
+    match = _EMPLOYEE_NUMBER.search(base)
+    if not match:
         return None
+    number, suffix = match.groups()
+    if suffix:
+        scale = 1_000 if suffix.lower() == "k" else 1_000_000
+        return int(float(number.replace(",", "")) * scale)
+    if re.fullmatch(r"\d{1,3}(?:[,.]\d{3})+", number):
+        return int(re.sub(r"[,.]", "", number))
+    return int(float(number))
 
 
 def _parse_number(val: str) -> Optional[float]:
