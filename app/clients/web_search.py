@@ -17,6 +17,7 @@ from typing import Optional
 import httpx
 
 from app.config import settings
+from app.core.url_safety import public_url_request_hook
 from app.services.log_safety import safe_error_message
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,22 @@ _SCRAPE_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.5",
 }
+
+
+def _scrape_client() -> httpx.AsyncClient:
+    """HTTP client for fetching a company's own pages.
+
+    The domain comes from a user-editable account field, so every request —
+    including each redirect hop — must go to a public http(s) address; a
+    domain of "localhost:6333" or one that 302s to the cloud metadata
+    endpoint must never reach in-cluster services.
+    """
+    return httpx.AsyncClient(
+        timeout=12,
+        follow_redirects=True,
+        headers=_SCRAPE_HEADERS,
+        event_hooks={"request": [public_url_request_hook]},
+    )
 
 
 class WebSearchClient:
@@ -158,11 +175,7 @@ class WebSearchClient:
         pages_scraped = 0
         urls_scraped: list[str] = []
 
-        async with httpx.AsyncClient(
-            timeout=12,
-            follow_redirects=True,
-            headers=_SCRAPE_HEADERS,
-        ) as client:
+        async with _scrape_client() as client:
             for url in pages_to_try:
                 text = await _fetch_page_text(client, url)
                 if text and len(text) > 100:
@@ -194,11 +207,7 @@ class WebSearchClient:
         raw_text = ""
         source_url = base_url
 
-        async with httpx.AsyncClient(
-            timeout=12,
-            follow_redirects=True,
-            headers=_SCRAPE_HEADERS,
-        ) as client:
+        async with _scrape_client() as client:
             for url in pages_to_try:
                 text = await _fetch_page_text(client, url)
                 if text and len(text) > 100:
@@ -230,7 +239,7 @@ class WebSearchClient:
         )
 
         try:
-            response = await ai_client.complete(system, user, max_tokens=300)
+            response = await ai_client.complete(system, user, max_tokens=300, tier="standard")
             if not response:
                 return None
             return _parse_ai_company_profile(response, company_name, source_url)
@@ -263,7 +272,8 @@ async def _fetch_page_text(client: httpx.AsyncClient, url: str) -> str:
         text = re.sub(r"\s{2,}", " ", text)
         return text[:2000]
     except Exception as e:
-        logger.debug(f"Page fetch failed for {url}: {e}")
+        # Includes UnsafeURLError from the request hook (non-public address).
+        logger.debug("Page fetch failed for %s: %s", url, safe_error_message(e))
         return ""
 
 

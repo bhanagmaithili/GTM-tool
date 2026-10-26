@@ -8,7 +8,10 @@ Key concepts:
   - We only fetch events from 'now' forward (timeMin) up to 60 days out
   - Each event is deduped by Google event ID (stored as external_source_id on Meeting)
   - Attendees are matched to CRM contacts by email address
-  - Declined events and all-day events without confirmed bookings are skipped
+  - All-day events are skipped. Cancelled events and events the user declined
+    are returned only when the caller asks for them (include_cancelled=True),
+    so the CRM can mark the matching meetings cancelled instead of keeping
+    them "scheduled" forever.
 """
 from __future__ import annotations
 
@@ -39,6 +42,12 @@ class CalendarEvent:
     meeting_link: Optional[str] = None   # Google Meet / Zoom link if present
     status: str = "confirmed"            # confirmed | tentative | cancelled
     html_link: str = ""                  # link to the event in Google Calendar
+    self_declined: bool = False          # the connected user declined it
+
+    @property
+    def is_inactive(self) -> bool:
+        """Cancelled, or declined by the user whose calendar this is."""
+        return self.status == "cancelled" or self.self_declined
 
 
 async def _refresh_token_if_needed(token_data: dict, client_id: str, client_secret: str, force: bool = False) -> dict:
@@ -93,15 +102,35 @@ async def _refresh_token_if_needed(token_data: dict, client_id: str, client_secr
     return updated
 
 
-def _parse_event(raw: dict) -> Optional[CalendarEvent]:
-    """Parse a raw Google Calendar event dict into a CalendarEvent."""
+def _parse_event(raw: dict, *, keep_inactive: bool = False) -> Optional[CalendarEvent]:
+    """Parse a raw Google Calendar event dict into a CalendarEvent.
+
+    Cancelled events and events the user declined are dropped unless
+    ``keep_inactive`` — then they come back marked (status="cancelled" /
+    self_declined=True) so the sync can cancel the matching meeting. A deleted
+    event is only guaranteed to carry its id, so it is returned even without a
+    start time or attendees.
+    """
     event_id = raw.get("id", "")
     if not event_id:
         return None
 
-    # Skip cancelled events
     if raw.get("status") == "cancelled":
-        return None
+        if not keep_inactive:
+            return None
+        start_raw = (raw.get("start") or {}).get("dateTime")
+        try:
+            start_dt = datetime.fromisoformat(start_raw) if start_raw else None
+        except ValueError:
+            start_dt = None
+        return CalendarEvent(
+            event_id=event_id,
+            title=(raw.get("summary") or "").strip(),
+            start_dt=start_dt,
+            end_dt=None,
+            status="cancelled",
+            html_link=raw.get("htmlLink", ""),
+        )
 
     title = (raw.get("summary") or "").strip() or "Untitled meeting"
 
@@ -123,7 +152,8 @@ def _parse_event(raw: dict) -> Optional[CalendarEvent]:
     self_entry = next(
         (a for a in raw.get("attendees", []) if a.get("self")), None
     )
-    if self_entry and self_entry.get("responseStatus") == "declined":
+    self_declined = bool(self_entry and self_entry.get("responseStatus") == "declined")
+    if self_declined and not keep_inactive:
         return None
 
     # Collect attendee emails (external only — skip self)
@@ -153,6 +183,7 @@ def _parse_event(raw: dict) -> Optional[CalendarEvent]:
         meeting_link=meeting_link,
         status=raw.get("status", "confirmed"),
         html_link=raw.get("htmlLink", ""),
+        self_declined=self_declined,
     )
 
 
@@ -162,6 +193,7 @@ async def fetch_upcoming_events(
     client_secret: str,
     days_ahead: int = 60,
     max_results: int = 100,
+    include_cancelled: bool = False,
 ) -> tuple[list[CalendarEvent], dict]:
     """
     Fetch upcoming calendar events for the connected account.
@@ -170,7 +202,9 @@ async def fetch_upcoming_events(
     saved back to the UserEmailConnection if the token was refreshed.
 
     Only returns events with at least one external attendee (i.e. customer meetings,
-    not internal-only calls).
+    not internal-only calls). With ``include_cancelled`` it also returns
+    cancelled events and events the user declined (``event.is_inactive``),
+    which never count toward ``max_results``.
     """
     # Do not rely exclusively on the stored scopes metadata. Some connections
     # may have stale or incomplete scope lists even when the live token can
@@ -200,6 +234,7 @@ async def fetch_upcoming_events(
     time_max = (now + timedelta(days=days_ahead)).isoformat()
 
     events: list[CalendarEvent] = []
+    active_count = 0
     page_token: Optional[str] = None
 
     async with httpx.AsyncClient(timeout=20) as http:
@@ -213,6 +248,10 @@ async def fetch_upcoming_events(
             }
             if page_token:
                 params["pageToken"] = page_token
+            if include_cancelled:
+                # Without showDeleted Google omits cancelled instances, so a
+                # cancellation could never reach the CRM.
+                params["showDeleted"] = "true"
 
             resp = await http.get(
                 CALENDAR_EVENTS_URL,
@@ -228,12 +267,17 @@ async def fetch_upcoming_events(
             data = resp.json()
 
             for raw in data.get("items", []):
-                parsed = _parse_event(raw)
-                if parsed and parsed.attendee_emails:
+                parsed = _parse_event(raw, keep_inactive=include_cancelled)
+                if parsed is None:
+                    continue
+                if parsed.is_inactive:
                     events.append(parsed)
+                elif parsed.attendee_emails:
+                    events.append(parsed)
+                    active_count += 1
 
             page_token = data.get("nextPageToken")
-            if not page_token or len(events) >= max_results:
+            if not page_token or active_count >= max_results:
                 break
 
     logger.info("google_calendar: fetched %d events with external attendees", len(events))

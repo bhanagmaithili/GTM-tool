@@ -1,22 +1,56 @@
 """
-Claude client wrapper with adaptive model routing.
+Claude client wrapper with explicit model tiers.
 
-Single-responsibility wrapper around Anthropic's async SDK. Picks a model
-tier (simple / standard / complex) based on the prompt shape so cheap tasks
-(persona classification, domain resolution) don't burn the big model and
-heavy tasks (account briefs, meeting intelligence) get it.
+Single-responsibility wrapper around Anthropic's async SDK. Each call site
+names its tier — "simple" (CLAUDE_MODEL_SIMPLE), "standard" or "complex" — so
+cheap tasks (persona classification) don't burn the big model and heavy tasks
+can ask for it. The tier used to be guessed from the prompt: max_tokens >= 650
+or a word like "analysis" anywhere in the text picked Opus, which then ran
+under the same 40 s cap as everything else and often timed out into a silent
+None. Each tier now gets a timeout sized to it, and timeouts are logged.
 
 Mock mode: returns None when no Claude API key is configured — services
 must handle None and skip cleanly rather than crashing.
 """
 import asyncio
 import logging
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from app.clients.lifecycle import closing_client
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+
+ModelTier = Literal["simple", "standard", "complex"]
+
+# Seconds per request, by tier: long enough for the tier's model to write a
+# full answer, short enough that a stuck call doesn't pin a request/worker.
+TIER_TIMEOUT_SECONDS: dict[str, float] = {"simple": 30.0, "standard": 60.0, "complex": 120.0}
+
+
+def _tier_models() -> dict[str, str]:
+    return {
+        "simple": settings.CLAUDE_MODEL_SIMPLE,
+        "standard": settings.CLAUDE_MODEL_STANDARD,
+        "complex": settings.CLAUDE_MODEL_COMPLEX,
+    }
+
+
+def resolve_model(tier: str, model_override: Optional[str] = None) -> tuple[str, str, float]:
+    """(model, effective tier, timeout) for a call.
+
+    An unknown tier is treated as "standard". A ``model_override`` that is one
+    of the configured tier models gets that tier's timeout.
+    """
+    tier = tier if tier in TIER_TIMEOUT_SECONDS else "standard"
+    models = _tier_models()
+    if model_override:
+        for name, configured in models.items():
+            if model_override == configured:
+                tier = name
+                break
+        return model_override, tier, TIER_TIMEOUT_SECONDS[tier]
+    return models[tier], tier, TIER_TIMEOUT_SECONDS[tier]
 
 
 class ClaudeClient:
@@ -29,55 +63,25 @@ class ClaudeClient:
 
         return anthropic.AsyncAnthropic(api_key=self.api_key)
 
-    def _pick_model(self, system: str, user: str, max_tokens: int) -> str:
-        text = f"{system}\n{user}".lower()
-        text_len = len(text)
-
-        complex_markers = [
-            "executive",
-            "comprehensive",
-            "competitive",
-            "strategy",
-            "deep",
-            "analysis",
-            "battlecard",
-            "briefing",
-            "demo strategy",
-            "meeting intelligence",
-        ]
-        simple_markers = [
-            "classify",
-            "one word",
-            "exactly one",
-            "return the domain",
-            "short",
-            "concise",
-        ]
-
-        if max_tokens >= 650 or text_len > 7000 or any(marker in text for marker in complex_markers):
-            return settings.CLAUDE_MODEL_COMPLEX
-        if max_tokens <= 120 and text_len < 1500 and any(marker in text for marker in simple_markers):
-            return settings.CLAUDE_MODEL_SIMPLE
-        return settings.CLAUDE_MODEL_STANDARD
-
     async def complete(
         self,
         system: str,
         user: str,
         max_tokens: int = 500,
         model_override: Optional[str] = None,
+        *,
+        tier: ModelTier = "standard",
     ) -> Optional[str]:
-        """Single-turn completion. Returns None in mock mode.
+        """Single-turn completion. Returns None in mock mode or on failure.
 
-        Pass model_override to pin a specific model and bypass _pick_model
-        routing (e.g. structured JSON extraction that doesn't need the
-        complex tier despite a high max_tokens).
+        ``tier`` picks the model and the timeout; ``model_override`` pins a
+        specific model instead.
         """
         if self.mock:
             return None
 
+        model, tier, timeout = resolve_model(tier, model_override)
         try:
-            model = model_override or self._pick_model(system=system, user=user, max_tokens=max_tokens)
             async with closing_client(self._get_client()) as client:
                 response = await asyncio.wait_for(
                     client.messages.create(
@@ -86,13 +90,17 @@ class ClaudeClient:
                         system=system,
                         messages=[{"role": "user", "content": user}],
                     ),
-                    timeout=40,
+                    timeout=timeout,
                 )
             text_blocks = [block.text for block in response.content if getattr(block, "type", None) == "text"]
             content = "\n".join(text_blocks).strip() if text_blocks else ""
             return content or None
+        except asyncio.TimeoutError:
+            # An empty TimeoutError used to log as just "Claude call failed: ".
+            logger.warning("Claude %s-tier call (%s) timed out after %.0fs", tier, model, timeout)
+            return None
         except Exception as e:
-            logger.error(f"Claude call failed: {e}")
+            logger.error("Claude %s-tier call (%s) failed: %s", tier, model, e)
             return None
 
     async def complete_structured(
@@ -105,17 +113,18 @@ class ClaudeClient:
         input_schema: dict[str, Any],
         max_tokens: int = 800,
         model_override: Optional[str] = None,
+        tier: ModelTier = "standard",
     ) -> Optional[dict[str, Any]]:
         """Single-turn structured extraction via Claude tool use.
 
-        Pass model_override to pin a specific model and bypass _pick_model
-        routing.
+        ``tier`` picks the model and the timeout; ``model_override`` pins a
+        specific model instead.
         """
         if self.mock:
             return None
 
+        model, tier, timeout = resolve_model(tier, model_override)
         try:
-            model = model_override or self._pick_model(system=system, user=user, max_tokens=max_tokens)
             async with closing_client(self._get_client()) as client:
                 response = await asyncio.wait_for(
                     client.messages.create(
@@ -132,7 +141,7 @@ class ClaudeClient:
                         ],
                         tool_choice={"type": "tool", "name": tool_name},
                     ),
-                    timeout=40,
+                    timeout=timeout,
                 )
             for block in response.content:
                 if getattr(block, "type", None) == "tool_use" and getattr(block, "name", None) == tool_name:
@@ -140,8 +149,11 @@ class ClaudeClient:
                     if isinstance(payload, dict):
                         return payload
             return None
+        except asyncio.TimeoutError:
+            logger.warning("Claude %s-tier structured call (%s) timed out after %.0fs", tier, model, timeout)
+            return None
         except Exception as e:
-            logger.error(f"Claude structured call failed: {e}")
+            logger.error("Claude %s-tier structured call (%s) failed: %s", tier, model, e)
             return None
 
     async def classify_persona(self, title: str, company_context: str = "") -> Optional[str]:
@@ -155,7 +167,7 @@ class ClaudeClient:
             "Respond with only the classification word, nothing else."
         )
         user = f"Job title: {title}\nCompany context: {company_context}"
-        return await self.complete(system, user, max_tokens=10)
+        return await self.complete(system, user, max_tokens=10, tier="simple")
 
     async def summarise_account(self, company_name: str, news_signals: list, tech_stack: dict) -> Optional[str]:
         """Generate a pre-meeting account intelligence summary."""
@@ -172,7 +184,7 @@ class ClaudeClient:
             f"Tech stack: {tech_text}\n"
             "Write 3 bullet points covering: key business context, buying signals, and suggested conversation angle."
         )
-        return await self.complete(system, user, max_tokens=300)
+        return await self.complete(system, user, max_tokens=300, tier="standard")
 
     async def resolve_domain(
         self,
@@ -197,7 +209,7 @@ class ClaudeClient:
             "If you are not confident (>80%) in the answer, respond with exactly: null"
         )
         user = "\n".join(context_parts)
-        result = await self.complete(system, user, max_tokens=30)
+        result = await self.complete(system, user, max_tokens=30, tier="standard")
 
         if not result or result.strip().lower() in ("null", "none", "unknown", ""):
             return None
@@ -224,4 +236,4 @@ class ClaudeClient:
             f"Meeting summary: {meeting_summary}\n"
             "Include: thank you, key takeaways (2-3 bullets), agreed next steps, and a soft CTA."
         )
-        return await self.complete(system, user, max_tokens=400)
+        return await self.complete(system, user, max_tokens=400, tier="standard")

@@ -233,13 +233,48 @@ export interface ZippyArtifact {
   created_at: string;
 }
 
+export type ZippyActionStatus = "pending" | "applying" | "applied" | "cancelled" | "failed";
+
+/** A change Zippy proposed (update_deal / create_task). Nothing is written
+ *  until the user confirms it — see zippyApi.confirmAction. */
+export interface ZippyPendingAction {
+  type: "pending_action";
+  action_id: string;
+  kind: "deal_update" | "task_create";
+  status: ZippyActionStatus;
+  created_at?: string;
+  error?: string;
+  result?: { deal_link?: string; changes?: string[]; title?: string } & Record<string, unknown>;
+  // deal_update
+  deal_id?: string;
+  deal_name?: string;
+  company_name?: string;
+  changes?: { field: string; label: string; from: unknown; value: unknown }[];
+  // task_create
+  title?: string;
+  entity_type?: string;
+  entity_id?: string;
+  entity_name?: string;
+  due_at?: string | null;
+  priority?: string;
+  description?: string | null;
+}
+
+/** Number dialled by Zippy's lookup_prospect_phone (exact name match only). */
+export interface ZippyDialArtifact {
+  type: "aircall_dial";
+  phone: string;
+  contact_name: string;
+  company?: string;
+}
+
 export interface ZippyMessage {
   id: string;
   conversation_id: string;
   role: "user" | "assistant" | "system";
   content: string;
   citations?: ZippyCitation[] | null;
-  artifacts?: ZippyArtifact[] | null;
+  artifacts?: (ZippyArtifact | ZippyPendingAction | ZippyDialArtifact)[] | null;
   created_at: string;
 }
 
@@ -268,6 +303,19 @@ export interface ZippySendResponse {
   message: ZippyMessage;
 }
 
+export interface ZippyActionResponse {
+  message_id: string;
+  action: ZippyPendingAction;
+}
+
+function browserTimezone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const zippyApi = {
   send: (payload: {
     message: string;
@@ -278,8 +326,19 @@ export const zippyApi = {
   }) =>
     request<ZippySendResponse>(`/api/v1/zippy/send`, {
       method: "POST",
-      body: JSON.stringify(payload),
+      // The browser's time zone, so "tomorrow" is resolved in the user's day.
+      body: JSON.stringify({ ...payload, timezone: browserTimezone() }),
     }),
+  confirmAction: (messageId: string, actionId: string) =>
+    request<ZippyActionResponse>(
+      `/api/v1/zippy/messages/${messageId}/actions/${actionId}/confirm`,
+      { method: "POST" },
+    ),
+  cancelAction: (messageId: string, actionId: string) =>
+    request<ZippyActionResponse>(
+      `/api/v1/zippy/messages/${messageId}/actions/${actionId}/cancel`,
+      { method: "POST" },
+    ),
   listConversations: (limit = 30) =>
     request<ZippyConversationSummary[]>(
       `/api/v1/zippy/conversations?limit=${limit}`,
@@ -336,6 +395,8 @@ export interface IndexReport {
 
 export interface ReindexResponse {
   ok: boolean;
+  // A background run is queued ({status: "queued" | "already_running"});
+  // poll knowledgeApi.status for `indexing` / `last_report`.
   report: IndexReport | Record<string, unknown>;
 }
 
@@ -349,6 +410,10 @@ export interface IndexStatus {
   skipped?: number;
   total_chunks: number;
   files: IndexedFile[];
+  /** True while a background indexing run for this folder is in flight. */
+  indexing?: boolean;
+  /** Summary of the last finished run, if the server still has it. */
+  last_report?: (IndexReport & { status?: string }) | null;
 }
 
 export const knowledgeApi = {

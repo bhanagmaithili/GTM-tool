@@ -127,6 +127,30 @@ def _is_internal_meeting(attendee_emails: list[str], user_email: str) -> bool:
     return len(external) == 0
 
 
+async def _find_calendar_meeting(session: AsyncSession, source_id: str) -> Meeting | None:
+    return (await session.execute(
+        select(Meeting).where(
+            Meeting.external_source == "google_calendar",
+            Meeting.external_source_id == source_id,
+        )
+    )).scalar_one_or_none()
+
+
+def should_cancel_meeting(meeting: Meeting, owner_user_id: UUID | None) -> bool:
+    """Whether this user's calendar may mark ``meeting`` cancelled.
+
+    One calendar event is shared by every Beacon attendee, and Google reports
+    an invite an attendee merely removed or declined exactly like a
+    cancellation — in THEIR calendar only. So only the meeting's owner (or
+    anyone, while it has no owner) can cancel it; an organizer's cancellation
+    reaches every attendee's calendar, the owner's included. Only still-
+    scheduled meetings change: a completed (tl;dv-synced) call stays completed.
+    """
+    if (meeting.status or "scheduled") != "scheduled":
+        return False
+    return meeting.owner_user_id is None or meeting.owner_user_id == owner_user_id
+
+
 def _naive_utc(dt: datetime) -> datetime:
     """Convert a tz-aware datetime to naive UTC (matches DB column type)."""
     if dt.tzinfo is not None:
@@ -145,9 +169,39 @@ async def sync_calendar_events(
 
     Returns stats dict: {meetings_created, meetings_updated, skipped}
     """
-    stats = {"meetings_created": 0, "meetings_updated": 0, "skipped": 0}
+    stats = {"meetings_created": 0, "meetings_updated": 0, "meetings_cancelled": 0, "skipped": 0}
 
     if not events:
+        return stats
+
+    # Cancelled / declined events first: they carry no attendee list to match
+    # on, and must never create a meeting — only cancel an existing one so the
+    # pre-meeting brief (which only picks "scheduled" meetings) and the meeting
+    # analytics skip it. These used to be dropped before the sync saw them, so
+    # a cancelled call stayed "scheduled" and still got a paid brief.
+    active_events: list[CalendarEvent] = []
+    for event in events:
+        if not event.is_inactive:
+            active_events.append(event)
+            continue
+        try:
+            existing = await _find_calendar_meeting(session, f"gcal:{event.event_id}")
+            if existing is not None and should_cancel_meeting(existing, owner_user_id):
+                now = datetime.utcnow()
+                existing.status = "cancelled"
+                existing.updated_at = now
+                existing.synced_at = now
+                session.add(existing)
+                stats["meetings_cancelled"] += 1
+                logger.info(
+                    "calendar_sync: marked meeting %s cancelled (%s)",
+                    existing.id, "declined" if event.self_declined else "event cancelled",
+                )
+        except Exception:
+            logger.exception("calendar_sync: failed cancelling event %s", event.event_id)
+    events = active_events
+    if not events:
+        await session.flush()
         return stats
 
     # Pre-load company domains and names for matching

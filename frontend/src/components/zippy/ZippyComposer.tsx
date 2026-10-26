@@ -48,6 +48,12 @@ function correctCompanyNames(text: string, companies: string[]): string {
   return result;
 }
 
+// The model API rejects images over 5 MB once base64-encoded (~3.75 MB raw),
+// and a bigger screenshot used to fail the whole turn with "Zippy failed".
+// Keep attachments under this and say so up front.
+const MAX_IMAGE_BYTES = 3.5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
 export interface ComposerImage {
   base64: string; // raw base64 (no data: prefix)
   mediaType: string; // e.g. "image/png"
@@ -77,6 +83,7 @@ export function ZippyComposer({ disabled, onSubmit, companyNames }: ZippyCompose
   const [attachedImage, setAttachedImage] = useState<ComposerImage | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -114,11 +121,19 @@ export function ZippyComposer({ disabled, onSubmit, companyNames }: ZippyCompose
 
   function handleFileSelected(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      // Silently ignore — the input already filters by accept="image/*"
-      // but Safari sometimes lets other types slip through.
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setAttachError("Attach a PNG, JPEG, GIF or WebP image.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setAttachError(
+        `That image is ${(file.size / (1024 * 1024)).toFixed(1)} MB — attach one under 3.5 MB (crop or resize it).`,
+      );
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    setAttachError(null);
     const reader = new FileReader();
     reader.onload = () => {
       const result = reader.result as string;
@@ -206,6 +221,7 @@ export function ZippyComposer({ disabled, onSubmit, companyNames }: ZippyCompose
   function clearAttachedImage() {
     if (attachedImage) URL.revokeObjectURL(attachedImage.previewUrl);
     setAttachedImage(null);
+    setAttachError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -217,6 +233,11 @@ export function ZippyComposer({ disabled, onSubmit, companyNames }: ZippyCompose
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {attachError && (
+        <div role="alert" className="mb-2 text-red-700" style={{ fontSize: 12.5 }}>
+          {attachError}
+        </div>
+      )}
       {attachedImage && (
         <div
           className="mb-2 flex items-center gap-2 rounded-md border border-stone-200 bg-stone-50"
@@ -334,7 +355,7 @@ export function ZippyComposer({ disabled, onSubmit, companyNames }: ZippyCompose
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/png,image/jpeg,image/gif,image/webp"
           style={{ display: "none" }}
           onChange={(e) => handleFileSelected(e.target.files?.[0])}
         />

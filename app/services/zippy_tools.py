@@ -14,7 +14,9 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.visibility import unscoped_for_background_job
-from app.services.knowledge_search import KnowledgeSnippet, search_knowledge
+from app.services import zippy_actions
+from app.services.knowledge_search import KnowledgeSearchUnavailable, KnowledgeSnippet, search_knowledge
+from app.services.log_safety import safe_error_message
 from app.services.zippy_docs import GeneratedDocument
 from app.services.zippy_docs.generic import GenericDocInput
 from app.services.zippy_docs.generic import generate as generate_generic
@@ -263,9 +265,17 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "enum": ["lite", "main"],
                     "description": "'lite' = 7-section concise version. 'main' = full 9-section version. Default: main.",
                 },
+                "email_thread_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Gmail thread IDs from search_email (max 3); the tool reads "
+                        "them itself — don't paste thread text."
+                    ),
+                },
                 "email_thread_content": {
                     "type": "string",
-                    "description": "Combined text of all email threads for this prospect from search_email + read_email_thread.",
+                    "description": "Only if there are no thread IDs: short context text the user supplied.",
                 },
                 "transcript": {
                     "type": "string",
@@ -450,17 +460,24 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "name": "generate_poc_kickoff",
         "description": (
             "Fill the Beacon PoC Kickoff template with data extracted "
-            "from email threads and produce a Google Doc."
+            "from email threads and produce a Google Doc. Pass the thread "
+            "IDs from search_email in email_thread_ids — the tool reads "
+            "the threads itself; don't paste their text."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
                 "client_name": {"type": "string"},
+                "email_thread_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Gmail thread IDs (max 3) the user confirmed.",
+                },
                 "email_thread_content": {
                     "type": "string",
                     "description": (
-                        "Full text from all relevant email threads "
-                        "concatenated"
+                        "Only if there are no thread IDs (e.g. the user "
+                        "pasted notes): the source text."
                     ),
                 },
                 "meeting_date": {"type": "string"},
@@ -470,7 +487,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 },
                 "extra_context": {"type": "string"},
             },
-            "required": ["client_name", "email_thread_content"],
+            "required": ["client_name"],
         },
     },
     {
@@ -503,25 +520,30 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "poc_kickoff_content": {
                     "type": "string",
                     "description": (
-                        "Full text of the PoC Kickoff document for this "
-                        "client (use the doc you just generated, or "
-                        "fetch it). Required — drives slides 4 and 5."
+                        "Leave this out when a PoC Kickoff was generated "
+                        "earlier in this conversation — the tool reuses "
+                        "that document's full text. Only pass text the "
+                        "user supplied themselves."
+                    ),
+                },
+                "email_thread_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Optional Gmail thread IDs (max 2) for extra "
+                        "slide-3 context; the tool reads them itself."
                     ),
                 },
                 "email_thread_content": {
                     "type": "string",
-                    "description": (
-                        "Concatenated email thread text for additional "
-                        "context (slide 3 pain points). Optional but "
-                        "recommended."
-                    ),
+                    "description": "Optional extra context text the user supplied.",
                 },
                 "prepared_by": {
                     "type": "string",
                     "description": "AE name. Optional.",
                 },
             },
-            "required": ["client_name", "poc_kickoff_content"],
+            "required": ["client_name"],
         },
     },
     {
@@ -643,11 +665,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "lookup_prospect_phone",
         "description": (
-            "Look up a prospect's phone number from the CRM database by name "
-            "and/or company. Returns the phone number, full name, and company "
-            "so the frontend can trigger an Aircall dial. Use when the user "
-            "says 'call [name]', 'dial [person]', 'connect with [prospect]', "
-            "'call [name] at [company]', or similar."
+            "Look up a prospect's phone number from the CRM by name and "
+            "optionally company. A call is only started when exactly one "
+            "prospect's FULL name matches what the user said; otherwise the "
+            "candidates come back for the user to choose from. Use when the "
+            "user says 'call [name]', 'dial [person]', 'call [name] at "
+            "[company]', or similar."
         ),
         "input_schema": {
             "type": "object",
@@ -686,9 +709,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "update_deal",
         "description": (
-            "Update one or more fields on a deal after the user has confirmed. "
-            "NEVER call this without first calling find_deal AND receiving explicit "
-            "user confirmation (yes / looks good / confirmed). "
+            "PROPOSE changes to one or more fields on a deal. Nothing is written: "
+            "the user sees a card with the changes and presses Confirm or Cancel. "
+            "Call it as soon as you have the deal_id from find_deal and the "
+            "fields the user asked to change — don't ask them to type 'yes' first. "
             "Only pass fields the user explicitly asked to change. "
             "Do NOT pass health — health is auto-calculated."
         ),
@@ -705,7 +729,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 },
                 "next_step_due_at": {
                     "type": "string",
-                    "description": "Next step due date/time as ISO string e.g. '2026-06-08T00:00:00'.",
+                    "description": (
+                        "Next step due date/time as ISO 8601 WITH the user's UTC "
+                        "offset, e.g. '2026-06-08T09:00:00+05:30'."
+                    ),
                 },
                 "stage": {
                     "type": "string",
@@ -715,6 +742,19 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                         "commercial_negotiation, msa_review, workshop, closed_won, "
                         "closed_lost, not_a_fit, cold, on_hold, nurture, churned."
                     ),
+                },
+                "close_reason": {
+                    "type": "string",
+                    "description": (
+                        "Required when stage is closed_lost (optional for "
+                        "closed_won): budget, timing, built_in_house, "
+                        "lost_to_competitor, no_response, not_a_fit, pricing, "
+                        "champion_left, poc_failed, terms_not_agreed, other."
+                    ),
+                },
+                "close_reason_detail": {
+                    "type": "string",
+                    "description": "Optional free-text detail for the close reason.",
                 },
                 "value": {
                     "type": "number",
@@ -782,9 +822,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "create_task",
         "description": (
-            "Create a manual task in the Tasks queue after the user has confirmed. "
-            "NEVER call this without first calling find_entity_for_task AND "
-            "receiving explicit user confirmation (yes / looks good / confirmed). "
+            "PROPOSE a manual task in the Tasks queue. Nothing is created until "
+            "the user presses Confirm on the card that appears. Call it as soon "
+            "as you have the entity_id from find_entity_for_task and the details "
+            "— don't ask the user to type 'yes' first. "
             "Only pass fields the user explicitly provided."
         ),
         "input_schema": {
@@ -805,7 +846,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 },
                 "due_at": {
                     "type": "string",
-                    "description": "Due date/time as ISO string e.g. '2026-06-04T18:00:00'.",
+                    "description": (
+                        "Due date/time as ISO 8601 WITH the user's UTC offset, "
+                        "e.g. '2026-06-04T18:00:00+05:30'."
+                    ),
                 },
                 "priority": {
                     "type": "string",
@@ -833,15 +877,41 @@ class ToolOutcome:
     is_error: bool = False
 
 
+@dataclass
+class ToolContext:
+    """Where a tool call happens, so tools can take ids instead of pasted text."""
+
+    conversation_id: Optional[UUID] = None
+    # Artifacts produced earlier in the CURRENT turn (not yet persisted).
+    turn_artifacts: list[dict] = field(default_factory=list)
+
+
+# Exception types whose message is written for people (validation, "no Gmail
+# connection", ...). Anything else — SQL errors carrying statements and
+# parameters, HTTP client errors carrying URLs — reaches the model only as its
+# type name, and never with a traceback.
+_USER_FACING_ERRORS = (ValueError, PermissionError, RuntimeError, TimeoutError)
+
+
+def tool_error_text(name: str, exc: Exception) -> str:
+    detail = safe_error_message(exc)[:200] if isinstance(exc, _USER_FACING_ERRORS) else "internal error"
+    return (
+        f"Tool '{name}' failed ({type(exc).__name__}: {detail}). "
+        "Tell the user plainly that this step didn't work; don't claim it succeeded."
+    )
+
+
 async def execute_tool(
     name: str,
     args: dict,
     *,
     session: AsyncSession,
     user_id: Optional[UUID],
+    context: Optional[ToolContext] = None,
 ) -> ToolOutcome:
     """Dispatch a single Claude tool call. Never raises — errors come back
     via ``ToolOutcome.is_error`` so the agent can relay them to Claude."""
+    context = context or ToolContext()
     try:
         if name == "search_knowledge_base":
             return await _execute_search(args, user_id=user_id)
@@ -872,7 +942,7 @@ async def execute_tool(
         if name == "inspect_poc_ppt_template":
             return await _execute_inspect_poc_ppt(user_id=user_id)
         if name == "generate_poc_ppt":
-            return await _execute_poc_ppt(args, user_id=user_id)
+            return await _execute_poc_ppt(args, user_id=user_id, session=session, context=context)
         if name == "draft_linkedin_message":
             return await _execute_linkedin(args, user_id=user_id)
         if name == "generate_document":
@@ -882,19 +952,16 @@ async def execute_tool(
         if name == "find_deal":
             return await _execute_find_deal(args)
         if name == "update_deal":
-            return await _execute_update_deal(args, user_id=user_id)
+            return await _execute_update_deal(args, session=session)
         if name == "explain_deal_health":
             return await _execute_explain_deal_health(args)
         if name == "find_entity_for_task":
             return await _execute_find_entity_for_task(args)
         if name == "create_task":
-            return await _execute_create_task(args, user_id=user_id)
+            return await _execute_create_task(args, session=session)
     except Exception as exc:
         logger.exception("Tool %s failed", name)
-        return ToolOutcome(
-            result_text=f"Tool '{name}' failed with error: {exc}",
-            is_error=True,
-        )
+        return ToolOutcome(result_text=tool_error_text(name, exc), is_error=True)
 
     return ToolOutcome(
         result_text=f"Unknown tool: {name}",
@@ -915,13 +982,22 @@ async def _execute_search(args: dict, *, user_id: Optional[UUID]) -> ToolOutcome
     top_k = min(int(args.get("top_k") or 6), 12)
     source_ids = args.get("source_ids") or None
 
-    snippets: list[KnowledgeSnippet] = await search_knowledge(
-        query,
-        user_id=user_id,
-        include_admin=True,
-        top_k=top_k,
-        source_ids=source_ids,
-    )
+    try:
+        snippets: list[KnowledgeSnippet] = await search_knowledge(
+            query,
+            user_id=user_id,
+            include_admin=True,
+            top_k=top_k,
+            source_ids=source_ids,
+        )
+    except KnowledgeSearchUnavailable:
+        return ToolOutcome(
+            result_text=(
+                "The knowledge base is temporarily unavailable. Answer from the "
+                "conversation if you can, and tell the user Drive search is down."
+            ),
+            is_error=True,
+        )
 
     if not snippets:
         return ToolOutcome(
@@ -1109,10 +1185,11 @@ async def _execute_inspect_proposal(*, user_id: Optional[UUID] = None) -> ToolOu
 
 
 async def _execute_proposal(args: dict, *, user_id: Optional[UUID] = None) -> ToolOutcome:
+    email_content = await _read_threads(args.get("email_thread_ids"), user_id=user_id, limit=3)
     inp = ProposalInput(
         client_name=args.get("client_name", ""),
         variant=args.get("variant", "main"),
-        email_thread_content=args.get("email_thread_content", ""),
+        email_thread_content=email_content or args.get("email_thread_content", ""),
         transcript=args.get("transcript", ""),
         prepared_by=args.get("prepared_by", ""),
         prepared_by_title=args.get("prepared_by_title", ""),
@@ -1230,15 +1307,14 @@ async def _execute_search_email(
             )
         return ToolOutcome(result_text="\n\n".join(lines))
     except Exception as exc:
-        import traceback
-        tb = traceback.format_exc(limit=3)
+        # The detail (and traceback) goes to the server log, not to the model:
+        # tracebacks in a tool result were echoed straight into the chat.
+        logger.exception("search_email failed")
         return ToolOutcome(
             result_text=(
-                f"Gmail call raised: {type(exc).__name__}: {exc}\n\n"
-                f"Traceback (last 3 frames):\n{tb}\n\n"
-                "Show this exception text to the user verbatim — they are "
-                "the developer and need the diagnostic. Then STOP — do not "
-                "retry, do not call search_knowledge_base."
+                tool_error_text("search_email", exc)
+                + " If it mentions the Gmail connection, ask the user to "
+                "reconnect Google in Settings. Do not call search_knowledge_base instead."
             ),
             is_error=True,
         )
@@ -1262,9 +1338,8 @@ async def _execute_read_email(
             result_text=thread.get("full_text", "Empty thread.")
         )
     except Exception as exc:
-        return ToolOutcome(
-            result_text=f"Failed to read thread: {exc}", is_error=True
-        )
+        logger.exception("read_email_thread failed")
+        return ToolOutcome(result_text=tool_error_text("read_email_thread", exc), is_error=True)
 
 
 async def _execute_inspect_poc_kickoff(
@@ -1289,6 +1364,58 @@ async def _execute_inspect_poc_kickoff(
     )
 
 
+async def _read_threads(thread_ids: Any, *, user_id: Optional[UUID], limit: int) -> str:
+    """Full text of up to ``limit`` Gmail threads, read server-side.
+
+    Tools take thread IDs rather than pasted thread text: the model had to
+    reproduce whole threads as tool arguments, which ran into the output
+    token cap and got truncated mid-argument.
+    """
+    from app.clients.gmail_client import get_thread_content
+
+    ids = [str(t).strip() for t in (thread_ids or []) if str(t).strip()][:limit]
+    parts: list[str] = []
+    for thread_id in ids:
+        thread = await get_thread_content(
+            thread_id=thread_id, user_id=str(user_id) if user_id else None
+        )
+        if thread and thread.get("full_text"):
+            parts.append(thread["full_text"])
+    return "\n\n".join(parts)
+
+
+async def _latest_kickoff_body(
+    session: AsyncSession, context: ToolContext
+) -> str:
+    """Body of the most recent PoC Kickoff in this conversation, if any."""
+    from sqlalchemy import select as sa_select
+
+    from app.models.zippy import ZippyMessage
+
+    for artifact in reversed(context.turn_artifacts):
+        if (artifact or {}).get("type") == "poc_kickoff" and artifact.get("body_text"):
+            return artifact["body_text"]
+    if context.conversation_id is None:
+        return ""
+    rows = (
+        await session.execute(
+            sa_select(ZippyMessage.artifacts)
+            .where(
+                ZippyMessage.conversation_id == context.conversation_id,
+                ZippyMessage.role == "assistant",
+                ZippyMessage.artifacts.is_not(None),
+            )
+            .order_by(ZippyMessage.created_at.desc())
+            .limit(20)
+        )
+    ).all()
+    for (artifacts,) in rows:
+        for artifact in reversed(artifacts or []):
+            if isinstance(artifact, dict) and artifact.get("type") == "poc_kickoff" and artifact.get("body_text"):
+                return artifact["body_text"]
+    return ""
+
+
 async def _execute_poc_kickoff(
     args: dict, *, user_id: Optional[UUID] = None
 ) -> ToolOutcome:
@@ -1296,7 +1423,9 @@ async def _execute_poc_kickoff(
         PoCKickoffInput,
         generate as generate_poc,
     )
-    email_content = args.get("email_thread_content", "") or ""
+    email_content = await _read_threads(args.get("email_thread_ids"), user_id=user_id, limit=3)
+    if not email_content.strip():
+        email_content = args.get("email_thread_content", "") or ""
     # Guard against the agent skipping the read step. Without real email
     # content the generator can only fill TBDs — better to refuse than
     # produce a hollow doc the AE will mistake for real output.
@@ -1309,11 +1438,9 @@ async def _execute_poc_kickoff(
                 "steps:\n"
                 "  1. Call `search_email` with the company name "
                 "(e.g. 'zywave poc kickoff', 'zywave next steps').\n"
-                "  2. Call `read_email_thread` for each relevant "
-                "thread ID returned.\n"
-                "  3. Concatenate all `full_text` values from those "
-                "calls into email_thread_content.\n"
-                "  4. THEN call generate_poc_kickoff again.\n"
+                "  2. Confirm the relevant threads with the user.\n"
+                "  3. Call generate_poc_kickoff again with their IDs in "
+                "email_thread_ids (the tool reads them itself).\n"
                 "Do NOT retry generate_poc_kickoff with the same empty "
                 "input. Do NOT pass placeholder text like 'TBD' to "
                 "satisfy this guard — that defeats the purpose."
@@ -1330,22 +1457,17 @@ async def _execute_poc_kickoff(
     doc = await generate_poc(
         data, user_id=str(user_id) if user_id else None
     )
-    # Pass the rewritten body back to Claude so a follow-up
-    # generate_poc_ppt call can reuse it as poc_kickoff_content
-    # without re-fetching anything. Cap at 18k chars to stay well
-    # under the model's context budget.
+    # The full body is stored on the artifact and generate_poc_ppt reads it
+    # from there. Echoing all 18k characters here invited the model to copy
+    # them back out as a tool argument, which hit the output-token cap and
+    # was truncated mid-call. A short excerpt is enough to talk about it.
     body_block = ""
     if doc.body_text:
-        body = doc.body_text[:18000]
+        excerpt = doc.body_text[:1500].rstrip()
         body_block = (
-            "\n\n=== FULL KICKOFF BODY (verbatim) ===\n"
-            "If the user next asks for a PoC Demo PPT for this "
-            "client, pass THIS exact block as the "
-            "poc_kickoff_content argument to generate_poc_ppt — "
-            "do NOT summarise, do NOT shorten.\n"
-            "------------------------------------\n"
-            f"{body}\n"
-            "------------------------------------"
+            "\n\nExcerpt (the full text is saved; generate_poc_ppt uses it "
+            "automatically — never paste it into a tool call):\n"
+            f"{excerpt}"
         )
     return ToolOutcome(
         result_text=(
@@ -1383,13 +1505,20 @@ async def _execute_inspect_poc_ppt(
 
 
 async def _execute_poc_ppt(
-    args: dict, *, user_id: Optional[UUID] = None
+    args: dict,
+    *,
+    user_id: Optional[UUID] = None,
+    session: Optional[AsyncSession] = None,
+    context: Optional[ToolContext] = None,
 ) -> ToolOutcome:
     from app.services.zippy_docs.poc_ppt import (
         PoCPPTInput,
         generate as generate_poc_ppt,
     )
     kickoff_content = args.get("poc_kickoff_content", "") or ""
+    if len(kickoff_content.strip()) < 200 and session is not None:
+        # Reuse the kickoff generated earlier in this conversation.
+        kickoff_content = await _latest_kickoff_body(session, context or ToolContext()) or kickoff_content
     if len(kickoff_content.strip()) < 200:
         return ToolOutcome(
             result_text=(
@@ -1399,20 +1528,19 @@ async def _execute_poc_ppt(
                 "(deliverables, timeline) directly from the kickoff "
                 "doc — without it slides will be hollow. Required next "
                 "steps:\n"
-                "  1. If you just generated a PoC Kickoff for this "
-                "client, pass that document's full text as "
-                "poc_kickoff_content.\n"
-                "  2. Otherwise call search_knowledge_base / "
-                "search_email to retrieve the kickoff text first.\n"
-                "  3. THEN call generate_poc_ppt again.\n"
+                "  1. No PoC Kickoff exists in this conversation yet — "
+                "generate one first (generate_poc_kickoff).\n"
+                "  2. THEN call generate_poc_ppt again WITHOUT "
+                "poc_kickoff_content; it reuses that document.\n"
                 "Do NOT pass placeholder text to satisfy this guard."
             ),
             is_error=True,
         )
+    email_context = await _read_threads(args.get("email_thread_ids"), user_id=user_id, limit=2)
     data = PoCPPTInput(
         client_name=args.get("client_name", "Client"),
         poc_kickoff_content=kickoff_content,
-        email_thread_content=args.get("email_thread_content") or "",
+        email_thread_content=email_context or args.get("email_thread_content") or "",
         prepared_by=args.get("prepared_by"),
     )
     doc = await generate_poc_ppt(
@@ -1480,13 +1608,12 @@ async def _execute_lookup_phone(
     table on ``Company.name``. No Aircall API call happens here; dialing is
     frontend-only via ``window.__aircallDial``.
     """
-    from sqlalchemy import or_
-    from sqlmodel import select as sm_select
+    from sqlalchemy import and_, or_
 
     from app.models.company import Company
     from app.models.contact import Contact
 
-    prospect_name = (args.get("prospect_name") or "").strip()
+    prospect_name = " ".join((args.get("prospect_name") or "").split())
     company_filter = (args.get("company") or "").strip()
 
     if not prospect_name:
@@ -1495,21 +1622,23 @@ async def _execute_lookup_phone(
             artifacts=[],
         )
 
-    name_conditions = []
-    for part in prospect_name.split():
-        name_conditions.append(Contact.first_name.ilike(f"%{part}%"))
-        name_conditions.append(Contact.last_name.ilike(f"%{part}%"))
-
+    # Every word the user said must appear in the first or last name. The old
+    # query OR'ed the words, so "Anil Kapoor" matched every Anil and every
+    # Kapoor — and a lone match was dialled.
+    name_conditions = [
+        or_(Contact.first_name.ilike(f"%{part}%"), Contact.last_name.ilike(f"%{part}%"))
+        for part in prospect_name.split()
+    ]
     stmt = (
         unscoped_for_background_job(
             Contact, "Zippy prospect lookup has no requesting-user context"
         ).add_columns(Company)
         .join(Company, Contact.company_id == Company.id, isouter=True)
-        .where(or_(*name_conditions))
+        .where(and_(*name_conditions))
     )
     if company_filter:
         stmt = stmt.where(Company.name.ilike(f"%{company_filter}%"))
-    stmt = stmt.limit(5)
+    stmt = stmt.limit(10)
 
     result = await session.execute(stmt)
     rows = result.all()  # list of (Contact, Company | None)
@@ -1524,22 +1653,37 @@ async def _execute_lookup_phone(
             artifacts=[],
         )
 
-    if len(rows) > 1:
-        options = "\n".join(
+    def _full_name(contact) -> str:
+        return " ".join(f"{contact.first_name or ''} {contact.last_name or ''}".lower().split())
+
+    def _options(candidates) -> str:
+        return "\n".join(
             f"- {c.first_name} {c.last_name}"
             + (f" at {co.name}" if co else "")
             + (f" ({c.phone})" if c.phone else " (no phone)")
-            for c, co in rows
+            for c, co in candidates
         )
+
+    # Only an exact full-name match may start a call.
+    exact = [(c, co) for c, co in rows if _full_name(c) == prospect_name.lower()]
+    if not exact:
         return ToolOutcome(
             result_text=(
-                f"Found {len(rows)} matching prospects. Which one?\n"
-                f"{options}\n\nReply with the full name to confirm."
+                f"No prospect is named exactly '{prospect_name}'. Closest matches:\n"
+                f"{_options(rows)}\n\nNo call was started. Ask the user for the full name."
+            ),
+            artifacts=[],
+        )
+    if len(exact) > 1:
+        return ToolOutcome(
+            result_text=(
+                f"{len(exact)} prospects are named '{prospect_name}':\n{_options(exact)}\n\n"
+                "No call was started. Ask the user which company."
             ),
             artifacts=[],
         )
 
-    contact, company_obj = rows[0]
+    contact, company_obj = exact[0]
     full_name = f"{contact.first_name} {contact.last_name}"
     company_name = company_obj.name if company_obj else ""
 
@@ -1590,10 +1734,12 @@ async def _execute_find_deal(args: dict) -> ToolOutcome:
             ).add_columns(Company)
             .join(Company, Deal.company_id == Company.id, isouter=True)
             .where(
+                # Deleted deals stay out of Zippy just as they stay off the board.
+                Deal.deleted_at.is_(None),
                 or_(
                     Company.name.ilike(f"%{query}%"),
                     Deal.name.ilike(f"%{query}%"),
-                )
+                ),
             )
             .limit(5)
         )
@@ -1641,134 +1787,36 @@ async def _execute_find_deal(args: dict) -> ToolOutcome:
     )
 
 
-async def _execute_update_deal(args: dict, *, user_id: Optional[UUID] = None) -> ToolOutcome:
-    """Write confirmed field changes to a deal. Health is intentionally NOT
-    touched here — it's auto-calculated elsewhere."""
-    import uuid
-    from datetime import date, datetime
-    from decimal import Decimal
+def _display_value(value: Any) -> str:
+    if value is None or value == "":
+        return "(empty)"
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value) or "(none)"
+    return str(value)
 
-    from sqlmodel import select as sm_select
 
-    from app.database import AsyncSessionLocal as async_session
-    from app.models.deal import Deal
+async def _execute_update_deal(args: dict, *, session: AsyncSession) -> ToolOutcome:
+    """Propose (never apply) a deal update — see app.services.zippy_actions.
 
-    deal_id = args.get("deal_id", "")
-    if not deal_id:
-        return ToolOutcome(result_text="deal_id is required.", artifacts=[])
-
-    changes: list[str] = []
-    async with async_session() as session:
-        result = await session.execute(
-            unscoped_for_background_job(Deal, "zippy tools system work").where(Deal.id == uuid.UUID(deal_id))
-        )
-        deal = result.scalar_one_or_none()
-        if not deal:
-            return ToolOutcome(result_text=f"Deal {deal_id} not found.", artifacts=[])
-
-        if args.get("next_step") is not None:
-            deal.next_step = args["next_step"]
-            deal.next_step_updated_at = datetime.utcnow()
-            changes.append(f"Next Step → {args['next_step']}")
-
-        if args.get("next_step_due_at"):
-            deal.next_step_due_at = datetime.fromisoformat(args["next_step_due_at"])
-            changes.append(f"Next Step Due → {args['next_step_due_at']}")
-
-        if args.get("stage"):
-            # Validate against the CONFIGURED stages (settings), not the
-            # hardcoded DEAL_STAGES ordering list — the two disagree (e.g.
-            # "workshop"), and unconfigured ids become ghost board columns.
-            from app.services.deal_stages import resolve_valid_deal_stage
-
-            _valid_stage = await resolve_valid_deal_stage(session, args.get("stage"))
-        else:
-            _valid_stage = None
-        if _valid_stage:
-            _prev_stage = deal.stage
-            deal.stage = _valid_stage
-            deal.stage_entered_at = datetime.utcnow()
-            deal.days_in_stage = 0
-            changes.append(f"Stage → {_valid_stage}")
-            # Keep the audit log in lock-step with the stage write (the
-            # contract in app/services/deal_stage_history.py) — Zippy stage
-            # moves were invisible to every stage-history-driven metric.
-            from app.services.deal_stage_history import record_stage_transition
-
-            await record_stage_transition(
-                session,
-                deal_id=deal.id,
-                from_stage=_prev_stage,
-                to_stage=deal.stage,
-                source="zippy",
-            )
-
-        if args.get("value") is not None:
-            deal.value = Decimal(str(args["value"]))
-            changes.append(f"Value → ${args['value']:,.0f}")
-
-        if args.get("close_date_est"):
-            deal.close_date_est = date.fromisoformat(args["close_date_est"])
-            changes.append(f"Close Date → {args['close_date_est']}")
-
-        if args.get("description") is not None:
-            deal.description = args["description"]
-            changes.append("Description updated")
-
-        if args.get("tags") is not None:
-            deal.tags = args["tags"]
-            changes.append(f"Tags → {', '.join(args['tags'])}")
-
-        if not changes:
-            return ToolOutcome(result_text="No fields were updated.", artifacts=[])
-
-        deal.updated_at = datetime.utcnow()
-        session.add(deal)
-        await session.commit()
-
-    # Log a deal activity note so the change shows on the deal timeline.
-    # Non-fatal: the deal update already committed above, so a failure here
-    # must never surface as an error. Use a fresh session, not the deal's.
+    A prompt-injected email or Drive file could otherwise make the model
+    change a deal; the user confirms every change with the card's button.
+    """
     try:
-        from uuid import uuid4
-
-        from app.models.activity import Activity
-
-        changes_text = "\n".join(f"• {c}" for c in changes)
-        activity_content = f"Deal updated by Zippy:\n{changes_text}"
-
-        activity = Activity(
-            id=uuid4(),
-            deal_id=uuid.UUID(deal_id),
-            type="note",
-            source="zippy",
-            medium="other",
-            content=activity_content,
-            ai_summary=f"Zippy updated: {', '.join(changes)}",
-            created_by_id=user_id if user_id else None,
-            created_at=datetime.utcnow(),
-        )
-        async with async_session() as act_session:
-            act_session.add(activity)
-            await act_session.commit()
-    except Exception as exc:
-        import logging
-
-        logging.getLogger(__name__).warning(
-            "Failed to log activity for deal update: %s", exc
-        )
-
+        action = await zippy_actions.propose_deal_update(session, args)
+    except zippy_actions.ActionError as exc:
+        return ToolOutcome(result_text=f"Not proposed: {exc}", is_error=True)
+    lines = "\n".join(
+        f"  • {c['label']}: {_display_value(c.get('from'))} → {_display_value(c.get('value'))}"
+        for c in action["changes"]
+    )
     return ToolOutcome(
         result_text=(
-            "✅ Deal updated successfully:\n" + "\n".join(f"  • {c}" for c in changes)
+            f"PROPOSED — nothing has been changed yet. Proposed update to {action['deal_name']}:\n"
+            f"{lines}\n"
+            "The user now sees this as a card with Confirm and Cancel buttons. Do not say the "
+            "deal was updated; ask them to review the card and press Confirm."
         ),
-        artifacts=[{
-            "type": "deal_updated",
-            "deal_id": deal_id,
-            "deal_name": deal.name,
-            "changes": changes,
-            "deal_link": f"/pipeline?deal={deal_id}",
-        }],
+        artifacts=[action],
     )
 
 
@@ -1792,7 +1840,9 @@ async def _execute_explain_deal_health(args: dict) -> ToolOutcome:
 
     async with async_session() as session:
         deal_result = await session.execute(
-            unscoped_for_background_job(Deal, "zippy tools system work").where(Deal.id == uuid.UUID(deal_id))
+            unscoped_for_background_job(Deal, "zippy tools system work").where(
+                Deal.id == uuid.UUID(deal_id), Deal.deleted_at.is_(None)
+            )
         )
         deal = deal_result.scalar_one_or_none()
         if not deal:
@@ -1896,10 +1946,11 @@ async def _execute_find_entity_for_task(args: dict) -> ToolOutcome:
                 ).add_columns(Company)
                 .join(Company, Deal.company_id == Company.id, isouter=True)
                 .where(
+                    Deal.deleted_at.is_(None),
                     or_(
                         Deal.name.ilike(f"%{query}%"),
                         Company.name.ilike(f"%{query}%"),
-                    )
+                    ),
                 )
                 .limit(5)
             )
@@ -1925,7 +1976,11 @@ async def _execute_find_entity_for_task(args: dict) -> ToolOutcome:
             )
 
         if entity_type == "company":
-            stmt = unscoped_for_background_job(Company, "zippy tools system work").where(Company.name.ilike(f"%{query}%")).limit(5)
+            stmt = (
+                unscoped_for_background_job(Company, "zippy tools system work")
+                .where(Company.deleted_at.is_(None), Company.name.ilike(f"%{query}%"))
+                .limit(5)
+            )
             result = await session.execute(stmt)
             companies = list(result.scalars().all())
             if not companies:
@@ -1982,84 +2037,22 @@ async def _execute_find_entity_for_task(args: dict) -> ToolOutcome:
         )
 
 
-async def _execute_create_task(args: dict, *, user_id: Optional[UUID] = None) -> ToolOutcome:
-    """Create a manual, AE-assigned task linked to a deal/contact/company.
-    Always task_type='manual' and task_track='manual'."""
-    import uuid
-    from datetime import datetime
-
-    from app.database import AsyncSessionLocal as async_session
-    from app.models.task import Task
-
-    title = (args.get("title") or "").strip()
-    entity_type = args.get("entity_type", "")
-    entity_id = args.get("entity_id", "")
-
-    if not title:
-        return ToolOutcome(result_text="Task title is required.", artifacts=[])
-    if entity_type not in ("deal", "contact", "company"):
-        return ToolOutcome(result_text="entity_type must be deal, contact, or company.", artifacts=[])
-    if not entity_id:
-        return ToolOutcome(result_text="entity_id is required.", artifacts=[])
-
-    due_at = None
-    if args.get("due_at"):
-        try:
-            due_at = datetime.fromisoformat(args["due_at"])
-        except ValueError:
-            pass
-
-    # Auto-calculate priority from due_at: within 24h→high, 24-48h→medium, beyond→low
-    if due_at:
-        hours_until_due = (due_at - datetime.utcnow()).total_seconds() / 3600
-        if hours_until_due <= 24:
-            priority = "high"
-        elif hours_until_due <= 48:
-            priority = "medium"
-        else:
-            priority = "low"
-    else:
-        priority = args.get("priority", "medium")
-        if priority not in ("low", "medium", "high"):
-            priority = "medium"
-
-    async with async_session() as session:
-        task = Task(
-            entity_type=entity_type,
-            entity_id=uuid.UUID(entity_id),
-            task_type="manual",
-            task_track="manual",
-            title=title,
-            description=args.get("description") or None,
-            status="open",
-            priority=priority,
-            due_at=due_at,
-            created_by_id=user_id,
-            assigned_to_id=user_id,
-            assigned_role="ae",
-            created_at=datetime.utcnow(),
-            updated_at=datetime.utcnow(),
-        )
-        session.add(task)
-        await session.commit()
-
-    due_label = due_at.strftime("%d %b %Y %H:%M") if due_at else "no due date"
+async def _execute_create_task(args: dict, *, session: AsyncSession) -> ToolOutcome:
+    """Propose (never apply) a manual task — see app.services.zippy_actions."""
+    try:
+        action = await zippy_actions.propose_task_create(session, args)
+    except zippy_actions.ActionError as exc:
+        return ToolOutcome(result_text=f"Not proposed: {exc}", is_error=True)
+    due = action.get("due_at") or "no due date"
     return ToolOutcome(
         result_text=(
-            f"✅ Task created: {title}\n"
-            f"Due {due_label} · Priority: {priority}\n"
-            f"Linked to: {entity_type} — open it in Pipeline to view."
+            f"PROPOSED — no task has been created yet: '{action['title']}' on "
+            f"{action['entity_type']} {action['entity_name']}, due {due} (UTC), priority "
+            f"{action['priority']}.\n"
+            "The user now sees this as a card with Confirm and Cancel buttons. Do not say the "
+            "task was created; ask them to review the card and press Confirm."
         ),
-        artifacts=[{
-            "type": "task_created",
-            "title": title,
-            "entity_type": entity_type,
-            "entity_id": entity_id,
-            "entity_name": args.get("entity_name", ""),
-            "due_at": args.get("due_at", ""),
-            "priority": priority,
-            "deal_link": f"/pipeline?deal={entity_id}" if entity_type == "deal" else "",
-        }],
+        artifacts=[action],
     )
 
 

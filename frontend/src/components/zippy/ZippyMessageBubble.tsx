@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { ZippyMessage } from "../../lib/api";
+import type { ZippyPendingAction } from "../../lib/api/integrations";
+import { isExternalHref, safeHref } from "../../lib/safeHref";
 
 // Backend base URL — we concatenate it with the relative zippy_outputs URL
 // the server returns so artifact links resolve against the API host, not the
@@ -16,43 +19,24 @@ const DEAL_FIELD_ICONS: Record<string, string> = {
   next_step: "📝",
   next_step_due_at: "📅",
   stage: "🔄",
+  close_reason: "🏁",
   value: "💰",
   close_date_est: "📆",
   description: "📄",
   tags: "🏷️",
 };
 
-interface ProposedChange {
-  field: string;
-  label: string;
-  value: string;
-}
-
-function formatDue(iso: string): string {
-  try {
-    const d = new Date(iso);
-    const now = new Date();
-    const diffH = (d.getTime() - now.getTime()) / 3600000;
-    if (diffH < 24) return `Today ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-    if (diffH < 48) return `Tomorrow ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-    return d.toLocaleDateString([], { day: "numeric", month: "short" });
-  } catch { return iso; }
-}
-
-function capitalize(s: string): string {
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
-}
-
-// Extract a confirm_deal_update or confirm_task_create artifact that Claude
-// sometimes embeds directly in message.content as a JSON block rather than
-// (or in addition to) the message.artifacts array.
+// Older conversations carry a confirm_deal_update / confirm_task_create JSON
+// block that the model typed into message.content (the old "ask, then write"
+// flow). Strip it from what the user sees; there is nothing to confirm —
+// today's proposals arrive as pending_action artifacts with real buttons.
 //
 // Claude writes it as a single JSON object, either pretty-printed or
 // compact. We need greedy brace-balanced extraction because the object
 // contains nested arrays (proposed_changes), which means a non-greedy
 // regex stops at the wrong closing brace.
 function extractArtifact(content: string): {
-  artifact: any | null;
+  artifact: unknown | null;
   cleanText: string;
 } {
   // Quick pre-check — skip the expensive scan if neither type is present.
@@ -125,43 +109,39 @@ function formatTaskDue(iso: string): string {
   return `${date}, ${time}`;
 }
 
+type ActionHandler = (messageId: string, actionId: string) => Promise<void>;
+
+interface FileArtifact {
+  type?: string;
+  url: string;
+  drive_url?: string;
+  filename?: string;
+  summary?: string;
+}
+
 export function ZippyMessageBubble({
   message,
-  onQuickReply,
+  onConfirmAction,
+  onCancelAction,
 }: {
   message: ZippyMessage;
-  onQuickReply?: (text: string) => void;
+  onConfirmAction?: ActionHandler;
+  onCancelAction?: ActionHandler;
 }) {
   const isUser = message.role === "user";
   const timestamp = formatClock(message.created_at);
 
-  // Split artifacts: file-style ones (have a url) render as link chips;
-  // confirm_deal_update / confirm_task_create render as interactive cards.
-  // Claude sometimes embeds these as JSON inside message.content instead of
-  // (or in addition to) message.artifacts — handle both sources.
-  const allArtifacts = (message.artifacts as any[] | null | undefined) ?? [];
-  const fileArtifacts = allArtifacts.filter((a) => a?.url);
-
-  const artifactFromArray = allArtifacts.find(
-    (a) => a?.type === "confirm_deal_update" || a?.type === "confirm_task_create",
+  // File-style artifacts (have a url) render as link chips; Zippy's proposed
+  // changes (pending_action) render as Confirm / Cancel cards.
+  const allArtifacts = (message.artifacts ?? []) as unknown as Array<Record<string, unknown> | null>;
+  const fileArtifacts = allArtifacts.filter((a): a is Record<string, unknown> & FileArtifact =>
+    Boolean(a && typeof a.url === "string" && a.url),
   );
-  const parsed = !isUser ? extractArtifact(message.content ?? "") : { artifact: null, cleanText: message.content ?? "" };
-  const inlineArtifact = parsed.artifact;
+  const pendingActions = allArtifacts.filter(
+    (a): a is Record<string, unknown> & ZippyPendingAction => a?.type === "pending_action",
+  );
 
-  // Prefer the structured artifact from the array; fall back to inline parse.
-  const confirmArtifact =
-    (artifactFromArray?.type === "confirm_deal_update" ? artifactFromArray : null) ??
-    (inlineArtifact?.type === "confirm_deal_update" ? inlineArtifact : null);
-  const confirmTaskArtifact =
-    (artifactFromArray?.type === "confirm_task_create" ? artifactFromArray : null) ??
-    (inlineArtifact?.type === "confirm_task_create" ? inlineArtifact : null);
-
-  // Strip the raw JSON from what the user sees — only when it came from inline content.
-  const displayText = artifactFromArray ? (message.content ?? "") : parsed.cleanText;
-
-  // Success artifacts — rendered as summary cards after the tool completes.
-  const taskCreatedArtifact = allArtifacts.find((a) => a?.type === "task_created");
-  const dealUpdatedArtifact = allArtifacts.find((a) => a?.type === "deal_updated");
+  const displayText = !isUser ? extractArtifact(message.content ?? "").cleanText : message.content ?? "";
 
   if (isUser) {
     return (
@@ -208,7 +188,7 @@ export function ZippyMessageBubble({
                 // prefix) only if upload failed. Without this guard, gluing
                 // API_BASE in front of an absolute https:// URL produces a
                 // mangled href that Chrome rejects as about:blank#blocked.
-                href={artifact.drive_url || `${API_BASE}${artifact.url}`}
+                href={safeHref(artifact.drive_url) ?? safeHref(`${API_BASE}${artifact.url}`)}
                 target="_blank"
                 rel="noreferrer"
                 className="group rounded-lg border border-violet-200 bg-violet-50/60 transition hover:border-violet-400 hover:bg-violet-50"
@@ -289,6 +269,14 @@ export function ZippyMessageBubble({
           </div>
         )}
 
+        {pendingActions.map((action) => (
+          <ZippyActionCard
+            key={action.action_id}
+            action={action}
+            onConfirm={onConfirmAction ? () => onConfirmAction(message.id, action.action_id) : undefined}
+            onCancel={onCancelAction ? () => onCancelAction(message.id, action.action_id) : undefined}
+          />
+        ))}
 
         {timestamp && (
           <div
@@ -297,6 +285,146 @@ export function ZippyMessageBubble({
           >
             {timestamp}
           </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+function displayValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
+  return String(value);
+}
+
+
+// A change Zippy proposed. Nothing has been written: Confirm applies it on
+// the server, Cancel dismisses it. The status comes back from the server, so
+// reloading the chat shows what happened to each card.
+function ZippyActionCard({
+  action,
+  onConfirm,
+  onCancel,
+}: {
+  action: ZippyPendingAction;
+  onConfirm?: () => Promise<void>;
+  onCancel?: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState<"confirm" | "cancel" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const isDeal = action.kind === "deal_update";
+
+  async function run(kind: "confirm" | "cancel", handler?: () => Promise<void>) {
+    if (!handler || busy) return;
+    setBusy(kind);
+    setError(null);
+    try {
+      await handler();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const rows: { icon: string; label: string; value: ReactNode }[] = isDeal
+    ? (action.changes ?? []).map((change) => ({
+        icon: DEAL_FIELD_ICONS[change.field] || "•",
+        label: change.label || change.field,
+        value: (
+          <>
+            {change.from !== undefined && change.from !== null && change.from !== "" && (
+              <span className="text-stone-400 line-through" style={{ marginRight: 6 }}>
+                {displayValue(change.from)}
+              </span>
+            )}
+            {displayValue(change.value)}
+          </>
+        ),
+      }))
+    : [
+        { icon: "📋", label: "Title", value: action.title },
+        {
+          icon: "🔗",
+          label: "Linked to",
+          value: `${action.entity_name ?? ""}${action.entity_type ? ` (${action.entity_type})` : ""}`,
+        },
+        { icon: "📅", label: "Due", value: formatTaskDue(action.due_at ?? "") },
+        { icon: "⚡", label: "Priority", value: action.priority || "medium" },
+        ...(action.description ? [{ icon: "📄", label: "Notes", value: action.description }] : []),
+      ];
+
+  const dealLink = typeof action.result?.deal_link === "string" ? action.result.deal_link : undefined;
+
+  return (
+    <div
+      className="rounded-xl border border-stone-200 bg-stone-50"
+      style={{ padding: "12px 14px", marginTop: 10 }}
+    >
+      <div className="font-semibold text-stone-800" style={{ fontSize: 13.5, marginBottom: 8 }}>
+        {isDeal ? `Update ${action.deal_name || "deal"}` : "New task"}
+      </div>
+      <div
+        className="flex flex-col border-t border-stone-200"
+        style={{ paddingTop: 8, gap: 6 }}
+      >
+        {rows.map((row, i) => (
+          <div key={i} className="flex items-baseline text-stone-700" style={{ fontSize: 13, gap: 6 }}>
+            <span aria-hidden="true">{row.icon}</span>
+            <span className="text-stone-500">{row.label}</span>
+            <span className="text-stone-400" aria-hidden="true">→</span>
+            <span className="min-w-0 break-words font-medium text-stone-800">{row.value}</span>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ marginTop: 12 }}>
+        {action.status === "pending" && (
+          <div className="flex" style={{ gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => void run("confirm", onConfirm)}
+              disabled={!onConfirm || busy !== null}
+              className="flex-1 rounded-lg bg-violet-600 font-medium text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
+              style={{ padding: "9px 12px", fontSize: 13.5 }}
+            >
+              {busy === "confirm" ? "Applying…" : isDeal ? "Confirm update" : "Create task"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void run("cancel", onCancel)}
+              disabled={!onCancel || busy !== null}
+              className="rounded-lg border border-stone-300 bg-white font-medium text-stone-700 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60"
+              style={{ padding: "9px 14px", fontSize: 13.5 }}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+        {action.status === "applying" && (
+          <div className="text-stone-500" style={{ fontSize: 13 }}>Applying…</div>
+        )}
+        {action.status === "applied" && (
+          <div className="flex items-center text-emerald-700" style={{ fontSize: 13, gap: 8 }}>
+            <span>✓ {isDeal ? "Deal updated" : "Task created"}</span>
+            {dealLink && safeHref(dealLink) && (
+              <Link to={safeHref(dealLink) as string} className="text-violet-600 hover:underline">
+                Open deal
+              </Link>
+            )}
+          </div>
+        )}
+        {action.status === "cancelled" && (
+          <div className="text-stone-500" style={{ fontSize: 13 }}>Cancelled — nothing was changed.</div>
+        )}
+        {action.status === "failed" && (
+          <div className="text-red-700" style={{ fontSize: 13 }}>
+            Not applied{action.error ? `: ${action.error}` : "."}
+          </div>
+        )}
+        {error && (
+          <div className="text-red-700" style={{ fontSize: 12.5, marginTop: 6 }}>{error}</div>
         )}
       </div>
     </div>
@@ -424,20 +552,25 @@ function renderInline(text: string): ReactNode[] {
         </code>,
       );
     } else if (raw.startsWith("[")) {
-      // [label](url)
+      // [label](url) — the url is model output (and the model reads emails
+      // and Drive files), so only web/mail/tel links become anchors; a
+      // javascript: or data: target renders as plain label text.
       const inner = raw.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-      if (inner) {
+      const href = inner ? safeHref(inner[2]) : undefined;
+      if (inner && href) {
         tokens.push(
           <a
             key={`ml-${key++}`}
-            href={inner[2]}
-            target="_blank"
+            href={href}
+            target={isExternalHref(href) ? "_blank" : undefined}
             rel="noreferrer"
             className="text-violet-600 underline decoration-violet-300 underline-offset-2 hover:decoration-violet-500"
           >
             {inner[1]}
           </a>,
         );
+      } else if (inner) {
+        tokens.push(inner[1]);
       } else {
         tokens.push(raw);
       }
@@ -447,7 +580,7 @@ function renderInline(text: string): ReactNode[] {
       tokens.push(
         <a
           key={`a-${key++}`}
-          href={clean}
+          href={safeHref(clean)}
           target="_blank"
           rel="noreferrer"
           className="break-all text-violet-600 underline-offset-2 hover:underline"

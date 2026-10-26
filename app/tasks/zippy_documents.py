@@ -18,6 +18,14 @@ import logging
 from app.celery_app import celery_app
 from app.tasks._runner import run_async_task as _run_async_task
 
+# Registers the Drive knowledge-indexing task with the worker. celery_app's
+# include list doesn't name app.tasks.knowledge_indexing yet, and a task the
+# worker never imported is rejected as "unregistered" — indexing would then
+# silently never run. That module keeps its heavy imports inside the task, so
+# this costs nothing at worker start. Drop this line once the include list
+# carries the module.
+from app.tasks import knowledge_indexing  # noqa: F401
+
 logger = logging.getLogger(__name__)
 
 

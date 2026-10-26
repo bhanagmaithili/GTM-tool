@@ -64,6 +64,21 @@ function applyDefaultCorner(btn: HTMLElement) {
   btn.style.bottom = `${MARGIN}px`;
 }
 
+// The panel's element id (set on the <aside> in ZippyPanel.tsx).
+const PANEL_ID = "zippy-panel";
+
+function isShown(el: Element): boolean {
+  if (el.closest('[hidden], [aria-hidden="true"]')) return false;
+  const style = window.getComputedStyle(el);
+  return style.display !== "none" && style.visibility !== "hidden";
+}
+
+// Another dialog (a modal, a drawer) is open outside the Zippy panel.
+function otherDialogOpen(panel: Element | null): boolean {
+  const dialogs = document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]');
+  return Array.from(dialogs).some((el) => !(panel && panel.contains(el)) && isShown(el));
+}
+
 function loadPos(): Pos | null {
   try {
     const s = localStorage.getItem(STORAGE_KEY);
@@ -119,14 +134,23 @@ export function ZippyLauncher() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // ⌘/Ctrl+J toggles, Esc closes.
+  // ⌘/Ctrl+J toggles, Esc closes — but only when Esc is meant for Zippy. This
+  // listener sits on window and used to close Zippy on every Escape, so
+  // dismissing a modal (or cancelling a rename inside Zippy) also shut the
+  // panel. Leave Esc alone when something already handled it, or when another
+  // dialog is open and the key wasn't pressed inside Zippy.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
         setOpen(!open);
+        return;
       }
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape" || !open || e.defaultPrevented) return;
+      const panel = document.getElementById(PANEL_ID);
+      const insideZippy = Boolean(panel && e.target instanceof Node && panel.contains(e.target));
+      if (!insideZippy && otherDialogOpen(panel)) return;
+      setOpen(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

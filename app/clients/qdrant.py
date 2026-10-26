@@ -5,10 +5,15 @@ admin scope, Drive source, and content type without any extra DB hops.
 
 Point ID strategy
 -----------------
-Point IDs are UUIDs derived deterministically from `(source_id, chunk_index)`.
-That makes re-indexing idempotent — a second pass on the same Drive file
-overwrites the existing vectors instead of duplicating them, which matters
-because Drive sync runs on every folder change.
+Point IDs are UUIDs derived deterministically from
+`(scope, source_id, chunk_index)`, where scope is "admin" for the shared folder
+and "user:<id>" for a personal one. That makes re-indexing idempotent — a
+second pass on the same Drive file overwrites its own vectors instead of
+duplicating them — without letting two scopes collide. They used to hash only
+`(source_id, chunk_index)`, so when an AE's folder held the same file as the
+admin folder (a Drive shortcut resolves to the target's id) the AE's reindex
+overwrote the admin chunk's payload with owner=AE / is_admin=False and the
+document vanished from everyone else's search. Deletes are scoped the same way.
 """
 from __future__ import annotations
 
@@ -24,6 +29,25 @@ from qdrant_client.http import models as qmodels
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+
+
+def scope_key(owner_user_id: Optional[str], is_admin: bool) -> str:
+    """The index scope a chunk belongs to: the shared admin folder or one user."""
+    return "admin" if is_admin else f"user:{owner_user_id or ''}"
+
+
+def _scope_conditions(owner_user_id: Optional[str], is_admin: bool) -> List[qmodels.FieldCondition]:
+    conditions = [
+        qmodels.FieldCondition(key="is_admin", match=qmodels.MatchValue(value=is_admin)),
+    ]
+    if not is_admin:
+        conditions.append(
+            qmodels.FieldCondition(
+                key="owner_user_id",
+                match=qmodels.MatchValue(value=owner_user_id or ""),
+            )
+        )
+    return conditions
 
 
 @dataclass
@@ -62,10 +86,10 @@ class KnowledgeChunk:
         return payload
 
     def point_id(self) -> str:
-        # Deterministic UUID5 — stable across runs, collision-free for unique
-        # (source_id, chunk_index) pairs.
-        raw = f"{self.source_id}::{self.chunk_index}".encode("utf-8")
-        digest = hashlib.sha256(raw).hexdigest()
+        # Deterministic UUID — stable across runs, collision-free for unique
+        # (scope, source_id, chunk_index) triples.
+        raw = f"{scope_key(self.owner_user_id, self.is_admin)}::{self.source_id}::{self.chunk_index}"
+        digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
         return str(uuid.UUID(digest[:32]))
 
 
@@ -161,20 +185,27 @@ class QdrantKnowledgeClient:
         )
         return len(points)
 
-    async def delete_by_source(self, source_id: str) -> None:
-        """Remove all chunks for a given source (e.g. Drive file was deleted)."""
+    async def delete_by_source(
+        self, source_id: str, *, owner_user_id: Optional[str], is_admin: bool
+    ) -> None:
+        """Remove one scope's chunks for a source (e.g. the Drive file changed).
+
+        Scoped like the point ids: the same Drive file can be indexed in the
+        admin folder AND in a rep's own folder, and one of them reindexing or
+        dropping the file must not delete the other's copy.
+        """
         await self.ensure_collection()
+        conditions: List[qmodels.FieldCondition] = [
+            qmodels.FieldCondition(
+                key="source_id",
+                match=qmodels.MatchValue(value=source_id),
+            ),
+            *_scope_conditions(owner_user_id, is_admin),
+        ]
         await self._client.delete(
             collection_name=self._collection,
             points_selector=qmodels.FilterSelector(
-                filter=qmodels.Filter(
-                    must=[
-                        qmodels.FieldCondition(
-                            key="source_id",
-                            match=qmodels.MatchValue(value=source_id),
-                        )
-                    ]
-                )
+                filter=qmodels.Filter(must=conditions)
             ),
             wait=True,
         )
@@ -182,19 +213,7 @@ class QdrantKnowledgeClient:
     async def delete_by_owner(self, owner_user_id: Optional[str], *, is_admin: bool = False) -> None:
         """Wipe the entire scope for a user or the admin folder — used on folder change."""
         await self.ensure_collection()
-        conditions: List[qmodels.FieldCondition] = [
-            qmodels.FieldCondition(
-                key="is_admin",
-                match=qmodels.MatchValue(value=is_admin),
-            )
-        ]
-        if not is_admin:
-            conditions.append(
-                qmodels.FieldCondition(
-                    key="owner_user_id",
-                    match=qmodels.MatchValue(value=owner_user_id or ""),
-                )
-            )
+        conditions = _scope_conditions(owner_user_id, is_admin)
         await self._client.delete(
             collection_name=self._collection,
             points_selector=qmodels.FilterSelector(

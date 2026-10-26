@@ -11,12 +11,21 @@ Given a user (or admin) with a selected Drive folder:
 
 The indexer is *idempotent* — rerunning it on the same folder never produces
 duplicate chunks because Qdrant point IDs are derived deterministically from
-(source_id, chunk_index).
+(scope, source_id, chunk_index).
+
+It runs in a Celery task (app.tasks.knowledge_indexing), never in an API
+request: a folder can hold hundreds of files and videos, and doing this inside
+the request — with every file read whole into memory — was an OOM risk for the
+1 GiB API pods. Files are streamed to a temp file under a size cap, and each
+file's tracker row is committed as soon as that file is done, so a run that is
+killed part-way resumes where it stopped instead of starting over.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
@@ -27,7 +36,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.embeddings import get_embeddings_client
 from app.clients.google_drive import (
-    download_file_bytes,
+    DriveFileTooLarge,
+    download_file_to_path,
     list_files_in_folder_recursive,
 )
 from app.clients.qdrant import KnowledgeChunk, get_qdrant_client
@@ -35,7 +45,19 @@ from app.config import settings
 from app.models.user_email_connection import UserEmailConnection
 from app.models.zippy import IndexedDriveFile
 from app.services.chunker import chunk_text
-from app.services.text_extraction import extract_text, is_supported
+from app.services.text_extraction import (
+    MediaTooLongError,
+    TranscriptionUnavailable,
+    extract_text_from_path,
+    is_media,
+    is_supported,
+    media_transcription_blocker,
+)
+
+# last_error values for intentional skips — the status endpoint counts these
+# as "skipped", not "failed" (see app/api/v1/endpoints/knowledge.py).
+SKIP_TOO_LARGE = "Too large to index"
+SKIP_TOO_LONG = "Too long to transcribe"
 
 logger = logging.getLogger(__name__)
 
@@ -161,10 +183,17 @@ async def index_connection(
             return report
 
     live_file_ids: set[str] = set()
+    owner_key = str(connection.user_id)
+    is_admin_scope = bool(connection.is_admin_folder)
 
     for file_meta in files:
         drive_file_id = file_meta.get("id")
         if not drive_file_id:
+            continue
+        if drive_file_id in live_file_ids:
+            # A shortcut resolves to its target's id, so the same file can
+            # appear twice in one listing; indexing it twice used to create a
+            # second tracker row for it.
             continue
         live_file_ids.add(drive_file_id)
 
@@ -191,48 +220,71 @@ async def index_connection(
         # Skip unsupported mime types without marking as failed.
         if not is_supported(mime) and not mime.startswith("application/vnd.google-apps."):
             report.files_skipped_unsupported += 1
-            _touch_record(
-                session,
-                existing,
-                connection,
-                folder_id,
-                file_meta,
-                modified,
-                size,
-                chunk_count=0,
-                error="Unsupported file type",
-            )
+            await _skip(session, report, existing, connection, folder_id, file_meta, modified, size,
+                        "Unsupported file type")
             continue
 
-        # 3. Download + extract text.
-        try:
-            raw, effective_mime, updated_token = await download_file_bytes(
-                file_id=drive_file_id,
-                mime_type=mime,
-                token_data=connection.token_data,
-                client_id=client_id,
-                client_secret=client_secret,
-            )
-            if updated_token and updated_token != connection.token_data:
-                connection.token_data = updated_token
-                session.add(connection)
-                await session.flush()
-            if not raw:
+        # Size gate BEFORE downloading. Media gets a larger allowance because
+        # it is streamed to disk and transcribed in chunks, never held in RAM.
+        media = is_media(mime, name)
+        max_bytes = settings.KNOWLEDGE_MAX_MEDIA_BYTES if media else settings.KNOWLEDGE_MAX_FILE_BYTES
+        if size is not None and size > max_bytes:
+            report.files_skipped_unsupported += 1
+            await _skip(session, report, existing, connection, folder_id, file_meta, modified, size,
+                        SKIP_TOO_LARGE)
+            continue
+        if media:
+            blocker = media_transcription_blocker(mime, name)
+            if blocker:
                 report.files_skipped_unsupported += 1
-                _touch_record(
-                    session,
-                    existing,
-                    connection,
-                    folder_id,
-                    file_meta,
-                    modified,
-                    size,
-                    chunk_count=0,
-                    error="Drive returned no content",
-                )
+                await _skip(session, report, existing, connection, folder_id, file_meta, modified, size,
+                            blocker)
                 continue
 
-            text = await asyncio.to_thread(extract_text, raw, effective_mime, name)
+        # 3. Download (streamed, capped) + extract text.
+        try:
+            with tempfile.TemporaryDirectory(prefix="kb_index_") as tmp:
+                local_path = os.path.join(tmp, "source")
+                written, effective_mime, updated_token = await download_file_to_path(
+                    file_id=drive_file_id,
+                    mime_type=mime,
+                    token_data=connection.token_data,
+                    client_id=client_id,
+                    client_secret=client_secret,
+                    dest_path=local_path,
+                    max_bytes=max_bytes,
+                )
+                if updated_token and updated_token != connection.token_data:
+                    connection.token_data = updated_token
+                    session.add(connection)
+                if not written:
+                    report.files_skipped_unsupported += 1
+                    await _skip(session, report, existing, connection, folder_id, file_meta, modified, size,
+                                "Drive returned no content")
+                    continue
+
+                text = await asyncio.to_thread(
+                    extract_text_from_path,
+                    local_path,
+                    effective_mime,
+                    name,
+                    max_media_minutes=settings.KNOWLEDGE_MAX_MEDIA_MINUTES,
+                )
+        except DriveFileTooLarge:
+            report.files_skipped_unsupported += 1
+            await _skip(session, report, existing, connection, folder_id, file_meta, modified, size,
+                        SKIP_TOO_LARGE)
+            continue
+        except MediaTooLongError:
+            report.files_skipped_unsupported += 1
+            await _skip(session, report, existing, connection, folder_id, file_meta, modified, size,
+                        SKIP_TOO_LONG)
+            continue
+        except TranscriptionUnavailable:
+            report.files_skipped_unsupported += 1
+            await _skip(session, report, existing, connection, folder_id, file_meta, modified, size,
+                        "Transcription is not configured")
+            continue
         except Exception as exc:
             logger.exception("Failed to download/extract %s", drive_file_id)
             report.files_failed += 1
@@ -246,23 +298,15 @@ async def index_connection(
                 modified,
                 size,
                 chunk_count=(existing.qdrant_chunk_count if existing else 0),
-                error=str(exc),
+                error=str(exc)[:500],
             )
+            await session.commit()
             continue
 
         if not text.strip():
             report.files_skipped_unsupported += 1
-            _touch_record(
-                session,
-                existing,
-                connection,
-                folder_id,
-                file_meta,
-                modified,
-                size,
-                chunk_count=0,
-                error="No extractable text",
-            )
+            await _skip(session, report, existing, connection, folder_id, file_meta, modified, size,
+                        "No extractable text")
             continue
 
         # 4. Chunk + embed.
@@ -286,12 +330,14 @@ async def index_connection(
                 chunk_count=(existing.qdrant_chunk_count if existing else 0),
                 error=f"Embedding failed: {exc}",
             )
+            await session.commit()
             continue
 
         # If we're re-indexing an existing file, drop its old chunks first so
-        # the chunk count stays accurate when the doc shrinks.
+        # the chunk count stays accurate when the doc shrinks. Scoped to this
+        # folder's owner — the same file may also be indexed by another scope.
         if existing and existing.qdrant_chunk_count:
-            await qdrant.delete_by_source(drive_file_id)
+            await qdrant.delete_by_source(drive_file_id, owner_user_id=owner_key, is_admin=is_admin_scope)
 
         knowledge_chunks = [
             KnowledgeChunk(
@@ -301,8 +347,8 @@ async def index_connection(
                 source_type="drive_file",
                 source_name=name,
                 chunk_index=chunk.index,
-                owner_user_id=str(connection.user_id),
-                is_admin=connection.is_admin_folder,
+                owner_user_id=owner_key,
+                is_admin=is_admin_scope,
                 mime_type=mime,
                 drive_url=web_view,
             )
@@ -326,6 +372,7 @@ async def index_connection(
                 chunk_count=(existing.qdrant_chunk_count if existing else 0),
                 error=f"Qdrant upsert failed: {exc}",
             )
+            await session.commit()
             continue
 
         report.files_indexed += 1
@@ -341,19 +388,48 @@ async def index_connection(
             chunk_count=written,
             error=None,
         )
+        # Commit per file: a retry after a crash or time-out skips everything
+        # already indexed instead of re-embedding the whole folder.
+        await session.commit()
 
     # 5. Remove tracker rows + vectors for files that disappeared from Drive.
     for drive_file_id, existing in existing_by_id.items():
         if drive_file_id in live_file_ids:
             continue
         try:
-            await qdrant.delete_by_source(drive_file_id)
+            await qdrant.delete_by_source(drive_file_id, owner_user_id=owner_key, is_admin=is_admin_scope)
         except Exception as exc:
             logger.warning("Failed to delete qdrant points for %s: %s", drive_file_id, exc)
         await session.delete(existing)
 
     await session.commit()
     return report
+
+
+async def _skip(
+    session: AsyncSession,
+    report: IndexReport,
+    existing: Optional[IndexedDriveFile],
+    connection: UserEmailConnection,
+    folder_id: str,
+    file_meta: dict,
+    modified: Optional[datetime],
+    size: Optional[int],
+    reason: str,
+) -> None:
+    """Record an intentional skip (not a failure) and commit it."""
+    _touch_record(
+        session,
+        existing,
+        connection,
+        folder_id,
+        file_meta,
+        modified,
+        size,
+        chunk_count=0,
+        error=reason,
+    )
+    await session.commit()
 
 
 def _touch_record(
@@ -406,14 +482,20 @@ async def reset_scope(
     owner_user_id: UUID,
     is_admin: bool,
 ) -> None:
-    """Drop every indexed file + Qdrant chunk for a scope — e.g. folder changed."""
+    """Drop every indexed file + Qdrant chunk for a scope — e.g. folder changed.
+
+    The admin scope is the shared folder, not the admin pressing the button:
+    the vector wipe removes every admin chunk, so every admin tracker row has
+    to go with it. Deleting only the caller's rows left the rows of whoever
+    connected the shared folder in place, and the next reindex then skipped
+    those files as "unchanged" — leaving the shared index empty.
+    """
     qdrant = get_qdrant_client()
     await qdrant.delete_by_owner(str(owner_user_id), is_admin=is_admin)
 
-    stmt = select(IndexedDriveFile).where(
-        IndexedDriveFile.owner_user_id == owner_user_id,
-        IndexedDriveFile.is_admin == is_admin,
-    )
+    stmt = select(IndexedDriveFile).where(IndexedDriveFile.is_admin == is_admin)
+    if not is_admin:
+        stmt = stmt.where(IndexedDriveFile.owner_user_id == owner_user_id)
     result = await session.execute(stmt)
     for row in result.scalars().all():
         await session.delete(row)

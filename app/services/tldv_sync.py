@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -224,6 +225,18 @@ async def _find_existing_meeting(session: AsyncSession, meeting_id: str) -> Meet
     return result.scalar_one_or_none()
 
 
+def _has_synced_transcript(meeting: Meeting) -> bool:
+    """True once this meeting was synced with a real transcript."""
+    research = meeting.research_data if isinstance(meeting.research_data, dict) else {}
+    tldv = research.get("tldv")
+    if isinstance(tldv, dict) and "transcript" in tldv:
+        return bool(_transcript_text(tldv.get("transcript")))
+    # Rows synced before research_data kept the transcript payload: a summary
+    # that is more than the title fallback came from real meeting content.
+    summary = _clean_text(meeting.ai_summary)
+    return bool(summary) and summary.lower() != _clean_text(meeting.title).lower()
+
+
 async def _find_activity(session: AsyncSession, external_source_id: str) -> Activity | None:
     result = await session.execute(
         select(Activity)
@@ -431,6 +444,24 @@ def _native_meeting_summary(
     return _clean_text(title)
 
 
+# Characters of meeting text the analyser sends to the model.
+ANALYSIS_CHAR_BUDGET = 12000
+
+
+def _head_and_tail(text: str, budget: int = ANALYSIS_CHAR_BUDGET) -> str:
+    """Keep the start AND the end of a long transcript.
+
+    Only the first 12k characters used to be analysed, which on an hour-long
+    call is roughly the first quarter — the agreed next steps, pricing asks and
+    action items that close a meeting never reached the model.
+    """
+    if len(text) <= budget:
+        return text
+    marker = "\n\n[… middle of the meeting omitted …]\n\n"
+    half = (budget - len(marker)) // 2
+    return text[:half] + marker + text[-half:]
+
+
 async def _analyze_meeting_intelligence(
     *,
     title: str,
@@ -457,7 +488,7 @@ async def _analyze_meeting_intelligence(
 
         async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
-                model="claude-haiku-4-5-20251001",
+                model=settings.CLAUDE_MODEL_SIMPLE,
                 max_tokens=700,
                 messages=[
                     {
@@ -468,7 +499,7 @@ async def _analyze_meeting_intelligence(
                             "intents (array of strings), risks (array of strings), next_steps (array of strings), "
                             "sentiment (string), stage_signal (string), meeting_outcome (string).\n\n"
                             f"Meeting title: {title}\n\n"
-                            f"{source_text[:12000]}"
+                            f"{_head_and_tail(source_text)}"
                         ),
                     }
                 ],
@@ -616,7 +647,7 @@ async def _build_followup_email_draft(
         "- a soft closing asking them to confirm or adjust anything\n"
         "Return only the email body."
     )
-    draft = await ai.complete(system, user, max_tokens=450)
+    draft = await ai.complete(system, user, max_tokens=450, tier="standard")
     if draft and draft.strip():
         return draft.strip()
     return _fallback_followup_email_draft(
@@ -733,11 +764,14 @@ async def sync_tldv_meeting(
     stats = stats or TldvSyncStats()
     meeting_payload = preloaded_meeting or await client.get_meeting(meeting_id)
 
-    # ── Skip expensive API calls for already-synced meetings ──────────────────
-    # If we already have this meeting with a summary, there's nothing new to do.
-    # Transcript, highlights, recording, and Claude calls are only needed once.
+    # ── Skip expensive work for meetings that are already fully synced ────────
+    # "Has a summary" used to be the test, but a meeting synced before tl;dv
+    # finished its transcript gets the TITLE as its fallback summary — so it
+    # counted as synced and its transcript was never picked up, even when the
+    # TranscriptReady webhook delivered it. A meeting is done only once a
+    # transcript was stored; a transcript passed in always re-syncs.
     existing_meeting = await _find_existing_meeting(session, meeting_id)
-    if existing_meeting and existing_meeting.ai_summary:
+    if existing_meeting and preloaded_transcript is None and _has_synced_transcript(existing_meeting):
         stats.meetings_updated += 1
         return {"skipped": True, "meeting_id": meeting_id, "reason": "already_synced"}
 
@@ -750,6 +784,11 @@ async def sync_tldv_meeting(
             transcript_payload = {} if exc.status_code in {403, 404} else None
             if transcript_payload is None:
                 raise
+    if existing_meeting and preloaded_transcript is None and not _transcript_text(transcript_payload):
+        # Still no transcript: nothing new to analyse, so don't re-run the
+        # highlights fetch and both Claude calls on every scan.
+        stats.meetings_updated += 1
+        return {"skipped": True, "meeting_id": meeting_id, "reason": "awaiting_transcript"}
     try:
         highlights_payload = await client.get_highlights(meeting_id)
     except TldvError as exc:
@@ -1022,21 +1061,33 @@ async def sync_tldv_meeting(
     }
 
 
+# Hard ceiling on pages listed per run — only there so a misbehaving API that
+# keeps returning pages can't loop forever. Normal runs stop at the cutoff.
+MAX_LIST_PAGES = 200
+
+
 async def sync_tldv_history(
     session: AsyncSession,
     *,
     page_size: int = 10,
-    max_pages: int | None = 2,
+    max_pages: int | None = None,
     lookback_days: int | None = None,
     since: datetime | None = None,
+    time_budget_seconds: float | None = None,
 ) -> dict[str, Any]:
-    """Sync tl;dv meetings.
+    """Sync tl;dv meetings that happened after a cutoff.
 
-    When ``since`` is provided (incremental mode) only meetings that happened
-    after that timestamp are processed and pagination stops as soon as an older
-    meeting is encountered — keeping each run very cheap.
+    The cutoff is ``since`` (incremental mode, minus a small overlap) or
+    ``lookback_days`` ago. tl;dv lists newest first, so we page until a
+    meeting older than the cutoff appears — the window is bounded by TIME, not
+    by a page budget. The old 2-page/20-meeting budget meant that after an
+    outage or on a first run the older meetings were never reached.
 
-    Falls back to ``lookback_days`` cutoff for full-history runs.
+    Meetings are then processed OLDEST first so that, when ``time_budget_seconds``
+    runs out, everything before ``resume_from`` is done and the caller can
+    advance its cursor exactly that far. ``max_pages`` optionally caps listing
+    (callers that want a quick partial pass); a cap that cuts the window short
+    sets ``truncated`` and ``oldest_seen_at``.
     """
     client = TldvClient()
     if client.mock:
@@ -1063,79 +1114,102 @@ async def sync_tldv_history(
         cutoff = datetime.utcnow() - timedelta(days=lookback_days or settings.TLDV_SYNC_LOOKBACK_DAYS)
         incremental = False
 
-    page = 1
     processed = 0
     failed = 0
     first_failed_at: datetime | None = None
     oldest_seen_at: datetime | None = None
     truncated = False
     sync_started_at = datetime.utcnow()
+    started = time.monotonic()
+    page_limit = min(max_pages, MAX_LIST_PAGES) if max_pages is not None else MAX_LIST_PAGES
 
+    # ── 1. List the window (metadata only — cheap) ────────────────────────────
+    window: list[tuple[datetime | None, str, dict[str, Any]]] = []
+    seen_ids: set[str] = set()
+    page = 1
     while True:
         payload = await client.list_meetings(page=page, page_size=page_size)
         results = payload.get("results") or []
         if not results:
             break
 
-        hit_old_meeting = False
+        reached_cutoff = False
         for meeting_payload in results:
             meeting_id = str(meeting_payload.get("id") or "").strip()
-            if not meeting_id:
+            if not meeting_id or meeting_id in seen_ids:
                 continue
             happened_at = _parse_dt(meeting_payload.get("happenedAt"))
             if happened_at and happened_at < cutoff:
-                if incremental:
-                    # tl;dv returns newest-first — once we see something older
-                    # than our cutoff we can stop paging entirely
-                    hit_old_meeting = True
-                    break
-                continue
+                # tl;dv returns newest-first — everything after this is older.
+                reached_cutoff = True
+                break
+            seen_ids.add(meeting_id)
             if happened_at and (oldest_seen_at is None or happened_at < oldest_seen_at):
                 oldest_seen_at = happened_at
-            try:
-                await sync_tldv_meeting(
-                    session,
-                    meeting_id=meeting_id,
-                    client=client,
-                    preloaded_meeting=meeting_payload,
-                    stats=stats,
-                )
-                processed += 1
-            except Exception:
-                # One poisoned meeting (API 500, bad payload, DB conflict) must
-                # not block every meeting behind it in the page order — that is
-                # how a single record turned into "no tl;dv import since July".
-                # sync_tldv_meeting commits per meeting, so rolling back only
-                # discards the failed one; earlier meetings are already durable.
-                failed += 1
-                if happened_at and (first_failed_at is None or happened_at < first_failed_at):
-                    first_failed_at = happened_at
-                logger.exception(
-                    "tl;dv sync: meeting %s failed; continuing with remaining meetings",
-                    meeting_id,
-                )
-                await session.rollback()
+            window.append((happened_at, meeting_id, meeting_payload))
 
-        if hit_old_meeting:
+        if reached_cutoff:
             break
-
-        page += 1
         pages = payload.get("pages")
-        if max_pages is not None and page > max_pages:
-            # Stopped because of OUR page budget, not because tl;dv ran out of
-            # results — meetings older than the last row we saw may still be
-            # unfetched inside the scan window. The caller must not advance its
-            # cursor past oldest_seen_at, or those meetings are lost forever.
-            truncated = not (isinstance(pages, int) and page > pages)
+        if isinstance(pages, int) and page >= pages:
             break
-        if isinstance(pages, int) and page > pages:
+        if page >= page_limit:
+            # Stopped by the page cap, not by the cutoff: meetings older than
+            # oldest_seen_at may still be unlisted inside the window. The
+            # caller must not advance its cursor past oldest_seen_at.
+            truncated = True
+            if page_limit == MAX_LIST_PAGES:
+                logger.error(
+                    "tl;dv sync: listing stopped at the %d-page safety ceiling before the cutoff",
+                    MAX_LIST_PAGES,
+                )
             break
+        page += 1
+
+    # ── 2. Process oldest first ───────────────────────────────────────────────
+    # Meetings without a happenedAt sort first: they can't be placed on the
+    # timeline, so handle them before the budget can run out.
+    window.sort(key=lambda item: item[0] or datetime.min)
+    resume_from: datetime | None = None
+    stopped_early = False
+    for happened_at, meeting_id, meeting_payload in window:
+        if time_budget_seconds is not None and time.monotonic() - started > time_budget_seconds:
+            # Out of time: everything older than this meeting is done; the
+            # caller resumes from here next run.
+            stopped_early = True
+            resume_from = happened_at
+            break
+        try:
+            await sync_tldv_meeting(
+                session,
+                meeting_id=meeting_id,
+                client=client,
+                preloaded_meeting=meeting_payload,
+                stats=stats,
+            )
+            processed += 1
+        except Exception:
+            # One poisoned meeting (API 500, bad payload, DB conflict) must
+            # not block every meeting behind it — that is how a single record
+            # turned into "no tl;dv import since July". sync_tldv_meeting
+            # commits per meeting, so rolling back only discards the failed one.
+            failed += 1
+            if happened_at and (first_failed_at is None or happened_at < first_failed_at):
+                first_failed_at = happened_at
+            logger.exception(
+                "tl;dv sync: meeting %s failed; continuing with remaining meetings",
+                meeting_id,
+            )
+            await session.rollback()
 
     return {
         "processed": processed,
         "failed": failed,
+        "listed": len(window),
         "first_failed_at": first_failed_at.isoformat() if first_failed_at else None,
         "oldest_seen_at": oldest_seen_at.isoformat() if oldest_seen_at else None,
+        "resume_from": resume_from.isoformat() if resume_from else None,
+        "stopped_early": stopped_early,
         "truncated": truncated,
         "incremental": incremental,
         "sync_started_at": sync_started_at.isoformat(),

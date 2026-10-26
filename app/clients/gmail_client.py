@@ -17,6 +17,7 @@ Two operations are exposed:
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
 import re
@@ -65,7 +66,10 @@ async def _get_gmail_token(user_id: Optional[str] = None) -> tuple[str, dict]:
     # Delegate to the same helper the personal-email-sync task uses —
     # google.auth handles refresh + scope validation correctly, whereas
     # our raw-httpx refresher mishandles the token shape across calls.
-    creds, updated_payload = _get_credentials(connection.token_data)
+    # Its refresh is a blocking HTTP call, so it runs in a worker thread:
+    # on the event loop it stalled every other request on the API pod
+    # (including other users' Zippy turns) for the length of the refresh.
+    creds, updated_payload = await asyncio.to_thread(_get_credentials, connection.token_data)
     if not creds or not creds.valid:
         raise RuntimeError(
             "Gmail credentials invalid. User must reconnect Google in "

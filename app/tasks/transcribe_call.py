@@ -13,13 +13,16 @@ Lifecycle:
 
 Failure modes degrade gracefully: a missing OpenAI key marks the row
 `failed` with a clear reason; a missing Claude key keeps the transcript
-but leaves ai_disposition NULL so the rep falls back to manual entry.
+but leaves ai_disposition NULL so the rep falls back to manual entry. A
+recording over the 25 MB per-request cap is split into chunks with ffmpeg;
+if it can't be split it is marked "too long to transcribe", not "no text".
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 import os
+import shutil
 import tempfile
 from datetime import datetime, timedelta
 from typing import Optional
@@ -105,7 +108,18 @@ async def _run(recording_id: UUID) -> dict:
         async with SessionLocal() as session:
             await _set_status(session, recording_id, "transcribing")
 
-        transcript = await _transcribe_with_whisper(tmp_path)
+        from app.services.text_extraction import MediaTooLongError
+
+        try:
+            transcript = await _transcribe_with_whisper(tmp_path)
+        except MediaTooLongError:
+            async with SessionLocal() as session:
+                await _set_failed(
+                    session,
+                    recording_id,
+                    "Recording is too long to transcribe (over the 25 MB limit and it could not be split).",
+                )
+            return {"status": "failed", "recording_id": str(recording_id), "error": "too long"}
         if transcript is None:
             async with SessionLocal() as session:
                 await _set_failed(session, recording_id, "Whisper transcription returned no text")
@@ -204,9 +218,40 @@ async def _run(recording_id: UUID) -> dict:
         await engine.dispose()
 
 
-async def _transcribe_with_whisper(audio_path: str) -> Optional[str]:
-    """Call OpenAI Whisper on the audio file. Returns transcript text or None."""
+async def _transcribe_file(client, path: str) -> str:
+    """One transcription request for a file under the per-request cap."""
     from app.config import settings
+
+    # The transcription API takes a file-like object; we open the temp file and let
+    # the SDK stream the upload.
+    with open(path, "rb") as audio_file:
+        result = await client.audio.transcriptions.create(
+            model=settings.OPENAI_TRANSCRIPTION_MODEL,
+            file=audio_file,
+            # English-only for now — Beacon's primary market. If
+            # multi-language calls become a need, drop this param
+            # and Whisper auto-detects (slightly slower).
+            language="en",
+            response_format="text",
+        )
+    # response_format="text" returns a plain string, not a dict.
+    text = result if isinstance(result, str) else getattr(result, "text", None)
+    return (text or "").strip()
+
+
+async def _transcribe_with_whisper(audio_path: str) -> Optional[str]:
+    """Transcribe the recording. Returns transcript text or None.
+
+    Raises MediaTooLongError when the file is over the per-request cap and
+    can't be split (no ffmpeg) — previously that request just failed and the
+    rep saw "Whisper transcription returned no text".
+    """
+    from app.config import settings
+    from app.services.text_extraction import (
+        WHISPER_MAX_BYTES,
+        MediaTooLongError,
+        split_audio_for_transcription,
+    )
 
     if not settings.OPENAI_API_KEY:
         logger.warning("OPENAI_API_KEY not set — cannot transcribe")
@@ -218,26 +263,24 @@ async def _transcribe_with_whisper(audio_path: str) -> Optional[str]:
         logger.error("openai package not installed in worker image")
         return None
 
-    # whisper-1 takes a file-like object; we open the temp file and let
-    # the SDK stream the upload.
+    oversized = os.path.getsize(audio_path) > WHISPER_MAX_BYTES
+    if oversized and not shutil.which("ffmpeg"):
+        raise MediaTooLongError("recording exceeds the 25 MB transcription cap and ffmpeg is missing")
+
     try:
         async with closing_client(AsyncOpenAI(api_key=settings.OPENAI_API_KEY)) as client:
-            with open(audio_path, "rb") as audio_file:
-                result = await client.audio.transcriptions.create(
-                    model="whisper-1",
-                    file=audio_file,
-                    # English-only for now — Beacon's primary market. If
-                    # multi-language calls become a need, drop this param
-                    # and Whisper auto-detects (slightly slower).
-                    language="en",
-                    response_format="text",
-                )
-        # response_format="text" returns a plain string, not a dict.
-        text = result if isinstance(result, str) else getattr(result, "text", None)
+            if not oversized:
+                text = await _transcribe_file(client, audio_path)
+            else:
+                # A long call: split into mono 16 kHz chunks well under the cap.
+                with tempfile.TemporaryDirectory(prefix="call_rec_chunks_") as tmp:
+                    chunks = await asyncio.to_thread(split_audio_for_transcription, audio_path, tmp)
+                    parts = [await _transcribe_file(client, chunk) for chunk in chunks]
+                text = "\n".join(part for part in parts if part).strip()
         if not text:
             logger.warning("Whisper returned empty text")
             return None
-        return text.strip()
+        return text
     except Exception as exc:
         logger.exception(f"Whisper call failed: {exc}")
         return None

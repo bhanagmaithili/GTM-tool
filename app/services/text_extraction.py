@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import glob
 import io
 import logging
 import os
@@ -42,7 +43,119 @@ SUPPORTED_MIME_PREFIXES = (
 )
 
 # Whisper hard file-size cap.
-_WHISPER_MAX_BYTES = 25 * 1024 * 1024
+WHISPER_MAX_BYTES = 25 * 1024 * 1024
+# Longer audio is re-encoded to mono 16 kHz 64 kbps MP3 (~8 KB/s) and split
+# into chunks this long — ~9.6 MB each, comfortably under the per-request cap —
+# so a recording of any length can be transcribed instead of being skipped.
+TRANSCRIBE_CHUNK_SECONDS = 20 * 60
+
+_VIDEO_SUFFIXES = (".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi")
+
+
+class MediaTooLongError(Exception):
+    """Audio/video beyond what we will transcribe (size or duration limits).
+
+    Distinct from "no speech": a long recording used to come back as empty
+    text, and a video then fell through to the frame-sampling fallback
+    labelled "no speech detected".
+    """
+
+
+class TranscriptionUnavailable(Exception):
+    """Transcription can't run here (no OpenAI key, or ffmpeg missing)."""
+
+
+def is_media(mime_type: str, filename: str = "") -> bool:
+    mime = (mime_type or "").lower()
+    return mime.startswith(("video/", "audio/")) or filename.lower().endswith(_VIDEO_SUFFIXES)
+
+
+def media_transcription_blocker(mime_type: str, filename: str = "") -> Optional[str]:
+    """Why this audio/video can't be transcribed here, or None if it can."""
+    if not settings.OPENAI_API_KEY:
+        return "Transcription is not configured"
+    mime = (mime_type or "").lower()
+    if (mime.startswith("video/") or filename.lower().endswith(_VIDEO_SUFFIXES)) and not shutil.which("ffmpeg"):
+        return "Video can't be transcribed (ffmpeg missing)"
+    return None
+
+
+def split_audio_for_transcription(path: str, out_dir: str) -> list[str]:
+    """ffmpeg → mono 16 kHz 64 kbps MP3 chunks of TRANSCRIBE_CHUNK_SECONDS.
+
+    Returns the chunk paths in order; [] when the file has no audio stream
+    (a silent screen capture) or ffmpeg can't read it.
+    """
+    pattern = os.path.join(out_dir, "chunk_%03d.mp3")
+    result = subprocess.run(
+        [
+            "ffmpeg", "-y", "-i", path,
+            "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k",
+            "-f", "segment", "-segment_time", str(TRANSCRIBE_CHUNK_SECONDS),
+            pattern,
+        ],
+        capture_output=True,
+    )
+    chunks = sorted(glob.glob(os.path.join(out_dir, "chunk_*.mp3")))
+    if result.returncode != 0 or not chunks:
+        # "no audio stream" also lands here — expected for screen-captures.
+        logger.info("ffmpeg audio split yielded nothing: %s", result.stderr[-200:])
+        return []
+    return chunks
+
+
+def transcribe_audio_path(path: str, *, max_minutes: Optional[int] = None) -> str:
+    """Transcribe an audio/video file of any length, chunked through ffmpeg.
+
+    Raises MediaTooLongError past ``max_minutes`` (or past the single-request
+    cap when ffmpeg is unavailable) and TranscriptionUnavailable without an
+    OpenAI key. Returns '' when there is genuinely no speech/audio.
+    """
+    if not settings.OPENAI_API_KEY:
+        raise TranscriptionUnavailable("OPENAI_API_KEY is not set")
+    size = os.path.getsize(path)
+    if not shutil.which("ffmpeg"):
+        if size > WHISPER_MAX_BYTES:
+            raise MediaTooLongError(f"{size} bytes exceeds the 25 MB transcription cap and ffmpeg is missing")
+        with open(path, "rb") as fh:
+            return _transcribe_single(fh.read(), os.path.basename(path) or "audio.mp3")
+    if max_minutes:
+        duration = _probe_duration_seconds(path)
+        if duration > max_minutes * 60:
+            raise MediaTooLongError(f"{duration / 60:.0f} minutes exceeds the {max_minutes}-minute limit")
+    with tempfile.TemporaryDirectory() as tmp:
+        chunks = split_audio_for_transcription(path, tmp)
+        texts = []
+        for chunk in chunks:
+            with open(chunk, "rb") as fh:
+                texts.append(_transcribe_single(fh.read(), os.path.basename(chunk)))
+    return "\n".join(t for t in texts if t).strip()
+
+
+def extract_text_from_path(
+    path: str, mime_type: str, filename: str = "", *, max_media_minutes: Optional[int] = None
+) -> str:
+    """Like extract_text, but from a file on disk.
+
+    Audio/video never gets read into memory — ffmpeg streams it — and this
+    variant RAISES MediaTooLongError / TranscriptionUnavailable so the caller
+    can record why a recording wasn't indexed. Everything else is read (the
+    caller has already capped its size) and handed to extract_text.
+    """
+    mime = (mime_type or "").lower()
+    if is_media(mime, filename):
+        transcript = transcribe_audio_path(path, max_minutes=max_media_minutes)
+        if transcript.strip():
+            return transcript
+        if mime.startswith("video/") or filename.lower().endswith(_VIDEO_SUFFIXES):
+            # Genuinely no speech (silent screen capture): sample frames.
+            logger.info("Empty transcript — sampling frames for vision fallback")
+            with tempfile.TemporaryDirectory() as tmp:
+                return _video_to_vision_summary(path, tmp)
+        return ""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    return extract_text(data, mime_type, filename)
 
 
 def is_supported(mime_type: str) -> bool:
@@ -75,9 +188,7 @@ def extract_text(data: bytes, mime_type: str, filename: str = "") -> str:
             return _extract_csv(data)
         if mime.startswith("image/") or filename.lower().endswith((".png", ".jpg", ".jpeg")):
             return _extract_image(data, mime or "image/png")
-        if mime.startswith("video/") or filename.lower().endswith(
-            (".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi")
-        ):
+        if mime.startswith("video/") or filename.lower().endswith(_VIDEO_SUFFIXES):
             return _extract_video(data)
         if mime.startswith("audio/"):
             return _transcribe_audio_bytes(data, filename or "audio.mp3")
@@ -213,34 +324,13 @@ def _extract_video(data: bytes) -> str:
         in_path = os.path.join(tmp, "in.mp4")
         with open(in_path, "wb") as fh:
             fh.write(data)
-
-        transcript = _video_to_transcript(in_path, tmp)
-        if transcript.strip():
-            return transcript
-
-        # Silent/no-speech video — fall back to visual summarization.
-        logger.info("Empty transcript — sampling frames for vision fallback")
-        return _video_to_vision_summary(in_path, tmp)
-
-
-def _video_to_transcript(in_path: str, tmp: str) -> str:
-    """ffmpeg → mono 16 kHz MP3 → Whisper."""
-    out_path = os.path.join(tmp, "out.mp3")
-    result = subprocess.run(
-        [
-            "ffmpeg", "-y", "-i", in_path,
-            "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k",
-            out_path,
-        ],
-        capture_output=True,
-    )
-    if result.returncode != 0 or not os.path.exists(out_path):
-        # "no audio stream" also lands here — expected for screen-captures.
-        logger.info("ffmpeg audio extract yielded nothing: %s", result.stderr[-200:])
-        return ""
-    with open(out_path, "rb") as fh:
-        audio_bytes = fh.read()
-    return _transcribe_audio_bytes(audio_bytes, "audio.mp3")
+        try:
+            return extract_text_from_path(in_path, "video/mp4", "in.mp4")
+        except (MediaTooLongError, TranscriptionUnavailable) as exc:
+            # Not "no speech" — say nothing rather than a misleading frame
+            # summary labelled "(no speech detected)".
+            logger.warning("Video not transcribed: %s", exc)
+            return ""
 
 
 # How many frames to sample per video. 6 frames at evenly-spaced timestamps
@@ -298,29 +388,34 @@ def _probe_duration_seconds(in_path: str) -> float:
         return 0.0
 
 
-def _transcribe_audio_bytes(data: bytes, filename: str) -> str:
-    """OpenAI Whisper transcription. Chunks oversized files."""
-    api_key = settings.OPENAI_API_KEY
-    if not api_key or not data:
-        return ""
-
+def _transcribe_single(data: bytes, filename: str) -> str:
+    """One transcription request (the payload must be under the 25 MB cap)."""
     from openai import OpenAI
 
-    client = OpenAI(api_key=api_key)
-    if len(data) <= _WHISPER_MAX_BYTES:
-        resp = client.audio.transcriptions.create(
-            model="whisper-1",
-            file=(filename, data),
-        )
-        return (resp.text or "").strip()
-
-    # Oversized: a sales meeting can run 60+ min. Caller should've downsampled
-    # via ffmpeg, but as a safety net, bail gracefully with a clear log.
-    logger.warning(
-        "Audio payload %d bytes exceeds Whisper 25 MB cap — skipping %s",
-        len(data), filename,
+    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+    resp = client.audio.transcriptions.create(
+        model=settings.OPENAI_TRANSCRIPTION_MODEL,
+        file=(filename, data),
     )
-    return ""
+    return (resp.text or "").strip()
+
+
+def _transcribe_audio_bytes(data: bytes, filename: str) -> str:
+    """OpenAI transcription of an in-memory audio file; chunks oversized ones."""
+    if not settings.OPENAI_API_KEY or not data:
+        return ""
+    if len(data) <= WHISPER_MAX_BYTES:
+        return _transcribe_single(data, filename)
+    # A sales meeting can run 60+ min — split it rather than skipping it.
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, filename or "audio.mp3")
+        with open(path, "wb") as fh:
+            fh.write(data)
+        try:
+            return transcribe_audio_path(path)
+        except (MediaTooLongError, TranscriptionUnavailable) as exc:
+            logger.warning("Audio %s not transcribed: %s", filename, exc)
+            return ""
 
 
 def _extract_pptx(data: bytes) -> str:

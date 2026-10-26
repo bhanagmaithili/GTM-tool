@@ -5,12 +5,22 @@ client's website using httpx + BeautifulSoup.
 Kept intentionally lightweight: no Playwright, no JS rendering.
 Falls back gracefully when scraping fails.
 """
+import logging
 import re
 from typing import Optional
 from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
+
+from app.core.url_safety import (
+    UnsafeURLError,
+    ensure_public_http_url_async,
+    public_url_request_hook,
+    safe_web_url_or_none,
+)
+
+logger = logging.getLogger(__name__)
 
 HEADERS = {
     "User-Agent": (
@@ -31,7 +41,10 @@ async def scrape_brand(domain: str) -> dict:
       secondary_color – CSS hex or empty string
       logo_url        – absolute URL or empty string
       description     – meta description or empty string
-      error           – non-empty string if scraping failed
+      error           – non-empty string if scraping failed (a fixed,
+                        user-facing message: it is stored on the demo and
+                        returned to the browser, so it must never carry
+                        internal hostnames or exception text)
     """
     url = _normalise_url(domain)
     result = {
@@ -43,16 +56,25 @@ async def scrape_brand(domain: str) -> dict:
     }
 
     try:
+        # The client domain is user-supplied: only public http(s) addresses,
+        # checked up front and again on every redirect hop by the hook.
+        await ensure_public_http_url_async(url)
         async with httpx.AsyncClient(
             headers=HEADERS,
             timeout=TIMEOUT,
             follow_redirects=True,
+            event_hooks={"request": [public_url_request_hook]},
         ) as client:
             resp = await client.get(url)
             resp.raise_for_status()
             html = resp.text
+    except UnsafeURLError as exc:
+        logger.warning("brand scrape blocked for %r: %s", domain, exc)
+        result["error"] = "The website address is not a public http(s) site."
+        return result
     except Exception as exc:
-        result["error"] = str(exc)
+        logger.warning("brand scrape failed for %r: %s", domain, exc)
+        result["error"] = "Could not fetch the website."
         return result
 
     soup = BeautifulSoup(html, "lxml")
@@ -65,7 +87,8 @@ async def scrape_brand(domain: str) -> dict:
         result["description"] = meta_desc["content"].strip()[:400]
 
     # ── Logo ─────────────────────────────────────────────────────────────────
-    result["logo_url"] = _find_logo(soup, url)
+    # Page-supplied: keep it only if it is an http(s) link.
+    result["logo_url"] = safe_web_url_or_none(_find_logo(soup, url)) or ""
 
     # ── Colours from inline CSS / style attributes ────────────────────────────
     colors = _extract_colors_from_css(html)

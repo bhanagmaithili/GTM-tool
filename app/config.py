@@ -84,10 +84,14 @@ class Settings(BaseSettings):
     CLAUDE_API_KEY: str = ""  # alias — some .env files use this name
     ANTHROPIC_MODEL: str = "claude-sonnet-4-6"
 
-    # CRM AI routing by complexity
+    # CRM AI routing by complexity. SIMPLE is also the model behind every
+    # high-volume background call (email summaries/classification in the inbox
+    # syncs, tl;dv meeting analysis), so a model switch is one change here.
     CLAUDE_MODEL_SIMPLE: str = "claude-haiku-4-5-20251001"
     CLAUDE_MODEL_STANDARD: str = "claude-sonnet-4-6"
     CLAUDE_MODEL_COMPLEX: str = "claude-opus-4-6"
+    # OpenAI speech-to-text model for call recordings and Drive audio/video.
+    OPENAI_TRANSCRIPTION_MODEL: str = "whisper-1"
 
     # Master switch for ALL system-generated tasks. Default is OFF: the product
     # is "manual tasks only" — the task list contains only human-created
@@ -130,32 +134,9 @@ class Settings(BaseSettings):
         # expects an actual list of origins.
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
-    # === Zippy / Knowledge base / Vector store ===
-    QDRANT_URL: str = "http://localhost:6333"
-    QDRANT_API_KEY: str = ""
-    QDRANT_COLLECTION: str = "beacon_knowledge"
-
-    OPENAI_API_KEY: str = ""
-    OPENAI_EMBED_MODEL: str = "text-embedding-3-small"
-    OPENAI_EMBED_DIMS: int = 1536
-
-    AZURE_OPENAI_API_KEY: str = ""
-    AZURE_OPENAI_ENDPOINT: str = ""
-    AZURE_OPENAI_API_VERSION: str = "2024-12-01-preview"
-    AZURE_OPENAI_DEPLOYMENT: str = ""
-    AZURE_OPENAI_EMBED_DEPLOYMENT: str = ""
-    AZURE_OPENAI_EMBED_MODEL: str = "text-embedding-3-small"
-    AZURE_OPENAI_EMBED_DIMS: int = 1536
-
-    NDA_TEMPLATE_DRIVE_ID_INDIA: str = ""
-    NDA_TEMPLATE_DRIVE_ID_US: str = ""
-    NDA_TEMPLATE_DRIVE_ID_SINGAPORE: str = ""
-
-    ZIPPY_MODEL: str = "claude-sonnet-4-6"
-    ZIPPY_MAX_TOKENS: int = 4000
-    ZIPPY_TOP_K: int = 8
-    ZIPPY_CHUNK_SIZE: int = 1200
-    ZIPPY_CHUNK_OVERLAP: int = 200
+    # Qdrant / OpenAI / Azure / NDA template / ZIPPY_* settings live in the
+    # "Zippy" blocks further down. They used to be declared here as well, with
+    # the later copy silently winning — one place to change a default now.
 
     # Resend (email sending)
     RESEND_API_KEY: str = ""
@@ -318,6 +299,16 @@ class Settings(BaseSettings):
     ZIPPY_TOP_K: int = 8
     ZIPPY_CHUNK_SIZE: int = 1200
     ZIPPY_CHUNK_OVERLAP: int = 200
+    # Drive knowledge indexing limits (the Celery worker, 1 GiB, does this).
+    # Documents/images larger than this are skipped as "Too large to index"
+    # — checked against Drive's `size` before downloading and again while
+    # streaming (shortcuts and Google-native exports report no size).
+    KNOWLEDGE_MAX_FILE_BYTES: int = 25 * 1024 * 1024
+    # Audio/video is streamed to a temp file and transcribed in chunks; files
+    # above this size or longer than KNOWLEDGE_MAX_MEDIA_MINUTES are skipped
+    # ("Too long to transcribe") to bound download time and transcription cost.
+    KNOWLEDGE_MAX_MEDIA_BYTES: int = 200 * 1024 * 1024
+    KNOWLEDGE_MAX_MEDIA_MINUTES: int = 90
     # How long a Zippy-generated document stays downloadable from
     # /api/v1/zippy/documents/{token}. The bytes are the fallback for a failed
     # Google Drive upload; the Drive copy (which the UI prefers) is permanent.

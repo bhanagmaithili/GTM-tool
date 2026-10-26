@@ -1,4 +1,9 @@
-"""Knowledge base endpoints — index Drive folders + inspect what's indexed."""
+"""Knowledge base endpoints — index Drive folders + inspect what's indexed.
+
+Indexing runs in a Celery task (app.tasks.knowledge_indexing): the reindex
+endpoints only enqueue it and return ``report.status == "queued"``. /status
+reports ``indexing`` while a run is in flight and the last run's report.
+"""
 from __future__ import annotations
 
 import logging
@@ -9,15 +14,11 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from sqlmodel import select as sm_select
 
-from app.config import settings
 from app.core.dependencies import AdminUser, CurrentUser, DBSession
 from app.models.user_email_connection import UserEmailConnection
 from app.models.zippy import IndexedDriveFile
-from app.services.knowledge_indexer import (
-    IndexReport,
-    index_connection,
-    reset_scope,
-)
+from app.services.knowledge_indexer import SKIP_TOO_LARGE, SKIP_TOO_LONG, reset_scope
+from app.tasks.knowledge_indexing import index_drive_folder, is_indexing, load_last_report
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
@@ -54,6 +55,10 @@ class IndexStatusResponse(BaseModel):
     skipped: int = 0
     total_chunks: int
     files: list[IndexedFileResponse]
+    # True while a background indexing run for this folder is in flight.
+    indexing: bool = False
+    # The last finished run's summary (files_indexed, files_failed, ...).
+    last_report: Optional[dict] = None
 
 
 # last_error strings the indexer emits for intentional skips (not real failures).
@@ -63,6 +68,10 @@ _SKIP_ERROR_MESSAGES = {
     "Unsupported file type",
     "Drive returned no content",
     "No extractable text",
+    SKIP_TOO_LARGE,
+    SKIP_TOO_LONG,
+    "Transcription is not configured",
+    "Video can't be transcribed (ffmpeg missing)",
 }
 
 
@@ -127,6 +136,39 @@ def _serialise_indexed_file(row: IndexedDriveFile) -> IndexedFileResponse:
     )
 
 
+def _enqueue_index(connection: UserEmailConnection, force: bool) -> ReindexResponse:
+    """Start a background indexing run for ``connection`` (or report one running)."""
+    connection_id = str(connection.id)
+    if is_indexing(connection_id):
+        return ReindexResponse(
+            ok=True,
+            report={
+                "status": "already_running",
+                "folder_id": connection.selected_drive_folder_id,
+                "folder_name": connection.selected_drive_folder_name,
+                "message": "Indexing is already running for this folder.",
+            },
+        )
+    try:
+        task = index_drive_folder.delay(connection_id, force)
+    except Exception as exc:
+        logger.exception("Could not enqueue knowledge indexing for %s", connection_id)
+        raise HTTPException(
+            status_code=503,
+            detail="Indexing could not be started. Try again in a minute.",
+        ) from exc
+    return ReindexResponse(
+        ok=True,
+        report={
+            "status": "queued",
+            "task_id": task.id,
+            "folder_id": connection.selected_drive_folder_id,
+            "folder_name": connection.selected_drive_folder_name,
+            "message": "Indexing started in the background. Status updates as files finish.",
+        },
+    )
+
+
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
 
@@ -136,30 +178,11 @@ async def reindex_user_folder(
     current_user: CurrentUser,
     force: bool = Query(default=False, description="Reindex even unchanged files."),
 ) -> ReindexResponse:
-    """Index (or reindex) the current user's selected Drive folder."""
-    try:
-        connection = await _get_connection_for_scope(
-            session, user_id=current_user.id, admin_scope=False
-        )
-        report: IndexReport = await index_connection(
-            session,
-            connection,
-            client_id=settings.gmail_client_id,
-            client_secret=settings.gmail_client_secret,
-            force=force,
-        )
-        return ReindexResponse(
-            ok=not bool(report.errors) or report.files_indexed > 0,
-            report=report.as_dict(),
-        )
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.exception("Unexpected error during user folder reindex")
-        raise HTTPException(
-            status_code=500,
-            detail="Reindex failed. Check server logs for details.",
-        ) from exc
+    """Start indexing (or reindexing) the current user's selected Drive folder."""
+    connection = await _get_connection_for_scope(
+        session, user_id=current_user.id, admin_scope=False
+    )
+    return _enqueue_index(connection, force)
 
 
 @router.post("/reindex-admin", response_model=ReindexResponse)
@@ -168,30 +191,11 @@ async def reindex_admin_folder(
     admin_user: AdminUser,
     force: bool = Query(default=False),
 ) -> ReindexResponse:
-    """Admin-only: reindex the shared Beacon Drive folder used by everyone."""
-    try:
-        connection = await _get_connection_for_scope(
-            session, user_id=admin_user.id, admin_scope=True
-        )
-        report: IndexReport = await index_connection(
-            session,
-            connection,
-            client_id=settings.gmail_client_id,
-            client_secret=settings.gmail_client_secret,
-            force=force,
-        )
-        return ReindexResponse(
-            ok=not bool(report.errors) or report.files_indexed > 0,
-            report=report.as_dict(),
-        )
-    except HTTPException:
-        raise  # 400/404 from _get_connection_for_scope — pass through as-is
-    except Exception as exc:
-        logger.exception("Unexpected error during admin folder reindex")
-        raise HTTPException(
-            status_code=500,
-            detail="Reindex failed. Check server logs for details.",
-        ) from exc
+    """Admin-only: start reindexing the shared Beacon Drive folder used by everyone."""
+    connection = await _get_connection_for_scope(
+        session, user_id=admin_user.id, admin_scope=True
+    )
+    return _enqueue_index(connection, force)
 
 
 @router.get("/status", response_model=IndexStatusResponse)
@@ -245,6 +249,8 @@ async def index_status(
         skipped=skipped,
         total_chunks=total_chunks,
         files=[_serialise_indexed_file(f) for f in files],
+        indexing=is_indexing(str(connection.id)),
+        last_report=load_last_report(str(connection.id)),
     )
 
 

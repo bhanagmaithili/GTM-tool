@@ -1,10 +1,10 @@
 """Celery task for periodic tl;dv meeting synchronization.
 
-Runs every minute via Celery beat, but self-throttles using the
+Runs every few minutes via Celery beat, but self-throttles using the
 ``tldv_sync_interval_minutes`` setting stored in WorkspaceSettings.
-Default interval is 5 minutes.  Each successful run writes
-``tldv_last_synced_at`` back so the next run only pulls meetings
-newer than that timestamp (incremental mode).
+Default interval is 5 minutes.  Each successful run records its cursor
+(``sync_schedule_settings["tldv_sync"]["last_synced_at"]``) so the next run
+only pulls meetings newer than that timestamp (incremental mode).
 """
 
 from __future__ import annotations
@@ -24,11 +24,79 @@ logger = logging.getLogger(__name__)
 # a permanently missing meeting.
 CURSOR_OVERLAP = timedelta(hours=6)
 
+# A run stops starting new meetings after this long and records where it got
+# to; the next tick resumes there. Without a page budget a first run or a
+# post-outage catch-up can be hundreds of meetings, each with two Claude calls.
+TLDV_TIME_LIMIT = 1800
+TLDV_RUN_BUDGET_SECONDS = 1500
+# Overlapping runs (beat ticks every 5 minutes) would race the same meetings.
+TLDV_LOCK = "tldv_sync"
+TLDV_LOCK_TTL = TLDV_TIME_LIMIT + 100
 
-@celery_app.task(name="app.tasks.tldv_sync.sync_tldv_meetings")
+# Where the cursor lives inside workspace_settings.sync_schedule_settings. It
+# used to be the top-level "tldv_last_synced_at" key, written by rewriting the
+# whole JSON blob; merge_sync_settings_block only touches this block.
+CURSOR_BLOCK = "tldv_sync"
+LEGACY_CURSOR_KEY = "tldv_last_synced_at"
+
+
+def _parse_iso(value) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def read_cursor(cfg: dict) -> datetime | None:
+    """The stored cursor — the block written now, else the legacy key."""
+    block = cfg.get(CURSOR_BLOCK)
+    if isinstance(block, dict) and block.get("last_synced_at"):
+        return _parse_iso(block.get("last_synced_at"))
+    return _parse_iso(cfg.get(LEGACY_CURSOR_KEY))
+
+
+def cursor_target(result: dict, previous: datetime | None) -> datetime | None:
+    """How far the cursor may advance after a run — only past work that happened.
+
+    Base target is when the scan STARTED (a meeting appearing mid-scan was
+    never seen). Caps pull it back:
+     * resume_from / stopped_early: the run's time budget ran out; meetings
+       from here on were never processed.
+     * truncated: a page cap stopped listing with older meetings still unseen
+       inside the window — advancing past oldest_seen_at would skip them.
+     * failed: a poisoned meeting was skipped this run; keep it inside the
+       next run's window so it gets retried.
+    """
+    target = _parse_iso(result.get("sync_started_at")) or datetime.utcnow()
+    resume_from = _parse_iso(result.get("resume_from"))
+    if resume_from is not None:
+        target = min(target, resume_from)
+    elif result.get("stopped_early"):
+        # Stopped on a meeting with no timestamp: we can't tell how far we got.
+        return previous
+    if result.get("truncated"):
+        oldest_seen = _parse_iso(result.get("oldest_seen_at"))
+        if oldest_seen is not None:
+            target = min(target, oldest_seen)
+    first_failed = _parse_iso(result.get("first_failed_at"))
+    if first_failed is not None:
+        target = min(target, first_failed)
+    return target
+
+
+@celery_app.task(
+    name="app.tasks.tldv_sync.sync_tldv_meetings",
+    time_limit=TLDV_TIME_LIMIT,
+    soft_time_limit=TLDV_TIME_LIMIT - 60,
+)
 def sync_tldv_meetings() -> dict:
     """Sync recent tl;dv meetings into Beacon CRM (incremental, self-throttled)."""
-    return _run_async_task(_async_sync())
+    from app.core.locks import single_run_lock
+
+    with single_run_lock(TLDV_LOCK, TLDV_LOCK_TTL) as acquired:
+        if not acquired:
+            return {"status": "skipped", "reason": "previous tl;dv sync still running"}
+        return _run_async_task(_async_sync())
 
 
 async def _async_sync() -> dict:
@@ -38,6 +106,7 @@ async def _async_sync() -> dict:
     from app.clients.tldv import TldvClient
     from app.config import settings
     from app.models.settings import WorkspaceSettings
+    from app.services.sync_settings import merge_sync_settings_block
     from app.services.tldv_sync import sync_tldv_history
 
     engine = create_async_engine(settings.DATABASE_URL, echo=False)
@@ -65,13 +134,7 @@ async def _async_sync() -> dict:
 
                 # ── Self-throttle: skip if not enough time has passed ─────────────
                 interval_minutes: int = int(cfg.get("tldv_sync_interval_minutes") or 5)
-                last_synced_raw = cfg.get("tldv_last_synced_at")
-                last_synced_at: datetime | None = None
-                if last_synced_raw:
-                    try:
-                        last_synced_at = datetime.fromisoformat(str(last_synced_raw))
-                    except ValueError:
-                        last_synced_at = None
+                last_synced_at = read_cursor(cfg)
 
                 if last_synced_at and datetime.utcnow() - last_synced_at < timedelta(minutes=interval_minutes):
                     logger.debug(
@@ -81,7 +144,6 @@ async def _async_sync() -> dict:
                     return {"status": "throttled", "next_run_in_minutes": interval_minutes}
 
                 page_size: int = int(cfg.get("tldv_page_size") or 10)
-                max_pages: int = int(cfg.get("tldv_max_pages") or 2)
 
                 # Re-scan a window behind the cursor rather than starting exactly
                 # where the last run stopped. A tl;dv meeting becomes visible to
@@ -96,60 +158,31 @@ async def _async_sync() -> dict:
                     last_synced_at - CURSOR_OVERLAP if last_synced_at else None
                 )
 
+                # No page budget: the window is bounded by time (the cursor),
+                # and the run by TLDV_RUN_BUDGET_SECONDS. The tldv_max_pages
+                # setting used to cap this at 2 pages (20 meetings), so older
+                # meetings were never reached after an outage or on a first run.
                 result = await sync_tldv_history(
                     session,
                     page_size=page_size,
-                    max_pages=max_pages,
+                    max_pages=None,
                     since=scan_from,  # None on first run → full lookback
+                    time_budget_seconds=TLDV_RUN_BUDGET_SECONDS,
                 )
 
                 # ── Advance the cursor only past work that actually happened ──
-                # Base target is when the scan STARTED (a meeting appearing
-                # mid-scan was never seen). Two caps pull it further back:
-                #  * truncated: the page budget stopped us with unfetched
-                #    meetings still inside the window — advancing past
-                #    oldest_seen_at would skip them permanently (this is the
-                #    mechanism behind "tl;dv imported nothing since July").
-                #  * failed: a poisoned meeting was skipped this run; keep it
-                #    inside the next run's window so it gets retried.
-                def _parse_iso(value):
-                    try:
-                        return datetime.fromisoformat(str(value)) if value else None
-                    except ValueError:
-                        return None
-
-                cursor_target = _parse_iso(result.get("sync_started_at")) or datetime.utcnow()
-                if result.get("truncated"):
-                    oldest_seen = _parse_iso(result.get("oldest_seen_at"))
-                    if oldest_seen is not None:
-                        cursor_target = min(cursor_target, oldest_seen)
-                first_failed = _parse_iso(result.get("first_failed_at"))
-                if first_failed is not None:
-                    cursor_target = min(cursor_target, first_failed)
+                target = cursor_target(result, last_synced_at)
 
                 # ── Write the cursor back WITHOUT clobbering concurrent edits ──
-                # `cfg` is a snapshot from task start, and this sync can run for
-                # minutes. Writing that stale snapshot back erased anything
-                # committed in between — report send-keys (causing duplicate
-                # report sends) and admin settings edits (silently reverted).
-                # Re-read the row fresh under FOR UPDATE and patch ONLY our key.
-                if row:
-                    fresh = (
-                        await session.execute(
-                            select(WorkspaceSettings)
-                            .where(WorkspaceSettings.id == 1)
-                            .with_for_update()
-                            # Without populate_existing the identity map hands
-                            # back the stale `row` object from task start and
-                            # the whole re-read is theater.
-                            .execution_options(populate_existing=True)
-                        )
-                    ).scalar_one_or_none()
-                    if fresh is not None:
-                        updated_cfg = dict(fresh.sync_schedule_settings or {})
-                        updated_cfg["tldv_last_synced_at"] = cursor_target.isoformat()
-                        fresh.sync_schedule_settings = updated_cfg
-                        session.add(fresh)
+                # A single jsonb_set on our own block (see sync_settings): this
+                # sync runs for minutes, and writing back the whole settings
+                # snapshot it read at the start erased whatever was committed in
+                # between — report send-keys (duplicate report sends) and admin
+                # settings edits (silently reverted).
+                if row and target is not None:
+                    await merge_sync_settings_block(
+                        session, CURSOR_BLOCK, {"last_synced_at": target.isoformat()}
+                    )
                     await session.commit()
 
                 logger.info("tl;dv sync completed: %s", result)
