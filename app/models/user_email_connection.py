@@ -17,8 +17,9 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from sqlalchemy import Column, Text
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
+
+from app.core.encrypted_json import EncryptedJSONB
 
 
 class UserEmailConnection(SQLModel, table=True):
@@ -30,8 +31,9 @@ class UserEmailConnection(SQLModel, table=True):
     # Connected inbox address (e.g. "john@company.com")
     email_address: str = Field(index=True)
 
-    # OAuth2 token payload: {token, refresh_token, scopes, expiry}
-    token_data: dict = Field(sa_column=Column(JSONB, nullable=False))
+    # OAuth2 token payload: {token, refresh_token, scopes, expiry}. Still a
+    # JSONB column; encrypted at rest when TOKEN_ENCRYPTION_KEY is set.
+    token_data: dict = Field(sa_column=Column(EncryptedJSONB, nullable=False))
 
     # Sync state
     # Unix epoch of last successful incremental sync

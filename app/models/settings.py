@@ -11,6 +11,8 @@ from typing import Optional
 from sqlmodel import Field, SQLModel, Column
 from sqlalchemy import JSON, Text
 
+from app.core.encrypted_json import EncryptedJSON
+
 
 class WorkspaceSettings(SQLModel, table=True):
     __tablename__ = "workspace_settings"
@@ -231,19 +233,21 @@ class WorkspaceSettings(SQLModel, table=True):
     gmail_shared_inbox: Optional[str] = Field(default=None)
     gmail_connected_email: Optional[str] = Field(default=None)
     gmail_connected_at: Optional[datetime] = Field(default=None)
-    gmail_token_data: Optional[dict] = Field(default=None, sa_column=Column(JSON, nullable=True))
+    # *_token_data columns hold OAuth payloads (refresh tokens); they stay JSON
+    # in the database and are encrypted at rest when TOKEN_ENCRYPTION_KEY is set.
+    gmail_token_data: Optional[dict] = Field(default=None, sa_column=Column(EncryptedJSON, nullable=True))
     gmail_last_error: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     report_sender_email: Optional[str] = Field(default=None)
     report_sender_connected_email: Optional[str] = Field(default=None)
     report_sender_connected_at: Optional[datetime] = Field(default=None)
-    report_sender_token_data: Optional[dict] = Field(default=None, sa_column=Column(JSON, nullable=True))
+    report_sender_token_data: Optional[dict] = Field(default=None, sa_column=Column(EncryptedJSON, nullable=True))
     report_sender_last_error: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
 
     # Zippy calendar — OAuth token for zippy@beacon.li calendar access
     # Used by the daily AE meeting reminder task.
     zippy_calendar_connected_email: Optional[str] = Field(default=None)
     zippy_calendar_connected_at: Optional[datetime] = Field(default=None)
-    zippy_calendar_token_data: Optional[dict] = Field(default=None, sa_column=Column(JSON, nullable=True))
+    zippy_calendar_token_data: Optional[dict] = Field(default=None, sa_column=Column(EncryptedJSON, nullable=True))
     zippy_calendar_last_error: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
 
     # Zippy agent — admin-editable override for the global system prompt.

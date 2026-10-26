@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     FIREFLIES_WEBHOOK_SECRET: str = ""
     TLDV_WEBHOOK_SECRET: str = ""
     RB2B_WEBHOOK_SECRET: str = ""
+    # Fernet key(s) for encrypting stored Google OAuth tokens at rest
+    # (user_email_connections.token_data, workspace_settings.*_token_data).
+    # Empty = store plaintext (the historical behaviour). Comma-separate several
+    # keys to rotate: the first encrypts, all of them decrypt. Rows written
+    # before the key was set stay readable and are encrypted on their next write.
+    # Generate one with:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    TOKEN_ENCRYPTION_KEY: str = ""
 
     # SQL statement logging. Off unless asked for: echo used to switch on with
     # ENVIRONMENT=development, which is also what staging runs, and it logged

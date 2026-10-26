@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from sqlalchemy import event
+from sqlalchemy import TypeDecorator, event
 from sqlalchemy.dialects.postgresql import JSON, JSONB
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -106,6 +106,10 @@ def _sanitize_on_flush(sess, flush_context, instances):
             if value is None:
                 continue
             col_type = column.type
+            # Look through TypeDecorators (e.g. the encrypted OAuth token
+            # columns) so a JSON column wrapped in one is still cleaned.
+            if isinstance(col_type, TypeDecorator):
+                col_type = col_type.impl
             if isinstance(col_type, (JSON, JSONB)):
                 cleaned = sanitize_json_value(value)
                 if cleaned is not value:
