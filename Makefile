@@ -33,10 +33,12 @@ frontend-build:
 backend-compile:
 	scripts/smoke/backend-pycompile.sh
 
+# The image excludes scripts/, so the seed is copied in; run it from /app with
+# PYTHONPATH set or `import app` fails. Both scripts dry-run without --commit.
 seed-demo:
 	docker compose cp scripts/seed_dev_data.py backend:/tmp/seed_dev_data.py
-	docker compose exec -T backend python /tmp/seed_dev_data.py
+	docker compose exec -T -w /app -e PYTHONPATH=/app backend python /tmp/seed_dev_data.py --commit
 
 seed-pipeline:
 	docker compose cp scripts/seed_pipeline_deals.py backend:/tmp/seed_pipeline_deals.py
-	docker compose exec -T backend python /tmp/seed_pipeline_deals.py
+	docker compose exec -T -w /app -e PYTHONPATH=/app backend python /tmp/seed_pipeline_deals.py --commit

@@ -14,10 +14,13 @@ Creates:
 
 Usage
 -----
-    docker compose exec web python scripts/seed_dev_data.py
+    make seed-demo
 
-Add --commit to actually write (dry-run by default — prints what it would do):
-    docker compose exec web python scripts/seed_dev_data.py --commit
+That copies this script into the backend container (the image excludes
+scripts/) and runs it with --commit. Run by hand without --commit for a
+dry-run that only prints what it would do:
+    docker compose cp scripts/seed_dev_data.py backend:/tmp/seed_dev_data.py
+    docker compose exec -T -w /app -e PYTHONPATH=/app backend python /tmp/seed_dev_data.py
 
 Re-run safety: each invocation creates a *new* batch and *new* companies. It
 does not deduplicate against earlier seeds, so calling it twice doubles the

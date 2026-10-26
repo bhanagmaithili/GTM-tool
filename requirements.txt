@@ -21,6 +21,9 @@ python-pptx==1.0.2
 lxml>=4.9.0
 celery[redis]==5.4.0
 PyJWT==2.15.1
+# Used directly for OAuth token encryption at rest; pinned rather than left to
+# arrive transitively via pywebpush/google-auth.
+cryptography==50.0.2
 pywebpush==2.0.0
 google-api-python-client==2.149.0
 google-auth-oauthlib==1.2.1
