@@ -2071,7 +2071,7 @@ function IncentiveDealsModal({
   onClose: () => void;
 }) {
   const bucketLabel = bucket === "direct_sql" ? "Direct SQL" : "Qualified";
-  const dateHeader = bucket === "direct_sql" ? "Date of Meeting" : "Date of Conversion";
+  const dateHeader = bucket === "direct_sql" ? "Date of Meeting" : "Date Qualified";
   return (
     <div
       role="dialog"

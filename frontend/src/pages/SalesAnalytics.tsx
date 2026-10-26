@@ -58,8 +58,9 @@ import {
 } from "./sales-analytics/PerformanceTabs";
 import { resolveCustomRange } from "./sales-analytics/customRange";
 
-// "All time" is modeled as a very large day-window so the existing
-// window_days → date-range math on the backend keeps working unchanged.
+// "All" is modeled as a very large day-window so the existing window_days →
+// date-range math on the backend keeps working unchanged. The backend caps it
+// at 3 years, so the button says so rather than promising all time.
 const ALL_TIME_DAYS = 36500;
 // Today / week / month / quarter / all — the spans reviews actually happen on.
 // Anything in between goes through the custom date pickers next to these.
@@ -70,7 +71,7 @@ const WINDOW_PRESETS = [
   { days: 7, label: "1W" },
   { days: 30, label: "1M" },
   { days: 90, label: "3M" },
-  { days: ALL_TIME_DAYS, label: "All" },
+  { days: ALL_TIME_DAYS, label: "All (3y)" },
 ] as const;
 const windowPresetLabel = (days: number): string =>
   WINDOW_PRESETS.find((preset) => preset.days === days)?.label ?? `${days}d`;
@@ -2667,10 +2668,10 @@ export default function SalesAnalytics() {
       total: "Touches",
       demos_scheduled: "Demos Scheduled",
       demos_done: "Demos Done",
-      demos_converted: "Converted Demos",
+      demos_converted: "Qualified",
       ae_demos_scheduled: "Demos Scheduled",
       ae_demos_done: "Demos Done",
-      ae_demos_converted: "Converted Demos",
+      ae_demos_converted: "Qualified",
     };
     const seq = ++activityDrilldownSeqRef.current;
     setActivityDrilldown(null);
