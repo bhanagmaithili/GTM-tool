@@ -442,7 +442,7 @@ async def _ai_classify_email(
 
         async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
-                model="claude-haiku-4-5-20251001",
+                model=settings.CLAUDE_MODEL_SIMPLE,
                 max_tokens=150,
                 messages=[{"role": "user", "content": prompt}],
             )
@@ -468,7 +468,7 @@ async def _generate_email_summary(subject: str, body: str) -> str | None:
 
         async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
-                model="claude-haiku-4-5-20251001",
+                model=settings.CLAUDE_MODEL_SIMPLE,
                 max_tokens=80,
                 messages=[{
                     "role": "user",

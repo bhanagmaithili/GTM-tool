@@ -309,7 +309,7 @@ def _transcribe_audio_bytes(data: bytes, filename: str) -> str:
     client = OpenAI(api_key=api_key)
     if len(data) <= _WHISPER_MAX_BYTES:
         resp = client.audio.transcriptions.create(
-            model="whisper-1",
+            model=settings.OPENAI_TRANSCRIPTION_MODEL,
             file=(filename, data),
         )
         return (resp.text or "").strip()
