@@ -1160,6 +1160,24 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
         content = f"Instantly event [{event_type}]: {subject} → {lead_email}"
         activity_type = "email"
 
+    # ── End the prospect's CRM sequence on a terminal outcome ──────────────────
+    # A bounce, unsubscribe, reply, or a human "not interested"/"meeting booked"
+    # in Instantly means the cadence must not keep scheduling calls and emails:
+    # the active enrollment stops and its open step task is dismissed.
+    if contact and event_type in {
+        "email_bounced",
+        "lead_unsubscribed",
+        "reply_received",
+        "lead_not_interested",
+        "lead_meeting_booked",
+    }:
+        try:
+            from app.services.sequences import stop_contact_enrollments
+
+            await stop_contact_enrollments(session, contact_id=contact.id, reason=f"instantly:{event_type}")
+        except Exception:
+            logger.exception("instantly webhook: ending enrollment failed for contact %s", contact.id)
+
     # ── Commit status changes before creating activity ─────────────────────────
     if session.dirty:
         await session.commit()
