@@ -125,3 +125,20 @@ async def test_oversized_audio_is_refused_before_anything_is_stored(monkeypatch)
     assert exc.value.status_code == 413
     session.commit.assert_not_awaited()
     redis.setex.assert_not_awaited()
+
+
+async def test_recording_without_a_consent_acknowledgement_stores_none(monkeypatch):
+    """The column records when the rep saw the consent notice; inventing "now"
+    made every recording look acknowledged."""
+    redis = SimpleNamespace(setex=AsyncMock(), exists=AsyncMock(return_value=1))
+    monkeypatch.setattr(call_recordings, "_audio_redis", redis)
+    monkeypatch.setattr(call_recordings, "get_call_loggable_contact", AsyncMock())
+    monkeypatch.setattr("app.tasks.transcribe_call.transcribe_call_task.delay", lambda rid: None)
+    session = SimpleNamespace(add=lambda _o: None, commit=AsyncMock(), refresh=AsyncMock())
+
+    recording = await call_recordings.upload_call_recording(
+        session, SimpleNamespace(id=uuid4()), audio=_upload(b"RIFFaudio", "call.webm"), contact_id=uuid4(),
+        deal_id=None, consent_acknowledged_at=None, duration_seconds=12,
+    )
+
+    assert recording.consent_acknowledged_at is None

@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from app.models.deal import MEDDPICC_FIELDS
+from app.models.deal import MEDDPICC_FIELDS, meddpicc_level
 
 MEDDPICC_CHANGE_REASONS = frozenset({"empty_field", "material_refinement", "contradiction"})
 MEDDPICC_DIRECT_COMPETITOR_TAGS = frozenset({"direct_competitor", "competitor_named"})
@@ -12,7 +12,7 @@ MEDDPICC_DIRECT_COMPETITOR_TAGS = frozenset({"direct_competitor", "competitor_na
 def get_meddpicc_snapshot(qualification: Any) -> dict[str, int]:
     qualification_dict = qualification if isinstance(qualification, dict) else {}
     meddpicc = qualification_dict.get("meddpicc") if isinstance(qualification_dict.get("meddpicc"), dict) else {}
-    return {field: int(meddpicc.get(field, 0) or 0) for field in MEDDPICC_FIELDS}
+    return {field: meddpicc_level(meddpicc.get(field)) for field in MEDDPICC_FIELDS}
 
 
 def get_meddpicc_details(qualification: Any) -> dict[str, dict[str, Any]]:

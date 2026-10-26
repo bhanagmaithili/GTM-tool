@@ -120,6 +120,7 @@ async def generate_sequence(
     from app.models.company import Company
     from app.models.outreach import OutreachSequence, OutreachStep
     from app.models.settings import WorkspaceSettings
+    from app.repositories.outreach import OutreachRepository
     from app.clients.claude import ClaudeClient
 
     # ── Load contact + company ─────────────────────────────────────────────────
@@ -151,10 +152,7 @@ async def generate_sequence(
     ai = ClaudeClient()
 
     # Check for existing sequence
-    existing = await session.execute(
-        select(OutreachSequence).where(OutreachSequence.contact_id == contact_id)
-    )
-    seq = existing.scalar_one_or_none()
+    seq = await OutreachRepository(session).get_by_contact(contact_id)
     if not seq:
         seq = OutreachSequence(
             contact_id=contact_id,

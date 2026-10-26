@@ -40,6 +40,7 @@ async def backfill_orphans_for_company(
         shadow_stmt = unscoped_for_background_job(Company, "company auto mapping system work").where(
             Company.id != company.id,
             Company.sourcing_batch_id.is_(None),
+            Company.deleted_at.is_(None),
             or_(
                 func.lower(Company.domain) == domain,
                 func.lower(func.trim(Company.name)) == func.lower(func.trim(company.name)),

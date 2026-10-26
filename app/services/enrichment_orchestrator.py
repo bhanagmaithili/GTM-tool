@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.visibility import unscoped_for_background_job
 from app.models.company import Company
+from app.core.url_safety import safe_web_url_or_none
 from app.services.icp_scorer import score_company
 from app.services.log_safety import safe_error_message
 
@@ -160,7 +161,7 @@ async def _create_contacts_from_hunter(
             last_name=last,
             email=email,
             title=c.get("title"),
-            linkedin_url=c.get("linkedin_url"),
+            linkedin_url=safe_web_url_or_none(c.get("linkedin_url")),
             company_id=company.id,
         )
         contact.persona = classify_persona(contact)

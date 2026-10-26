@@ -103,8 +103,10 @@ async def upload_call_recording(
     # it). Convert to UTC then strip the tzinfo so the DB sees a naive
     # UTC datetime — same convention used elsewhere in the codebase.
     from datetime import timezone
-    consent_ts = consent_acknowledged_at or datetime.utcnow()
-    if consent_ts.tzinfo is not None:
+    # Without an acknowledgement from the client, store none rather than
+    # stamping "now": the column is the record of when the rep saw the notice.
+    consent_ts = consent_acknowledged_at
+    if consent_ts is not None and consent_ts.tzinfo is not None:
         consent_ts = consent_ts.astimezone(timezone.utc).replace(tzinfo=None)
 
     recording = CallRecording(
