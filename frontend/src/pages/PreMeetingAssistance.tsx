@@ -34,6 +34,7 @@ import {
 import { activitiesApi, companiesApi, dealsApi, meetingsApi } from "../lib/api";
 import { getCachedUsers } from "../lib/cachedFetch";
 import { useAuth } from "../lib/AuthContext";
+import { useToast } from "../lib/ToastContext";
 import type { Activity, Company, Deal, Meeting, MeetingPrepMonitor, User as UserType } from "../types/index";
 import { formatOptionalDate, isValidDateValue, suggestCompanyNameFromMeetingTitle } from "../lib/utils";
 const DEVELOPER_EMAILS = new Set(["sarthak@beacon.li"]);
@@ -558,6 +559,7 @@ function MultiSelectDropdown({
 
 export default function PreMeetingAssistance() {
   const { isAdmin, user } = useAuth();
+  const toast = useToast();
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -593,6 +595,8 @@ export default function PreMeetingAssistance() {
   // Rapid filter changes fire overlapping loadData()s; the sequence counter
   // lets only the latest response write state (same pattern as Contacts).
   const loadSeqRef = useRef(0);
+  // A failed load used to fall through to "No meetings found".
+  const [loadError, setLoadError] = useState("");
   const hideDeveloper = isDeveloperUser(user);
 
   useEffect(() => {
@@ -706,6 +710,9 @@ export default function PreMeetingAssistance() {
       setCompanies(companyResults.filter((item): item is Company => Boolean(item)));
       setDeals(dealResults.filter((item): item is Deal => Boolean(item)));
       setActivities(activityResults.flat());
+      setLoadError("");
+    } catch (e) {
+      if (seq === loadSeqRef.current) setLoadError(e instanceof Error ? e.message : "Could not load meetings.");
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
@@ -799,13 +806,15 @@ export default function PreMeetingAssistance() {
     () => (hideDeveloper ? users.filter((teamUser) => !isDeveloperUser(teamUser)) : users),
     [hideDeveloper, users],
   );
+  // Each card action reports its failure — these used to be swallowed, so a
+  // click that failed looked like it did nothing.
   const handleRunIntel = async (meetingId: string) => {
     setRunningIntel(meetingId);
     try {
       await meetingsApi.runIntelligence(meetingId);
       await loadData();
-    } catch {
-      // swallow — user can retry
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Try again in a moment.", "Couldn't run meeting intel");
     } finally {
       setRunningIntel(null);
     }
@@ -819,8 +828,11 @@ export default function PreMeetingAssistance() {
     try {
       await meetingsApi.update(meetingId, { status } as Partial<Meeting>);
       await loadData();
-    } catch {
-      // swallow — user can retry
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : "Try again in a moment.",
+        status === "completed" ? "Couldn't mark the meeting completed" : "Couldn't cancel the meeting",
+      );
     } finally {
       setUpdatingStatus(null);
     }
@@ -838,8 +850,8 @@ export default function PreMeetingAssistance() {
         manually_linked: true,
       } as any);
       await loadData();
-    } catch {
-      // swallow — user can retry
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Try again in a moment.", "Couldn't unlink the meeting");
     } finally {
       setUnlinking(null);
     }
@@ -1203,6 +1215,13 @@ export default function PreMeetingAssistance() {
       {loading ? (
         <div className="crm-panel" style={{ padding: 18 }}>
           <SkeletonList rows={5} />
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="crm-panel" style={{ padding: 28, textAlign: "center", display: "grid", gap: 12, justifyItems: "center" }}>
+          <AlertCircle size={28} style={{ color: colors.red }} />
+          <div style={{ fontSize: 14, fontWeight: 700, color: colors.text }}>Couldn't load meetings</div>
+          <div style={{ fontSize: 13, color: colors.faint }}>{loadError}</div>
+          <button type="button" className="crm-button soft" onClick={() => void loadData()}>Retry</button>
         </div>
       ) : sorted.length === 0 ? (
         <div className="crm-panel" style={{ padding: 40, textAlign: "center" }}>

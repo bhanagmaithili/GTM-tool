@@ -502,27 +502,46 @@ function MeetingDetailPage() {
   const [attendeeList, setAttendeeList]         = useState<Array<{ contact_id: string; name: string; title?: string; email?: string; role?: string }>>([]);
   const [attendeeSaving, setAttendeeSaving]     = useState(false);
 
+  // Why the meeting itself didn't load, and which side data didn't. One failed
+  // side request used to reject the whole load: the page lost its account
+  // ("No company linked") and an intel run that worked reported failure.
+  const [loadError, setLoadError] = useState("");
+  const [sideLoadErrors, setSideLoadErrors] = useState<string[]>([]);
+
   // ── Load all existing DB data on mount ──────────────────────────────────────
   const loadAll = async () => {
     if (!id) return;
     setLoading(true);
     try {
-      const m = await meetingsApi.get(id);
+      let m: Meeting;
+      try {
+        m = await meetingsApi.get(id);
+      } catch (e) {
+        setLoadError(e instanceof Error ? e.message : "Could not load this meeting.");
+        return;
+      }
       setMeeting(m);
+      setLoadError("");
 
       if (m.company_id) {
-        const [c, cts, sig] = await Promise.all([
+        const [c, cts, sig] = await Promise.allSettled([
           companiesApi.get(m.company_id),
           contactsApi.listAllForCompany(m.company_id),
           signalsApi.getCompanySignals(m.company_id),
         ]);
-        setCompany(c);
-        setContacts(cts);
-        setSignals(sig.slice(0, 8));
+        if (c.status === "fulfilled") setCompany(c.value);
+        if (cts.status === "fulfilled") setContacts(cts.value);
+        if (sig.status === "fulfilled") setSignals(sig.value.slice(0, 8));
+        setSideLoadErrors([
+          c.status === "rejected" ? "the linked account" : "",
+          cts.status === "rejected" ? "stakeholders" : "",
+          sig.status === "rejected" ? "signals" : "",
+        ].filter(Boolean));
       } else {
         setCompany(null);
         setContacts([]);
         setSignals([]);
+        setSideLoadErrors([]);
       }
       // Load research gaps in background — doesn't block page render
       meetingsApi.getResearchGaps(m.id).then(g => setResearchGaps(g.gaps)).catch(() => {});
@@ -799,7 +818,14 @@ function MeetingDetailPage() {
   };
 
   if (loading) return <div className="crm-panel" style={{ padding: 18 }}><SkeletonList rows={6} /></div>;
-  if (!meeting) return <div className="crm-panel p-14 text-center crm-muted">Meeting not found.</div>;
+  if (!meeting) {
+    return (
+      <div className="crm-panel p-14 text-center crm-muted" style={{ display: "grid", gap: 12, justifyItems: "center" }}>
+        <span>{loadError ? `Couldn't load this meeting: ${loadError}` : "Meeting not found."}</span>
+        {loadError ? <button type="button" className="crm-button soft" onClick={() => void loadAll()}>Retry</button> : null}
+      </div>
+    );
+  }
 
   const techStack = company?.tech_stack as Record<string, string> | null;
 
@@ -888,6 +914,19 @@ function MeetingDetailPage() {
           </button>
         </div>
       </div>
+
+      {(sideLoadErrors.length > 0 || loadError) && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#f0d4ac] bg-[#fff4e6] px-4 py-3 text-[13px] text-[#a46206]">
+          <span>
+            {loadError ? `Couldn't refresh this meeting (${loadError}). ` : ""}
+            {sideLoadErrors.length > 0 ? `Couldn't load ${sideLoadErrors.join(", ")} — what's shown may be incomplete.` : ""}
+          </span>
+          <button type="button" className="crm-button soft" onClick={() => void loadAll()}>
+            <RefreshCw size={14} />
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* ── Hero ── */}
       <div className="crm-panel p-8" style={{ padding: 28 }}>
