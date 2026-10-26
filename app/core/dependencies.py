@@ -5,7 +5,8 @@ All route files should import from here — not from app.database directly.
 This single import point makes it trivial to swap the DB backend, add auth,
 rate-limiting, or request-scoped tracing in one place later.
 """
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional
+from uuid import UUID
 
 from fastapi import Depends, Header, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,6 +41,14 @@ Pagination = Annotated[PaginationParams, Depends(PaginationParams)]
 # ── Auth dependencies ────────────────────────────────────────────────────────
 
 
+async def _load_user(session: AsyncSession, user_id: Any) -> Optional[User]:
+    try:
+        uid = UUID(str(user_id))
+    except ValueError:
+        return None
+    return (await session.execute(select(User).where(User.id == uid))).scalar_one_or_none()
+
+
 async def get_current_user(
     request: Request,
     session: DBSession,
@@ -60,7 +69,8 @@ async def get_current_user(
     # Impersonation is read-only: a superadmin viewing as another user may read
     # their data but never write/act as them. The `imp_by` claim marks such a
     # token; block any mutating method. (Safe reads are GET/HEAD/OPTIONS.)
-    if payload.get("imp_by") and request.method not in ("GET", "HEAD", "OPTIONS"):
+    impersonator_id = payload.get("imp_by")
+    if impersonator_id and request.method not in ("GET", "HEAD", "OPTIONS"):
         raise ForbiddenError(
             "Read-only: you're viewing as another user. Switch back to your own account to make changes."
         )
@@ -71,14 +81,41 @@ async def get_current_user(
     if not user_id:
         raise UnauthorizedError("Invalid token payload")
 
-    user = (await session.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    user = await _load_user(session, user_id)
     if not user or not user.is_active:
         raise UnauthorizedError("User not found or deactivated")
+
+    if impersonator_id:
+        # A view-as token is only as good as the admin behind it: once they are
+        # demoted, deactivated or deleted it stops working, instead of living
+        # out its 24 hours.
+        impersonator = await _load_user(session, impersonator_id)
+        if not impersonator or not impersonator.is_active or not impersonator.is_admin:
+            raise UnauthorizedError("This view-as session has ended. Sign in again.")
+        request.state.impersonated_by = impersonator.id
 
     return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def get_direct_user(request: Request, user: CurrentUser) -> User:
+    """CurrentUser, but refused for view-as (impersonation) tokens.
+
+    For routes that act with the signed-in user's own Google credentials
+    (Drive listing) or mint OAuth state for them: viewing a teammate's CRM must
+    not reach into their Drive, or let the admin connect a mailbox to the
+    teammate's account.
+    """
+    if getattr(request.state, "impersonated_by", None):
+        raise ForbiddenError(
+            "Not available while viewing as another user. Switch back to your own account first."
+        )
+    return user
+
+
+DirectUser = Annotated[User, Depends(get_direct_user)]
 
 
 async def require_admin(user: CurrentUser) -> User:
@@ -91,7 +128,18 @@ async def require_admin(user: CurrentUser) -> User:
 AdminUser = Annotated[User, Depends(require_admin)]
 
 
+async def require_direct_admin(user: DirectUser) -> User:
+    """AdminUser that is also not a view-as token (see get_direct_user)."""
+    if not user.is_admin:
+        raise ForbiddenError("Admin access required")
+    return user
+
+
+DirectAdminUser = Annotated[User, Depends(require_direct_admin)]
+
+
 __all__ = [
     "get_session", "DBSession", "PaginationParams", "Pagination",
-    "get_current_user", "CurrentUser", "require_admin", "AdminUser",
+    "get_current_user", "CurrentUser", "get_direct_user", "DirectUser",
+    "require_admin", "AdminUser", "require_direct_admin", "DirectAdminUser",
 ]

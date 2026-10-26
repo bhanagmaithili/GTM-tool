@@ -23,7 +23,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlmodel import select as sm_select
 
-from app.core.dependencies import CurrentUser, DBSession
+from app.core.dependencies import CurrentUser, DBSession, DirectUser
 from app.core.exceptions import NotFoundError, ValidationError
 from app.models.activity import Activity, ActivityRead
 from app.models.user_email_connection import UserEmailConnection, UserEmailConnectionRead, UserEmailConnectionStatus
@@ -92,10 +92,13 @@ async def get_personal_email_status(session: DBSession, current_user: CurrentUse
 
 
 @router.get("/connect")
-async def start_personal_gmail_connect(current_user: CurrentUser):
+async def start_personal_gmail_connect(current_user: DirectUser):
     """
     Generate a Google OAuth URL for the current user to connect their personal Gmail.
     Returns { url: "https://accounts.google.com/..." }
+
+    Refused for view-as tokens: the state names the user the mailbox will be
+    attached to, so an admin viewing as a teammate must not be able to mint one.
     """
     state = create_gmail_oauth_state(str(current_user.id), flow="personal")
     url = build_gmail_connect_url(state)

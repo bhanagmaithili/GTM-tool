@@ -18,7 +18,7 @@ from sqlmodel import select as sm_select
 
 from app.config import settings
 from app.clients.gmail_sender import GMAIL_RECONNECT_REQUIRED_ERROR
-from app.core.dependencies import AdminUser, CurrentUser, DBSession
+from app.core.dependencies import AdminUser, CurrentUser, DBSession, DirectAdminUser
 from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.analytics_defaults import build_default_analytics_settings
 from app.models.settings import (
@@ -1284,8 +1284,10 @@ async def update_gmail_settings(body: GmailSettingsUpdate, session: DBSession, _
     return await _gmail_status(session)
 
 
+# The connect-url endpoints take DirectAdminUser: a view-as token must not
+# mint OAuth state.
 @router.get("/email-sync/google/connect-url", response_model=GmailConnectUrlRead)
-async def get_gmail_connect_url(admin: AdminUser, session: DBSession):
+async def get_gmail_connect_url(admin: DirectAdminUser, session: DBSession):
     if not settings.gmail_client_id or not settings.gmail_client_secret:
         raise UnauthorizedError("Gmail OAuth is not configured. Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET.")
 
@@ -1312,7 +1314,7 @@ async def update_report_sender_settings(body: ReportSenderSettingsUpdate, sessio
 
 
 @router.get("/report-sender/google/connect-url", response_model=GmailConnectUrlRead)
-async def get_report_sender_connect_url(admin: AdminUser, session: DBSession):
+async def get_report_sender_connect_url(admin: DirectAdminUser, session: DBSession):
     if not settings.gmail_client_id or not settings.gmail_client_secret:
         raise UnauthorizedError("Gmail OAuth is not configured. Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET.")
 
@@ -1325,7 +1327,7 @@ async def get_report_sender_connect_url(admin: AdminUser, session: DBSession):
 
 
 @router.get("/zippy-calendar/google/connect-url", response_model=GmailConnectUrlRead)
-async def get_zippy_calendar_connect_url(admin: AdminUser, _session: DBSession):
+async def get_zippy_calendar_connect_url(admin: DirectAdminUser, _session: DBSession):
     """Admin-only: get the OAuth URL to connect zippy@beacon.li's calendar.
     Used by the daily AE meeting reminder Celery task to fetch tomorrow's meetings.
     """
