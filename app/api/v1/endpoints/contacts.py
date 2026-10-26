@@ -30,6 +30,7 @@ from app.services.account_sourcing import (
 )
 from app.services.contact_tracking import apply_contact_tracking, to_contact_read
 from app.services.contact_update import apply_contact_update
+from app.services.csv_safety import neutralize_csv_cell
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
 from app.services.timeline import build_contact_timeline
 from app.services.permissions import can_view_all_prospects, require_workspace_permission
@@ -323,7 +324,12 @@ async def export_contacts_csv(
     writer = csv.writer(buffer)
     writer.writerow([label for _, label in columns])
     for item in items:
-        writer.writerow(["" if (v := getattr(item, key, None)) is None else v for key, _ in columns])
+        # neutralize_csv_cell: names/titles come from imports and vendors, and
+        # a cell starting with = + - @ runs as a formula in Excel/Sheets.
+        writer.writerow([
+            "" if (v := getattr(item, key, None)) is None else neutralize_csv_cell(v)
+            for key, _ in columns
+        ])
 
     filename = f"prospects_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.csv"
     return StreamingResponse(

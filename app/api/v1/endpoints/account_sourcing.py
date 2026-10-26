@@ -60,6 +60,7 @@ from app.services.data_reset import (
 )
 from app.services.contact_tracking import apply_contact_tracking, to_contact_read
 from app.services.contact_update import apply_contact_update
+from app.services.csv_safety import neutralize_csv_row
 from app.services.contact_access import (
     authorize_contact_edit,
     get_actionable_contact,
@@ -684,6 +685,12 @@ def _export_number(value: object) -> str:
         return ""
     number = float(value)
     return str(int(number)) if number == int(number) else str(number)
+
+
+def _csv_safe_rows(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Export rows with spreadsheet formulas neutralised (rep feedback, names
+    and notes are free text from reps, imports and vendors)."""
+    return [neutralize_csv_row(row) for row in rows]
 
 
 def _company_export_row(
@@ -2998,7 +3005,7 @@ async def export_sourced_companies(
     writer = csv.DictWriter(buffer, fieldnames=headers or ["company_id"])
     writer.writeheader()
     if rows:
-        writer.writerows(rows)
+        writer.writerows(_csv_safe_rows(rows))
 
     content = buffer.getvalue()
     filename = f"sourced_companies_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.csv"
@@ -3051,7 +3058,7 @@ async def export_sourced_contacts(
     writer = csv.DictWriter(buffer, fieldnames=headers or ["contact_id"])
     writer.writeheader()
     if rows:
-        writer.writerows(rows)
+        writer.writerows(_csv_safe_rows(rows))
 
     content = buffer.getvalue()
     filename = f"sourced_contacts_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.csv"
