@@ -152,9 +152,52 @@ def _default_followup_utc() -> datetime:
     return (now + timedelta(days=1)).replace(hour=18, minute=0, second=0, microsecond=0)
 
 
+async def newest_open_deal_id(
+    session: AsyncSession,
+    *,
+    company_id: Optional[UUID],
+    contact_id: Optional[UUID] = None,
+) -> Optional[UUID]:
+    """The deal a booked meeting belongs to: the newest live (not deleted, not
+    in a closed stage) deal in the sales pipeline — on the account, else one
+    the contact is a stakeholder on. Picking "any deal LIMIT 1" used to attach
+    bookings to won/lost or deleted deals, or to a marketing-pipeline row.
+    """
+    from app.models.deal import Deal, DealContact
+    from app.services.deal_stages import get_closed_deal_stage_ids
+
+    closed_ids = await get_closed_deal_stage_ids(session)
+
+    def _newest_open(stmt):
+        return (
+            stmt.where(
+                Deal.deleted_at.is_(None),
+                Deal.pipeline_type == "deal",
+                Deal.stage.notin_(closed_ids),
+            )
+            .order_by(Deal.created_at.desc(), Deal.id.desc())
+            .limit(1)
+        )
+
+    if company_id:
+        row = (await session.execute(_newest_open(select(Deal.id).where(Deal.company_id == company_id)))).first()
+        if row:
+            return row[0]
+    if contact_id:
+        row = (await session.execute(_newest_open(
+            select(Deal.id)
+            .join(DealContact, DealContact.deal_id == Deal.id)
+            .where(DealContact.contact_id == contact_id)
+        ))).first()
+        if row:
+            return row[0]
+    return None
+
+
 async def link_contact_as_meeting_booked(session: AsyncSession, contact: Contact) -> bool:
-    """Link `contact` as a confirmed meeting contact on every open deal under
-    their account — direct and unconditional, unlike
+    """Link `contact` as a confirmed meeting contact on the account's open deal
+    (newest_open_deal_id: never a closed or deleted one) — direct and
+    unconditional, unlike
     `_maybe_suggest_deal_from_disposition`'s bell-notification flow below,
     which silently does nothing when the contact has no SDR/AE to notify
     (true for most prospects in this workspace). The deal drawer's Meeting
@@ -176,34 +219,26 @@ async def link_contact_as_meeting_booked(session: AsyncSession, contact: Contact
     if not contact.company_id:
         return False
 
-    from app.models.deal import Deal, DealContact
+    from app.models.deal import DealContact
 
-    deal_ids = (await session.execute(
-        select(Deal.id).where(
-            Deal.company_id == contact.company_id,
-            Deal.pipeline_type == "deal",
-            Deal.deleted_at.is_(None),
-        )
-    )).scalars().all()
-    if not deal_ids:
+    deal_id = await newest_open_deal_id(session, company_id=contact.company_id)
+    if deal_id is None:
         return False
 
-    changed = False
-    for deal_id in deal_ids:
-        existing_link = (await session.execute(
-            select(DealContact).where(
-                DealContact.deal_id == deal_id,
-                DealContact.contact_id == contact.id,
-            )
-        )).scalar_one_or_none()
-        if existing_link is None:
-            session.add(DealContact(deal_id=deal_id, contact_id=contact.id, role="primary"))
-            changed = True
-        elif existing_link.role not in ("primary", "champion"):
-            existing_link.role = "primary"
-            session.add(existing_link)
-            changed = True
-    return changed
+    existing_link = (await session.execute(
+        select(DealContact).where(
+            DealContact.deal_id == deal_id,
+            DealContact.contact_id == contact.id,
+        )
+    )).scalar_one_or_none()
+    if existing_link is None:
+        session.add(DealContact(deal_id=deal_id, contact_id=contact.id, role="primary"))
+        return True
+    if existing_link.role not in ("primary", "champion"):
+        existing_link.role = "primary"
+        session.add(existing_link)
+        return True
+    return False
 
 
 async def backfill_meeting_booked_contacts_for_new_deal(
@@ -270,29 +305,23 @@ async def _maybe_suggest_deal_from_disposition(
         most demos on accounts that already have a deal, and they still want the
         heads-up, so we no longer swallow the alert in that case.
 
-    Skipped only when the prospect has no owner to notify. De-duped per contact
-    so repeated saves of the same disposition don't spam the bell.
+    Skipped only when the prospect has no owner to notify. De-duped per
+    booking — the call activity, else the logged call time — so a second
+    meeting booked months later raises a new alert (the old per-contact key
+    swallowed every booking after the first, forever), while a double save of
+    the same call within _SUGGESTION_RESAVE_WINDOW doesn't spam the bell.
     """
     if disposition not in _MEETING_BOOKED_DISPOSITIONS:
         return False
 
-    from app.models.deal import Deal, DealContact
-
-    existing_deal_id = None
-    if contact.company_id:
-        row = (await session.execute(
-            select(Deal.id).where(Deal.company_id == contact.company_id).limit(1)
-        )).first()
-        existing_deal_id = row[0] if row else None
-    if existing_deal_id is None:
-        row = (await session.execute(
-            select(DealContact.deal_id).where(DealContact.contact_id == contact.id).limit(1)
-        )).first()
-        existing_deal_id = row[0] if row else None
-
     recipient_id = contact.sdr_id or contact.assigned_to_id
     if not recipient_id:
         return False
+
+    if await _recent_deal_suggestion_exists(session, recipient_id, contact.id):
+        return False
+
+    existing_deal_id = await newest_open_deal_id(session, company_id=contact.company_id, contact_id=contact.id)
 
     contact_name = f"{contact.first_name or ''} {contact.last_name or ''}".strip() or (contact.email or "Prospect")
     company_name = None
@@ -336,9 +365,40 @@ async def _maybe_suggest_deal_from_disposition(
             # having a Date of Meeting.
             "activity_id": str(activity_id) if activity_id else None,
         },
-        dedup_key=f"suggest_deal:{contact.id}",
+        dedup_key=f"suggest_deal:{contact.id}:{_booking_ref(contact, activity_id)}",
+        commit=False,
     )
     return True
+
+
+# A re-save of the same booking (double click, the prospect-page PUT followed by
+# the deal-page activity log) lands well inside this; a genuinely new booking
+# for the same prospect doesn't.
+_SUGGESTION_RESAVE_WINDOW = timedelta(minutes=15)
+
+
+def _booking_ref(contact: Contact, activity_id: Optional[UUID]) -> str:
+    """Identify one booking: the call activity when the caller has it, else the
+    call time the drawer stamps on the contact, else the day."""
+    if activity_id:
+        return str(activity_id)
+    if contact.call_last_at:
+        return contact.call_last_at.isoformat()
+    return datetime.utcnow().date().isoformat()
+
+
+async def _recent_deal_suggestion_exists(session: AsyncSession, user_id: UUID, contact_id: UUID) -> bool:
+    from app.models.notification import Notification
+
+    row = (await session.execute(
+        select(Notification.id).where(
+            Notification.user_id == user_id,
+            Notification.type == "meeting_booked_suggest_deal",
+            Notification.dedup_key.like(f"suggest_deal:{contact_id}%"),
+            Notification.created_at >= datetime.utcnow() - _SUGGESTION_RESAVE_WINDOW,
+        ).limit(1)
+    )).first()
+    return row is not None
 
 
 def _should_advance(current: Optional[str], target: str) -> bool:

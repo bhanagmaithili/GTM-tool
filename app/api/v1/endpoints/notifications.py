@@ -160,26 +160,45 @@ async def accept(notification_id: UUID, session: DBSession, user: CurrentUser):
       - meeting_booked_suggest_deal → {"deal_id": "...", "notification": {...}}
     """
     notification = await _own_or_404(session, user, notification_id)
-    if notification.accepted_at is not None:
-        raise HTTPException(409, "Notification already accepted.")
-    if notification.dismissed_at is not None:
-        raise HTTPException(409, "Notification was dismissed.")
-
-    result: dict[str, Any]
-    if notification.type == "meeting_booked_suggest_deal":
-        result = await _accept_meeting_booked(session, user, notification)
-    else:
+    _raise_if_closed(notification)
+    if notification.type != "meeting_booked_suggest_deal":
         raise HTTPException(400, f"Notification type {notification.type!r} has no accept handler.")
 
-    notification.accepted_at = datetime.utcnow()
-    if notification.read_at is None:
-        notification.read_at = notification.accepted_at
-    notification.updated_at = notification.accepted_at
+    # Claim the notification first, in the SAME transaction as the deal it
+    # creates. A double click or a second tab blocks on this row until the
+    # first accept commits, then matches nothing and gets 409 — it used to
+    # create a second deal. And any failure below rolls the claim back with
+    # everything else, so no orphan deal is left and the rep can retry.
+    now = datetime.utcnow()
+    claimed = (await session.execute(
+        update(Notification)
+        .where(
+            Notification.id == notification.id,
+            Notification.user_id == user.id,
+            Notification.accepted_at.is_(None),
+            Notification.dismissed_at.is_(None),
+        )
+        .values(accepted_at=now, read_at=notification.read_at or now, updated_at=now)
+        .returning(Notification.id)
+    )).first()
+    if claimed is None:
+        await session.refresh(notification)
+        _raise_if_closed(notification)
+        raise HTTPException(409, "Notification already accepted.")
+
+    result = await _accept_meeting_booked(session, user, notification)
     await session.commit()
     await session.refresh(notification)
 
     result["notification"] = NotificationRead.model_validate(notification, from_attributes=True).model_dump(mode="json")
     return result
+
+
+def _raise_if_closed(notification: Notification) -> None:
+    if notification.accepted_at is not None:
+        raise HTTPException(409, "Notification already accepted.")
+    if notification.dismissed_at is not None:
+        raise HTTPException(409, "Notification was dismissed.")
 
 
 async def _backfill_call_activity_deal_id(session, payload: dict, deal_id: UUID) -> None:
@@ -204,13 +223,19 @@ async def _backfill_call_activity_deal_id(session, payload: dict, deal_id: UUID)
 
 
 async def _accept_meeting_booked(session, user, notification: Notification) -> dict[str, Any]:
-    """Materialize a Deal from the action_payload."""
+    """Materialize a Deal from the action_payload.
+
+    Never commits: the accept endpoint commits this together with its claim on
+    the notification, so the deal exists if and only if the accept stuck.
+    """
     from app.models.activity import Activity
+    from app.models.company import Company
     from app.models.contact import Contact
     from app.models.deal import Deal, DealContact
     from app.repositories.deal import DealRepository
     from app.services.company_stage_milestones import record_deal_stage_milestone
     from app.services.deal_stages import get_configured_deal_stage_ids, get_configured_default_deal_stage
+    from app.services.disposition_effects import newest_open_deal_id
 
     payload = notification.action_payload or {}
     contact_id_raw = payload.get("contact_id")
@@ -231,31 +256,25 @@ async def _accept_meeting_booked(session, user, notification: Notification) -> d
     if not contact:
         raise HTTPException(404, "Contact has been deleted; can't create deal.")
 
-    # If a deal already exists for this contact — the alert was raised in
-    # "review" mode (deal_id baked into the payload), or one has since been
-    # created — there's nothing to materialize. Send the rep to the existing
-    # deal instead of erroring; the bell's accept action navigates to whatever
-    # deal_id we return.
-    target_deal_id = payload.get("deal_id")
-    if not target_deal_id:
-        # "Existing deal" must mean an existing OPEN deal. The old hardcoded
-        # exclusion list (["won","lost","closed_won","closed_lost"]) named two
-        # stages that don't exist and missed churned/not_a_fit/cold/nurture/
-        # on_hold/backlog — so a long-dead deal blocked conversion forever.
-        # The settings closed-group is the single source of truth.
+    # If an open deal already exists — the alert was raised in "review" mode
+    # (deal_id baked into the payload), or one has since been created —
+    # there's nothing to materialize. Send the rep to the existing deal
+    # instead of erroring; the bell's accept action navigates to whatever
+    # deal_id we return. "Open" is re-checked now: the baked-in deal may have
+    # closed or been deleted since the alert, and a booking must never be
+    # linked to one (the settings closed-group is the single source of truth,
+    # see newest_open_deal_id).
+    target_deal_id = None
+    baked_deal_id = _uuid_or_none(payload.get("deal_id"))
+    if baked_deal_id is not None:
         from app.services.deal_stages import get_closed_deal_stage_ids
 
-        closed_ids = await get_closed_deal_stage_ids(session)
-        existing = (await session.execute(
-            select(Deal.id)
-            .join(DealContact, DealContact.deal_id == Deal.id)
-            .where(
-                DealContact.contact_id == contact_id,
-                Deal.stage.notin_(closed_ids),
-            )
-            .limit(1)
-        )).first()
-        target_deal_id = str(existing[0]) if existing else None
+        baked = await session.get(Deal, baked_deal_id)
+        if baked and baked.deleted_at is None and baked.stage not in await get_closed_deal_stage_ids(session):
+            target_deal_id = str(baked.id)
+    if not target_deal_id:
+        existing_id = await newest_open_deal_id(session, company_id=contact.company_id, contact_id=contact_id)
+        target_deal_id = str(existing_id) if existing_id else None
     if target_deal_id:
         # "Review" mode — a deal already exists, so nothing gets created. But
         # this contact still just had their meeting-booked disposition marked,
@@ -279,7 +298,6 @@ async def _accept_meeting_booked(session, user, notification: Notification) -> d
             existing_link.role = "primary"
             session.add(existing_link)
         await _backfill_call_activity_deal_id(session, payload, UUID(str(target_deal_id)))
-        await session.commit()
         return {"deal_id": str(target_deal_id)}
 
     # Name the deal after the company so it matches the rest of the pipeline
@@ -304,29 +322,32 @@ async def _accept_meeting_booked(session, user, notification: Notification) -> d
         stage = await get_configured_default_deal_stage(session)
     now = datetime.utcnow()
 
-    # Route through DealRepository.create() rather than constructing the
-    # Deal model directly — the repository auto-generates required
-    # downstream fields (email_cc_alias being the NOT NULL one), runs
-    # slug normalization, and matches the path the regular POST /deals/
-    # endpoint takes so the two creation paths produce identical rows.
+    # Same row DealRepository.create() builds — including the NOT NULL
+    # email_cc_alias, slugged from the ACCOUNT's name like every other deal —
+    # but flushed rather than committed: repo.create() commits on its own,
+    # which used to persist the deal before the accept itself was recorded.
     repo = DealRepository(session)
-    deal = await repo.create({
-        "name": deal_name,
-        "pipeline_type": "deal",
-        "stage": stage,
-        "priority": "normal",
-        "company_id": contact.company_id,
-        "assigned_to_id": contact.assigned_to_id or user.id,
+    company = await session.get(Company, contact.company_id) if contact.company_id else None
+    deal = Deal(
+        name=deal_name,
+        pipeline_type="deal",
+        stage=stage,
+        priority="normal",
+        company_id=contact.company_id,
+        assigned_to_id=contact.assigned_to_id or user.id,
         # Preserve SDR-sourced pipeline credit through conversion.
-        "sdr_id": contact.sdr_id,
-        "source": "meeting_booked_notification",
-        "description": payload.get("reply_summary") or None,
-        "next_step": payload.get("next_step") or "Confirm meeting and prepare agenda",
-        "next_step_updated_at": now,
-        "stage_entered_at": now,
-        "tags": [],
-        "health": "green",
-    })
+        sdr_id=contact.sdr_id,
+        source="meeting_booked_notification",
+        description=payload.get("reply_summary") or None,
+        next_step=payload.get("next_step") or "Confirm meeting and prepare agenda",
+        next_step_updated_at=now,
+        stage_entered_at=now,
+        tags=[],
+        health="green",
+        email_cc_alias=await repo.generate_unique_email_cc_alias((company.name if company else None) or deal_name),
+    )
+    session.add(deal)
+    await session.flush()
 
     # Link the contact as the primary stakeholder.
     session.add(DealContact(deal_id=deal.id, contact_id=contact.id, role="primary"))
@@ -366,7 +387,11 @@ async def _accept_meeting_booked(session, user, notification: Notification) -> d
         logger.exception("record_deal_stage_milestone failed for new deal %s", deal.id)
 
     await _backfill_call_activity_deal_id(session, payload, deal.id)
+    return {"deal_id": str(deal.id), "deal_name": deal.name, "stage": deal.stage}
 
-    await session.commit()
-    full = await repo.get_with_joins(deal.id) or deal
-    return {"deal_id": str(full.id), "deal_name": full.name, "stage": full.stage}
+
+def _uuid_or_none(value) -> Optional[UUID]:
+    try:
+        return UUID(str(value)) if value else None
+    except (ValueError, TypeError):
+        return None
