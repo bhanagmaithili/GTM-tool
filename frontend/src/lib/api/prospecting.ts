@@ -123,6 +123,8 @@ export const outreachApi = {
       launched_pairs: number;
       skipped_no_email: number;
       skipped_already_launched: number;
+      // Prospects marked DNC / not interested / meeting booked are never launched.
+      skipped_terminal?: number;
       sequences_generated: number;
       pushed: number;
       failed: number;
@@ -146,6 +148,7 @@ export const outreachApi = {
       total_sequences: number;
       pushed: number;
       failed: number;
+      skipped_terminal?: number;
       results: Array<{ contact_id: string; email: string; status: string; error?: string }>;
     }>(`/api/v1/outreach/launch-company/${companyId}`, {
       method: "POST",

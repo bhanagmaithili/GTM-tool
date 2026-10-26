@@ -40,7 +40,8 @@ export type Enrollment = {
   contact_id: string;
   sequence_id: string;
   current_step: number;
-  status: "active" | "completed" | "removed";
+  // "stopped": ended by a terminal outcome (DNC, not interested, meeting booked…).
+  status: "active" | "completed" | "removed" | "stopped";
   enrolled_by: string;
   enrolled_at: string;
   completed_at?: string | null;

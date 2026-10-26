@@ -2150,9 +2150,11 @@ function AccountSourcingCompanyDetailPage() {
                     const account = prompt("Your connected sending email in Instantly:", "");
                     if (!account) return;
                     const name = prompt("Campaign name (optional):", `${company.name} Outreach`);
-                    const { outreachApi } = await import("../lib/api");
                     const result = await outreachApi.launchCompanyCampaign(company.id, account.trim(), (name || "").trim() || undefined);
-                    alert(`Campaign launched!\n${result.pushed} prospects added.\nFailed: ${result.failed}\nCampaign ID: ${result.instantly_campaign_id}`);
+                    const skippedTerminal = result.skipped_terminal
+                      ? `\nSkipped (do not contact / not interested / meeting booked): ${result.skipped_terminal}`
+                      : "";
+                    alert(`Campaign launched!\n${result.pushed} prospects added.\nFailed: ${result.failed}${skippedTerminal}\nCampaign ID: ${result.instantly_campaign_id}`);
                     load();
                   } catch (err: unknown) {
                     alert(`Launch failed: ${err instanceof Error ? err.message : String(err)}`);

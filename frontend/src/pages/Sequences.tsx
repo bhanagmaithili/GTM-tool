@@ -406,9 +406,15 @@ export default function Sequences() {
   const canEdit = (s: Sequence) => s.owner_id === user?.id || user?.role === "admin";
 
   const handleDelete = async (s: Sequence) => {
-    if (!window.confirm(`Delete "${s.name}"? Past enrollments and their task history are kept.`)) return;
-    await sequencesApi.remove(s.id);
-    load();
+    if (!window.confirm(`Delete "${s.name}"? This can't be undone.`)) return;
+    try {
+      await sequencesApi.remove(s.id);
+      load();
+    } catch (e) {
+      // A sequence anyone was ever enrolled in can't be deleted (the backend
+      // keeps enrollment history and answers 409 with the reason).
+      window.alert(e instanceof Error ? e.message : "Couldn't delete this sequence.");
+    }
   };
 
   const renderRow = (s: Sequence) => (
