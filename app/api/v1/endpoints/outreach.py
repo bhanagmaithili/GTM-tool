@@ -23,10 +23,10 @@ from app.models.outreach import (
     OutreachStepRead,
     OutreachStepUpdate,
 )
-from app.repositories.outreach import OutreachRepository
+from app.repositories.outreach import OutreachRepository, latest_sequence_first
 from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository
-from app.services.disposition_effects import _should_advance
+from app.services.disposition_effects import _should_advance, outreach_stop_reason
 from app.services.outreach_generator import generate_sequence
 from app.services.contact_access import (
     authorize_contact_edit,
@@ -860,22 +860,30 @@ async def launch_contacts_campaign(
 
     # ── Ensure each contact has a sequence (generate if missing) ──────────────
     seq_by_contact: dict[UUID, OutreachSequence] = {}
+    already_launched: set[UUID] = set()
     existing_result = await session.execute(
-        select(OutreachSequence).where(
-            OutreachSequence.contact_id.in_([c.id for c in contacts_with_email])
+        latest_sequence_first(
+            select(OutreachSequence).where(
+                OutreachSequence.contact_id.in_([c.id for c in contacts_with_email])
+            )
         )
     )
     for seq in existing_result.scalars().all():
+        # A contact can have several rows; the newest one decides.
+        if seq.contact_id in seq_by_contact or seq.contact_id in already_launched:
+            continue
         # Skip sequences that have already been launched — re-launching the
         # same contact into a new campaign would create duplicate Instantly
-        # leads and double-count engagement.
+        # leads and double-count engagement. (They are not regenerated either:
+        # that rewrote the launched copy and spent an AI call for nothing.)
         if _sequence_started(seq):
+            already_launched.add(seq.contact_id)
             continue
         seq_by_contact[seq.contact_id] = seq
 
     generated_count = 0
     for contact in contacts_with_email:
-        if contact.id in seq_by_contact:
+        if contact.id in seq_by_contact or contact.id in already_launched:
             continue
         generated = await generate_sequence(contact.id, session)
         if generated and not _sequence_started(generated):

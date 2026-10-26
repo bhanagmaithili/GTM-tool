@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from typing import Any, Optional
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.visibility import unscoped_for_background_job
@@ -34,6 +34,7 @@ from app.models.activity import Activity
 from app.models.contact import Contact
 from app.models.outreach import OutreachSequence, OutreachStep
 from app.models.user import User
+from app.repositories.outreach import latest_sequence_first
 
 
 # Cache of user-id -> display label inside a single lifecycle build. Avoids
@@ -160,26 +161,47 @@ def _steps_from_outreach(steps: list[OutreachStep], launched_at: Optional[dateti
     return normalized
 
 
+# The reconcilers accept a step's activity up to 12h before it was due (some
+# senders fire early), and nothing is due before launch — so older rows can
+# never match a step.
+_EARLY_FIRE_TOLERANCE = timedelta(hours=12)
+# Per-contact cap on activities read for one reconciliation.
+_ACTIVITY_WINDOW = 200
+
+
+def _activity_floor(launched_at: datetime, sdr_assigned_at: datetime | None) -> datetime:
+    floor = launched_at - _EARLY_FIRE_TOLERANCE
+    return max(floor, sdr_assigned_at) if sdr_assigned_at is not None else floor
+
+
 async def _load_activities(
     session: AsyncSession,
     contact_id: UUID,
+    launched_at: datetime,
     sdr_assigned_at: datetime | None = None,
 ) -> list[Activity]:
-    """Activity rows driving step reconciliation.
+    """Activity rows driving step reconciliation, oldest first.
 
-    Steps completed by a previous SDR are not the incoming rep's progress, so
-    anything older than the reassignment watermark is excluded (see
-    app/services/sdr_reassignment.py). Passing None keeps the full history.
+    The newest rows since launch: reading the oldest 200 of the contact's
+    whole history meant a busy prospect's current sequence was reconciled
+    against activity from long before it launched, and its real sends were
+    never seen (steps showed overdue, the sequence "stalled"). Steps completed
+    by a previous SDR are not the incoming rep's progress, so anything older
+    than the reassignment watermark is excluded too (see
+    app/services/sdr_reassignment.py).
     """
     stmt = (
         select(Activity)
-        .where(Activity.contact_id == contact_id)
-        .order_by(Activity.created_at.asc())
-        .limit(200)
+        .where(
+            Activity.contact_id == contact_id,
+            Activity.created_at >= _activity_floor(launched_at, sdr_assigned_at),
+        )
+        .order_by(Activity.created_at.desc())
+        .limit(_ACTIVITY_WINDOW)
     )
-    if sdr_assigned_at is not None:
-        stmt = stmt.where(Activity.created_at >= sdr_assigned_at)
-    return list((await session.execute(stmt)).scalars().all())
+    rows = list((await session.execute(stmt)).scalars().all())
+    rows.reverse()
+    return rows
 
 
 def _reconcile_email_step(
@@ -661,7 +683,9 @@ async def build_sequence_lifecycle(
 
     seq = (
         await session.execute(
-            select(OutreachSequence).where(OutreachSequence.contact_id == contact_id)
+            latest_sequence_first(
+                select(OutreachSequence).where(OutreachSequence.contact_id == contact_id)
+            ).limit(1)
         )
     ).scalars().first()
 
@@ -684,7 +708,7 @@ async def build_sequence_lifecycle(
     # Drawer path: full Activity rows so embedded event payloads render the
     # complete body / envelope / recording, and resolve rep display names.
     activities = (
-        await _load_activities(session, contact_id, contact.sdr_assigned_at)
+        await _load_activities(session, contact_id, seq.launched_at, contact.sdr_assigned_at)
         if seq.launched_at
         else []
     )
@@ -773,10 +797,12 @@ async def build_sequence_lifecycle_summaries(
 
     sequences = (
         await session.execute(
-            select(OutreachSequence).where(OutreachSequence.contact_id.in_(ids))
+            latest_sequence_first(
+                select(OutreachSequence).where(OutreachSequence.contact_id.in_(ids))
+            )
         )
     ).scalars().all()
-    # Mirror per-contact `.first()`: keep the first sequence seen per contact.
+    # Newest first, so this keeps the same row the per-contact path picks.
     seq_by_contact: dict[UUID, OutreachSequence] = {}
     for s in sequences:
         seq_by_contact.setdefault(s.contact_id, s)
@@ -794,22 +820,28 @@ async def build_sequence_lifecycle_summaries(
         for st in step_rows:
             steps_by_seq.setdefault(st.sequence_id, []).append(st)
 
-    # Only launched sequences consult activities. Cap per-contact at 200 (the
-    # per-contact LIMIT) via row_number() in ascending created_at order — the
-    # same window/order _load_activities uses — and select only the scalar
-    # columns the reconciler reads, with event_type pulled out of the JSONB so
-    # we never ship the ~28KB metadata blobs.
+    # Only launched sequences consult activities. Same window as
+    # _load_activities — the newest 200 per contact since (launch - 12h) and
+    # the SDR watermark — via row_number() over created_at DESC, selecting only
+    # the scalar columns the reconciler reads, with event_type pulled out of
+    # the JSONB so we never ship the ~28KB metadata blobs.
     launched_contact_ids = [
         cid for cid, s in seq_by_contact.items()
         if s.launched_at and cid in contacts_by_id
     ]
     acts_by_contact: dict[UUID, list[_LiteActivity]] = {}
     if launched_contact_ids:
+        launch_floor = case(
+            *(
+                (Activity.contact_id == cid, seq_by_contact[cid].launched_at - _EARLY_FIRE_TOLERANCE)
+                for cid in launched_contact_ids
+            ),
+        )
         rn = (
             func.row_number()
             .over(
                 partition_by=Activity.contact_id,
-                order_by=Activity.created_at.asc(),
+                order_by=Activity.created_at.desc(),
             )
             .label("rn")
         )
@@ -826,6 +858,7 @@ async def build_sequence_lifecycle_summaries(
             )
             .join(Contact, Contact.id == Activity.contact_id)
             .where(Activity.contact_id.in_(launched_contact_ids))
+            .where(Activity.created_at >= launch_floor)
             # Mirror _load_activities: drop steps completed before the current
             # SDR took the prospect over. WHERE applies before the window, so
             # the 200-row cap still counts only rows the reconciler will see.
@@ -847,7 +880,7 @@ async def build_sequence_lifecycle_summaries(
                     ranked.c.medium,
                     ranked.c.event_type,
                 )
-                .where(ranked.c.rn <= 200)
+                .where(ranked.c.rn <= _ACTIVITY_WINDOW)
                 .order_by(ranked.c.contact_id, ranked.c.created_at.asc())
             )
         ).all()
