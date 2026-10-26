@@ -427,3 +427,57 @@ async def test_create_deal_survives_a_failing_best_effort_helper(create_env):
     create_env.helpers.bump.assert_awaited_once()
     assert create_env.session.begin_nested.call_count == 4
     assert create_env.order[-1] == "commit"
+
+
+# ── D2: Drive links must be https Google Drive/Docs URLs ─────────────────────
+
+
+@pytest.mark.parametrize("link", [
+    "https://drive.google.com/file/d/abc/view?usp=drivesdk",
+    "https://docs.google.com/document/d/abc/edit",
+    "  https://docs.google.com/spreadsheets/d/abc  ",
+])
+def test_drive_link_accepts_google_drive_and_docs(link):
+    payload = deals.LinkDriveDocumentRequest(drive_file_id="abc", filename="x", web_view_link=link)
+    assert payload.web_view_link == link.strip()
+
+
+@pytest.mark.parametrize("link", [
+    "javascript:alert(document.cookie)",
+    "java\tscript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "http://drive.google.com/file/d/abc",
+    "https://evil.example/drive.google.com",
+    "https://drive.google.com@evil.example/x",
+    "drive.google.com/file/d/abc",
+])
+def test_drive_link_rejects_anything_else(link):
+    from pydantic import ValidationError as PydanticValidationError
+
+    with pytest.raises(PydanticValidationError):
+        deals.LinkDriveDocumentRequest(drive_file_id="abc", filename="x", web_view_link=link)
+
+
+def test_drive_link_may_be_omitted():
+    assert deals.LinkDriveDocumentRequest(drive_file_id="abc", filename="x").web_view_link is None
+    assert deals.LinkDriveDocumentRequest(drive_file_id="abc", filename="x", web_view_link="").web_view_link is None
+
+
+async def test_download_refuses_to_redirect_to_a_stored_unsafe_link(monkeypatch):
+    from app.models.deal_document import DealDocument
+
+    deal = _deal()
+    doc = DealDocument(
+        id=uuid4(), deal_id=deal.id, filename="x", source="drive",
+        drive_file_id="abc", drive_web_view_link="javascript:alert(1)",
+    )
+    session = _session()
+    session.get = AsyncMock(return_value=doc)
+    monkeypatch.setattr(deals, "_get_visible_deal_or_404", AsyncMock(return_value=deal))
+
+    with pytest.raises(deals.NotFoundError):
+        await deals.download_deal_document(deal.id, doc.id, session, _user())
+
+    doc.drive_web_view_link = "https://drive.google.com/file/d/abc/view"
+    response = await deals.download_deal_document(deal.id, doc.id, session, _user())
+    assert response.headers["location"] == "https://drive.google.com/file/d/abc/view"

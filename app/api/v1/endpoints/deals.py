@@ -3,16 +3,17 @@ import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, File, Query, Response, UploadFile
 from fastapi.responses import RedirectResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy import func, or_, select
 
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.core.exceptions import DuplicateDealError, NotFoundError, ValidationError
+from app.core.url_safety import UnsafeURLError, clean_web_url
 from app.models.activity import Activity, ActivityRead
 from app.models.contact import Contact
 from app.models.deal_document import DealDocument, DealDocumentRead
@@ -1258,12 +1259,42 @@ async def upload_deal_document(
     return DealDocumentRead(**doc.model_dump(exclude={"data"}))
 
 
+# Hosts a Google Drive "webViewLink" lives on. The link is rendered as a
+# clickable link and /download redirects to it, so anything else — a
+# javascript: URL above all — must never be stored.
+_GOOGLE_DRIVE_HOSTS = frozenset({"drive.google.com", "docs.google.com"})
+
+
+def _google_drive_link_or_none(value: Optional[str]) -> Optional[str]:
+    """``value`` if it is an https Google Drive/Docs URL, else None."""
+    try:
+        cleaned = clean_web_url(value)
+    except UnsafeURLError:
+        return None
+    if not cleaned:
+        return None
+    parts = urlsplit(cleaned)
+    if parts.scheme.lower() != "https" or (parts.hostname or "").lower() not in _GOOGLE_DRIVE_HOSTS:
+        return None
+    return cleaned
+
+
 class LinkDriveDocumentRequest(BaseModel):
     drive_file_id: str
     filename: str
     web_view_link: Optional[str] = None
     mime_type: Optional[str] = None
     size_bytes: Optional[int] = None
+
+    @field_validator("web_view_link")
+    @classmethod
+    def _drive_link_only(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        link = _google_drive_link_or_none(value)
+        if link is None:
+            raise ValueError("web_view_link must be an https Google Drive or Docs link")
+        return link
 
 
 @router.post("/{deal_id}/documents/drive", response_model=DealDocumentRead, status_code=201)
@@ -1317,9 +1348,12 @@ async def download_deal_document(deal_id: UUID, document_id: UUID, session: DBSe
     # directly without hitting this route at all; this is the defensive
     # fallback for a direct navigation.
     if doc.source == "drive":
-        if not doc.drive_web_view_link:
+        # Re-checked on the way out: rows saved before the link was validated
+        # on write may hold anything, and this route redirects to it.
+        link = _google_drive_link_or_none(doc.drive_web_view_link)
+        if not link:
             raise NotFoundError("This Drive link is no longer available.")
-        return RedirectResponse(doc.drive_web_view_link)
+        return RedirectResponse(link)
 
     if doc.data is None:
         raise NotFoundError("Document has no file content.")
