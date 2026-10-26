@@ -25,7 +25,7 @@ import ProvenanceBar from "../ProvenanceBar";
 import UnifiedTimeline from "../UnifiedTimeline";
 import ReplyComposer, { type ReplyContext } from "../ReplyComposer";
 import DealCallLogger from "./DealCallLogger";
-import { RichTextEditor, RichTextDisplay } from "../RichTextEditor";
+import RichTextField from "../RichTextField";
 
 interface Props {
   deal: Deal;
@@ -494,7 +494,7 @@ function DealAtAGlance({ deal, onPatch, qualificationDue }: { deal: Deal; onPatc
               </span>
             ) : null}
           </div>
-          <RichTextEditor
+          <RichTextField
             key={`qual-${deal.id}-${(deal.qualification_reason ?? "").slice(0, 64)}`}
             value={deal.qualification_reason}
             onChange={(html) => {
@@ -504,6 +504,7 @@ function DealAtAGlance({ deal, onPatch, qualificationDue }: { deal: Deal; onPatc
               }
             }}
             placeholder="Why is this deal qualified? Capture the qualification criteria / reason…"
+            label="Qualification criteria"
             minHeight={70}
             contentClassName={undefined}
           />
@@ -2153,10 +2154,11 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
               paragraph inside the contenteditable. */}
           <div>
             <div style={{ fontSize: 12, fontWeight: 600, color: "#5e738b", marginBottom: 8 }}>Description</div>
-            <RichTextEditor
+            <RichTextField
               value={deal.description}
               onChange={(html) => patchDeal({ description: html || null } as Partial<Deal>)}
               placeholder="Add notes about this deal…"
+              label="Description"
               minHeight={100}
             />
           </div>
