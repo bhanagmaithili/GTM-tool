@@ -32,6 +32,7 @@ import { KnowledgeSourcePanel } from "../components/zippy/KnowledgeSourcePanel";
 import DangerZonePanel from "../components/DangerZonePanel";
 import { useAuth } from "../lib/AuthContext";
 import { useToast } from "../lib/ToastContext";
+import { parseEmailList } from "../lib/emailList";
 import type {
   ClickUpCrmSettings,
   DealStageSettings,
@@ -49,6 +50,10 @@ import type {
   TeamActivityReportSettings,
   WeeklyDigestSettings,
 } from "../types";
+
+type RecipientGroup = "salesReport" | "weeklyDigest" | "teamActivity";
+type RecipientField = "recipients" | "nonprod_recipients";
+const RECIPIENT_FIELDS: RecipientField[] = ["recipients", "nonprod_recipients"];
 
 type SettingsTab = "email-sync" | "outreach-ai" | "pipeline" | "permissions" | "pre-meeting" | "reports" | "sync-schedule" | "zippy" | "zippy-prompt" | "notifications" | "system-health" | "trash" | "danger-zone";
 
@@ -220,6 +225,10 @@ export default function SettingsPage() {
   const [teamActivityReportSettings, setTeamActivityReportSettings] = useState<TeamActivityReportSettings | null>(null);
   const [savingTeamActivityReportSettings, setSavingTeamActivityReportSettings] = useState(false);
   const [sendingTeamActivityReportTest, setSendingTeamActivityReportTest] = useState(false);
+  // Raw text of the report recipient boxes while they're being edited, keyed
+  // "group.field". Parsing on every keystroke used to eat commas and spaces
+  // ("a@x.com, b@y.com" became "a@x.comb@y.com"); now it happens on save.
+  const [recipientDrafts, setRecipientDrafts] = useState<Partial<Record<`${RecipientGroup}.${RecipientField}`, string>>>({});
   // Live email alert on every pipeline stage move (separate from the
   // scheduled reports above — this fires immediately, not on a cron).
   const [stageAlertEmailsDraft, setStageAlertEmailsDraft] = useState("");
@@ -1117,12 +1126,49 @@ export default function SettingsPage() {
     setSalesReportSettings({ ...salesReportSettings, [field]: value });
   };
 
-  const updateSalesReportList = (field: "recipients" | "nonprod_recipients", value: string) => {
-    updateSalesReportField(
-      field,
-      value.split(",").map((item) => item.trim()).filter(Boolean) as SalesReportSettings[typeof field],
-    );
+  const recipientDraftValue = (group: RecipientGroup, field: RecipientField, saved: string[] | undefined) =>
+    recipientDrafts[`${group}.${field}`] ?? (saved ?? []).join(", ");
+
+  const setRecipientDraft = (group: RecipientGroup, field: RecipientField, value: string) =>
+    setRecipientDrafts((prev) => ({ ...prev, [`${group}.${field}`]: value }));
+
+  const invalidRecipients = (group: RecipientGroup, field: RecipientField): string[] => {
+    const draft = recipientDrafts[`${group}.${field}`];
+    return draft === undefined ? [] : parseEmailList(draft).invalid;
   };
+
+  const invalidRecipientsHint = (group: RecipientGroup, field: RecipientField) => {
+    const invalid = invalidRecipients(group, field);
+    return invalid.length ? (
+      <span role="alert" style={{ fontSize: 12, color: "#b42336" }}>Not a valid email: {invalid.join(", ")}</span>
+    ) : null;
+  };
+
+  // The saved lists with this group's edited boxes parsed in, or null (and an
+  // error naming the bad entries) when any of them isn't a valid email.
+  const resolveRecipientDrafts = (group: RecipientGroup, saved: Record<RecipientField, string[]>): Record<RecipientField, string[]> | null => {
+    const resolved = { ...saved };
+    const invalid: string[] = [];
+    for (const field of RECIPIENT_FIELDS) {
+      const draft = recipientDrafts[`${group}.${field}`];
+      if (draft === undefined) continue;
+      const parsed = parseEmailList(draft);
+      invalid.push(...parsed.invalid);
+      resolved[field] = parsed.emails;
+    }
+    if (invalid.length) {
+      setError(`Fix these recipients before saving — not valid emails: ${invalid.join(", ")}`);
+      return null;
+    }
+    return resolved;
+  };
+
+  const clearRecipientDrafts = (group: RecipientGroup) =>
+    setRecipientDrafts((prev) => {
+      const next = { ...prev };
+      for (const field of RECIPIENT_FIELDS) delete next[`${group}.${field}`];
+      return next;
+    });
 
   const toggleSalesReportDay = (day: string) => {
     if (!salesReportSettings) return;
@@ -1144,12 +1190,15 @@ export default function SettingsPage() {
 
   const handleSaveSalesReportSettings = async () => {
     if (!salesReportSettings) return;
-    setSavingSalesReportSettings(true);
     setError(null);
     setMessage(null);
+    const lists = resolveRecipientDrafts("salesReport", salesReportSettings);
+    if (!lists) return;
+    setSavingSalesReportSettings(true);
     try {
-      const updated = await settingsApi.updateSalesReportSettings(salesReportSettings);
+      const updated = await settingsApi.updateSalesReportSettings({ ...salesReportSettings, ...lists });
       setSalesReportSettings(updated);
+      clearRecipientDrafts("salesReport");
       setMessage("Sales report settings saved");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save sales report settings");
@@ -1241,21 +1290,17 @@ export default function SettingsPage() {
     setWeeklyDigestSettings({ ...weeklyDigestSettings, [field]: value });
   };
 
-  const updateWeeklyDigestList = (field: "recipients" | "nonprod_recipients", value: string) => {
-    updateWeeklyDigestField(
-      field,
-      value.split(",").map((item) => item.trim()).filter(Boolean) as WeeklyDigestSettings[typeof field],
-    );
-  };
-
   const handleSaveWeeklyDigestSettings = async () => {
     if (!weeklyDigestSettings) return;
-    setSavingWeeklyDigestSettings(true);
     setError(null);
     setMessage(null);
+    const lists = resolveRecipientDrafts("weeklyDigest", weeklyDigestSettings);
+    if (!lists) return;
+    setSavingWeeklyDigestSettings(true);
     try {
-      const updated = await settingsApi.updateWeeklyDigestSettings(weeklyDigestSettings);
+      const updated = await settingsApi.updateWeeklyDigestSettings({ ...weeklyDigestSettings, ...lists });
       setWeeklyDigestSettings(updated);
+      clearRecipientDrafts("weeklyDigest");
       setMessage("Weekly digest settings saved");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save weekly digest settings");
@@ -1293,21 +1338,17 @@ export default function SettingsPage() {
     setTeamActivityReportSettings({ ...teamActivityReportSettings, [field]: value });
   };
 
-  const updateTeamActivityReportList = (field: "recipients" | "nonprod_recipients", value: string) => {
-    updateTeamActivityReportField(
-      field,
-      value.split(",").map((item) => item.trim()).filter(Boolean) as TeamActivityReportSettings[typeof field],
-    );
-  };
-
   const handleSaveTeamActivityReportSettings = async () => {
     if (!teamActivityReportSettings) return;
-    setSavingTeamActivityReportSettings(true);
     setError(null);
     setMessage(null);
+    const lists = resolveRecipientDrafts("teamActivity", teamActivityReportSettings);
+    if (!lists) return;
+    setSavingTeamActivityReportSettings(true);
     try {
-      const updated = await settingsApi.updateTeamActivityReportSettings(teamActivityReportSettings);
+      const updated = await settingsApi.updateTeamActivityReportSettings({ ...teamActivityReportSettings, ...lists });
       setTeamActivityReportSettings(updated);
+      clearRecipientDrafts("teamActivity");
       setMessage("Team activity report settings saved");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save team activity report settings");
@@ -1408,10 +1449,16 @@ export default function SettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, stageAlertEmailsLoaded]);
 
+  const stageAlertInvalid = parseEmailList(stageAlertEmailsDraft).invalid;
+
   const handleSaveStageAlertEmails = async () => {
+    const { emails, invalid } = parseEmailList(stageAlertEmailsDraft);
+    if (invalid.length) {
+      toast.error(`Not valid emails: ${invalid.join(", ")}`, "Fix the recipients first");
+      return;
+    }
     setSavingStageAlertEmails(true);
     try {
-      const emails = stageAlertEmailsDraft.split(",").map((e) => e.trim()).filter(Boolean);
       await performanceApi.updateSettings({ stage_change_alert_emails: emails });
       toast.success("Stage-change alert recipients saved.", "Settings saved");
     } catch (error) {
@@ -2626,7 +2673,8 @@ export default function SettingsPage() {
 
               <label style={{ display: "grid", gap: 8 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: "#142335" }}>Production recipients</span>
-                <textarea value={(salesReportSettings?.recipients ?? []).join(", ")} onChange={(e) => updateSalesReportList("recipients", e.target.value)} disabled={!canManageReports || !salesReportSettings} rows={3} style={{ padding: 12, resize: "vertical" }} />
+                <textarea value={recipientDraftValue("salesReport", "recipients", salesReportSettings?.recipients)} onChange={(e) => setRecipientDraft("salesReport", "recipients", e.target.value)} disabled={!canManageReports || !salesReportSettings} rows={3} style={{ padding: 12, resize: "vertical" }} />
+                {invalidRecipientsHint("salesReport", "recipients")}
                 <span className="crm-muted" style={{ fontSize: 12 }}>Comma-separated emails for production scheduled reports. Staging does not send to this full list.</span>
               </label>
 
@@ -2638,7 +2686,8 @@ export default function SettingsPage() {
                 </label>
                 <label style={{ display: "grid", gap: 8 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: "#142335" }}>Non-production allowed recipients</span>
-                  <textarea value={(salesReportSettings?.nonprod_recipients ?? []).join(", ")} onChange={(e) => updateSalesReportList("nonprod_recipients", e.target.value)} disabled={!canManageReports || !salesReportSettings} rows={2} style={{ padding: 12, resize: "vertical" }} />
+                  <textarea value={recipientDraftValue("salesReport", "nonprod_recipients", salesReportSettings?.nonprod_recipients)} onChange={(e) => setRecipientDraft("salesReport", "nonprod_recipients", e.target.value)} disabled={!canManageReports || !salesReportSettings} rows={2} style={{ padding: 12, resize: "vertical" }} />
+                  {invalidRecipientsHint("salesReport", "nonprod_recipients")}
                   <span className="crm-muted" style={{ fontSize: 12 }}>Only these addresses can receive staging report emails. Keep this as your email while testing.</span>
                 </label>
               </div>
@@ -2682,6 +2731,9 @@ export default function SettingsPage() {
                   placeholder="manager@beacon.li"
                   style={{ padding: 12, resize: "vertical" }}
                 />
+                {stageAlertInvalid.length ? (
+                  <span role="alert" style={{ fontSize: 12, color: "#b42336" }}>Not a valid email: {stageAlertInvalid.join(", ")}</span>
+                ) : null}
                 <span className="crm-muted" style={{ fontSize: 12 }}>Comma-separated emails. Each gets a message with Deal, Move, Changed by, and When for every stage move. Leave empty to turn this off.</span>
               </label>
               {isAdmin ? (
@@ -2786,7 +2838,8 @@ export default function SettingsPage() {
 
               <label style={{ display: "grid", gap: 8 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: "#142335" }}>Production recipients</span>
-                <textarea value={(weeklyDigestSettings?.recipients ?? []).join(", ")} onChange={(e) => updateWeeklyDigestList("recipients", e.target.value)} disabled={!isAdmin || !weeklyDigestSettings} rows={3} style={{ padding: 12, resize: "vertical" }} />
+                <textarea value={recipientDraftValue("weeklyDigest", "recipients", weeklyDigestSettings?.recipients)} onChange={(e) => setRecipientDraft("weeklyDigest", "recipients", e.target.value)} disabled={!isAdmin || !weeklyDigestSettings} rows={3} style={{ padding: 12, resize: "vertical" }} />
+                {invalidRecipientsHint("weeklyDigest", "recipients")}
                 <span className="crm-muted" style={{ fontSize: 12 }}>Comma-separated emails. Every recipient receives the identical full digest.</span>
               </label>
 
@@ -2798,7 +2851,8 @@ export default function SettingsPage() {
                 </label>
                 <label style={{ display: "grid", gap: 8 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: "#142335" }}>Non-production allowed recipients</span>
-                  <textarea value={(weeklyDigestSettings?.nonprod_recipients ?? []).join(", ")} onChange={(e) => updateWeeklyDigestList("nonprod_recipients", e.target.value)} disabled={!isAdmin || !weeklyDigestSettings} rows={2} style={{ padding: 12, resize: "vertical" }} />
+                  <textarea value={recipientDraftValue("weeklyDigest", "nonprod_recipients", weeklyDigestSettings?.nonprod_recipients)} onChange={(e) => setRecipientDraft("weeklyDigest", "nonprod_recipients", e.target.value)} disabled={!isAdmin || !weeklyDigestSettings} rows={2} style={{ padding: 12, resize: "vertical" }} />
+                  {invalidRecipientsHint("weeklyDigest", "nonprod_recipients")}
                   <span className="crm-muted" style={{ fontSize: 12 }}>Only these addresses can receive staging digest emails. Keep this as your email while testing.</span>
                 </label>
               </div>
@@ -2877,7 +2931,8 @@ export default function SettingsPage() {
 
               <label style={{ display: "grid", gap: 8 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: "#142335" }}>Production recipients</span>
-                <textarea value={(teamActivityReportSettings?.recipients ?? []).join(", ")} onChange={(e) => updateTeamActivityReportList("recipients", e.target.value)} disabled={!isAdmin || !teamActivityReportSettings} rows={3} style={{ padding: 12, resize: "vertical" }} />
+                <textarea value={recipientDraftValue("teamActivity", "recipients", teamActivityReportSettings?.recipients)} onChange={(e) => setRecipientDraft("teamActivity", "recipients", e.target.value)} disabled={!isAdmin || !teamActivityReportSettings} rows={3} style={{ padding: 12, resize: "vertical" }} />
+                {invalidRecipientsHint("teamActivity", "recipients")}
                 <span className="crm-muted" style={{ fontSize: 12 }}>Comma-separated emails. Anyone on this list gets the full report — Calls, Email, and LinkedIn numbers for every AE and SDR.</span>
               </label>
 
@@ -2889,7 +2944,8 @@ export default function SettingsPage() {
                 </label>
                 <label style={{ display: "grid", gap: 8 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: "#142335" }}>Non-production allowed recipients</span>
-                  <textarea value={(teamActivityReportSettings?.nonprod_recipients ?? []).join(", ")} onChange={(e) => updateTeamActivityReportList("nonprod_recipients", e.target.value)} disabled={!isAdmin || !teamActivityReportSettings} rows={2} style={{ padding: 12, resize: "vertical" }} />
+                  <textarea value={recipientDraftValue("teamActivity", "nonprod_recipients", teamActivityReportSettings?.nonprod_recipients)} onChange={(e) => setRecipientDraft("teamActivity", "nonprod_recipients", e.target.value)} disabled={!isAdmin || !teamActivityReportSettings} rows={2} style={{ padding: 12, resize: "vertical" }} />
+                  {invalidRecipientsHint("teamActivity", "nonprod_recipients")}
                   <span className="crm-muted" style={{ fontSize: 12 }}>Only these addresses can receive staging report emails. Keep this as your email while testing.</span>
                 </label>
               </div>
