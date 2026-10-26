@@ -13,8 +13,9 @@ import { useDialog } from "../hooks/useDialog";
 import { useMobileLayout } from "../hooks/useMobileLayout";
 import PagedCards from "../components/PagedCards";
 import type { Activity, Company, Contact, CrmImportResponse, Deal, DealStageSetting, PipelineSummarySettings, RolePermissionsSettings, User } from "../types";
-import { avatarColor, formatCurrency, formatDate, formatDateOnly, getInitials, parseDateOnly } from "../lib/utils";
+import { avatarColor, formatDate, formatDateOnly, getInitials, parseDateOnly } from "../lib/utils";
 import { formatCurrencyAmount } from "../lib/currencies";
+import { formatCurrencyTotals, hasPositiveTotal, totalsByCurrency, type CurrencyTotal } from "./pipeline/currencyTotals";
 import { EVENT_OPTIONS, MARKETING_LEAD_SOURCES, MARKETING_SOURCE_LABELS, parseMarketingSource, serializeMarketingSource } from "../lib/dealSources";
 // Split out of the board chunk: neither renders until the user asks for it
 // (a card click, a view-mode switch), but statically imported they made
@@ -251,16 +252,6 @@ function downloadCsv(filename: string, rows: CsvRow[]) {
 
 function fileSafeSegment(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "pipeline";
-}
-
-// Compact $ for the quiet weighted-pipeline lines ("$1.2M", "$410k", "$950").
-function compactCurrency(value: number): string {
-  if (!Number.isFinite(value)) return "$0";
-  const sign = value < 0 ? "-" : "";
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
-  return `${sign}$${Math.round(abs)}`;
 }
 
 // Engagement timestamps are naive-UTC (no trailing Z). Parsing them with a bare
@@ -521,7 +512,7 @@ function prospectPatch(stage: ProspectStageId): Partial<Contact> {
 }
 
 
-function SummaryCard({ label, value, tone = "default", action, sub }: { label: string; value: string | number; tone?: "default" | "accent" | "success"; action?: ReactNode; sub?: string }) {
+function SummaryCard({ label, value, tone = "default", action, sub, subTitle }: { label: string; value: string | number; tone?: "default" | "accent" | "success"; action?: ReactNode; sub?: string; subTitle?: string }) {
   const toneClass = tone === "accent" ? " pr-summary-tile--accent" : tone === "success" ? " pr-summary-tile--success" : "";
   return (
     <div className={`pr-summary-tile${toneClass}`}>
@@ -529,7 +520,7 @@ function SummaryCard({ label, value, tone = "default", action, sub }: { label: s
         <span>{value}</span>
         {action}
       </div>
-      {sub && <div className="pr-summary-sub" title={sub}>{sub}</div>}
+      {sub && <div className="pr-summary-sub" title={subTitle ?? sub}>{sub}</div>}
       <div className="pr-summary-label" title={label}>{label}</div>
     </div>
   );
@@ -1263,7 +1254,8 @@ function BoardLoadError({ message, onRetry }: { message: string; onRetry: () => 
   );
 }
 
-function BoardColumn({ stage, count, totalValue, weightedValue, dropActive, onAdd, onExport, onDrop, children }: { stage: StageMeta; count: number; totalValue?: number; weightedValue?: number; dropActive: boolean; onAdd?: () => void; onExport?: () => void; onDrop: () => void; children: ReactNode }) {
+function BoardColumn({ stage, count, totals, dropActive, onAdd, onExport, onDrop, children }: { stage: StageMeta; count: number; totals?: CurrencyTotal[]; dropActive: boolean; onAdd?: () => void; onExport?: () => void; onDrop: () => void; children: ReactNode }) {
+  const totalLabel = totals ? formatCurrencyTotals(totals) : null;
   const columnRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -1300,11 +1292,11 @@ function BoardColumn({ stage, count, totalValue, weightedValue, dropActive, onAd
             {onAdd && <button onClick={onAdd} style={{ width: 22, height: 22, borderRadius: 7, border: "1px solid #dbe6f2", background: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#7a96b0" }}><Plus size={12} /></button>}
           </div>
         </div>
-        {typeof totalValue === "number" && Number.isFinite(totalValue) && (
+        {totals && totalLabel && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 14, minWidth: 0 }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: "#68788d", textTransform: "uppercase", letterSpacing: "0.05em" }}>Total</span>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: totalValue > 0 ? "#4d7c0f" : "#94a3b8", letterSpacing: "0.01em" }}>
-              {formatCurrency(totalValue)}
+            <span style={{ fontSize: 11, fontWeight: 600, color: "#68788d", textTransform: "uppercase", letterSpacing: "0.05em", flexShrink: 0 }}>Total</span>
+            <span title={totalLabel.title} style={{ fontSize: 12.5, fontWeight: 700, color: hasPositiveTotal(totals) ? "#4d7c0f" : "#94a3b8", letterSpacing: "0.01em", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {totalLabel.text}
             </span>
           </div>
         )}
@@ -2296,16 +2288,13 @@ export default function Pipeline() {
   const dealWeighted = useMemo(() => {
     if (!stageProbabilities) return null;
     const visible = Object.values(filteredDealBoard).flat();
+    // Per currency, like the column totals: a weighted sum over mixed
+    // currencies printed as "$" was meaningless.
     const weightedFor = (stageIds: string[]) => {
       const wanted = new Set(stageIds);
-      return visible.reduce((sum, deal) => {
-        if (!wanted.has(deal.stage)) return sum;
-        const value = Number(deal.value ?? 0);
-        if (!Number.isFinite(value)) return sum;
-        return sum + value * (stageProbabilities[deal.stage] ?? 0);
-      }, 0);
+      return totalsByCurrency(visible.filter((deal) => wanted.has(deal.stage)), (deal) => stageProbabilities[deal.stage] ?? 0);
     };
-    const buckets: Partial<Record<SummaryCardKey, number>> = {
+    const buckets: Partial<Record<SummaryCardKey, CurrencyTotal[]>> = {
       active: weightedFor(pipelineSummaryConfig.deal.active),
       tofu: weightedFor(pipelineSummaryConfig.deal.tofu),
       mofu: weightedFor(pipelineSummaryConfig.deal.mofu),
@@ -2345,12 +2334,14 @@ export default function Pipeline() {
   const visibleSummaryCards = tab === "deal" ? pipelineSummaryConfig.deal.visible_cards : pipelineSummaryConfig.prospect.visible_cards;
   const summaryCards = SUMMARY_CARD_META.filter((card) => visibleSummaryCards.includes(card.key)).map((card) => {
     const weighted = tab === "deal" && dealWeighted ? dealWeighted[card.key] : undefined;
+    const weightedLabel = weighted && hasPositiveTotal(weighted) ? formatCurrencyTotals(weighted, { compact: true }) : null;
     return {
       ...card,
       value: summary[card.key],
       // Quiet weighted-$ line under the count — only where probabilities are
       // loaded and the bucket has weighted value ("wtd $410k").
-      sub: weighted != null && weighted > 0 ? `wtd ${compactCurrency(weighted)}` : undefined,
+      sub: weightedLabel ? `wtd ${weightedLabel.text}` : undefined,
+      subTitle: weightedLabel ? `Weighted: ${weightedLabel.title}` : undefined,
     };
   });
   const currentBoardLoading = tab === "deal" ? loadingDeals : loadingProspects;
@@ -2362,6 +2353,7 @@ export default function Pipeline() {
         ...card,
         value: "—" as string | number,
         sub: undefined as string | undefined,
+        subTitle: undefined as string | undefined,
       }))
     : summaryCards;
   const canImportCrm =
@@ -2448,6 +2440,9 @@ export default function Pipeline() {
       "Company": deal.company_name || company?.name || "",
       "Stage": stage.label,
       "Value": deal.value ?? "",
+      // Values are in the deal's own currency — without this column a
+      // spreadsheet sum silently mixed USD and INR.
+      "Currency": deal.value != null ? (deal.currency_code || "USD").toUpperCase() : "",
       "Owner": deal.assigned_rep_name || "",
       "Geography": deal.geography || normalizeGeo(company?.region) || "",
       "Health": deal.health || "",
@@ -3084,7 +3079,7 @@ export default function Pipeline() {
           </div>
           <div className="pr-summary-grid">
             {summaryCardsToRender.map((card) => (
-              <SummaryCard key={card.key} label={card.label} value={card.value} tone={card.tone ?? "default"} sub={card.sub} />
+              <SummaryCard key={card.key} label={card.label} value={card.value} tone={card.tone ?? "default"} sub={card.sub} subTitle={card.subTitle} />
             ))}
           </div>
           <button
@@ -3309,16 +3304,13 @@ export default function Pipeline() {
                 const divider = index > 0 && (tab === "deal" ? effectiveDealStages[index - 1]?.group : effectiveProspectStages[index - 1]?.group) === "active" && stage.group === "closed";
                 const dealItems = filteredDealBoard[stage.id] ?? [];
                 const prospectItems = filteredProspects[stage.id as ProspectStageId] ?? [];
-                const dealTotal = dealItems.reduce((sum, deal) => { const n = Number(deal.value); return sum + (Number.isFinite(n) ? n : 0); }, 0);
-                // Weighted column total = raw total × stage probability. Shown
-                // only for active-group stages with a configured probability
-                // (closed columns would just echo the raw total or $0).
-                const stageProb = stageProbabilities?.[stage.id];
-                const weightedTotal = tab === "deal" && !currentBoardLoading && stage.group === "active" && typeof stageProb === "number" ? dealTotal * stageProb : undefined;
+                // Per currency — a column can hold USD and INR deals, and
+                // their raw values must not be added together.
+                const dealTotals = totalsByCurrency(dealItems);
                 return (
                   <div key={stage.id} style={{ display: "flex", gap: 12, height: "100%" }}>
                     {divider && <div style={{ width: 1, background: "linear-gradient(180deg, #dbe6f2 0%, transparent 100%)", margin: "28px 2px 0", alignSelf: "stretch" }} />}
-                    <BoardColumn stage={stage} count={currentBoardLoading ? 0 : tab === "deal" ? dealItems.length : prospectItems.length} totalValue={currentBoardLoading || tab !== "deal" ? undefined : dealTotal} weightedValue={weightedTotal} dropActive={dragItem ? (dragItem.kind === "deal" ? tab === "deal" && dragItem.fromStage !== stage.id : tab === "prospect" && dragItem.fromStage !== stage.id) : false} onAdd={tab === "deal" ? () => setCreateDealStage(stage.id) : undefined} onExport={currentBoardLoading ? undefined : () => exportPipelineCsv({ stage })} onDrop={() => tab === "deal" ? handleDealDrop(stage.id) : handleProspectDrop(stage.id as ProspectStageId)}>
+                    <BoardColumn stage={stage} count={currentBoardLoading ? 0 : tab === "deal" ? dealItems.length : prospectItems.length} totals={currentBoardLoading || tab !== "deal" ? undefined : dealTotals} dropActive={dragItem ? (dragItem.kind === "deal" ? tab === "deal" && dragItem.fromStage !== stage.id : tab === "prospect" && dragItem.fromStage !== stage.id) : false} onAdd={tab === "deal" ? () => setCreateDealStage(stage.id) : undefined} onExport={currentBoardLoading ? undefined : () => exportPipelineCsv({ stage })} onDrop={() => tab === "deal" ? handleDealDrop(stage.id) : handleProspectDrop(stage.id as ProspectStageId)}>
                       {currentBoardLoading ? (
                         Array.from({ length: stage.group === "active" ? 3 : 1 }).map((_, skeletonIndex) => (
                           <LoadingCard key={`${stage.id}-skeleton-${skeletonIndex}`} kind={tab === "deal" ? "deal" : "prospect"} />
