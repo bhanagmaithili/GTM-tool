@@ -1,14 +1,40 @@
-from typing import List
+from datetime import datetime
+from email.utils import parsedate_to_datetime
+from typing import Any, List, Optional
 from uuid import UUID
 
 from fastapi import APIRouter
 
 from app.core.dependencies import CurrentUser, DBSession
+from app.core.exceptions import ValidationError
+from app.core.url_safety import UnsafeURLError, clean_web_url, safe_web_url_or_none
+from app.models.meeting import to_naive_utc
 from app.models.signal import Signal, SignalCreate, SignalRead
 from app.repositories.company import CompanyRepository
 from app.repositories.signal import SignalRepository
 
 router = APIRouter(prefix="/signals", tags=["signals"])
+
+
+def _published_at(value: Any) -> Optional[datetime]:
+    """A news item's published_at as naive UTC, or None when unreadable.
+
+    The news client returns an ISO string (or the raw RSS pubDate when it
+    could not parse it). signals.published_at is TIMESTAMP WITHOUT TIME ZONE,
+    and handing asyncpg a str — or an aware datetime — 500'd the refresh.
+    """
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return to_naive_utc(value)
+    try:
+        return to_naive_utc(str(value))
+    except ValueError:
+        pass
+    try:
+        return to_naive_utc(parsedate_to_datetime(str(value)))
+    except (TypeError, ValueError, IndexError):
+        return None
 
 
 @router.get("/company/{company_id}", response_model=List[SignalRead])
@@ -46,9 +72,11 @@ async def refresh_company_signals(company_id: UUID, session: DBSession, current_
             signal_type=sig_type,
             source="google_news",
             title=title,
-            url=article.get("url"),
+            # Vendor data, rendered as a link: keep the article, drop a
+            # non-web URL.
+            url=safe_web_url_or_none(article.get("url")),
             summary=article.get("summary") or article.get("description"),
-            published_at=article.get("published_at"),
+            published_at=_published_at(article.get("published_at")),
         )
         session.add(signal)
         created += 1
@@ -59,7 +87,13 @@ async def refresh_company_signals(company_id: UUID, session: DBSession, current_
 
 @router.post("/", response_model=SignalRead, status_code=201)
 async def create_signal(payload: SignalCreate, session: DBSession, current_user: CurrentUser):
-    return await SignalRepository(session).create(payload.model_dump())
+    data = payload.model_dump()
+    try:
+        data["url"] = clean_web_url(data.get("url"))
+    except UnsafeURLError as exc:
+        raise ValidationError(str(exc)) from exc
+    data["published_at"] = _published_at(data.get("published_at"))
+    return await SignalRepository(session).create(data)
 
 
 @router.delete("/{signal_id}", status_code=204)
