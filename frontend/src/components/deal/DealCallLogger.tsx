@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { Phone, Save, Loader2, CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
-import { CallRecordingPanel, type AISuggestion } from "../../pages/contacts/CallRecordingPanel";
+import { useEffect, useRef, useState } from "react";
+import { Phone, Save, Loader2, CheckCircle2, ChevronDown } from "lucide-react";
+import { CallRecordingPanel, type AISuggestion, type CallRecordingPanelHandle } from "../../pages/contacts/CallRecordingPanel";
 import { activitiesApi } from "../../lib/api";
+import { useToast } from "../../lib/ToastContext";
 import { CALL_DISPOSITION_OPTIONS, formatCallDisposition } from "../../lib/prospectWorkflow";
 import type { Activity, Deal, DealContact } from "../../types";
 
@@ -62,12 +63,29 @@ export default function DealCallLogger({
   dealContacts,
   onLogged,
   onPatchDeal,
+  onBusyChange,
 }: {
   deal: Deal;
   dealContacts: DealContact[];
   onLogged: () => void;
   onPatchDeal: (data: Partial<Deal>) => Promise<void> | void;
+  /** True while a call is being recorded or uploaded — the drawer won't close. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
+  const toast = useToast();
+  const recorderRef = useRef<CallRecordingPanelHandle | null>(null);
+  // While the mic is recording or the audio is uploading, switching the
+  // callee (which remounts the recorder) or collapsing the logger would drop
+  // the audio, or attach it to whoever is picked next.
+  const [recordingBusy, setRecordingBusy] = useState(false);
+  const onBusyChangeRef = useRef(onBusyChange);
+  useEffect(() => {
+    onBusyChangeRef.current = onBusyChange;
+  });
+  useEffect(() => {
+    onBusyChangeRef.current?.(recordingBusy);
+  }, [recordingBusy]);
+  useEffect(() => () => onBusyChangeRef.current?.(false), []);
   const [open, setOpen] = useState(false);
   const [contactId, setContactId] = useState("");
   const [disposition, setDisposition] = useState("");
@@ -101,6 +119,19 @@ export default function DealCallLogger({
   const handleSave = async () => {
     if (!disposition) return;
     setSaving(true);
+    // Stop + upload a running recording first so its id goes on this call,
+    // instead of the audio being dropped when the recorder resets.
+    let attachedRecordingId = recordingId;
+    try {
+      attachedRecordingId = (await recorderRef.current?.finishRecording()) ?? recordingId;
+    } catch (error) {
+      setSaving(false);
+      toast.error(
+        `${error instanceof Error ? error.message : "The recording didn't upload."} Save again to log the call without it.`,
+        "Recording not saved",
+      );
+      return;
+    }
     try {
       const dc = contactId ? dealContacts.find((x) => x.contact_id === contactId) : undefined;
       const who = dc ? contactLabel(dc) : (deal.name || "this deal");
@@ -124,7 +155,7 @@ export default function DealCallLogger({
           call_status: callStatus,
           followup_at: followIso,
           logged_at: new Date().toISOString(),
-          ...(recordingId ? { recording_id: recordingId } : {}),
+          ...(attachedRecordingId ? { recording_id: attachedRecordingId } : {}),
         },
       } as Partial<Activity>);
 
@@ -139,6 +170,10 @@ export default function DealCallLogger({
       setDisposition("");
       setNotes("");
       setRecordingId(null);
+    } catch (error) {
+      // Nothing was logged; keep the form so the rep can retry. (A failed
+      // next-step update is reported by onPatchDeal itself.)
+      toast.error(error instanceof Error ? error.message : "The call could not be logged.", "Call not saved");
     } finally {
       setSaving(false);
     }
@@ -158,6 +193,10 @@ export default function DealCallLogger({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        // Collapsing unmounts the recorder — not while it holds audio.
+        disabled={recordingBusy}
+        title={recordingBusy ? "Stop the recording first" : undefined}
+        aria-expanded={open}
         style={{
           width: "100%", display: "flex", alignItems: "center", gap: 11,
           padding: "12px 14px", border: "none", background: "transparent",
@@ -201,6 +240,8 @@ export default function DealCallLogger({
               <select
                 value={contactId}
                 onChange={(e) => setContactId(e.target.value)}
+                disabled={recordingBusy}
+                title={recordingBusy ? "Stop the recording before switching who you called" : undefined}
                 style={{ ...inputStyle, marginTop: 5 }}
               >
                 <option value="">— No specific contact —</option>
@@ -218,10 +259,12 @@ export default function DealCallLogger({
               callee gives a fresh recorder. */}
           <CallRecordingPanel
             key={contactId || deal.id}
+            ref={recorderRef}
             contactId={contactId || undefined}
             dealId={deal.id}
             onRecordingChange={setRecordingId}
             onSuggestion={handleSuggestion}
+            onBusyChange={setRecordingBusy}
           />
 
           <div>

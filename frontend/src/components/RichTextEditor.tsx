@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
-import DOMPurify from "dompurify";
+import { sanitizeHtml, toEditorHtml } from "./richText";
 import {
   Bold, Italic, List, ListOrdered, Link as LinkIcon,
   Code, Quote, Strikethrough, Heading2, Undo2, Redo2,
@@ -21,6 +21,10 @@ import {
  * Why Tiptap and not BlockNote: Tiptap is ~50KB smaller, has no BlockNote-
  * specific schema, and gives us a simple, deterministic HTML output the
  * backend can store in the existing Text columns (no schema migration).
+ *
+ * Still the heaviest thing on the deal drawer by far, so nothing imports this
+ * file statically: RichTextField shows the note and lazy-loads this editor
+ * on first focus, and richText.ts holds the sanitizer for everyone else.
  */
 
 interface RichTextEditorProps {
@@ -35,6 +39,8 @@ interface RichTextEditorProps {
   readOnly?: boolean;
   /** Optional extra class for the contenteditable surface. */
   contentClassName?: string;
+  /** Focus the editor (cursor at the end) as soon as it mounts. */
+  autoFocus?: boolean;
 }
 
 function ToolbarButton({
@@ -192,15 +198,6 @@ function Toolbar({ editor }: { editor: Editor | null }) {
   );
 }
 
-export function sanitizeHtml(input: string): string {
-  if (!input) return "";
-  return DOMPurify.sanitize(input, {
-    USE_PROFILES: { html: true },
-    ALLOWED_ATTR: ["href", "target", "rel", "class", "title"],
-    FORBID_TAGS: ["script", "style", "iframe", "object", "embed"],
-  });
-}
-
 export function RichTextEditor({
   value,
   onChange,
@@ -208,6 +205,7 @@ export function RichTextEditor({
   minHeight = 120,
   readOnly = false,
   contentClassName,
+  autoFocus = false,
 }: RichTextEditorProps) {
   // Normalize incoming plain-text into a tiny HTML paragraph so the editor
   // doesn't render a string literal as HTML (browsers would, but it's safer
@@ -215,15 +213,14 @@ export function RichTextEditor({
   const initialHtml = useMemo(() => {
     // Empty value must be a valid doc, otherwise ProseMirror refuses to mount
     // and the editor silently shows nothing. Always seed with a paragraph.
-    if (!value) return "<p></p>";
-    if (/<[a-z][\s\S]*>/i.test(value)) return value;
-    return `<p>${value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")}</p>`;
+    return toEditorHtml(value) || "<p></p>";
   }, []); // initial only — we re-set below if value changes externally
 
   const editor = useEditor({
     // Create after React commits. A drawer can suspend or be replaced before
     // its first effect; an editor created during render may already be destroyed.
     immediatelyRender: false,
+    autofocus: autoFocus ? "end" : false,
     extensions: [
       StarterKit.configure({
         link: false, // configured explicitly below (StarterKit v3 includes Link)
@@ -260,12 +257,7 @@ export function RichTextEditor({
     const next = value ?? "";
     const current = editor.getHTML();
     if (next !== current) {
-      editor.commands.setContent(
-        next && !/<[a-z][\s\S]*>/i.test(next)
-          ? `<p>${next.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")}</p>`
-          : next,
-        { emitUpdate: false },
-      );
+      editor.commands.setContent(toEditorHtml(next), { emitUpdate: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, editor]);
@@ -297,28 +289,4 @@ export function RichTextEditor({
   );
 }
 
-/** Read-only renderer for stored HTML — sanitizes then injects. */
-export function RichTextDisplay({ html }: { html?: string | null }) {
-  const clean = useMemo(() => sanitizeHtml(html ?? ""), [html]);
-  const [hasContent, setHasContent] = useState(false);
-  useEffect(() => {
-    // Strip wrapper tags; if there's no actual content, render the dash.
-    const stripped = clean
-      .replace(/<p>\s*<\/p>/gi, "")
-      .replace(/<br\s*\/?>/gi, "")
-      .replace(/&nbsp;/g, "")
-      .trim();
-    setHasContent(stripped.length > 0);
-  }, [clean]);
-  if (!hasContent) {
-    return <span style={{ color: "#94a3b8" }}>—</span>;
-  }
-  return (
-    <div
-      // Pre-sanitized; dangerouslySetInnerHTML is intentional.
-      dangerouslySetInnerHTML={{ __html: clean }}
-      className="rte-display"
-      style={{ fontSize: 13, lineHeight: 1.55, color: "#1f2d3d", wordBreak: "break-word" }}
-    />
-  );
-}
+export default RichTextEditor;

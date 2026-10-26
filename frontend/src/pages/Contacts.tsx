@@ -1,6 +1,6 @@
 import { canEditRecord, canDeleteProspects } from "../lib/recordAccess";
 import "./prospects-refresh.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { accountSourcingApi, activitiesApi, angelMappingApi, assignmentsApi, buildContactQuery, companiesApi, contactsApi, dealsApi, outreachApi, pushApi, remindersApi, sequencesApi, eventsApi } from "../lib/api";
 import { getCachedRolePermissions, getCachedUsers } from "../lib/cachedFetch";
@@ -14,7 +14,10 @@ import {
   Building2, Target, Settings2, Phone, Upload, Download, MoreHorizontal,
   Mail, Clock, PhoneCall, Globe, X, AlertTriangle, ArrowLeftRight, EyeOff, GripVertical,
   Mic, ArrowRight, MessageCircle, MessageSquare, Send, Linkedin, Pencil, Check, Repeat, CalendarDays,
+  MailPlus, ClipboardPen,
 } from "lucide-react";
+import { safeHref } from "../lib/safeHref";
+import { humanizeEnum } from "../lib/labels";
 import { avatarColor, formatDomain, getInitials, gmailComposeUrl } from "../lib/utils";
 import {
   CALL_DISPOSITION_OPTIONS,
@@ -66,6 +69,8 @@ import type { ProspectImportSummary, ProspectingTab } from "./contacts/types";
 import { EMAIL_LOG_OUTCOME_OPTIONS, ProgressCell, deriveSequenceStatusFromEmailLog, getManualEmailLog } from "./contacts/ProgressCell";
 import { LifecycleDrawer } from "./contacts/LifecycleDrawer";
 import { CallRecordingPanel, type AISuggestion, type CallRecordingPanelHandle } from "./contacts/CallRecordingPanel";
+import { hasRecordingConsent } from "./contacts/callRecordingConsent";
+import { useDialog } from "../hooks/useDialog";
 import { PreCallIntelPanel } from "./contacts/PreCallIntelPanel";
 import { ProspectingTabButton } from "./contacts/ProspectingTabButton";
 import { AngelOverviewCard, SnapshotRow, StrengthBadge } from "./contacts/AngelOverviewCard";
@@ -234,6 +239,23 @@ const lastCallPresets: { label: string; getRange: () => DateRangeValue }[] = [
 // once, remembered by a flag, then never touch their order again.
 const COLUMN_ORDER_MIGRATION_KEY = "crm.contacts.tableColumns.actionMovedLeft";
 
+// CreateDealModal's company picker searches the server itself (and loads
+// the prefilled company by id), so Prospects passes no catalog.
+const EMPTY_COMPANIES: Company[] = [];
+
+// Icon-only secondary buttons in the pinned Action column.
+const ICON_ACTION_STYLE: React.CSSProperties = {
+  width: 34,
+  height: 38,
+  borderRadius: 10,
+  padding: 0,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  cursor: "pointer",
+  flexShrink: 0,
+};
+
 function migrateActionColumnLeft(columns: ContactTableColumnKey[]): ContactTableColumnKey[] {
   try {
     if (localStorage.getItem(COLUMN_ORDER_MIGRATION_KEY)) return columns;
@@ -312,7 +334,6 @@ export default function Contacts() {
   // Fetched with the SAME filters as the list, minus the tile filter itself,
   // so each tile keeps showing its category's count while one is active.
   const [engagementStats, setEngagementStats] = useState<ContactEngagementStats | null>(null);
-  const [companyOptions, setCompanyOptions] = useState<Company[]>([]);
   const [teamUsers, setTeamUsers] = useState<User[]>([]);
   const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [contactsTotal, setContactsTotal] = useState(0);
@@ -396,6 +417,9 @@ export default function Contacts() {
   // if any. Threaded into the Activity row's metadata on save so the
   // lifecycle drawer can later surface the transcript.
   const [currentRecordingId, setCurrentRecordingId] = useState<string | null>(null);
+  // True while the drawer's recorder is recording or uploading. Skip / close
+  // would unmount it then and drop the audio (or hand it to the next prospect).
+  const [recordingBusy, setRecordingBusy] = useState(false);
   const [callStatus, setCallStatus] = useState("attempted");
   const [savingDisposition, setSavingDisposition] = useState(false);
   // Activities logged during the current call session — prepended to the
@@ -521,6 +545,14 @@ export default function Contacts() {
       .map((key) => CONTACT_TABLE_COLUMNS.find((column) => column.key === key))
       .filter((column): column is typeof CONTACT_TABLE_COLUMNS[number] => Boolean(column)),
     [tableColumns],
+  );
+  // Action is rendered last and pinned to the scroller's right edge
+  // (.prospect-sticky-action). Even moved left of the reference columns, the
+  // table was 2,119px wide in a 1,142px scroller at 1440px, so Call and Email
+  // started off-screen on every row.
+  const renderedColumns = useMemo(
+    () => [...visibleColumns.filter((column) => column.key !== "action"), ...visibleColumns.filter((column) => column.key === "action")],
+    [visibleColumns],
   );
   const visibleCompanySelectionOptions = useMemo(() => {
     const byCompany = new Map<string, { id: string; name: string; count: number }>();
@@ -993,20 +1025,6 @@ export default function Contacts() {
         );
       })
       .catch(() => setTeamUsers([]));
-  }, []);
-
-  // Seed the company filter with common CRM companies; the searchable selector
-  // also loads the larger CRM + Account Sourcing catalog when opened.
-  useEffect(() => {
-    companiesApi
-      .listAll()
-      .then((rows) => {
-        const opts = rows
-          .filter((company) => company.id && (company.name || company.domain))
-          .sort((a, b) => a.name.localeCompare(b.name));
-        setCompanyOptions(opts);
-      })
-      .catch(() => setCompanyOptions([]));
   }, []);
 
   useEffect(() => {
@@ -1525,7 +1543,9 @@ export default function Contacts() {
     // recording auto-starts. Previously this fired only at the END of the
     // countdown, so there was nothing to dial during the wait.
     performDial(contact);
-    startDialCountdown(contact);
+    // The countdown auto-starts the mic, so it waits for the one-time
+    // recording notice; until it is acknowledged the panel shows the notice.
+    if (hasRecordingConsent()) startDialCountdown(contact);
   };
 
   // Re-dial a different number for the same prospect while the call drawer is
@@ -1577,6 +1597,20 @@ export default function Contacts() {
   const saveCallDisposition = async (opts?: { advance?: boolean }) => {
     if (!callContact || !callDisposition) return;
     setSavingDisposition(true);
+    // Stop + upload a running recording before saving, so it is attached to
+    // THIS prospect's call. Save & next used to drop it mid-recording, or
+    // attach an upload that finished later to the next prospect.
+    let recordingId = currentRecordingId;
+    try {
+      recordingId = (await callRecordingRef.current?.finishRecording()) ?? currentRecordingId;
+    } catch (error) {
+      setSavingDisposition(false);
+      toast.error(
+        `${error instanceof Error ? error.message : "The recording didn't upload."} Save again to log the call without it.`,
+        "Recording not saved",
+      );
+      return;
+    }
     try {
       const derivedSeqStatus = deriveSequenceStatusFromCallDisposition(
         callDisposition,
@@ -1647,7 +1681,7 @@ export default function Contacts() {
             call_status: callStatus,
             followup_at: followupIso,
             logged_at: nowIso,
-            ...(currentRecordingId ? { recording_id: currentRecordingId } : {}),
+            ...(recordingId ? { recording_id: recordingId } : {}),
           },
           // Link to the recording if one was attached. The lifecycle
           // drawer's activity timeline reads this to surface the
@@ -1716,12 +1750,23 @@ export default function Contacts() {
   // Skip — discard any unsaved input and jump straight to the next callable
   // prospect. If there's no next prospect, just close the drawer.
   const handleSkip = () => {
+    if (recordingBusy) return;
     if (nextCallable) {
       void openCallSidebar(nextCallable);
     } else {
       setCallContact(null);
     }
   };
+
+  const requestCloseCallDrawer = () => {
+    if (recordingBusy) {
+      toast.info("Stop the recording (or wait for the upload) before closing.", "Call recording in progress");
+      return;
+    }
+    setCallContact(null);
+  };
+  const callDrawerTitleId = useId();
+  const callDrawerRef = useDialog<HTMLDivElement>(requestCloseCallDrawer, Boolean(callContact));
 
   const saveLinkedinTouch = async () => {
     if (!linkedinContact || !linkedinStatus) return;
@@ -1759,6 +1804,9 @@ export default function Contacts() {
       try {
         await activitiesApi.create({
           type: "linkedin",
+          // Reports count LinkedIn touches by medium; without it quick logs
+          // were missing from the Team Activity Report.
+          medium: "linkedin",
           source: "manual",
           content: activityContent,
           contact_id: linkedinContact.id,
@@ -3064,9 +3112,11 @@ export default function Contacts() {
                   {/* Company */}
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     <div style={{ width: "100%" }}>
+                      {/* Searches the server after two characters and loads the
+                          selected company by id — no need to download every
+                          company row on page load just to seed this list. */}
                       <SearchableCompanySelect
                       value={companyFilter}
-                        companies={companyOptions}
                         onChange={(companyId) => setCompanyFilter(companyId ?? "")}
                         placeholder="Search company..."
                         noneLabel="All companies"
@@ -3414,7 +3464,10 @@ export default function Contacts() {
                               <button type="button" onClick={() => moveTableColumn(column.key, -1)} disabled={!active} title="Move left" style={{ border: "none", background: "transparent", cursor: active ? "grab" : "default", color: active ? "#7a8ea4" : "#c5d1de", display: "inline-flex" }}>
                                 <GripVertical size={13} />
                               </button>
-                              <span style={{ flex: 1, fontSize: 12.5, color: "#24364b", fontWeight: 600 }}>{column.label}</span>
+                              <span style={{ flex: 1, fontSize: 12.5, color: "#24364b", fontWeight: 600 }}>
+                                {column.label}
+                                {column.key === "action" && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: "#8aa0b6" }}>· pinned right</span>}
+                              </span>
                               <button type="button" onClick={() => toggleTableColumn(column.key)} style={{ border: "1px solid #dce8f4", background: active ? "#f3fbe3" : "#fff", color: active ? "#4d7c0f" : "#546679", borderRadius: 8, padding: "4px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}>
                                 <EyeOff size={11} />
                                 {active ? "Hide" : "Show"}
@@ -3763,8 +3816,14 @@ export default function Contacts() {
                             />
                           </th>
                         )}
-                        {visibleColumns.map((column) => (
-                          <th key={column.key} style={{ position: "sticky", top: 0, zIndex: 2, background: "#f7faff" }}>{column.label}</th>
+                        {renderedColumns.map((column) => (
+                          <th
+                            key={column.key}
+                            className={column.key === "action" ? "prospect-sticky-action" : undefined}
+                            style={{ position: "sticky", top: 0, zIndex: column.key === "action" ? 3 : 2, background: "#f7faff" }}
+                          >
+                            {column.label}
+                          </th>
                         ))}
                       </tr>
                     </thead>
@@ -3782,7 +3841,7 @@ export default function Contacts() {
                               />
                             </td>
                           )}
-                          {visibleColumns.map((column) => {
+                          {renderedColumns.map((column) => {
                             switch (column.key) {
                               case "name": {
                                 const persona = c.persona_type ? personaChipStyle(c.persona_type) : null;
@@ -3851,7 +3910,7 @@ export default function Contacts() {
                                         )}
                                         {c.seniority && (
                                           <p style={{ fontSize: 11.5, color: "#7d8ea6", fontWeight: 600, lineHeight: 1.2, margin: 0 }}>
-                                            {c.seniority}
+                                            {humanizeEnum(c.seniority)}
                                           </p>
                                         )}
                                         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 2 }}>
@@ -4261,8 +4320,16 @@ export default function Contacts() {
                                 ];
                                 const hasMultipleNumbers = allNumbers.length > 1;
                                 const isPhoneMenuOpen = openPhoneMenuId === c.id;
+                                const linkedinHref = safeHref(c.linkedin_url);
                                 return (
-                                  <td key={column.key} onClick={(e) => e.stopPropagation()}>
+                                  <td
+                                    key={column.key}
+                                    className="prospect-sticky-action"
+                                    onClick={(e) => e.stopPropagation()}
+                                    // Sticky cells stack in row order; lift this one while
+                                    // its menu is open so the next rows don't cover it.
+                                    style={{ zIndex: openActionsId === c.id || isPhoneMenuOpen ? 6 : 1 }}
+                                  >
                                     <div style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 8 }}>
                                       {/* Call button + a caption showing how many
                                           times this prospect was called and how
@@ -4383,19 +4450,21 @@ export default function Contacts() {
                                       {/* Email "Log" — the email twin of the LinkedIn Log button.
                                           Gmail compose records nothing, so without this a personally
                                           sent email stayed grey "Not sent" in the progress cell. */}
-                                      <button type="button" onClick={(e) => { e.stopPropagation(); setEmailLogContact(c); setEmailLogStatus(getManualEmailLog(c)?.status || "sent"); setEmailLogNotes(""); }} style={{ height: 38, borderRadius: 10, border: "1px solid #bfd8c7", background: "#ecfdf3", color: "#1f7a4d", padding: "0 10px", display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 700 }} title="Log an email you sent or a reply you received" disabled={!canEditRecord(user, c)}>
-                                        <Mail size={13} /> Log
+                                      {/* Secondary actions are icon buttons (tooltip + label for
+                                          screen readers) so the pinned column stays narrow. */}
+                                      <button type="button" onClick={(e) => { e.stopPropagation(); setEmailLogContact(c); setEmailLogStatus(getManualEmailLog(c)?.status || "sent"); setEmailLogNotes(""); }} style={{ ...ICON_ACTION_STYLE, border: "1px solid #bfd8c7", background: "#ecfdf3", color: "#1f7a4d" }} title="Log an email you sent or a reply you received" aria-label="Log email" disabled={!canEditRecord(user, c)}>
+                                        <MailPlus size={15} />
                                       </button>
-                                      <a href={c.linkedin_url || undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); if (!c.linkedin_url) e.preventDefault(); }} style={{ height: 38, borderRadius: 10, border: "1px solid #b8d4f0", background: c.linkedin_url ? "#e8f2ff" : "#f6f8fb", color: c.linkedin_url ? "#0a66c2" : "#9aa8b7", padding: "0 10px", display: "inline-flex", alignItems: "center", gap: 6, cursor: c.linkedin_url ? "pointer" : "default", fontSize: 12.5, fontWeight: 700, textDecoration: "none" }} title={c.linkedin_url ? "Open LinkedIn profile" : "No LinkedIn profile"}>
-                                        <Link2 size={13} /> LinkedIn
+                                      <a href={linkedinHref} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); if (!linkedinHref) e.preventDefault(); }} style={{ ...ICON_ACTION_STYLE, border: "1px solid #b8d4f0", background: linkedinHref ? "#e8f2ff" : "#f6f8fb", color: linkedinHref ? "#0a66c2" : "#9aa8b7", cursor: linkedinHref ? "pointer" : "default", textDecoration: "none" }} title={linkedinHref ? "Open LinkedIn profile" : "No LinkedIn profile"} aria-label="Open LinkedIn profile" aria-disabled={!linkedinHref}>
+                                        <Linkedin size={15} />
                                       </a>
-                                      <button type="button" onClick={(e) => { e.stopPropagation(); setLinkedinContact(c); setLinkedinStatus(c.linkedin_status && c.linkedin_status !== "none" ? c.linkedin_status : "sent"); setLinkedinNotes(""); }} style={{ height: 38, borderRadius: 10, border: "1px solid #ddd6fe", background: "#f5f3ff", color: "#6d28d9", padding: "0 10px", display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 700 }} title="Log LinkedIn touch" disabled={!canEditRecord(user, c)}>
-                                        <Link2 size={13} /> Log
+                                      <button type="button" onClick={(e) => { e.stopPropagation(); setLinkedinContact(c); setLinkedinStatus(c.linkedin_status && c.linkedin_status !== "none" ? c.linkedin_status : "sent"); setLinkedinNotes(""); }} style={{ ...ICON_ACTION_STYLE, border: "1px solid #ddd6fe", background: "#f5f3ff", color: "#6d28d9" }} title="Log LinkedIn touch" aria-label="Log LinkedIn touch" disabled={!canEditRecord(user, c)}>
+                                        <ClipboardPen size={15} />
                                       </button>
-                                      <button type="button" disabled={!canEditRecord(user, c) || (!c.phone)} onClick={(e) => { e.stopPropagation(); if (c.phone) { setWhatsappContact(c); setWhatsappOutcome("sent"); setWhatsappNotes(""); } }} style={{ height: 38, borderRadius: 10, border: "1px solid #b7e3c5", background: c.phone ? "#e7f9ef" : "#f6f8fb", color: c.phone ? "#0f9d58" : "#9aa8b7", padding: "0 10px", display: "inline-flex", alignItems: "center", gap: 6, cursor: c.phone ? "pointer" : "default", fontSize: 12.5, fontWeight: 700 }} title={c.phone ? "WhatsApp & log message" : "No phone number"}>
-                                        <MessageCircle size={13} /> WhatsApp
+                                      <button type="button" disabled={!canEditRecord(user, c) || (!c.phone)} onClick={(e) => { e.stopPropagation(); if (c.phone) { setWhatsappContact(c); setWhatsappOutcome("sent"); setWhatsappNotes(""); } }} style={{ ...ICON_ACTION_STYLE, border: "1px solid #b7e3c5", background: c.phone ? "#e7f9ef" : "#f6f8fb", color: c.phone ? "#0f9d58" : "#9aa8b7", cursor: c.phone ? "pointer" : "default" }} title={c.phone ? "WhatsApp & log message" : "No phone number"} aria-label="WhatsApp and log message">
+                                        <MessageCircle size={15} />
                                       </button>
-                                      <button type="button" onClick={(e) => { e.stopPropagation(); setOpenActionsId((current) => (current === c.id ? null : c.id)); }} style={{ width: 38, height: 38, borderRadius: 12, border: "1px solid #dce8f4", background: "#fff", color: "#4a6580", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }} title="Prospect actions">
+                                      <button type="button" onClick={(e) => { e.stopPropagation(); setOpenActionsId((current) => (current === c.id ? null : c.id)); }} style={{ width: 38, height: 38, borderRadius: 12, border: "1px solid #dce8f4", background: "#fff", color: "#4a6580", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }} title="Prospect actions" aria-label="More prospect actions" aria-expanded={openActionsId === c.id}>
                                         <MoreHorizontal size={16} />
                                       </button>
                                       {openActionsId === c.id ? (
@@ -4808,7 +4877,7 @@ export default function Contacts() {
       {convertDealContact ? (
         <CreateDealModal
           defaultStage="qualified_lead"
-          companies={companyOptions}
+          companies={EMPTY_COMPANIES}
           users={teamUsers}
           stages={DEFAULT_DEAL_STAGES}
           initialCompanyId={convertDealContact.company_id ?? undefined}
@@ -5271,7 +5340,8 @@ export default function Contacts() {
           }}>
             <div className="prospect-call-drawer-backdrop" style={{ flex: 1, background: "rgba(10,20,40,0.45)", backdropFilter: "blur(2px)" }} />
 
-            <div className="prospect-call-drawer-panel" style={{
+            <div ref={callDrawerRef} role="dialog" aria-modal="true" aria-labelledby={callDrawerTitleId} tabIndex={-1} className="prospect-call-drawer-panel" style={{
+              outline: "none",
               width: "min(1180px, 95vw)", maxWidth: "100vw",
               background: "#ffffff",
               borderLeft: "1px solid #d5e3ef",
@@ -5339,9 +5409,11 @@ export default function Contacts() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setCallContact(null)}
+                      onClick={requestCloseCallDrawer}
+                      disabled={recordingBusy}
                       aria-label="Close"
-                      style={{ width: 30, height: 30, borderRadius: 9, border: "1px solid #d5e3ef", background: "#fff", color: "#546679", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                      title={recordingBusy ? "Stop the recording first" : "Close"}
+                      style={{ width: 30, height: 30, borderRadius: 9, border: "1px solid #d5e3ef", background: "#fff", color: "#546679", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: recordingBusy ? "not-allowed" : "pointer", opacity: recordingBusy ? 0.5 : 1 }}
                     >
                       <X size={14} />
                     </button>
@@ -5351,7 +5423,7 @@ export default function Contacts() {
                       {getInitials(`${callContact.first_name} ${callContact.last_name}`)}
                     </div>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 21, fontWeight: 800, color: "#0f1f33", letterSpacing: "-0.02em", lineHeight: 1.2 }}>
+                      <div id={callDrawerTitleId} style={{ fontSize: 21, fontWeight: 800, color: "#0f1f33", letterSpacing: "-0.02em", lineHeight: 1.2 }}>
                         {callContact.first_name} {callContact.last_name}
                       </div>
                       {callContact.title && (
@@ -5445,7 +5517,7 @@ export default function Contacts() {
                     </button>
                     {callContact.linkedin_url && (
                       <a
-                        href={callContact.linkedin_url}
+                        href={safeHref(callContact.linkedin_url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, padding: "8px 10px", borderRadius: 10, background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", textDecoration: "none" }}
@@ -5491,6 +5563,7 @@ export default function Contacts() {
                   ref={callRecordingRef}
                   contactId={callContact.id}
                   onRecordingChange={setCurrentRecordingId}
+                  onBusyChange={setRecordingBusy}
                   onSuggestion={(s: AISuggestion) => {
                     handleCallDispositionChange(s.disposition);
                     // Don't clobber notes the rep already typed — only
@@ -5906,7 +5979,8 @@ export default function Contacts() {
                   <button
                     type="button"
                     onClick={handleSkip}
-                    title={nextCallable ? `Skip to ${nextCallable.first_name} ${nextCallable.last_name}` : "Close drawer"}
+                    disabled={recordingBusy}
+                    title={recordingBusy ? "Stop the recording first — or Save to keep it" : nextCallable ? `Skip to ${nextCallable.first_name} ${nextCallable.last_name}` : "Close drawer"}
                     style={{
                       flexShrink: 0,
                       padding: "13px 16px",
@@ -5916,7 +5990,8 @@ export default function Contacts() {
                       color: "#64748b",
                       fontSize: 13.5,
                       fontWeight: 700,
-                      cursor: "pointer",
+                      cursor: recordingBusy ? "not-allowed" : "pointer",
+                      opacity: recordingBusy ? 0.5 : 1,
                       display: "flex",
                       alignItems: "center",
                       gap: 6,

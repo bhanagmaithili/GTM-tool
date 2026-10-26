@@ -1,13 +1,18 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { Mic, Square, Loader2, CheckCircle2, AlertTriangle, Sparkles, History, RefreshCw, Edit3, Save, XCircle, FileText, ChevronDown, ChevronRight, Pause, Play, Trash2 } from "lucide-react";
 import { callRecordingsApi } from "../../lib/api";
 import type { CallRecording } from "../../types";
+import { acknowledgeRecordingConsent, getRecordingConsent } from "./callRecordingConsent";
+import { formatCallDisposition } from "../../lib/prospectWorkflow";
 
 /**
  * In-browser call recording panel for the manual-call drawer.
  *
  * Flow:
- *   1. One-time consent gate (per browser, persisted in localStorage).
+ *   1. One-time consent gate (per browser, persisted in localStorage — see
+ *      callRecordingConsent.ts). Neither the Record button nor the drawers'
+ *      auto-start can open the mic until the rep has acknowledged it, and
+ *      uploads carry that acknowledgement's timestamp.
  *   2. Click "Record" → MediaRecorder captures the laptop mic at
  *      audio/webm;codecs=opus. Live timer + dB meter so the rep sees
  *      audio is being captured.
@@ -47,10 +52,19 @@ export interface AISuggestion {
 // Imperative handle so the parent drawer can auto-start recording when the
 // pre-call countdown elapses. `startRecording` is a no-op if a recording is
 // already in flight, so a rep who hit Record manually during the countdown
-// won't get it restarted.
+// won't get it restarted, and until the consent notice is acknowledged (it
+// highlights the notice instead).
 export interface CallRecordingPanelHandle {
   startRecording: () => void;
   isRecording: () => boolean;
+  /**
+   * Before a parent saves the call or moves on: stops and uploads a running
+   * recording (or waits for an upload already in flight) and resolves to the
+   * recording id to attach, or null when there is none. Rejects if that
+   * upload fails, so the parent can keep the drawer open instead of silently
+   * dropping the audio.
+   */
+  finishRecording: () => Promise<string | null>;
 }
 
 export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
@@ -66,11 +80,17 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
   // lifecycle drawer can surface the transcript later. Null means "no
   // recording on this call."
   onRecordingChange?: (recordingId: string | null) => void;
+  // True while the mic is recording or the audio is uploading — the parent
+  // disables Skip / close / switching prospect until it is false, because
+  // unmounting the panel then would drop the audio or attach it to the next
+  // prospect.
+  onBusyChange?: (busy: boolean) => void;
 }>(function CallRecordingPanel({
   contactId,
   dealId,
   onSuggestion,
   onRecordingChange,
+  onBusyChange,
 }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -113,13 +133,45 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
   const pauseStartedAtRef = useRef<number | null>(null);
   // Per-recording delete in flight, keyed by id (used by the past strip).
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Acknowledged consent notice (ISO time) — null until the rep confirms it.
+  const [consentAt, setConsentAt] = useState<string | null>(getRecordingConsent);
+  const [consentNudge, setConsentNudge] = useState(false);
+  const consentTitleId = useId();
+  // The acknowledgement the current recording was started under.
+  const consentForRecordingRef = useRef<string | null>(null);
+  // The upload in flight, so finishRecording() can wait for it.
+  const uploadPromiseRef = useRef<Promise<string | null> | null>(null);
+
+  // Results that arrive after the panel unmounted (the rep moved on to the
+  // next prospect) must not touch state or reach the parent: they used to
+  // attach prospect A's recording, AI disposition and summary to prospect B.
+  const mountedRef = useRef(true);
+  // Latest callbacks, so a poll started several renders ago still calls the
+  // parent's current handlers.
+  const onSuggestionRef = useRef(onSuggestion);
+  const onRecordingChangeRef = useRef(onRecordingChange);
+  const onBusyChangeRef = useRef(onBusyChange);
+  useEffect(() => {
+    onSuggestionRef.current = onSuggestion;
+    onRecordingChangeRef.current = onRecordingChange;
+    onBusyChangeRef.current = onBusyChange;
+  });
 
   // Clean shutdown on unmount — leaving a mic stream open is the worst
   // possible UX bug.
-  useEffect(() => () => {
-    teardown();
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      teardown();
+      onBusyChangeRef.current?.(false);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    onBusyChangeRef.current?.(phase === "recording" || phase === "uploading");
+  }, [phase]);
 
   // Load prior recordings for this contact. Refetches when the current
   // recording reaches a terminal state so the new one shows up in the
@@ -156,7 +208,14 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
     rmsHistoryRef.current = [];
   }, []);
 
-  const start = async () => {
+  const start = async (consentOverride?: string) => {
+    const consent = consentOverride ?? consentAt;
+    if (!consent) {
+      setConsentNudge(true);
+      return;
+    }
+    consentForRecordingRef.current = consent;
+    setConsentNudge(false);
     setError(null);
     setSilencePrompt(false);
     setRecording(null);
@@ -176,9 +235,16 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
+      if (!mountedRef.current) return;
       setError(e instanceof Error && e.name === "NotAllowedError"
         ? "Microphone access was denied. You can still log this call manually below."
         : "Could not start the microphone. You can still log this call manually below.");
+      return;
+    }
+    if (!mountedRef.current) {
+      // The drawer closed while the permission prompt was up — release the
+      // mic instead of leaving it open behind a component that no longer exists.
+      stream.getTracks().forEach((t) => t.stop());
       return;
     }
     mediaStreamRef.current = stream;
@@ -254,15 +320,23 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
       if (phaseRef.current === "idle" || phaseRef.current === "failed") void start();
     },
     isRecording: () => phaseRef.current === "recording",
+    finishRecording: async () => {
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") return stop();
+      if (uploadPromiseRef.current) return uploadPromiseRef.current;
+      return recording?.id ?? null;
+    },
   }));
 
-  const stop = async ({ discard = false }: { discard?: boolean } = {}) => {
+  // Resolves to the uploaded recording's id (null when discarded or empty);
+  // rejects when the upload fails.
+  const stop = async ({ discard = false }: { discard?: boolean } = {}): Promise<string | null> => {
     const recorder = mediaRecorderRef.current;
     const startedAt = startedAtRef.current;
     if (!recorder || recorder.state === "inactive") {
       teardown();
-      setPhase("idle");
-      return;
+      if (mountedRef.current) setPhase("idle");
+      return null;
     }
     // Wait for the final ondataavailable so chunksRef is complete.
     const stopped: Promise<void> = new Promise((resolve) => {
@@ -283,38 +357,64 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
     teardown();
 
     if (discard) {
-      setPhase("idle");
-      setElapsedSec(0);
-      setSilencePrompt(false);
-      onRecordingChange?.(null);
-      return;
+      if (mountedRef.current) {
+        setPhase("idle");
+        setElapsedSec(0);
+        setSilencePrompt(false);
+        onRecordingChangeRef.current?.(null);
+      }
+      return null;
     }
 
     const audioType = recorder.mimeType || "audio/webm";
     const audioBlob = new Blob(chunksRef.current, { type: audioType });
     chunksRef.current = [];
     if (audioBlob.size === 0) {
-      setError("Recording was empty — nothing to upload.");
-      setPhase("failed");
-      return;
+      if (mountedRef.current) {
+        setError("Recording was empty — nothing to upload.");
+        setPhase("failed");
+      }
+      return null;
     }
 
-    setPhase("uploading");
-    try {
+    // start() refuses to run without an acknowledgement, so this is set.
+    const consentAcknowledgedAt = consentForRecordingRef.current ?? getRecordingConsent();
+    if (!consentAcknowledgedAt) {
+      if (mountedRef.current) {
+        setError("Recording notice not acknowledged — nothing was uploaded.");
+        setPhase("failed");
+      }
+      return null;
+    }
+
+    if (mountedRef.current) setPhase("uploading");
+    const upload = (async () => {
       const created = await callRecordingsApi.upload({
         audio: audioBlob,
         contactId,
         dealId,
-        consentAcknowledgedAt: new Date().toISOString(),
+        consentAcknowledgedAt,
         durationSeconds: durationSec,
       });
-      setRecording(created);
-      setPhase("processing");
-      onRecordingChange?.(created.id);
-      pollFor(created.id);
+      if (mountedRef.current) {
+        setRecording(created);
+        setPhase("processing");
+        onRecordingChangeRef.current?.(created.id);
+        pollFor(created.id);
+      }
+      return created.id;
+    })();
+    uploadPromiseRef.current = upload;
+    try {
+      return await upload;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed.");
-      setPhase("failed");
+      if (mountedRef.current) {
+        setError(e instanceof Error ? e.message : "Upload failed.");
+        setPhase("failed");
+      }
+      throw e;
+    } finally {
+      if (uploadPromiseRef.current === upload) uploadPromiseRef.current = null;
     }
   };
 
@@ -353,14 +453,18 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
   };
 
   const pollFor = useCallback((recordingId: string) => {
+    if (!mountedRef.current) return;
     if (pollIntervalRef.current) window.clearInterval(pollIntervalRef.current);
-    pollIntervalRef.current = window.setInterval(async () => {
+    const interval = window.setInterval(async () => {
       try {
         const fresh = await callRecordingsApi.get(recordingId);
+        // Unmounted, or superseded by a newer poll, while the request was out.
+        if (!mountedRef.current || pollIntervalRef.current !== interval) return;
         setRecording(fresh);
         if (fresh.status === "ready" || fresh.status === "failed") {
           if (pollIntervalRef.current) { window.clearInterval(pollIntervalRef.current); pollIntervalRef.current = null; }
           setPhase(fresh.status === "ready" ? "ready" : "failed");
+          const onSuggestion = onSuggestionRef.current;
           if (fresh.status === "ready" && fresh.ai_disposition && onSuggestion) {
             onSuggestion({
               disposition: fresh.ai_disposition,
@@ -376,11 +480,11 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
       } catch (e) {
         // Don't stop polling on a single network blip — the server might
         // still be working. We'll just try again next tick.
-        // eslint-disable-next-line no-console
         console.warn("recording poll failed", e);
       }
     }, POLL_INTERVAL_MS);
-  }, [onSuggestion]);
+    pollIntervalRef.current = interval;
+  }, []);
 
   const handleRetry = async () => {
     if (!recording) return;
@@ -482,7 +586,7 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
                     </span>
                     {r.ai_disposition ? (
                       <span style={{ fontSize: 11, color: "#475569", fontWeight: 700 }}>
-                        · {r.ai_disposition.replace(/_/g, " ")}
+                        · {formatCallDisposition(r.ai_disposition)}
                       </span>
                     ) : null}
                     <span style={{ flex: 1 }} />
@@ -551,9 +655,10 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
       {/* Main control row */}
       {phase === "idle" || phase === "failed" ? (
         <div style={{ display: "grid", gap: 8 }}>
+          {consentAt ? (
           <button
             type="button"
-            onClick={start}
+            onClick={() => void start()}
             style={{
               width: "100%", padding: "12px 14px",
               border: "1px solid #b91c1c", borderRadius: 11,
@@ -566,6 +671,53 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
           >
             <Mic size={14} /> {phase === "failed" ? "Start a new recording" : "Start recording"}
           </button>
+          ) : (
+            // One-time notice before the mic can open at all (manual or the
+            // drawers' auto-start). Acknowledging it starts the recording.
+            <div
+              role="group"
+              aria-labelledby={consentTitleId}
+              style={{
+                padding: "12px 14px", borderRadius: 11,
+                background: "#fffbeb",
+                border: `1px solid ${consentNudge ? "#f59e0b" : "#fde68a"}`,
+                boxShadow: consentNudge ? "0 0 0 3px #fde68a" : "none",
+                display: "grid", gap: 8,
+              }}
+            >
+              <div id={consentTitleId} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 800, color: "#92400e" }}>
+                <AlertTriangle size={13} /> Before you record a call
+              </div>
+              <div style={{ fontSize: 12, color: "#7b560e", lineHeight: 1.5 }}>
+                Tell the person you're calling that the call is being recorded and transcribed, and get
+                their agreement where the law requires it. The recording and transcript are saved with
+                this {contactId ? "prospect" : "deal"}.
+              </div>
+              {consentNudge ? (
+                <div role="status" style={{ fontSize: 11.5, fontWeight: 700, color: "#b45309" }}>
+                  Recording did not start — confirm this notice first.
+                </div>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  const acknowledgedAt = acknowledgeRecordingConsent();
+                  setConsentAt(acknowledgedAt);
+                  void start(acknowledgedAt);
+                }}
+                style={{
+                  width: "100%", padding: "11px 14px",
+                  border: "1px solid #b91c1c", borderRadius: 11,
+                  background: "#fef2f2", color: "#b91c1c",
+                  fontSize: 13, fontWeight: 800, cursor: "pointer",
+                  display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8,
+                }}
+              >
+                <Mic size={14} /> I understand — start recording
+              </button>
+              <div style={{ fontSize: 11, color: "#a16207" }}>This notice is shown once on this browser.</div>
+            </div>
+          )}
           {/* Retry the existing audio (only valid for ~30 min after upload
               because the audio lives in Redis with a TTL). If the audio
               expired the backend returns 410 and we surface it in the
@@ -627,7 +779,8 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
             </button>
             <button
               type="button"
-              onClick={() => void stop()}
+              // Errors already show in the panel's error banner.
+              onClick={() => { stop().catch(() => undefined); }}
               style={{
                 border: "none", background: "#b91c1c", color: "#fff",
                 borderRadius: 9, padding: "6px 12px", fontSize: 12, fontWeight: 800,
@@ -651,7 +804,7 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
               </span>
               <button
                 type="button"
-                onClick={() => void stop({ discard: true })}
+                onClick={() => { stop({ discard: true }).catch(() => undefined); }}
                 style={{ border: "1px solid #fde68a", background: "#fff", color: "#92400e", borderRadius: 8, padding: "4px 10px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}
               >
                 End call (no answer)

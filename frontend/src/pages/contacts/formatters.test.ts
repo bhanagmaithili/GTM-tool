@@ -63,5 +63,8 @@ describe("contact formatters", () => {
     expect(relativeTimeShort("2026-08-22T12:00:00.000Z")).toBe("2d ago");
     expect(personaChipStyle("champion").label).toBe("Champion");
     expect(personaChipStyle("Coach").label).toBe("Coach");
+    // Stored enum values used to show raw ("technical_evaluator").
+    expect(personaChipStyle("technical_evaluator").label).toBe("Technical evaluator");
+    expect(personaChipStyle("").label).toBe("Unknown");
   });
 });

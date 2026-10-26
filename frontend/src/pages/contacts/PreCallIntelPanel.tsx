@@ -1,6 +1,7 @@
 import React from "react";
 import type { Contact } from "../../types";
 import type { PreCallBrief } from "../../lib/api";
+import { humanizeEnum } from "../../lib/labels";
 
 export function PreCallIntelPanel({
   contact,
@@ -60,12 +61,12 @@ export function PreCallIntelPanel({
           {contact.timezone && <span>TZ: {contact.timezone}</span>}
           {contact.outreach_lane && (
             <span style={{ padding: "1px 8px", borderRadius: 999, background: "#eef2f7", color: "#24364b", fontWeight: 600 }}>
-              {contact.outreach_lane.replace(/_/g, " ")}
+              {humanizeEnum(contact.outreach_lane)}
             </span>
           )}
           {contact.sequence_status && (
             <span style={{ padding: "1px 8px", borderRadius: 999, background: "#eaf3ff", color: "#1a56db", fontWeight: 600 }}>
-              {contact.sequence_status.replace(/_/g, " ")}
+              {humanizeEnum(contact.sequence_status)}
             </span>
           )}
         </div>

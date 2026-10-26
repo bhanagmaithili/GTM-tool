@@ -3,6 +3,7 @@ import { Mail, Phone, UserRound } from "lucide-react";
 import type { Contact } from "../../types";
 import { ACCOUNT_STATUS_OPTIONS, accountStatusOption } from "../../lib/accountStatus";
 import { avatarColor, getInitials } from "../../lib/utils";
+import { humanizeEnum } from "../../lib/labels";
 
 type ContactGroup = {
   key: string;
@@ -31,7 +32,7 @@ export function groupContactsByAccountStatus(records: Contact[]): ContactGroup[]
       const option = accountStatusOption(key);
       return {
         key,
-        label: option?.label ?? (key === "none" ? "No account status" : key.replace(/_/g, " ")),
+        label: option?.label ?? (key === "none" ? "No account status" : humanizeEnum(key)),
         color: option?.color ?? "#52677d",
         background: option?.bg ?? "#eef3f8",
         records: groups.get(key) ?? [],

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 
 type ToastTone = "success" | "error" | "info" | "warning";
@@ -39,24 +39,34 @@ const TOAST_STYLES: Record<ToastTone, { bg: string; border: string; title: strin
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextIdRef = useRef(1);
+  // One timer per toast, started when it is shown. A single effect over the
+  // whole list used to clear and restart every timer whenever a toast was
+  // added or dismissed, so a steady stream of toasts kept old ones on screen.
+  const timersRef = useRef(new Map<number, number>());
 
-  const dismiss = (id: number) => {
+  const dismiss = useCallback((id: number) => {
+    const timer = timersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setToasts((current) => current.filter((toast) => toast.id !== id));
-  };
+  }, []);
 
-  const show = ({ tone = "info", message, title, durationMs = 5000 }: ToastInput) => {
+  const show = useCallback(({ tone = "info", message, title, durationMs = 5000 }: ToastInput) => {
     const id = nextIdRef.current++;
     setToasts((current) => [...current, { id, tone, message, title, durationMs }]);
+    timersRef.current.set(id, window.setTimeout(() => dismiss(id), durationMs));
     return id;
-  };
+  }, [dismiss]);
 
   useEffect(() => {
-    if (!toasts.length) return;
-    const timers = toasts.map((toast) =>
-      window.setTimeout(() => dismiss(toast.id), toast.durationMs)
-    );
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [toasts]);
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     const originalAlert = window.alert.bind(window);
@@ -70,19 +80,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => {
       window.alert = originalAlert;
     };
-  }, []);
+  }, [show]);
+
+  // Stable value: every page that calls useToast() re-rendered whenever a
+  // toast appeared or disappeared because this object was rebuilt per render.
+  const value = useMemo<ToastContextValue>(() => ({
+    show,
+    dismiss,
+    success: (message, title) => show({ tone: "success", message, title }),
+    error: (message, title) => show({ tone: "error", message, title, durationMs: 6500 }),
+    info: (message, title) => show({ tone: "info", message, title }),
+    warning: (message, title) => show({ tone: "warning", message, title, durationMs: 6500 }),
+  }), [show, dismiss]);
 
   return (
-    <ToastContext.Provider
-      value={{
-        show,
-        dismiss,
-        success: (message, title) => show({ tone: "success", message, title }),
-        error: (message, title) => show({ tone: "error", message, title, durationMs: 6500 }),
-        info: (message, title) => show({ tone: "info", message, title }),
-        warning: (message, title) => show({ tone: "warning", message, title, durationMs: 6500 }),
-      }}
-    >
+    <ToastContext.Provider value={value}>
       {children}
       <div
         style={{

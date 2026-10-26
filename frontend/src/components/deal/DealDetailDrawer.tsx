@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, memo, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   X, ChevronDown, Building2, CalendarDays, UserCircle2,
@@ -7,14 +7,13 @@ import {
   Shield, BarChart2, ClipboardList, Presentation, Megaphone, Pencil, Check, XCircle, Layers, Download, Eye,
 } from "lucide-react";
 import { ZippyDocDropdown } from "../zippy/ZippyDocDropdown";
-import { DriveFilePicker } from "../DriveFilePicker";
 import type { DriveFile } from "../../lib/api";
 import { accountSourcingApi, dealsApi, contactsApi, personalEmailSyncApi, tasksApi } from "../../lib/api";
 import { getCachedGmailSync } from "../../lib/cachedFetch";
 import type { PersonalEmailThread } from "../../lib/api";
 import { useAuth } from "../../lib/AuthContext";
 import { useToast } from "../../lib/ToastContext";
-import type { Activity, Company, Contact, Deal, DealContact, DealDocument, DealQualification, MeddpiccFieldDetail, TaskItem, User } from "../../types";
+import type { Activity, Company, Contact, Deal, DealContact, DealDocument, TaskItem, User } from "../../types";
 import { avatarColor, formatCurrency, formatDate, formatDateOnly, getInitials, parseDateOnly } from "../../lib/utils";
 import { SUPPORTED_CURRENCY_CODES, getCurrencyOption, formatCurrencyAmount } from "../../lib/currencies";
 import { CLOSE_REASONS, isCloseReasonStage } from "../../lib/closeReasons";
@@ -25,7 +24,17 @@ import ProvenanceBar from "../ProvenanceBar";
 import UnifiedTimeline from "../UnifiedTimeline";
 import ReplyComposer, { type ReplyContext } from "../ReplyComposer";
 import DealCallLogger from "./DealCallLogger";
-import { RichTextEditor, RichTextDisplay } from "../RichTextEditor";
+import RichTextField from "../RichTextField";
+import { sameRichText } from "../richText";
+import { isExternalHref, safeHref } from "../../lib/safeHref";
+import { useFieldDraft } from "../../hooks/useFieldDraft";
+import { useDialog } from "../../hooks/useDialog";
+import { createSerialQueue, meddpiccLevelPatch, meddpiccNotesPatch } from "./qualificationWrites";
+
+// Only needed once their tab or picker is opened — kept out of the chunk
+// every deal open downloads.
+const MeddpiccPanel = lazy(() => import("./MeddpiccPanel"));
+const DriveFilePicker = lazy(() => import("../DriveFilePicker").then((module) => ({ default: module.DriveFilePicker })));
 
 interface Props {
   deal: Deal;
@@ -56,23 +65,6 @@ const ACTIVITY_ICON: Record<string, typeof ActivityIcon> = {
 
 type DrawerTab = "overview" | "meddpicc" | "activity" | "timeline" | "tasks" | "emails" | "documents";
 
-// Hidden for now — frontend-only, backend endpoint stays intact for a later re-enable.
-const SHOW_MEDDPICC_AUTO_FILL = false;
-
-const MEDDPICC_DIMENSIONS = [
-  { key: "metrics", label: "Metrics", desc: "Quantified business impact of solving the problem" },
-  { key: "economic_buyer", label: "Economic Buyer", desc: "Person with veto power and budget authority" },
-  { key: "decision_criteria", label: "Decision Criteria", desc: "Technical, business, and legal requirements" },
-  { key: "decision_process", label: "Decision Process", desc: "Steps, timeline, and approvals needed to close" },
-  { key: "paper_process", label: "Paper Process", desc: "Legal, procurement, and security review steps" },
-  { key: "identify_pain", label: "Identify Pain", desc: "The core business pain driving urgency" },
-  { key: "champion", label: "Champion", desc: "Internal advocate who sells when you're not there" },
-  { key: "competition", label: "Competition", desc: "Alternatives being evaluated, including status quo" },
-] as const;
-
-const MEDDPICC_LEVEL_LABELS = ["Not Started", "Identified", "Validated", "Confirmed"] as const;
-const MEDDPICC_LEVEL_COLORS = ["#94a3b8", "#f59e0b", "#3b82f6", "#22c55e"] as const;
-
 // Product-line categorization (multi-select), Deal.use_case. Same list as
 // USE_CASE_OPTIONS in Pipeline.tsx's Qualified Lead stage-move gate — kept in
 // sync manually since the two live in separate page components.
@@ -84,10 +76,6 @@ const USE_CASE_OPTIONS = [
   "Cross System Orchestration",
   "Presales",
 ] as const;
-
-function formatMeddpiccChangeReason(value?: string) {
-  return value ? value.replace(/_/g, " ") : "";
-}
 
 // Engagement timestamps are naive-UTC (no trailing Z); a bare `new Date()` reads
 // them as LOCAL, shifting Active/Watch/Stale + "Xh ago" by the UTC offset. Force UTC.
@@ -409,7 +397,7 @@ function DealAtAGlance({ deal, onPatch, qualificationDue }: { deal: Deal; onPatc
                 <Check size={13} />
               </button>
               {deal.close_date_est && (
-                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onPatch({ close_date_est: undefined } as Partial<Deal>); setEditingCloseDate(false); }} title="Clear date of meeting" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 7, border: "1px solid #fecdd3", background: "#fff1f2", color: "#be123c", cursor: "pointer" }}>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onPatch({ close_date_est: null } as unknown as Partial<Deal>); setEditingCloseDate(false); }} title="Clear date of meeting" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 7, border: "1px solid #fecdd3", background: "#fff1f2", color: "#be123c", cursor: "pointer" }}>
                   <XCircle size={13} />
                 </button>
               )}
@@ -494,16 +482,17 @@ function DealAtAGlance({ deal, onPatch, qualificationDue }: { deal: Deal; onPatc
               </span>
             ) : null}
           </div>
-          <RichTextEditor
+          <RichTextField
             key={`qual-${deal.id}-${(deal.qualification_reason ?? "").slice(0, 64)}`}
             value={deal.qualification_reason}
             onChange={(html) => {
               const v = html.trim();
-              if (v !== (deal.qualification_reason ?? "")) {
+              if (!sameRichText(v, deal.qualification_reason)) {
                 onPatch({ qualification_reason: v || null } as unknown as Partial<Deal>);
               }
             }}
             placeholder="Why is this deal qualified? Capture the qualification criteria / reason…"
+            label="Qualification criteria"
             minHeight={70}
             contentClassName={undefined}
           />
@@ -615,6 +604,18 @@ function BeaconSuggestions({ dealId, onChanged }: { dealId: string; onChanged: (
 
 function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdated, onDealDeleted, onConvert }: Props) {
   const toast = useToast();
+  // True while "Log a call" is recording or uploading audio. Closing the
+  // drawer then would unmount the recorder and drop the call's audio.
+  const [callBusy, setCallBusy] = useState(false);
+  const requestClose = () => {
+    if (callBusy) {
+      toast.info("Stop the recording (or wait for the upload) before closing this deal.", "Call recording in progress");
+      return;
+    }
+    onClose();
+  };
+  const titleId = useId();
+  const panelRef = useDialog<HTMLDivElement>(requestClose);
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -640,6 +641,8 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
   const [emailDraftCopied, setEmailDraftCopied] = useState(false);
 
   // Inline editing states
+  const nextStepDraft = useFieldDraft(deal.next_step ?? "");
+  const meetingDateDraft = useFieldDraft(deal.close_date_est ?? "");
   const [editingName, setEditingName] = useState(false);
   const [nameVal, setNameVal] = useState(deal.name);
   const [amountInput, setAmountInput] = useState(formatEditableCurrency(deal.value, deal.currency_code));
@@ -778,7 +781,11 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
 
   const openDocumentPreview = async (docItem: DealDocument) => {
     if (docItem.source === "drive") {
-      if (docItem.drive_web_view_link) window.open(docItem.drive_web_view_link, "_blank", "noopener,noreferrer");
+      // The link is stored per document and comes from the Drive picker or
+      // the API — only ever open a web URL from it.
+      const href = safeHref(docItem.drive_web_view_link);
+      if (href && isExternalHref(href)) window.open(href, "_blank", "noopener,noreferrer");
+      else toast.error("This document's Drive link isn't a web address.", "Can't open file");
       return;
     }
     setPreviewDoc(docItem);
@@ -910,17 +917,39 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
 
   // ── Field updates ─────────────────────────────────────────────────────────
 
+  // The freshest copy of this deal: the last write's response (before the
+  // parent re-renders with it), else the prop. Writes that must not start
+  // from a stale snapshot (MEDDPICC) build from this.
+  const latestDealRef = useRef(deal);
+  useEffect(() => {
+    latestDealRef.current = deal;
+  }, [deal]);
+
   const patchDeal = async (data: Partial<Deal>) => {
     // Every inline field edit funnels through here — a rejected write (422,
     // permission, network) must SAY so, or the drawer keeps showing the value
     // the rep typed while the server still has the old one.
     try {
       const updated = await dealsApi.patch(deal.id, data);
+      latestDealRef.current = updated;
       onDealUpdated(updated);
       dealsApi.getActivities(deal.id).then(setActivities).catch(() => {});
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Update failed.", "Deal not saved");
     }
+  };
+
+  // MEDDPICC writes (levels, notes) run one at a time, so a second edit is
+  // never built from the same snapshot as the first. Only the qualification
+  // key that changed is sent; the server merges it into the stored JSON.
+  const qualificationQueueRef = useRef<ReturnType<typeof createSerialQueue> | null>(null);
+  const writeQualification = (build: (current: Deal["qualification"]) => Record<string, unknown> | null) => {
+    qualificationQueueRef.current ??= createSerialQueue();
+    return qualificationQueueRef.current(async () => {
+      const changes = build(latestDealRef.current.qualification);
+      if (!changes) return; // nothing changed — no PATCH, no board broadcast
+      await patchDeal({ qualification: changes } as Partial<Deal>);
+    });
   };
 
   // Whatever the rep picks as a deal's Use Case should also show up as picked
@@ -1154,6 +1183,13 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
     setEmailDraftBody(`Hi,\n\nFollowing up on our conversation around ${companyName}. The next best step from our side is:\n\n\nDoes this still work for you?\n\nBest,\n${users.find((u) => u.id === deal.assigned_to_id)?.name ?? ""}`.trim());
   };
 
+  // The two overlays the drawer opens on top of itself are dialogs too; as
+  // the top-most entries they take Escape and Tab while open.
+  const closePromptTitleId = useId();
+  const closePromptRef = useDialog<HTMLDivElement>(() => { if (!closingDeal) setCloseStagePrompt(null); }, Boolean(closeStagePrompt));
+  const previewTitleId = useId();
+  const previewRef = useDialog<HTMLDivElement>(() => closeDocumentPreview(), Boolean(previewDoc));
+
   const copyEmailDraft = async () => {
     const ccLine = canUseSharedEmailSync && emailSyncAddress ? `CC: ${emailSyncAddress}\n` : "";
     const draft = `To: ${emailDraftTo}\n${ccLine}Subject: ${emailDraftSubject}\n\n${emailDraftBody}`;
@@ -1164,11 +1200,15 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
 
   return (
     <>
-      <DriveFilePicker
-        open={drivePickerOpen}
-        onClose={() => setDrivePickerOpen(false)}
-        onPick={handlePickDriveFile}
-      />
+      {drivePickerOpen && (
+        <Suspense fallback={null}>
+          <DriveFilePicker
+            open
+            onClose={() => setDrivePickerOpen(false)}
+            onPick={handlePickDriveFile}
+          />
+        </Suspense>
+      )}
       {/* Document preview — click a Documents row to view it in place instead
           of it just silently saving to disk. PDFs and images render inline;
           text-ish files render as plain text; anything else (docx, xlsx, ...)
@@ -1179,11 +1219,16 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
           style={{ position: "fixed", inset: 0, background: "rgba(16, 22, 55, 0.6)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
         >
           <div
+            ref={previewRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={previewTitleId}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 860, height: "85vh", display: "flex", flexDirection: "column", boxShadow: "0 20px 40px rgba(16, 22, 55, 0.25)", overflow: "hidden" }}
+            style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 860, height: "85vh", display: "flex", flexDirection: "column", boxShadow: "0 20px 40px rgba(16, 22, 55, 0.25)", overflow: "hidden", outline: "none" }}
           >
             <div style={{ padding: "16px 20px", borderBottom: "1px solid #eceffa", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: "#182042", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <div id={previewTitleId} style={{ fontSize: 15, fontWeight: 800, color: "#182042", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {previewDoc.filename}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
@@ -1236,8 +1281,8 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
           onClick={() => { if (!closingDeal) setCloseStagePrompt(null); }}
           style={{ position: "fixed", inset: 0, zIndex: 9998, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
         >
-          <div onClick={(e) => e.stopPropagation()} style={{ width: 440, maxWidth: "94vw", background: "#fff", borderRadius: 16, padding: "20px 22px", boxShadow: "0 24px 60px rgba(15,39,68,0.28)" }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: "#0f2744" }}>
+          <div ref={closePromptRef} role="dialog" aria-modal="true" aria-labelledby={closePromptTitleId} tabIndex={-1} onClick={(e) => e.stopPropagation()} style={{ width: 440, maxWidth: "94vw", background: "#fff", borderRadius: 16, padding: "20px 22px", boxShadow: "0 24px 60px rgba(15,39,68,0.28)", outline: "none" }}>
+            <div id={closePromptTitleId} style={{ fontSize: 16, fontWeight: 800, color: "#0f2744" }}>
               Close · {stages.find((s) => s.id === closeStagePrompt)?.label ?? closeStagePrompt}
             </div>
             <div style={{ fontSize: 12.5, color: "#62748a", margin: "6px 0 12px", lineHeight: 1.5 }}>
@@ -1284,11 +1329,19 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
           backdropFilter: "blur(3px)",
           zIndex: 50,
         }}
-        onClick={onClose}
+        onClick={requestClose}
       />
 
-      {/* Drawer panel */}
-      <div style={{
+      {/* Drawer panel — full-screen below 768px (.crm-drawer-panel, index.css) */}
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="crm-drawer-panel"
+        style={{
+        outline: "none",
         position: "fixed",
         top: 12,
         right: 12,
@@ -1315,6 +1368,8 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
             {/* Name */}
             {editingName ? (
               <input
+                id={titleId}
+                aria-label="Deal name"
                 autoFocus
                 value={nameVal}
                 onChange={(e) => setNameVal(e.target.value)}
@@ -1329,6 +1384,7 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
             ) : (
               <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
                 <h2
+                  id={titleId}
                   onClick={() => { setEditingName(true); setNameVal(deal.name); }}
                   style={{
                     fontSize: 19, fontWeight: 800, color: "#142335", cursor: "pointer", letterSpacing: "-0.01em",
@@ -1364,7 +1420,7 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                 )}
               </div>
             )}
-            <button onClick={onClose} style={{ color: "#7a96b0", cursor: "pointer", background: "none", border: "none", marginLeft: 12 }}>
+            <button type="button" onClick={requestClose} aria-label="Close deal" title={callBusy ? "Stop the recording first" : "Close"} style={{ color: "#7a96b0", cursor: "pointer", background: "none", border: "none", marginLeft: 12 }}>
               <X size={20} />
             </button>
           </div>
@@ -1546,6 +1602,7 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
               void dealsApi.get(deal.id).then(onDealUpdated).catch(() => {});
             }}
             onPatchDeal={patchDeal}
+            onBusyChange={setCallBusy}
           />
 
           <SectionLabel>Deal Details</SectionLabel>
@@ -1612,7 +1669,9 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                     </div>
                     <div style={{ maxHeight: 200, overflowY: "auto" }}>
                       <div
-                        onClick={() => { patchDeal({ company_id: undefined } as Partial<Deal>); setCompanyDropdownOpen(false); }}
+                        // null, not undefined: JSON drops undefined keys, so
+                        // "None" used to send {} and the company snapped back.
+                        onClick={() => { patchDeal({ company_id: null } as unknown as Partial<Deal>); setCompanyDropdownOpen(false); }}
                         style={{ padding: "8px 12px", fontSize: 13, color: "#a0aec0", cursor: "pointer" }}
                         onMouseEnter={e => (e.currentTarget.style.background = "#f8fafc")}
                         onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
@@ -1686,7 +1745,12 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                     setAmountFocused(false);
                     const nextValue = parseCurrencyInput(e.target.value);
                     setAmountInput(formatEditableCurrency(nextValue, deal.currency_code));
-                    patchDeal({ value: nextValue } as Partial<Deal>);
+                    const currentValue = deal.value == null ? undefined : Number(deal.value);
+                    // Focus + blur without an edit used to PATCH anyway (and
+                    // broadcast a board refresh to every open Pipeline tab).
+                    if (nextValue === currentValue) return;
+                    // Cleared amount → null; undefined is dropped by JSON.
+                    patchDeal({ value: nextValue ?? null } as unknown as Partial<Deal>);
                   }}
                   style={{ ...fieldInputStyle, flex: 1, minWidth: 0 }}
                   placeholder={`${getCurrencyOption(deal.currency_code).symbol}0.00`}
@@ -1713,13 +1777,21 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                 typing "2026-03-15" used to send three PATCHes with partial
                 dates, each one a stage-history-adjacent write and a re-render. */}
             <FieldRow label="Date of Meeting" icon={<CalendarDays size={13} />}>
+              {/* Controlled, not defaultValue: the at-a-glance strip edits the
+                  same date, and an uncontrolled input wrote its stale value
+                  back on the next blur. */}
               <input
                 type="date"
-                defaultValue={deal.close_date_est ?? ""}
+                value={meetingDateDraft.draft}
+                onChange={(e) => meetingDateDraft.setDraft(e.target.value)}
+                onFocus={meetingDateDraft.begin}
                 onBlur={(e) => {
+                  meetingDateDraft.end();
                   const next = e.target.value || null;
                   if ((next ?? "") !== (deal.close_date_est ?? "")) {
                     void patchDeal({ close_date_est: next } as Partial<Deal>);
+                  } else {
+                    meetingDateDraft.reset();
                   }
                 }}
                 onKeyDown={(e) => {
@@ -1828,7 +1900,10 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                     <input
                       value={marketingCustom}
                       onChange={(e) => setMarketingCustom(e.target.value)}
-                      onBlur={() => patchDeal({ marketing_source: serializeMarketingSource("other", marketingCustom) } as Partial<Deal>)}
+                      onBlur={() => {
+                        const next = serializeMarketingSource("other", marketingCustom);
+                        if (next !== (deal.marketing_source ?? null)) patchDeal({ marketing_source: next } as Partial<Deal>);
+                      }}
                       placeholder="Describe the other source"
                       style={{ ...fieldInputStyle, marginTop: 6 }}
                     />
@@ -2020,10 +2095,23 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
             <div style={{ fontSize: 12, fontWeight: 600, color: "#5e738b", marginBottom: 8, display: "flex", alignItems: "center", gap: 5 }}>
               <Navigation size={12} /> Next Step
             </div>
+            {/* Controlled for the same reason as Date of Meeting: "✓ Done" in
+                the strip above, or a logged call, changes next_step while
+                this input still held the old text. Blur saves only a change. */}
             <input
               type="text"
-              defaultValue={deal.next_step ?? ""}
-              onBlur={(e) => patchDeal({ next_step: e.target.value || null } as Partial<Deal>)}
+              value={nextStepDraft.draft}
+              onChange={(e) => nextStepDraft.setDraft(e.target.value)}
+              onFocus={nextStepDraft.begin}
+              onBlur={(e) => {
+                nextStepDraft.end();
+                const next = e.target.value.trim();
+                if (next !== (deal.next_step ?? "").trim()) {
+                  void patchDeal({ next_step: next || null } as unknown as Partial<Deal>);
+                } else {
+                  nextStepDraft.reset();
+                }
+              }}
               placeholder="e.g. Send pricing proposal by Friday"
               style={{
                 width: "100%", height: 36, borderRadius: 10,
@@ -2153,10 +2241,15 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
               paragraph inside the contenteditable. */}
           <div>
             <div style={{ fontSize: 12, fontWeight: 600, color: "#5e738b", marginBottom: 8 }}>Description</div>
-            <RichTextEditor
+            <RichTextField
               value={deal.description}
-              onChange={(html) => patchDeal({ description: html || null } as Partial<Deal>)}
+              onChange={(html) => {
+                // The editor reports every blur; only a real edit is saved.
+                if (sameRichText(html, deal.description)) return;
+                void patchDeal({ description: html || null } as unknown as Partial<Deal>);
+              }}
               placeholder="Add notes about this deal…"
+              label="Description"
               minHeight={100}
             />
           </div>
@@ -2254,6 +2347,7 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
 
             </>
           ) : activeTab === "meddpicc" ? (
+            <Suspense fallback={<div role="status" style={{ padding: 24, fontSize: 13, color: "#7a96b0" }}>Loading MEDDPICC…</div>}>
             <MeddpiccPanel
               qualification={deal.qualification ?? undefined}
               flags={deal.flags ?? undefined}
@@ -2276,22 +2370,10 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                   setAutoFillingMeddpicc(false);
                 }
               }}
-              onUpdate={async (meddpicc) => {
-                const updated = { ...deal.qualification, meddpicc };
-                await patchDeal({ qualification: updated } as Partial<Deal>);
-              }}
-              onUpdateDetail={async (key, detail) => {
-                const existingDetails = deal.qualification?.meddpicc_details ?? {};
-                const updated = {
-                  ...deal.qualification,
-                  meddpicc_details: {
-                    ...existingDetails,
-                    [key]: detail,
-                  },
-                };
-                await patchDeal({ qualification: updated } as Partial<Deal>);
-              }}
+              onSetLevel={(key, level) => writeQualification((current) => meddpiccLevelPatch(current, key, level))}
+              onSaveNotes={(key, notes) => writeQualification((current) => meddpiccNotesPatch(current, key, notes))}
             />
+            </Suspense>
           ) : activeTab === "tasks" ? (
             <TaskCenterModal
               mode="inline"
@@ -2789,555 +2871,6 @@ function StageJourney({ history, deal, stages }: { history: StageHistoryRow[]; d
       ))}
     </div>
   );
-}
-
-// ── MEDDPICC Scorecard Panel ────────────────────────────────────────────────
-
-type FlagColor = "green" | "yellow" | "red";
-type ForecastCategory = "commit" | "best_case" | "pipeline";
-
-const FLAG_PALETTE: Record<FlagColor, { dot: string; bg: string; border: string; fg: string; label: string }> = {
-  green: { dot: "#22c55e", bg: "#ecfdf3", border: "#bbf7d0", fg: "#15803d", label: "GREEN" },
-  yellow: { dot: "#f59e0b", bg: "#fffbeb", border: "#fde68a", fg: "#92400e", label: "YELLOW" },
-  red: { dot: "#ef4444", bg: "#fef2f2", border: "#fecaca", fg: "#991b1b", label: "RED" },
-};
-
-const FORECAST_META: Record<ForecastCategory, { label: string; sub: string; color: string; bg: string; border: string }> = {
-  commit: {
-    label: "Commit",
-    sub: "Every element defensible with evidence",
-    color: "#15803d",
-    bg: "#ecfdf3",
-    border: "#bbf7d0",
-  },
-  best_case: {
-    label: "Best Case",
-    sub: "Yellows need an action + date to move to Green",
-    color: "#92400e",
-    bg: "#fffbeb",
-    border: "#fde68a",
-  },
-  pipeline: {
-    label: "Pipeline only",
-    sub: "Reds are known gaps — resolve them or disqualify",
-    color: "#991b1b",
-    bg: "#fef2f2",
-    border: "#fecaca",
-  },
-};
-
-// Translate stored MEDDPICC level (0-3) into a flag color when the backend
-// hasn't supplied one (older cached payloads).
-function deriveFlagFromLevel(level: number): FlagColor {
-  if (level <= 0) return "red";
-  if (level >= 3) return "green";
-  return "yellow";
-}
-
-function MeddpiccPanel({
-  qualification,
-  flags,
-  forecastCategory,
-  flagCounts,
-  flagBlockers,
-  flagYellows,
-  autoFilling,
-  onAutoFill,
-  onUpdate,
-  onUpdateDetail,
-}: {
-  qualification?: DealQualification;
-  flags?: Record<string, "green" | "yellow" | "red">;
-  forecastCategory?: ForecastCategory;
-  flagCounts?: { green?: number; yellow?: number; red?: number };
-  flagBlockers?: string[];
-  flagYellows?: string[];
-  autoFilling: boolean;
-  onAutoFill: () => Promise<void>;
-  onUpdate: (meddpicc: Record<string, number>) => Promise<void>;
-  onUpdateDetail: (key: string, detail: MeddpiccFieldDetail) => Promise<void>;
-}) {
-  const meddpicc = (qualification?.meddpicc ?? {}) as Record<string, number>;
-  const meddpiccDetails = qualification?.meddpicc_details ?? {};
-  const aiDimensions = qualification?.meddpicc_ai?.dimensions ?? {};
-  const aiGeneratedAt = qualification?.meddpicc_ai?.generated_at;
-  const aiSignals = qualification?.meddpicc_ai?.signals_used;
-
-  const handleChange = (key: string, value: number) => {
-    onUpdate({ ...meddpicc, [key]: value });
-  };
-
-  const handleNotesSave = (key: string, detail: MeddpiccFieldDetail | undefined, notes: string) => {
-    const trimmed = notes.trim();
-    void onUpdateDetail(key, {
-      ...(detail ?? {}),
-      notes: trimmed || undefined,
-      updated_at: new Date().toISOString(),
-    });
-  };
-
-  // A dimension's level only counts toward the score if it has actual
-  // captured evidence behind it — same standard the Flag Matrix requires
-  // before calling something Green. Otherwise a "Confirmed" with no notes
-  // could hit 100% here while the Flag Matrix still calls it Yellow.
-  const hasEvidence = (key: string) => Boolean((meddpiccDetails[key]?.notes ?? "").trim());
-  const total = MEDDPICC_DIMENSIONS.reduce((sum, d) => sum + (hasEvidence(d.key) ? (meddpicc[d.key] ?? 0) : 0), 0);
-  const filled = MEDDPICC_DIMENSIONS.filter((d) => (meddpicc[d.key] ?? 0) > 0 && hasEvidence(d.key)).length;
-  const pct = filled > 0 ? Math.round((total / 24) * 100) : 0;
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* Score summary bar */}
-      <div style={{
-        display: "flex", alignItems: "center", gap: 16,
-        padding: "16px 20px", borderRadius: 14,
-        background: "linear-gradient(135deg, #f8fafc 0%, #f3fbe3 100%)",
-        border: "1px solid #e2eaf2",
-      }}>
-        <div style={{
-          width: 52, height: 52, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
-          fontSize: 18, fontWeight: 800,
-          background: pct >= 75 ? "#dcfce7" : pct >= 50 ? "#fef9c3" : pct > 0 ? "#fef2f2" : "#f1f5f9",
-          color: pct >= 75 ? "#166534" : pct >= 50 ? "#854d0e" : pct > 0 ? "#991b1b" : "#94a3b8",
-          border: `2px solid ${pct >= 75 ? "#bbf7d0" : pct >= 50 ? "#fde68a" : pct > 0 ? "#fecaca" : "#e2e8f0"}`,
-        }}>
-          {total > 0 ? total : "—"}
-        </div>
-        <div>
-          <div style={{ fontSize: 14, fontWeight: 700, color: "#1f2d3d" }}>
-            MEDDPICC Score
-          </div>
-          <div style={{ fontSize: 12, color: "#6b7f96", marginTop: 2 }}>
-            {filled}/8 dimensions scored · {total}/24 points
-          </div>
-          {aiGeneratedAt && (
-            <div style={{ fontSize: 11, color: "#7a8ca1", marginTop: 6 }}>
-              Beacon AI used {aiSignals?.contacts ?? 0} contacts and {aiSignals?.activities ?? 0} recent signals to draft this score.
-            </div>
-          )}
-        </div>
-        {SHOW_MEDDPICC_AUTO_FILL && (
-          <div style={{ marginLeft: "auto" }}>
-            <button
-              type="button"
-              onClick={() => void onAutoFill()}
-              disabled={autoFilling}
-              style={{
-                height: 36,
-                padding: "0 14px",
-                borderRadius: 10,
-                border: "1px solid #ffc8b4",
-                background: autoFilling ? "#fff7f2" : "#f3fbe3",
-                color: "#4d7c0f",
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: autoFilling ? "default" : "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 7,
-              }}
-            >
-              {autoFilling ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-              {autoFilling ? "Refreshing..." : "Auto-fill with Beacon AI"}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Flag Matrix — forecast-call rubric */}
-      <FlagMatrixCard
-        meddpicc={meddpicc}
-        flags={flags}
-        forecastCategory={forecastCategory}
-        flagCounts={flagCounts}
-        flagBlockers={flagBlockers}
-        flagYellows={flagYellows}
-      />
-
-      {/* Dimension cards */}
-      {MEDDPICC_DIMENSIONS.map((dim) => {
-        const val = meddpicc[dim.key] ?? 0;
-        const aiMeta = aiDimensions[dim.key];
-        const detail = meddpiccDetails[dim.key] as MeddpiccFieldDetail | undefined;
-        return (
-          <div key={dim.key} style={{
-            padding: "14px 18px", borderRadius: 12,
-            border: "1px solid #e8eef5", background: "#fff",
-          }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-              <div>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#1f2d3d" }}>
-                  {dim.label}
-                </span>
-                <span style={{
-                  marginLeft: 8, fontSize: 11, fontWeight: 600,
-                  padding: "2px 7px", borderRadius: 5,
-                  background: `${MEDDPICC_LEVEL_COLORS[val]}18`,
-                  color: MEDDPICC_LEVEL_COLORS[val],
-                }}>
-                  {MEDDPICC_LEVEL_LABELS[val]}
-                </span>
-              </div>
-            </div>
-            <div style={{ fontSize: 11, color: "#7a8ca1", marginBottom: 10 }}>
-              {dim.desc}
-            </div>
-            {(detail?.summary || detail?.contact?.name || detail?.tags?.length || detail?.entities?.length) && (
-              <div style={{
-                marginBottom: 12,
-                padding: "10px 12px",
-                borderRadius: 10,
-                background: "#fffaf5",
-                border: "1px solid #fde8d8",
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    padding: "2px 8px",
-                    borderRadius: 999,
-                    background: "#ffe8de",
-                    color: "#b45309",
-                  }}>
-                    Captured detail
-                  </span>
-                  {detail?.change_reason && (
-                    <span style={{ fontSize: 11, color: "#3f6212", fontWeight: 700 }}>
-                      {formatMeddpiccChangeReason(detail.change_reason)}
-                    </span>
-                  )}
-                  {detail?.updated_at && (
-                    <span style={{ fontSize: 11, color: "#7a8ca1" }}>
-                      Updated {formatDate(detail.updated_at)}
-                    </span>
-                  )}
-                </div>
-                {detail?.summary && (
-                  <div style={{ fontSize: 12, color: "#364152", lineHeight: 1.6 }}>
-                    {detail.summary}
-                  </div>
-                )}
-                {detail?.contact?.name && (
-                  <div style={{ fontSize: 11, color: "#55687d" }}>
-                    Stakeholder: {detail.contact.name}{detail.contact.title ? ` · ${detail.contact.title}` : ""}
-                  </div>
-                )}
-                {detail?.entities && detail.entities.length > 0 && (
-                  <div style={{ fontSize: 11, color: "#55687d" }}>
-                    Named: {detail.entities.join(", ")}
-                  </div>
-                )}
-                {detail?.tags && detail.tags.length > 0 && (
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {detail.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 700,
-                          padding: "2px 7px",
-                          borderRadius: 999,
-                          background: "#fff",
-                          color: "#3f6212",
-                          border: "1px solid #fed7aa",
-                        }}
-                      >
-                        {tag.replace(/_/g, " ")}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            {aiMeta?.reason && (
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                flexWrap: "wrap",
-                marginBottom: 12,
-                padding: "9px 10px",
-                borderRadius: 10,
-                background: "#f8fafc",
-                border: "1px solid #e7eef6",
-              }}>
-                <span style={{
-                  fontSize: 11,
-                  fontWeight: 800,
-                  padding: "2px 8px",
-                  borderRadius: 999,
-                  background: "#f3fbe3",
-                  color: "#3555c4",
-                }}>
-                  Beacon AI
-                </span>
-                {aiMeta.confidence && (
-                  <span style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    padding: "2px 8px",
-                    borderRadius: 999,
-                    background: aiMeta.confidence === "high" ? "#e8fbf1" : aiMeta.confidence === "medium" ? "#fff8df" : "#f3f4f6",
-                    color: aiMeta.confidence === "high" ? "#18794e" : aiMeta.confidence === "medium" ? "#946200" : "#667085",
-                  }}>
-                    {aiMeta.confidence} confidence
-                  </span>
-                )}
-                <span style={{ fontSize: 11, color: "#55687d", lineHeight: 1.6 }}>
-                  {aiMeta.reason}
-                </span>
-              </div>
-            )}
-            {/* Level selector buttons */}
-            <div style={{ display: "flex", gap: 6 }}>
-              {MEDDPICC_LEVEL_LABELS.map((label, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleChange(dim.key, idx)}
-                  style={{
-                    flex: 1, padding: "6px 0", borderRadius: 8, fontSize: 11, fontWeight: 600,
-                    cursor: "pointer", transition: "all 0.15s",
-                    border: idx === val ? `2px solid ${MEDDPICC_LEVEL_COLORS[idx]}` : "1px solid #e2e8f0",
-                    background: idx === val ? `${MEDDPICC_LEVEL_COLORS[idx]}14` : "#fff",
-                    color: idx === val ? MEDDPICC_LEVEL_COLORS[idx] : "#94a3b8",
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#6b7f96", marginBottom: 6 }}>
-                Rep notes and evidence
-              </label>
-              <textarea
-                key={`${dim.key}-${detail?.updated_at ?? "empty"}`}
-                defaultValue={detail?.notes ?? ""}
-                onBlur={(event) => handleNotesSave(dim.key, detail, event.target.value)}
-                placeholder={`Add notes for ${dim.label}: who/what did we identify, and what evidence supports it?`}
-                rows={3}
-                style={{
-                  width: "100%",
-                  borderRadius: 10,
-                  border: "1px solid #dbe6f2",
-                  background: "#fbfdff",
-                  color: "#2d4258",
-                  padding: "10px 12px",
-                  fontSize: 12.5,
-                  lineHeight: 1.5,
-                  fontFamily: "inherit",
-                  resize: "vertical",
-                  outline: "none",
-                }}
-              />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// ── Flag Matrix Card ────────────────────────────────────────────────────────
-//
-// Renders the deal review rubric described in the GTM playbook: each of the 8
-// MEDDPICC elements gets a Green / Yellow / Red flag. The Green/Yellow/Red
-// labels are derived server-side (see app/services/deal_flags.py) and fall
-// back to a level-based mapping when the backend hasn't supplied them yet.
-
-function FlagMatrixCard({
-  meddpicc,
-  flags,
-  forecastCategory,
-  flagCounts,
-  flagBlockers,
-  flagYellows,
-}: {
-  meddpicc: Record<string, number>;
-  flags?: Record<string, "green" | "yellow" | "red">;
-  forecastCategory?: ForecastCategory;
-  flagCounts?: { green?: number; yellow?: number; red?: number };
-  flagBlockers?: string[];
-  flagYellows?: string[];
-}) {
-  const rows = MEDDPICC_DIMENSIONS.map((dim) => {
-    const flag = (flags?.[dim.key] ?? deriveFlagFromLevel(meddpicc[dim.key] ?? 0)) as FlagColor;
-    return { ...dim, flag };
-  });
-
-  // Forecast bucket header — when the backend hasn't sent one, derive it.
-  const greens = flagCounts?.green ?? rows.filter((r) => r.flag === "green").length;
-  const yellows = flagCounts?.yellow ?? rows.filter((r) => r.flag === "yellow").length;
-  const reds = flagCounts?.red ?? rows.filter((r) => r.flag === "red").length;
-  const bucket: ForecastCategory =
-    forecastCategory ?? (reds > 0 ? "pipeline" : yellows === 0 ? "commit" : "best_case");
-  const bucketMeta = FORECAST_META[bucket];
-
-  return (
-    <div
-      style={{
-        border: `1px solid ${bucketMeta.border}`,
-        borderRadius: 14,
-        overflow: "hidden",
-        background: "#fff",
-      }}
-    >
-      {/* Header — forecast bucket + counts */}
-      <div
-        style={{
-          padding: "14px 18px",
-          background: bucketMeta.bg,
-          borderBottom: `1px solid ${bucketMeta.border}`,
-          display: "flex",
-          alignItems: "center",
-          gap: 14,
-          flexWrap: "wrap",
-        }}
-      >
-        <div>
-          <div style={{ fontSize: 11, fontWeight: 800, color: bucketMeta.color, letterSpacing: 0.6 }}>
-            FORECAST CATEGORY
-          </div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: bucketMeta.color, marginTop: 2 }}>
-            {bucketMeta.label}
-          </div>
-          <div style={{ fontSize: 11, color: "#55687d", marginTop: 2 }}>{bucketMeta.sub}</div>
-        </div>
-        <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-          <FlagCountChip color="green" count={greens} />
-          <FlagCountChip color="yellow" count={yellows} />
-          <FlagCountChip color="red" count={reds} />
-        </div>
-      </div>
-
-      {/* Matrix table */}
-      <div style={{ padding: "12px 18px" }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: "#1f2d3d", marginBottom: 8 }}>
-          Flag Matrix
-        </div>
-        <div style={{ fontSize: 11, color: "#7a8ca1", marginBottom: 12, lineHeight: 1.6 }}>
-          Use this on every deal review. Green = proven with written or recorded evidence. Yellow = assumed but
-          not validated — needs a specific action and date. Red = missing or unknown.
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(140px, 1fr) repeat(3, 1fr)", gap: 0, border: "1px solid #e8eef5", borderRadius: 10, overflow: "hidden" }}>
-          {/* Column headers */}
-          <div style={cellStyle({ header: true })}>Element</div>
-          <div style={cellStyle({ header: true, color: FLAG_PALETTE.green.fg, bg: FLAG_PALETTE.green.bg })}>● GREEN</div>
-          <div style={cellStyle({ header: true, color: FLAG_PALETTE.yellow.fg, bg: FLAG_PALETTE.yellow.bg })}>● YELLOW</div>
-          <div style={cellStyle({ header: true, color: FLAG_PALETTE.red.fg, bg: FLAG_PALETTE.red.bg })}>● RED</div>
-
-          {rows.map((row) => (
-            <FlagRow key={row.key} label={row.label} flag={row.flag} />
-          ))}
-        </div>
-
-        {/* Action prompts */}
-        {(flagBlockers?.length || flagYellows?.length) ? (
-          <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 6 }}>
-            {flagBlockers && flagBlockers.length > 0 && (
-              <div style={{ fontSize: 11, color: "#991b1b" }}>
-                <b>Reds to resolve:</b> {flagBlockers.join(", ")}
-              </div>
-            )}
-            {flagYellows && flagYellows.length > 0 && (
-              <div style={{ fontSize: 11, color: "#92400e" }}>
-                <b>Yellows needing action + date:</b> {flagYellows.join(", ")}
-              </div>
-            )}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function FlagCountChip({ color, count }: { color: FlagColor; count: number }) {
-  const p = FLAG_PALETTE[color];
-  return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        padding: "4px 10px",
-        borderRadius: 999,
-        background: p.bg,
-        border: `1px solid ${p.border}`,
-        color: p.fg,
-        fontSize: 11,
-        fontWeight: 800,
-      }}
-    >
-      <span style={{ width: 8, height: 8, borderRadius: "50%", background: p.dot }} />
-      {count} {p.label}
-    </span>
-  );
-}
-
-function FlagRow({ label, flag }: { label: string; flag: FlagColor }) {
-  const cells: FlagColor[] = ["green", "yellow", "red"];
-  return (
-    <>
-      <div style={cellStyle({ label: true })}>{label}</div>
-      {cells.map((cellColor) => {
-        const active = cellColor === flag;
-        const p = FLAG_PALETTE[cellColor];
-        return (
-          <div
-            key={cellColor}
-            style={cellStyle({
-              bg: active ? p.bg : "#fff",
-              color: active ? p.fg : "#cbd5e1",
-              border: active ? `2px solid ${p.dot}` : undefined,
-            })}
-          >
-            {active ? (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 800 }}>
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: p.dot }} />
-                Current
-              </span>
-            ) : (
-              <span style={{ fontSize: 16, opacity: 0.35 }}>○</span>
-            )}
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
-function cellStyle({
-  header,
-  label,
-  bg,
-  color,
-  border,
-}: {
-  header?: boolean;
-  label?: boolean;
-  bg?: string;
-  color?: string;
-  border?: string;
-}): CSSProperties {
-  return {
-    padding: header ? "8px 10px" : "10px 12px",
-    background: bg ?? (header ? "#f8fafc" : label ? "#fbfdff" : "#fff"),
-    color: color ?? (header ? "#475569" : "#1f2d3d"),
-    fontSize: header ? 10 : 12,
-    fontWeight: header ? 800 : label ? 700 : 500,
-    letterSpacing: header ? 0.4 : 0,
-    borderBottom: "1px solid #eef2f7",
-    borderRight: "1px solid #eef2f7",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: header || !label ? "center" : "flex-start",
-    minHeight: header ? 32 : 44,
-    outline: border,
-    outlineOffset: -2,
-  };
 }
 
 // ── Activity Panel ──────────────────────────────────────────────────────────

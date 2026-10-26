@@ -2489,6 +2489,106 @@ textarea:focus {
   .mobile-only { display: none !important; }
 }
 
+/* While a drawer or modal is open (useDialog sets the attribute), hide the
+   bottom nav: it is fixed at z-index 200 and painted over drawer footers
+   (the call drawer's Save/Skip bar, the deal drawer) on phones. */
+html[data-dialog-open] .mobile-nav,
+.mobile-nav[hidden] {
+  display: none !important;
+}
+
+/* Phones and tablets (bottom nav visible): keep the Zippy launcher's default
+   corner above the nav — at bottom: 28px it sat on the last tab and on the
+   last list rows. Only the default corner sets `bottom`; a launcher the rep
+   dragged somewhere uses top/left, which this rule does not touch. */
+@media (max-width: 1080px) {
+  :root {
+    --mobile-nav-height: 62px;
+  }
+
+  .zippy-launcher-slot > button {
+    right: 16px !important;
+    bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 12px) !important;
+  }
+
+  /* Room for the nav plus the launcher above it, so the end of a list can
+     scroll clear of both. */
+  .crm-content,
+  .crm-content--pipeline {
+    padding-bottom: calc(var(--mobile-nav-height) + 84px) !important;
+  }
+}
+
+/* Phone header: one row — title, then icon-only actions. The title, the
+   subtitle and four labelled buttons used to stack into ~25% of a 375px
+   screen. */
+@media (max-width: 768px) {
+  .crm-topbar {
+    padding: 8px 12px;
+    min-height: 52px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .crm-topbar-left {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .crm-page-copy {
+    min-width: 0;
+  }
+
+  .crm-title {
+    font-size: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .crm-subtitle,
+  .crm-new-label,
+  .crm-user-name {
+    display: none !important;
+  }
+
+  .crm-top-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .crm-new-button {
+    padding: 0 10px !important;
+  }
+}
+
+/* Tall form modals (New Deal, …): never taller than the screen, so the
+   primary button stays reachable on short phones and landscape laptops. */
+.crm-modal-panel {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Deal and prospect drawers are inset 12px with a calc(100vw - 24px) width
+   on desktop; on a phone that measured wider than the screen and started
+   12px off the left edge. Take the whole screen instead. */
+@media (max-width: 768px) {
+  .crm-drawer-panel {
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

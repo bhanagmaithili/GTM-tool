@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { AuthProvider } from "./lib/AuthContext";
 import ProtectedRoute from "./components/layout/ProtectedRoute";
 import Layout from "./components/layout/Layout";
@@ -63,6 +63,18 @@ function ScrollToTop() {
   return null;
 }
 
+// Page-level boundary inside the app shell: a crash in one page (or one
+// widget on it) renders an inline error instead of blanking the sidebar, top
+// bar and nav. It resets when the path changes, so navigating away recovers.
+function RouteErrorBoundary() {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary variant="route" resetKey={pathname}>
+      <Outlet />
+    </ErrorBoundary>
+  );
+}
+
 const AIRCALL_STORAGE_KEY = "crm.aircall.enabled";
 
 function AircallToggleListener() {
@@ -111,29 +123,31 @@ export default function App() {
                   </ProtectedRoute>
                 }
               >
-                <Route index element={<Navigate to="/pipeline" replace />} />
-                <Route path="pipeline" element={<Pipeline />} />
-                <Route path="import" element={<ImportPage />} />
-                <Route path="companies" element={<Companies />} />
-                <Route path="account-sourcing" element={<AccountSourcing />} />
-                <Route path="account-sourcing/:id" element={<AccountSourcingCompanyDetail />} />
-                <Route path="account-sourcing/contacts/:id" element={<AccountSourcingContactDetail />} />
-                <Route path="companies/:id" element={<CompanyDetail />} />
-                <Route path="contacts" element={<Contacts />} />
-                <Route path="prospecting" element={<Contacts />} />
-                <Route path="sequences" element={<Sequences />} />
-                <Route path="contacts/:id" element={<ContactDetail />} />
-                <Route path="meetings" element={<PreMeetingAssistance />} />
-                <Route path="meetings/manage" element={<Meetings />} />
-                <Route path="pre-meeting-assistance" element={<PreMeetingAssistance />} />
-                <Route path="meetings/:id" element={<MeetingDetail />} />
-                <Route path="deals/:id" element={<DealDetail />} />
-                <Route path="sales-analytics" element={<SalesAnalytics />} />
-                <Route path="sales-analytics/:tab" element={<SalesAnalytics />} />
-                <Route path="tasks" element={<TasksPage />} />
-                <Route path="data-room" element={<DataRoomPage />} />
-                <Route path="team" element={<TeamManagement />} />
-                <Route path="settings" element={<SettingsPage />} />
+                <Route element={<RouteErrorBoundary />}>
+                  <Route index element={<Navigate to="/pipeline" replace />} />
+                  <Route path="pipeline" element={<Pipeline />} />
+                  <Route path="import" element={<ImportPage />} />
+                  <Route path="companies" element={<Companies />} />
+                  <Route path="account-sourcing" element={<AccountSourcing />} />
+                  <Route path="account-sourcing/:id" element={<AccountSourcingCompanyDetail />} />
+                  <Route path="account-sourcing/contacts/:id" element={<AccountSourcingContactDetail />} />
+                  <Route path="companies/:id" element={<CompanyDetail />} />
+                  <Route path="contacts" element={<Contacts />} />
+                  <Route path="prospecting" element={<Contacts />} />
+                  <Route path="sequences" element={<Sequences />} />
+                  <Route path="contacts/:id" element={<ContactDetail />} />
+                  <Route path="meetings" element={<PreMeetingAssistance />} />
+                  <Route path="meetings/manage" element={<Meetings />} />
+                  <Route path="pre-meeting-assistance" element={<PreMeetingAssistance />} />
+                  <Route path="meetings/:id" element={<MeetingDetail />} />
+                  <Route path="deals/:id" element={<DealDetail />} />
+                  <Route path="sales-analytics" element={<SalesAnalytics />} />
+                  <Route path="sales-analytics/:tab" element={<SalesAnalytics />} />
+                  <Route path="tasks" element={<TasksPage />} />
+                  <Route path="data-room" element={<DataRoomPage />} />
+                  <Route path="team" element={<TeamManagement />} />
+                  <Route path="settings" element={<SettingsPage />} />
+                </Route>
               </Route>
             </Routes>
             </Suspense>

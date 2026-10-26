@@ -1,5 +1,5 @@
 import "./pipeline-refresh.css";
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Building2, CalendarDays, Check, ChevronDown, Clock3, DollarSign, Download, FileText, Filter, Globe, GripVertical, Mail, MoreHorizontal, Phone, Plus, RotateCcw, Search, Settings2, Target, TrendingUp, Trash2, Upload } from "lucide-react";
@@ -9,11 +9,16 @@ import { CLOSE_REASONS, isCloseReasonStage } from "../lib/closeReasons";
 import { useAuth } from "../lib/AuthContext";
 import { useToast } from "../lib/ToastContext";
 import { useBoardStream } from "../hooks/useBoardStream";
+import { useDialog } from "../hooks/useDialog";
 import { useMobileLayout } from "../hooks/useMobileLayout";
+import { useStableCallback } from "../hooks/useStableCallback";
 import PagedCards from "../components/PagedCards";
 import type { Activity, Company, Contact, CrmImportResponse, Deal, DealStageSetting, PipelineSummarySettings, RolePermissionsSettings, User } from "../types";
-import { avatarColor, formatCurrency, formatDate, formatDateOnly, getInitials, parseDateOnly } from "../lib/utils";
+import { avatarColor, formatDate, formatDateOnly, getInitials, parseDateOnly } from "../lib/utils";
 import { formatCurrencyAmount } from "../lib/currencies";
+import { formatCurrencyTotals, hasPositiveTotal, totalsByCurrency, type CurrencyTotal } from "./pipeline/currencyTotals";
+import { mergeGateUseCases } from "./pipeline/stageGate";
+import { humanizeEnum } from "../lib/labels";
 import { EVENT_OPTIONS, MARKETING_LEAD_SOURCES, MARKETING_SOURCE_LABELS, parseMarketingSource, serializeMarketingSource } from "../lib/dealSources";
 // Split out of the board chunk: neither renders until the user asks for it
 // (a card click, a view-mode switch), but statically imported they made
@@ -32,7 +37,7 @@ type ProspectStageId = "outreach" | "in_progress" | "meeting_booked" | "negative
 type DragItem = { kind: "deal"; id: string; fromStage: string } | { kind: "prospect"; id: string; fromStage: ProspectStageId };
 type PendingDealMove = { dealId: string; dealName: string; fromStage: string; targetStage: string };
 
-// Same 0-3 level scale + colors as the MEDDPICC tab's picker (DealDetailDrawer.tsx)
+// Same 0-3 level scale + colors as the MEDDPICC tab's picker (deal/MeddpiccPanel.tsx)
 // — kept in sync manually since the two live in separate page components.
 const MEDDPICC_LEVEL_LABELS = ["Not Started", "Identified", "Validated", "Confirmed"] as const;
 const MEDDPICC_LEVEL_COLORS = ["#94a3b8", "#f59e0b", "#3b82f6", "#22c55e"] as const;
@@ -67,7 +72,7 @@ export const CLOSE_DATE_VISIBLE_STAGES = new Set([
 // Mandatory MEDDPICC capture gates — moving a deal INTO one of these stages
 // (from anywhere) requires filling in each listed dimension before the move
 // is allowed to proceed (usually two fields, but a gate may list just one).
-// Keys must match MEDDPICC_DIMENSIONS keys in DealDetailDrawer.tsx so the
+// Keys must match MEDDPICC_DIMENSIONS keys in deal/MeddpiccPanel.tsx so the
 // captured text lands on the right dimension.
 type MeddpiccGateKey = "identify_pain" | "competition" | "metrics" | "champion" | "economic_buyer" | "decision_criteria" | "decision_process" | "paper_process";
 type StageQualificationGate = {
@@ -250,16 +255,6 @@ function downloadCsv(filename: string, rows: CsvRow[]) {
 
 function fileSafeSegment(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "pipeline";
-}
-
-// Compact $ for the quiet weighted-pipeline lines ("$1.2M", "$410k", "$950").
-function compactCurrency(value: number): string {
-  if (!Number.isFinite(value)) return "$0";
-  const sign = value < 0 ? "-" : "";
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
-  return `${sign}$${Math.round(abs)}`;
 }
 
 // Engagement timestamps are naive-UTC (no trailing Z). Parsing them with a bare
@@ -520,7 +515,7 @@ function prospectPatch(stage: ProspectStageId): Partial<Contact> {
 }
 
 
-function SummaryCard({ label, value, tone = "default", action, sub }: { label: string; value: string | number; tone?: "default" | "accent" | "success"; action?: ReactNode; sub?: string }) {
+function SummaryCard({ label, value, tone = "default", action, sub, subTitle }: { label: string; value: string | number; tone?: "default" | "accent" | "success"; action?: ReactNode; sub?: string; subTitle?: string }) {
   const toneClass = tone === "accent" ? " pr-summary-tile--accent" : tone === "success" ? " pr-summary-tile--success" : "";
   return (
     <div className={`pr-summary-tile${toneClass}`}>
@@ -528,7 +523,7 @@ function SummaryCard({ label, value, tone = "default", action, sub }: { label: s
         <span>{value}</span>
         {action}
       </div>
-      {sub && <div className="pr-summary-sub" title={sub}>{sub}</div>}
+      {sub && <div className="pr-summary-sub" title={subTitle ?? sub}>{sub}</div>}
       <div className="pr-summary-label" title={label}>{label}</div>
     </div>
   );
@@ -557,6 +552,8 @@ function FunnelSettingsModal({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<PipelineSummarySectionConfig>(config);
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(() => { if (!saving) onClose(); });
   const toggle = (bucket: FunnelKey, stageId: string) => setDraft((current) => ({
     ...current,
     [bucket]: current[bucket].includes(stageId) ? current[bucket].filter((item) => item !== stageId) : [...current[bucket], stageId],
@@ -576,10 +573,10 @@ function FunnelSettingsModal({
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 60 }} onClick={onClose} />
       <div style={{ position: "fixed", inset: 0, zIndex: 61, display: "grid", placeItems: "center", padding: 16 }}>
-        <div style={{ width: "100%", maxWidth: 1080, background: "#fff", borderRadius: 20, border: "1px solid #dbe6f2", boxShadow: "0 20px 60px rgba(15,23,42,0.15)", padding: 24 }}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-modal-panel" style={{ width: "100%", maxWidth: 1080, background: "#fff", borderRadius: 20, border: "1px solid #dbe6f2", boxShadow: "0 20px 60px rgba(15,23,42,0.15)", padding: 24, outline: "none" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
             <div>
-              <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>{title}</h3>
+              <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>{title}</h3>
               <p style={{ fontSize: 12, color: "#6b7f95", marginTop: 4 }}>{description}</p>
             </div>
             <button className="crm-button soft" onClick={onClose} disabled={saving}>Close</button>
@@ -638,6 +635,8 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
   // choice to open that deal instead, or resubmit with confirm_duplicate.
   const [duplicateWarning, setDuplicateWarning] = useState<{ id: string; name: string; stage: string; created_at: string | null } | null>(null);
   const [, setSearchParams] = useSearchParams();
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
   const [validationErrors, setValidationErrors] = useState<{ name: boolean; company_id: boolean; source: boolean; assigned_to_id: boolean; sdr_id: boolean; meeting_booked_with: boolean; meeting_booked_from: boolean; close_date_est: boolean; marketing_source: boolean; marketing_custom: boolean }>({ name: false, company_id: false, source: false, assigned_to_id: false, sdr_id: false, meeting_booked_with: false, meeting_booked_from: false, close_date_est: false, marketing_source: false, marketing_custom: false });
   // Marketing Lead (MQL) is a workspace-configurable stage (its id varies by
   // workspace, e.g. "new_stage_19"), so it's detected by label rather than a
@@ -728,10 +727,12 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 40 }} onClick={onClose} />
       <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "grid", placeItems: "center", padding: 16 }}>
-        <div style={{ width: "100%", maxWidth: 520, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28 }}>
+        {/* crm-modal-panel: capped at the screen height and scrollable, so
+            "Create deal" stays reachable on short phones. */}
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-modal-panel" style={{ width: "100%", maxWidth: 520, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28, outline: "none" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>New Deal</h3>
-            <button onClick={onClose} style={{ color: "#7a8ea4", cursor: "pointer", background: "none", border: "none" }}>Close</button>
+            <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>New Deal</h3>
+            <button type="button" onClick={onClose} style={{ color: "#7a8ea4", cursor: "pointer", background: "none", border: "none" }}>Close</button>
           </div>
 
           <style>{`
@@ -977,6 +978,8 @@ function CrmImportModal({
 }) {
   const statStyle = { fontSize: 12, color: "#5e738b" } as const;
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
 
   useEffect(() => {
     if (!importing) {
@@ -994,13 +997,12 @@ function CrmImportModal({
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 40 }} onClick={importing ? undefined : onClose} />
       <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "grid", placeItems: "center", padding: 16 }}>
-        <div style={{ width: "100%", maxWidth: 560, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28 }}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-modal-panel" style={{ width: "100%", maxWidth: 560, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28, outline: "none" }}>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
             <div>
-              <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>Import from CRM</h3>
+              <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>Import from CRM</h3>
               <p style={{ fontSize: 13, color: "#5e738b", marginTop: 6, lineHeight: 1.6 }}>
-                This replaces the current deal pipeline data with the latest records from the ClickUp <strong>Sales CRM</strong> board.
-                Users, settings, prospects, and integrations stay untouched.
+                Creates and updates deals from the ClickUp <strong>Sales CRM</strong> board. Nothing in Beacon is deleted.
               </p>
             </div>
             <button onClick={onClose} disabled={importing} style={{ color: "#7a8ea4", cursor: importing ? "not-allowed" : "pointer", background: "none", border: "none" }}>Close</button>
@@ -1008,9 +1010,9 @@ function CrmImportModal({
 
           <div style={{ borderRadius: 14, border: "1px solid #dbe6f2", background: "#f8fbff", padding: 14, display: "grid", gap: 8 }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: "#175089" }}>What happens</div>
-            <div style={statStyle}>1. Beacon clears the current deal-pipeline records.</div>
-            <div style={statStyle}>2. Beacon imports every board item from ClickUp Sales CRM as deals and companies.</div>
-            <div style={statStyle}>3. Reruns stay idempotent using ClickUp task ids, so the same source data is not duplicated.</div>
+            <div style={statStyle}>1. Beacon reads every item on the ClickUp Sales CRM board, with its comments and subtasks.</div>
+            <div style={statStyle}>2. An item imported before (matched by its ClickUp task id) updates that deal — its stage, amount, owner, next step and notes are overwritten with ClickUp's values. New items become new deals, and their companies are matched or created.</div>
+            <div style={statStyle}>3. Deals created in Beacon, prospects, users, settings and integrations are not touched.</div>
             <div style={{ ...statStyle, color: "#35506b" }}>
               Typical runtime is around 1-3 minutes for this CRM size. If ClickUp comments and subtasks are heavy, it can take longer.
             </div>
@@ -1025,6 +1027,9 @@ function CrmImportModal({
 
           {result && (
             <div style={{ marginTop: 16, display: "grid", gap: 12 }}>
+              {/* Only a replace-mode run removes anything, and the UI no longer
+                  sends one — keep the box for a result that did. */}
+              {result.replace && Object.values(result.replace).some((count) => Number(count) > 0) && (
               <div style={{ borderRadius: 14, border: "1px solid #dbe6f2", background: "#fbfdff", padding: 14 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#1f2d3d", marginBottom: 8 }}>Cleared</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -1034,6 +1039,7 @@ function CrmImportModal({
                   <div style={statStyle}>Companies removed: {result.replace.companies_deleted}</div>
                 </div>
               </div>
+              )}
               <div style={{ borderRadius: 14, border: "1px solid #dbe6f2", background: "#fbfdff", padding: 14 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#1f2d3d", marginBottom: 8 }}>Imported</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -1243,7 +1249,22 @@ function ProspectCard({ contact, company, onOpen, onDragStart, onDragEnd, onDele
   );
 }
 
-function BoardColumn({ stage, count, totalValue, weightedValue, dropActive, onAdd, onExport, onDrop, children }: { stage: StageMeta; count: number; totalValue?: number; weightedValue?: number; dropActive: boolean; onAdd?: () => void; onExport?: () => void; onDrop: () => void; children: ReactNode }) {
+function BoardLoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" style={{ margin: "24px auto", maxWidth: 440, padding: "22px 20px", borderRadius: 16, border: "1px solid #f3c3ba", background: "#fff8f6", textAlign: "center" }}>
+      <div style={{ fontSize: 15, fontWeight: 800, color: "#9b2c2c" }}>The pipeline didn't load</div>
+      <div style={{ fontSize: 13, color: "#7d4a42", marginTop: 6, lineHeight: 1.5 }}>
+        {message} Your deals are fine — this is a loading problem, not an empty pipeline.
+      </div>
+      <button type="button" className="crm-button primary" onClick={onRetry} style={{ marginTop: 14 }}>
+        <RotateCcw size={14} /> Retry
+      </button>
+    </div>
+  );
+}
+
+function BoardColumn({ stage, count, totals, dropActive, onAdd, onExport, onDrop, children }: { stage: StageMeta; count: number; totals?: CurrencyTotal[]; dropActive: boolean; onAdd?: () => void; onExport?: () => void; onDrop: () => void; children: ReactNode }) {
+  const totalLabel = totals ? formatCurrencyTotals(totals) : null;
   const columnRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -1280,11 +1301,11 @@ function BoardColumn({ stage, count, totalValue, weightedValue, dropActive, onAd
             {onAdd && <button onClick={onAdd} style={{ width: 22, height: 22, borderRadius: 7, border: "1px solid #dbe6f2", background: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#7a96b0" }}><Plus size={12} /></button>}
           </div>
         </div>
-        {typeof totalValue === "number" && Number.isFinite(totalValue) && (
+        {totals && totalLabel && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 14, minWidth: 0 }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: "#68788d", textTransform: "uppercase", letterSpacing: "0.05em" }}>Total</span>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: totalValue > 0 ? "#4d7c0f" : "#94a3b8", letterSpacing: "0.01em" }}>
-              {formatCurrency(totalValue)}
+            <span style={{ fontSize: 11, fontWeight: 600, color: "#68788d", textTransform: "uppercase", letterSpacing: "0.05em", flexShrink: 0 }}>Total</span>
+            <span title={totalLabel.title} style={{ fontSize: 12.5, fontWeight: 700, color: hasPositiveTotal(totals) ? "#4d7c0f" : "#94a3b8", letterSpacing: "0.01em", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {totalLabel.text}
             </span>
           </div>
         )}
@@ -1321,6 +1342,8 @@ function ProspectDetailDrawer({
 }) {
   const [currentContact, setCurrentContact] = useState(contact);
   const [editingProspect, setEditingProspect] = useState(false);
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
   const [editForm, setEditForm] = useState({
     first_name: contact.first_name ?? "",
     last_name: contact.last_name ?? "",
@@ -1332,7 +1355,7 @@ function ProspectDetailDrawer({
   });
   const fullName = contactName(currentContact);
   const stage = prospectStage(currentContact);
-  const stageLabel = stages.find((item) => item.id === stage)?.label ?? stage;
+  const stageLabel = stages.find((item) => item.id === stage)?.label ?? humanizeEnum(stage);
   const [savingContact, setSavingContact] = useState(false);
   const canConvert = stage === "meeting_booked";
   const currentCompany = currentContact.company_id
@@ -1368,11 +1391,11 @@ function ProspectDetailDrawer({
   return (
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.22)", backdropFilter: "blur(3px)", zIndex: 50 }} onClick={onClose} />
-      <div style={{ position: "fixed", top: 12, right: 12, bottom: 12, width: "min(760px, calc(100vw - 24px))", zIndex: 51, background: "#fff", border: "1px solid #dfe8f2", borderRadius: 22, boxShadow: "-18px 0 60px rgba(15, 23, 42, 0.16)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-drawer-panel" style={{ position: "fixed", top: 12, right: 12, bottom: 12, width: "min(760px, calc(100vw - 24px))", zIndex: 51, background: "#fff", border: "1px solid #dfe8f2", borderRadius: 22, boxShadow: "-18px 0 60px rgba(15, 23, 42, 0.16)", display: "flex", flexDirection: "column", overflow: "hidden", outline: "none" }}>
         <div style={{ padding: "22px 28px 18px", borderBottom: "1px solid #e8eef5", display: "flex", flexDirection: "column", gap: 12, background: "linear-gradient(180deg, #ffffff 0%, #fbfdff 100%)" }}>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#1f2d3d" }}>{fullName}</div>
+              <div id={titleId} style={{ fontSize: 24, fontWeight: 800, color: "#1f2d3d" }}>{fullName}</div>
               <div style={{ marginTop: 6, color: "#5e738b", fontSize: 14 }}>{currentContact.title || "Prospect"} {currentCompany ? `at ${currentCompany.name}` : ""}</div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1385,7 +1408,7 @@ function ProspectDetailDrawer({
                   Edit prospect
                 </button>
               )}
-              <button onClick={onClose} style={{ color: "#7a96b0", cursor: "pointer", background: "none", border: "none" }}>Close</button>
+              <button type="button" onClick={onClose} style={{ color: "#7a96b0", cursor: "pointer", background: "none", border: "none" }}>Close</button>
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -1397,7 +1420,10 @@ function ProspectDetailDrawer({
               <button
                 type="button"
                 disabled={converting}
-                onClick={onConvert}
+                // Not onClick={onConvert}: that handed the click event to the
+                // converter as "the prospect", which has no company_id, so
+                // the button silently did nothing.
+                onClick={() => void onConvert()}
                 style={{ borderRadius: 10, border: "1px solid #6fae27", background: "#6fae27", color: "#fff", padding: "8px 12px", fontSize: 12, fontWeight: 800, cursor: converting ? "wait" : "pointer" }}
               >
                 {converting ? "Converting..." : "Convert to Deal"}
@@ -1593,7 +1619,7 @@ function ProspectDetailDrawer({
                         </div>
                         <span style={{ fontSize: 11, color: "#94a3b8" }}>{formatDate(activity.created_at)}</span>
                       </div>
-                      {activity.call_outcome && <div style={{ marginTop: 8, fontSize: 12, color: "#475569" }}>Call outcome: {activity.call_outcome}</div>}
+                      {activity.call_outcome && <div style={{ marginTop: 8, fontSize: 12, color: "#475569" }}>Call outcome: {humanizeEnum(activity.call_outcome)}</div>}
                       {activity.email_subject && <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: "#1f2d3d" }}>{activity.email_subject}</div>}
                       {activity.ai_summary && <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 10, background: positive ? "#dcfce7" : "#eef4ff", color: positive ? "#166534" : "#175089", fontSize: 12, fontWeight: 600 }}>{activity.ai_summary}</div>}
                       {!activity.ai_summary && activity.content && <div style={{ marginTop: 8, fontSize: 12, color: "#475569", lineHeight: 1.55 }}>{activity.content}</div>}
@@ -1613,6 +1639,8 @@ function AddProspectModal({ companies, onClose, onCreated }: { companies: Compan
   const [form, setForm] = useState({ first_name: "", last_name: "", email: "", phone: "", title: "", company_id: "", linkedin_url: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
 
   const handleCreate = async () => {
     if (!form.first_name.trim() && !form.last_name.trim()) {
@@ -1648,9 +1676,9 @@ function AddProspectModal({ companies, onClose, onCreated }: { companies: Compan
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 40 }} onClick={onClose} />
       <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "grid", placeItems: "center", padding: 16 }}>
-        <div style={{ width: "100%", maxWidth: 480, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28 }}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="crm-modal-panel" style={{ width: "100%", maxWidth: 480, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28, outline: "none" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>Add Prospect</h3>
+            <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>Add Prospect</h3>
             <button className="crm-button soft" onClick={onClose}>Close</button>
           </div>
           {error && <div style={{ color: "#dc2626", fontSize: 13, marginBottom: 12, fontWeight: 600 }}>{error}</div>}
@@ -1803,6 +1831,9 @@ export default function Pipeline() {
   // MEDDPICC fields above (optional, feed the score), the move is blocked
   // without at least one of these picked.
   const [qualifyUseCase, setQualifyUseCase] = useState<string[]>([]);
+  // The use cases the picker was pre-filled with, to tell a rep's removal
+  // apart from a use case someone else added while the modal was open.
+  const qualifyUseCaseInitialRef = useRef<string[]>([]);
   const [qualifyUseCaseMenuOpen, setQualifyUseCaseMenuOpen] = useState(false);
   // Bulk close: target stage held while the one-shot reason prompt is open.
   const [bulkCloseStage, setBulkCloseStage] = useState<string | null>(null);
@@ -1877,6 +1908,12 @@ export default function Pipeline() {
 
   const dealLoadRef = useRef<Promise<void> | null>(null);
   const dealReloadQueuedRef = useRef(false);
+  // Set once any board load has succeeded. A failed refresh after that keeps
+  // the last good board on screen; only a board that never loaded shows the
+  // error state (it used to render as an empty "$0 / No deals" pipeline,
+  // indistinguishable from a workspace that genuinely has no deals).
+  const dealsLoadedRef = useRef(false);
+  const [dealsLoadError, setDealsLoadError] = useState<string | null>(null);
   const loadDealBoard = (): Promise<void> => {
     if (dealLoadRef.current) {
       dealReloadQueuedRef.current = true;
@@ -1889,12 +1926,22 @@ export default function Pipeline() {
         settingsApi.getDealStages().catch(() => ({ stages: DEFAULT_DEAL_STAGES as DealStageSetting[] })),
       ]);
       setDealBoard(board);
-      setDealStages((dealStageSettings.stages ?? DEFAULT_DEAL_STAGES).map((stage) => ({
+      const nextStages = (dealStageSettings.stages ?? DEFAULT_DEAL_STAGES).map((stage) => ({
         id: stage.id,
         label: stage.label,
         group: stage.group,
         color: stage.color,
-      })));
+      }));
+      // Keep the same array when nothing changed: it is a prop of the
+      // memoised deal drawer, and every SSE refresh used to hand it a new one.
+      setDealStages((current) => (JSON.stringify(current) === JSON.stringify(nextStages) ? current : nextStages));
+      dealsLoadedRef.current = true;
+      setDealsLoadError(null);
+    } catch (error) {
+      if (!dealsLoadedRef.current) {
+        setDealsLoadError(error instanceof Error ? error.message : "The pipeline could not be loaded.");
+      }
+      throw error;
     } finally {
       setLoadingDeals(false);
       dealLoadRef.current = null;
@@ -1985,8 +2032,15 @@ export default function Pipeline() {
   }, [tab]);
 
   useEffect(() => {
-    loadBoard();
+    // A failed first load is shown by the board's error state (dealsLoadError).
+    loadBoard().catch(() => undefined);
   }, []);
+
+  const retryDealBoard = () => {
+    setLoadingDeals(true);
+    setDealsLoadError(null);
+    loadDealBoard().catch(() => undefined);
+  };
 
   // Live board sync: any other rep's create/move/delete refetches this board.
   // Debounced with a short coalescing window so a burst of drags (each firing
@@ -2253,16 +2307,13 @@ export default function Pipeline() {
   const dealWeighted = useMemo(() => {
     if (!stageProbabilities) return null;
     const visible = Object.values(filteredDealBoard).flat();
+    // Per currency, like the column totals: a weighted sum over mixed
+    // currencies printed as "$" was meaningless.
     const weightedFor = (stageIds: string[]) => {
       const wanted = new Set(stageIds);
-      return visible.reduce((sum, deal) => {
-        if (!wanted.has(deal.stage)) return sum;
-        const value = Number(deal.value ?? 0);
-        if (!Number.isFinite(value)) return sum;
-        return sum + value * (stageProbabilities[deal.stage] ?? 0);
-      }, 0);
+      return totalsByCurrency(visible.filter((deal) => wanted.has(deal.stage)), (deal) => stageProbabilities[deal.stage] ?? 0);
     };
-    const buckets: Partial<Record<SummaryCardKey, number>> = {
+    const buckets: Partial<Record<SummaryCardKey, CurrencyTotal[]>> = {
       active: weightedFor(pipelineSummaryConfig.deal.active),
       tofu: weightedFor(pipelineSummaryConfig.deal.tofu),
       mofu: weightedFor(pipelineSummaryConfig.deal.mofu),
@@ -2302,21 +2353,26 @@ export default function Pipeline() {
   const visibleSummaryCards = tab === "deal" ? pipelineSummaryConfig.deal.visible_cards : pipelineSummaryConfig.prospect.visible_cards;
   const summaryCards = SUMMARY_CARD_META.filter((card) => visibleSummaryCards.includes(card.key)).map((card) => {
     const weighted = tab === "deal" && dealWeighted ? dealWeighted[card.key] : undefined;
+    const weightedLabel = weighted && hasPositiveTotal(weighted) ? formatCurrencyTotals(weighted, { compact: true }) : null;
     return {
       ...card,
       value: summary[card.key],
       // Quiet weighted-$ line under the count — only where probabilities are
       // loaded and the bucket has weighted value ("wtd $410k").
-      sub: weighted != null && weighted > 0 ? `wtd ${compactCurrency(weighted)}` : undefined,
+      sub: weightedLabel ? `wtd ${weightedLabel.text}` : undefined,
+      subTitle: weightedLabel ? `Weighted: ${weightedLabel.title}` : undefined,
     };
   });
   const currentBoardLoading = tab === "deal" ? loadingDeals : loadingProspects;
-  const summaryLoading = currentBoardLoading || loadingSummarySettings;
+  const dealBoardFailed = tab === "deal" && !loadingDeals && Boolean(dealsLoadError);
+  // A board that failed to load has no counts — show placeholders, not zeros.
+  const summaryLoading = currentBoardLoading || loadingSummarySettings || dealBoardFailed;
   const summaryCardsToRender = summaryLoading
     ? SUMMARY_CARD_META.filter((card) => ["active", "tofu", "mofu", "bofu"].includes(card.key)).map((card) => ({
         ...card,
         value: "—" as string | number,
         sub: undefined as string | undefined,
+        subTitle: undefined as string | undefined,
       }))
     : summaryCards;
   const canImportCrm =
@@ -2403,6 +2459,9 @@ export default function Pipeline() {
       "Company": deal.company_name || company?.name || "",
       "Stage": stage.label,
       "Value": deal.value ?? "",
+      // Values are in the deal's own currency — without this column a
+      // spreadsheet sum silently mixed USD and INR.
+      "Currency": deal.value != null ? (deal.currency_code || "USD").toUpperCase() : "",
       "Owner": deal.assigned_rep_name || "",
       "Geography": deal.geography || normalizeGeo(company?.region) || "",
       "Health": deal.health || "",
@@ -2604,7 +2663,10 @@ export default function Pipeline() {
       next[updated.stage] = [...(next[updated.stage] ?? []), updated];
       return next;
     });
-    setSelectedDeal(updated);
+    // Only refresh the drawer if it still shows this deal. A save that lands
+    // after the rep closed the drawer (or opened another deal) used to reopen
+    // it, or switch it back to the deal that was just saved.
+    setSelectedDeal((current) => (current?.id === updated.id ? updated : current));
   };
 
   const handleDealDeleted = (dealId: string) => {
@@ -2622,6 +2684,20 @@ export default function Pipeline() {
       }, { replace: true });
     }
   };
+
+  // Stable identities for the memoised drawer: inline closures were new props
+  // on every Pipeline render (each SSE refresh, each keystroke in the filter
+  // rail), so the whole drawer re-rendered with them.
+  const closeDealDrawer = useStableCallback(() => {
+    setSelectedDeal(null);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("deal");
+      return next;
+    }, { replace: true });
+  });
+  const onDrawerDealUpdated = useStableCallback(handleDealUpdated);
+  const onDrawerDealDeleted = useStableCallback(handleDealDeleted);
 
   const handleDealCreated = (deal: Deal) => setDealBoard((current) => ({ ...current, [deal.stage]: [...(current[deal.stage] ?? []), deal] }));
 
@@ -2700,6 +2776,11 @@ export default function Pipeline() {
     // Fresh reason draft per move — the confirm modal collects it for closes.
     setMoveReason("");
     setMoveReasonDetail("");
+    // Start the Use Case picker from what the deal already has, so confirming
+    // the move adds to its use cases instead of replacing them.
+    const existingUseCases = targetStage === "qualified_lead" ? draggedDeal?.use_case ?? [] : [];
+    setQualifyUseCase(existingUseCases);
+    qualifyUseCaseInitialRef.current = existingUseCases;
     setPendingDealMove({
       dealId: dragItem.id,
       dealName: draggedDeal?.name || "this deal",
@@ -2742,50 +2823,69 @@ export default function Pipeline() {
     // MEDDPICC capture on gated stages (QUALIFIED LEAD, POC AGREED, ...) is
     // optional for now — no longer blocks the move if left blank.
     setBusyStage(pendingDealMove.targetStage);
+    const move = pendingDealMove;
+    // Only fields the rep actually filled in get written — optional now,
+    // so a blank field is left completely untouched rather than stamping
+    // an empty note over whatever (if anything) was there before.
+    const filledFields = gate?.fields.filter((f) => (qualifyFieldValues[f.key] ?? "").trim()) ?? [];
+    const pickedUseCases = move.targetStage === "qualified_lead" ? qualifyUseCase : [];
     try {
-      // Only fields the rep actually filled in get written — optional now,
-      // so a blank field is left completely untouched rather than stamping
-      // an empty note over whatever (if anything) was there before.
-      const filledFields = gate?.fields.filter((f) => (qualifyFieldValues[f.key] ?? "").trim()) ?? [];
-      const useCaseToSave = pendingDealMove.targetStage === "qualified_lead" ? qualifyUseCase : [];
-      if (filledFields.length > 0 || useCaseToSave.length > 0) {
-        // Fetch the full deal first — the board list doesn't carry
-        // `qualification`, and PUT /deals/{id} replaces it wholesale, so a
-        // naive partial payload here would wipe out any MEDDPICC dimensions
-        // already scored on this deal.
-        const fullDeal = await dealsApi.get(pendingDealMove.dealId);
-        const existingQualification = fullDeal.qualification ?? {};
-        const existingMeddpicc = existingQualification.meddpicc ?? {};
-        const existingDetails = existingQualification.meddpicc_details ?? {};
-        const now = new Date().toISOString();
-        const meddpiccUpdates: Record<string, number> = {};
-        const detailUpdates: Record<string, { notes: string; updated_at: string }> = {};
-        for (const field of filledFields) {
-          const pickedLevel = qualifyFieldLevels[field.key] ?? 1;
-          meddpiccUpdates[field.key] = Math.max(existingMeddpicc[field.key] ?? 0, pickedLevel);
-          detailUpdates[field.key] = { ...existingDetails[field.key], notes: qualifyFieldValues[field.key].trim(), updated_at: now };
-        }
-        await dealsApi.update(pendingDealMove.dealId, {
-          ...(useCaseToSave.length > 0 ? { use_case: useCaseToSave } : {}),
-          qualification: {
-            ...existingQualification,
-            meddpicc: { ...existingMeddpicc, ...meddpiccUpdates },
-            meddpicc_details: { ...existingDetails, ...detailUpdates },
-          },
-        } as Partial<Deal>);
-        if (useCaseToSave.length > 0) {
-          await syncUseCaseToCompany(fullDeal.company_id, useCaseToSave);
-        }
-      }
+      // Move FIRST. The gate's notes and use cases belong to the deal in its
+      // new stage; writing them before the move meant a rejected move
+      // (validation, permission, network) still changed MEDDPICC and use cases.
       await dealsApi.moveStage(
-        pendingDealMove.dealId,
-        pendingDealMove.targetStage,
+        move.dealId,
+        move.targetStage,
         closeTarget
           ? { reason: moveReason || undefined, reason_detail: moveReasonDetail.trim() || undefined }
           : undefined,
       );
+      if (filledFields.length > 0 || pickedUseCases.length > 0) {
+        try {
+          // Fetch the deal as it is after the move — PUT /deals/{id} replaces
+          // `qualification` wholesale, so the write must start from the
+          // current MEDDPICC (and any close reason the move just stored).
+          const fullDeal = await dealsApi.get(move.dealId);
+          const existingQualification = fullDeal.qualification ?? {};
+          const existingMeddpicc = existingQualification.meddpicc ?? {};
+          const existingDetails = existingQualification.meddpicc_details ?? {};
+          const now = new Date().toISOString();
+          const meddpiccUpdates: Record<string, number> = {};
+          const detailUpdates: Record<string, { notes: string; updated_at: string }> = {};
+          for (const field of filledFields) {
+            const pickedLevel = qualifyFieldLevels[field.key] ?? 1;
+            meddpiccUpdates[field.key] = Math.max(existingMeddpicc[field.key] ?? 0, pickedLevel);
+            detailUpdates[field.key] = { ...existingDetails[field.key], notes: qualifyFieldValues[field.key].trim(), updated_at: now };
+          }
+          // The picker started from the deal's use cases: keep what the rep
+          // left picked, plus anything added elsewhere since it opened.
+          const useCases = mergeGateUseCases(pickedUseCases, fullDeal.use_case ?? [], qualifyUseCaseInitialRef.current);
+          await dealsApi.update(move.dealId, {
+            ...(pickedUseCases.length > 0 ? { use_case: useCases } : {}),
+            ...(filledFields.length > 0
+              ? {
+                  qualification: {
+                    ...existingQualification,
+                    meddpicc: { ...existingMeddpicc, ...meddpiccUpdates },
+                    meddpicc_details: { ...existingDetails, ...detailUpdates },
+                  },
+                }
+              : {}),
+          } as Partial<Deal>);
+          if (pickedUseCases.length > 0) {
+            await syncUseCaseToCompany(fullDeal.company_id, useCases);
+          }
+        } catch (error) {
+          // The move itself succeeded — say exactly what didn't save.
+          toast.warning(
+            `${move.dealName} moved, but its qualification notes and use cases didn't save: ${error instanceof Error ? error.message : "request failed"}. Add them from the deal.`,
+            "Moved without notes",
+          );
+        }
+      }
       // Deals-only mutation — don't re-download the 500-row prospect list.
-      await loadDealBoard();
+      // A failed refresh here must not report the (successful) move as failed.
+      await loadDealBoard().catch(() => undefined);
     } catch (error) {
       // A rejected move (invalid stage, permission, network) previously closed
       // the modal and did NOTHING visible — the card stayed put and the rep
@@ -2834,13 +2934,18 @@ export default function Pipeline() {
     }
   };
 
-  const handleConvertProspectToDeal = async (prospect?: Contact | null) => {
-    const sourceProspect = prospect ?? selectedProspect;
-    if (!sourceProspect || !sourceProspect.company_id) return;
+  const handleConvertProspectToDeal = async (sourceProspect: Contact | null) => {
+    if (!sourceProspect) return;
+    if (!sourceProspect.company_id) {
+      toast.warning("Link this prospect to a company before converting it to a deal.", "Company required");
+      return;
+    }
     const company = companyMap.get(sourceProspect.company_id);
+    const prospectLabel = contactName(sourceProspect) || "the prospect";
     setConvertingProspect(true);
+    let deal: Deal | null = null;
     try {
-      const deal = await dealsApi.create({
+      deal = await dealsApi.create({
         name: `${company?.name ?? sourceProspect.company_name ?? "Account"} - ${contactName(sourceProspect)}`,
         pipeline_type: "deal",
         stage: "demo_done",
@@ -2851,13 +2956,36 @@ export default function Pipeline() {
         next_step: "Review booked meeting and align demo follow-up",
       } as Partial<Deal>);
       await dealsApi.addContact(deal.id, sourceProspect.id, "champion");
-      setPendingConvertProspect(null);
-      setSelectedProspect(null);
-      setSelectedDeal(deal);
-      await loadBoard();
-    } finally {
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "The request failed.";
       setConvertingProspect(false);
+      if (!deal) {
+        toast.error(reason, "Conversion failed");
+        return;
+      }
+      // The deal exists but the prospect isn't linked to it. Roll it back so
+      // a retry doesn't collide with a half-made deal; deleting is admin-only
+      // on the server, so when that fails open the deal instead of leaving
+      // it somewhere the rep doesn't know about.
+      const orphan = deal;
+      try {
+        await dealsApi.delete(orphan.id);
+        toast.error(`${reason} Nothing was created — try again.`, "Conversion failed");
+      } catch {
+        setPendingConvertProspect(null);
+        setSelectedProspect(null);
+        setSelectedDeal(orphan);
+        toast.warning(`The deal was created, but ${prospectLabel} couldn't be linked to it (${reason}).`, "Prospect not linked");
+        await loadBoard().catch(() => undefined);
+      }
+      return;
     }
+    setPendingConvertProspect(null);
+    setSelectedProspect(null);
+    setSelectedDeal(deal);
+    setConvertingProspect(false);
+    // The deal is real at this point; a failed board refresh is not a failed conversion.
+    await loadBoard().catch(() => undefined);
   };
 
   const handleSaveFunnelSettings = async (config: PipelineSummarySectionConfig) => {
@@ -2881,7 +3009,9 @@ export default function Pipeline() {
     setCrmImportError("");
     try {
       // Fire the import — backend queues it as a background task and returns immediately.
-      const { task_id } = await crmImportsApi.importClickUpSalesCrm({ replace_existing: true });
+      // replace_existing:false — creates/updates deals from ClickUp; replace
+      // mode deleted every deal in the workspace before importing.
+      const { task_id } = await crmImportsApi.importClickUpSalesCrm({ replace_existing: false });
 
       // Poll every 5 seconds until the task completes.
       await new Promise<void>((resolve, reject) => {
@@ -2913,6 +3043,22 @@ export default function Pipeline() {
       setImportingCrm(false);
     }
   };
+
+  const cancelPendingMove = () => {
+    setPendingDealMove(null);
+    setQualifyFieldValues({});
+    setQualifyFieldLevels({});
+    setQualifyUseCase([]);
+    setQualifyUseCaseMenuOpen(false);
+  };
+  // The board's own confirm modals: dialog semantics, Escape = Cancel
+  // (ignored while the request they started is still running).
+  const moveDialogTitleId = useId();
+  const moveDialogRef = useDialog<HTMLDivElement>(() => { if (!busyStage) cancelPendingMove(); }, Boolean(pendingDealMove));
+  const bulkCloseTitleId = useId();
+  const bulkCloseDialogRef = useDialog<HTMLDivElement>(() => { if (!bulkBusy) setBulkCloseStage(null); }, Boolean(bulkCloseStage));
+  const convertDialogTitleId = useId();
+  const convertDialogRef = useDialog<HTMLDivElement>(() => { if (!convertingProspect) setPendingConvertProspect(null); }, Boolean(pendingConvertProspect));
 
   const handleProspectMigration = async (file: File) => {
     setMigratingProspects(true);
@@ -3037,7 +3183,7 @@ export default function Pipeline() {
           </div>
           <div className="pr-summary-grid">
             {summaryCardsToRender.map((card) => (
-              <SummaryCard key={card.key} label={card.label} value={card.value} tone={card.tone ?? "default"} sub={card.sub} />
+              <SummaryCard key={card.key} label={card.label} value={card.value} tone={card.tone ?? "default"} sub={card.sub} subTitle={card.subTitle} />
             ))}
           </div>
           <button
@@ -3209,7 +3355,7 @@ export default function Pipeline() {
           <div className="desktop-only" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 20px", borderBottom: "1px solid #e8eef5", background: "#fff" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
               <h2 style={{ fontSize: 14, fontWeight: 700, color: "#142335", margin: 0, whiteSpace: "nowrap" }}>{tab === "deal" ? "Deals" : "Prospects"} {tab === "deal" && viewMode === "table" ? "Table" : "Board"}</h2>
-              <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 10px", borderRadius: 999, background: accentBg, color: accentColor, border: `1px solid ${accentBorder}`, whiteSpace: "nowrap" }}>{currentBoardLoading ? "Loading..." : `${summary.total} visible`}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 10px", borderRadius: 999, background: accentBg, color: accentColor, border: `1px solid ${accentBorder}`, whiteSpace: "nowrap" }}>{currentBoardLoading ? "Loading..." : dealBoardFailed ? "Not loaded" : `${summary.total} visible`}</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "#68788d", minWidth: 0 }}>
               {tab === "deal" && <ViewModeToggle value={viewMode} onChange={setPipelineViewMode} />}
@@ -3218,7 +3364,9 @@ export default function Pipeline() {
             </div>
           </div>
 
-          {tab === "deal" && viewMode === "table" ? (
+          {dealBoardFailed ? (
+            <BoardLoadError message={dealsLoadError ?? ""} onRetry={retryDealBoard} />
+          ) : tab === "deal" && viewMode === "table" ? (
             <Suspense fallback={<div style={{ padding: 24, fontSize: 12, color: "#7a96b0" }}>Loading table…</div>}>
             <PipelineTableView
               records={pipelineTableDeals}
@@ -3260,16 +3408,13 @@ export default function Pipeline() {
                 const divider = index > 0 && (tab === "deal" ? effectiveDealStages[index - 1]?.group : effectiveProspectStages[index - 1]?.group) === "active" && stage.group === "closed";
                 const dealItems = filteredDealBoard[stage.id] ?? [];
                 const prospectItems = filteredProspects[stage.id as ProspectStageId] ?? [];
-                const dealTotal = dealItems.reduce((sum, deal) => { const n = Number(deal.value); return sum + (Number.isFinite(n) ? n : 0); }, 0);
-                // Weighted column total = raw total × stage probability. Shown
-                // only for active-group stages with a configured probability
-                // (closed columns would just echo the raw total or $0).
-                const stageProb = stageProbabilities?.[stage.id];
-                const weightedTotal = tab === "deal" && !currentBoardLoading && stage.group === "active" && typeof stageProb === "number" ? dealTotal * stageProb : undefined;
+                // Per currency — a column can hold USD and INR deals, and
+                // their raw values must not be added together.
+                const dealTotals = totalsByCurrency(dealItems);
                 return (
                   <div key={stage.id} style={{ display: "flex", gap: 12, height: "100%" }}>
                     {divider && <div style={{ width: 1, background: "linear-gradient(180deg, #dbe6f2 0%, transparent 100%)", margin: "28px 2px 0", alignSelf: "stretch" }} />}
-                    <BoardColumn stage={stage} count={currentBoardLoading ? 0 : tab === "deal" ? dealItems.length : prospectItems.length} totalValue={currentBoardLoading || tab !== "deal" ? undefined : dealTotal} weightedValue={weightedTotal} dropActive={dragItem ? (dragItem.kind === "deal" ? tab === "deal" && dragItem.fromStage !== stage.id : tab === "prospect" && dragItem.fromStage !== stage.id) : false} onAdd={tab === "deal" ? () => setCreateDealStage(stage.id) : undefined} onExport={currentBoardLoading ? undefined : () => exportPipelineCsv({ stage })} onDrop={() => tab === "deal" ? handleDealDrop(stage.id) : handleProspectDrop(stage.id as ProspectStageId)}>
+                    <BoardColumn stage={stage} count={currentBoardLoading ? 0 : tab === "deal" ? dealItems.length : prospectItems.length} totals={currentBoardLoading || tab !== "deal" ? undefined : dealTotals} dropActive={dragItem ? (dragItem.kind === "deal" ? tab === "deal" && dragItem.fromStage !== stage.id : tab === "prospect" && dragItem.fromStage !== stage.id) : false} onAdd={tab === "deal" ? () => setCreateDealStage(stage.id) : undefined} onExport={currentBoardLoading ? undefined : () => exportPipelineCsv({ stage })} onDrop={() => tab === "deal" ? handleDealDrop(stage.id) : handleProspectDrop(stage.id as ProspectStageId)}>
                       {currentBoardLoading ? (
                         Array.from({ length: stage.group === "active" ? 3 : 1 }).map((_, skeletonIndex) => (
                           <LoadingCard key={`${stage.id}-skeleton-${skeletonIndex}`} kind={tab === "deal" ? "deal" : "prospect"} />
@@ -3302,7 +3447,7 @@ export default function Pipeline() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
             <div>
               <div style={{ fontSize: 18, fontWeight: 800, color: "#0f2744" }}>{tab === "deal" ? "Pipeline" : "Prospects"}</div>
-              <div style={{ fontSize: 12, color: "#7a96b0" }}>{summary.total} {tab === "deal" ? "deals" : "prospects"} · {summary.active} active</div>
+              <div style={{ fontSize: 12, color: "#7a96b0" }}>{dealBoardFailed ? "Not loaded" : `${summary.total} ${tab === "deal" ? "deals" : "prospects"} · ${summary.active} active`}</div>
             </div>
             <div style={{ display: "flex", gap: 4 }}>
               <button onClick={() => { setTab("deal"); setMobileStage("all"); }} style={{ padding: "6px 12px", borderRadius: 8, border: tab === "deal" ? "1px solid #c5d6ff" : "1px solid #dce8f4", background: tab === "deal" ? "#eef4ff" : "#fff", color: tab === "deal" ? "#3555c4" : "#55657a", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Deals</button>
@@ -3316,7 +3461,9 @@ export default function Pipeline() {
             ))}
           </div>
         </div>
-        {tab === "deal" ? (
+        {dealBoardFailed ? (
+          <BoardLoadError message={dealsLoadError ?? ""} onRetry={retryDealBoard} />
+        ) : tab === "deal" ? (
           stages.filter(s => mobileStage === "all" || s.id === mobileStage).map(stage => {
             const items = filteredDealBoard[stage.id] ?? [];
             if (!items.length) return null;
@@ -3394,8 +3541,8 @@ export default function Pipeline() {
             onClick={bulkBusy ? undefined : () => setBulkCloseStage(null)}
           />
           <div style={{ position: "fixed", inset: 0, zIndex: 71, display: "grid", placeItems: "center", padding: 16 }}>
-            <div className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18 }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>
+            <div ref={bulkCloseDialogRef} role="dialog" aria-modal="true" aria-labelledby={bulkCloseTitleId} tabIndex={-1} className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18, outline: "none" }}>
+              <div id={bulkCloseTitleId} style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>
                 Close {selectedDealIds.size} {selectedDealIds.size === 1 ? "deal" : "deals"}?
               </div>
               <div style={{ color: "#5e738b", fontSize: 14, lineHeight: 1.7, marginBottom: 18 }}>
@@ -3461,15 +3608,8 @@ export default function Pipeline() {
           keys not in settings — e.g. a stage deleted while deals sat in it);
           those render on the board for visibility but the backend validator
           rejects moving a deal INTO them, so offering them silently failed. */}
-      {selectedDeal && <Suspense fallback={null}><DealDetailDrawer key={selectedDeal.id} deal={selectedDeal} companies={companies} users={users} stages={dealStages.length ? dealStages : DEFAULT_DEAL_STAGES} onClose={() => {
-        setSelectedDeal(null);
-        setSearchParams((current) => {
-          const next = new URLSearchParams(current);
-          next.delete("deal");
-          return next;
-        }, { replace: true });
-      }} onDealUpdated={handleDealUpdated} onDealDeleted={handleDealDeleted} /></Suspense>}
-      {selectedProspect && <ProspectDetailDrawer contact={selectedProspect} company={selectedProspect.company_id ? companyMap.get(selectedProspect.company_id) : undefined} companies={companies} activities={prospectActivities} loading={loadingProspectActivities} converting={convertingProspect} onConvert={handleConvertProspectToDeal} stages={effectiveProspectStages} onClose={() => setSelectedProspect(null)} onUpdated={loadProspectBoard} />}
+      {selectedDeal && <Suspense fallback={null}><DealDetailDrawer key={selectedDeal.id} deal={selectedDeal} companies={companies} users={users} stages={dealStages.length ? dealStages : DEFAULT_DEAL_STAGES} onClose={closeDealDrawer} onDealUpdated={onDrawerDealUpdated} onDealDeleted={onDrawerDealDeleted} /></Suspense>}
+      {selectedProspect && <ProspectDetailDrawer contact={selectedProspect} company={selectedProspect.company_id ? companyMap.get(selectedProspect.company_id) : undefined} companies={companies} activities={prospectActivities} loading={loadingProspectActivities} converting={convertingProspect} onConvert={() => handleConvertProspectToDeal(selectedProspect)} stages={effectiveProspectStages} onClose={() => setSelectedProspect(null)} onUpdated={loadProspectBoard} />}
       {pendingDealMove && (
         <>
           <div
@@ -3480,8 +3620,8 @@ export default function Pipeline() {
             {/* overflow: visible overrides .crm-panel's `overflow: hidden` — the
                 Use Case dropdown below pops outside the panel's own bounds, and
                 hidden would clip it after only 2-3 options. */}
-            <div className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18, overflow: "visible" }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>Move this deal?</div>
+            <div ref={moveDialogRef} role="dialog" aria-modal="true" aria-labelledby={moveDialogTitleId} tabIndex={-1} className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18, overflow: "visible", outline: "none" }}>
+              <div id={moveDialogTitleId} style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>Move this deal?</div>
               <div style={{ color: "#5e738b", fontSize: 14, lineHeight: 1.7, marginBottom: 18 }}>
                 <strong style={{ color: "#182042" }}>{pendingDealMove.dealName}</strong> will move from{" "}
                 <strong>{dealStageLabelMap.get(pendingDealMove.fromStage) ?? pendingDealMove.fromStage}</strong> to{" "}
@@ -3652,13 +3792,7 @@ export default function Pipeline() {
                   type="button"
                   className="crm-button soft"
                   disabled={Boolean(busyStage)}
-                  onClick={() => {
-                    setPendingDealMove(null);
-                    setQualifyFieldValues({});
-                    setQualifyFieldLevels({});
-                    setQualifyUseCase([]);
-                    setQualifyUseCaseMenuOpen(false);
-                  }}
+                  onClick={cancelPendingMove}
                 >
                   Cancel
                 </button>
@@ -3683,8 +3817,8 @@ export default function Pipeline() {
         <>
           <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.22)", zIndex: 60 }} onClick={() => setPendingConvertProspect(null)} />
           <div style={{ position: "fixed", inset: 0, zIndex: 61, display: "grid", placeItems: "center", padding: 16 }}>
-            <div className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18 }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>Convert this prospect to a deal?</div>
+            <div ref={convertDialogRef} role="dialog" aria-modal="true" aria-labelledby={convertDialogTitleId} tabIndex={-1} className="crm-panel" style={{ width: "min(520px, 100%)", padding: 24, borderRadius: 18, outline: "none" }}>
+              <div id={convertDialogTitleId} style={{ fontSize: 20, fontWeight: 800, color: "#182042", marginBottom: 10 }}>Convert this prospect to a deal?</div>
               <div style={{ color: "#5e738b", fontSize: 14, lineHeight: 1.7, marginBottom: 18 }}>
                 {contactName(pendingConvertProspect)} was moved to <strong>Meeting Booked</strong>. You can create a deal now, or skip and convert later from the prospect card.
               </div>

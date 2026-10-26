@@ -90,7 +90,8 @@ export default function AccountOpportunitiesModal({ company, stages, onClose }: 
             stages={stages}
             onClose={() => setSelectedDeal(null)}
             onDealUpdated={(updated) => {
-              setSelectedDeal(updated);
+              // A save that lands after the drawer closed must not reopen it.
+              setSelectedDeal((current) => (current?.id === updated.id ? updated : current));
               setDeals((rows) => updated.company_id === company.id
                 ? rows.map((row) => row.id === updated.id ? updated : row)
                 : rows.filter((row) => row.id !== updated.id));
