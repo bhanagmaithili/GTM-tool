@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 
 from app.services.contact_access import get_actionable_contact
 from app.core.dependencies import CurrentUser, DBSession
-from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.models.sequence import (
     SEQUENCE_EMAIL_SEND_VIA,
     SEQUENCE_LINKEDIN_CATEGORIES,
@@ -34,7 +34,15 @@ from app.models.sequence import (
     SequenceUpdate,
 )
 from app.models.user import User
-from app.services.sequences import enroll_contact, remove_enrollment
+from app.services.disposition_effects import outreach_stop_reason
+from app.services.sequences import (
+    AlreadyEnrolledError,
+    close_tasks_for_removed_steps,
+    enroll_contact,
+    remove_enrollment,
+    retitle_open_step_tasks,
+    stop_contact_enrollments,
+)
 
 router = APIRouter(prefix="/sequences", tags=["sequences"])
 
@@ -227,8 +235,19 @@ async def update_sequence(sequence_id: UUID, payload: SequenceCreatePayload, ses
                 instantly_campaign_id=step.instantly_campaign_id if step.type == "email" else None,
                 linkedin_category=step.linkedin_category if step.type == "linkedin" else None,
             ))
-    for extra in existing_steps[len(payload.steps):]:
+    removed_steps = existing_steps[len(payload.steps):]
+    # Open tasks on a removed step would otherwise keep running with
+    # step_id NULL (no action button, enrollment active forever).
+    await close_tasks_for_removed_steps(session, step_ids=[s.id for s in removed_steps])
+    for extra in removed_steps:
         await session.delete(extra)
+    await session.flush()
+    kept_steps = (
+        await session.execute(
+            select(SequenceStep).where(SequenceStep.sequence_id == sequence_id).order_by(SequenceStep.order)
+        )
+    ).scalars().all()
+    await retitle_open_step_tasks(session, sequence_name=sequence.name, steps=list(kept_steps))
     await session.commit()
     await session.refresh(sequence)
     read = SequenceRead.model_validate(sequence)
@@ -246,13 +265,31 @@ async def update_sequence(sequence_id: UUID, payload: SequenceCreatePayload, ses
 
 @router.delete("/{sequence_id}", status_code=204)
 async def delete_sequence(sequence_id: UUID, session: DBSession, current_user: CurrentUser):
-    """Deleting a template never deletes past Enrollments or their Task
-    history — only future enrollment into this exact template stops being
-    possible.
+    """Delete a template that has never been used.
+
+    A sequence with enrollments (active or finished) is refused with 409:
+    enrollments.sequence_id is a NOT NULL foreign key, so deleting the row
+    would mean deleting every enrollment — the record of who ran this cadence
+    and how far they got. That history is kept instead (the delete used to
+    hit the FK and 500).
     """
     sequence = await _get_sequence_or_raise(session, sequence_id)
     if not _can_edit(sequence, current_user):
         raise ForbiddenError("Only the creator or an admin can delete this sequence")
+    counts = dict(
+        (await session.execute(
+            select(Enrollment.status, func.count(Enrollment.id))
+            .where(Enrollment.sequence_id == sequence_id)
+            .group_by(Enrollment.status)
+        )).all()
+    )
+    total = sum(counts.values())
+    if total:
+        active = counts.get("active", 0)
+        raise ConflictError(
+            f"This sequence has {total} enrollment(s) ({active} active), so deleting it would erase "
+            "their history. Remove the active contacts and stop using it instead."
+        )
     steps = (
         await session.execute(select(SequenceStep).where(SequenceStep.sequence_id == sequence_id))
     ).scalars().all()
@@ -274,6 +311,8 @@ async def enroll(payload: EnrollPayload, session: DBSession, current_user: Curre
         enrollment = await enroll_contact(
             session, contact_id=payload.contact_id, sequence_id=payload.sequence_id, enrolled_by=current_user.id
         )
+    except AlreadyEnrolledError as e:
+        raise ConflictError(str(e))
     except ValueError as e:
         raise ValidationError(str(e))
     sequence = await session.get(Sequence, enrollment.sequence_id)
@@ -344,6 +383,17 @@ async def add_task_contact_to_instantly(task_id: UUID, session: DBSession, curre
     contact = await get_actionable_contact(session, current_user, task.entity_id)
     if not contact or not contact.email:
         raise ValidationError("Contact has no email on file")
+    stop_reason = outreach_stop_reason(contact)
+    if stop_reason:
+        # Never hand a prospect who said no / booked / bounced to Instantly;
+        # their sequence ends here instead of waiting on a send that must not
+        # happen.
+        await stop_contact_enrollments(session, contact_id=contact.id, reason=stop_reason)
+        await session.commit()
+        raise ValidationError(
+            f"This prospect is marked {stop_reason}, so they were not added to Instantly "
+            "and their sequence has been stopped."
+        )
 
     result = await InstantlyClient().add_lead(
         campaign_id=step.instantly_campaign_id,

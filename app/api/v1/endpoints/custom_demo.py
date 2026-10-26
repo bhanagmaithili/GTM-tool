@@ -38,6 +38,7 @@ from app.services.demo_generator import (
     run_generation,
 )
 from app.clients.demo_ai import is_valid_demo_html, repair_demo_html
+from app.services.upload_limits import MAX_DOCUMENT_UPLOAD_BYTES, read_upload_limited
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/custom-demos", tags=["custom-demos"])
@@ -196,17 +197,19 @@ async def generate_from_file(
     filename = file.filename or ""
     content_type = file.content_type or ""
 
-    # Extract text from uploaded file
-    raw = await file.read()
+    # Extract text from uploaded file — size-capped before it is all in
+    # memory, and parsed in a worker thread so a big PDF doesn't stall the
+    # event loop for every other request on the pod.
+    raw = await read_upload_limited(file, MAX_DOCUMENT_UPLOAD_BYTES)
     if filename.endswith(".pdf") or "pdf" in content_type:
         try:
-            source_text = extract_pdf_text(raw)
+            source_text = await asyncio.to_thread(extract_pdf_text, raw)
         except Exception:
             logger.exception("Failed to read PDF upload for custom demo")
             raise HTTPException(status_code=422, detail="Failed to read PDF")
     elif filename.endswith(".docx") or "word" in content_type:
         try:
-            source_text = extract_docx_text(raw)
+            source_text = await asyncio.to_thread(extract_docx_text, raw)
         except Exception:
             logger.exception("Failed to read DOCX upload for custom demo")
             raise HTTPException(status_code=422, detail="Failed to read DOCX")

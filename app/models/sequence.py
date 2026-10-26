@@ -3,8 +3,9 @@ Outreach Sequence — the new, reusable multi-contact cadence system.
 
 Replaces the old per-contact "Outreach Sequence" (app.models.outreach —
 OutreachSequence/OutreachStep, AI-generated, Instantly-driven). That system
-is retired: its tables are left in place with their historical data intact,
-but nothing in the app writes to or reads from them anymore.
+is retired as the way to build cadences, but its rows are still written and
+read: the Outreach drawer, the /outreach launch endpoints, the Instantly
+webhook and the Instantly sync poller all use them.
 
 Three entities:
 - Sequence: the reusable template a rep builds once ("Enterprise Cold
@@ -15,7 +16,8 @@ Three entities:
   as an amount + unit (Days/Hours/Min) picker; delay_minutes is always the
   normalized minutes value on the wire and in storage.
 - Enrollment: one contact running one Sequence. A contact can only have one
-  active Enrollment at a time (enforced at the API layer, not the DB).
+  active Enrollment at a time (checked in enroll_contact and backed by the
+  partial unique index ix_enrollments_one_active_per_contact).
 """
 from __future__ import annotations
 
@@ -32,7 +34,10 @@ SEQUENCE_EMAIL_SEND_VIA = {"personal", "instantly"}
 # same "Log LinkedIn touch" dialog either way), it just pre-selects that
 # dialog's outcome dropdown to save the rep a click.
 SEQUENCE_LINKEDIN_CATEGORIES = {"dm", "follow_up", "inmail"}
-ENROLLMENT_STATUSES = {"active", "completed", "removed"}
+# completed = ran every step; removed = a rep took the contact out; stopped =
+# ended early because the prospect reached a terminal outcome (DNC, not
+# interested, meeting booked, reply, unsubscribe, bounce).
+ENROLLMENT_STATUSES = {"active", "completed", "removed", "stopped"}
 
 
 class SequenceBase(SQLModel):

@@ -14,6 +14,7 @@ CRUD:
 AI context:
   GET    /resources/for-module/{module}  — resources relevant to a specific AI module
 """
+import asyncio
 import json
 import logging
 from datetime import datetime
@@ -22,6 +23,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, UploadFile, File, Form
 from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.orm import defer
 
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.models.sales_resource import (
@@ -33,6 +36,7 @@ from app.models.sales_resource import (
 from app.repositories.sales_resource import SalesResourceRepository
 from app.schemas.common import PaginatedResponse
 from app.services.knowledge_context import build_chunks_for_resource
+from app.services.upload_limits import MAX_DOCUMENT_UPLOAD_BYTES, read_upload_limited
 
 logger = logging.getLogger(__name__)
 
@@ -76,18 +80,20 @@ async def upload_resource(
         if m not in VALID_MODULES:
             raise HTTPException(400, f"Invalid module '{m}'. Must be one of: {VALID_MODULES}")
 
-    file_bytes = await file.read()
+    file_bytes = await read_upload_limited(file, MAX_DOCUMENT_UPLOAD_BYTES)
     filename = file.filename or "unknown"
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
-    # Extract text
+    # Extract text. PDF/DOCX parsing is CPU-bound and can take seconds on a
+    # large file, so it runs in a worker thread rather than stalling every
+    # other request on this pod's event loop.
     try:
         if ext == "pdf":
             from app.services.demo_generator import extract_pdf_text
-            content = extract_pdf_text(file_bytes)
+            content = await asyncio.to_thread(extract_pdf_text, file_bytes)
         elif ext in ("docx", "doc"):
             from app.services.demo_generator import extract_docx_text
-            content = extract_docx_text(file_bytes)
+            content = await asyncio.to_thread(extract_docx_text, file_bytes)
         elif ext in ("txt", "md", "csv"):
             content = file_bytes.decode("utf-8", errors="replace")
         else:
@@ -142,6 +148,43 @@ async def create_resource(payload: SalesResourceCreate, session: DBSession, _use
 
 # ── List / search ────────────────────────────────────────────────────────────
 
+def _resource_filters(
+    *,
+    category: Optional[str] = None,
+    module: Optional[str] = None,
+    query: Optional[str] = None,
+    active_only: bool = True,
+) -> list:
+    """Same filters as SalesResourceRepository.search, as SQL conditions."""
+    filters = []
+    if active_only:
+        filters.append(SalesResource.is_active == True)  # noqa: E712
+    if category:
+        filters.append(SalesResource.category == category)
+    if module:
+        # JSONB contains — checks if the modules array includes this value
+        filters.append(SalesResource.modules.contains([module]))  # type: ignore[union-attr]
+    if query:
+        pattern = f"%{query}%"
+        filters.append(
+            SalesResource.title.ilike(pattern)  # type: ignore[union-attr]
+            | SalesResource.content.ilike(pattern)  # type: ignore[union-attr]
+        )
+    return filters
+
+
+def _listed_resources(filters: list):
+    """Resources for a list response: newest first, and never the ``chunks``
+    column — the per-chunk embedding vectors no list response returns, which
+    made every page load the whole knowledge base's vectors."""
+    return (
+        select(SalesResource)
+        .options(defer(SalesResource.chunks))
+        .where(*filters)
+        .order_by(SalesResource.updated_at.desc(), SalesResource.id)
+    )
+
+
 @router.get("/", response_model=PaginatedResponse[SalesResourceRead])
 async def list_resources(
     session: DBSession,
@@ -152,14 +195,17 @@ async def list_resources(
     q: Optional[str] = Query(default=None),
     active_only: bool = Query(default=True),
 ):
-    """List resources with optional filters."""
-    repo = SalesResourceRepository(session)
-    all_results = await repo.search(
-        category=category, module=module, query=q, active_only=active_only,
-    )
-    total = len(all_results)
-    items = all_results[pagination.skip : pagination.skip + pagination.limit]
-    return PaginatedResponse.build(items, total, pagination.skip, pagination.limit)
+    """List resources with optional filters, paged in SQL."""
+    filters = _resource_filters(category=category, module=module, query=q, active_only=active_only)
+    total = (
+        await session.execute(select(func.count()).select_from(SalesResource).where(*filters))
+    ).scalar_one()
+    items = (
+        await session.execute(
+            _listed_resources(filters).offset(pagination.skip).limit(pagination.limit)
+        )
+    ).scalars().all()
+    return PaginatedResponse.build(list(items), total, pagination.skip, pagination.limit)
 
 
 # ── For module (AI context) ──────────────────────────────────────────────────
@@ -174,8 +220,10 @@ async def resources_for_module(
     """Get resources targeted at a specific AI module (for context injection)."""
     if module not in VALID_MODULES:
         raise HTTPException(400, f"Invalid module. Must be one of: {VALID_MODULES}")
-    repo = SalesResourceRepository(session)
-    return await repo.for_module(module, limit=limit)
+    rows = (
+        await session.execute(_listed_resources(_resource_filters(module=module)).limit(limit))
+    ).scalars().all()
+    return list(rows)
 
 
 # ── Meta: available categories & modules ─────────────────────────────────────

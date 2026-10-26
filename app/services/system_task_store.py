@@ -310,7 +310,10 @@ async def _upsert_system_task(
         existing.assigned_role = resolved_role
         existing.assigned_to_id = assigned_to_id
         existing.task_track = task_track
-        existing.due_at = effective_due_at
+        # Keep the original deadline. Recomputing the default from "now" on
+        # every refresh pushed it forward forever, so a system task could never
+        # go overdue. A due_at the caller passes explicitly still wins.
+        existing.due_at = due_at or existing.due_at or effective_due_at
         existing.updated_at = datetime.utcnow()
         session.add(existing)
         return existing

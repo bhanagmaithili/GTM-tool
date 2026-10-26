@@ -119,6 +119,8 @@ async def _find_sequence_by_campaign(
     session, campaign_id: str, contact_id: Optional[UUID]
 ) -> Optional[OutreachSequence]:
     """Find the outreach sequence for a given Instantly campaign + contact."""
+    from app.repositories.outreach import latest_sequence_first
+
     if not campaign_id:
         return None
     query = select(OutreachSequence).where(
@@ -126,8 +128,8 @@ async def _find_sequence_by_campaign(
     )
     if contact_id:
         query = query.where(OutreachSequence.contact_id == contact_id)
-    result = await session.execute(query.limit(1))
-    return result.scalar_one_or_none()
+    result = await session.execute(latest_sequence_first(query).limit(1))
+    return result.scalars().first()
 
 
 async def _create_activity(
@@ -754,18 +756,46 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
             contact.instantly_campaign_id = campaign_id
             session.add(contact)
         if not sequence and contact.company_id:
+            from app.repositories.outreach import latest_sequence_first
+
             now_for_seq = datetime.utcnow()
-            sequence = OutreachSequence(
-                contact_id=contact.id,
-                company_id=contact.company_id,
-                persona=contact.persona,
-                status="launched",
-                instantly_campaign_id=campaign_id,
-                instantly_campaign_status="active",
-                launched_at=now_for_seq,
-            )
-            session.add(sequence)
-            await session.flush()
+            # Reuse the contact's row instead of inserting one per campaign:
+            # duplicates made every "the contact's sequence" reader raise
+            # MultipleResultsFound (Outreach drawer, Generate, /sequences).
+            existing_seq = (
+                await session.execute(
+                    latest_sequence_first(
+                        select(OutreachSequence).where(OutreachSequence.contact_id == contact.id)
+                    ).limit(1)
+                )
+            ).scalars().first()
+            if existing_seq is None:
+                sequence = OutreachSequence(
+                    contact_id=contact.id,
+                    company_id=contact.company_id,
+                    persona=contact.persona,
+                    status="launched",
+                    instantly_campaign_id=campaign_id,
+                    instantly_campaign_status="active",
+                    launched_at=now_for_seq,
+                )
+                session.add(sequence)
+                await session.flush()
+            elif not existing_seq.instantly_campaign_id or event_type == "email_sent":
+                # Not linked yet (generated, then bulk-added), or this campaign
+                # is now the one emailing them: point the row here so the sync
+                # poller and the drawer follow the live campaign. An event from
+                # some other campaign leaves it alone (no flip-flopping); the
+                # contact-level updates below still apply.
+                existing_seq.instantly_campaign_id = campaign_id
+                existing_seq.instantly_campaign_status = "active"
+                existing_seq.instantly_sync_fingerprint = None
+                existing_seq.launched_at = existing_seq.launched_at or now_for_seq
+                if existing_seq.status in (None, "", "draft", "approved"):
+                    existing_seq.status = "launched"
+                existing_seq.updated_at = now_for_seq
+                session.add(existing_seq)
+                sequence = existing_seq
 
     now = datetime.utcnow()
 
@@ -801,10 +831,12 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
                             SequenceStep.send_via == "instantly",
                             SequenceStep.instantly_campaign_id == str(campaign_id),
                         )
+                        .order_by(Task.created_at)
+                        .limit(1)
                     )
-                ).scalar_one_or_none()
+                ).scalars().first()
                 if pending_task:
-                    await complete_cadence_step(session, task_id=pending_task.id)
+                    await complete_cadence_step(session, task_id=pending_task.id, contact_id=contact_id)
             except Exception:
                 logger.exception("instantly webhook: cadence step completion failed for contact %s", contact_id)
 
@@ -973,6 +1005,8 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
                                     "reply_event_id": event_external_id,
                                 },
                                 dedup_key=f"meeting_booked:{contact.id}:{event_external_id}",
+                                # Committed with the reply's activity below.
+                                commit=False,
                             )
                         except Exception as exc:
                             logger.warning("notification create failed for reply %s: %s", event_external_id, exc)
@@ -1127,6 +1161,24 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
         # Unknown event — log it anyway for observability
         content = f"Instantly event [{event_type}]: {subject} → {lead_email}"
         activity_type = "email"
+
+    # ── End the prospect's CRM sequence on a terminal outcome ──────────────────
+    # A bounce, unsubscribe, reply, or a human "not interested"/"meeting booked"
+    # in Instantly means the cadence must not keep scheduling calls and emails:
+    # the active enrollment stops and its open step task is dismissed.
+    if contact and event_type in {
+        "email_bounced",
+        "lead_unsubscribed",
+        "reply_received",
+        "lead_not_interested",
+        "lead_meeting_booked",
+    }:
+        try:
+            from app.services.sequences import stop_contact_enrollments
+
+            await stop_contact_enrollments(session, contact_id=contact.id, reason=f"instantly:{event_type}")
+        except Exception:
+            logger.exception("instantly webhook: ending enrollment failed for contact %s", contact.id)
 
     # ── Commit status changes before creating activity ─────────────────────────
     if session.dirty:

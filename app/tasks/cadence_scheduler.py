@@ -22,6 +22,15 @@ Each created Task has a stable `system_key` of
 same step task twice; `_upsert_system_task` silently updates if already
 present.
 
+Manual-tasks-only mode
+----------------------
+With ENABLE_SYSTEM_TASKS off (production today) this scheduler creates
+nothing. It used to call _upsert_system_task directly, bypassing the flag:
+its "system" tasks were hidden everywhere in the UI yet still counted by the
+/tasks/count badge, so reps' badges were inflated forever. In that mode each
+run instead closes (dismisses) any open task it created earlier — a no-op
+once they are gone.
+
 Skipping rules
 --------------
 - Skip email steps (Instantly owns those).
@@ -42,17 +51,24 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.celery_app import celery_app
+from app.config import settings
 from app.database import task_session
 from app.models.activity import Activity
 from app.models.company import Company
 from app.models.contact import Contact
+from app.models.task import Task
 from app.repositories.contact import ContactRepository
 from app.models.outreach import OutreachSequence
+from app.repositories.outreach import latest_sequence_first
 from app.services.tasks import _upsert_system_task, _resolve_system_task
+
+# Registers app.tasks.push (queued browser pushes) on the worker: this module
+# is in celery_app.include and that one is not yet. Drop once it is listed.
+import app.tasks.push  # noqa: E402,F401
 
 logger = logging.getLogger(__name__)
 
@@ -113,14 +129,16 @@ async def _anchor_dates(
     weaker signal because any edit bumps it. If nothing is usable, the value
     is None and the scheduler skips this contact until a sequence is launched.
 
-    One bulk SELECT replaces the old per-contact lookup; like the old
-    unordered `.first()`, the first row returned per contact wins.
+    One bulk SELECT replaces the old per-contact lookup; the contact's newest
+    sequence row wins (a contact can have several).
     """
     if not contact_ids:
         return {}
     seqs = (
         await session.execute(
-            select(OutreachSequence).where(OutreachSequence.contact_id.in_(contact_ids))
+            latest_sequence_first(
+                select(OutreachSequence).where(OutreachSequence.contact_id.in_(contact_ids))
+            )
         )
     ).scalars().all()
     anchors: dict[UUID, datetime | None] = {}
@@ -265,7 +283,31 @@ async def _process_contact(
     return created_or_updated
 
 
-async def _run() -> dict[str, int]:
+async def _close_hidden_scheduler_tasks(session: AsyncSession) -> int:
+    """Dismiss the open tasks this scheduler created. Caller commits."""
+    now = datetime.utcnow()
+    result = await session.execute(
+        update(Task)
+        .where(
+            Task.source == "cadence_scheduler",
+            Task.task_type == "system",
+            Task.status == "open",
+        )
+        .values(status="dismissed", completed_at=now, updated_at=now)
+    )
+    return int(result.rowcount or 0)
+
+
+async def _run() -> dict:
+    if not settings.ENABLE_SYSTEM_TASKS:
+        async with task_session() as session:
+            closed = await _close_hidden_scheduler_tasks(session)
+            await session.commit()
+        if closed:
+            logger.info("cadence_scheduler: system tasks are off; dismissed %d hidden open task(s)", closed)
+        # An explicit skip, so job health doesn't count a no-op run as effective.
+        return {"status": "skipped", "reason": "system_tasks_disabled", "closed_hidden_tasks": closed}
+
     now = datetime.utcnow()
     stats = {"scanned": 0, "tasks_upserted": 0, "skipped": 0}
     async with task_session() as session:
@@ -327,7 +369,7 @@ async def _run() -> dict[str, int]:
 
 
 @celery_app.task(name="app.tasks.cadence_scheduler.advance_multichannel_cadence")
-def advance_multichannel_cadence() -> dict[str, int]:
+def advance_multichannel_cadence() -> dict:
     """Celery entry. Runs periodically (beat schedule)."""
     try:
         return asyncio.run(_run())

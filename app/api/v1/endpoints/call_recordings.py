@@ -3,11 +3,11 @@ Call recording endpoints — rep records a manual call (phone on
 speakerphone, laptop mic captures both sides), uploads the audio for
 transcription + AI disposition classification.
 
-Audio is NOT persisted long-term. The POST writes the bytes to a temp
-path on the worker pod's filesystem, queues a Celery task, and returns
-the recording row. The task transcribes, classifies, deletes the temp
-file, and updates the row to `ready`. The frontend polls the GET
-endpoint until status is `ready` (or `failed`).
+Audio is NOT persisted long-term. The POST hands the bytes to the worker
+through a short-TTL Redis key, queues a Celery task, and returns the
+recording row. The task transcribes, classifies, deletes the key, and
+updates the row to `ready`. The frontend polls the GET endpoint until
+status is `ready` (or `failed`).
 
   POST  /api/v1/calls/recordings/                  — multipart audio upload
   GET   /api/v1/calls/recordings/?contact_id=...   — list a contact's recordings
@@ -18,19 +18,20 @@ endpoint until status is `ready` (or `failed`).
 from __future__ import annotations
 
 import logging
-import os
-import tempfile
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
+import redis.asyncio as aioredis
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 from sqlmodel import select
 
+from app.config import settings
 from app.core.dependencies import CurrentUser, DBSession
 from app.models.call_recording import CALL_RECORDING_STATUSES, CallRecording, CallRecordingRead
 from app.services.contact_access import get_call_loggable_contact, get_visible_contact
+from app.services.upload_limits import read_upload_limited
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,12 @@ router = APIRouter(prefix="/calls/recordings", tags=["call-recordings"])
 # ~7 MB; cap at 50 MB which covers ~6 hours and still bounds the blast
 # radius if a browser misbehaves.
 _MAX_AUDIO_BYTES = 50 * 1024 * 1024
+
+# One async client (and connection pool) for the API process. Handing up to
+# 50 MB to Redis with the sync client, on a fresh connection per request,
+# blocked the event loop — every other request on the pod — for the whole
+# transfer. Raw bytes (no decode): the worker reads them back as audio.
+_audio_redis = aioredis.from_url(settings.REDIS_URL)
 
 
 async def _get_recording_for_user(
@@ -86,39 +93,9 @@ async def upload_call_recording(
     if contact_id is not None:
         await get_call_loggable_contact(session, user, contact_id)
 
-    audio_bytes = await audio.read()
+    audio_bytes = await read_upload_limited(audio, _MAX_AUDIO_BYTES, what="Audio")
     if not audio_bytes:
         raise HTTPException(400, "Empty audio payload.")
-    if len(audio_bytes) > _MAX_AUDIO_BYTES:
-        raise HTTPException(
-            413,
-            f"Audio too large: {len(audio_bytes)} bytes (max {_MAX_AUDIO_BYTES}).",
-        )
-
-    # Write to a named temp file under /tmp. The Celery worker shares
-    # the same image and mounts the same /tmp namespace inside its own
-    # pod — so we pass the *path* through Celery and the worker reads
-    # from its own /tmp. In K8s these are separate pods, so /tmp is NOT
-    # shared. The fix: stash the audio in the DB temporarily as bytea,
-    # or stream-upload via Redis. We use Redis for the audio handoff
-    # (small, bounded) so the API and worker pods don't need shared
-    # storage.
-    #
-    # Below: we write to /tmp in the API pod, then immediately stream
-    # the bytes into Redis under a short-TTL key. The Celery task reads
-    # from Redis. Audio leaves Redis (and memory) the moment the task
-    # finishes — both success and failure paths delete the key.
-    suffix = os.path.splitext(audio.filename or "")[1].lower() or ".webm"
-    fd, tmp_path = tempfile.mkstemp(prefix="call_rec_", suffix=suffix, dir="/tmp")
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(audio_bytes)
-    except Exception:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
-        raise
 
     # The column is TIMESTAMP WITHOUT TIME ZONE — asyncpg refuses to
     # insert a tz-aware datetime into it, and the frontend sends an ISO
@@ -143,24 +120,13 @@ async def upload_call_recording(
     await session.commit()
     await session.refresh(recording)
 
-    # Hand the audio off to the worker via Redis so the API + worker
-    # pods don't need a shared filesystem. The Celery task pops the key.
-    from app.celery_app import celery_app
+    # Hand the audio off to the worker via Redis: the API and worker are
+    # separate pods with no shared filesystem. The Celery task reads the key
+    # and deletes it when it finishes (success or failure). 30 minute TTL —
+    # far longer than any task takes.
     from app.tasks.transcribe_call import transcribe_call_task, REDIS_AUDIO_KEY
 
-    try:
-        from redis import Redis
-        from app.config import settings
-        r = Redis.from_url(settings.REDIS_URL)
-        # 30 minute TTL — far longer than any task takes. The task
-        # explicitly deletes the key when it finishes.
-        with open(tmp_path, "rb") as f:
-            r.setex(REDIS_AUDIO_KEY.format(id=recording.id), 30 * 60, f.read())
-    finally:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
+    await _audio_redis.setex(REDIS_AUDIO_KEY.format(id=recording.id), 30 * 60, audio_bytes)
 
     transcribe_call_task.delay(str(recording.id))
     return recording
@@ -268,14 +234,11 @@ async def retry_call_recording(
             f"Retry is only valid for failed recordings (status={recording.status!r}).",
         )
 
-    from app.config import settings
     from app.tasks.transcribe_call import REDIS_AUDIO_KEY, transcribe_call_task
-    from redis import Redis
 
     # Confirm the audio is still around before bumping status — otherwise
     # we'd flip the row back to "transcribing" only to fail again immediately.
-    r = Redis.from_url(settings.REDIS_URL)
-    if not r.exists(REDIS_AUDIO_KEY.format(id=recording.id)):
+    if not await _audio_redis.exists(REDIS_AUDIO_KEY.format(id=recording.id)):
         raise HTTPException(
             410,
             "Audio expired (>30 min since upload). Please re-record the call.",

@@ -27,12 +27,11 @@ from datetime import datetime, timedelta
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.visibility import unscoped_for_background_job
 from app.models.contact import Contact
-from app.models.outreach import OutreachSequence
 
 logger = logging.getLogger(__name__)
 
@@ -59,19 +58,19 @@ CALL_DISPOSITION_TO_STATUS: dict[str, str] = {
     "contact_poor_fit": "not_interested",
 }
 
-# Dispositions that should pause the Instantly campaign (stop future emails).
-# We pause on any "dead end" signal, not just DNC, because continuing to send
-# looks unprofessional and can trigger spam complaints.
-_PAUSE_CAMPAIGN_DISPOSITIONS = {
+# Dispositions that stop the prospect's outreach (they come out of their
+# Instantly campaigns and any active sequence). Any "dead end" signal, not just
+# DNC, because continuing to send looks unprofessional and can trigger spam
+# complaints.
+_STOP_OUTREACH_DISPOSITIONS = {
     "do_not_contact_dnc",
     "contact_poor_fit",
     "connected_not_interested",
 }
 
 # Dispositions that indicate the rep landed a meeting live on the phone.
-# We also pause the campaign here so no follow-up email hits after the demo
-# is booked — reps have seen Instantly send step 2 *after* the demo, which is
-# awkward. Better to pause; the rep can always resume manually if needed.
+# Outreach stops here too so no follow-up email hits after the demo is booked —
+# reps have seen Instantly send step 2 *after* the demo, which is awkward.
 _MEETING_BOOKED_DISPOSITIONS = {
     "demo_scheduled_booked",
     "meeting_confirmed",
@@ -83,6 +82,60 @@ def is_meeting_booked_disposition(disposition: Optional[str]) -> bool:
     activities endpoint can gate disposition side-effects on deal-page call logs
     without importing the private set."""
     return disposition in _MEETING_BOOKED_DISPOSITIONS
+
+
+# ── Outreach stop rule ────────────────────────────────────────────────────────
+# A prospect who asked us to stop, said no, bounced or already has a meeting
+# must never be put (back) into outreach — not by an Instantly launch or
+# bulk-add, a sequence enrollment, or the next cadence step. Launch paths used
+# to overwrite a DNC prospect's status with "queued_instantly" and email them
+# again, so every one of those paths asks outreach_stop_reason() instead of
+# keeping its own list.
+#
+# Funnel statuses at or past a booked meeting (Instantly's lead_meeting_completed
+# / lead_closed write the last two).
+_MEETING_SEQUENCE_STATUSES = {"meeting_booked", "meeting_completed", "closed"}
+# The manual status pill (Contact.account_status) at or past a booked meeting.
+_MEETING_CONTACT_STATUSES = {"meeting_booked", "meeting_done", "in_pipeline"}
+
+
+def outreach_stop_reason(contact: Contact) -> Optional[str]:
+    """Why this prospect must not get (more) outreach, or None if they may.
+
+    Checks every field a stop/no/booked outcome can land in, because each path
+    records it differently: call dispositions, LinkedIn outcomes, Instantly
+    events (instantly_status), the status pill (account_status) and the funnel
+    status. The funnel status alone is not enough: _should_advance leaves it on
+    an earlier terminal value (e.g. "completed") when a DNC call comes later.
+    A finished sequence ("completed") is deliberately not a stop — it is not a
+    refusal.
+    """
+    disposition = (contact.call_disposition or "").strip().lower()
+    status = (contact.account_status or "").strip().lower()
+    funnel = (contact.sequence_status or "").strip().lower()
+    email_status = (contact.instantly_status or "").strip().lower()
+    linkedin = (contact.linkedin_status or "").strip().lower()
+
+    if disposition == "do_not_contact_dnc" or status == "dnd":
+        return "do not contact"
+    if funnel == "unsubscribed" or email_status == "unsubscribed":
+        return "unsubscribed"
+    if funnel == "bounced" or email_status == "bounced":
+        return "email bounced"
+    if (
+        disposition in _MEETING_BOOKED_DISPOSITIONS
+        or funnel in _MEETING_SEQUENCE_STATUSES
+        or status in _MEETING_CONTACT_STATUSES
+        or linkedin == "meeting_booked"
+    ):
+        return "meeting booked"
+    if (
+        disposition in _STOP_OUTREACH_DISPOSITIONS
+        or "not_interested" in (funnel, status, email_status)
+        or linkedin == "meeting_rejected"
+    ):
+        return "not interested"
+    return None
 
 # Dispositions for which the rep is expected to attach a follow-up datetime
 # (next_followup_at). When the disposition is anything else we clear the
@@ -99,9 +152,52 @@ def _default_followup_utc() -> datetime:
     return (now + timedelta(days=1)).replace(hour=18, minute=0, second=0, microsecond=0)
 
 
+async def newest_open_deal_id(
+    session: AsyncSession,
+    *,
+    company_id: Optional[UUID],
+    contact_id: Optional[UUID] = None,
+) -> Optional[UUID]:
+    """The deal a booked meeting belongs to: the newest live (not deleted, not
+    in a closed stage) deal in the sales pipeline — on the account, else one
+    the contact is a stakeholder on. Picking "any deal LIMIT 1" used to attach
+    bookings to won/lost or deleted deals, or to a marketing-pipeline row.
+    """
+    from app.models.deal import Deal, DealContact
+    from app.services.deal_stages import get_closed_deal_stage_ids
+
+    closed_ids = await get_closed_deal_stage_ids(session)
+
+    def _newest_open(stmt):
+        return (
+            stmt.where(
+                Deal.deleted_at.is_(None),
+                Deal.pipeline_type == "deal",
+                Deal.stage.notin_(closed_ids),
+            )
+            .order_by(Deal.created_at.desc(), Deal.id.desc())
+            .limit(1)
+        )
+
+    if company_id:
+        row = (await session.execute(_newest_open(select(Deal.id).where(Deal.company_id == company_id)))).first()
+        if row:
+            return row[0]
+    if contact_id:
+        row = (await session.execute(_newest_open(
+            select(Deal.id)
+            .join(DealContact, DealContact.deal_id == Deal.id)
+            .where(DealContact.contact_id == contact_id)
+        ))).first()
+        if row:
+            return row[0]
+    return None
+
+
 async def link_contact_as_meeting_booked(session: AsyncSession, contact: Contact) -> bool:
-    """Link `contact` as a confirmed meeting contact on every open deal under
-    their account — direct and unconditional, unlike
+    """Link `contact` as a confirmed meeting contact on the account's open deal
+    (newest_open_deal_id: never a closed or deleted one) — direct and
+    unconditional, unlike
     `_maybe_suggest_deal_from_disposition`'s bell-notification flow below,
     which silently does nothing when the contact has no SDR/AE to notify
     (true for most prospects in this workspace). The deal drawer's Meeting
@@ -123,34 +219,26 @@ async def link_contact_as_meeting_booked(session: AsyncSession, contact: Contact
     if not contact.company_id:
         return False
 
-    from app.models.deal import Deal, DealContact
+    from app.models.deal import DealContact
 
-    deal_ids = (await session.execute(
-        select(Deal.id).where(
-            Deal.company_id == contact.company_id,
-            Deal.pipeline_type == "deal",
-            Deal.deleted_at.is_(None),
-        )
-    )).scalars().all()
-    if not deal_ids:
+    deal_id = await newest_open_deal_id(session, company_id=contact.company_id)
+    if deal_id is None:
         return False
 
-    changed = False
-    for deal_id in deal_ids:
-        existing_link = (await session.execute(
-            select(DealContact).where(
-                DealContact.deal_id == deal_id,
-                DealContact.contact_id == contact.id,
-            )
-        )).scalar_one_or_none()
-        if existing_link is None:
-            session.add(DealContact(deal_id=deal_id, contact_id=contact.id, role="primary"))
-            changed = True
-        elif existing_link.role not in ("primary", "champion"):
-            existing_link.role = "primary"
-            session.add(existing_link)
-            changed = True
-    return changed
+    existing_link = (await session.execute(
+        select(DealContact).where(
+            DealContact.deal_id == deal_id,
+            DealContact.contact_id == contact.id,
+        )
+    )).scalar_one_or_none()
+    if existing_link is None:
+        session.add(DealContact(deal_id=deal_id, contact_id=contact.id, role="primary"))
+        return True
+    if existing_link.role not in ("primary", "champion"):
+        existing_link.role = "primary"
+        session.add(existing_link)
+        return True
+    return False
 
 
 async def backfill_meeting_booked_contacts_for_new_deal(
@@ -217,29 +305,23 @@ async def _maybe_suggest_deal_from_disposition(
         most demos on accounts that already have a deal, and they still want the
         heads-up, so we no longer swallow the alert in that case.
 
-    Skipped only when the prospect has no owner to notify. De-duped per contact
-    so repeated saves of the same disposition don't spam the bell.
+    Skipped only when the prospect has no owner to notify. De-duped per
+    booking — the call activity, else the logged call time — so a second
+    meeting booked months later raises a new alert (the old per-contact key
+    swallowed every booking after the first, forever), while a double save of
+    the same call within _SUGGESTION_RESAVE_WINDOW doesn't spam the bell.
     """
     if disposition not in _MEETING_BOOKED_DISPOSITIONS:
         return False
 
-    from app.models.deal import Deal, DealContact
-
-    existing_deal_id = None
-    if contact.company_id:
-        row = (await session.execute(
-            select(Deal.id).where(Deal.company_id == contact.company_id).limit(1)
-        )).first()
-        existing_deal_id = row[0] if row else None
-    if existing_deal_id is None:
-        row = (await session.execute(
-            select(DealContact.deal_id).where(DealContact.contact_id == contact.id).limit(1)
-        )).first()
-        existing_deal_id = row[0] if row else None
-
     recipient_id = contact.sdr_id or contact.assigned_to_id
     if not recipient_id:
         return False
+
+    if await _recent_deal_suggestion_exists(session, recipient_id, contact.id):
+        return False
+
+    existing_deal_id = await newest_open_deal_id(session, company_id=contact.company_id, contact_id=contact.id)
 
     contact_name = f"{contact.first_name or ''} {contact.last_name or ''}".strip() or (contact.email or "Prospect")
     company_name = None
@@ -283,9 +365,40 @@ async def _maybe_suggest_deal_from_disposition(
             # having a Date of Meeting.
             "activity_id": str(activity_id) if activity_id else None,
         },
-        dedup_key=f"suggest_deal:{contact.id}",
+        dedup_key=f"suggest_deal:{contact.id}:{_booking_ref(contact, activity_id)}",
+        commit=False,
     )
     return True
+
+
+# A re-save of the same booking (double click, the prospect-page PUT followed by
+# the deal-page activity log) lands well inside this; a genuinely new booking
+# for the same prospect doesn't.
+_SUGGESTION_RESAVE_WINDOW = timedelta(minutes=15)
+
+
+def _booking_ref(contact: Contact, activity_id: Optional[UUID]) -> str:
+    """Identify one booking: the call activity when the caller has it, else the
+    call time the drawer stamps on the contact, else the day."""
+    if activity_id:
+        return str(activity_id)
+    if contact.call_last_at:
+        return contact.call_last_at.isoformat()
+    return datetime.utcnow().date().isoformat()
+
+
+async def _recent_deal_suggestion_exists(session: AsyncSession, user_id: UUID, contact_id: UUID) -> bool:
+    from app.models.notification import Notification
+
+    row = (await session.execute(
+        select(Notification.id).where(
+            Notification.user_id == user_id,
+            Notification.type == "meeting_booked_suggest_deal",
+            Notification.dedup_key.like(f"suggest_deal:{contact_id}%"),
+            Notification.created_at >= datetime.utcnow() - _SUGGESTION_RESAVE_WINDOW,
+        ).limit(1)
+    )).first()
+    return row is not None
 
 
 def _should_advance(current: Optional[str], target: str) -> bool:
@@ -343,79 +456,61 @@ def derive_status_from_linkedin(
     return target if _should_advance(current_status, target) else None
 
 
-async def _maybe_pause_instantly_campaign(
+async def _remove_from_instantly(contact: Contact, *, reason: str, blocklist: bool = False) -> bool:
+    """Take this one prospect out of every Instantly campaign they are in.
+
+    Removes just their lead record, never pauses the campaign: campaigns are
+    shared (bulk-add, sequence "Add to Instantly"), and the CRM cannot see every
+    prospect in one, so the old pause-unless-shared rule either stopped a whole
+    cohort or — far more often — did nothing and the prospect kept getting
+    steps. ``blocklist`` additionally blocks the address workspace-wide (for an
+    explicit do-not-contact), so a campaign created later can't reach them.
+
+    Instantly failures are logged, not raised: the CRM-side stop (status,
+    sequence) matters more than the remote call and must not fail the save.
+    Returns True when at least one lead record was removed.
+    """
+    email = (contact.email or "").strip()
+    if not email:
+        return False
+    from app.clients.instantly import InstantlyClient
+
+    client = InstantlyClient()
+    if client.is_mock:
+        return False
+    if blocklist:
+        try:
+            await client.blocklist_email(email)
+        except Exception as exc:  # network/transient — removal below still runs
+            logger.warning("Failed to blocklist %s in Instantly (reason=%s): %s", contact.id, reason, exc)
+    try:
+        removed = await client.remove_lead_from_campaigns(email)
+    except Exception as exc:
+        logger.warning("Failed to remove %s from Instantly campaigns (reason=%s): %s", contact.id, reason, exc)
+        return False
+    logger.info("Removed contact %s from %d Instantly campaign(s) (reason=%s)", contact.id, removed, reason)
+    return removed > 0
+
+
+async def _stop_outreach(
     session: AsyncSession,
     contact: Contact,
+    changes: dict[str, str],
+    *,
     reason: str,
-) -> bool:
-    """Pause the contact's active Instantly campaign so queued emails stop.
+    blocklist: bool = False,
+) -> None:
+    """Terminal outcome: pull the prospect out of Instantly and end any active
+    sequence enrollment (its open step task is dismissed). Caller commits."""
+    if await _remove_from_instantly(contact, reason=reason, blocklist=blocklist):
+        changes["instantly"] = "removed"
+        contact.instantly_status = "removed"
+        session.add(contact)
 
-    Safe to call when there's no campaign — it just no-ops. We also tolerate
-    Instantly API failures (logged, not raised) because the rep-facing state
-    change on the contact is more important than the remote pause; a retry
-    worker or manual clean-up can catch stragglers.
-    """
-    campaign_id = contact.instantly_campaign_id
-    if not campaign_id:
-        # Fall back to the sequence record in case the contact's cached
-        # campaign id was cleared
-        seq = (
-            await session.execute(
-                select(OutreachSequence).where(
-                    OutreachSequence.contact_id == contact.id
-                )
-            )
-        ).scalars().first()
-        if seq and seq.instantly_campaign_id:
-            campaign_id = seq.instantly_campaign_id
+    from app.services.sequences import stop_contact_enrollments
 
-    if not campaign_id:
-        return False
-
-    # Campaign-level pause assumes the legacy 1-campaign-per-contact launch
-    # path. With bulk enroll-in-campaign, MANY contacts share one campaign —
-    # pausing it because ONE prospect said "not interested" would silently
-    # stop outreach for the entire cohort. Only pause when no other contact
-    # is enrolled in this campaign.
-    others = (
-        await session.execute(
-            select(func.count(Contact.id)).where(
-                Contact.instantly_campaign_id == campaign_id,
-                Contact.id != contact.id,
-            )
-        )
-    ).scalar() or 0
-    if others:
-        logger.info(
-            "Skipping Instantly campaign pause for %s — campaign %s is shared "
-            "by %d other contact(s) (reason=%s)",
-            contact.id,
-            campaign_id,
-            others,
-            reason,
-        )
-        return False
-
-    try:
-        from app.clients.instantly import InstantlyClient
-
-        client = InstantlyClient()
-        await client.pause_campaign(campaign_id)
-        logger.info(
-            "Paused Instantly campaign %s for contact %s (reason=%s)",
-            campaign_id,
-            contact.id,
-            reason,
-        )
-        return True
-    except Exception as exc:  # pragma: no cover — network/transient
-        logger.warning(
-            "Failed to pause Instantly campaign %s for contact %s: %s",
-            campaign_id,
-            contact.id,
-            exc,
-        )
-        return False
+    if await stop_contact_enrollments(session, contact_id=contact.id, reason=reason):
+        changes["sequence_enrollment"] = "stopped"
 
 
 async def apply_call_disposition_effects(
@@ -462,14 +557,14 @@ async def apply_call_disposition_effects(
         contact.updated_at = datetime.utcnow()
         session.add(contact)
 
-    if disposition in _PAUSE_CAMPAIGN_DISPOSITIONS or disposition in _MEETING_BOOKED_DISPOSITIONS:
-        paused = await _maybe_pause_instantly_campaign(
-            session, contact, reason=f"disposition={disposition}"
+    if disposition in _STOP_OUTREACH_DISPOSITIONS or disposition in _MEETING_BOOKED_DISPOSITIONS:
+        await _stop_outreach(
+            session,
+            contact,
+            changes,
+            reason=f"disposition={disposition}",
+            blocklist=disposition == "do_not_contact_dnc",
         )
-        if paused:
-            changes["instantly"] = "paused"
-            contact.instantly_status = "paused"
-            session.add(contact)
 
     # Meeting booked on the phone → link the contact to any open deal(s) on
     # the account directly, right now — no dependency on an SDR/AE existing
@@ -574,13 +669,7 @@ async def apply_linkedin_status_effects(
     # sequence too — otherwise the prospect keeps getting cadence emails after
     # the meeting is set, the same awkwardness the call path already guards.
     if linkedin_status in {"meeting_booked", "meeting_rejected"}:
-        paused = await _maybe_pause_instantly_campaign(
-            session, contact, reason=f"linkedin={linkedin_status}"
-        )
-        if paused:
-            changes["instantly"] = "paused"
-            contact.instantly_status = "paused"
-            session.add(contact)
+        await _stop_outreach(session, contact, changes, reason=f"linkedin={linkedin_status}")
 
     # A meeting booked over LinkedIn should advance the parent account's status
     # just like the call path does (LogLinkedInDialog writes the activity + the

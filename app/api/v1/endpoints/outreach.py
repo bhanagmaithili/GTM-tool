@@ -23,10 +23,10 @@ from app.models.outreach import (
     OutreachStepRead,
     OutreachStepUpdate,
 )
-from app.repositories.outreach import OutreachRepository
+from app.repositories.outreach import OutreachRepository, latest_sequence_first
 from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository
-from app.services.disposition_effects import _should_advance
+from app.services.disposition_effects import _should_advance, outreach_stop_reason
 from app.services.outreach_generator import generate_sequence
 from app.services.contact_access import (
     authorize_contact_edit,
@@ -61,6 +61,18 @@ async def _assert_account_active(session, company_id, *, context: str) -> None:
             f"({company.account_status}). Re-enable it in Account Sourcing "
             "before launching outreach."
         )
+
+
+def _without_terminal(contacts: list, key=lambda item: item) -> tuple[list, int]:
+    """Drop prospects who must not get outreach (DNC, not interested,
+    unsubscribed, bounced, meeting booked — see outreach_stop_reason).
+
+    Every launch path filters through here before anything reaches
+    Instantly, so their status is never overwritten with "queued_instantly"
+    either. Returns (kept, skipped_count).
+    """
+    kept = [item for item in contacts if outreach_stop_reason(key(item)) is None]
+    return kept, len(contacts) - len(kept)
 
 
 async def _get_sequence_for_user(session, user, sequence_id: UUID, *, edit: bool = False):
@@ -161,6 +173,8 @@ async def bulk_add_to_instantly_campaign(
     company_name_by_id = {str(co.id): co.name for co in companies}
     disabled_company_ids = {co.id for co in companies if co.account_status in INACTIVE_ACCOUNT_STATUSES}
 
+    contacts, skipped_terminal = _without_terminal(list(contacts))
+
     leads: list[dict] = []
     enrolled = []
     skipped_no_email = 0
@@ -183,12 +197,18 @@ async def bulk_add_to_instantly_campaign(
         enrolled.append(contact)
 
     if not leads:
-        if skipped_disabled_account:
-            raise ValidationError(
-                "Nothing to enroll: "
-                f"{skipped_disabled_account} prospect(s) belong to disabled accounts "
-                f"and {skipped_no_email} have no email address."
-            )
+        if skipped_disabled_account or skipped_terminal:
+            reasons = []
+            if skipped_disabled_account:
+                reasons.append(f"{skipped_disabled_account} prospect(s) belong to disabled accounts")
+            if skipped_terminal:
+                reasons.append(
+                    f"{skipped_terminal} prospect(s) are marked do not contact, not interested, "
+                    "unsubscribed, bounced or meeting booked"
+                )
+            if skipped_no_email:
+                reasons.append(f"{skipped_no_email} have no email address")
+            raise ValidationError("Nothing to enroll: " + "; ".join(reasons) + ".")
         raise ValidationError("None of the selected prospects have an email address.")
 
     client = InstantlyClient()
@@ -218,6 +238,7 @@ async def bulk_add_to_instantly_campaign(
         "enrolled": len(enrolled),
         "skipped_no_email": skipped_no_email,
         "skipped_disabled_account": skipped_disabled_account,
+        "skipped_terminal": skipped_terminal,
     }
 
 
@@ -490,6 +511,10 @@ async def launch_sequence(
 
     await _assert_account_active(session, contact.company_id, context="Cannot launch")
 
+    stop_reason = outreach_stop_reason(contact)
+    if stop_reason:
+        raise ValidationError(f"Cannot launch: this prospect is marked {stop_reason}.")
+
     if not contact.email:
         raise ValidationError("Contact has no email address — cannot launch sequence")
 
@@ -668,7 +693,13 @@ async def launch_company_campaign(
         await get_visible_contact_ids(session, _user, [contact.id for _seq, contact in rows])
     )
     rows = [(seq, contact) for seq, contact in rows if contact.id in visible_ids]
+    rows, skipped_terminal = _without_terminal(rows, key=lambda row: row[1])
     if not rows:
+        if skipped_terminal:
+            raise ValidationError(
+                f"Nothing to launch: all {skipped_terminal} prospect(s) with unlaunched sequences are marked "
+                "do not contact, not interested, unsubscribed, bounced or meeting booked."
+            )
         raise ValidationError("No unlaunched sequences with valid email contacts found for this company")
     for _seq, contact in rows:
         await authorize_contact_edit(session, _user, contact)
@@ -776,6 +807,7 @@ async def launch_company_campaign(
         "instantly_campaign_id": campaign_id,
         "campaign_name": name,
         "total_sequences": len(rows),
+        "skipped_terminal": skipped_terminal,
         "pushed": sum(1 for r in results if r["status"] == "pushed"),
         "failed": sum(1 for r in results if r["status"] == "failed"),
         "results": results,
@@ -823,6 +855,14 @@ async def launch_contacts_campaign(
     for contact in contacts:
         await authorize_contact_edit(session, _user, contact)
 
+    # Before sequence generation, so no AI spend on prospects we won't email.
+    contacts, skipped_terminal = _without_terminal(contacts)
+    if not contacts:
+        raise ValidationError(
+            f"All {skipped_terminal} selected prospect(s) are marked do not contact, not interested, "
+            "unsubscribed, bounced or meeting booked."
+        )
+
     contacts_with_email = [c for c in contacts if c.email]
     if not contacts_with_email:
         raise ValidationError("None of the selected contacts have an email address")
@@ -860,22 +900,30 @@ async def launch_contacts_campaign(
 
     # ── Ensure each contact has a sequence (generate if missing) ──────────────
     seq_by_contact: dict[UUID, OutreachSequence] = {}
+    already_launched: set[UUID] = set()
     existing_result = await session.execute(
-        select(OutreachSequence).where(
-            OutreachSequence.contact_id.in_([c.id for c in contacts_with_email])
+        latest_sequence_first(
+            select(OutreachSequence).where(
+                OutreachSequence.contact_id.in_([c.id for c in contacts_with_email])
+            )
         )
     )
     for seq in existing_result.scalars().all():
+        # A contact can have several rows; the newest one decides.
+        if seq.contact_id in seq_by_contact or seq.contact_id in already_launched:
+            continue
         # Skip sequences that have already been launched — re-launching the
         # same contact into a new campaign would create duplicate Instantly
-        # leads and double-count engagement.
+        # leads and double-count engagement. (They are not regenerated either:
+        # that rewrote the launched copy and spent an AI call for nothing.)
         if _sequence_started(seq):
+            already_launched.add(seq.contact_id)
             continue
         seq_by_contact[seq.contact_id] = seq
 
     generated_count = 0
     for contact in contacts_with_email:
-        if contact.id in seq_by_contact:
+        if contact.id in seq_by_contact or contact.id in already_launched:
             continue
         generated = await generate_sequence(contact.id, session)
         if generated and not _sequence_started(generated):
@@ -987,6 +1035,7 @@ async def launch_contacts_campaign(
         "launched_pairs": len(pairs),
         "skipped_no_email": skipped_no_email,
         "skipped_disabled_account": skipped_disabled_account,
+        "skipped_terminal": skipped_terminal,
         "skipped_already_launched": len(contacts_with_email) - len(pairs),
         "sequences_generated": generated_count,
         "pushed": sum(1 for r in results if r["status"] == "pushed"),
