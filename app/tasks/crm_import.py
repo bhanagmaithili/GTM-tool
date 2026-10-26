@@ -21,13 +21,17 @@ logger = logging.getLogger(__name__)
 )
 def run_clickup_import(
     self,
-    replace_existing: bool = True,
+    replace_existing: bool = False,
     limit: int = 0,
-    cache_dir: str = "tmp/clickup_import_cache",
     skip_comments: bool = False,
     skip_subtasks: bool = False,
+    **_legacy_kwargs,
 ) -> dict:
-    """Run the full ClickUp CRM import as a background Celery task."""
+    """Run the full ClickUp CRM import as a background Celery task.
+
+    ``**_legacy_kwargs`` swallows ``cache_dir`` from messages queued before it
+    was removed, so they still run (live, uncached) instead of failing.
+    """
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     try:
@@ -35,7 +39,6 @@ def run_clickup_import(
             _async_import(
                 replace_existing=replace_existing,
                 limit=limit,
-                cache_dir=cache_dir,
                 skip_comments=skip_comments,
                 skip_subtasks=skip_subtasks,
             )
@@ -51,7 +54,6 @@ def run_clickup_import(
 async def _async_import(
     replace_existing: bool,
     limit: int,
-    cache_dir: str,
     skip_comments: bool,
     skip_subtasks: bool,
 ) -> dict:
@@ -70,7 +72,6 @@ async def _async_import(
                 session,
                 replace_existing=replace_existing,
                 limit=limit,
-                cache_dir=cache_dir,
                 skip_comments=skip_comments,
                 skip_subtasks=skip_subtasks,
             )

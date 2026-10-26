@@ -12,20 +12,21 @@ from typing import Any
 from urllib.parse import urlparse
 
 import httpx
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.visibility import unscoped_for_background_job
 from app.config import settings
+from app.core.url_safety import safe_web_url_or_none
 from app.models.activity import Activity
 from app.models.company import Company
-from app.models.company_stage_milestone import CompanyStageMilestone
 from app.models.contact import Contact
 from app.models.deal import Deal, DealContact
 from app.models.settings import WorkspaceSettings
 from app.models.task import Task
 from app.models.user import User
 from app.repositories.deal import DealRepository
+from app.services.record_purge import purge_company, purge_contacts, purge_deals
 
 
 STATUS_MAP = {
@@ -391,9 +392,11 @@ async def _get_or_create_company(
         return cached
 
     stmt = unscoped_for_background_job(Company, "clickup import system work").where(
+        # A soft-deleted or merged-away account must not absorb the deal.
+        Company.deleted_at.is_(None),
         func.lower(Company.domain) == domain.lower()
         if not domain.endswith(".unknown")
-        else func.lower(Company.name) == company_name.lower()
+        else func.lower(Company.name) == company_name.lower(),
     )
     company = (await session.execute(stmt.limit(1))).scalars().first()
     if company:
@@ -537,7 +540,7 @@ async def _upsert_placeholder_contact(
         "enrichment_data": {
             "source": "clickup_import_placeholder",
             "clickup_task_id": task_id,
-            "clickup_url": task.get("url"),
+            "clickup_url": safe_web_url_or_none(task.get("url")),
             "raw_name": task.get("name"),
             "company_name": company.name,
             "deal_id": str(deal.id),
@@ -785,72 +788,69 @@ async def _fetch_comments_for_tasks(client: ClickUpClient, tasks: list[dict[str,
 
 
 async def replace_pipeline_deal_data(session: AsyncSession) -> ClickUpReplaceStats:
+    """Purge what a previous ClickUp import created, before re-importing.
+
+    ONLY ClickUp-sourced records: deals with external_source='clickup_task',
+    the placeholder contacts the import mints, and import-created accounts
+    left empty. This used to select every deal id in the workspace, so one
+    click deleted the whole native pipeline (770 deals in prod) with its
+    activities, tasks and stakeholder links. The deletes go through
+    record_purge, which clears the NO ACTION dependents first and keeps a
+    call that names a real contact as that contact's history.
+    """
     stats = ClickUpReplaceStats()
-    deal_ids = list((await session.execute(select(Deal.id))).scalars().all())
-
-    clickup_placeholder_contacts = [
-        contact
-        for contact in (await session.execute(unscoped_for_background_job(Contact, "clickup import system work"))).scalars().all()
-        if _is_clickup_placeholder_contact(contact)
-    ]
-    clickup_placeholder_contact_ids = [contact.id for contact in clickup_placeholder_contacts if contact.id]
-
-    imported_company_candidates = (
-        await session.execute(unscoped_for_background_job(Company, "clickup import system work").where(Company.enrichment_sources.is_not(None)))
-    ).scalars().all()
-    imported_company_ids = [
-        company.id
-        for company in imported_company_candidates
-        if isinstance(company.enrichment_sources, dict) and "clickup_import" in company.enrichment_sources
-    ]
+    deal_ids = list(
+        (
+            await session.execute(select(Deal.id).where(Deal.external_source == "clickup_task"))
+        ).scalars().all()
+    )
+    placeholder_contact_ids = list(
+        (
+            await session.execute(
+                select(Contact.id).where(
+                    Contact.enrichment_data.contains({"source": "clickup_import_placeholder"})
+                )
+            )
+        ).scalars().all()
+    )
+    imported_company_ids = list(
+        (
+            await session.execute(
+                select(Company.id).where(Company.enrichment_sources.contains({"clickup_import": {}}))
+            )
+        ).scalars().all()
+    )
 
     if deal_ids:
-        activity_delete = await session.execute(delete(Activity).where(Activity.deal_id.in_(deal_ids)))
-        stats.activities_deleted = activity_delete.rowcount or 0
+        deal_stats = await purge_deals(session, deal_ids)
+        stats.deals_deleted = deal_stats.get("deals_deleted", 0)
+        stats.deal_contacts_deleted = deal_stats.get("deal_contacts_deleted", 0)
+        stats.deal_tasks_deleted = deal_stats.get("tasks_deleted", 0)
+        stats.deal_milestones_deleted = deal_stats.get("milestones_deleted", 0)
+        stats.activities_deleted = deal_stats.get("activities_deleted", 0)
 
-        task_delete = await session.execute(delete(Task).where(Task.entity_type == "deal", Task.entity_id.in_(deal_ids)))
-        stats.deal_tasks_deleted = task_delete.rowcount or 0
+    if placeholder_contact_ids:
+        contact_stats = await purge_contacts(session, placeholder_contact_ids, keep_activity_history=False)
+        stats.contacts_deleted = contact_stats.get("contacts_deleted", 0)
+        stats.contact_tasks_deleted = contact_stats.get("tasks_deleted", 0)
+        stats.contact_activities_deleted = contact_stats.get("activities_deleted", 0)
 
-        milestone_delete = await session.execute(
-            delete(CompanyStageMilestone).where(CompanyStageMilestone.deal_id.in_(deal_ids))
-        )
-        stats.deal_milestones_deleted = milestone_delete.rowcount or 0
-
-        deal_contact_delete = await session.execute(delete(DealContact).where(DealContact.deal_id.in_(deal_ids)))
-        stats.deal_contacts_deleted = deal_contact_delete.rowcount or 0
-
-        deal_delete = await session.execute(delete(Deal).where(Deal.id.in_(deal_ids)))
-        stats.deals_deleted = deal_delete.rowcount or 0
-
-    if clickup_placeholder_contact_ids:
-        contact_activity_delete = await session.execute(
-            delete(Activity).where(Activity.contact_id.in_(clickup_placeholder_contact_ids))
-        )
-        stats.contact_activities_deleted = contact_activity_delete.rowcount or 0
-
-        contact_task_delete = await session.execute(
-            delete(Task).where(Task.entity_type == "contact", Task.entity_id.in_(clickup_placeholder_contact_ids))
-        )
-        stats.contact_tasks_deleted = contact_task_delete.rowcount or 0
-
-        contact_delete = await session.execute(
-            delete(Contact).where(Contact.id.in_(clickup_placeholder_contact_ids))
-        )
-        stats.contacts_deleted = contact_delete.rowcount or 0
-
-    if not deal_ids and not clickup_placeholder_contact_ids:
+    if not deal_ids and not placeholder_contact_ids:
         return stats
 
     companies_deleted = 0
     for company_id in imported_company_ids:
+        company = await session.get(Company, company_id)
+        # An import-created account that Account Sourcing has since adopted
+        # (it sits in a sourcing batch) carries native work: keep it.
+        if company is None or company.sourcing_batch_id is not None:
+            continue
         has_deals = (await session.execute(select(Deal.id).where(Deal.company_id == company_id).limit(1))).first()
         has_contacts = (await session.execute(select(Contact.id).where(Contact.company_id == company_id).limit(1))).first()
         if has_deals or has_contacts:
             continue
-        company = await session.get(Company, company_id)
-        if company:
-            await session.delete(company)
-            companies_deleted += 1
+        await purge_company(session, company_id)
+        companies_deleted += 1
     stats.companies_deleted = companies_deleted
     return stats
 
@@ -858,9 +858,8 @@ async def replace_pipeline_deal_data(session: AsyncSession) -> ClickUpReplaceSta
 async def import_sales_crm_clickup(
     session: AsyncSession,
     *,
-    replace_existing: bool = True,
+    replace_existing: bool = False,
     limit: int = 0,
-    cache_dir: str | None = None,
     skip_comments: bool = False,
     skip_subtasks: bool = False,
 ) -> dict[str, Any]:
@@ -886,10 +885,14 @@ async def import_sales_crm_clickup(
             replace_stats.contacts_deleted,
         )
 
+    # Always read ClickUp live. The disk cache was only ever read by a LATER
+    # run (nothing is fetched twice within one), so re-running the import
+    # silently re-imported whatever the first run had saved; its directory
+    # also came from the API caller.
     client = ClickUpClient(
         token=clickup_config["api_token"],
         base_url=clickup_config["api_base"],
-        cache_dir=Path(cache_dir).resolve() if cache_dir else None,
+        cache_dir=None,
     )
 
     users_by_email, users_by_name = await _load_users(session)
