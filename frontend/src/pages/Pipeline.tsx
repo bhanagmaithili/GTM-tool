@@ -1249,6 +1249,20 @@ function ProspectCard({ contact, company, onOpen, onDragStart, onDragEnd, onDele
   );
 }
 
+function BoardLoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" style={{ margin: "24px auto", maxWidth: 440, padding: "22px 20px", borderRadius: 16, border: "1px solid #f3c3ba", background: "#fff8f6", textAlign: "center" }}>
+      <div style={{ fontSize: 15, fontWeight: 800, color: "#9b2c2c" }}>The pipeline didn't load</div>
+      <div style={{ fontSize: 13, color: "#7d4a42", marginTop: 6, lineHeight: 1.5 }}>
+        {message} Your deals are fine — this is a loading problem, not an empty pipeline.
+      </div>
+      <button type="button" className="crm-button primary" onClick={onRetry} style={{ marginTop: 14 }}>
+        <RotateCcw size={14} /> Retry
+      </button>
+    </div>
+  );
+}
+
 function BoardColumn({ stage, count, totalValue, weightedValue, dropActive, onAdd, onExport, onDrop, children }: { stage: StageMeta; count: number; totalValue?: number; weightedValue?: number; dropActive: boolean; onAdd?: () => void; onExport?: () => void; onDrop: () => void; children: ReactNode }) {
   const columnRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -1883,6 +1897,12 @@ export default function Pipeline() {
 
   const dealLoadRef = useRef<Promise<void> | null>(null);
   const dealReloadQueuedRef = useRef(false);
+  // Set once any board load has succeeded. A failed refresh after that keeps
+  // the last good board on screen; only a board that never loaded shows the
+  // error state (it used to render as an empty "$0 / No deals" pipeline,
+  // indistinguishable from a workspace that genuinely has no deals).
+  const dealsLoadedRef = useRef(false);
+  const [dealsLoadError, setDealsLoadError] = useState<string | null>(null);
   const loadDealBoard = (): Promise<void> => {
     if (dealLoadRef.current) {
       dealReloadQueuedRef.current = true;
@@ -1895,12 +1915,22 @@ export default function Pipeline() {
         settingsApi.getDealStages().catch(() => ({ stages: DEFAULT_DEAL_STAGES as DealStageSetting[] })),
       ]);
       setDealBoard(board);
-      setDealStages((dealStageSettings.stages ?? DEFAULT_DEAL_STAGES).map((stage) => ({
+      const nextStages = (dealStageSettings.stages ?? DEFAULT_DEAL_STAGES).map((stage) => ({
         id: stage.id,
         label: stage.label,
         group: stage.group,
         color: stage.color,
-      })));
+      }));
+      // Keep the same array when nothing changed: it is a prop of the
+      // memoised deal drawer, and every SSE refresh used to hand it a new one.
+      setDealStages((current) => (JSON.stringify(current) === JSON.stringify(nextStages) ? current : nextStages));
+      dealsLoadedRef.current = true;
+      setDealsLoadError(null);
+    } catch (error) {
+      if (!dealsLoadedRef.current) {
+        setDealsLoadError(error instanceof Error ? error.message : "The pipeline could not be loaded.");
+      }
+      throw error;
     } finally {
       setLoadingDeals(false);
       dealLoadRef.current = null;
@@ -1991,8 +2021,15 @@ export default function Pipeline() {
   }, [tab]);
 
   useEffect(() => {
-    loadBoard();
+    // A failed first load is shown by the board's error state (dealsLoadError).
+    loadBoard().catch(() => undefined);
   }, []);
+
+  const retryDealBoard = () => {
+    setLoadingDeals(true);
+    setDealsLoadError(null);
+    loadDealBoard().catch(() => undefined);
+  };
 
   // Live board sync: any other rep's create/move/delete refetches this board.
   // Debounced with a short coalescing window so a burst of drags (each firing
@@ -2317,7 +2354,9 @@ export default function Pipeline() {
     };
   });
   const currentBoardLoading = tab === "deal" ? loadingDeals : loadingProspects;
-  const summaryLoading = currentBoardLoading || loadingSummarySettings;
+  const dealBoardFailed = tab === "deal" && !loadingDeals && Boolean(dealsLoadError);
+  // A board that failed to load has no counts — show placeholders, not zeros.
+  const summaryLoading = currentBoardLoading || loadingSummarySettings || dealBoardFailed;
   const summaryCardsToRender = summaryLoading
     ? SUMMARY_CARD_META.filter((card) => ["active", "tofu", "mofu", "bofu"].includes(card.key)).map((card) => ({
         ...card,
@@ -3217,7 +3256,7 @@ export default function Pipeline() {
           <div className="desktop-only" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 20px", borderBottom: "1px solid #e8eef5", background: "#fff" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
               <h2 style={{ fontSize: 14, fontWeight: 700, color: "#142335", margin: 0, whiteSpace: "nowrap" }}>{tab === "deal" ? "Deals" : "Prospects"} {tab === "deal" && viewMode === "table" ? "Table" : "Board"}</h2>
-              <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 10px", borderRadius: 999, background: accentBg, color: accentColor, border: `1px solid ${accentBorder}`, whiteSpace: "nowrap" }}>{currentBoardLoading ? "Loading..." : `${summary.total} visible`}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 10px", borderRadius: 999, background: accentBg, color: accentColor, border: `1px solid ${accentBorder}`, whiteSpace: "nowrap" }}>{currentBoardLoading ? "Loading..." : dealBoardFailed ? "Not loaded" : `${summary.total} visible`}</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: "#68788d", minWidth: 0 }}>
               {tab === "deal" && <ViewModeToggle value={viewMode} onChange={setPipelineViewMode} />}
@@ -3226,7 +3265,9 @@ export default function Pipeline() {
             </div>
           </div>
 
-          {tab === "deal" && viewMode === "table" ? (
+          {dealBoardFailed ? (
+            <BoardLoadError message={dealsLoadError ?? ""} onRetry={retryDealBoard} />
+          ) : tab === "deal" && viewMode === "table" ? (
             <Suspense fallback={<div style={{ padding: 24, fontSize: 12, color: "#7a96b0" }}>Loading table…</div>}>
             <PipelineTableView
               records={pipelineTableDeals}
@@ -3310,7 +3351,7 @@ export default function Pipeline() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
             <div>
               <div style={{ fontSize: 18, fontWeight: 800, color: "#0f2744" }}>{tab === "deal" ? "Pipeline" : "Prospects"}</div>
-              <div style={{ fontSize: 12, color: "#7a96b0" }}>{summary.total} {tab === "deal" ? "deals" : "prospects"} · {summary.active} active</div>
+              <div style={{ fontSize: 12, color: "#7a96b0" }}>{dealBoardFailed ? "Not loaded" : `${summary.total} ${tab === "deal" ? "deals" : "prospects"} · ${summary.active} active`}</div>
             </div>
             <div style={{ display: "flex", gap: 4 }}>
               <button onClick={() => { setTab("deal"); setMobileStage("all"); }} style={{ padding: "6px 12px", borderRadius: 8, border: tab === "deal" ? "1px solid #c5d6ff" : "1px solid #dce8f4", background: tab === "deal" ? "#eef4ff" : "#fff", color: tab === "deal" ? "#3555c4" : "#55657a", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Deals</button>
@@ -3324,7 +3365,9 @@ export default function Pipeline() {
             ))}
           </div>
         </div>
-        {tab === "deal" ? (
+        {dealBoardFailed ? (
+          <BoardLoadError message={dealsLoadError ?? ""} onRetry={retryDealBoard} />
+        ) : tab === "deal" ? (
           stages.filter(s => mobileStage === "all" || s.id === mobileStage).map(stage => {
             const items = filteredDealBoard[stage.id] ?? [];
             if (!items.length) return null;
