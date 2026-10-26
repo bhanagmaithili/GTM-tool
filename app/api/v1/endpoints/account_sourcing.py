@@ -994,6 +994,13 @@ async def _queue_batch_import(
 # before collapsing the rest into a "+N more" tail.
 OWNER_ERROR_NAMES_SHOWN = 5
 
+# Owner slots a re-upload applies through the assignment helper rather than
+# merge_company_from_upload (see _process_uploaded_rows).
+_SHEET_OWNER_FIELDS = frozenset({
+    "assigned_to_id", "assigned_rep", "assigned_rep_email", "assigned_rep_name",
+    "sdr_id", "sdr_email", "sdr_name",
+})
+
 
 def owner_resolution_error_message(slot: str, cell: str, account_names: list[str]) -> str:
     """Text for the batch error row describing an unresolvable AE/SDR cell.
@@ -1022,6 +1029,7 @@ async def _process_uploaded_rows(
 
     all_users = (await session.execute(select(User).where(User.is_active == True))).scalars().all()  # noqa: E712
     _user_by_email: dict[str, User] = {u.email.strip().lower(): u for u in all_users if u.email}
+    _user_by_id: dict[str, User] = {str(u.id): u for u in all_users}
     # Full-name index: map each normalized full name to the matching users. A name
     # is only trusted when it resolves to EXACTLY ONE active user — ambiguous or
     # unknown names fall through to "unassigned" rather than risk a mis-match.
@@ -1108,6 +1116,29 @@ async def _process_uploaded_rows(
             "name": found.name,
         }
 
+    async def _apply_sheet_owner(company: Company, resolved: dict[str, str] | None, *, is_sdr: bool) -> None:
+        """Move an EXISTING account to the sheet's AE/SDR the way the
+        assignment endpoints do: role check, then the shared helper that sets
+        the slot and cascades to the account's prospects (an SDR change resets
+        their outreach progress). A blank or unresolved cell leaves the slot
+        alone; a restated owner is a no-op."""
+        if not resolved:
+            return
+        user = _user_by_id.get(resolved["id"])
+        current = company.sdr_id if is_sdr else company.assigned_to_id
+        if user is None or user.id == current:
+            return
+        # Deferred: assignments imports this module at load time.
+        from app.api.v1.endpoints.assignments import _apply_company_assignment, _validate_assignment_user
+        from app.core.exceptions import ValidationError
+
+        try:
+            _validate_assignment_user(user, role="sdr" if is_sdr else "ae")
+        except ValidationError as exc:
+            errors.append({"name": company.name, "error": str(exc)})
+            return
+        await _apply_company_assignment(session, company, user, is_sdr=is_sdr, current_assigned_id=current)
+
     async def _update_batch_progress(current_stage: str, progress_message: str) -> None:
         progress_batch = await session.get(SourcingBatch, batch_id)
         if not progress_batch:
@@ -1168,16 +1199,18 @@ async def _process_uploaded_rows(
 
             if company:
                 already_in_batch = company.sourcing_batch_id == batch_id
-                # A re-upload whose sheet names a different SDR is a
-                # reassignment, so it must cascade + reset like the assignment
-                # endpoints do — this is the path bulk sheet handovers use.
-                previous_sdr_id = company.sdr_id
-                company = merge_company_from_upload(company, fields)
+                # A re-upload whose sheet names a different AE or SDR is a
+                # reassignment (bulk sheet handovers use this path), so it goes
+                # through the assignment helper with its prospect cascade. The
+                # owner slots are kept out of merge_company_from_upload, which
+                # overwrote the AE without touching the prospects and never
+                # wrote the SDR — the old cascade here could never fire.
+                company = merge_company_from_upload(
+                    company, {k: v for k, v in fields.items() if k not in _SHEET_OWNER_FIELDS}
+                )
                 company.sourcing_batch_id = batch_id
-                if company.sdr_id != previous_sdr_id:
-                    await sync_company_sdr_assignment_to_contacts(
-                        session, company, previous_sdr_id
-                    )
+                await _apply_sheet_owner(company, ae_user, is_sdr=False)
+                await _apply_sheet_owner(company, sdr_user, is_sdr=True)
                 append_company_activity_log(
                     company,
                     action="company_import_updated",
@@ -1272,41 +1305,61 @@ async def _process_uploaded_rows(
                             .limit(1)
                         )
                     ).scalars().first()
-                if not existing_contact:
+                first_name = str(contact_fields.get("first_name") or "").strip()
+                last_name = str(contact_fields.get("last_name") or "").strip()
+                if not existing_contact and first_name and last_name:
                     # Case-insensitive name fallback ("john"/"John" used to
-                    # create two rows on the same account).
+                    # create two rows on the same account). Never onto a row
+                    # whose email CONTRADICTS the sheet's — two different John
+                    # Smiths must not merge into one person (same guard as the
+                    # prospect CSV import in contacts.py).
+                    name_filters = [
+                        Contact.company_id == company.id,
+                        func.lower(func.coalesce(Contact.first_name, "")) == first_name.lower(),
+                        func.lower(func.coalesce(Contact.last_name, "")) == last_name.lower(),
+                    ]
+                    if contact_fields.get("email"):
+                        sheet_email = str(contact_fields["email"]).lower()
+                        name_filters.append(
+                            or_(
+                                Contact.email.is_(None),
+                                Contact.email == "",
+                                func.lower(Contact.email) == sheet_email,
+                            )
+                        )
                     existing_contact = (
                         await session.execute(
                             ContactRepository.unscoped_for_background_job(
                                 "background sourcing import account-name deduplication"
-                            ).where(
-                                Contact.company_id == company.id,
-                                func.lower(func.coalesce(Contact.first_name, ""))
-                                == str(contact_fields.get("first_name") or "").lower(),
-                                func.lower(func.coalesce(Contact.last_name, ""))
-                                == str(contact_fields.get("last_name") or "").lower(),
-                            ).limit(1)
+                            ).where(*name_filters).limit(1)
                         )
                     ).scalars().first()
 
+                if existing_contact and existing_contact.company_id not in (None, company.id):
+                    # The sheet says this person belongs to THIS account, but
+                    # the row is linked to a DIFFERENT one: a conflict the
+                    # uploader must see (the old fill-only merge silently left
+                    # wrong links in place forever). Not moved means not
+                    # touched at all — this row's owners, sequence plan, events
+                    # and angel mappings all belong to the sheet's account.
+                    other = await session.get(Company, existing_contact.company_id)
+                    errors.append({
+                        "name": name,
+                        "error": (
+                            f"conflict: {contact_fields.get('email') or contact_fields.get('first_name')} "
+                            f"already belongs to account '{other.name if other else existing_contact.company_id}' — "
+                            "not moved; fix the mapping from the prospect page if the sheet is right"
+                        ),
+                    })
+                    contact_fields = None
+
+            # Apply the row to the matched (or a new) prospect — skipped above
+            # for a conflict.
+            if contact_fields:
                 if existing_contact:
-                    # The sheet says this person belongs to THIS account. An
-                    # unmapped existing row gets linked; a row already linked to
-                    # a DIFFERENT account is a conflict the uploader must see —
-                    # the old fill-only merge silently left wrong links in
-                    # place forever (confirmed wrong-account source in prod).
+                    # An unmapped existing row gets linked to the sheet's account.
                     if existing_contact.company_id is None:
                         existing_contact.company_id = company.id
-                    elif existing_contact.company_id != company.id:
-                        other = await session.get(Company, existing_contact.company_id)
-                        errors.append({
-                            "name": name,
-                            "error": (
-                                f"conflict: {contact_fields.get('email') or contact_fields.get('first_name')} "
-                                f"already belongs to account '{other.name if other else existing_contact.company_id}' — "
-                                "not moved; fix the mapping from the prospect page if the sheet is right"
-                            ),
-                        })
                     for key, value in contact_fields.items():
                         if value and not getattr(existing_contact, key, None):
                             setattr(existing_contact, key, value)
