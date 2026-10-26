@@ -19,3 +19,15 @@ export const eventsApi = {
       }),
     }),
 };
+
+export type EventOptionsSaved = { options: string[]; renamed_records: number };
+
+/** The shared, editable event list behind every "pick an event" dropdown. */
+export const eventOptionsApi = {
+  list: () => request<{ options: string[] }>("/api/v1/events/options"),
+  save: (options: string[], renames: { from_name: string; to_name: string }[]) =>
+    request<EventOptionsSaved>("/api/v1/events/options", {
+      method: "PUT",
+      body: JSON.stringify({ options, renames }),
+    }),
+};

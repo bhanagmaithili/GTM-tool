@@ -87,6 +87,7 @@ _ALIASES_RAW: dict[str, list[str]] = {
     "ai_acquisition_impl": ["ai acquisition for impl.", "ai acquisition for impl"],
     "final_qual": ["final qual"],
     "events": ["event", "events", "event tag", "event tags", "event name", "tagged event", "tagged events"],
+    "marketing_channel": ["channel", "marketing channel", "lead channel", "marketing source", "source channel"],
     "sdr": ["sdr", "sdr name", "sdr rep"],
     "ae": ["ae", "ae name", "account executive", "owner", "account owner", "assigned to", "rep", "sales rep"],
     "contact_name": ["contact", "prospect name", "full name", "name"],

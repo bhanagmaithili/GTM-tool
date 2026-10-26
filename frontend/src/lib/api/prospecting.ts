@@ -7,7 +7,7 @@ import type {
   Signal,
   SourcingBatch,
 } from "../../types";
-import { BASE, getAuthHeaders, request, requestList, requestPaginated } from "./core";
+import { BASE, getAuthHeaders, request, requestList, requestPaginated, withLeadOrigin } from "./core";
 
 export interface RecotapSummary {
   /** Effective stage per account: CRM-derived when a live deal gives us one,
@@ -572,7 +572,7 @@ export const accountSourcingApi = {
     const form = new FormData();
     form.append("file", file);
 
-    const res = await fetch(`${BASE}/api/v1/account-sourcing/upload`, {
+    const res = await fetch(`${BASE}${withLeadOrigin("/api/v1/account-sourcing/upload")}`, {
       method: "POST",
       headers: getAuthHeaders(),
       body: form,
@@ -732,7 +732,7 @@ export const accountSourcingApi = {
   getCompany: (companyId: string) =>
     request<Company>(`/api/v1/account-sourcing/companies/${companyId}`),
 
-  createManualCompany: (data: { name: string; domain?: string; assigned_to_id?: string; sdr_id?: string }) =>
+  createManualCompany: (data: { name: string; domain?: string; assigned_to_id?: string; sdr_id?: string; marketing_channel?: string }) =>
     request<SourcingBatch>("/api/v1/account-sourcing/companies/manual", {
       method: "POST",
       body: JSON.stringify(data),

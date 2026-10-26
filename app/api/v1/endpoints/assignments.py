@@ -67,6 +67,10 @@ async def _apply_contact_assignment(
     company slot. Both the id-based bulk endpoint and the filter-wide endpoint
     run every contact through here so the two can never drift. Returns whether
     a company slot was backfilled."""
+    # A prospect assignment may backfill an empty account owner; that side
+    # effect isn't an account assignment, so it must not start a reminder clock.
+    if getattr(session, "info", None) is not None:
+        session.info["skip_marketing_assignment_tracking"] = True
     if user:
         if is_sdr:
             contact.sdr_id = user.id
@@ -390,6 +394,7 @@ async def assign_contact(
         raise NotFoundError("Contact not found")
 
     await authorize_contact_edit(session, actor, contact)
+    session.info["skip_marketing_assignment_tracking"] = True
 
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"

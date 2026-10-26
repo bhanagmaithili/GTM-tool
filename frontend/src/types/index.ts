@@ -32,6 +32,9 @@ export type Company = Omit<
   events?: string[];
   // Why the account was last moved to Not a Fit / Reach Out Later / DND.
   account_status_reason?: string | null;
+  // Marketing Inbound: "marketing" accounts live only on that page.
+  lead_origin?: string | null;
+  marketing_channel?: string | null;
 };
 
 export interface RecotapSignals {
@@ -302,7 +305,8 @@ export type NotificationType =
   | "meeting_booked_suggest_deal"
   | "records_added"
   | "next_step_due"
-  | "prospect_followup_due";
+  | "prospect_followup_due"
+  | "marketing_assignment_untouched";
 
 export interface AppNotification {
   id: string;

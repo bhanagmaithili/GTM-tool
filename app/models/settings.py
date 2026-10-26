@@ -21,6 +21,10 @@ class WorkspaceSettings(SQLModel, table=True):
 
     id: int = Field(default=1, primary_key=True)
 
+    # Shared editable event list (deal + Marketing Inbound dropdowns). None =
+    # the built-in default list in app/services/event_options.py.
+    event_options: Optional[list] = Field(default=None, sa_column=Column(JSON, nullable=True))
+
     # Outreach sequence defaults
     # e.g. [0, 3, 7] means Step 1 on Day 0, Step 2 on Day 3, Step 3 on Day 7
     outreach_step_delays: list[int] = Field(

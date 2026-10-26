@@ -14,7 +14,7 @@ import type {
   ProspectBoardCard,
   ProspectImportResponse,
 } from "../../types";
-import { BASE, getAuthHeaders, notifySessionExpired, request, requestAllPages, requestList, requestPaginated } from "./core";
+import { BASE, getAuthHeaders, notifySessionExpired, request, requestAllPages, requestList, requestPaginated, withLeadOrigin } from "./core";
 
 export const companiesApi = {
   list: (skip = 0, limit = 1000) =>
@@ -299,7 +299,7 @@ export const contactsApi = {
       }
 
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", `${BASE}/api/v1/contacts/import-csv`);
+      xhr.open("POST", `${BASE}${withLeadOrigin("/api/v1/contacts/import-csv")}`);
       const headers = getAuthHeaders();
       for (const [k, v] of Object.entries(headers)) {
         xhr.setRequestHeader(k, v);

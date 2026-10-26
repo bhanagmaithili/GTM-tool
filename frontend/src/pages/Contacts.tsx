@@ -2,6 +2,7 @@ import { canEditRecord, canDeleteProspects } from "../lib/recordAccess";
 import "./prospects-refresh.css";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { scopedFilterKey } from "../lib/filterStorage";
 import { accountSourcingApi, activitiesApi, angelMappingApi, assignmentsApi, buildContactQuery, companiesApi, contactsApi, dealsApi, outreachApi, pushApi, remindersApi, sequencesApi, eventsApi } from "../lib/api";
 import { getCachedRolePermissions, getCachedUsers } from "../lib/cachedFetch";
 import type { ContactEngagementStats, PreCallBrief, SequenceLifecycle, LifecycleSummary, Sequence } from "../lib/api";
@@ -278,6 +279,8 @@ export default function Contacts() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { isAdmin, user } = useAuth();
+  // Marketing Inbound leads are added by admins only.
+  const hideAddTools = location.pathname.startsWith("/marketing-inbound") && !isAdmin;
   // SDRs are scoped to their own prospects everywhere (backend now returns only
   // own-assigned for this role). The owner-scope control's "All reps" /
   // "Unassigned" views would be misleading (they'd return only the SDR's own),
@@ -891,8 +894,8 @@ export default function Contacts() {
       // teammate exactly. Event is OPTIONAL too: tags the prospect (and its
       // account) to an event; separate several with ";" and quote names that
       // contain a comma (e.g. "CS Summit, London").
-      ["Company Name", "Domain", "First Name", "Last Name", "Title", "Email", "LinkedIn URL", "Mobile Phone", "Direct Phone", "SDR", "AE", "Event"],
-      ["BlackLine", "blackline.com", "Victoria", "Subbotina", "Director of Professional Services", "victoria.subbotina@blackline.com", "https://linkedin.com/in/victoriasubbotina", "+1 513-533-0040", "+1 513-533-0199", "mahesh@beacon.li", "Pravalika Jamalpur", "\"CS Summit, London\""],
+      [...["Company Name", "Domain", "First Name", "Last Name", "Title", "Email", "LinkedIn URL", "Mobile Phone", "Direct Phone", "SDR", "AE", "Event"], ...(location.pathname.startsWith("/marketing-inbound") ? ["Channel"] : [])],
+      [...["BlackLine", "blackline.com", "Victoria", "Subbotina", "Director of Professional Services", "victoria.subbotina@blackline.com", "https://linkedin.com/in/victoriasubbotina", "+1 513-533-0040", "+1 513-533-0199", "mahesh@beacon.li", "Pravalika Jamalpur", "\"CS Summit, London\""], ...(location.pathname.startsWith("/marketing-inbound") ? ["Google Ads"] : [])],
     ]
       .map((row) => row.join(","))
       .join("\n");
@@ -1048,7 +1051,7 @@ export default function Contacts() {
       // localStorage so a bare-path return (left-nav / detail back button) can
       // rehydrate them via initParams. URL still wins when present.
       try {
-        localStorage.setItem("crm.prospecting.filters", next.toString());
+        localStorage.setItem(scopedFilterKey("crm.prospecting.filters"), next.toString());
       } catch {
         /* ignore */
       }
@@ -2462,7 +2465,7 @@ export default function Contacts() {
                   type="button"
                   onClick={downloadProspectTemplate}
                   style={{
-                    display: "inline-flex", alignItems: "center", gap: 6,
+                    display: hideAddTools ? "none" : "inline-flex", alignItems: "center", gap: 6,
                     height: 38, padding: "0 14px", borderRadius: 10,
                     border: "1px solid #d0dcea", background: "#ffffff",
                     color: "#2c4a63", fontSize: 13, fontWeight: 600,
@@ -2475,7 +2478,7 @@ export default function Contacts() {
 
                 <label
                   style={{
-                    display: "inline-flex", alignItems: "center", gap: 6,
+                    display: hideAddTools ? "none" : "inline-flex", alignItems: "center", gap: 6,
                     height: 38, padding: "0 14px", borderRadius: 10,
                     border: "1px solid #cfe89a", background: "#f3fbe3",
                     color: "#4d7c0f", fontSize: 13, fontWeight: 700,
@@ -2611,7 +2614,7 @@ export default function Contacts() {
                   type="button"
                   onClick={() => setShowAddProspect(true)}
                   style={{
-                    display: "inline-flex", alignItems: "center", gap: 6,
+                    display: hideAddTools ? "none" : "inline-flex", alignItems: "center", gap: 6,
                     height: 38, padding: "0 14px", borderRadius: 10,
                     border: "1px solid #c7d5e5", background: "#fff",
                     color: "#175089", fontSize: 13, fontWeight: 700,

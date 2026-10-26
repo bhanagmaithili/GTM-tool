@@ -277,6 +277,7 @@ class ContactRepository(BaseRepository[Contact]):
         prospect_only: bool = False,
         company_account_status: Optional[str] = None,
         event: Optional[str] = None,
+        origin: Optional[str] = None,
         include_disabled_accounts: bool = False,
         timezone: Optional[str] = None,
         call_outcome_color: Optional[list[str]] = None,
@@ -475,6 +476,20 @@ class ContactRepository(BaseRepository[Contact]):
                 status_filter = or_(*status_clauses) if len(status_clauses) > 1 else status_clauses[0]
                 base_stmt = base_stmt.where(status_filter)
                 count_stmt = count_stmt.where(status_filter)
+
+        # Lead-origin gate. Marketing Inbound leads (a marketing-marked prospect,
+        # or any prospect of a marketing-marked account) live ONLY on the
+        # Marketing Inbound page: every other list leaves them out. origin=
+        # "marketing" shows only them; origin="all" skips the gate. A view
+        # scoped to one account always shows that account's own prospects.
+        if origin != "all" and not company_id:
+            is_marketing = or_(
+                Contact.lead_origin == "marketing",
+                Company.lead_origin == "marketing",
+            )
+            origin_gate = is_marketing if origin == "marketing" else ~func.coalesce(is_marketing, False)
+            base_stmt = base_stmt.where(origin_gate)
+            count_stmt = count_stmt.where(origin_gate)
 
         # Event tag filter. Several events are separated by "||" (event names
         # contain commas); "__empty__" = prospects with no event.
@@ -1106,6 +1121,7 @@ class ContactRepository(BaseRepository[Contact]):
         prospect_only: bool = False,
         company_account_status: Optional[str] = None,
         event: Optional[str] = None,
+        origin: Optional[str] = None,
         include_disabled_accounts: bool = False,
         timezone: Optional[str] = None,
         call_outcome_color: Optional[list[str]] = None,
@@ -1152,6 +1168,7 @@ class ContactRepository(BaseRepository[Contact]):
             prospect_only=prospect_only,
             company_account_status=company_account_status,
             event=event,
+            origin=origin,
             include_disabled_accounts=include_disabled_accounts,
             timezone=timezone,
             call_outcome_color=call_outcome_color,
@@ -1269,6 +1286,7 @@ class ContactRepository(BaseRepository[Contact]):
         prospect_only: bool = False,
         company_account_status: Optional[str] = None,
         event: Optional[str] = None,
+        origin: Optional[str] = None,
         include_disabled_accounts: bool = False,
         timezone: Optional[str] = None,
         call_outcome_color: Optional[list[str]] = None,
@@ -1316,6 +1334,7 @@ class ContactRepository(BaseRepository[Contact]):
             prospect_only=prospect_only,
             company_account_status=company_account_status,
             event=event,
+            origin=origin,
             include_disabled_accounts=include_disabled_accounts,
             timezone=timezone,
             call_outcome_color=call_outcome_color,

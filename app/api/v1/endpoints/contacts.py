@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, or_
 from sqlmodel import SQLModel, select
@@ -31,7 +31,9 @@ from app.services.account_sourcing import (
 from app.services.contact_tracking import to_contact_read
 from app.services.contact_update import apply_contact_update
 from app.services.csv_safety import neutralize_csv_cell
+from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
+from app.services.marketing_origin import normalize_channel
 from app.services.timeline import build_contact_timeline
 from app.services.permissions import can_view_all_prospects, require_workspace_permission
 from app.services.persona_classifier import classify_persona
@@ -237,6 +239,7 @@ class ContactFilters:
     prospect_only: bool = Query(default=False, description="Exclude internal/generated contacts and obvious company mismatches")
     company_account_status: Optional[str] = Query(default=None, description="Filter by the ACCOUNT's status (comma-separated, e.g. 'in_progress,meeting_booked'; 'none' = account has no status yet)")
     event: Optional[str] = Query(default=None, description="Filter by one or more event tags separated by '||' (event names contain commas); '__empty__' = no event")
+    origin: Optional[str] = Query(default=None, description="Lead origin: 'marketing' = only Marketing Inbound leads, 'all' = no origin filter. Default leaves marketing leads out.")
     include_disabled_accounts: bool = Query(default=False, description="Include prospects of disabled (not_a_fit/dnd) accounts. Default false: disabled accounts' prospects are out of the queue everywhere.")
     timezone: Optional[str] = Query(default=None, description="Filter by one or more timezones (comma-separated, e.g. 'Asia/Kolkata,America/New_York')")
     call_outcome_color: Optional[list[str]] = Query(default=None, description="Filter by call-outcome dot color (white | green | red | blue | yellow). Repeatable; OR'd together. 'white' = no contact yet (zero call attempts).")
@@ -456,7 +459,29 @@ async def purge_all_prospects(
 
 
 @router.post("/", response_model=ContactRead, status_code=201)
-async def create_contact(payload: ContactCreate, session: DBSession, _user: CurrentUser):
+async def create_contact(
+    payload: ContactCreate,
+    session: DBSession,
+    _user: CurrentUser,
+    background_tasks: BackgroundTasks,
+    origin: Optional[str] = Query(default=None, description="'marketing' = Marketing Inbound prospect (admin only)."),
+    skip_notify: bool = Query(default=False, include_in_schema=False),
+):
+    marketing_mode = origin == "marketing"
+    if marketing_mode and (_user.role or "").lower() not in ("admin", "superadmin"):
+        raise HTTPException(status_code=403, detail="Only admins can add Marketing Inbound leads")
+    if marketing_mode:
+        # Marketing leads need a name and a channel so they can be worked and reported on.
+        if not (payload.first_name or "").strip() or not (payload.last_name or "").strip():
+            raise HTTPException(status_code=422, detail="First name and last name are required for Marketing Inbound prospects.")
+        if not (payload.marketing_channel or "").strip():
+            raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound prospects.")
+        if not payload.company_id:
+            raise HTTPException(status_code=422, detail="Company is required for Marketing Inbound prospects.")
+    if marketing_mode and payload.company_id:
+        owning_company = await session.get(Company, payload.company_id)
+        if owning_company is None or owning_company.lead_origin != "marketing":
+            raise HTTPException(status_code=409, detail="Marketing Inbound prospects can only be added to marketing accounts.")
     # No hygiene gate on manual adds — when a rep explicitly types a prospect
     # into the form, that's intent. We still need *something* to identify the
     # row, so we only reject truly empty submissions.
@@ -479,7 +504,14 @@ async def create_contact(payload: ContactCreate, session: DBSession, _user: Curr
         if existing_dupe:
             raise HTTPException(status_code=409, detail="A contact with this email already exists.")
 
-    contact = Contact(**payload.model_dump())
+    contact = Contact(**payload.model_dump(exclude={"additional_notes"}))
+    additional_notes = (payload.additional_notes or "").strip() if marketing_mode else ""
+    if marketing_mode:
+        contact.lead_origin = "marketing"
+        contact.marketing_added_at = datetime.utcnow()
+        contact.marketing_channel = (payload.marketing_channel or "").strip() or None
+    else:
+        contact.marketing_channel = None
 
     # Auto-tag a new prospect to its ACCOUNT's owners: when it's added under a
     # company, inherit that company's SDR and AE so the prospect lands with the
@@ -520,6 +552,16 @@ async def create_contact(payload: ContactCreate, session: DBSession, _user: Curr
     current_enrichment.setdefault("source", "manual_prospect")
     current_enrichment.setdefault("uploaded_by", _user.email)
     current_enrichment.setdefault("uploaded_at", datetime.utcnow().isoformat())
+    if additional_notes:
+        # First entry in the prospect's Notes section on the detail page.
+        current_enrichment["notes_log"] = [{
+            "action": "note",
+            "message": additional_notes,
+            "actor_name": getattr(_user, "name", None),
+            "actor_email": _user.email,
+            "at": datetime.utcnow().isoformat(),
+            "metadata": {"type": "manual_note", "source": "marketing_inbound_add"},
+        }]
     contact.enrichment_data = current_enrichment
     if not contact.persona:
         contact.persona = classify_persona(contact)
@@ -549,6 +591,28 @@ async def create_contact(payload: ContactCreate, session: DBSession, _user: Curr
         )
 
     saved = await ContactRepository(session).save(contact)
+    if additional_notes:
+        # Also a comment, so it shows in the Comments column of the prospect table.
+        from app.models.activity import Activity as _Activity
+
+        session.add(_Activity(type="comment", source="manual", contact_id=saved.id, content=additional_notes, created_by_id=_user.id))
+        await session.commit()
+    if marketing_mode and not skip_notify:
+        from app.services.marketing_notify import notify_marketing_leads_added
+
+        owning = await session.get(Company, saved.company_id) if saved.company_id else None
+        background_tasks.add_task(
+            notify_marketing_leads_added,
+            added_by=getattr(_user, "name", None) or _user.email,
+            source="Add Prospect form",
+            prospects=[{
+                "name": f"{saved.first_name or ''} {saved.last_name or ''}".strip() or (saved.email or "Prospect"),
+                "title": saved.title,
+                "email": saved.email,
+                "account": owning.name if owning else None,
+                "channel": saved.marketing_channel,
+            }],
+        )
     # Bell alert so admins + the assigned owner know a prospect was added.
     try:
         from app.services.notifications import notify_records_added
@@ -852,16 +916,25 @@ async def _resolve_upload_owner(session, raw: str, cache: dict):
 async def import_contacts_csv(
     current_user: CurrentUser,
     session: DBSession,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     auto_create_companies: bool = Form(False),
+    origin: Optional[str] = Query(default=None, description="'marketing' = Marketing Inbound upload (admin only)."),
 ):
-    await require_workspace_permission(session, current_user, "prospect_migration")
+    marketing_mode = origin == "marketing"
+    if marketing_mode:
+        # Marketing Inbound is admin-run: only admins add leads to it.
+        if (current_user.role or "").lower() not in ("admin", "superadmin"):
+            raise HTTPException(status_code=403, detail="Only admins can add Marketing Inbound leads")
+        auto_create_companies = True
+    else:
+        await require_workspace_permission(session, current_user, "prospect_migration")
 
     # AEs/SDRs can add prospects but NOT accounts: only admins may auto-create
     # companies during a prospect import. For non-admins, unmatched rows are
     # flagged as missing-company (an admin adds the account, then maps the
     # prospect to it) rather than silently spawning new accounts.
-    if auto_create_companies and (current_user.role or "").lower() != "admin":
+    if auto_create_companies and (current_user.role or "").lower() not in ("admin", "superadmin") and not marketing_mode:
         auto_create_companies = False
 
     lower_name = (file.filename or "").lower()
@@ -911,6 +984,8 @@ async def import_contacts_csv(
     # Event tags (optional "Event" column). `known_event_names` makes a new
     # spelling reuse an existing one case-insensitively, across rows too.
     known_event_names = await known_events(session)
+    marketing_event_names = await current_event_names(session) if marketing_mode else []
+    mkt_new_prospects: list[dict] = []
     events_tagged_count = 0
     tagged_company_ids: set[UUID] = set()
     # Uploader fallback target slot: an SDR uploader owns their uploads in the SDR
@@ -931,6 +1006,7 @@ async def import_contacts_csv(
             created_by_name=current_user.name,
             created_by_email=current_user.email,
             meta={
+                "origin": "marketing" if marketing_mode else None,
                 "created_from": "prospect_csv_upload",
                 "pending_icp_review": True,
                 "upload_mode": "inline_from_contacts_import",
@@ -952,6 +1028,30 @@ async def import_contacts_csv(
         if company and not created_placeholder_company and not can_edit_record(current_user, company):
             skipped_count += 1
             continue
+        marketing_channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names) if marketing_mode else None
+        if marketing_mode and company is not None:
+            if created_placeholder_company:
+                # New account created by a marketing upload: it lives only in
+                # Marketing Inbound from the start.
+                company.lead_origin = "marketing"
+                company.marketing_channel = marketing_channel
+                company.marketing_added_at = datetime.utcnow()
+                session.add(company)
+            elif company.lead_origin != "marketing":
+                # Already a regular CRM account: never pulled out of the reps'
+                # workspace by a marketing upload. Reported as "already in CRM".
+                matched_existing = existing_companies.get(company.id)
+                if matched_existing:
+                    matched_existing.contacts_count += 1
+                else:
+                    existing_companies[company.id] = ProspectImportExistingCompany(
+                        id=company.id, name=company.name, domain=(company.domain or None), contacts_count=1,
+                    )
+                skipped_count += 1
+                continue
+            elif marketing_channel and not company.marketing_channel:
+                company.marketing_channel = marketing_channel
+                session.add(company)
         company_fields = row_to_company_fields(row)
         company_context = {
             "name": company.name if company else company_fields.get("name"),
@@ -964,6 +1064,10 @@ async def import_contacts_csv(
         }
         contact_fields = row_to_contact_fields(row, company_context)
         row_events = canonicalize(parse_events(_find(row, "events")), known_event_names)
+        if marketing_mode and contact_fields:
+            contact_fields["lead_origin"] = "marketing"
+            if marketing_channel:
+                contact_fields["marketing_channel"] = marketing_channel
         if not contact_fields:
             # Row has zero identifying data (no name, email, title, or LinkedIn).
             # These are genuinely empty and cannot be imported.
@@ -1101,6 +1205,15 @@ async def import_contacts_csv(
         if existing and not can_edit_record(current_user, existing):
             skipped_count += 1
             continue
+        if (
+            marketing_mode
+            and existing
+            and existing.lead_origin != "marketing"
+            and not (company is not None and company.lead_origin == "marketing" and existing.company_id == company.id)
+        ):
+            # A regular CRM prospect: a marketing upload never takes it over.
+            skipped_count += 1
+            continue
         if existing and company and existing.company_id and existing.company_id != company.id:
             # The sheet maps this person to `company`, but the row already
             # belongs to another account. Not silently correctable — report it
@@ -1236,6 +1349,14 @@ async def import_contacts_csv(
                 if company:
                     refresh_contact_sequence_plan(contact, company, workspace_schedule=ws_schedule)
                 created_count += 1
+                if marketing_mode:
+                    mkt_new_prospects.append({
+                        "name": f"{contact.first_name or ''} {contact.last_name or ''}".strip() or (contact.email or "Prospect"),
+                        "title": contact.title,
+                        "email": contact.email,
+                        "account": company.name if company else None,
+                        "channel": marketing_channel,
+                    })
                 if row_events:
                     events_tagged_count += 1
             else:
@@ -1281,6 +1402,28 @@ async def import_contacts_csv(
         refresh_company_prospecting_fields(company, company_contacts)
         session.add(company)
     await session.commit()
+
+    if marketing_mode and (created_companies or mkt_new_prospects):
+        from app.services.marketing_notify import notify_marketing_leads_added
+
+        channel_by_company = {
+            row[0]: row[1]
+            for row in (
+                await session.execute(
+                    select(Company.id, Company.marketing_channel).where(Company.id.in_(list(created_companies.keys())))
+                )
+            ).all()
+        } if created_companies else {}
+        background_tasks.add_task(
+            notify_marketing_leads_added,
+            added_by=current_user.name or current_user.email,
+            source=f"Upload: {file.filename or 'prospects file'}",
+            accounts=[
+                {"name": c.name, "website": c.domain if c.domain and not c.domain.endswith(".unknown") else None, "channel": channel_by_company.get(cid)}
+                for cid, c in created_companies.items()
+            ],
+            prospects=mkt_new_prospects,
+        )
 
     missing_rows = sorted(missing_companies.values(), key=lambda item: (item.name.lower(), item.domain or ""))
     created_rows = sorted(created_companies.values(), key=lambda item: (item.name.lower(), item.domain or ""))

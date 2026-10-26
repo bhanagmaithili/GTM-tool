@@ -35,15 +35,7 @@ LOOKBACK_DAYS = 7
 DAY_KEYS = {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
 WEEKDAY_TO_KEY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
-# Pod members left out of the daily call report TABLE only. They stay in the US
-# pod everywhere else (Sales Analytics POD filter, pod rosters) — e.g. Pulkit
-# Anand is a US-pod AE who isn't a caller, so his permanent "0 calls logged"
-# row was noise in the report.
-US_POD_REPORT_EXCLUDED_EMAILS = {"pulkit@beacon.li"}
-US_POD_REPS = [
-    rep for rep in get_pod("us")["reps"]
-    if rep["email"].lower() not in US_POD_REPORT_EXCLUDED_EMAILS
-]
+US_POD_REPS = get_pod("us")["reps"]
 
 US_POD_REPORT_RECIPIENTS = [
     "awinja@beacon.li",
@@ -53,7 +45,6 @@ US_POD_REPORT_RECIPIENTS = [
     "shahruk@beacon.li",
     "pravalika@beacon.li",
     "mahesh@beacon.li",
-    "pulkit@beacon.li",
     "sarthak@beacon.li",
     "maithili@beacon.li",
     "manognya@beacon.li",

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 
+import { scopedFilterKey } from "../../lib/filterStorage";
 import type { DateRangeValue } from "../../components/filters/DateRangeFilter";
 import { canonicalTimezone } from "./timezones";
 import { parseSearchParamList } from "./formatters";
@@ -231,7 +232,7 @@ function initialParams(searchParams: URLSearchParams): URLSearchParams {
     return new URLSearchParams(searchParams);
   }
   try {
-    const saved = localStorage.getItem("crm.prospecting.filters");
+    const saved = localStorage.getItem(scopedFilterKey("crm.prospecting.filters"));
     if (saved) return new URLSearchParams(saved);
   } catch {
     /* ignore */

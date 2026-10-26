@@ -17,7 +17,9 @@ from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository
 from app.services.contact_access import authorize_contact_edit
 from app.services.record_access import authorize_company_edit, can_edit_record
+from app.services.event_options import DEFAULT_EVENT_OPTIONS, clean_options, rename_event_everywhere
 from app.services.event_tags import canonicalize, clean_event, known_events, merge_events
+from app.services.permissions import get_workspace_settings_row
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -112,3 +114,55 @@ async def tag_event(payload: EventTagPayload, session: DBSession, current_user: 
     companies_changed = sum(1 for c in companies if _apply(c))
     await session.commit()
     return EventTagResult(event=event, contacts_changed=contacts_changed, companies_changed=companies_changed)
+
+
+# ── Shared editable event list ────────────────────────────────────────────────
+# One list feeds the deal "Marketing lead → Events" dropdown, the deal drawer
+# and the Marketing Inbound forms. Anyone signed in can edit it; renames carry
+# through to the records that use the old name, removals only hide the name.
+
+
+class EventOptionsRead(BaseModel):
+    options: list[str]
+
+
+class EventRename(BaseModel):
+    from_name: str
+    to_name: str
+
+
+class EventOptionsUpdate(BaseModel):
+    options: list[str]
+    renames: list[EventRename] = Field(default_factory=list)
+
+
+class EventOptionsSaved(BaseModel):
+    options: list[str]
+    renamed_records: int
+
+
+@router.get("/options", response_model=EventOptionsRead)
+async def get_event_options(session: DBSession, _user: CurrentUser):
+    row = await get_workspace_settings_row(session)
+    options = clean_options(row.event_options) if row.event_options is not None else list(DEFAULT_EVENT_OPTIONS)
+    return EventOptionsRead(options=options)
+
+
+@router.put("/options", response_model=EventOptionsSaved)
+async def save_event_options(payload: EventOptionsUpdate, session: DBSession, _user: CurrentUser):
+    options = clean_options(payload.options)
+    if not options:
+        raise ValidationError("Keep at least one event in the list.")
+    renamed_records = 0
+    for rename in payload.renames:
+        old = " ".join((rename.from_name or "").split())
+        new = " ".join((rename.to_name or "").split())
+        if not old or not new or old == new or new not in options:
+            continue
+        counts = await rename_event_everywhere(session, old, new)
+        renamed_records += sum(counts.values())
+    row = await get_workspace_settings_row(session)
+    row.event_options = options
+    session.add(row)
+    await session.commit()
+    return EventOptionsSaved(options=options, renamed_records=renamed_records)

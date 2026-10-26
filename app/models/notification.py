@@ -27,6 +27,8 @@ NOTIFICATION_TYPES = (
     # bell renders by type.
     "next_step_due",           # app/tasks/deal_reminders.py
     "prospect_followup_due",   # app/tasks/prospect_reminders.py
+    # A Marketing Inbound account was assigned 24h ago and nobody has acted on it.
+    "marketing_assignment_untouched",  # app/tasks/marketing_assignment_reminders.py
 )
 
 

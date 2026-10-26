@@ -25,6 +25,7 @@ from app.api.v1.endpoints import (
     companies,
     contacts,
     events,
+    marketing,
     crm_imports,
     custom_demo,
     data_room,
@@ -100,3 +101,4 @@ router.include_router(notifications.router)
 router.include_router(workspace.router)
 router.include_router(knowledge.router)
 router.include_router(zippy.router)
+router.include_router(marketing.router)

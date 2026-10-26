@@ -2140,7 +2140,7 @@ function AccountSourcingCompanyDetailPage() {
                 onClick={() => setShowDealModal(true)}
                 style={{ width: "100%", border: `1px solid #cde5ff`, background: "#eff7ff", color: "#1f5ecc", borderRadius: 12, padding: "10px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "inline-flex", gap: 6, alignItems: "center", justifyContent: "center", whiteSpace: "nowrap" }} disabled={!canEditRecord(user, company)}
               >
-                <Plus size={13} /> Add to Deal
+                <Plus size={13} /> {company.lead_origin === "marketing" ? "Move to Deal" : "Add to Deal"}
               </button>
 
               <button
@@ -2986,7 +2986,7 @@ function AccountSourcingCompanyDetailPage() {
             padding: "26px 26px 22px", display: "grid", gap: 14,
           }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ fontSize: 17, fontWeight: 700, color: colors.text, margin: 0 }}>Add to Deal</h3>
+              <h3 style={{ fontSize: 17, fontWeight: 700, color: colors.text, margin: 0 }}>{company?.lead_origin === "marketing" ? "Move to Deal" : "Add to Deal"}</h3>
               <button onClick={() => setShowDealModal(false)} style={{ background: "none", border: "none", cursor: "pointer", color: colors.faint, fontSize: 18 }}>x</button>
             </div>
             <input

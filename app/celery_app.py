@@ -23,6 +23,7 @@ celery_app = Celery(
         "app.tasks.transcribe_call",
         "app.tasks.deal_reminders",
         "app.tasks.prospect_reminders",
+        "app.tasks.marketing_assignment_reminders",
         "app.tasks.meeting_relink",
         "app.tasks.ae_meeting_reminder",
         # Sweeps expired rows out of zippy_generated_docs. Pulls in
@@ -194,6 +195,12 @@ celery_app.conf.update(
         "send-due-prospect-followup-reminders": {
             "task": "app.tasks.prospect_reminders.send_due_prospect_followup_reminders",
             "schedule": 900,
+        },
+        # Marketing Inbound: one reminder when an assigned account is still
+        # untouched 24h later. Every 5 minutes so it lands close to the mark.
+        "send-due-marketing-assignment-reminders": {
+            "task": "app.tasks.marketing_assignment_reminders.send_due_marketing_assignment_reminders",
+            "schedule": 300,
         },
         # Backfill: re-link meetings whose company/deal/contact did not exist
         # when they synced (live sync links only once, at ingest). Daily at
