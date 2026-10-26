@@ -23,6 +23,7 @@ from app.models.deal_stage_history import DealStageHistory
 from app.models.meeting import Meeting
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
+from app.services.metric_definitions import is_connected_call
 from app.services.report_delivery import deliver_report
 
 logger = logging.getLogger(__name__)
@@ -452,18 +453,6 @@ def _bucket_from_manual_disposition_text(activity: Activity) -> str | None:
     ):
         return "connected"
     return None
-
-
-def _is_connected_call(activity: Activity) -> bool:
-    disposition_bucket = _bucket_from_manual_disposition_text(activity)
-    if disposition_bucket in {"connected", "callback"}:
-        return True
-    outcome = _normalize(activity.call_outcome).replace("-", "_")
-    if outcome in {"connected", "answered", "completed", "success"}:
-        return True
-    if outcome in {"missed", "no_answer", "not_answered", "voicemail", "failed", "busy"}:
-        return False
-    return bool(activity.call_duration and activity.call_duration >= 60)
 
 
 def _outcome_bucket(activity: Activity) -> str:
@@ -1029,7 +1018,10 @@ async def _build_us_pod_call_report_for_period(
         )
 
         bucket = _outcome_bucket(activity)
-        if bucket == "connected" or _is_connected_call(activity):
+        # "Connected" is the shared definition (also SalesAnalytics, the
+        # scorecard and the team report); the outcome columns below stay this
+        # report's own breakdown.
+        if is_connected_call(activity):
             metrics["connected_calls"] += 1
         if bucket == "callback":
             metrics["callback"] += 1

@@ -234,18 +234,24 @@ async def build_team_activity_report(
         )
     ).scalars().all()
 
+    # One grouped query per metric for the whole team (was six queries per
+    # rep), on the shared definitions: emails by sending mailbox, so Instantly
+    # sends and replies finally land on the rep who sent them.
+    activity = await pm.rep_activity_counts(session, period, [rep.id for rep in reps])
+    email_counts = await pm.email_counts_by_rep(session, period)
     rows: list[RepActivityRow] = []
     for rep in reps:
+        emails = email_counts.get(rep.id) or pm.RepEmailCounts()
         rows.append(
             RepActivityRow(
                 rep_id=rep.id,
                 rep_name=rep.name,
-                calls_made=await pm.calls_made(session, rep.id, period),
-                calls_connected=await pm.calls_connected(session, rep.id, period),
-                emails_sent_manual=await pm.emails_sent_manual(session, rep.id, period),
-                emails_sent_instantly=await pm.emails_sent_instantly(session, rep.id, period),
-                emails_replied_to=await pm.emails_replied_to(session, rep.id, period),
-                linkedin_touches=await pm.linkedin_touches(session, rep.id, period),
+                calls_made=activity[rep.id]["calls_made"],
+                calls_connected=activity[rep.id]["calls_connected"],
+                emails_sent_manual=emails.manual,
+                emails_sent_instantly=emails.instantly,
+                emails_replied_to=emails.replied,
+                linkedin_touches=activity[rep.id]["linkedin_touches"],
             )
         )
 
@@ -388,8 +394,9 @@ def _render_report_html(report: TeamActivityReport) -> str:
     </table>
 
     <div style="margin-top:14px;font-size:11px;color:#94a3b8;line-height:1.6;">
-      "Connect %" is Calls Connected &divide; Calls Made. "Manual" is Gmail-sent and manually logged emails combined;
-      "Instantly" is automated sequence sends. LinkedIn touches are only what reps logged via "Log LinkedIn" &mdash;
+      "Connect %" is Calls Connected &divide; Calls Made. "Manual" is Gmail-sent and manually logged emails combined
+      (each email once, counted for the rep who sent it); "Instantly" is automated sequence sends from the rep's
+      Instantly mailbox. LinkedIn touches are only what reps logged via "Log LinkedIn" &mdash;
       there's no LinkedIn API, so this column reflects logging habits, not raw LinkedIn activity.
     </div>
 

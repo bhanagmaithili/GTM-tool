@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import time
-import re
 from collections import defaultdict
 # NOTE: never `from datetime import time` here — it shadows the stdlib `time`
 # module imported above, and the dashboard cache's time.monotonic() then 500s
@@ -200,12 +199,31 @@ def _is_rep(rep_id, rep_user_ids) -> bool:
 from zoneinfo import ZoneInfo  # noqa: E402
 
 from app.services.metric_definitions import (  # noqa: E402
+    EmailSendCounter,
+    INSTANTLY_DOMAINS,  # noqa: F401 - re-exported for callers of this module
+    beacon_recipient_local,
+    beacon_sender_local,
+    build_sender_index,
+    connected_call_filter,
     dedupe_meetings_across_sources as _dedupe_meetings_across_sources,
+    email_addresses,
+    email_event_kind,
+    email_from_domain,
+    email_out_bucket,
+    email_reply_rep_id,
+    email_send_rep_id,
+    is_connected_call,
+    is_linkedin_touch,
+    is_outbound_send,
     local_midnight_utc,
+    manual_email_dedupe_key,
     meeting_attendee_rep_ids as _meeting_attendee_rep_ids,
     meeting_rep_ids as _meeting_rep_ids,
+    normalized_email_subject,
+    reported_email_from,
     workspace_today,
     workspace_zoneinfo,
+    zippy_in_cc_or_bcc,
 )
 
 
@@ -443,161 +461,24 @@ def _build_quota_state(analytics_settings: dict | None) -> QuotaState:
 BEACON_SENDING_DOMAINS = set(_SHARED_SENDING_DOMAINS)
 _is_zippy_address = is_zippy_address
 
-# Instantly cold-outreach domains — emails from these always count as Emails Out.
-INSTANTLY_DOMAINS = {"beaconli.co", "beaconli.com"}
 EMAIL_SEND_METRICS = {"emails", "manual_emails", "instantly_emails"}
 
 # All known Zippy addresses across every sending domain.
 ZIPPY_ADDRS = {"zippy@beacon.li", "zippy@beaconli.com", "zippy@beaconli.co"}
-_EMAIL_RE = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
-_SUBJECT_PREFIX_RE = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
 
-
-def _zippy_in_cc_or_bcc(row) -> bool:
-    """True if any Zippy address appears in email_cc or email_bcc of the row."""
-    for field_val in (getattr(row, "email_cc", None), getattr(row, "email_bcc", None)):
-        for addr in str(field_val or "").lower().split(","):
-            if _is_zippy_address(addr):
-                return True
-    return False
-
-
-def _email_from_domain(row) -> str:
-    from_addr = _reported_email_from(row).strip().lower()
-    return from_addr.split("@", 1)[1] if "@" in from_addr else ""
-
-
-def _reported_email_from(row) -> str:
-    """Actual sender address, including for rows stored before raw preservation."""
-    metadata = getattr(row, "event_metadata", None)
-    if isinstance(metadata, dict):
-        raw_from = str(metadata.get("raw_email_from") or "").strip()
-        if raw_from:
-            return raw_from
-    return str(getattr(row, "email_from", None) or "").strip()
-
-
-def _email_out_bucket(row) -> Literal["manual", "instantly"] | None:
-    """
-    Emails Out bucket rule, in priority order:
-    1. source/external_source says Instantly -> Instantly, whatever the domain.
-       Checked FIRST because many Instantly rows have a blank or prospect-domain
-       sender; requiring one of our domains before this drops them.
-    2. Not one of our sending domains -> not an outbound send, do not count.
-    3. Positive manual evidence -> Manual, on ANY of our sending domains:
-        - source personal_email_sync (rep's own inbox, already contact-filtered)
-        - source gmail_sync (shared Zippy inbox)
-        - Zippy in CC/BCC, plain or zippy+<deal-alias> form
-    4. Otherwise, the beaconli.com/.co cold-outreach domains default to
-       Instantly; a bare @beacon.li row with no signal is not counted.
-    """
-    source = str(getattr(row, "source", None) or "").strip().lower()
-    external_source = str(getattr(row, "external_source", None) or "").strip().lower()
-
-    # An Instantly row identifies itself by source/external_source. This MUST be
-    # checked before any sending-domain requirement: prod has ~466 Instantly rows
-    # whose email_from is blank or carries the prospect's domain (reply/webhook
-    # shapes), and gating on our domains first silently dropped them.
-    if source == "instantly" or external_source.startswith("instantly"):
-        return "instantly"
-
-    domain = _email_from_domain(row)
-    if domain not in BEACON_SENDING_DOMAINS and not domain.startswith("beaconli."):
-        return None
-
-    # Positive evidence of a human send beats the sending-domain heuristic below.
-    # A rep working from sipra@beaconli.com is still sending manually; Instantly
-    # campaigns never CC Zippy and never arrive via a rep's own inbox sync. This
-    # is why the domain check is no longer restricted to beacon.li — that
-    # restriction silently filed alternate-domain manual sends under Instantly.
-    if source in {"personal_email_sync", "gmail_sync"} or _zippy_in_cc_or_bcc(row):
-        return "manual"
-
-    # No manual signal: the cold-outreach lookalike domains are Instantly by
-    # default (unattributed sends on them are campaign traffic).
-    if domain in INSTANTLY_DOMAINS:
-        return "instantly"
-    return None
-
-
-def _email_addresses(value: str | None) -> list[str]:
-    return [match.group(0).lower() for match in _EMAIL_RE.finditer(str(value or ""))]
-
-
-def _normalized_email_subject(value: str | None) -> str:
-    subject = str(value or "").strip().lower()
-    while True:
-        next_subject = _SUBJECT_PREFIX_RE.sub("", subject, count=1)
-        if next_subject == subject:
-            break
-        subject = next_subject.strip()
-    return " ".join(subject.split())
-
-
-def _manual_email_dedupe_key(row, rep_key: str) -> tuple | None:
-    """Fallback dedupe for legacy manual rows without a message id.
-
-    Distinct Gmail message ids are distinct sends, even when recipient, subject,
-    and day match. Collapsing those rows hides legitimate same-thread follow-ups.
-    """
-    if _email_out_bucket(row) != "manual":
-        return None
-    if str(getattr(row, "email_message_id", None) or "").strip():
-        return None
-    created_at = getattr(row, "created_at", None)
-    if not created_at:
-        return None
-    recipient_key = None
-    contact_id = getattr(row, "contact_id", None)
-    if contact_id:
-        recipient_key = f"contact:{contact_id}"
-    else:
-        to_addrs = _email_addresses(getattr(row, "email_to", None))
-        if to_addrs:
-            recipient_key = f"to:{','.join(sorted(set(to_addrs)))}"
-    if not recipient_key:
-        return None
-    subject_key = _normalized_email_subject(getattr(row, "email_subject", None)) or "<blank-subject>"
-    return ("manual-email", rep_key, created_at.date(), recipient_key, subject_key)
-
-
-def _beacon_sender_local(email_from) -> "str | None":
-    """Local-part of ``email_from`` when it is one of OUR sending identities,
-    else None (received mail or a non-rep sender)."""
-    local, _, domain = str(email_from or "").strip().lower().partition("@")
-    if not local or not domain:
-        return None
-    if domain in BEACON_SENDING_DOMAINS or domain.startswith("beaconli."):
-        return local
-    return None
-
-
-def _beacon_recipient_local(row) -> "str | None":
-    """Local-part of the first OUR-domain address in email_to/email_cc — the rep
-    who RECEIVED this mail (i.e. sent the outreach it replies to). The inbound
-    mirror of _beacon_sender_local; used to credit a reply to the rep whose
-    outreach earned it."""
-    for field in (getattr(row, "email_to", None), getattr(row, "email_cc", None)):
-        for addr in str(field or "").split(","):
-            local = _beacon_sender_local(addr)
-            if local:
-                return local
-    return None
-
-
-def _email_event_kind(row) -> "str | None":
-    """Classify an email Activity: 'send' | 'open' | 'reply' | None. Only sends
-    count toward the ``emails`` metric; opens/replies feed open/reply-rate;
-    other Instantly events (bounce, campaign_completed, lead_*) are ignored."""
-    meta = row.event_metadata if isinstance(row.event_metadata, dict) else {}
-    et = str(meta.get("event_type") or "").strip().lower()
-    if et == "email_opened":
-        return "open"
-    if et == "reply_received" or str(row.source or "").strip().lower() == "email_reply":
-        return "reply"
-    if et in {"email_sent", ""}:
-        return "send"
-    return None
+# What an email send / reply IS, who it belongs to, and how sends dedupe are
+# defined once in metric_definitions (shared with the scorecard and the
+# reports); the underscore names are the ones this module always used.
+_zippy_in_cc_or_bcc = zippy_in_cc_or_bcc
+_email_from_domain = email_from_domain
+_reported_email_from = reported_email_from
+_email_out_bucket = email_out_bucket
+_email_addresses = email_addresses
+_normalized_email_subject = normalized_email_subject
+_manual_email_dedupe_key = manual_email_dedupe_key
+_beacon_sender_local = beacon_sender_local
+_beacon_recipient_local = beacon_recipient_local
+_email_event_kind = email_event_kind
 
 
 def _activity_rep_id(
@@ -612,35 +493,19 @@ def _activity_rep_id(
     kind = str(row.type or "").strip().lower()
     metadata = row.event_metadata if isinstance(row.event_metadata, dict) else {}
 
-    # Email SENDS credit the actual sender — the rep whose address is in
-    # email_from across our primary + outreach domains — NOT the deal/contact
-    # owner. Received mail / non-rep senders return None so inbound is excluded.
-    # Opens and replies are engagement events and keep owner-based attribution.
+    # Email SENDS credit the actual sender — the rep whose mailbox is the
+    # sender across our primary + outreach domains — NOT the deal/contact
+    # owner (shared rule: metric_definitions.email_send_rep_id). A REPLY
+    # credits the rep whose outreach earned it, falling through to owner
+    # attribution when it names no rep mailbox. Opens keep owner attribution.
     if rep_id_by_local is not None and (medium == "email" or kind == "email"):
-        email_kind = _email_event_kind(row)
+        email_kind = email_event_kind(row)
         if email_kind == "send":
-            full_from = _reported_email_from(row).lower()
-            local = _beacon_sender_local(full_from)
-            if local:
-                # Try full-address first (handles aliases with different local-parts),
-                # then fall back to local-part lookup.
-                return rep_id_by_local.get(full_from) or rep_id_by_local.get(local)
-            return None
+            return email_send_rep_id(row, rep_id_by_local)
         if email_kind == "reply":
-            # A reply credits the rep whose outreach earned it — the beacon
-            # address it was sent TO (recipient-based; the mirror of the send
-            # rule). Falls through to owner attribution when no rep recipient is
-            # found, so nothing that counted before is lost.
-            rlocal = _beacon_recipient_local(row)
-            if rlocal and rlocal in rep_id_by_local:
-                return rep_id_by_local[rlocal]
-            # Instantly reply_received events store the rep's beaconli.com
-            # address in email_from (the account that received the reply),
-            # not in email_to. Try full address first, then local-part fallback.
-            full_from = _reported_email_from(row).lower()
-            flocal = _beacon_sender_local(full_from)
-            if flocal:
-                return rep_id_by_local.get(full_from) or rep_id_by_local.get(flocal)
+            reply_rep_id = email_reply_rep_id(row, rep_id_by_local)
+            if reply_rep_id:
+                return reply_rep_id
 
     # Manually logged calls/LinkedIn touches should credit the rep who logged
     # the action, even when the contacted person is assigned to a different rep.
@@ -818,8 +683,7 @@ def _headline_activity_counts(
     Keep these rules in lockstep with the main loop.
     """
     counts: dict[str, dict[str, int]] = {}
-    seen_email_ids: dict[str, set[str]] = {}
-    seen_manual_email_keys: dict[str, set[tuple]] = {}
+    send_counter = EmailSendCounter()
     call_rollup: dict[tuple[str, str], dict] = {}
 
     for row in sorted(activity_rows, key=lambda r: r.created_at or datetime.min):
@@ -848,6 +712,7 @@ def _headline_activity_counts(
                 advanced_stage_ids=advanced_stage_ids,
             ):
                 continue
+            connected = is_connected_call(row)
             call_key = str(getattr(row, "call_id", None) or "").strip()
             call_state = None
             if call_key:
@@ -856,7 +721,7 @@ def _headline_activity_counts(
                 if call_state is not None:
                     # Later event row of an already-counted call: only upgrade
                     # its connected/live outcome.
-                    if outcome in {"connected", "callback", "answered"} and not call_state["connected"]:
+                    if connected and not call_state["connected"]:
                         call_state["connected"] = True
                         call_state["bucket"]["connected_calls"] += 1
                     if outcome in {"connected", "answered"} and not call_state["live"]:
@@ -866,7 +731,7 @@ def _headline_activity_counts(
                 call_state = {"bucket": bucket, "connected": False, "live": False}
                 call_rollup[rollup_key] = call_state
             bucket["calls"] += 1
-            if outcome in {"connected", "callback", "answered"}:
+            if connected:
                 if call_state is not None:
                     call_state["connected"] = True
                 bucket["connected_calls"] += 1
@@ -877,23 +742,11 @@ def _headline_activity_counts(
         elif medium == "email" or kind == "email":
             # Only SENDS count toward the emails total (opens/replies feed the
             # rate cards, which have no prev_* counterpart).
-            if _email_event_kind(row) != "send":
+            if not is_outbound_send(row, rep_id_by_local):
                 continue
-            msg_id = str(row.email_message_id or "").strip()
-            rep_seen = seen_email_ids.setdefault(rep_key, set())
-            if msg_id and msg_id in rep_seen:
-                continue
-            if msg_id:
-                rep_seen.add(msg_id)
-            if _email_out_bucket(row):
-                manual_key = _manual_email_dedupe_key(row, rep_key)
-                if manual_key:
-                    rep_manual_seen = seen_manual_email_keys.setdefault(rep_key, set())
-                    if manual_key in rep_manual_seen:
-                        continue
-                    rep_manual_seen.add(manual_key)
+            if send_counter.count(row, rep_key):
                 bucket["emails"] += 1
-        elif medium == "linkedin" or kind == "linkedin":
+        elif is_linkedin_touch(row):
             bucket["linkedin_reachouts"] += 1
         bucket["total"] = bucket["calls"] + bucket["emails"] + bucket["linkedin_reachouts"]
     return counts
@@ -1070,25 +923,10 @@ async def sales_activity_drilldown(
     users = {row.id: row.name for row in user_rows}
     user_emails = {row.id: str(row.email or "").strip().lower() for row in user_rows}
     user_ids_by_email = {str(row.email or "").strip().lower(): row.id for row in user_rows if row.email}
-    # email_from local-part -> rep id, for sender-based attribution of email sends.
-    # Seed from primary @beacon.li addresses first, then layer in all aliases so
-    # that .com/.co senders resolve even when their local-part differs from the
-    # primary address.
-    rep_id_by_local: dict[str, UUID] = {
-        e.split("@")[0]: uid for uid, e in user_emails.items() if e.endswith("@beacon.li")
-    }
+    # Sending address / local-part -> rep id for sender-based attribution
+    # (shared with the scorecard and reports: users + user_aliases).
     alias_rows = (await session.execute(select(UserAlias.user_id, UserAlias.email))).all()
-    for alias in alias_rows:
-        alias_email = str(alias.email or "").strip().lower()
-        if not alias_email or "@" not in alias_email:
-            continue
-        alias_local = alias_email.split("@")[0]
-        alias_domain = alias_email.split("@")[1]
-        if alias_domain in BEACON_SENDING_DOMAINS:
-            # Full address lookup (handles different local-parts across domains)
-            rep_id_by_local[alias_email] = alias.user_id
-            # Local-part lookup (only add if not already claimed by primary)
-            rep_id_by_local.setdefault(alias_local, alias.user_id)
+    rep_id_by_local = build_sender_index(user_rows, alias_rows)
     # AE/SDR users plus any admins explicitly configured for Sales Analytics.
     rep_user_ids = _sales_analytics_rep_user_ids(user_rows, analytics_settings)
 
@@ -1130,7 +968,7 @@ async def sales_activity_drilldown(
         if metric in {"calls", "connected_calls", "live_calls"}:
             base = or_(type_lower == "call", medium_lower == "call")
             if metric == "connected_calls":
-                return base & func.lower(Activity.call_outcome).in_(["connected", "callback", "answered"])
+                return base & connected_call_filter()
             if metric == "live_calls":
                 return base & func.lower(Activity.call_outcome).in_(["connected", "answered"])
             return base
@@ -1165,7 +1003,13 @@ async def sales_activity_drilldown(
                     alias_email = str(alias.email or "").strip().lower()
                     if alias_email and "@" in alias_email:
                         rep_from.add(alias_email)
-            activity_stmt = activity_stmt.where(func.lower(Activity.email_from).in_(rep_from or {"__none__"}))
+            activity_stmt = activity_stmt.where(
+                or_(
+                    func.lower(Activity.email_from).in_(rep_from or {"__none__"}),
+                    # Manual "Log Email" entries carry no sender; the logger sent it.
+                    and_(Activity.source == "manual", Activity.created_by_id == rep_id),
+                )
+            )
         elif rep_id and metric == "email_replies":
             # Replies are credited recipient-based (the beacon address the
             # outreach was sent TO), with an owner fallback — NOT by who the row
@@ -1215,24 +1059,18 @@ async def sales_activity_drilldown(
 
         send_has_more = False
         if metric in EMAIL_SEND_METRICS:
+            # The same send rules as the dashboard count (metric_definitions),
+            # so the list always matches the tile it opens.
             send_filtered = []
-            seen_send_msg_ids: set[str] = set()
-            seen_send_manual_keys: dict[str, set[tuple]] = {}
+            send_counter = EmailSendCounter()
             for activity in activities:
-                if _email_event_kind(activity) != "send":
+                if not is_outbound_send(activity, rep_id_by_local):
                     continue
                 bucket = _email_out_bucket(activity)
-                if bucket is None:
-                    continue
                 if metric == "manual_emails" and bucket != "manual":
                     continue
                 if metric == "instantly_emails" and bucket != "instantly":
                     continue
-                msg_id = str(activity.email_message_id or "").strip()
-                if msg_id and msg_id in seen_send_msg_ids:
-                    continue
-                if msg_id:
-                    seen_send_msg_ids.add(msg_id)
                 row_rep_id = _activity_rep_id(
                     activity,
                     deal_owner={},
@@ -1243,13 +1081,8 @@ async def sales_activity_drilldown(
                     continue
                 if rep_id and row_rep_id != rep_id:
                     continue
-                row_rep_key = _label_for_rep(row_rep_id, users)[0]
-                manual_key = _manual_email_dedupe_key(activity, row_rep_key)
-                if manual_key:
-                    rep_manual_seen = seen_send_manual_keys.setdefault(row_rep_key, set())
-                    if manual_key in rep_manual_seen:
-                        continue
-                    rep_manual_seen.add(manual_key)
+                if not send_counter.count(activity, _label_for_rep(row_rep_id, users)[0]):
+                    continue
                 send_filtered.append(activity)
             send_has_more = len(send_filtered) > offset + limit
             activities = send_filtered[offset:offset + limit + 1]
@@ -1441,6 +1274,11 @@ async def sales_activity_drilldown(
                     email_body=activity.content,
                     call_outcome=activity.call_outcome,
                     call_duration=activity.call_duration,
+                    connected=(
+                        is_connected_call(activity)
+                        if "call" in (activity_type, str(activity.medium or "").strip().lower())
+                        else None
+                    ),
                     contact_name=contact_names.get(activity.contact_id),
                     contact_email=contact_emails.get(activity.contact_id),
                     company_name=company_names.get(company_id),
@@ -2110,22 +1948,10 @@ async def sales_dashboard(
     user_emails = {row.id: str(row.email or "").strip().lower() for row in user_rows}
     user_roles = {row.id: str(row.role or "").strip().lower() for row in user_rows}
     user_ids_by_email = {str(row.email or "").strip().lower(): row.id for row in user_rows if row.email}
-    # email_from local-part -> rep id, for sender-based attribution of email sends.
-    # Seed from primary @beacon.li addresses first, then layer in all aliases so
-    # that .com/.co senders resolve even when their local-part differs.
-    rep_id_by_local: dict[str, UUID] = {
-        e.split("@")[0]: uid for uid, e in user_emails.items() if e.endswith("@beacon.li")
-    }
+    # Sending address / local-part -> rep id for sender-based attribution of
+    # email (shared rule: users + user_aliases, metric_definitions).
     alias_rows_dd = (await session.execute(select(UserAlias.user_id, UserAlias.email))).all()
-    for alias in alias_rows_dd:
-        alias_email = str(alias.email or "").strip().lower()
-        if not alias_email or "@" not in alias_email:
-            continue
-        alias_local = alias_email.split("@")[0]
-        alias_domain = alias_email.split("@")[1]
-        if alias_domain in BEACON_SENDING_DOMAINS:
-            rep_id_by_local[alias_email] = alias.user_id
-            rep_id_by_local.setdefault(alias_local, alias.user_id)
+    rep_id_by_local = build_sender_index(user_rows, alias_rows_dd)
     # AE/SDR users plus any admins explicitly configured for Sales Analytics.
     rep_user_ids = _sales_analytics_rep_user_ids(user_rows, analytics_settings)
     seed_rep_user_ids = _sales_analytics_seed_user_ids(user_rows, analytics_settings)
@@ -2396,11 +2222,10 @@ async def sales_dashboard(
             },
         }
 
-    # Per-rep set of email_message_ids already counted — prevents double-counting
-    # when the same email is captured by both personal_email_sync (rep's own inbox)
-    # and gmail_sync (Zippy's shared inbox, e.g. because a beacon rep was in To/CC).
-    seen_email_ids: dict[str, set[str]] = {}
-    seen_manual_email_keys: dict[str, set[tuple]] = {}
+    # Each send counted once per rep — the same email is captured by both
+    # personal_email_sync (rep's own inbox) and gmail_sync (Zippy's shared
+    # inbox), and once per linked deal (shared rule: EmailSendCounter).
+    send_counter = EmailSendCounter()
 
     # Touchpoint breakdown tracking:
     # call_contact_seen[rep_key] = set of contact_ids already called (for first vs 2nd+ detection)
@@ -2494,6 +2319,9 @@ async def sales_dashboard(
                 advanced_stage_ids=advanced_stage_ids,
             ):
                 continue
+            # Shared definition (also the scorecard, team and pod reports):
+            # outcome, the manual disposition label, or a minute of talk time.
+            connected = is_connected_call(row)
             call_key = str(getattr(row, "call_id", None) or "").strip()
             call_state = None
             if call_key:
@@ -2502,10 +2330,7 @@ async def sales_dashboard(
                 if call_state is not None:
                     # Later event row of an already-counted call: only upgrade
                     # its outcome inside the bucket it was first counted in.
-                    if (
-                        outcome in {"connected", "callback", "answered"}
-                        and not call_state["connected"]
-                    ):
+                    if connected and not call_state["connected"]:
                         call_state["connected"] = True
                         call_state["bucket"]["connected_calls"] += 1
                         if call_state["period"] is not None:
@@ -2526,7 +2351,7 @@ async def sales_dashboard(
             activity_bucket["calls"] += 1
             if period_counts is not None:
                 period_counts["calls"] += 1
-            if outcome in {"connected", "callback", "answered"}:
+            if connected:
                 if call_state is not None:
                     call_state["connected"] = True
                 activity_bucket["connected_calls"] += 1
@@ -2551,45 +2376,25 @@ async def sales_dashboard(
                 # No contact_id → count as first attempt (can't track uniqueness)
                 activity_bucket["call_first_attempt"] = activity_bucket.get("call_first_attempt", 0) + 1
         elif medium == "email" or kind == "email":
-            # All email events share type="email"; the sent/opened/replied
-            # distinction lives in event_metadata.event_type (Instantly) or
-            # source (replies). Count SENT for the emails total, and tally
-            # opens/replies separately so the cards can show open/reply rate
-            # over emails sent. Personal-sync rows carry no event_type → treated
-            # as sent (they ARE real sent/received emails).
-            # Email attribution (see _activity_rep_id): a SEND credits the rep
-            # who sent it (sender-based across our primary + outreach domains;
-            # inbound / non-rep senders are dropped by the _is_rep guard above).
-            # A REPLY credits the rep it was sent TO (recipient-based) — i.e. the
-            # rep whose outreach earned it; that count is the "Emails In" metric.
-            # Opens keep owner attribution and feed the open-rate card only.
-            meta = row.event_metadata if isinstance(row.event_metadata, dict) else {}
-            event_type = str(meta.get("event_type") or "").strip().lower()
-            src = str(row.source or "").strip().lower()
-            if event_type == "email_opened":
+            # All email events share type="email"; send/open/reply is decided
+            # by the shared email_event_kind. Count SENT for the emails total,
+            # and tally opens/replies separately so the cards can show
+            # open/reply rate over emails sent.
+            # Attribution (see _activity_rep_id): a SEND credits the rep whose
+            # mailbox sent it; a REPLY credits the rep it was sent TO — the rep
+            # whose outreach earned it ("Emails In"). Opens keep owner
+            # attribution and feed the open-rate card only.
+            email_kind = email_event_kind(row)
+            if email_kind == "open":
                 activity_bucket["email_opens"] = activity_bucket.get("email_opens", 0) + 1
-            elif event_type == "reply_received" or src == "email_reply":
+            elif email_kind == "reply":
                 activity_bucket["email_replies"] = activity_bucket.get("email_replies", 0) + 1
-            elif event_type in {"email_sent", ""}:
-                # Outbound send by this rep — apply Emails Out rule (1.1):
-                # beaconli.com/beaconli.co always count; beacon.li only when
-                # Zippy is in CC or BCC, or source is personal_email_sync.
-                # Dedup by email_message_id per rep — the same email can be
-                # captured by both personal_email_sync and gmail_sync.
-                msg_id = str(row.email_message_id or "").strip()
-                rep_seen = seen_email_ids.setdefault(rep_key, set())
-                if msg_id and msg_id in rep_seen:
-                    continue
-                if msg_id:
-                    rep_seen.add(msg_id)
-                email_bucket = _email_out_bucket(row)
+            elif email_kind == "send" and is_outbound_send(row, rep_id_by_local):
+                # Received mail and teammates' CC'd copies in a rep's synced
+                # inbox are not sends (is_outbound_send); each real send counts
+                # once per rep across inbox copies and linked deals.
+                email_bucket = send_counter.count(row, rep_key)
                 if email_bucket:
-                    manual_key = _manual_email_dedupe_key(row, rep_key)
-                    if manual_key:
-                        rep_manual_seen = seen_manual_email_keys.setdefault(rep_key, set())
-                        if manual_key in rep_manual_seen:
-                            continue
-                        rep_manual_seen.add(manual_key)
                     activity_bucket["emails"] += 1
                     activity_bucket[f"{email_bucket}_emails"] = int(activity_bucket.get(f"{email_bucket}_emails", 0)) + 1
                     if period_counts is not None:
