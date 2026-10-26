@@ -85,11 +85,10 @@ const PARAM_REPS = "reps";
 const PARAM_GEO = "geo";
 const GEO_OPTIONS = ["all", "unassigned", "America", "Rest of the World"] as const;
 type SalesActivityMetric = "emails" | "manual_emails" | "instantly_emails" | "email_replies" | "calls" | "connected_calls" | "live_calls" | "linkedin_reachouts" | "meetings" | "total" | "demos_scheduled" | "demos_done" | "demos_converted" | "ae_demos_scheduled" | "ae_demos_done" | "ae_demos_converted";
-// MIRROR of the backend's connected_calls definition in
-// app/api/v1/endpoints/analytics.py. The drilldown's "Connected" toggle used to
-// mean "anything that isn't attempted", which counted voicemails and rows with
-// no recorded outcome as connects — so the toggle disagreed with the Connected
-// Calls KPI on the same page. Keep the two lists in lock-step.
+// Fallback only, for rows from a backend that predates the `connected` flag.
+// The drilldown's "Connected" toggle must agree with the Connected Calls KPI,
+// which now also counts calls connected by disposition label or talk time —
+// so it reads the backend's verdict (row.connected) whenever it is present.
 const CONNECTED_CALL_OUTCOMES = ["connected", "callback", "answered"];
 
 // Brand-green chart palette. Kept here so every Recharts surface on this page
@@ -985,6 +984,7 @@ function ActivityDrilldownModal({
 
   const displayedRows = (data?.rows ?? []).filter((row) => {
     if (filterConnected && isCallsModal) {
+      if (typeof row.connected === "boolean") return row.connected;
       return CONNECTED_CALL_OUTCOMES.includes((row.call_outcome ?? "").trim().toLowerCase());
     }
     return true;

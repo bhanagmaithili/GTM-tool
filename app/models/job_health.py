@@ -1,7 +1,9 @@
 """Per-scheduled-job health.
 
-One row per beat-scheduled Celery task, upserted automatically by the
-task_postrun signal (see app/tasks/job_health_signals.py). Powers the admin
+One row per beat schedule entry, upserted automatically by the task_postrun
+signal (see app/tasks/job_health_signals.py). A task with a single beat entry
+keeps its task name as the key; a task scheduled several times (RecoTap's
+daily and weekly-full runs) gets one row per entry. Powers the admin
 "System Health" panel so a silently-dead scheduler (e.g. reports not sending)
 surfaces in the UI instead of going unnoticed.
 """

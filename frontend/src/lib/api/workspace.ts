@@ -715,6 +715,9 @@ export type SalesActivityDrilldownRow = {
   to_email?: string | null;
   call_outcome?: string | null;
   call_duration?: number | null;
+  // Call rows only: the backend's shared connected-call verdict (outcome,
+  // disposition label or talk time) — the same rule as the Connected KPI.
+  connected?: boolean | null;
   contact_name?: string | null;
   contact_email?: string | null;
   company_name?: string | null;
