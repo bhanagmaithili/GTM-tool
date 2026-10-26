@@ -7,6 +7,7 @@ import { useAuth } from "../../lib/AuthContext";
 import type { TaskItem, User as UserType } from "../../types";
 import { formatDate } from "../../lib/utils";
 import { getSystemTaskGuidance } from "./systemTaskGuidance";
+import { localDateTimeToIso } from "./taskDue";
 
 const colors = {
   border: "#d9e1ec",
@@ -547,7 +548,9 @@ function TaskCenterModal({
       title: title.trim(),
       description: description.trim() || undefined,
       priority,
-      due_at: dueAt || undefined,
+      // datetime-local is wall-clock time with no zone; send the real
+      // instant so the backend (UTC) doesn't shift it by the UTC offset.
+      due_at: localDateTimeToIso(dueAt),
       assigned_to_id: assignedToId || undefined,
     });
     resetForm();

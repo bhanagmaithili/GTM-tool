@@ -10,6 +10,7 @@ import type { GlobalSearchItem, TaskWorkspaceItem } from "../types";
 import { getSystemTaskGuidance } from "../components/tasks/systemTaskGuidance";
 import { SkeletonList } from "../components/ui/Skeleton";
 import CadenceStepAction from "../components/CadenceStepAction";
+import { dueLocalDay, isDateOnlyDue, localDateToEndOfDayIso, rescheduleToLocalDate, toLocalDateInput } from "../components/tasks/taskDue";
 
 const colors = {
   border: "#e3e9f2",
@@ -204,14 +205,16 @@ function diffInDays(from: Date, to: Date) {
 }
 
 function getDueBadge(dueAt?: string | null, status?: string): DueBadge | null {
-  if (!dueAt) return null;
-
-  const dueDate = new Date(dueAt);
-  if (Number.isNaN(dueDate.getTime())) return null;
+  // Bucket by the local calendar day (legacy date-only values saved as UTC
+  // midnight count as that date, not as the evening before in US zones).
+  const dueDate = dueLocalDay(dueAt);
+  if (!dueAt || !dueDate) return null;
 
   const today = startOfLocalDay(new Date());
   const daysUntilDue = diffInDays(today, dueDate);
-  const exactLabel = formatDate(dueAt);
+  const exactLabel = isDateOnlyDue(dueAt)
+    ? dueDate.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    : formatDate(dueAt);
 
   if (status === "completed") {
     return {
@@ -431,7 +434,7 @@ function TaskWorkspaceCard({
             <input
               type="date"
               autoFocus
-              defaultValue={task.due_at ? task.due_at.slice(0, 10) : ""}
+              defaultValue={toLocalDateInput(task.due_at)}
               onBlur={(e) => { setShowReschedule(false); if (e.target.value) onReschedule(e.target.value); }}
               onKeyDown={(e) => { if (e.key === "Enter") { setShowReschedule(false); if ((e.target as HTMLInputElement).value) onReschedule((e.target as HTMLInputElement).value); } if (e.key === "Escape") setShowReschedule(false); }}
               style={{ fontSize: 12, border: `1px solid ${colors.border}`, borderRadius: 8, padding: "3px 6px" }}
@@ -823,7 +826,9 @@ export default function TasksPage() {
         title: createTaskForm.title.trim(),
         description: createTaskForm.description.trim() || undefined,
         priority: createTaskForm.priority,
-        due_at: createTaskForm.due_at ? new Date(createTaskForm.due_at).toISOString() : undefined,
+        // Date-only picker: due at the end of that local day (new Date("YYYY-MM-DD")
+        // is UTC midnight — the previous evening in US time zones).
+        due_at: localDateToEndOfDayIso(createTaskForm.due_at),
         assigned_to_id: user?.id,
       });
       setShowCreateTask(false);
@@ -1244,7 +1249,7 @@ export default function TasksPage() {
                 onComplete={() => completeTask(task)}
                 onDismiss={() => patchTask(task.id, { status: "dismissed" })}
                 onManualTakeover={() => takeManualOwnership(task)}
-                onReschedule={(newDate) => patchTask(task.id, { due_at: new Date(newDate).toISOString() })}
+                onReschedule={(newDate) => patchTask(task.id, { due_at: rescheduleToLocalDate(newDate, task.due_at) })}
                 onDelete={() => deleteTask(task)}
                 canDelete={Boolean(user && (isAdmin || user.id === task.created_by_id))}
                 onCadenceAdvanced={load}
