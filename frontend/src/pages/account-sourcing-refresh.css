@@ -66,9 +66,6 @@
 .account-sourcing-page .as-more-menu button:hover:not(:disabled) {
   background: #f4f7fb !important;
 }
-.account-sourcing-page .as-more-menu .as-menu-danger:hover:not(:disabled) {
-  background: #fff2f4 !important;
-}
 
 /* Filter bar — frosted sticky */
 .account-sourcing-page .as-filter-bar {

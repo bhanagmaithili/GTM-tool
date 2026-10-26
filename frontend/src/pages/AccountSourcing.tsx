@@ -1287,7 +1287,6 @@ export default function AccountSourcing() {
   const [exportingContacts, setExportingContacts] = useState(false);
   const [exportingSelected, setExportingSelected] = useState(false);
   const [selectionExportError, setSelectionExportError] = useState<string | null>(null);
-  const [resettingScope, setResettingScope] = useState<"" | "account-sourcing" | "workspace">("");
   const [activeTab, setActiveTab] = useState<AccountSourcingTab>(() => parseAccountTab(initParams.get("tab")));
   const [expandedBatchIds, setExpandedBatchIds] = useState<Set<string>>(() => new Set());
   const [dismissedBatchIds, setDismissedBatchIds] = useState<string[]>(() => {
@@ -1521,25 +1520,6 @@ export default function AccountSourcing() {
     }
     setPage(1);
   }, [debouncedSearch, dispositionFilter, statusFilter, journeyFilter, laneFilter, hqContinentFilter, eventFilter, ownerFilter, sdrFilter, ownerScope, tierFilter, batchFilter, sortBy, prospectsMin, prospectsMax]);
-
-  const runReset = useCallback(async (scope: "account-sourcing" | "workspace") => {
-    if (scope === "workspace") {
-      const confirmation = window.prompt('Type RESET to clear workspace data (companies, contacts, deals, meetings, demos, sourcing).');
-      if (confirmation !== "RESET") return;
-    } else {
-      const ok = window.confirm("Clear all Account Sourcing imports, sourced companies, related contacts, and batches?");
-      if (!ok) return;
-    }
-
-    setResettingScope(scope);
-    try {
-      const result = await accountSourcingApi.resetData(scope);
-      await load();
-      window.alert(`${scope === "workspace" ? "Workspace" : "Account Sourcing"} cleared.\n${Object.entries(result.summary).map(([key, value]) => `${key}: ${value}`).join("\n")}`);
-    } finally {
-      setResettingScope("");
-    }
-  }, [load]);
 
   // Every sort except Priority is applied by the server across the WHOLE result
   // set, so the rows arrive in order and re-sorting them here would only be
@@ -2198,35 +2178,8 @@ export default function AccountSourcing() {
                           <Users size={14} />
                           Bulk reassign owners
                         </button>
-                        <div style={{ height: 1, background: "#e3e9f2", margin: "4px 6px" }} />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="as-menu-danger"
-                          disabled={Boolean(resettingScope)}
-                          style={{ ...MENU_ITEM_STYLE, color: colors.red, opacity: resettingScope ? 0.7 : 1, cursor: resettingScope ? "not-allowed" : "pointer" }}
-                          onClick={() => {
-                            setMoreMenuOpen(false);
-                            void runReset("account-sourcing");
-                          }}
-                        >
-                          {resettingScope === "account-sourcing" ? <Loader2 size={14} className="animate-spin" /> : <AlertCircle size={14} />}
-                          Clear Account Sourcing
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="as-menu-danger"
-                          disabled={Boolean(resettingScope)}
-                          style={{ ...MENU_ITEM_STYLE, color: colors.red, opacity: resettingScope ? 0.7 : 1, cursor: resettingScope ? "not-allowed" : "pointer" }}
-                          onClick={() => {
-                            setMoreMenuOpen(false);
-                            void runReset("workspace");
-                          }}
-                        >
-                          {resettingScope === "workspace" ? <Loader2 size={14} className="animate-spin" /> : <AlertCircle size={14} />}
-                          Clear Workspace
-                        </button>
+                        {/* Clear Account Sourcing / Clear Workspace live in
+                            Settings → Danger zone behind a typed phrase. */}
                       </>
                     )}
                   </div>

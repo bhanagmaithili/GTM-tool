@@ -29,6 +29,7 @@ import { disablePush, enablePush, getSubscriptionState, type PushSubscriptionSta
 import type { DriveFolder, PersonalEmailStatus, SelectedDriveFolder, JobHealthRow } from "../lib/api";
 import { DriveFolderPicker } from "../components/DriveFolderPicker";
 import { KnowledgeSourcePanel } from "../components/zippy/KnowledgeSourcePanel";
+import DangerZonePanel from "../components/DangerZonePanel";
 import { useAuth } from "../lib/AuthContext";
 import { useToast } from "../lib/ToastContext";
 import type {
@@ -49,7 +50,7 @@ import type {
   WeeklyDigestSettings,
 } from "../types";
 
-type SettingsTab = "email-sync" | "outreach-ai" | "pipeline" | "permissions" | "pre-meeting" | "reports" | "sync-schedule" | "zippy" | "zippy-prompt" | "notifications" | "system-health" | "trash";
+type SettingsTab = "email-sync" | "outreach-ai" | "pipeline" | "permissions" | "pre-meeting" | "reports" | "sync-schedule" | "zippy" | "zippy-prompt" | "notifications" | "system-health" | "trash" | "danger-zone";
 
 /** Trash timestamps as a short local date. The API layer already appends "Z"
  *  to naive UTC datetimes, but re-check here so a raw value can't silently
@@ -1663,6 +1664,7 @@ export default function SettingsPage() {
               {isAdmin && tabButton("zippy-prompt", "System Prompt", <Shield size={15} />)}
               {isAdmin && tabButton("system-health", "System Health", <RefreshCw size={15} />)}
               {isAdmin && tabButton("trash", "Trash", <Trash2 size={15} />)}
+              {isAdmin && tabButton("danger-zone", "Danger zone", <AlertTriangle size={15} />)}
             </div>
           </aside>
 
@@ -3678,6 +3680,8 @@ export default function SettingsPage() {
               </>
             )}
           </div>
+        ) : activeTab === "danger-zone" && isAdmin ? (
+          <DangerZonePanel />
         ) : activeTab === "system-health" ? (
           <div style={{ display: "grid", gap: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
