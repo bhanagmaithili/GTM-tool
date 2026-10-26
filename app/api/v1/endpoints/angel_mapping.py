@@ -35,6 +35,11 @@ from app.repositories.contact import ContactRepository
 router = APIRouter(prefix="/angel-mapping", tags=["angel-mapping"])
 
 
+def _like_escape(value: str) -> str:
+    """Escape LIKE wildcards so a name containing % or _ matches literally."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 # ── Angel Investors CRUD ────────────────────────────────────────────────────
 
 
@@ -372,6 +377,9 @@ class BulkAngelImportResult(BaseModel):
     mappings_created: int
     companies_updated: int
     errors: List[str]
+    # Connections the prospect already had: re-importing a sheet no longer
+    # stacks duplicate mappings.
+    mappings_skipped: int = 0
 
 
 @router.post("/import", response_model=BulkAngelImportResult)
@@ -387,6 +395,7 @@ async def bulk_import(
     """
     investors_created = 0
     mappings_created = 0
+    mappings_skipped = 0
     companies_updated = 0
     errors: List[str] = []
 
@@ -397,88 +406,120 @@ async def bulk_import(
         angel_cache[a.name.strip().lower()] = a
 
     for i, row in enumerate(body.rows):
+        created_angel_keys: list[str] = []
         try:
-            # Find the contact by matching name + company
-            name_parts = row.prospect_name.strip().split(None, 1)
-            first_name = name_parts[0] if name_parts else ""
-            last_name = name_parts[1] if len(name_parts) > 1 else ""
+            # One savepoint per row: a DB error on one row rolls back only
+            # that row instead of aborting every row's work at the commit.
+            async with session.begin_nested():
+                # Find the contact by matching name + company
+                name_parts = row.prospect_name.strip().split(None, 1)
+                first_name = name_parts[0] if name_parts else ""
+                last_name = name_parts[1] if len(name_parts) > 1 else ""
 
-            # Try to find contact
-            contact_query = (await ContactRepository.visible_to(session, _user)).join(
-                Company, Contact.company_id == Company.id
-            ).where(
-                Contact.first_name.ilike(f"%{first_name}%"),
-                Company.name.ilike(f"%{row.company_name.strip()}%"),
-            )
-            contact = (await session.execute(contact_query)).scalar_one_or_none()
+                # Last name too: first name alone matched every John at the
+                # account, and scalar_one_or_none then failed the row.
+                name_filters = [
+                    Contact.first_name.ilike(f"%{_like_escape(first_name)}%", escape="\\"),
+                    Company.name.ilike(f"%{_like_escape(row.company_name.strip())}%", escape="\\"),
+                ]
+                if last_name:
+                    name_filters.append(Contact.last_name.ilike(f"%{_like_escape(last_name)}%", escape="\\"))
+                contact_query = (await ContactRepository.visible_to(session, _user)).join(
+                    Company, Contact.company_id == Company.id
+                ).where(*name_filters).limit(2)
+                matches = (await session.execute(contact_query)).scalars().all()
 
-            if not contact:
-                errors.append(f"Row {i+1}: Contact '{row.prospect_name}' at '{row.company_name}' not found")
-                continue
-
-            await authorize_contact_edit(session, _user, contact)
-
-            # Update company investor fields if present
-            if contact.company_id:
-                company = (await session.execute(
-                    CompanyRepository.visible_to(_user, include_disabled=True).where(
-                        Company.id == contact.company_id
-                    )
-                )).scalar_one_or_none()
-                if company and can_edit_record(_user, company):
-                    changed = False
-                    if row.ownership_stage and not company.ownership_stage:
-                        company.ownership_stage = row.ownership_stage
-                        changed = True
-                    if row.pe_investors and not company.pe_investors:
-                        company.pe_investors = row.pe_investors
-                        changed = True
-                    if row.vc_investors and not company.vc_investors:
-                        company.vc_investors = row.vc_investors
-                        changed = True
-                    if row.strategic_investors and not company.strategic_investors:
-                        company.strategic_investors = row.strategic_investors
-                        changed = True
-                    if changed:
-                        company.updated_at = datetime.utcnow()
-                        session.add(company)
-                        companies_updated += 1
-
-            # Process angel connections (1, 2, 3)
-            for rank, (angel_name, strength, path, why) in enumerate([
-                (row.angel_1_name, row.angel_1_strength, row.angel_1_path, row.angel_1_why),
-                (row.angel_2_name, row.angel_2_strength, row.angel_2_path, row.angel_2_why),
-                (row.angel_3_name, row.angel_3_strength, row.angel_3_path, row.angel_3_why),
-            ], start=1):
-                if not angel_name or not strength:
+                if not matches:
+                    errors.append(f"Row {i+1}: Contact '{row.prospect_name}' at '{row.company_name}' not found")
                     continue
+                if len(matches) > 1:
+                    errors.append(
+                        f"Row {i+1}: '{row.prospect_name}' at '{row.company_name}' matches more than one "
+                        "prospect — use the full name as it appears in the CRM"
+                    )
+                    continue
+                contact = matches[0]
 
-                # Get or create angel investor
-                key = angel_name.strip().lower()
-                if key not in angel_cache:
-                    angel = AngelInvestor(name=angel_name.strip())
-                    session.add(angel)
-                    await session.flush()
-                    angel_cache[key] = angel
-                    investors_created += 1
+                await authorize_contact_edit(session, _user, contact)
 
-                angel = angel_cache[key]
+                # Update company investor fields if present
+                if contact.company_id:
+                    company = (await session.execute(
+                        CompanyRepository.visible_to(_user, include_disabled=True).where(
+                            Company.id == contact.company_id
+                        )
+                    )).scalar_one_or_none()
+                    if company and can_edit_record(_user, company):
+                        changed = False
+                        if row.ownership_stage and not company.ownership_stage:
+                            company.ownership_stage = row.ownership_stage
+                            changed = True
+                        if row.pe_investors and not company.pe_investors:
+                            company.pe_investors = row.pe_investors
+                            changed = True
+                        if row.vc_investors and not company.vc_investors:
+                            company.vc_investors = row.vc_investors
+                            changed = True
+                        if row.strategic_investors and not company.strategic_investors:
+                            company.strategic_investors = row.strategic_investors
+                            changed = True
+                        if changed:
+                            company.updated_at = datetime.utcnow()
+                            session.add(company)
+                            companies_updated += 1
 
-                # Create mapping
-                mapping = AngelMapping(
-                    contact_id=contact.id,
-                    company_id=contact.company_id,
-                    angel_investor_id=angel.id,
-                    strength=max(1, min(5, strength)),
-                    rank=rank,
-                    connection_path=path,
-                    why_it_works=why,
-                    recommended_strategy=row.recommended_strategy if rank == 1 else None,
-                )
-                session.add(mapping)
-                mappings_created += 1
+                # Process angel connections (1, 2, 3)
+                for rank, (angel_name, strength, path, why) in enumerate([
+                    (row.angel_1_name, row.angel_1_strength, row.angel_1_path, row.angel_1_why),
+                    (row.angel_2_name, row.angel_2_strength, row.angel_2_path, row.angel_2_why),
+                    (row.angel_3_name, row.angel_3_strength, row.angel_3_path, row.angel_3_why),
+                ], start=1):
+                    if not angel_name or not strength:
+                        continue
+
+                    # Get or create angel investor
+                    key = angel_name.strip().lower()
+                    if key not in angel_cache:
+                        angel = AngelInvestor(name=angel_name.strip())
+                        session.add(angel)
+                        await session.flush()
+                        angel_cache[key] = angel
+                        created_angel_keys.append(key)
+                        investors_created += 1
+
+                    angel = angel_cache[key]
+
+                    already_mapped = (
+                        await session.execute(
+                            select(AngelMapping.id).where(
+                                AngelMapping.contact_id == contact.id,
+                                AngelMapping.angel_investor_id == angel.id,
+                            ).limit(1)
+                        )
+                    ).first()
+                    if already_mapped:
+                        mappings_skipped += 1
+                        continue
+
+                    # Create mapping
+                    mapping = AngelMapping(
+                        contact_id=contact.id,
+                        company_id=contact.company_id,
+                        angel_investor_id=angel.id,
+                        strength=max(1, min(5, strength)),
+                        rank=rank,
+                        connection_path=path,
+                        why_it_works=why,
+                        recommended_strategy=row.recommended_strategy if rank == 1 else None,
+                    )
+                    session.add(mapping)
+                    mappings_created += 1
 
         except Exception as e:
+            # The savepoint rolled back any investor this row created; forget
+            # it so a later row doesn't map to a row that no longer exists.
+            for key in created_angel_keys:
+                angel_cache.pop(key, None)
             errors.append(f"Row {i+1}: {str(e)}")
 
     await session.commit()
@@ -487,4 +528,5 @@ async def bulk_import(
         mappings_created=mappings_created,
         companies_updated=companies_updated,
         errors=errors,
+        mappings_skipped=mappings_skipped,
     )
