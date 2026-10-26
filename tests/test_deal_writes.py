@@ -363,3 +363,67 @@ def test_stage_alert_recipients_unfiltered_in_production(monkeypatch):
     monkeypatch.setattr(app_settings, "ENVIRONMENT", "production")
     assert deals._stage_alert_recipients(["ceo@beacon.li", " "]) == ["ceo@beacon.li"]
     assert deals._stage_alert_recipients(None) == []
+
+
+# ── create_deal: deal, activity and first history row commit together ────────
+
+
+@pytest.fixture
+def create_env(monkeypatch, published):
+    import app.services.account_status as account_status
+    import app.services.deal_linker as deal_linker
+    import app.services.disposition_effects as disposition_effects
+
+    order: list[str] = []
+    session = _session()
+    session.execute = AsyncMock(return_value=MagicMock(first=lambda: None))
+    session.commit = AsyncMock(side_effect=lambda: order.append("commit"))
+    session.add = MagicMock(side_effect=lambda obj: order.append(f"add:{type(obj).__name__}"))
+
+    async def fake_create(self, data, *, commit=True):
+        order.append(f"create(commit={commit})")
+        return _deal(**{k: v for k, v in data.items() if k in Deal.model_fields})
+
+    monkeypatch.setattr(deals.DealRepository, "create", fake_create)
+    monkeypatch.setattr(deals.DealRepository, "get_with_joins", AsyncMock(return_value=None))
+    monkeypatch.setattr(deals, "_valid_stages", AsyncMock(return_value=frozenset({"demo_scheduled"})))
+    monkeypatch.setattr(deals, "record_deal_stage_milestone", AsyncMock(side_effect=lambda *a, **k: order.append("milestone")))
+    monkeypatch.setattr(deals, "record_stage_transition", AsyncMock(side_effect=lambda *a, **k: order.append("history")))
+    helpers = SimpleNamespace(
+        link=AsyncMock(side_effect=RuntimeError("linker down")),
+        contacts=AsyncMock(),
+        calls=AsyncMock(),
+        bump=AsyncMock(),
+    )
+    monkeypatch.setattr(deal_linker, "reconcile_deal_stakeholders", helpers.link)
+    monkeypatch.setattr(disposition_effects, "backfill_meeting_booked_contacts_for_new_deal", helpers.contacts)
+    monkeypatch.setattr(disposition_effects, "backfill_orphaned_meeting_booked_calls", helpers.calls)
+    monkeypatch.setattr(account_status, "bump_company_account_status", helpers.bump)
+    return SimpleNamespace(session=session, order=order, helpers=helpers)
+
+
+async def test_create_deal_commits_once_after_its_audit_rows(create_env, published):
+    payload = deals.DealCreate(name="Acme", company_id=uuid4(), stage="demo_scheduled")
+
+    await deals.create_deal(payload, create_env.session, _user())
+
+    order = create_env.order
+    assert order[0] == "create(commit=False)"
+    assert order.count("commit") == 1 and order[-1] == "commit"
+    assert order.index("add:Activity") < order.index("commit")
+    assert order.index("history") < order.index("commit")
+    assert [event[0] for event in published] == ["deal.created"]
+
+
+async def test_create_deal_survives_a_failing_best_effort_helper(create_env):
+    payload = deals.DealCreate(name="Acme", company_id=uuid4(), stage="demo_scheduled")
+
+    await deals.create_deal(payload, create_env.session, _user())
+
+    # The stakeholder linker blew up inside its savepoint; the later helpers
+    # still ran and the deal still committed.
+    create_env.helpers.contacts.assert_awaited_once()
+    create_env.helpers.calls.assert_awaited_once()
+    create_env.helpers.bump.assert_awaited_once()
+    assert create_env.session.begin_nested.call_count == 4
+    assert create_env.order[-1] == "commit"

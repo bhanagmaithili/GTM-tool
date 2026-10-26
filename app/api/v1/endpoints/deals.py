@@ -494,7 +494,10 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
     # next_step note (so the card shows a real date on first render).
     if (data.get("next_step") or "").strip():
         data["next_step_updated_at"] = datetime.utcnow()
-    deal = await DealRepository(session).create(data)
+    # Flush only: the creation activity, first milestone and initial history
+    # row commit WITH the deal. Committing the deal first meant any failure
+    # after it left a deal with no creation activity and no history row.
+    deal = await DealRepository(session).create(data, commit=False)
 
     # Auto-log activity
     activity = Activity(
@@ -524,10 +527,14 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
     # Attach the account's existing contacts so a new deal opens with its people
     # already linked (link-only; meeting/email signals don't exist yet on a
     # brand-new deal, and the daily reconcile fills those in).
+    # Each best-effort helper runs in its own savepoint: a DB error inside one
+    # rolls back only that helper instead of aborting the deal's transaction.
     if deal.company_id:
         try:
             from app.services.deal_linker import reconcile_deal_stakeholders
-            await reconcile_deal_stakeholders(session, deal, create_from_signals=False)
+
+            async with session.begin_nested():
+                await reconcile_deal_stakeholders(session, deal, create_from_signals=False)
         except Exception:
             logger.exception("deal create: stakeholder link failed for %s", deal.id)
         # A contact whose status pill was set to "Meeting Booked" before this
@@ -537,9 +544,11 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
         # disposition_effects.backfill_meeting_booked_contacts_for_new_deal.
         try:
             from app.services.disposition_effects import backfill_meeting_booked_contacts_for_new_deal
-            await backfill_meeting_booked_contacts_for_new_deal(
-                session, deal_id=deal.id, company_id=deal.company_id,
-            )
+
+            async with session.begin_nested():
+                await backfill_meeting_booked_contacts_for_new_deal(
+                    session, deal_id=deal.id, company_id=deal.company_id,
+                )
         except Exception:
             logger.exception("deal create: meeting-booked contact backfill failed for %s", deal.id)
         # A rep who logs a meeting-booked call and then manually creates the
@@ -548,10 +557,12 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
         # disposition_effects.backfill_orphaned_meeting_booked_calls.
         try:
             from app.services.disposition_effects import backfill_orphaned_meeting_booked_calls
-            await backfill_orphaned_meeting_booked_calls(
-                session, company_id=deal.company_id, deal_id=deal.id,
-                deal_created_at=deal.created_at or datetime.utcnow(),
-            )
+
+            async with session.begin_nested():
+                await backfill_orphaned_meeting_booked_calls(
+                    session, company_id=deal.company_id, deal_id=deal.id,
+                    deal_created_at=deal.created_at or datetime.utcnow(),
+                )
         except Exception:
             logger.exception("deal create: meeting-booked call backfill failed for %s", deal.id)
         # A live deal on the account means the account is in the pipeline —
@@ -559,9 +570,11 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
         # is already past this stage or manually parked).
         try:
             from app.services.account_status import bump_company_account_status
-            await bump_company_account_status(
-                session, deal.company_id, "in_pipeline"
-            )
+
+            async with session.begin_nested():
+                await bump_company_account_status(
+                    session, deal.company_id, "in_pipeline"
+                )
         except Exception:
             logger.exception("deal create: account_status bump failed for %s", deal.company_id)
     await session.commit()
