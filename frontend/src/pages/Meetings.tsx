@@ -370,7 +370,13 @@ export default function Meetings() {
     }, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  // Page and filter changes fire overlapping loadData()s; only the latest
+  // response may write state, or an older page/filter result lands last and
+  // shows the wrong rows (same pattern as PreMeetingAssistance/Contacts).
+  const loadSeqRef = useRef(0);
+
   const loadData = async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
       // Translate "recently synced" shortcut into an ISO timestamp the
@@ -405,6 +411,7 @@ export default function Meetings() {
         syncedAfter: syncedAfterIso,
         internalScope: showInternal ? "only" : "exclude",
       });
+      if (seq !== loadSeqRef.current) return;
 
       const ms = pageResp.items;
       setMeetings(ms);
@@ -444,11 +451,12 @@ export default function Meetings() {
         Promise.all(companyIds.map((id) => companiesApi.get(id).catch(() => null))),
         rosterPromise,
       ]);
+      if (seq !== loadSeqRef.current) return;
 
       setCompanies(companyResults.filter((item): item is Company => Boolean(item)));
       setUsers(us);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   };
 

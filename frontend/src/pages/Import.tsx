@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, FileSpreadsheet, Loader2, RefreshCw, Upload } from "lucide-react";
 import { companiesApi, prospectingApi, type ProspectingBatch } from "../lib/api";
+import { enrichmentProgress, MAX_CONSECUTIVE_POLL_ERRORS } from "./importProgress";
 
 export default function ImportPage() {
   const [csvFile, setCsvFile] = useState<File | null>(null);
@@ -13,6 +14,8 @@ export default function ImportPage() {
   const [importError, setImportError] = useState("");
   const [batch, setBatch] = useState<ProspectingBatch | null>(null);
   const [polling, setPolling] = useState(false);
+  const [pollError, setPollError] = useState("");
+  const pollErrorsRef = useRef(0);
   const [dupNames, setDupNames] = useState<Set<string>>(new Set());
   const [dupDomains, setDupDomains] = useState<Set<string>>(new Set());
   const [checkingDups, setCheckingDups] = useState(false);
@@ -24,12 +27,20 @@ export default function ImportPage() {
     const timer = window.setInterval(async () => {
       try {
         const latest = await prospectingApi.status(batch.batch_id);
+        pollErrorsRef.current = 0;
+        setPollError("");
         setBatch(latest);
-        if ((latest.completed_enrichments ?? 0) >= latest.created) {
+        // Failed enrichments count as finished too — waiting for them to
+        // succeed kept this polling until the batch expired.
+        if (enrichmentProgress(latest).done) {
           setPolling(false);
         }
-      } catch {
-        setPolling(false);
+      } catch (error) {
+        pollErrorsRef.current += 1;
+        if (pollErrorsRef.current >= MAX_CONSECUTIVE_POLL_ERRORS) {
+          setPolling(false);
+          setPollError(error instanceof Error ? error.message : "Lost track of enrichment progress.");
+        }
       }
     }, 3000);
 
@@ -152,6 +163,7 @@ export default function ImportPage() {
     setImportError("");
     setBatch(null);
     setPolling(false);
+    setPollError("");
     setCsvFile(file);
     setDupNames(new Set());
     setDupDomains(new Set());
@@ -195,6 +207,8 @@ export default function ImportPage() {
     try {
       const result = await prospectingApi.bulkUpload(csvFile);
       setBatch(result);
+      pollErrorsRef.current = 0;
+      setPollError("");
       setPolling(result.created > 0);
     } catch (error) {
       setImportError(error instanceof Error ? error.message : "Bulk upload failed.");
@@ -327,10 +341,19 @@ export default function ImportPage() {
             <div className="companies-importer-stat"><span>Skipped</span><strong>{batch.skipped}</strong></div>
             <div className="companies-importer-stat"><span>Failed</span><strong>{batch.failed}</strong></div>
           </div>
-          {batch.created > 0 && (
-            <p className="mt-3 text-[12px] font-semibold text-[#2f455d]">
-              Enrichment: {batch.completed_enrichments ?? 0}/{batch.created}
-              {polling ? " (running)" : " (completed)"}
+          {batch.created > 0 && (() => {
+            const progress = enrichmentProgress(batch);
+            return (
+              <p className="mt-3 text-[12px] font-semibold text-[#2f455d]">
+                Enrichment: {progress.finished}/{progress.total}
+                {progress.failed > 0 ? ` (${progress.failed} failed)` : ""}
+                {polling ? " (running)" : progress.done ? " (completed)" : pollError ? " (stopped checking)" : ""}
+              </p>
+            );
+          })()}
+          {pollError && (
+            <p className="mt-2 text-[12px] font-semibold text-[#b94a24]">
+              Couldn't check enrichment progress: {pollError}. The import itself is saved; enrichment keeps running in the background.
             </p>
           )}
           {(batch.skipped_names?.length ?? 0) > 0 && (
