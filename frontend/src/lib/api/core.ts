@@ -78,6 +78,17 @@ function getAuthHeaders(): Record<string, string> {
 
 const BASE = import.meta.env.VITE_API_URL ?? "";
 
+/**
+ * Fired on `window` whenever an API call comes back 401. AuthContext listens,
+ * re-checks the session and, if it really expired, shows a "sign in again"
+ * prompt while the current page stays mounted.
+ */
+const SESSION_EXPIRED_EVENT = "beacon:session-expired";
+
+function notifySessionExpired(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+}
+
 /** FastAPI returns `detail` as a string, or as an array of validation objects
  *  on 422. Stringifying the array yields "[object Object]" in the UI, so pull
  *  out the messages instead. */
@@ -110,9 +121,14 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     },
   });
   if (res.status === 401) {
-    localStorage.removeItem("beacon_token");
-    window.location.href = "/login";
-    throw new Error("Session expired");
+    // No hard redirect to /login: a full navigation threw away whatever the rep
+    // had typed (call notes, drafts). AuthContext re-checks /me and, only if
+    // the session really ended, shows an inline sign-in prompt. Some endpoints
+    // also answer 401 for config problems ("Gmail OAuth is not configured"),
+    // so the caller's catch gets the server's own message.
+    notifySessionExpired();
+    const err = await res.json().catch(() => null);
+    throw new Error(readErrorDetail(err?.detail, "Session expired"));
   }
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
@@ -130,4 +146,14 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return normalizeUtcDateStrings(payload) as T;
 }
 
-export { BASE, getAuthHeaders, normalizeUtcDateStrings, request, requestAllPages, requestList, requestPaginated };
+export {
+  BASE,
+  SESSION_EXPIRED_EVENT,
+  getAuthHeaders,
+  normalizeUtcDateStrings,
+  notifySessionExpired,
+  request,
+  requestAllPages,
+  requestList,
+  requestPaginated,
+};

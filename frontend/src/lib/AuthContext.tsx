@@ -1,7 +1,10 @@
-import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import type { User } from "../types";
 import { authApi } from "./api";
+import { SESSION_EXPIRED_EVENT } from "./api/core";
+import { checkSession } from "./authSession";
+import SessionExpiredPrompt from "../components/SessionExpiredPrompt";
 
 export type RoleView = "admin" | "ae" | "sdr" | "marketing";
 
@@ -15,6 +18,13 @@ const TOKEN_KEY = "beacon_token";
 // superadmin token here so "Exit" can restore it.
 const IMPERSONATOR_TOKEN_KEY = "beacon_impersonator_token";
 
+// A /me check that can't reach the backend (offline, a deploy rolling out) is
+// retried with backoff while the session is kept — it says nothing about the
+// token, so it must not sign anyone out.
+const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
+// How long "you're signed in again" stays up after re-authenticating.
+const RESUMED_NOTICE_MS = 6000;
+
 interface AuthState {
   user: User | null;        // effective user — impersonated person, or role-view clone of self
   realUser: User | null;    // the actual signed-in user (identity, superadmin check)
@@ -27,7 +37,8 @@ interface AuthState {
   impersonatedUser: User | null;  // the person being viewed (for the banner)
   impersonate: (userId: string) => Promise<void>;
   stopImpersonating: () => void;
-  login: (token: string) => void;
+  /** Store a fresh token; resolves once /me has answered (null if it was rejected). */
+  login: (token: string) => Promise<User | null>;
   logout: () => void;
 }
 
@@ -43,74 +54,191 @@ const AuthContext = createContext<AuthState>({
   impersonatedUser: null,
   impersonate: async () => {},
   stopImpersonating: () => {},
-  login: () => {},
+  login: async () => null,
   logout: () => {},
 });
+
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [realUser, setRealUser] = useState<User | null>(null);
   const [impersonatedUser, setImpersonatedUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionNotice, setSessionNotice] = useState<"expired" | "resumed" | null>(null);
   const [viewAsRole, setViewAsRoleState] = useState<RoleView | null>(() => {
     const v = localStorage.getItem(VIEW_AS_KEY);
     return v === "admin" || v === "ae" || v === "sdr" || v === "marketing" ? v : null;
   });
 
-  const fetchMe = useCallback(async () => {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    const impToken = localStorage.getItem(IMPERSONATOR_TOKEN_KEY);
-    try {
-      if (impToken) {
-        // Impersonating: the active token resolves to the target user, while the
-        // stashed impersonator token resolves to the real superadmin.
-        const [me, real] = await Promise.all([authApi.me(), authApi.meWithToken(impToken)]);
-        setImpersonatedUser(me);
-        setRealUser(real);
-      } else {
-        setRealUser(await authApi.me());
-        setImpersonatedUser(null);
-      }
-    } catch {
-      // Bad impersonation token → drop it and fall back to the active token.
-      localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
-      setImpersonatedUser(null);
-      try {
-        setRealUser(await authApi.me());
-      } catch {
-        localStorage.removeItem(TOKEN_KEY);
+  // Only the newest session check may write state, so a slow startup check
+  // can't overwrite — or clear the token of — a login that finished after it.
+  const checkSeq = useRef(0);
+  // Mirrors for event handlers, which outlive the render that created them.
+  const loadingRef = useRef(true);
+  const effectiveIdRef = useRef<string | null>(null);
+  const expiredRef = useRef(false);
+
+  useEffect(() => {
+    loadingRef.current = loading;
+    effectiveIdRef.current = (impersonatedUser ?? realUser)?.id ?? null;
+    expiredRef.current = sessionNotice === "expired";
+  }, [loading, impersonatedUser, realUser, sessionNotice]);
+
+  /**
+   * Startup check (also used by login()): `loading` stays true until /me has
+   * really answered. Only a 401/403 clears tokens; an unreachable backend is
+   * retried instead.
+   */
+  const resolveSession = useCallback(async (): Promise<User | null> => {
+    const seq = ++checkSeq.current;
+    for (let attempt = 0; ; attempt += 1) {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const impToken = localStorage.getItem(IMPERSONATOR_TOKEN_KEY);
+      if (!token) {
         setRealUser(null);
+        setImpersonatedUser(null);
+        setLoading(false);
+        return null;
       }
-    } finally {
-      setLoading(false);
+      const outcome = await checkSession(token, impToken);
+      if (seq !== checkSeq.current) return null; // superseded by a newer check
+      switch (outcome.kind) {
+        case "signed-in":
+          setRealUser(outcome.user);
+          setImpersonatedUser(null);
+          setLoading(false);
+          return outcome.user;
+        case "impersonating":
+          setRealUser(outcome.realUser);
+          setImpersonatedUser(outcome.user);
+          setLoading(false);
+          return outcome.user;
+        case "impersonation-ended":
+          // The view-as token died but the admin's own token is fine: drop
+          // back to it instead of stranding them on a read-only view.
+          if (impToken) localStorage.setItem(TOKEN_KEY, impToken);
+          localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
+          setRealUser(outcome.realUser);
+          setImpersonatedUser(null);
+          setLoading(false);
+          return outcome.realUser;
+        case "signed-out":
+          // Only drop what this check looked at; a newer login may already
+          // have replaced it.
+          if (localStorage.getItem(TOKEN_KEY) === token) localStorage.removeItem(TOKEN_KEY);
+          if (impToken && localStorage.getItem(IMPERSONATOR_TOKEN_KEY) === impToken) {
+            localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
+          }
+          setRealUser(null);
+          setImpersonatedUser(null);
+          setLoading(false);
+          return null;
+        case "unavailable":
+          await wait(RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]);
+          if (seq !== checkSeq.current) return null;
+          continue;
+      }
     }
   }, []);
 
+  /**
+   * Re-check while the app is showing someone (after a 401, or when another
+   * tab changes the token). Never unmounts the current page: an expired session
+   * becomes a prompt, and only a change of identity reloads.
+   */
+  const recheckSession = useCallback(async () => {
+    if (loadingRef.current) {
+      // Still on the startup check — restart it so it sees the new token.
+      await resolveSession();
+      return;
+    }
+    const seq = ++checkSeq.current;
+    const token = localStorage.getItem(TOKEN_KEY);
+    const impToken = localStorage.getItem(IMPERSONATOR_TOKEN_KEY);
+    const outcome = token ? await checkSession(token, impToken) : ({ kind: "signed-out" } as const);
+    if (seq !== checkSeq.current) return;
+    const shownId = effectiveIdRef.current;
+    switch (outcome.kind) {
+      case "signed-in":
+      case "impersonating": {
+        if (outcome.user.id !== shownId) {
+          // Someone else now (another tab signed in as a different person, or
+          // started/stopped viewing as someone): reload so no screen keeps the
+          // previous identity's data.
+          window.location.assign("/");
+          return;
+        }
+        setRealUser(outcome.kind === "impersonating" ? outcome.realUser : outcome.user);
+        setImpersonatedUser(outcome.kind === "impersonating" ? outcome.user : null);
+        if (expiredRef.current) setSessionNotice("resumed");
+        return;
+      }
+      case "impersonation-ended":
+        if (impToken) localStorage.setItem(TOKEN_KEY, impToken);
+        localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
+        window.location.assign("/");
+        return;
+      case "signed-out":
+        if (shownId) setSessionNotice("expired");
+        return;
+      case "unavailable":
+        // Says nothing about the session; the next 401 re-checks.
+        return;
+    }
+  }, [resolveSession]);
+
   useEffect(() => {
-    fetchMe();
-  }, [fetchMe]);
+    void resolveSession();
+  }, [resolveSession]);
+
+  useEffect(() => {
+    // Any API 401 (lib/api/core.ts). Ignored before anyone is signed in — the
+    // startup check decides then — and while the prompt is already up.
+    const onExpired = () => {
+      if (!effectiveIdRef.current || expiredRef.current) return;
+      void recheckSession();
+    };
+    // Another tab stored a new token — e.g. the one opened from the prompt.
+    // A removed token is left for this tab's own next 401 to notice.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== TOKEN_KEY || !event.newValue || event.newValue === event.oldValue) return;
+      void recheckSession();
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [recheckSession]);
+
+  useEffect(() => {
+    if (sessionNotice !== "resumed") return;
+    const handle = window.setTimeout(() => setSessionNotice(null), RESUMED_NOTICE_MS);
+    return () => window.clearTimeout(handle);
+  }, [sessionNotice]);
 
   const login = useCallback((token: string) => {
     // A fresh login always clears any lingering impersonation.
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
     setImpersonatedUser(null);
-    authApi.me().then(setRealUser).catch(() => {
-      localStorage.removeItem(TOKEN_KEY);
-      setRealUser(null);
-    });
-  }, []);
+    setSessionNotice(null);
+    // Stay "loading" until /me answers, so nothing routes on a half-known user.
+    setLoading(true);
+    return resolveSession();
+  }, [resolveSession]);
 
   const logout = useCallback(() => {
+    checkSeq.current += 1; // drop any check still in flight
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
     localStorage.removeItem(VIEW_AS_KEY);
     setViewAsRoleState(null);
     setImpersonatedUser(null);
     setRealUser(null);
+    setSessionNotice(null);
+    setLoading(false); // the cancelled check would otherwise never clear it
   }, []);
 
   const isSuperAdmin = realUser?.role === "superadmin";
@@ -154,6 +282,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return realUser;
   }, [isImpersonating, impersonatedUser, realUser, activeView]);
 
+  const dismissSessionNotice = useCallback(() => setSessionNotice(null), []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -173,6 +303,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      {sessionNotice && (
+        <SessionExpiredPrompt
+          status={sessionNotice}
+          loginUrl={authApi.googleLoginUrl()}
+          onDismiss={dismissSessionNotice}
+        />
+      )}
     </AuthContext.Provider>
   );
 }
