@@ -17,7 +17,7 @@ import { useEffect, useRef, type RefObject } from "react";
  *    fixed at z-index 200 and otherwise paints over drawer footers.
  */
 
-type DialogEntry = { panel: RefObject<HTMLElement | null>; close: () => void };
+type DialogEntry = { panel: RefObject<HTMLElement>; close: () => void };
 
 // Open dialogs, oldest first. Module-level so nested dialogs (a close-reason
 // prompt over the deal drawer) agree on which one owns Escape and Tab.
@@ -64,8 +64,8 @@ function syncOpenFlag() {
 export function useDialog<T extends HTMLElement = HTMLDivElement>(
   onClose: () => void,
   enabled = true,
-): RefObject<T | null> {
-  const panelRef = useRef<T | null>(null);
+): RefObject<T> {
+  const panelRef = useRef<T>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;

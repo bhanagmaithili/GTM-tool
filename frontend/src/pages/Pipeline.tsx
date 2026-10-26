@@ -1,5 +1,5 @@
 import "./pipeline-refresh.css";
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Building2, CalendarDays, Check, ChevronDown, Clock3, DollarSign, Download, FileText, Filter, Globe, GripVertical, Mail, MoreHorizontal, Phone, Plus, RotateCcw, Search, Settings2, Target, TrendingUp, Trash2, Upload } from "lucide-react";
@@ -9,6 +9,7 @@ import { CLOSE_REASONS, isCloseReasonStage } from "../lib/closeReasons";
 import { useAuth } from "../lib/AuthContext";
 import { useToast } from "../lib/ToastContext";
 import { useBoardStream } from "../hooks/useBoardStream";
+import { useDialog } from "../hooks/useDialog";
 import { useMobileLayout } from "../hooks/useMobileLayout";
 import PagedCards from "../components/PagedCards";
 import type { Activity, Company, Contact, CrmImportResponse, Deal, DealStageSetting, PipelineSummarySettings, RolePermissionsSettings, User } from "../types";
@@ -977,6 +978,8 @@ function CrmImportModal({
 }) {
   const statStyle = { fontSize: 12, color: "#5e738b" } as const;
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const titleId = useId();
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
 
   useEffect(() => {
     if (!importing) {
@@ -994,13 +997,12 @@ function CrmImportModal({
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 40 }} onClick={importing ? undefined : onClose} />
       <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "grid", placeItems: "center", padding: 16 }}>
-        <div style={{ width: "100%", maxWidth: 560, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28 }}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={{ width: "100%", maxWidth: 560, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28, outline: "none" }}>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
             <div>
-              <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>Import from CRM</h3>
+              <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700, color: "#1f2d3d" }}>Import from CRM</h3>
               <p style={{ fontSize: 13, color: "#5e738b", marginTop: 6, lineHeight: 1.6 }}>
-                This replaces the current deal pipeline data with the latest records from the ClickUp <strong>Sales CRM</strong> board.
-                Users, settings, prospects, and integrations stay untouched.
+                Creates and updates deals from the ClickUp <strong>Sales CRM</strong> board. Nothing in Beacon is deleted.
               </p>
             </div>
             <button onClick={onClose} disabled={importing} style={{ color: "#7a8ea4", cursor: importing ? "not-allowed" : "pointer", background: "none", border: "none" }}>Close</button>
@@ -1008,9 +1010,9 @@ function CrmImportModal({
 
           <div style={{ borderRadius: 14, border: "1px solid #dbe6f2", background: "#f8fbff", padding: 14, display: "grid", gap: 8 }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: "#175089" }}>What happens</div>
-            <div style={statStyle}>1. Beacon clears the current deal-pipeline records.</div>
-            <div style={statStyle}>2. Beacon imports every board item from ClickUp Sales CRM as deals and companies.</div>
-            <div style={statStyle}>3. Reruns stay idempotent using ClickUp task ids, so the same source data is not duplicated.</div>
+            <div style={statStyle}>1. Beacon reads every item on the ClickUp Sales CRM board, with its comments and subtasks.</div>
+            <div style={statStyle}>2. An item imported before (matched by its ClickUp task id) updates that deal — its stage, amount, owner, next step and notes are overwritten with ClickUp's values. New items become new deals, and their companies are matched or created.</div>
+            <div style={statStyle}>3. Deals created in Beacon, prospects, users, settings and integrations are not touched.</div>
             <div style={{ ...statStyle, color: "#35506b" }}>
               Typical runtime is around 1-3 minutes for this CRM size. If ClickUp comments and subtasks are heavy, it can take longer.
             </div>
@@ -1025,6 +1027,9 @@ function CrmImportModal({
 
           {result && (
             <div style={{ marginTop: 16, display: "grid", gap: 12 }}>
+              {/* Only a replace-mode run removes anything, and the UI no longer
+                  sends one — keep the box for a result that did. */}
+              {result.replace && Object.values(result.replace).some((count) => Number(count) > 0) && (
               <div style={{ borderRadius: 14, border: "1px solid #dbe6f2", background: "#fbfdff", padding: 14 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#1f2d3d", marginBottom: 8 }}>Cleared</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -1034,6 +1039,7 @@ function CrmImportModal({
                   <div style={statStyle}>Companies removed: {result.replace.companies_deleted}</div>
                 </div>
               </div>
+              )}
               <div style={{ borderRadius: 14, border: "1px solid #dbe6f2", background: "#fbfdff", padding: 14 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#1f2d3d", marginBottom: 8 }}>Imported</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -2881,7 +2887,9 @@ export default function Pipeline() {
     setCrmImportError("");
     try {
       // Fire the import — backend queues it as a background task and returns immediately.
-      const { task_id } = await crmImportsApi.importClickUpSalesCrm({ replace_existing: true });
+      // replace_existing:false — creates/updates deals from ClickUp; replace
+      // mode deleted every deal in the workspace before importing.
+      const { task_id } = await crmImportsApi.importClickUpSalesCrm({ replace_existing: false });
 
       // Poll every 5 seconds until the task completes.
       await new Promise<void>((resolve, reject) => {

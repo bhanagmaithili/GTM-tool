@@ -510,7 +510,10 @@ export const crmImportsApi = {
   }) =>
     request<{ status: string; task_id: string; message: string }>("/api/v1/crm-imports/clickup-sales-crm", {
       method: "POST",
-      body: JSON.stringify(data ?? { replace_existing: true }),
+      // Never default to replace: replace mode deletes every deal in the
+      // workspace (with its activities, tasks and contact links) before
+      // re-importing, and one click on "Import from CRM" used to send it.
+      body: JSON.stringify(data ?? { replace_existing: false }),
     }),
 
   getImportStatus: (taskId: string) =>
