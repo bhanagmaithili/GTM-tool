@@ -21,7 +21,14 @@ import UnifiedTimeline from "../components/UnifiedTimeline";
 import SafeLink from "../components/SafeLink";
 import { SkeletonList } from "../components/ui/Skeleton";
 
+// Keyed by id so moving to another contact mounts a fresh page: a load still in
+// flight for the previous contact (or a half-typed draft) can't land on this one.
 export default function ContactDetail() {
+  const { id } = useParams<{ id: string }>();
+  return <ContactDetailPage key={id} />;
+}
+
+function ContactDetailPage() {
   const { user } = useAuth();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();

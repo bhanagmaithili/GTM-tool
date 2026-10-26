@@ -800,7 +800,16 @@ const SHOW_WEBSITE_RESEARCH = false;
 // Snapshot sub-block beneath it, which live in this same Section.
 const SHOW_DATA_FRESHNESS = false;
 
+// Keyed by id: moving to another account (merge banner, related-account link,
+// browser back) mounts a fresh page instead of reusing this one, so the
+// previous account's in-flight loads, its refresh loop and half-typed drafts
+// can't write over — or save onto — the account now on screen.
 export default function AccountSourcingCompanyDetail() {
+  const { id } = useParams<{ id: string }>();
+  return <AccountSourcingCompanyDetailPage key={id} />;
+}
+
+function AccountSourcingCompanyDetailPage() {
   const { id } = useParams<{ id: string }>();
   const nav = useNavigate();
   const { isAdmin, user } = useAuth();
@@ -881,18 +890,31 @@ export default function AccountSourcingCompanyDetail() {
     [dealStages]
   );
 
+  // Cleared on unmount (leaving the page, or the id key changing) so load()
+  // and refreshUntilSettled stop touching state — the loop can otherwise keep
+  // fetching for up to ~90s after the page is left.
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
   const load = useCallback(async () => {
-    if (!id) return;
+    if (!id || !aliveRef.current) return;
     setLoading(true);
     try {
       const [c, ct] = await Promise.all([
         accountSourcingApi.getCompany(id),
         accountSourcingApi.getContacts(id),
       ]);
+      if (!aliveRef.current) return;
       setCompany(c);
       setContacts(ct);
       setTombstone(null);
     } catch {
+      if (!aliveRef.current) return;
       // The fetch failed — most often a 404 because the account was deleted or
       // merged away. Ask the tombstone endpoint which it was so the not-found
       // state can point at the surviving account instead of dead-ending.
@@ -902,24 +924,15 @@ export default function AccountSourcingCompanyDetail() {
       // shows nothing new (we deliberately keep whatever is already loaded
       // rather than blanking a working page over one bad response).
       try {
-        setTombstone(await trashApi.companyTombstone(id));
+        const next = await trashApi.companyTombstone(id);
+        if (aliveRef.current) setTombstone(next);
       } catch {
-        setTombstone(null);
+        if (aliveRef.current) setTombstone(null);
       }
     } finally {
-      setLoading(false);
+      if (aliveRef.current) setLoading(false);
     }
   }, [id]);
-
-  // Cleared on unmount so refreshUntilSettled stops polling (it can otherwise
-  // keep fetching + setting state for up to ~90s after the page is left).
-  const aliveRef = useRef(true);
-  useEffect(() => {
-    aliveRef.current = true;
-    return () => {
-      aliveRef.current = false;
-    };
-  }, []);
 
   const refreshUntilSettled = useCallback(async (options?: {
     attempts?: number;
@@ -2046,6 +2059,8 @@ export default function AccountSourcingCompanyDetail() {
                         }
                       },
                     });
+                    // Left the account mid-poll: its outcome no longer belongs on screen.
+                    if (!aliveRef.current) return;
                     if (settled) {
                       setResearchStatus({
                         tone: "success",
@@ -2066,6 +2081,7 @@ export default function AccountSourcingCompanyDetail() {
                       );
                     }
                   } catch (error) {
+                    if (!aliveRef.current) return;
                     setResearchStatus({
                       tone: "error",
                       message: "Beacon couldn’t start or finish ICP research right now. Please try again once.",

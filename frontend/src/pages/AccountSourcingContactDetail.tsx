@@ -67,7 +67,14 @@ import {
   wrapStyle,
 } from "./accountSourcingContactDetailShared";
 
+// Keyed by id so moving to another prospect mounts a fresh page: a load still in
+// flight for the previous prospect (or a half-typed draft) can't land on this one.
 export default function AccountSourcingContactDetail() {
+  const { id } = useParams<{ id: string }>();
+  return <AccountSourcingContactDetailPage key={id} />;
+}
+
+function AccountSourcingContactDetailPage() {
   const { user } = useAuth();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();

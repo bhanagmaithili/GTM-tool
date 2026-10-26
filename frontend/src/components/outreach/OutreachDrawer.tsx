@@ -1,6 +1,6 @@
 import { useAuth } from "../../lib/AuthContext";
 import { canEditRecord } from "../../lib/recordAccess";
-import { CSSProperties, memo, useEffect, useMemo, useState } from "react";
+import { CSSProperties, memo, useEffect, useMemo, useRef, useState } from "react";
 import { outreachApi } from "../../lib/api";
 import type { Contact, OutreachSequence, OutreachStep } from "../../types";
 import {
@@ -179,7 +179,13 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
   const [syncing, setSyncing] = useState(false);
   const [campaignStats, setCampaignStats] = useState<Record<string, unknown> | null>(null);
 
+  // The prospect this drawer is showing right now. loadSteps/loadReplies run
+  // after awaits (and from launch/generate), so they compare against it before
+  // writing — switching prospects mid-load must not show A's steps on B.
+  const activeContactIdRef = useRef<string | null>(contact?.id ?? null);
+
   useEffect(() => {
+    activeContactIdRef.current = contact?.id ?? null;
     if (!contact) {
       setSeq(null);
       setSteps([]);
@@ -198,6 +204,8 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
     setTab(stepTabKey(1));
     setShowAdvancedSettings(false);
     setSequenceApproved(false);
+    setReplies([]);
+    setLoadingReplies(false);
 
     outreachApi
       .getSequenceOptional(contact.id)
@@ -233,8 +241,10 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
   }, [contact?.id]);
 
   const loadSteps = async (sequenceId: string, currentSeq?: OutreachSequence | null) => {
+    const forContactId = activeContactIdRef.current;
     try {
       const loaded = await outreachApi.getSteps(sequenceId);
+      if (activeContactIdRef.current !== forContactId) return;
       if (loaded.length > 0) {
         setSteps(loaded);
         return;
@@ -242,6 +252,7 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
     } catch {
       // Fall back to legacy timing if step records are not available yet.
     }
+    if (activeContactIdRef.current !== forContactId) return;
 
     const source = currentSeq ?? seq;
     if (!source) {
@@ -298,14 +309,15 @@ function OutreachDrawer({ contact, onClose, mode = "drawer", onCallContact }: Pr
   };
 
   const loadReplies = async (sequenceId: string) => {
+    const forContactId = activeContactIdRef.current;
     setLoadingReplies(true);
     try {
       const result = await outreachApi.getReplies(sequenceId);
-      setReplies(result.replies ?? []);
+      if (activeContactIdRef.current === forContactId) setReplies(result.replies ?? []);
     } catch {
       // Non-fatal
     } finally {
-      setLoadingReplies(false);
+      if (activeContactIdRef.current === forContactId) setLoadingReplies(false);
     }
   };
 

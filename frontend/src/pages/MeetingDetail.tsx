@@ -461,7 +461,14 @@ function SearchSelect<T extends { id: string }>({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
+// Keyed by id so moving to another meeting mounts a fresh page: a load still in
+// flight for the previous meeting (or a half-typed draft) can't land on this one.
 export default function MeetingDetail() {
+  const { id } = useParams<{ id: string }>();
+  return <MeetingDetailPage key={id} />;
+}
+
+function MeetingDetailPage() {
   const { stageLabel } = useStageLabels();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();

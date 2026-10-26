@@ -112,7 +112,14 @@ function CompanySection({
   );
 }
 
+// Keyed by id so moving to another account mounts a fresh page: a load still in
+// flight for the previous account (or a half-typed draft) can't land on this one.
 export default function CompanyDetail() {
+  const { id } = useParams<{ id: string }>();
+  return <CompanyDetailPage key={id} />;
+}
+
+function CompanyDetailPage() {
   const { isAdmin } = useAuth();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
