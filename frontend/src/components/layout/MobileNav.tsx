@@ -2,6 +2,7 @@ import { memo, useId, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Building2, CalendarDays, ChartColumnBig, CheckSquare, Database, KanbanSquare, MoreHorizontal, Radar, Repeat, Search, Settings, X } from "lucide-react";
 import { useDialog } from "../../hooks/useDialog";
+import { useZippy } from "../zippy/ZippyContext";
 
 // Four everyday destinations stay one tap away; everything else lives in the
 // "More" sheet. Eight tabs used to be squeezed into a 375px bar, pushing Data
@@ -115,10 +116,13 @@ function MoreSheet({ onClose, onSearch }: { onClose: () => void; onSearch?: () =
 function MobileNav({ onSearch }: { onSearch?: () => void }) {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
+  // The Zippy panel is a full-height slide-over at z-index 50; the nav (200)
+  // sat on top of its composer on phones.
+  const { open: zippyOpen } = useZippy();
   const inMore = MORE.some((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
   return (
     <>
-      <nav className="mobile-nav" aria-label="Main" style={{
+      <nav className="mobile-nav" aria-label="Main" hidden={zippyOpen} style={{
         display: "none",
         position: "fixed",
         bottom: 0,
