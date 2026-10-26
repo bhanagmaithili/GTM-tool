@@ -376,20 +376,21 @@ async def backfill_open_task_assignments(
     *,
     entity_type: str | None = None,
     entity_id: UUID | None = None,
-) -> None:
-    """Re-resolve assignees for open tasks.
+) -> int:
+    """Re-resolve assignees for open tasks; returns how many changed.
 
     When ``entity_type``/``entity_id`` are given, only that entity's open tasks
     are scanned — correct *and* cheap for the hot per-write paths (creating an
     activity on contact X can only change task assignments for contact X). With
-    no scope it falls back to a full workspace sweep, kept for the task list /
-    count self-heal callers.
+    no scope it falls back to a full workspace sweep, which only the periodic
+    health job runs.
     """
     stmt = select(Task).where(Task.status == "open")
     if entity_type is not None and entity_id is not None:
         stmt = stmt.where(Task.entity_type == entity_type, Task.entity_id == entity_id)
     open_tasks = (await session.execute(stmt)).scalars().all()
 
+    changed = 0
     for task in open_tasks:
         if task.task_type == "system":
             assigned_to_id, resolved_role = await _resolve_task_assignee(
@@ -406,6 +407,7 @@ async def backfill_open_task_assignments(
                 task.assigned_role = resolved_role
                 task.updated_at = datetime.utcnow()
                 session.add(task)
+                changed += 1
             continue
 
         if task.assigned_to_id or not task.created_by_id:
@@ -413,6 +415,8 @@ async def backfill_open_task_assignments(
         task.assigned_to_id = task.created_by_id
         task.updated_at = datetime.utcnow()
         session.add(task)
+        changed += 1
+    return changed
 
 
 async def _resolve_system_task(

@@ -135,11 +135,23 @@ def reconcile_recent_deal_tasks() -> dict:
     # _async_reconcile_recent_deal_tasks returned 0 every time. Production
     # showed it green and "effective" every 15 minutes with the newest
     # deals.ai_tasks_refreshed_at stuck 45 days in the past.
+    #
+    # The deal refresh is still skipped in that mode, but the workspace-wide
+    # assignment repair must run: task reads stopped sweeping every open task,
+    # so this job is the only thing left that re-resolves assignees.
     if not settings.ENABLE_SYSTEM_TASKS:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            repaired = loop.run_until_complete(_async_repair_task_assignments())
+        finally:
+            loop.close()
         return {
-            "status": "skipped",
+            # "noop" keeps job_health honest when nothing needed repair.
+            "status": "completed" if repaired else "noop",
             "reason": "system_tasks_disabled",
             "deals_refreshed": 0,
+            "assignments_repaired": repaired,
         }
 
     loop = asyncio.new_event_loop()
@@ -151,22 +163,21 @@ def reconcile_recent_deal_tasks() -> dict:
     return {"status": "completed", "deals_refreshed": refreshed}
 
 
-async def _async_reconcile_recent_deal_tasks() -> int:
-    from app.config import settings
+async def _async_repair_task_assignments() -> int:
     from app.database import task_session
     from app.services.tasks import backfill_open_task_assignments
 
-    # Manual-tasks-only mode still needs the periodic assignment repair now that
-    # the high-frequency /tasks/count badge endpoint is read-only.
-    if not settings.ENABLE_SYSTEM_TASKS:
-        async with task_session() as session:
-            await backfill_open_task_assignments(session)
-            await session.commit()
-        return 0
+    async with task_session() as session:
+        repaired = await backfill_open_task_assignments(session)
+        await session.commit()
+    return repaired
 
+
+async def _async_reconcile_recent_deal_tasks() -> int:
+    from app.database import task_session
     from app.models.deal import Deal
     from app.models.task import Task
-    from app.services.tasks import refresh_system_tasks_for_entity
+    from app.services.tasks import backfill_open_task_assignments, refresh_system_tasks_for_entity
 
     refreshed = 0
     now = datetime.utcnow()
