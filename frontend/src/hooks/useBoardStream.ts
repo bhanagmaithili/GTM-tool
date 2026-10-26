@@ -31,6 +31,12 @@ import { BASE } from "../lib/api/core";
  * a server heartbeat refills the budget, so genuine network blips self-heal
  * indefinitely while an endpoint that answers 200 and hangs up cannot spin
  * the same unbounded loop under a healthier-looking status code.
+ *
+ * Giving up is not forever: the browser coming back `online`, or the tab
+ * becoming visible again, starts a fresh budget (a laptop that slept through
+ * the backoff would otherwise never get live updates until a reload). Every
+ * reconnect also fires one catch-up change, because whatever happened while
+ * the stream was down was never delivered.
  */
 
 type BoardChangeKind = "deal.created" | "deal.updated" | "deal.deleted" | "deal.stage_changed";
@@ -118,18 +124,44 @@ export function useBoardStream(onChange: (event: BoardChangeEvent) => void, enab
 
     let closed = false;
     let failures = 0;
+    let gaveUp = false;
+    let everConnected = false;
     let reconnectTimer: number | undefined;
     let changeTimer: number | undefined;
     let latestChange: BoardChangeEvent | undefined;
     const controller = new AbortController();
 
+    // Fixed coalescing window: continuous traffic cannot postpone updates
+    // forever, and a burst causes only one board refresh.
+    const queueChange = (event: BoardChangeEvent) => {
+      latestChange = event;
+      if (changeTimer === undefined) changeTimer = window.setTimeout(() => {
+        changeTimer = undefined;
+        if (!closed && latestChange) onChangeRef.current(latestChange);
+      }, 500);
+    };
+
     const scheduleRetry = () => {
       if (closed) return;
       failures += 1;
-      if (failures >= MAX_ATTEMPTS) return; // budget spent — stay quiet
+      if (failures >= MAX_ATTEMPTS) {
+        gaveUp = true; // budget spent — stay quiet until online/visible again
+        return;
+      }
       const delay = Math.min(BASE_DELAY_MS * 2 ** (failures - 1), MAX_DELAY_MS);
       window.clearTimeout(reconnectTimer);
       reconnectTimer = window.setTimeout(() => void connect(), delay);
+    };
+
+    const revive = () => {
+      if (closed || !gaveUp) return;
+      if (document.visibilityState === "hidden") return;
+      gaveUp = false;
+      failures = 0;
+      void connect();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") revive();
     };
 
     const connect = async (): Promise<void> => {
@@ -171,6 +203,11 @@ export function useBoardStream(onChange: (event: BoardChangeEvent) => void, enab
       const decoder = new TextDecoder();
       let buffer = "";
 
+      // The page loaded its own board before the first connection; any later
+      // connection follows a gap in which changes went undelivered.
+      if (everConnected) queueChange({ kind: "stream.reconnected" });
+      everConnected = true;
+
       try {
         for (;;) {
           const { done, value } = await reader.read();
@@ -179,15 +216,7 @@ export function useBoardStream(onChange: (event: BoardChangeEvent) => void, enab
           const { events, rest } = parseSseFrames(buffer);
           buffer = rest;
           for (const event of events) {
-            if (KNOWN_KINDS.has(event.kind)) {
-              latestChange = event;
-              // Fixed coalescing window: continuous traffic cannot postpone
-              // updates forever, and a burst causes only one board refresh.
-              if (changeTimer === undefined) changeTimer = window.setTimeout(() => {
-                changeTimer = undefined;
-                if (!closed && latestChange) onChangeRef.current(latestChange);
-              }, 500);
-            }
+            if (KNOWN_KINDS.has(event.kind)) queueChange(event);
           }
         }
       } catch {
@@ -202,10 +231,14 @@ export function useBoardStream(onChange: (event: BoardChangeEvent) => void, enab
       scheduleRetry();
     };
 
+    window.addEventListener("online", revive);
+    document.addEventListener("visibilitychange", onVisibility);
     void connect();
 
     return () => {
       closed = true;
+      window.removeEventListener("online", revive);
+      document.removeEventListener("visibilitychange", onVisibility);
       window.clearTimeout(reconnectTimer);
       window.clearTimeout(changeTimer);
       controller.abort();

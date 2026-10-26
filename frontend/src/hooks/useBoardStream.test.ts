@@ -50,6 +50,8 @@ afterEach(() => {
   localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // A failing fake-timer test must not leave the next test on fake time.
+  vi.useRealTimers();
 });
 
 describe("parseSseFrames", () => {
@@ -230,6 +232,80 @@ describe("useBoardStream", () => {
     }
     await vi.advanceTimersByTimeAsync(600_000);
     expect(fetchMock).toHaveBeenCalledTimes(6);
+    vi.useRealTimers();
+  });
+
+  it("starts a fresh budget when the browser comes back online after giving up", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockRejectedValue(new Error("network down"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderHook(() => useBoardStream(() => {}));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    for (const delay of [3_000, 6_000, 12_000, 24_000, 48_000]) {
+      await vi.advanceTimersByTimeAsync(delay);
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+
+    // A full new budget, then quiet again.
+    for (const delay of [3_000, 6_000, 12_000, 24_000, 48_000]) {
+      await vi.advanceTimersByTimeAsync(delay);
+    }
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(fetchMock).toHaveBeenCalledTimes(12);
+    vi.useRealTimers();
+  });
+
+  it("restarts when the tab becomes visible again after giving up", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockRejectedValue(new Error("network down"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderHook(() => useBoardStream(() => {}));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    // Not given up yet: a visibility change must not open a second stream.
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    for (const delay of [3_000, 6_000, 12_000, 24_000, 48_000]) {
+      await vi.advanceTimersByTimeAsync(delay);
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+    vi.useRealTimers();
+  });
+
+  it("refetches once after a reconnect, because changes were missed while down", async () => {
+    vi.useFakeTimers();
+    const first = openResponse();
+    const second = openResponse();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(first.response)
+      .mockResolvedValueOnce(second.response);
+    vi.stubGlobal("fetch", fetchMock);
+    const onChange = vi.fn();
+
+    renderHook(() => useBoardStream(onChange));
+    await vi.advanceTimersByTimeAsync(1_000);
+    // The first connection is not a reconnect — the page loads its own board.
+    expect(onChange).not.toHaveBeenCalled();
+
+    first.close();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ kind: "stream.reconnected" });
+    second.close();
     vi.useRealTimers();
   });
 
