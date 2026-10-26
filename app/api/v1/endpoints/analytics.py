@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import time
 from collections import defaultdict
 # NOTE: never `from datetime import time` here — it shadows the stdlib `time`
@@ -11,7 +12,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import aliased
 
 from app.core.analytics_defaults import DEFAULT_STAGE_PROBABILITIES
@@ -95,6 +96,43 @@ def _dashboard_cache_set(key: tuple, value: "SalesDashboardRead") -> None:
 
 def _dashboard_cache_clear() -> None:
     _DASHBOARD_CACHE.clear()
+
+
+# Identical dashboard requests that arrive while one is still computing wait
+# for it instead of each starting their own: the page fires the same overview
+# from several places at once, and the cache above only helps the requests
+# that come AFTER a computation has finished.
+_DASHBOARD_INFLIGHT: dict[tuple, asyncio.Future] = {}
+
+
+async def _coalesced(key: tuple, compute):
+    """Run ``compute()`` once per ``key`` at a time; concurrent callers share
+    its result (or its exception)."""
+    inflight = _DASHBOARD_INFLIGHT.get(key)
+    if inflight is not None:
+        try:
+            return await asyncio.shield(inflight)
+        except asyncio.CancelledError:
+            if not inflight.cancelled():
+                raise  # this request was cancelled, not the shared computation
+            # The computation was abandoned by its own request; run it here.
+    future = asyncio.get_running_loop().create_future()
+    _DASHBOARD_INFLIGHT[key] = future
+    try:
+        result = await compute()
+    except Exception as exc:
+        future.set_exception(exc)
+        future.exception()  # mark retrieved: no "never retrieved" warning when nobody waited
+        raise
+    except BaseException:
+        future.cancel()
+        raise
+    else:
+        future.set_result(result)
+        return result
+    finally:
+        if _DASHBOARD_INFLIGHT.get(key) is future:
+            del _DASHBOARD_INFLIGHT[key]
 
 HOT_MEETING_MARKERS = {"meeting_booked", "call booked", "demo booked"}
 REAL_MEETING_SOURCES = {"", "google_calendar", "tldv", "manual"}
@@ -221,6 +259,7 @@ from app.services.metric_definitions import (  # noqa: E402
     meeting_rep_ids as _meeting_rep_ids,
     normalized_email_subject,
     reported_email_from,
+    slim_event_metadata,
     workspace_today,
     workspace_zoneinfo,
     zippy_in_cc_or_bcc,
@@ -305,6 +344,10 @@ def _rolling_period_starts(
     return _rolling_week_starts(start, end, tz)
 
 
+# The "All" preset asks for 36,500 days. Three years is more history than the
+# CRM holds, and the uncapped window read every activity ever stored.
+MAX_ANALYTICS_WINDOW_DAYS = 1096
+
 # Windows spanning at most this many days get DAILY activity buckets; anything
 # longer gets weekly buckets. 14 keeps every short preset (Today/2D/3D/5D/1W/2W)
 # on per-day bars instead of collapsing into a single "Week of …" bar.
@@ -365,7 +408,12 @@ def _resolve_analytics_window(
             window_end = now
     except ValueError:
         raise HTTPException(status_code=422, detail="from_date/to_date must be ISO 8601")
-    return window_start, window_end
+    # Never more than MAX_ANALYTICS_WINDOW_DAYS local days, however the window
+    # was asked for — every analytics endpoint resolves through here, so a
+    # tile and the drilldown it opens always cover the same capped range.
+    last_day = _local_date(window_end - timedelta(microseconds=1), tz)
+    earliest = local_midnight_utc(last_day - timedelta(days=MAX_ANALYTICS_WINDOW_DAYS - 1), tz)
+    return max(window_start, earliest), window_end
 
 
 def _stage_meta(stage_map: dict[str, dict[str, str]], stage_id: str) -> dict[str, str]:
@@ -528,6 +576,21 @@ def _activity_rep_id(
     return deal_owner.get(row.deal_id) or contact_owner.get(row.contact_id) or row.created_by_id
 
 
+# Past this many ids an IN () list costs more than the scan it replaces (and
+# nears asyncpg's 32,767 bind-parameter limit), so read the table instead.
+_MAX_IN_LIST_IDS = 5000
+
+
+async def _rows_for_ids(session, stmt, id_column, ids: set) -> list:
+    """``stmt`` limited to ``ids``. Returns [] for no ids; above the IN-list
+    cap returns the unfiltered rows (a superset, which every caller tolerates)."""
+    if not ids:
+        return []
+    if len(ids) <= _MAX_IN_LIST_IDS:
+        stmt = stmt.where(id_column.in_(ids))
+    return (await session.execute(stmt)).all()
+
+
 def _is_crm_linked_meeting(row) -> bool:
     return bool(row.company_id or row.deal_id)
 
@@ -538,7 +601,7 @@ def _meeting_reporting_timestamp(row, *, window_end: datetime) -> datetime:
     return row.created_at or row.scheduled_at
 
 
-async def _build_meeting_stage_gate(session, stage_settings):
+async def _build_meeting_stage_gate(session, stage_settings, meetings=None):
     """Return a predicate `gate(meeting_row) -> bool` keeping only early-funnel
     meetings (deal at or before `demo_done`).
 
@@ -546,14 +609,27 @@ async def _build_meeting_stage_gate(session, stage_settings):
     recurring daily/weekly syncs that accumulate once an account is deep in POC
     or already a customer. The early-stage set follows the configured stage
     ORDER (custom/renamed stages still work), and the stage maps are built from
-    an UNFILTERED deal scan so rep/geo filters can't hide a late-stage deal.
+    UNFILTERED deal rows so rep/geo filters can't hide a late-stage deal.
+
+    ``meetings`` (the rows the gate will be asked about) limits the deal read
+    to their deals and their companies' deals instead of every deal.
     """
     ordered = [s["id"] for s in stage_settings if s.get("group") != "closed"]
     if "demo_done" in ordered:
         early = set(ordered[: ordered.index("demo_done") + 1])
     else:
         early = {"reprospect", "demo_scheduled", "demo_done"}
-    rows = (await session.execute(select(Deal.id, Deal.stage, Deal.company_id))).all()
+    stmt = select(Deal.id, Deal.stage, Deal.company_id)
+    rows: list = []
+    if meetings is None:
+        rows = (await session.execute(stmt)).all()
+    else:
+        deal_ids = {m.deal_id for m in meetings if m.deal_id}
+        company_ids = {m.company_id for m in meetings if m.company_id}
+        if deal_ids or company_ids:
+            rows = (
+                await session.execute(stmt.where(or_(Deal.id.in_(deal_ids), Deal.company_id.in_(company_ids))))
+            ).all()
     deal_stage: dict[UUID, str] = {r.id: (r.stage or "") for r in rows}
     company_stages: dict[UUID, set[str]] = {}
     for r in rows:
@@ -667,9 +743,6 @@ def _headline_activity_counts(
     filter_rep_ids,
     users: dict[UUID, str],
     deal_stage_by_id: dict[UUID, str],
-    contact_company: dict[UUID, UUID | None],
-    company_stages: dict[UUID, set[str]],
-    early_funnel_stage_ids: set[str],
     advanced_stage_ids: set[str],
 ) -> dict[str, dict[str, int]]:
     """Per-rep HEADLINE counts (calls/connected/live/emails/linkedin/total) for
@@ -1342,7 +1415,7 @@ async def sales_activity_drilldown(
         # Same early-funnel gate as the dashboard so the drilldown list matches
         # the headline meeting count (≤ demo_done).
         _meeting_gate = await _build_meeting_stage_gate(
-            session, await get_configured_deal_stages(session)
+            session, await get_configured_deal_stages(session), meetings=all_meeting_rows
         )
         # Collapse cross-source duplicates (tl;dv + Google Calendar) then
         # attribute exactly like the count — so the drilldown can never disagree
@@ -1797,6 +1870,7 @@ async def sales_dashboard(
     forecast_granularity: Annotated[str, Query(pattern="^(week|month)$", description="Bucket size for forecast_buckets")] = "month",
     force_refresh: Annotated[bool, Query(description="Skip the snapshot cache and recompute; the fresh result still reseeds the cache")] = False,
 ):
+    window_days = min(window_days, MAX_ANALYTICS_WINDOW_DAYS)
     filter_rep_ids = rep_id or []
     filter_geographies = {_normalize_geography_key(g) for g in geography if g}
 
@@ -1815,6 +1889,34 @@ async def sales_dashboard(
     if cached is not None:
         return cached
 
+    async def compute() -> SalesDashboardRead:
+        result = await _compute_sales_dashboard(
+            session,
+            window_days=window_days,
+            filter_rep_ids=filter_rep_ids,
+            filter_geographies=filter_geographies,
+            from_date=from_date,
+            to_date=to_date,
+            forecast_granularity=forecast_granularity,
+        )
+        _dashboard_cache_set(cache_key, result)
+        return result
+
+    if force_refresh:
+        return await compute()
+    return await _coalesced(cache_key, compute)
+
+
+async def _compute_sales_dashboard(
+    session,
+    *,
+    window_days: int,
+    filter_rep_ids: list[UUID],
+    filter_geographies: set[str],
+    from_date: Optional[str],
+    to_date: Optional[str],
+    forecast_granularity: str,
+) -> SalesDashboardRead:
     now = _utcnow()
     # "Today" in the WORKSPACE timezone — it decides overdue/forecast day
     # boundaries. (Was server-local date.today(), then UTC; both put IST
@@ -1878,50 +1980,6 @@ async def sales_dashboard(
         deal_rows = [row for row in deal_rows if _normalize_geography_key(row.geography) in filter_geographies]
     allowed_deal_ids = {row.id for row in deal_rows}
 
-    contact_stmt = select(
-        Contact.id,
-        Contact.assigned_to_id,
-        Contact.company_id,
-        Contact.created_at,
-        Contact.outreach_lane,
-        Contact.sequence_status,
-        Contact.instantly_status,
-        Company.region.label("company_region"),
-    )
-    contact_stmt = contact_stmt.outerjoin(Company, Contact.company_id == Company.id)
-    if filter_rep_ids:
-        contact_stmt = contact_stmt.where(Contact.assigned_to_id.in_(filter_rep_ids))
-    contact_rows = (await session.execute(contact_stmt)).all()
-    if filter_geographies:
-        contact_rows = [row for row in contact_rows if _normalize_geography_key(row.company_region) in filter_geographies]
-    allowed_contact_ids = {row.id for row in contact_rows}
-    contact_owner = {row.id: row.assigned_to_id for row in contact_rows}
-    contact_company = {row.id: row.company_id for row in contact_rows}
-    deal_owner = {row.id: row.assigned_to_id for row in deal_rows}
-    # Derive deal/company stage state for call exclusion once an account has
-    # moved beyond the demo_done stage. Built from an UNFILTERED deal scan (like
-    # _build_meeting_stage_gate does) — reading `deal_rows` here made the maps
-    # rep/geo-scoped, so the same rep's call count changed depending on which
-    # dashboard filter was applied.
-    stage_scan_rows = (await session.execute(select(Deal.id, Deal.stage, Deal.company_id))).all()
-    # Same reason: the contact→company hop must not be rep/geo-scoped either, or
-    # a rep's call on someone else's contact resolves to no company and skips
-    # the gate entirely.
-    contact_company_all: dict[UUID, UUID | None] = {
-        row.id: row.company_id
-        for row in (await session.execute(select(Contact.id, Contact.company_id))).all()
-    }
-    deal_stage_by_id = {row.id: str(row.stage or "").strip().lower() for row in stage_scan_rows}
-    company_stages: dict[UUID, set[str]] = {}
-    for row in stage_scan_rows:
-        if row.company_id is not None:
-            company_stages.setdefault(row.company_id, set()).add(str(row.stage or "").strip().lower())
-
-    stage_order = [stage["id"] for stage in stage_settings if stage.get("group") != "closed"]
-    if "demo_done" in stage_order:
-        early_funnel_stage_ids = set(stage_order[: stage_order.index("demo_done") + 1])
-    else:
-        early_funnel_stage_ids = {"reprospect", "demo_scheduled", "demo_done"}
     advanced_stage_ids = _advanced_stage_ids(stage_settings)
 
     # Bound the weekly-activity chart to at most ~1 year of buckets. Totals are
@@ -1956,57 +2014,82 @@ async def sales_dashboard(
     rep_user_ids = _sales_analytics_rep_user_ids(user_rows, analytics_settings)
     seed_rep_user_ids = _sales_analytics_seed_user_ids(user_rows, analytics_settings)
 
+    # Activity columns the counting rules read — never bodies or webhook
+    # payloads. Aircall and Instantly rows carry whole payloads (transcripts,
+    # conversation intelligence) in event_metadata; the dashboard used to load
+    # every one of them for the window, and again for the previous window.
+    def _activity_columns():
+        return (
+            Activity.deal_id,
+            Activity.contact_id,
+            Activity.type,
+            Activity.source,
+            Activity.external_source,
+            Activity.medium,
+            slim_event_metadata(),
+            Activity.created_at,
+            Activity.created_by_id,
+            Activity.aircall_user_name,
+            Activity.call_id,
+            Activity.call_outcome,
+            Activity.call_duration,
+            # Only manual logs' content is read: their disposition / LinkedIn
+            # label leads it.
+            case(
+                (func.lower(Activity.source) == "manual", func.left(Activity.content, 200)),
+                else_=None,
+            ).label("content"),
+            Activity.email_from,
+            Activity.email_to,
+            Activity.email_cc,
+            Activity.email_bcc,
+            Activity.email_message_id,
+            Activity.email_subject,
+        )
+
+    def _meeting_columns():
+        return (
+            Meeting.deal_id,
+            Meeting.company_id,
+            Meeting.owner_user_id,
+            Meeting.scheduled_at,
+            Meeting.created_at,
+            Meeting.status,
+            Meeting.external_source,
+            Meeting.attendees,
+            Meeting.is_internal,
+            Meeting.meeting_type,
+        )
+
+    # The previous window (equal length, immediately before) feeds the
+    # leaderboard deltas further down; it is loaded here so one set of maps
+    # covers both windows.
+    prev_window_len = window_end - window_start
+    prev_window_end = window_start
+    prev_window_start = window_start - prev_window_len
+
     activity_rows = (
         await session.execute(
-            select(
-                Activity.deal_id,
-                Activity.contact_id,
-                Activity.type,
-                Activity.source,
-                Activity.medium,
-                Activity.event_metadata,
-                Activity.created_at,
-                Activity.created_by_id,
-                Activity.aircall_user_name,
-                Activity.call_id,
-                Activity.call_outcome,
-                Activity.call_duration,
-                Activity.content,
-                Activity.email_from,
-                Activity.email_to,
-                Activity.email_cc,
-                Activity.email_bcc,
-                Activity.email_message_id,
-                Activity.email_subject,
-            ).where(Activity.created_at >= window_start, Activity.created_at <= window_end)
+            select(*_activity_columns()).where(Activity.created_at >= window_start, Activity.created_at <= window_end)
         )
     ).all()
-    # Apply rep filter on activities by checking ownership
-    if filter_rep_ids:
-        activity_rows = [
-            row for row in activity_rows
-            if _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local) in filter_rep_ids
-        ]
-    if filter_geographies:
-        activity_rows = [row for row in activity_rows if row.deal_id in allowed_deal_ids or row.contact_id in allowed_contact_ids]
+    prev_activity_rows = (
+        await session.execute(
+            select(*_activity_columns()).where(
+                # Half-open on the right: window_start belongs to the CURRENT
+                # window, so the boundary instant is never counted twice.
+                Activity.created_at >= prev_window_start,
+                Activity.created_at < prev_window_end,
+            )
+        )
+    ).all()
 
     # Meetings are counted when they happen. Counting future calendar events by
     # created_at inflates rep activity for recurring series that sync in bulk.
     # Manual/legacy records without scheduled_at still fall back to created_at.
     meetings_rows = (
         await session.execute(
-            select(
-                Meeting.deal_id,
-                Meeting.company_id,
-                Meeting.owner_user_id,
-                Meeting.scheduled_at,
-                Meeting.created_at,
-                Meeting.status,
-                Meeting.external_source,
-                Meeting.attendees,
-                Meeting.is_internal,
-                Meeting.meeting_type,
-            ).where(
+            select(*_meeting_columns()).where(
                 Meeting.is_internal.is_(False),
                 or_(Meeting.company_id.isnot(None), Meeting.deal_id.isnot(None)),
                 or_(
@@ -2016,6 +2099,64 @@ async def sales_dashboard(
             )
         )
     ).all()
+    prev_meeting_rows = (
+        await session.execute(
+            select(*_meeting_columns()).where(
+                Meeting.is_internal.is_(False),
+                or_(Meeting.company_id.isnot(None), Meeting.deal_id.isnot(None)),
+                or_(
+                    (Meeting.scheduled_at >= prev_window_start) & (Meeting.scheduled_at < prev_window_end),
+                    Meeting.scheduled_at.is_(None) & (Meeting.created_at >= prev_window_start) & (Meeting.created_at < prev_window_end),
+                ),
+            )
+        )
+    ).all()
+
+    # Owner and stage maps for exactly the deals/contacts these windows touch,
+    # from UNFILTERED rows — like the stage maps always were. Built from the
+    # rep/geo-filtered pipeline scan, a teammate's deal was missing from the
+    # owner map, so its activity fell through to the contact owner or the
+    # creator: filtering the page to one rep credited them with other reps'
+    # rows. Reading only the window's ids also replaces four full-table scans
+    # (every deal twice, every contact twice) per request.
+    window_deal_ids = {
+        row.deal_id for row in (*activity_rows, *prev_activity_rows, *meetings_rows, *prev_meeting_rows) if row.deal_id
+    }
+    window_contact_ids = {row.contact_id for row in (*activity_rows, *prev_activity_rows) if row.contact_id}
+    deal_map_rows = await _rows_for_ids(
+        session, select(Deal.id, Deal.assigned_to_id, Deal.stage), Deal.id, window_deal_ids
+    )
+    deal_owner = {row.id: row.assigned_to_id for row in deal_map_rows}
+    # Stage state for the call exclusion once a deal has moved past demo_done.
+    deal_stage_by_id = {row.id: str(row.stage or "").strip().lower() for row in deal_map_rows}
+    contact_owner = {
+        row.id: row.assigned_to_id
+        for row in await _rows_for_ids(
+            session, select(Contact.id, Contact.assigned_to_id), Contact.id, window_contact_ids
+        )
+    }
+    allowed_contact_ids: set[UUID] = set()
+    if filter_geographies:
+        geo_stmt = select(Contact.id, Company.region.label("company_region")).outerjoin(
+            Company, Contact.company_id == Company.id
+        )
+        if filter_rep_ids:
+            geo_stmt = geo_stmt.where(Contact.assigned_to_id.in_(filter_rep_ids))
+        allowed_contact_ids = {
+            row.id
+            for row in await _rows_for_ids(session, geo_stmt, Contact.id, window_contact_ids)
+            if _normalize_geography_key(row.company_region) in filter_geographies
+        }
+
+    # Apply rep filter on activities by checking ownership
+    if filter_rep_ids:
+        activity_rows = [
+            row for row in activity_rows
+            if _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local) in filter_rep_ids
+        ]
+    if filter_geographies:
+        activity_rows = [row for row in activity_rows if row.deal_id in allowed_deal_ids or row.contact_id in allowed_contact_ids]
+
     if filter_rep_ids:
         meetings_rows = [
             row
@@ -2532,7 +2673,9 @@ async def sales_dashboard(
     # (company, deal, owner) within a time-tolerance window — so even a 1-minute
     # skew between sources counts once — preferring the tl;dv row.
     # Only count early-funnel meetings (deal ≤ demo_done) — see helper docstring.
-    _meeting_within_sales_funnel = await _build_meeting_stage_gate(session, stage_settings)
+    _meeting_within_sales_funnel = await _build_meeting_stage_gate(
+        session, stage_settings, meetings=[*meetings_rows, *prev_meeting_rows]
+    )
 
     candidate_rows = []
     for row in meetings_rows:
@@ -3321,39 +3464,9 @@ async def sales_dashboard(
     # ── Previous-window headline comparison for the leaderboard ──────────────
     # Equal-length window immediately preceding window_start, same rep and
     # geography scoping — the leaderboard counterpart of SalesSummary's prev_*
-    # milestone deltas. One extra activities query plus one extra meetings
-    # query in total (never per-rep); the counting rules are shared with the
-    # main loop via _headline_activity_counts.
-    prev_window_len = window_end - window_start
-    prev_window_end = window_start
-    prev_window_start = window_start - prev_window_len
-    prev_activity_rows = (
-        await session.execute(
-            select(
-                Activity.deal_id,
-                Activity.contact_id,
-                Activity.type,
-                Activity.source,
-                Activity.medium,
-                Activity.event_metadata,
-                Activity.created_at,
-                Activity.created_by_id,
-                Activity.call_id,
-                Activity.call_outcome,
-                Activity.email_from,
-                Activity.email_to,
-                Activity.email_cc,
-                Activity.email_bcc,
-                Activity.email_message_id,
-                Activity.email_subject,
-            ).where(
-                # Half-open on the right: window_start belongs to the CURRENT
-                # window, so the boundary instant is never counted twice.
-                Activity.created_at >= prev_window_start,
-                Activity.created_at < prev_window_end,
-            )
-        )
-    ).all()
+    # milestone deltas. Its rows were loaded above with the current window's
+    # (one activities and one meetings query in total, never per-rep); the
+    # counting rules are shared with the main loop via _headline_activity_counts.
     if filter_rep_ids:
         prev_activity_rows = [
             row for row in prev_activity_rows
@@ -3370,37 +3483,11 @@ async def sales_dashboard(
         filter_rep_ids=filter_rep_ids,
         users=users,
         deal_stage_by_id=deal_stage_by_id,
-        contact_company=contact_company_all,
-        company_stages=company_stages,
-        early_funnel_stage_ids=early_funnel_stage_ids,
         advanced_stage_ids=advanced_stage_ids,
     )
     # Previous-window meetings, run through the identical qualification chain as
     # the current-window meetings metric (CRM link, not cancelled, early-funnel
     # stage gate, real sources, cross-source dedupe, rep attribution).
-    prev_meeting_rows = (
-        await session.execute(
-            select(
-                Meeting.deal_id,
-                Meeting.company_id,
-                Meeting.owner_user_id,
-                Meeting.scheduled_at,
-                Meeting.created_at,
-                Meeting.status,
-                Meeting.external_source,
-                Meeting.attendees,
-                Meeting.is_internal,
-                Meeting.meeting_type,
-            ).where(
-                Meeting.is_internal.is_(False),
-                or_(Meeting.company_id.isnot(None), Meeting.deal_id.isnot(None)),
-                or_(
-                    (Meeting.scheduled_at >= prev_window_start) & (Meeting.scheduled_at < prev_window_end),
-                    Meeting.scheduled_at.is_(None) & (Meeting.created_at >= prev_window_start) & (Meeting.created_at < prev_window_end),
-                ),
-            )
-        )
-    ).all()
     if filter_geographies:
         prev_meeting_rows = [row for row in prev_meeting_rows if row.deal_id in allowed_deal_ids]
     prev_meeting_candidates = [
@@ -3888,7 +3975,6 @@ async def sales_dashboard(
         ),
         quota=_build_quota_state(analytics_settings),
     )
-    _dashboard_cache_set(cache_key, result)
     return result
 
 
