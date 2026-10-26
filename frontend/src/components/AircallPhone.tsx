@@ -7,7 +7,7 @@
  * The panel slides in from the bottom-right when a call is triggered or when
  * the rep manually opens it. It can be minimised to a small tab.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GripVertical, Phone, X, Minus, PhoneCall, PhoneOff, PhoneMissed } from "lucide-react";
 import AircallPhone from "aircall-everywhere";
 
@@ -42,8 +42,15 @@ export default function AircallPhonePanel() {
 
   const phoneRef = useRef<AircallPhone | null>(null);
   const sdkReadyRef = useRef(false);   // tracks login state inside closures
-  const dialSentRef = useRef(false);   // prevents double dial_number sends
+  // Each __aircallDial call gets a new generation. Retries from an earlier
+  // dial check it and stop, so a slow retry chain can never dial the previous
+  // number after the rep has clicked a different one.
+  const dialGenerationRef = useRef(0);
+  const dialSentGenerationRef = useRef(0); // generation whose dial_number succeeded
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The post-call "auto-collapse" timeout. Tracked so a new call within 3 s
+  // isn't reset to idle by the previous call's timeout.
+  const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragStateRef = useRef<{ startX: number; startY: number; startOffsetX: number; startOffsetY: number } | null>(null);
   const dragMovedRef = useRef(false);
   const suppressOpenClickRef = useRef(false);
@@ -57,6 +64,42 @@ export default function AircallPhonePanel() {
       y: Math.max(-maxUp, Math.min(0, y)),
     };
   };
+
+  // Stable (refs + state setters only), so the SDK listeners registered once
+  // below always call the same functions.
+  const stopDurationTimer = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+  }, []);
+
+  const startDurationTimer = useCallback(() => {
+    stopDurationTimer();
+    timerRef.current = setInterval(() => {
+      setCallState(prev => ({ ...prev, duration: prev.duration + 1 }));
+    }, 1000);
+  }, [stopDurationTimer]);
+
+  const cancelPostCallReset = useCallback(() => {
+    if (resetTimeoutRef.current) clearTimeout(resetTimeoutRef.current);
+    resetTimeoutRef.current = null;
+  }, []);
+
+  // Show "Call ended" briefly, then collapse back to idle.
+  const endCall = useCallback((duration?: number) => {
+    stopDurationTimer();
+    setCallState(prev => ({
+      ...prev,
+      active: false,
+      duration: duration || prev.duration,
+      status: "ended",
+    }));
+    cancelPostCallReset();
+    resetTimeoutRef.current = setTimeout(() => {
+      resetTimeoutRef.current = null;
+      setCallState({ active: false, duration: 0, status: "idle" });
+      setMinimised(true);
+    }, 3000);
+  }, [stopDurationTimer, cancelPostCallReset]);
 
   // ── Init SDK once ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -82,6 +125,8 @@ export default function AircallPhonePanel() {
 
       // ── Call lifecycle events ────────────────────────────────────────────────
       phone.on("incoming_call", (info: any) => {
+        cancelPostCallReset();
+        stopDurationTimer();
         setCallState({
           active: true,
           phoneNumber: info.from,
@@ -94,6 +139,8 @@ export default function AircallPhonePanel() {
       });
 
       phone.on("outgoing_call", (info: any) => {
+        cancelPostCallReset();
+        stopDurationTimer();
         setCallState(prev => ({
           ...prev,
           active: true,
@@ -105,33 +152,24 @@ export default function AircallPhonePanel() {
 
       phone.on("outgoing_answered", () => {
         setCallState(prev => ({ ...prev, status: "answered" }));
-        // Start duration timer
-        if (timerRef.current) clearInterval(timerRef.current);
-        timerRef.current = setInterval(() => {
-          setCallState(prev => ({ ...prev, duration: prev.duration + 1 }));
-        }, 1000);
+        startDurationTimer();
       });
 
-      phone.on("call_end_ringtone", ({ answer_status }: any) => {
-        if (answer_status === "no_answer" || answer_status === "busy") {
-          setCallState(prev => ({ ...prev, status: "ended", active: false }));
-          if (timerRef.current) clearInterval(timerRef.current);
+      // Incoming calls only. The SDK reports answered | disconnected | refused
+      // (this used to check "no_answer"/"busy", which it never sends, so an
+      // answered incoming call kept saying "Ringing..." with no timer).
+      phone.on("call_end_ringtone", (info: any) => {
+        const answerStatus = info?.answer_status;
+        if (answerStatus === "answered") {
+          setCallState(prev => ({ ...prev, active: true, status: "answered" }));
+          startDurationTimer();
+        } else if (answerStatus === "disconnected" || answerStatus === "refused") {
+          endCall();
         }
       });
 
-      phone.on("call_ended", ({ duration }: any) => {
-        if (timerRef.current) clearInterval(timerRef.current);
-        setCallState(prev => ({
-          ...prev,
-          active: false,
-          duration: duration || prev.duration,
-          status: "ended",
-        }));
-        // Auto-collapse after 3 seconds
-        setTimeout(() => {
-          setCallState({ active: false, duration: 0, status: "idle" });
-          setMinimised(true);
-        }, 3000);
+      phone.on("call_ended", (info: any) => {
+        endCall(info?.duration);
       });
 
       phoneRef.current = phone;
@@ -140,25 +178,28 @@ export default function AircallPhonePanel() {
       setSdkReady(false);
       setSdkUnavailable(true);
     }
-  }, []);
+  }, [cancelPostCallReset, endCall, startDurationTimer, stopDurationTimer]);
 
   // ── Global dial trigger — called from any component ────────────────────────
   useEffect(() => {
     window.__aircallDial = (phoneNumber: string, contactName?: string) => {
-      // Reset the "already sent" guard for each new call target.
-      dialSentRef.current = false;
+      // A new call target: retries still pending for an older one stop.
+      const generation = ++dialGenerationRef.current;
+      cancelPostCallReset();
 
       setOpen(true);
       setMinimised(false);
       setCallState(prev => ({ ...prev, phoneNumber, contactName, status: "ringing" }));
 
-      // Attempt dial — only fires once per call (dialSentRef prevents double-sends
-      // caused by scheduled retries continuing after a successful send).
-      // Also gates on sdkReadyRef so we never send before the agent is logged in
-      // (which would let Aircall ring the prospect with no agent to bridge → 1 ring, drop).
+      // Attempt dial — only fires once per call (the sent generation prevents
+      // double-sends caused by scheduled retries continuing after a successful
+      // send). Also gates on sdkReadyRef so we never send before the agent is
+      // logged in (which would let Aircall ring the prospect with no agent to
+      // bridge → 1 ring, drop).
       const attemptDial = (attemptsLeft: number) => {
-        // Another retry already succeeded — bail out.
-        if (dialSentRef.current) return;
+        // Superseded by a newer dial, or another retry already succeeded.
+        if (generation !== dialGenerationRef.current) return;
+        if (dialSentGenerationRef.current === generation) return;
 
         if (!phoneRef.current) return;
 
@@ -177,8 +218,9 @@ export default function AircallPhonePanel() {
           "dial_number",
           { phone_number: phoneNumber },
           (success: boolean) => {
+            if (generation !== dialGenerationRef.current) return;
             if (success) {
-              dialSentRef.current = true; // stop all pending retries
+              dialSentGenerationRef.current = generation; // stop all pending retries
               console.log("[Aircall] dial_number sent:", phoneNumber);
             } else if (attemptsLeft > 1) {
               console.warn("[Aircall] dial_number not ready, retrying…");
@@ -204,12 +246,14 @@ export default function AircallPhonePanel() {
       delete window.__aircallDial;
       delete window.__aircallOpen;
     };
-  }, []);
+  }, [cancelPostCallReset]);
 
-  // Cleanup timer on unmount
+  // Cleanup timers (and any pending dial retries) on unmount
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      if (resetTimeoutRef.current) clearTimeout(resetTimeoutRef.current);
+      dialGenerationRef.current += 1;
     };
   }, []);
 
@@ -383,6 +427,10 @@ export default function AircallPhonePanel() {
         position: "fixed", bottom: panelBottom, right: 24, zIndex: 950,
         width: minimised ? 244 : 392,
         maxWidth: "calc(100vw - 36px)",
+        // The workspace is ~690 px tall; on a 768 px laptop the header (with
+        // Minimise/Close) used to sit above the viewport. Cap the height so it
+        // stays on screen, also when the panel was dragged up.
+        maxHeight: `calc(100dvh - ${panelBottom * 2 + Math.max(0, -offset.y)}px)`,
         borderRadius: 24,
         background: "linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(247,251,255,0.98) 100%)",
         border: "1px solid #d8e4ef",
@@ -467,6 +515,10 @@ export default function AircallPhonePanel() {
             style={{
               width: "100%",
               height: 620,
+              // Shrinks (and clips) instead of pushing the header off screen
+              // when the panel's max-height kicks in.
+              flexShrink: 1,
+              minHeight: 0,
               position: "relative",
               zIndex: 1,
               background: "#ffffff",
