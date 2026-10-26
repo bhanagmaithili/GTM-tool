@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Shield, User, UserPlus, Loader2, CheckCircle2, Mail, Save, Megaphone } from "lucide-react";
+import { Shield, User, UserPlus, Loader2, CheckCircle2, Mail, Save, Megaphone, Briefcase } from "lucide-react";
 import { authApi } from "../lib/api";
 import { getCachedRolePermissions, getCachedUsers, invalidateUsersCache } from "../lib/cachedFetch";
 import { SkeletonList } from "../components/ui/Skeleton";
 import { useAuth } from "../lib/AuthContext";
 import type { User as UserType } from "../types";
 
-function roleMeta(role: UserType["role"]) {
+// "agency" (outsourced SDR partners) is assignable as an account owner but is
+// not in the generated User role union yet, hence the widened parameter.
+function roleMeta(role: UserType["role"] | "agency") {
   if (role === "superadmin") {
     return {
       label: "Super Admin",
@@ -37,6 +39,14 @@ function roleMeta(role: UserType["role"]) {
       icon: Megaphone,
       bg: "rgba(245, 158, 11, 0.12)",
       color: "#b45309",
+    };
+  }
+  if (role === "agency") {
+    return {
+      label: "Agency",
+      icon: Briefcase,
+      bg: "rgba(13, 148, 136, 0.1)",
+      color: "#0f766e",
     };
   }
   return {
@@ -228,6 +238,7 @@ export default function TeamManagement() {
                 <option value="sdr">SDR</option>
                 <option value="ae">AE</option>
                 <option value="marketing">Marketing</option>
+                <option value="agency">Agency</option>
                 {isAdmin && <option value="admin">Admin</option>}
               </select>
             </label>
@@ -365,6 +376,7 @@ export default function TeamManagement() {
                                   <option value="sdr">SDR</option>
                                   <option value="ae">AE</option>
                                   <option value="marketing">Marketing</option>
+                                  <option value="agency">Agency</option>
                                   {isAdmin && <option value="admin">Admin</option>}
                                 </select>
                               </label>
