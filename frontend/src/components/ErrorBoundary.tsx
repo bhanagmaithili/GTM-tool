@@ -2,6 +2,20 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
+  /**
+   * "app" (default) is the last-resort, full-screen fallback around the whole
+   * tree. "route" renders inline inside the page area, so a crash in one page
+   * leaves the sidebar, top bar and mobile nav usable.
+   */
+  variant?: "app" | "route";
+  /**
+   * When this changes while the boundary is showing its fallback, the error
+   * is cleared and the children render again — pass the route path so
+   * navigating to another page recovers without a reload. Deliberately not a
+   * React `key`: keying by location would remount the page on every
+   * search-param change (filters, open drawers) even when nothing failed.
+   */
+  resetKey?: string;
 }
 
 interface ErrorBoundaryState {
@@ -10,10 +24,11 @@ interface ErrorBoundaryState {
 }
 
 /**
- * Top-level error boundary. Catches render-time exceptions anywhere in the
- * tree so a single bad component cannot take down the whole app with a blank
- * white screen. Placed OUTSIDE <Suspense> so it also covers runtime render
- * errors, not just lazy-chunk loading failures.
+ * Error boundary. The app-level instance catches render-time exceptions
+ * anywhere in the tree so a single bad component cannot take down the whole
+ * app with a blank white screen. Placed OUTSIDE <Suspense> so it also covers
+ * runtime render errors, not just lazy-chunk loading failures. Route-level
+ * instances (see App.tsx) catch a page's crash before it reaches that one.
  */
 export default class ErrorBoundary extends Component<
   ErrorBoundaryProps,
@@ -35,12 +50,59 @@ export default class ErrorBoundary extends Component<
     // TODO: forward to Sentry (e.g. Sentry.captureException(error, { extra: errorInfo }))
   }
 
+  componentDidUpdate(prevProps: ErrorBoundaryProps): void {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null });
+    }
+  }
+
   private handleReload = (): void => {
     window.location.reload();
   };
 
+  private handleRetry = (): void => {
+    this.setState({ hasError: false, error: null });
+  };
+
+  private renderRouteFallback(): ReactNode {
+    return (
+      <div style={{ display: "flex", justifyContent: "center", padding: "48px 16px" }}>
+        <div
+          role="alert"
+          style={{
+            background: "#fff",
+            border: "1px solid #e3ebf4",
+            borderRadius: 16,
+            padding: "28px 24px",
+            maxWidth: 440,
+            width: "100%",
+            textAlign: "center",
+            boxShadow: "0 12px 32px rgba(15, 23, 42, 0.08)",
+          }}
+        >
+          <h2 style={{ color: "#16273d", fontSize: 18, fontWeight: 700, marginBottom: 8 }}>
+            This page hit an error
+          </h2>
+          <p style={{ color: "#5e738b", fontSize: 14, lineHeight: 1.5, marginBottom: 20 }}>
+            The rest of the app still works — use the menu to go elsewhere, or try
+            this page again.
+          </p>
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+            <button type="button" className="crm-button soft" onClick={this.handleRetry}>
+              Try again
+            </button>
+            <button type="button" className="crm-button primary" onClick={this.handleReload}>
+              Reload
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   render(): ReactNode {
     if (this.state.hasError) {
+      if (this.props.variant === "route") return this.renderRouteFallback();
       return (
         <div
           style={{
