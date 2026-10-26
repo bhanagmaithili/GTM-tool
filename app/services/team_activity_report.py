@@ -159,6 +159,16 @@ def team_activity_report_period(
     return period_start, period_end
 
 
+def team_activity_report_window(period_start: date, period_end: date, tz_name: str) -> pm.Period:
+    """Exactly period_start..period_end (inclusive, local midnights).
+
+    The report used to widen any start date to its whole ISO week, so a
+    mid-week "send test" headed "Mon – Tue" counted activity through Sunday
+    (i.e. up to now). For the Monday send the two are the same Mon–Sun week.
+    """
+    return pm.resolve_period("custom", custom_start=period_start, custom_end=period_end, tz_name=tz_name)
+
+
 @dataclass
 class RepActivityRow:
     rep_id: UUID
@@ -214,7 +224,7 @@ async def build_team_activity_report(
 ) -> TeamActivityReport:
     config = report_settings or DEFAULT_TEAM_ACTIVITY_REPORT_SETTINGS
     tz_name = config.get("send_timezone", "Asia/Kolkata")
-    period = pm.resolve_period("week", anchor=period_start, tz_name=tz_name)
+    period = team_activity_report_window(period_start, period_end, tz_name)
 
     reps = (
         await session.execute(
