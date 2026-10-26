@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     TLDV_WEBHOOK_SECRET: str = ""
     RB2B_WEBHOOK_SECRET: str = ""
 
+    # SQL statement logging. Off unless asked for: echo used to switch on with
+    # ENVIRONMENT=development, which is also what staging runs, and it logged
+    # OAuth token payloads. Bound parameters are never logged either way.
+    DB_ECHO: bool = False
+
     # ── Observability ─────────────────────────────────────────────────────────
     SENTRY_DSN: str = ""             # empty = error tracking disabled
     SENTRY_TRACES_SAMPLE_RATE: float = 0.0
