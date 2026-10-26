@@ -26,6 +26,10 @@ import UnifiedTimeline from "../UnifiedTimeline";
 import ReplyComposer, { type ReplyContext } from "../ReplyComposer";
 import DealCallLogger from "./DealCallLogger";
 import RichTextField from "../RichTextField";
+import { sameRichText } from "../richText";
+import { isExternalHref, safeHref } from "../../lib/safeHref";
+import { useFieldDraft } from "../../hooks/useFieldDraft";
+import { createSerialQueue, meddpiccLevelPatch, meddpiccNotesPatch } from "./qualificationWrites";
 
 interface Props {
   deal: Deal;
@@ -409,7 +413,7 @@ function DealAtAGlance({ deal, onPatch, qualificationDue }: { deal: Deal; onPatc
                 <Check size={13} />
               </button>
               {deal.close_date_est && (
-                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onPatch({ close_date_est: undefined } as Partial<Deal>); setEditingCloseDate(false); }} title="Clear date of meeting" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 7, border: "1px solid #fecdd3", background: "#fff1f2", color: "#be123c", cursor: "pointer" }}>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onPatch({ close_date_est: null } as unknown as Partial<Deal>); setEditingCloseDate(false); }} title="Clear date of meeting" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 26, height: 26, borderRadius: 7, border: "1px solid #fecdd3", background: "#fff1f2", color: "#be123c", cursor: "pointer" }}>
                   <XCircle size={13} />
                 </button>
               )}
@@ -499,7 +503,7 @@ function DealAtAGlance({ deal, onPatch, qualificationDue }: { deal: Deal; onPatc
             value={deal.qualification_reason}
             onChange={(html) => {
               const v = html.trim();
-              if (v !== (deal.qualification_reason ?? "")) {
+              if (!sameRichText(v, deal.qualification_reason)) {
                 onPatch({ qualification_reason: v || null } as unknown as Partial<Deal>);
               }
             }}
@@ -641,6 +645,8 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
   const [emailDraftCopied, setEmailDraftCopied] = useState(false);
 
   // Inline editing states
+  const nextStepDraft = useFieldDraft(deal.next_step ?? "");
+  const meetingDateDraft = useFieldDraft(deal.close_date_est ?? "");
   const [editingName, setEditingName] = useState(false);
   const [nameVal, setNameVal] = useState(deal.name);
   const [amountInput, setAmountInput] = useState(formatEditableCurrency(deal.value, deal.currency_code));
@@ -779,7 +785,11 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
 
   const openDocumentPreview = async (docItem: DealDocument) => {
     if (docItem.source === "drive") {
-      if (docItem.drive_web_view_link) window.open(docItem.drive_web_view_link, "_blank", "noopener,noreferrer");
+      // The link is stored per document and comes from the Drive picker or
+      // the API — only ever open a web URL from it.
+      const href = safeHref(docItem.drive_web_view_link);
+      if (href && isExternalHref(href)) window.open(href, "_blank", "noopener,noreferrer");
+      else toast.error("This document's Drive link isn't a web address.", "Can't open file");
       return;
     }
     setPreviewDoc(docItem);
@@ -911,17 +921,39 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
 
   // ── Field updates ─────────────────────────────────────────────────────────
 
+  // The freshest copy of this deal: the last write's response (before the
+  // parent re-renders with it), else the prop. Writes that must not start
+  // from a stale snapshot (MEDDPICC) build from this.
+  const latestDealRef = useRef(deal);
+  useEffect(() => {
+    latestDealRef.current = deal;
+  }, [deal]);
+
   const patchDeal = async (data: Partial<Deal>) => {
     // Every inline field edit funnels through here — a rejected write (422,
     // permission, network) must SAY so, or the drawer keeps showing the value
     // the rep typed while the server still has the old one.
     try {
       const updated = await dealsApi.patch(deal.id, data);
+      latestDealRef.current = updated;
       onDealUpdated(updated);
       dealsApi.getActivities(deal.id).then(setActivities).catch(() => {});
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Update failed.", "Deal not saved");
     }
+  };
+
+  // MEDDPICC writes (levels, notes) run one at a time, so a second edit is
+  // never built from the same snapshot as the first. Only the qualification
+  // key that changed is sent; the server merges it into the stored JSON.
+  const qualificationQueueRef = useRef<ReturnType<typeof createSerialQueue> | null>(null);
+  const writeQualification = (build: (current: Deal["qualification"]) => Record<string, unknown> | null) => {
+    qualificationQueueRef.current ??= createSerialQueue();
+    return qualificationQueueRef.current(async () => {
+      const changes = build(latestDealRef.current.qualification);
+      if (!changes) return; // nothing changed — no PATCH, no board broadcast
+      await patchDeal({ qualification: changes } as Partial<Deal>);
+    });
   };
 
   // Whatever the rep picks as a deal's Use Case should also show up as picked
@@ -1613,7 +1645,9 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                     </div>
                     <div style={{ maxHeight: 200, overflowY: "auto" }}>
                       <div
-                        onClick={() => { patchDeal({ company_id: undefined } as Partial<Deal>); setCompanyDropdownOpen(false); }}
+                        // null, not undefined: JSON drops undefined keys, so
+                        // "None" used to send {} and the company snapped back.
+                        onClick={() => { patchDeal({ company_id: null } as unknown as Partial<Deal>); setCompanyDropdownOpen(false); }}
                         style={{ padding: "8px 12px", fontSize: 13, color: "#a0aec0", cursor: "pointer" }}
                         onMouseEnter={e => (e.currentTarget.style.background = "#f8fafc")}
                         onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
@@ -1687,7 +1721,12 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                     setAmountFocused(false);
                     const nextValue = parseCurrencyInput(e.target.value);
                     setAmountInput(formatEditableCurrency(nextValue, deal.currency_code));
-                    patchDeal({ value: nextValue } as Partial<Deal>);
+                    const currentValue = deal.value == null ? undefined : Number(deal.value);
+                    // Focus + blur without an edit used to PATCH anyway (and
+                    // broadcast a board refresh to every open Pipeline tab).
+                    if (nextValue === currentValue) return;
+                    // Cleared amount → null; undefined is dropped by JSON.
+                    patchDeal({ value: nextValue ?? null } as unknown as Partial<Deal>);
                   }}
                   style={{ ...fieldInputStyle, flex: 1, minWidth: 0 }}
                   placeholder={`${getCurrencyOption(deal.currency_code).symbol}0.00`}
@@ -1714,13 +1753,21 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                 typing "2026-03-15" used to send three PATCHes with partial
                 dates, each one a stage-history-adjacent write and a re-render. */}
             <FieldRow label="Date of Meeting" icon={<CalendarDays size={13} />}>
+              {/* Controlled, not defaultValue: the at-a-glance strip edits the
+                  same date, and an uncontrolled input wrote its stale value
+                  back on the next blur. */}
               <input
                 type="date"
-                defaultValue={deal.close_date_est ?? ""}
+                value={meetingDateDraft.draft}
+                onChange={(e) => meetingDateDraft.setDraft(e.target.value)}
+                onFocus={meetingDateDraft.begin}
                 onBlur={(e) => {
+                  meetingDateDraft.end();
                   const next = e.target.value || null;
                   if ((next ?? "") !== (deal.close_date_est ?? "")) {
                     void patchDeal({ close_date_est: next } as Partial<Deal>);
+                  } else {
+                    meetingDateDraft.reset();
                   }
                 }}
                 onKeyDown={(e) => {
@@ -1829,7 +1876,10 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                     <input
                       value={marketingCustom}
                       onChange={(e) => setMarketingCustom(e.target.value)}
-                      onBlur={() => patchDeal({ marketing_source: serializeMarketingSource("other", marketingCustom) } as Partial<Deal>)}
+                      onBlur={() => {
+                        const next = serializeMarketingSource("other", marketingCustom);
+                        if (next !== (deal.marketing_source ?? null)) patchDeal({ marketing_source: next } as Partial<Deal>);
+                      }}
                       placeholder="Describe the other source"
                       style={{ ...fieldInputStyle, marginTop: 6 }}
                     />
@@ -2021,10 +2071,23 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
             <div style={{ fontSize: 12, fontWeight: 600, color: "#5e738b", marginBottom: 8, display: "flex", alignItems: "center", gap: 5 }}>
               <Navigation size={12} /> Next Step
             </div>
+            {/* Controlled for the same reason as Date of Meeting: "✓ Done" in
+                the strip above, or a logged call, changes next_step while
+                this input still held the old text. Blur saves only a change. */}
             <input
               type="text"
-              defaultValue={deal.next_step ?? ""}
-              onBlur={(e) => patchDeal({ next_step: e.target.value || null } as Partial<Deal>)}
+              value={nextStepDraft.draft}
+              onChange={(e) => nextStepDraft.setDraft(e.target.value)}
+              onFocus={nextStepDraft.begin}
+              onBlur={(e) => {
+                nextStepDraft.end();
+                const next = e.target.value.trim();
+                if (next !== (deal.next_step ?? "").trim()) {
+                  void patchDeal({ next_step: next || null } as unknown as Partial<Deal>);
+                } else {
+                  nextStepDraft.reset();
+                }
+              }}
               placeholder="e.g. Send pricing proposal by Friday"
               style={{
                 width: "100%", height: 36, borderRadius: 10,
@@ -2156,7 +2219,11 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
             <div style={{ fontSize: 12, fontWeight: 600, color: "#5e738b", marginBottom: 8 }}>Description</div>
             <RichTextField
               value={deal.description}
-              onChange={(html) => patchDeal({ description: html || null } as Partial<Deal>)}
+              onChange={(html) => {
+                // The editor reports every blur; only a real edit is saved.
+                if (sameRichText(html, deal.description)) return;
+                void patchDeal({ description: html || null } as unknown as Partial<Deal>);
+              }}
               placeholder="Add notes about this deal…"
               label="Description"
               minHeight={100}
@@ -2278,21 +2345,8 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                   setAutoFillingMeddpicc(false);
                 }
               }}
-              onUpdate={async (meddpicc) => {
-                const updated = { ...deal.qualification, meddpicc };
-                await patchDeal({ qualification: updated } as Partial<Deal>);
-              }}
-              onUpdateDetail={async (key, detail) => {
-                const existingDetails = deal.qualification?.meddpicc_details ?? {};
-                const updated = {
-                  ...deal.qualification,
-                  meddpicc_details: {
-                    ...existingDetails,
-                    [key]: detail,
-                  },
-                };
-                await patchDeal({ qualification: updated } as Partial<Deal>);
-              }}
+              onSetLevel={(key, level) => writeQualification((current) => meddpiccLevelPatch(current, key, level))}
+              onSaveNotes={(key, notes) => writeQualification((current) => meddpiccNotesPatch(current, key, notes))}
             />
           ) : activeTab === "tasks" ? (
             <TaskCenterModal
@@ -2845,8 +2899,8 @@ function MeddpiccPanel({
   flagYellows,
   autoFilling,
   onAutoFill,
-  onUpdate,
-  onUpdateDetail,
+  onSetLevel,
+  onSaveNotes,
 }: {
   qualification?: DealQualification;
   flags?: Record<string, "green" | "yellow" | "red">;
@@ -2856,8 +2910,10 @@ function MeddpiccPanel({
   flagYellows?: string[];
   autoFilling: boolean;
   onAutoFill: () => Promise<void>;
-  onUpdate: (meddpicc: Record<string, number>) => Promise<void>;
-  onUpdateDetail: (key: string, detail: MeddpiccFieldDetail) => Promise<void>;
+  /** The drawer builds the write from its freshest copy of the deal. */
+  onSetLevel: (key: string, level: number) => Promise<void>;
+  /** Called on every notes blur; unchanged notes send nothing. */
+  onSaveNotes: (key: string, notes: string) => Promise<void>;
 }) {
   const meddpicc = (qualification?.meddpicc ?? {}) as Record<string, number>;
   const meddpiccDetails = qualification?.meddpicc_details ?? {};
@@ -2865,17 +2921,14 @@ function MeddpiccPanel({
   const aiGeneratedAt = qualification?.meddpicc_ai?.generated_at;
   const aiSignals = qualification?.meddpicc_ai?.signals_used;
 
+  // Only the dimension that changed goes up — the drawer merges it into the
+  // latest qualification, not into this render's (possibly stale) copy.
   const handleChange = (key: string, value: number) => {
-    onUpdate({ ...meddpicc, [key]: value });
+    void onSetLevel(key, value);
   };
 
-  const handleNotesSave = (key: string, detail: MeddpiccFieldDetail | undefined, notes: string) => {
-    const trimmed = notes.trim();
-    void onUpdateDetail(key, {
-      ...(detail ?? {}),
-      notes: trimmed || undefined,
-      updated_at: new Date().toISOString(),
-    });
+  const handleNotesSave = (key: string, notes: string) => {
+    void onSaveNotes(key, notes);
   };
 
   // A dimension's level only counts toward the score if it has actual
@@ -3118,7 +3171,7 @@ function MeddpiccPanel({
               <textarea
                 key={`${dim.key}-${detail?.updated_at ?? "empty"}`}
                 defaultValue={detail?.notes ?? ""}
-                onBlur={(event) => handleNotesSave(dim.key, detail, event.target.value)}
+                onBlur={(event) => handleNotesSave(dim.key, event.target.value)}
                 placeholder={`Add notes for ${dim.label}: who/what did we identify, and what evidence supports it?`}
                 rows={3}
                 style={{
