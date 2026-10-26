@@ -27,6 +27,10 @@ describe("shouldAutoIndex", () => {
     expect(shouldAutoIndex(null, "folder-b", status(12))).toBe(true);
   });
 
+  it("syncs when the status describes a different folder than the one selected", () => {
+    expect(shouldAutoIndex(undefined, "folder-b", status(12))).toBe(true);
+  });
+
   it("does nothing without a folder or for the same folder", () => {
     expect(shouldAutoIndex(undefined, null, status(0))).toBe(false);
     expect(shouldAutoIndex("folder-a", "folder-a", status(0))).toBe(false);

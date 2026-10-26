@@ -16,6 +16,9 @@ export function shouldAutoIndex(
 ): boolean {
   if (!current || previous === current) return false;
   if (previous !== undefined) return true;
+  // The status was fetched for a different folder (picked while it loaded),
+  // so its indexed files say nothing about this one.
+  if (status?.folder_id && status.folder_id !== current) return true;
   const everIndexed = Boolean(status && (status.total_files > 0 || status.files.some((file) => file.last_indexed_at)));
   return !everIndexed;
 }
