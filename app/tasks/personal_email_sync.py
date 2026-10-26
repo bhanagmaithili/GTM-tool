@@ -205,6 +205,9 @@ async def _sync_calendar(session, connection, user, stats: dict) -> None:
             client_secret=settings.gmail_client_secret,
             days_ahead=60,
             max_results=100,
+            # Cancellations and declines come back too, so the matching
+            # meetings are marked cancelled instead of staying "scheduled".
+            include_cancelled=True,
         )
         # Persist refreshed token if calendar refresh rotated it
         if updated_token is not connection.token_data:
@@ -218,6 +221,7 @@ async def _sync_calendar(session, connection, user, stats: dict) -> None:
             )
             stats["meetings_from_calendar"] = cal_stats["meetings_created"]
             stats["meetings_updated_from_calendar"] = cal_stats["meetings_updated"]
+            stats["meetings_cancelled_from_calendar"] = cal_stats.get("meetings_cancelled", 0)
             logger.info(
                 "calendar_sync: %s → %d new, %d updated meetings",
                 connection.email_address,
