@@ -1,5 +1,6 @@
 import logging
 import json
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Optional
 from urllib.parse import quote
@@ -136,9 +137,9 @@ def _normalize_close_reason(
 
 
 def _close_qualification(
-    deal: Deal, target_stage: str, reason: str, reason_detail: str | None, at: datetime
+    base_qualification: object, target_stage: str, reason: str, reason_detail: str | None, at: datetime
 ) -> dict:
-    """Deal.qualification with the close reason merged in.
+    """``base_qualification`` with the close reason merged in.
 
     Returns a NEW dict — in-place mutation of the JSONB attribute is a silent
     no-op (no change event, nothing persisted). ``close_reason`` holds the
@@ -146,12 +147,124 @@ def _close_qualification(
     ``close_outcome`` / ``closed_reason_at`` keys mirror what the drawer's
     old free-text flow wrote, so existing readers keep working.
     """
-    qualification = dict(deal.qualification or {})
+    qualification = dict(base_qualification) if isinstance(base_qualification, dict) else {}
     qualification["close_reason"] = reason
     qualification["close_reason_detail"] = reason_detail
     qualification["close_outcome"] = "won" if target_stage == "closed_won" else "lost"
     qualification["closed_reason_at"] = at.isoformat()
     return qualification
+
+
+# ── Stage transitions ────────────────────────────────────────────────────────
+# Every write path that changes Deal.stage (PUT, PATCH, PATCH /stage, bulk)
+# goes through _begin_stage_transition + _finish_stage_transition, and alerts
+# after commit. The paths used to each carry their own copy, and they had
+# drifted: PUT skipped the closed_lost reason requirement, the alert email and
+# the demo backfill; bulk skipped the backfill and the alert.
+
+
+@dataclass
+class _StageMove:
+    """One committed stage move, as the alert email reports it."""
+
+    deal_name: str
+    from_stage: str
+    to_stage: str
+    at: datetime
+
+
+async def _begin_stage_transition(
+    session,
+    deal: Deal,
+    to_stage: str,
+    *,
+    user,
+    source: str,
+    at: datetime,
+    reason: str | None = None,
+    reason_detail: str | None = None,
+    base_qualification: object = None,
+    note: str = "",
+) -> dict:
+    """Validate a stage move and stage its audit rows; return the column updates.
+
+    Raises ValidationError before touching the session when the close reason
+    is missing or invalid (closed_lost requires one). Otherwise adds the
+    stage_change activity and the history row, and returns ``stage`` /
+    ``stage_entered_at`` / ``days_in_stage`` (plus ``qualification`` when the
+    move closes the deal) for the caller to apply with its other changes, so
+    the row and its audit trail commit together. ``base_qualification`` is the
+    qualification the close reason merges into when the same write also edits
+    it; it defaults to the stored one.
+    """
+    close_reason, close_reason_detail = _normalize_close_reason(to_stage, reason, reason_detail)
+    session.add(
+        Activity(
+            deal_id=deal.id,
+            type="stage_change",
+            source="system",
+            content=f"Stage moved from {deal.stage} to {to_stage}{note}",
+            created_by_id=user.id,
+        )
+    )
+    await record_stage_transition(
+        session,
+        deal_id=deal.id,
+        from_stage=deal.stage,
+        to_stage=to_stage,
+        changed_by_id=user.id,
+        source=source,
+        changed_at=at,
+        reason=close_reason,
+    )
+    updates: dict = {"stage": to_stage, "stage_entered_at": at, "days_in_stage": 0}
+    if close_reason:
+        base = deal.qualification if base_qualification is None else base_qualification
+        updates["qualification"] = _close_qualification(
+            base, to_stage, close_reason, close_reason_detail, at
+        )
+    return updates
+
+
+async def _finish_stage_transition(session, deal: Deal, *, source: str, at: datetime) -> None:
+    """Side effects of a move, once the deal row carries its new stage."""
+    await record_deal_stage_milestone(
+        session,
+        deal=deal,
+        stage=deal.stage,
+        reached_at=deal.stage_entered_at or at,
+        source=source,
+    )
+    # Paths into demo_scheduled besides creating the deal (create_deal) and
+    # accepting the bell notification (notifications.py): a rep moving an
+    # EXISTING deal here. No activity_id travels with a stage change, so the
+    # same orphan-call sweep as create_deal applies — see
+    # disposition_effects.backfill_orphaned_meeting_booked_calls. Tungsten
+    # Automation 2026-09-10: Mahesh's call logged demo_scheduled_booked, then
+    # he moved the deal's stage directly instead of accepting the notification,
+    # leaving the call deal_id=NULL and the report showing "Pending".
+    if deal.stage == "demo_scheduled" and deal.company_id:
+        try:
+            from app.services.disposition_effects import backfill_orphaned_meeting_booked_calls
+
+            # Savepoint: a failed best-effort backfill must not abort the move.
+            async with session.begin_nested():
+                await backfill_orphaned_meeting_booked_calls(
+                    session, company_id=deal.company_id, deal_id=deal.id,
+                    deal_created_at=at,
+                )
+        except Exception:
+            logger.exception("stage move: meeting-booked call backfill failed for %s", deal.id)
+
+
+def _schedule_stage_alert(background_tasks, moves: list[_StageMove], user) -> None:
+    if background_tasks is None or not moves:
+        return
+    background_tasks.add_task(
+        _send_stage_change_alert_background,
+        moves,
+        user.name or user.email,
+    )
 
 
 # ── Board ────────────────────────────────────────────────────────────────────
@@ -478,12 +591,18 @@ class BulkDealUpdate(BaseModel):
 
 
 @router.post("/bulk-update", response_model=dict)
-async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: CurrentUser):
+async def bulk_update_deals(
+    payload: BulkDealUpdate,
+    session: DBSession,
+    _user: CurrentUser,
+    background_tasks: BackgroundTasks = None,
+):
     """Apply the same change (stage / owner / tags) to many deals at once.
 
-    Mirrors the per-deal update side effects: stage moves record a stage_change
-    activity, a stage milestone, and a stage-history transition so velocity and
-    the timeline stay accurate. Missing deal ids are skipped.
+    Stage moves go through the same transition path as a single move (close
+    reason rule, activity, milestone, stage history, demo backfill) and the
+    whole batch commits once. One alert email lists every deal moved. Missing
+    deal ids are skipped.
     """
     if not payload.deal_ids:
         raise ValidationError("deal_ids is required")
@@ -494,6 +613,7 @@ async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: 
     now = datetime.utcnow()
     valid_cache: dict[str, frozenset[str]] = {}
     updated_ids: list = []
+    moves: list[_StageMove] = []
     # One IN() fetch instead of up-to-200 session.get round trips. Scope the
     # fetch to deals the caller may see so a non-admin can't mutate deals they
     # don't own; ids they can't see are simply absent from the map and the loop
@@ -510,11 +630,9 @@ async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: 
         ).scalars()
     }
 
-    # Validate every stage transition BEFORE mutating anything. The check used
-    # to run mid-loop with per-deal commits, so one prospect mixed into a deal
-    # selection 422'd the request AFTER earlier deals were already committed
-    # (and the most recent one lost its audit/stage-history rows to the
-    # rollback). Now an invalid stage fails cleanly with nothing changed.
+    # Validate every stage transition BEFORE staging anything, so one prospect
+    # mixed into a deal selection — or a closed_lost move without a reason —
+    # 422s with nothing changed.
     if payload.stage:
         for deal in deals_by_id.values():
             if payload.stage == deal.stage:
@@ -523,15 +641,7 @@ async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: 
                 valid_cache[deal.pipeline_type] = await _valid_stages(session, deal.pipeline_type)
             if payload.stage not in valid_cache[deal.pipeline_type]:
                 raise ValidationError(f"Invalid stage. Must be one of: {sorted(valid_cache[deal.pipeline_type])}")
-
-    # Close reason: validated up-front (before any mutation) so a missing
-    # reason on a closed_lost bulk move 422s with nothing changed.
-    close_reason: Optional[str] = None
-    close_reason_detail: Optional[str] = None
-    if payload.stage:
-        close_reason, close_reason_detail = _normalize_close_reason(
-            payload.stage, payload.reason, payload.reason_detail
-        )
+        _normalize_close_reason(payload.stage, payload.reason, payload.reason_detail)
 
     for deal_id in payload.deal_ids:
         deal = deals_by_id.get(deal_id)
@@ -540,13 +650,7 @@ async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: 
 
         update_data: dict = {}
         previous_stage = deal.stage
-        stage_changed = False
-
-        if payload.stage and payload.stage != deal.stage:
-            update_data["stage"] = payload.stage
-            update_data["stage_entered_at"] = now
-            update_data["days_in_stage"] = 0
-            stage_changed = True
+        stage_changed = bool(payload.stage) and payload.stage != deal.stage
 
         if payload.reassign and payload.assigned_to_id != deal.assigned_to_id:
             update_data["assigned_to_id"] = payload.assigned_to_id
@@ -559,38 +663,39 @@ async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: 
 
         # Nothing actually changes for this deal: no write, no count, no
         # broadcast (each broadcast makes every open Pipeline tab refetch).
-        if not update_data:
+        if not update_data and not stage_changed:
             continue
 
-        if stage_changed and close_reason:
-            # New dict per deal (JSONB in-place mutation is a silent no-op).
-            update_data["qualification"] = _close_qualification(
-                deal, payload.stage, close_reason, close_reason_detail, now
+        if stage_changed:
+            update_data.update(
+                await _begin_stage_transition(
+                    session,
+                    deal,
+                    payload.stage,
+                    user=_user,
+                    source="bulk_update",
+                    at=now,
+                    reason=payload.reason,
+                    reason_detail=payload.reason_detail,
+                    note=" (bulk)",
+                )
             )
 
         update_data["updated_at"] = now
-        upd = await repo.update(deal, update_data)
-        updated_ids.append(deal_id)
+        upd = await repo.update(deal, update_data, commit=False)
+        updated_ids.append((deal_id, upd.stage if stage_changed else None))
 
         if stage_changed:
-            session.add(Activity(
-                deal_id=deal_id, type="stage_change", source="system",
-                content=f"Stage moved from {previous_stage} to {upd.stage} (bulk)",
-                created_by_id=_user.id,
-            ))
-            await record_deal_stage_milestone(
-                session, deal=upd, stage=upd.stage,
-                reached_at=upd.stage_entered_at or upd.updated_at, source="bulk_update",
-            )
-            await record_stage_transition(
-                session, deal_id=deal_id, from_stage=previous_stage, to_stage=upd.stage,
-                changed_by_id=_user.id, source="bulk_update", changed_at=upd.stage_entered_at,
-                reason=close_reason,
-            )
+            await _finish_stage_transition(session, upd, source="bulk_update", at=now)
+            moves.append(_StageMove(upd.name, previous_stage, upd.stage, now))
 
     await session.commit()
-    for deal_id in updated_ids:
-        broadcaster.publish_deal_change("deal.updated", str(deal_id))
+    for deal_id, new_stage in updated_ids:
+        if new_stage:
+            broadcaster.publish_deal_change("deal.stage_changed", str(deal_id), new_stage)
+        else:
+            broadcaster.publish_deal_change("deal.updated", str(deal_id))
+    _schedule_stage_alert(background_tasks, moves, _user)
     return {"updated": len(updated_ids)}
 
 
@@ -611,14 +716,23 @@ async def get_deal(deal_id: UUID, session: DBSession, _user: CurrentUser):
 # ── Update ───────────────────────────────────────────────────────────────────
 
 @router.put("/{deal_id}", response_model=DealRead)
-async def update_deal(deal_id: UUID, payload: DealUpdate, session: DBSession, _user: CurrentUser):
+async def update_deal(
+    deal_id: UUID,
+    payload: DealUpdate,
+    session: DBSession,
+    _user: CurrentUser,
+    background_tasks: BackgroundTasks = None,
+):
     repo = DealRepository(session)
     deal = await _get_deal_for_update(session, deal_id)
     view_all = _user.is_admin or await can_view_all_deals(session, _user)
     if not can_see_deal(deal, _user, view_all):
         raise NotFoundError(f"Deal {deal_id} not found")
     update_data = payload.model_dump(exclude_unset=True)
-    stage_changed = False
+    # Not columns: the win/loss reason travels beside a stage change, exactly
+    # as on PATCH /deals/{id}/stage.
+    close_reason = update_data.pop("reason", None)
+    close_reason_detail = update_data.pop("reason_detail", None)
     previous_stage = deal.stage
     previous_company_id = deal.company_id
 
@@ -653,15 +767,13 @@ async def update_deal(deal_id: UUID, payload: DealUpdate, session: DBSession, _u
     ):
         update_data["next_step_due_at"] = _default_next_step_due()
 
-    # Validate stage if changed
-    if "stage" in update_data and update_data["stage"] != deal.stage:
+    now = datetime.utcnow()
+    stage_changed = "stage" in update_data
+    if stage_changed:
         pt = update_data.get("pipeline_type", deal.pipeline_type)
         valid = await _valid_stages(session, pt)
         if update_data["stage"] not in valid:
             raise ValidationError(f"Invalid stage. Must be one of: {sorted(valid)}")
-        update_data["stage_entered_at"] = datetime.utcnow()
-        update_data["days_in_stage"] = 0
-        stage_changed = True
 
     # Detect demo reschedule: close_date_est changed to a new value on a
     # demo_scheduled deal that already had a date set. Logged as a separate
@@ -710,62 +822,53 @@ async def update_deal(deal_id: UUID, payload: DealUpdate, session: DBSession, _u
             changes.append(f"Close date set to {new_iso}")
         else:
             changes.append(f"Close date cleared (was {old_close})")
-    if "next_step" in update_data and update_data["next_step"] != _normalize_optional_text(deal.next_step):
+    if "next_step" in update_data:
         changes.append(_summarize_text_change("Next step", update_data["next_step"]))
-        # Only stamp next_step_updated_at when the text itself changed —
-        # ignore no-op writes that send the same string back.
-        update_data["next_step_updated_at"] = datetime.utcnow()
-    if "qualification_reason" in update_data and update_data["qualification_reason"] != _normalize_optional_text(deal.qualification_reason):
+        # Only stamp next_step_updated_at when the text itself changed (no-op
+        # restatements were dropped above).
+        update_data["next_step_updated_at"] = now
+    if "qualification_reason" in update_data:
         changes.append(_summarize_text_change("Qualification criteria", update_data["qualification_reason"]))
-    if "description" in update_data and update_data["description"] != _normalize_optional_text(deal.description):
+    if "description" in update_data:
         changes.append(_summarize_text_change("Description", update_data["description"]))
 
-    update_data["updated_at"] = datetime.utcnow()
+    update_data["updated_at"] = now
 
-    # Stage audit rows are added BEFORE repo.update — which commits internally —
-    # so the deal row and its history/activity land in ONE transaction. The old
-    # order (update-commit, then history, then a second commit) could crash in
-    # between and leave a moved deal with no audit row, which is exactly the
-    # drift stage-history analytics cannot detect.
+    # The stage audit rows are staged BEFORE the row is written and everything
+    # commits once below, so a moved deal can never be left without its
+    # history row (the drift stage-history analytics cannot detect).
     if stage_changed:
-        session.add(
-            Activity(
-                deal_id=deal_id,
-                type="stage_change",
-                source="system",
-                content=f"Stage moved from {previous_stage} to {update_data['stage']}",
-                created_by_id=_user.id,
+        update_data.update(
+            await _begin_stage_transition(
+                session,
+                deal,
+                update_data["stage"],
+                user=_user,
+                source="deal_update",
+                at=now,
+                reason=close_reason,
+                reason_detail=close_reason_detail,
+                # A qualification edited in this same request is the base the
+                # close reason merges into (an explicit null means "start empty").
+                base_qualification=(update_data["qualification"] or {}) if "qualification" in update_data else None,
             )
         )
-        await record_stage_transition(
-            session,
-            deal_id=deal_id,
-            from_stage=previous_stage,
-            to_stage=update_data["stage"],
-            changed_by_id=_user.id,
-            source="deal_update",
-            changed_at=update_data.get("stage_entered_at"),
-        )
 
-    updated = await repo.update(deal, update_data)
+    updated = await repo.update(deal, update_data, commit=False)
 
     # Re-link the account's contacts when the deal is pointed at a (new) company.
     company_changed = updated.company_id is not None and updated.company_id != previous_company_id
     if company_changed:
         try:
             from app.services.deal_linker import reconcile_deal_stakeholders
-            await reconcile_deal_stakeholders(session, updated, create_from_signals=False)
+
+            async with session.begin_nested():
+                await reconcile_deal_stakeholders(session, updated, create_from_signals=False)
         except Exception:
             logger.exception("deal update: stakeholder link failed for %s", deal_id)
 
     if stage_changed:
-        await record_deal_stage_milestone(
-            session,
-            deal=updated,
-            stage=updated.stage,
-            reached_at=updated.stage_entered_at or updated.updated_at,
-            source="deal_update",
-        )
+        await _finish_stage_transition(session, updated, source="deal_update", at=now)
 
     if changes:
         activity = Activity(
@@ -786,19 +889,30 @@ async def update_deal(deal_id: UUID, payload: DealUpdate, session: DBSession, _u
             created_by_id=_user.id,
         ))
 
-    if stage_changed or changes or close_date_rescheduled or company_changed:
-        await session.commit()
+    await session.commit()
 
     kind = "deal.stage_changed" if stage_changed else "deal.updated"
     broadcaster.publish_deal_change(kind, str(deal_id), updated.stage)
+    if stage_changed:
+        _schedule_stage_alert(
+            background_tasks,
+            [_StageMove(updated.name, previous_stage, updated.stage, now)],
+            _user,
+        )
 
     return await repo.get_with_joins(deal_id) or updated
 
 
 @router.patch("/{deal_id}", response_model=DealRead)
-async def patch_deal(deal_id: UUID, payload: DealUpdate, session: DBSession, _user: CurrentUser):
+async def patch_deal(
+    deal_id: UUID,
+    payload: DealUpdate,
+    session: DBSession,
+    _user: CurrentUser,
+    background_tasks: BackgroundTasks = None,
+):
     """PATCH alias for update_deal — same logic."""
-    return await update_deal(deal_id, payload, session, _user)
+    return await update_deal(deal_id, payload, session, _user, background_tasks)
 
 
 @router.post("/{deal_id}/meddpicc/auto-fill", response_model=DealRead)
@@ -847,17 +961,15 @@ class DealStageMoveRequest(BaseModel):
 
 
 async def _send_stage_change_alert_background(
-    deal_name: str,
-    from_stage: str,
-    to_stage: str,
+    moves: list[_StageMove],
     changed_by_name: str,
-    changed_at: datetime,
 ) -> None:
-    """Live email alert for a stage move — every move, any deal, any stage,
-    sent right away rather than batched into the weekly CRM Digest. Opens its
-    own session (the request's is long gone by the time this runs) and never
-    lets a send failure surface back to the rep — the stage move itself
-    already committed and returned before this even starts.
+    """Live email alert for stage moves — every move, any deal, any stage,
+    sent right away rather than batched into the weekly CRM Digest. A bulk
+    move sends ONE email listing every deal it moved. Opens its own session
+    (the request's is long gone by the time this runs) and never lets a send
+    failure surface back to the rep — the move itself already committed and
+    returned before this even starts.
 
     Sent via the workspace's connected Gmail "report sender" (same account
     the scheduled sales reports and weekly digest use — see weekly_digest.py),
@@ -873,6 +985,9 @@ async def _send_stage_change_alert_background(
     from app.services.analytics_settings import get_analytics_settings
     from app.services.deal_stages import get_configured_deal_stages
 
+    if not moves:
+        return
+    label_for_log = moves[0].deal_name if len(moves) == 1 else f"{len(moves)} deals"
     async with AsyncSessionLocal() as session:
         try:
             settings = await get_analytics_settings(session)
@@ -888,44 +1003,59 @@ async def _send_stage_change_alert_background(
                 or not settings_row.report_sender_token_data
             ):
                 logger.warning(
-                    "stage-change alert: report sender Gmail account not connected — skipping deal %s",
-                    deal_name,
+                    "stage-change alert: report sender Gmail account not connected — skipping %s",
+                    label_for_log,
                 )
                 return
             if settings_row.report_sender_email.lower() != settings_row.report_sender_connected_email.lower():
                 logger.warning(
-                    "stage-change alert: configured sender %s does not match connected Gmail %s — skipping deal %s",
-                    settings_row.report_sender_email, settings_row.report_sender_connected_email, deal_name,
+                    "stage-change alert: configured sender %s does not match connected Gmail %s — skipping %s",
+                    settings_row.report_sender_email, settings_row.report_sender_connected_email, label_for_log,
                 )
                 return
 
             stages = await get_configured_deal_stages(session)
             label_by_id = {s["id"]: s["label"] for s in stages}
-            from_label = label_by_id.get(from_stage, from_stage.replace("_", " ").title())
-            to_label = label_by_id.get(to_stage, to_stage.replace("_", " ").title())
-            when_str = changed_at.strftime("%b %d, %Y, %I:%M %p") + " UTC"
 
-            safe_deal = html.escape(deal_name)
-            safe_move = html.escape(f"{from_label} → {to_label}")
+            def _label(stage: str) -> str:
+                return label_by_id.get(stage, stage.replace("_", " ").title())
+
+            cell = "padding:8px 14px;border:1px solid #dde3ec;"
             safe_by = html.escape(changed_by_name)
+            html_rows: list[str] = []
+            plain_rows: list[str] = []
+            for move in moves:
+                from_label, to_label = _label(move.from_stage), _label(move.to_stage)
+                when_str = move.at.strftime("%b %d, %Y, %I:%M %p") + " UTC"
+                html_rows.append(
+                    f"""
+              <tr>
+                <td style="{cell}font-weight:700;">{html.escape(move.deal_name)}</td>
+                <td style="{cell}">{html.escape(f"{from_label} → {to_label}")}</td>
+                <td style="{cell}">{safe_by}</td>
+                <td style="{cell}">{html.escape(when_str)}</td>
+              </tr>"""
+                )
+                plain_rows.append(
+                    f"Deal: {move.deal_name}\nMove: {from_label} -> {to_label}\nChanged by: {changed_by_name}\nWhen: {when_str}"
+                )
             html_body = f"""
             <table style="border-collapse:collapse;font-family:-apple-system,sans-serif;font-size:14px;color:#1f2d3d;">
               <tr style="background:#f4f6fa;">
-                <th style="padding:8px 14px;text-align:left;border:1px solid #dde3ec;">Deal</th>
-                <th style="padding:8px 14px;text-align:left;border:1px solid #dde3ec;">Move</th>
-                <th style="padding:8px 14px;text-align:left;border:1px solid #dde3ec;">Changed by</th>
-                <th style="padding:8px 14px;text-align:left;border:1px solid #dde3ec;">When</th>
-              </tr>
-              <tr>
-                <td style="padding:8px 14px;border:1px solid #dde3ec;font-weight:700;">{safe_deal}</td>
-                <td style="padding:8px 14px;border:1px solid #dde3ec;">{safe_move}</td>
-                <td style="padding:8px 14px;border:1px solid #dde3ec;">{safe_by}</td>
-                <td style="padding:8px 14px;border:1px solid #dde3ec;">{html.escape(when_str)}</td>
-              </tr>
+                <th style="{cell}text-align:left;">Deal</th>
+                <th style="{cell}text-align:left;">Move</th>
+                <th style="{cell}text-align:left;">Changed by</th>
+                <th style="{cell}text-align:left;">When</th>
+              </tr>{"".join(html_rows)}
             </table>
             """
-            plain_body = f"Deal: {deal_name}\nMove: {from_label} -> {to_label}\nChanged by: {changed_by_name}\nWhen: {when_str}"
-            subject = f"Pipeline move: {deal_name} → {to_label}"
+            plain_body = "\n\n".join(plain_rows)
+            if len(moves) == 1:
+                subject = f"Pipeline move: {moves[0].deal_name} → {_label(moves[0].to_stage)}"
+            else:
+                targets = {move.to_stage for move in moves}
+                suffix = f" → {_label(targets.pop())}" if len(targets) == 1 else ""
+                subject = f"Pipeline move: {len(moves)} deals{suffix}"
 
             token_data = settings_row.report_sender_token_data
             reconnect_failure: dict | None = None
@@ -944,7 +1074,7 @@ async def _send_stage_change_alert_background(
                         from_name="Beacon Pipeline Alerts",
                     )
                 except Exception as exc:
-                    logger.exception("stage-change alert: send to %s failed for deal %s", email, deal_name)
+                    logger.exception("stage-change alert: send to %s failed for %s", email, label_for_log)
                     result = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
                 if result.get("reconnect_required"):
                     reconnect_failure = dict(result)
@@ -962,7 +1092,7 @@ async def _send_stage_change_alert_background(
             session.add(settings_row)
             await session.commit()
         except Exception:
-            logger.exception("stage-change alert background task failed for deal %s", deal_name)
+            logger.exception("stage-change alert background task failed for %s", label_for_log)
 
 
 @router.patch("/{deal_id}/stage", response_model=DealRead)
@@ -978,7 +1108,7 @@ async def move_stage(
         raise ValidationError("stage is required")
 
     repo = DealRepository(session)
-    deal = await repo.get_or_raise(deal_id)
+    deal = await _get_deal_for_update(session, deal_id)
     view_all = _user.is_admin or await can_view_all_deals(session, _user)
     if not can_see_deal(deal, _user, view_all):
         raise NotFoundError(f"Deal {deal_id} not found")
@@ -991,84 +1121,27 @@ async def move_stage(
     if new_stage == old_stage:
         return await repo.get_with_joins(deal_id)
 
-    close_reason, close_reason_detail = _normalize_close_reason(
-        new_stage, body.reason, body.reason_detail
-    )
-
     transition_at = datetime.utcnow()
-    # Audit rows FIRST, then repo.update (which commits) — one transaction, so
-    # a crash can never leave a moved deal without its history row.
-    session.add(
-        Activity(
-            deal_id=deal_id,
-            type="stage_change",
-            source="system",
-            content=f"Stage moved from {old_stage} to {new_stage}",
-            created_by_id=_user.id,
-        )
-    )
-    await record_stage_transition(
+    update_data = await _begin_stage_transition(
         session,
-        deal_id=deal_id,
-        from_stage=old_stage,
-        to_stage=new_stage,
-        changed_by_id=_user.id,
+        deal,
+        new_stage,
+        user=_user,
         source="stage_move",
-        changed_at=transition_at,
-        reason=close_reason,
+        at=transition_at,
+        reason=body.reason,
+        reason_detail=body.reason_detail,
     )
-    update_data: dict = {
-        "stage": new_stage,
-        "stage_entered_at": transition_at,
-        "days_in_stage": 0,
-        "updated_at": transition_at,
-    }
-    if close_reason:
-        # New dict, never in-place (JSONB mutation without reassignment is a
-        # silent no-op that persists nothing).
-        update_data["qualification"] = _close_qualification(
-            deal, new_stage, close_reason, close_reason_detail, transition_at
-        )
-    await repo.update(deal, update_data)
-
-    await record_deal_stage_milestone(
-        session,
-        deal=deal,
-        stage=new_stage,
-        reached_at=deal.stage_entered_at or deal.updated_at,
-        source="stage_move",
-    )
-
-    # Third path into demo_scheduled, after direct creation (deals.py
-    # create_deal) and accepting the bell notification (notifications.py):
-    # a rep manually drags an EXISTING deal's stage here. No activity_id
-    # travels with a stage-move request, so the same orphan-call sweep as
-    # create_deal applies — see disposition_effects.backfill_orphaned_
-    # meeting_booked_calls. Tungsten Automation 2026-09-10: Mahesh's call
-    # logged demo_scheduled_booked, then he moved the deal's stage directly
-    # instead of accepting the notification, leaving the call deal_id=NULL
-    # and the report showing "Pending".
-    if new_stage == "demo_scheduled" and deal.company_id:
-        try:
-            from app.services.disposition_effects import backfill_orphaned_meeting_booked_calls
-            await backfill_orphaned_meeting_booked_calls(
-                session, company_id=deal.company_id, deal_id=deal.id,
-                deal_created_at=transition_at,
-            )
-        except Exception:
-            logger.exception("stage move: meeting-booked call backfill failed for %s", deal.id)
-
+    update_data["updated_at"] = transition_at
+    await repo.update(deal, update_data, commit=False)
+    await _finish_stage_transition(session, deal, source="stage_move", at=transition_at)
     await session.commit()
 
     broadcaster.publish_deal_change("deal.stage_changed", str(deal_id), new_stage)
-
-    background_tasks.add_task(
-        _send_stage_change_alert_background,
-        deal.name,
-        old_stage,
-        new_stage,
-        _user.name or _user.email,
-        transition_at,
+    _schedule_stage_alert(
+        background_tasks,
+        [_StageMove(deal.name, old_stage, new_stage, transition_at)],
+        _user,
     )
 
     return await repo.get_with_joins(deal_id)

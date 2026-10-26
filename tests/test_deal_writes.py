@@ -74,7 +74,7 @@ def no_side_effects(monkeypatch):
     monkeypatch.setattr(deals, "record_deal_stage_milestone", AsyncMock())
     monkeypatch.setattr(deals, "record_stage_transition", AsyncMock())
 
-    async def fake_update(self, obj, data):
+    async def fake_update(self, obj, data, *, commit=True):
         for key, value in data.items():
             setattr(obj, key, value)
         return obj
@@ -218,3 +218,126 @@ async def test_real_change_still_writes_and_broadcasts(put_env, published):
     assert deal.priority == "high"
     assert [event[0] for event in published] == ["deal.updated"]
     session.commit.assert_awaited()
+
+
+# ── One stage-transition path for PUT, PATCH, move and bulk ──────────────────
+
+
+class _Tasks:
+    def __init__(self):
+        self.calls = []
+
+    def add_task(self, fn, *args, **kwargs):
+        self.calls.append((fn, args, kwargs))
+
+
+@pytest.fixture
+def transition_env(monkeypatch, put_env):
+    monkeypatch.setattr(deals, "_valid_stages", AsyncMock(return_value=frozenset({
+        "demo_scheduled", "demo_done", "closed_won", "closed_lost",
+    })))
+    backfill = AsyncMock()
+    import app.services.disposition_effects as disposition_effects
+
+    monkeypatch.setattr(disposition_effects, "backfill_orphaned_meeting_booked_calls", backfill)
+    return SimpleNamespace(build=put_env, backfill=backfill)
+
+
+async def test_put_to_closed_lost_requires_a_reason_like_a_move(transition_env):
+    deal = _deal(stage="demo_done")
+    session = transition_env.build(deal)
+
+    with pytest.raises(deals.ValidationError):
+        await deals.update_deal(deal.id, deals.DealUpdate(stage="closed_lost"), session, _user())
+    assert deal.stage == "demo_done"
+    session.commit.assert_not_awaited()
+
+
+async def test_put_stage_change_records_reason_alerts_and_commits_once(transition_env, published):
+    deal = _deal(stage="demo_done", qualification={"meddpicc": {"metrics": 1}})
+    session = transition_env.build(deal)
+    tasks = _Tasks()
+
+    payload = deals.DealUpdate(stage="closed_lost", reason="budget", reason_detail="Frozen")
+    await deals.update_deal(deal.id, payload, session, _user(), tasks)
+
+    assert deal.stage == "closed_lost"
+    assert deal.qualification["close_reason"] == "budget"
+    assert deal.qualification["close_reason_detail"] == "Frozen"
+    assert deal.qualification["meddpicc"] == {"metrics": 1}
+    deals.record_stage_transition.assert_awaited_once()
+    assert deals.record_stage_transition.call_args.kwargs["reason"] == "budget"
+    deals.record_deal_stage_milestone.assert_awaited_once()
+    assert session.commit.await_count == 1
+    assert [event[0] for event in published] == ["deal.stage_changed"]
+    (fn, args, _), = tasks.calls
+    assert fn is deals._send_stage_change_alert_background
+    assert [(m.from_stage, m.to_stage) for m in args[0]] == [("demo_done", "closed_lost")]
+
+
+async def test_put_reason_merges_with_a_qualification_edit_in_the_same_request(transition_env):
+    deal = _deal(stage="demo_done", qualification={"meddpicc": {"metrics": 1}})
+    session = transition_env.build(deal)
+
+    payload = deals.DealUpdate(
+        stage="closed_won",
+        reason="other",
+        qualification={"meddpicc": {"champion": 3}},
+    )
+    await deals.update_deal(deal.id, payload, session, _user())
+
+    assert deal.qualification["meddpicc"] == {"metrics": 1, "champion": 3}
+    assert deal.qualification["close_outcome"] == "won"
+
+
+async def test_put_into_demo_scheduled_runs_the_demo_backfill(transition_env):
+    deal = _deal(stage="demo_done")
+    session = transition_env.build(deal)
+
+    await deals.update_deal(deal.id, deals.DealUpdate(stage="demo_scheduled"), session, _user())
+
+    transition_env.backfill.assert_awaited_once()
+    assert transition_env.backfill.call_args.kwargs["deal_id"] == deal.id
+
+
+async def test_move_stage_shares_the_transition(transition_env, published):
+    deal = _deal(stage="demo_done")
+    session = transition_env.build(deal)
+    tasks = _Tasks()
+
+    await deals.move_stage(
+        deal.id, deals.DealStageMoveRequest(stage="demo_scheduled"), session, _user(), tasks
+    )
+
+    assert deal.stage == "demo_scheduled"
+    transition_env.backfill.assert_awaited_once()
+    assert session.commit.await_count == 1
+    assert len(tasks.calls) == 1
+
+
+async def test_bulk_stage_move_sends_one_alert_listing_every_deal(transition_env, published):
+    first, second = _deal(stage="demo_done"), _deal(stage="demo_done")
+    session = _session([first, second])
+    tasks = _Tasks()
+
+    payload = deals.BulkDealUpdate(deal_ids=[first.id, second.id], stage="demo_scheduled")
+    result = await deals.bulk_update_deals(payload, session, _user(), tasks)
+
+    assert result == {"updated": 2}
+    assert transition_env.backfill.await_count == 2
+    assert session.commit.await_count == 1
+    assert [event[0] for event in published] == ["deal.stage_changed", "deal.stage_changed"]
+    (fn, args, _), = tasks.calls
+    assert [m.deal_name for m in args[0]] == [first.name, second.name]
+
+
+async def test_bulk_closed_lost_without_reason_changes_nothing(transition_env):
+    deal = _deal(stage="demo_done")
+    session = _session([deal])
+
+    with pytest.raises(deals.ValidationError):
+        await deals.bulk_update_deals(
+            deals.BulkDealUpdate(deal_ids=[deal.id], stage="closed_lost"), session, _user()
+        )
+    assert deal.stage == "demo_done"
+    session.add.assert_not_called()

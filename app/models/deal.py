@@ -359,6 +359,11 @@ class DealUpdate(SQLModel):
     # owner_id removed — dead free-text column; see DealCreate note.
     email_cc_alias: Optional[str] = None
     commit_to_deal: Optional[bool] = None
+    # Not columns: the win/loss close reason for a `stage` change made through
+    # PUT/PATCH (same rules as PATCH /deals/{id}/stage — closed_lost needs
+    # one). Popped before the row is written; ignored without a stage change.
+    reason: Optional[str] = None
+    reason_detail: Optional[str] = None
 
     @field_validator("next_step_due_at", mode="before")
     @classmethod

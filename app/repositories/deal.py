@@ -201,15 +201,22 @@ class DealRepository(BaseRepository[Deal]):
         company = await self.session.get(Company, company_id)
         return company.name if company else None
 
-    async def create(self, data: dict) -> Deal:
+    async def create(self, data: dict, *, commit: bool = True) -> Deal:
+        """Insert a deal. ``commit=False`` only flushes (the id is then set),
+        so the caller can write the deal's audit rows in the same transaction."""
         if not data.get("email_cc_alias"):
             account_name = await self._account_name_for_alias(data.get("company_id"))
             data["email_cc_alias"] = await self.generate_unique_email_cc_alias(
                 account_name or str(data.get("name") or "deal")
             )
-        return await super().create(data)
+        if commit:
+            return await super().create(data)
+        deal = Deal(**data)
+        self.session.add(deal)
+        await self.session.flush()
+        return deal
 
-    async def update(self, obj: Deal, data: dict) -> Deal:
+    async def update(self, obj: Deal, data: dict, *, commit: bool = True) -> Deal:
         if "email_cc_alias" in data and data["email_cc_alias"]:
             normalized = self._slugify_alias(str(data["email_cc_alias"]))
             if normalized != obj.email_cc_alias:
@@ -226,7 +233,15 @@ class DealRepository(BaseRepository[Deal]):
             account_name = await self._account_name_for_alias(data["company_id"])
             if account_name:
                 data["email_cc_alias"] = await self.generate_unique_email_cc_alias(account_name, exclude_id=obj.id)
-        return await super().update(obj, data)
+        if commit:
+            return await super().update(obj, data)
+        # commit=False: stage the change and flush so the caller's audit rows
+        # and side effects land in the same transaction as the row itself.
+        for key, value in data.items():
+            setattr(obj, key, value)
+        self.session.add(obj)
+        await self.session.flush()
+        return obj
 
     @staticmethod
     def _email_domain(value: str | None) -> str:
