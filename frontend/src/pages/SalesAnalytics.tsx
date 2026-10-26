@@ -84,7 +84,6 @@ const PARAM_TO = "to";
 const PARAM_REPS = "reps";
 const PARAM_GEO = "geo";
 const GEO_OPTIONS = ["all", "unassigned", "America", "Rest of the World"] as const;
-const DEVELOPER_EMAILS = new Set(["sarthak@beacon.li"]);
 type SalesActivityMetric = "emails" | "manual_emails" | "instantly_emails" | "email_replies" | "calls" | "connected_calls" | "live_calls" | "linkedin_reachouts" | "meetings" | "total" | "demos_scheduled" | "demos_done" | "demos_converted" | "ae_demos_scheduled" | "ae_demos_done" | "ae_demos_converted";
 // MIRROR of the backend's connected_calls definition in
 // app/api/v1/endpoints/analytics.py. The drilldown's "Connected" toggle used to
@@ -240,11 +239,11 @@ function ChartLegend({ items }: { items: { label: string; color: string }[] }) {
     </div>
   );
 }
-function isDeveloperUser(user?: Pick<User, "email" | "name"> | null) {
-  if (!user) return false;
-  const email = (user.email || "").trim().toLowerCase();
-  const name = (user.name || "").trim().toLowerCase();
-  return DEVELOPER_EMAILS.has(email) || name === "sarthak aitha";
+// Superadmins are the app's developers, not reps: for a superadmin viewer they
+// are hidden from the rep filter and leaderboards. This used to match one
+// hard-coded email and display name.
+function isDeveloperUser(user?: Pick<User, "role"> | null) {
+  return user?.role === "superadmin";
 }
 
 function formatShortCurrency(value?: number | null) {
@@ -2940,9 +2939,15 @@ export default function SalesAnalytics() {
     ];
   })() : [];
 
+  const developerIds = useMemo(() => {
+    const ids = new Set(teamUsers.filter((teamUser) => isDeveloperUser(teamUser)).map((teamUser) => teamUser.id));
+    if (user?.id) ids.add(user.id);
+    return ids;
+  }, [teamUsers, user?.id]);
+
   const visibleRepActivity = useMemo(
-    () => (!hideDeveloper ? data?.rep_activity ?? [] : (data?.rep_activity ?? []).filter((row) => row.user_id !== user?.id && row.rep_name.toLowerCase() !== "sarthak aitha")),
-    [data?.rep_activity, hideDeveloper, user?.id],
+    () => (!hideDeveloper ? data?.rep_activity ?? [] : (data?.rep_activity ?? []).filter((row) => !row.user_id || !developerIds.has(row.user_id))),
+    [data?.rep_activity, hideDeveloper, developerIds],
   );
 
   // Split the leaderboard by role. SDRs get the demo funnel columns; AEs keep
@@ -2958,8 +2963,8 @@ export default function SalesAnalytics() {
   );
 
   const visibleRepWeeklyActivity = useMemo(
-    () => (!hideDeveloper ? data?.rep_weekly_activity ?? [] : (data?.rep_weekly_activity ?? []).filter((row) => row.user_id !== user?.id && row.rep_name.toLowerCase() !== "sarthak aitha")),
-    [data?.rep_weekly_activity, hideDeveloper, user?.id],
+    () => (!hideDeveloper ? data?.rep_weekly_activity ?? [] : (data?.rep_weekly_activity ?? []).filter((row) => !row.user_id || !developerIds.has(row.user_id))),
+    [data?.rep_weekly_activity, hideDeveloper, developerIds],
   );
 
   return (
