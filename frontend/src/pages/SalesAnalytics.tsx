@@ -56,6 +56,7 @@ import {
   type AnalyticsFilterScope,
   type PerformanceTabKey,
 } from "./sales-analytics/PerformanceTabs";
+import { resolveCustomRange } from "./sales-analytics/customRange";
 
 // "All time" is modeled as a very large day-window so the existing
 // window_days → date-range math on the backend keeps working unchanged.
@@ -2382,6 +2383,12 @@ function readDateParam(search: string, key: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : "";
 }
 
+// A link with only one end, or an inverted pair, falls back to the window.
+function initialCustomRange(search: string): { from: string; to: string } {
+  const { range } = resolveCustomRange(readDateParam(search, PARAM_FROM), readDateParam(search, PARAM_TO));
+  return range ?? { from: "", to: "" };
+}
+
 export default function SalesAnalytics() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -2418,8 +2425,12 @@ export default function SalesAnalytics() {
   const [teamUsers, setTeamUsers] = useState<User[]>([]);
   const [repFilter, setRepFilter] = useState<string[]>(() => readListParam(window.location.search, PARAM_REPS));
   const [geographyFilter, setGeographyFilter] = useState<string[]>(() => readListParam(window.location.search, PARAM_GEO));
-  const [fromDate, setFromDate] = useState(() => readDateParam(window.location.search, PARAM_FROM));
-  const [toDate, setToDate] = useState(() => readDateParam(window.location.search, PARAM_TO));
+  // fromDate/toDate are the APPLIED custom range — set only as a complete,
+  // ordered pair (see resolveCustomRange). The pickers edit the drafts.
+  const [fromDate, setFromDate] = useState(() => initialCustomRange(window.location.search).from);
+  const [toDate, setToDate] = useState(() => initialCustomRange(window.location.search).to);
+  const [fromDraft, setFromDraft] = useState(fromDate);
+  const [toDraft, setToDraft] = useState(toDate);
   // Bumped by the refresh button; the fetch effect reads the ref and clears it
   // so only that one request bypasses the 45s server cache.
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -2451,6 +2462,24 @@ export default function SalesAnalytics() {
 
   // When a custom date range is set, window buttons are ignored
   const usingCustomRange = !!(fromDate && toDate);
+  const customRangeError = resolveCustomRange(fromDraft, toDraft).error;
+
+  const updateCustomRange = (nextFrom: string, nextTo: string) => {
+    setFromDraft(nextFrom);
+    setToDraft(nextTo);
+    const { range } = resolveCustomRange(nextFrom, nextTo);
+    if (range) {
+      setFromDate(range.from);
+      setToDate(range.to);
+    }
+  };
+
+  const clearCustomRange = () => {
+    setFromDraft("");
+    setToDraft("");
+    setFromDate("");
+    setToDate("");
+  };
   const hideDeveloper = isDeveloperUser(user);
 
   const visibleTeamUsers = useMemo(
@@ -2956,7 +2985,7 @@ export default function SalesAnalytics() {
                 <button
                   key={preset.days}
                   type="button"
-                  onClick={() => { setWindowDays(preset.days); setFromDate(""); setToDate(""); }}
+                  onClick={() => { setWindowDays(preset.days); clearCustomRange(); }}
                   style={{
                     height: 34,
                     padding: "0 12px",
@@ -2978,25 +3007,35 @@ export default function SalesAnalytics() {
         {/* Date range */}
         <div style={{ display: "grid", gap: 5 }}>
           <span style={saFilterLabelStyle}>Custom range</span>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 10px", height: 34, borderRadius: 8, border: usingCustomRange ? "1px solid #cfe89a" : "1px solid #e3e9f2", background: usingCustomRange ? "#f3fbe3" : "#fff" }}>
+          <div
+            title={customRangeError || (fromDraft && !toDraft ? "Pick an end date to apply the range" : !fromDraft && toDraft ? "Pick a start date to apply the range" : undefined)}
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 10px", height: 34, borderRadius: 8, border: customRangeError ? "1px solid #f3c7cd" : usingCustomRange ? "1px solid #cfe89a" : "1px solid #e3e9f2", background: customRangeError ? "#fff5f6" : usingCustomRange ? "#f3fbe3" : "#fff" }}
+          >
             <CalendarRange size={13} style={{ color: usingCustomRange ? "#4d7c0f" : "#94a3b8", flexShrink: 0 }} />
             <input
               type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              aria-label="Custom range start"
+              value={fromDraft}
+              max={toDraft || undefined}
+              onChange={(e) => updateCustomRange(e.target.value, toDraft)}
               style={{ border: "none", background: "transparent", fontSize: 13, fontWeight: 600, color: "#142335", outline: "none", width: 108 }}
             />
             <span style={{ fontSize: 11, color: "#94a3b8" }}>→</span>
             <input
               type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
+              aria-label="Custom range end"
+              value={toDraft}
+              min={fromDraft || undefined}
+              onChange={(e) => updateCustomRange(fromDraft, e.target.value)}
               style={{ border: "none", background: "transparent", fontSize: 13, fontWeight: 600, color: "#142335", outline: "none", width: 108 }}
             />
-            {usingCustomRange && (
-              <button type="button" onClick={() => { setFromDate(""); setToDate(""); }} style={{ background: "none", border: "none", cursor: "pointer", color: "#4d7c0f", fontSize: 11, fontWeight: 700, padding: 0, lineHeight: 1 }}>✕</button>
+            {(usingCustomRange || fromDraft || toDraft) && (
+              <button type="button" aria-label="Clear custom range" onClick={clearCustomRange} style={{ background: "none", border: "none", cursor: "pointer", color: "#4d7c0f", fontSize: 11, fontWeight: 700, padding: 0, lineHeight: 1 }}>✕</button>
             )}
           </div>
+          {customRangeError ? (
+            <span role="alert" style={{ fontSize: 11, fontWeight: 600, color: "#b42336" }}>{customRangeError}</span>
+          ) : null}
         </div>
         {/* Mine */}
         {user?.id && !hideDeveloper && (
