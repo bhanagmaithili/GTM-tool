@@ -18,7 +18,6 @@ from sqlalchemy.orm import aliased
 from app.models.activity import Activity
 from app.models.company import Company, INACTIVE_ACCOUNT_STATUSES
 from app.models.contact import Contact, ContactRead
-from app.models.outreach import OutreachSequence
 from app.models.user import User
 from app.repositories.base import BaseRepository
 from app.services.contact_tracking import apply_contact_tracking
@@ -1362,30 +1361,14 @@ class ContactRepository(BaseRepository[Contact]):
     async def delete_all(self) -> None:
         """Delete all contacts and their dependent records. Admin only.
 
-        Mirrors the dependent cleanup in ``delete_many`` so an all-rows purge
-        cannot trip a NO ACTION foreign key. ``reminders.contact_id`` is NO
-        ACTION (migration 026), so a bare ``DELETE FROM contacts`` raised
-        ForeignKeyViolation whenever any reminder existed. outreach steps,
-        deal-stakeholder links and angel mappings are removed here too to keep
-        the two delete paths consistent; their FKs already cascade, but the
-        explicit deletes guard against future ondelete regressions. Outreach
-        steps go before their sequences. call_recordings are removed by their
-        ON DELETE CASCADE foreign key (migration 072).
+        One transaction through record_purge.purge_contacts, which clears
+        every NO ACTION dependent first (outreach sequences, reminders,
+        cadence enrollments and their tasks). The prospects' own activity goes;
+        activity that is also deal history is kept, detached from the contact.
         """
-        from sqlalchemy import delete as sa_delete
+        from app.services.record_purge import purge_contacts
 
-        from app.models.angel import AngelMapping
-        from app.models.deal import DealContact
-        from app.models.outreach import OutreachStep
-        from app.models.reminder import Reminder
-
-        await self.session.execute(sa_delete(OutreachStep))
-        await self.session.execute(sa_delete(OutreachSequence))
-        await self.session.execute(sa_delete(DealContact))
-        await self.session.execute(sa_delete(Reminder))
-        await self.session.execute(sa_delete(AngelMapping))
-        await self.session.execute(sa_delete(Activity).where(Activity.contact_id.isnot(None)))
-        await self.session.execute(sa_delete(Contact))
+        await purge_contacts(self.session, None, keep_activity_history=False)
         await self.session.commit()
 
     async def delete_with_cascade(self, contact_id: UUID) -> None:
@@ -1402,22 +1385,12 @@ class ContactRepository(BaseRepository[Contact]):
         """Hard-delete the given contacts and their FK dependents.
 
         Returns the count of contacts that actually existed and were removed.
-        Dependent order mirrors the admin purge endpoint: activity links are
-        nulled (history is kept), then outreach steps/sequences, deal-stakeholder
-        links, reminders, angel mappings, cadence tasks and enrollments are deleted,
-        then the contacts
-        themselves. call_recordings are removed automatically by their
-        ON DELETE CASCADE foreign key (migration 072). Processed in chunks so a
-        very large selection stays within driver parameter limits.
+        Activity history is kept (detached from the deleted prospects); see
+        record_purge.purge_contacts for everything else that is removed.
+        Processed in chunks so a very large selection stays within driver
+        parameter limits, and committed once at the end.
         """
-        from sqlalchemy import delete as sa_delete
-
-        from app.models.angel import AngelMapping
-        from app.models.deal import DealContact
-        from app.models.outreach import OutreachStep
-        from app.models.reminder import Reminder
-        from app.models.task import Task, TaskComment
-        from app.models.sequence import Enrollment
+        from app.services.record_purge import purge_contacts
 
         # De-duplicate, preserve order, drop falsy ids defensively.
         unique_ids = list(dict.fromkeys(cid for cid in contact_ids if cid))
@@ -1428,59 +1401,8 @@ class ContactRepository(BaseRepository[Contact]):
         chunk_size = 500
         for start in range(0, len(unique_ids), chunk_size):
             chunk = unique_ids[start:start + chunk_size]
-
-            existing = (
-                await self.session.execute(
-                    select(func.count(Contact.id)).where(Contact.id.in_(chunk))
-                )
-            ).scalar_one()
-
-            # Keep activity history — just detach it from the deleted prospects.
-            await self.session.execute(
-                Activity.__table__.update()
-                .values(contact_id=None)
-                .where(Activity.contact_id.in_(chunk))
-            )
-            seq_ids_subq = select(OutreachSequence.id).where(
-                OutreachSequence.contact_id.in_(chunk)
-            )
-            await self.session.execute(
-                sa_delete(OutreachStep).where(OutreachStep.sequence_id.in_(seq_ids_subq))
-            )
-            await self.session.execute(
-                sa_delete(OutreachSequence).where(OutreachSequence.contact_id.in_(chunk))
-            )
-            await self.session.execute(
-                sa_delete(DealContact).where(DealContact.contact_id.in_(chunk))
-            )
-            await self.session.execute(
-                sa_delete(Reminder).where(Reminder.contact_id.in_(chunk))
-            )
-            await self.session.execute(
-                sa_delete(AngelMapping).where(AngelMapping.contact_id.in_(chunk))
-            )
-            # tasks.entity_id is polymorphic (no FK), so contact deletion must
-            # clean them explicitly or they orphan into ghost rows the Tasks
-            # workspace still lists (prod had 137 contact-ghosts, 9 open).
-            enrollment_ids = select(Enrollment.id).where(Enrollment.contact_id.in_(chunk))
-            task_scope = or_(
-                (Task.entity_type == "contact") & Task.entity_id.in_(chunk),
-                Task.enrollment_id.in_(enrollment_ids),
-            )
-            task_ids_subq = select(Task.id).where(task_scope)
-            await self.session.execute(
-                sa_delete(TaskComment).where(TaskComment.task_id.in_(task_ids_subq))
-            )
-            await self.session.execute(sa_delete(Task).where(task_scope))
-            # Cadence enrollments have a NO ACTION FK to contacts. Remove only
-            # these memberships, after their tasks; shared sequence templates stay.
-            await self.session.execute(
-                sa_delete(Enrollment).where(Enrollment.contact_id.in_(chunk))
-            )
-            await self.session.execute(
-                sa_delete(Contact).where(Contact.id.in_(chunk))
-            )
-            deleted_total += int(existing or 0)
+            stats = await purge_contacts(self.session, chunk, keep_activity_history=True)
+            deleted_total += stats["contacts_deleted"]
 
         await self.session.commit()
         return deleted_total

@@ -434,39 +434,18 @@ async def purge_all_prospects(
             detail="Pass ?confirm=DELETE+ALL+PROSPECTS to confirm. This is irreversible.",
         )
 
-    # Count for reporting
-    pre_count = (
-        await session.execute(select(func.count(Contact.id)))
-    ).scalar_one()
+    # One transaction through the shared purge, which also clears cadence
+    # enrollments and contact tasks: enrollments.contact_id is NO ACTION, so
+    # the old hand-rolled delete 500'd once anyone had been enrolled.
+    from app.services.record_purge import purge_contacts
 
-    # Order matters: dependents first. Use raw DELETE for speed on large tables.
-    from sqlalchemy import delete as _sql_delete
-    from app.models.outreach import OutreachSequence, OutreachStep
-    from app.models.deal import DealContact
-    from app.models.reminder import Reminder
-    from app.models.angel import AngelMapping
-    from app.models.activity import Activity
-
-    # Null-out activity links (keep activity history)
-    await session.execute(
-        Activity.__table__.update().values(contact_id=None).where(Activity.contact_id.is_not(None))
-    )
-    # Delete outreach steps via their parent sequences
-    seq_ids_subq = select(OutreachSequence.id)
-    await session.execute(_sql_delete(OutreachStep).where(OutreachStep.sequence_id.in_(seq_ids_subq)))
-    await session.execute(_sql_delete(OutreachSequence))
-    # Delete deal_contacts (stakeholder links) — deals themselves stay
-    await session.execute(_sql_delete(DealContact))
-    # Delete reminders + angel mappings
-    await session.execute(_sql_delete(Reminder))
-    await session.execute(_sql_delete(AngelMapping))
-    # Finally the contacts
-    await session.execute(_sql_delete(Contact))
+    stats = await purge_contacts(session, None, keep_activity_history=True)
     await session.commit()
+    pre_count = stats["contacts_deleted"]
 
     return {
         "deleted_contacts": pre_count,
-        "message": f"Purged {pre_count} prospects and their sequences, stakeholder links, reminders, and angel mappings. Deals and activity history retained.",
+        "message": f"Purged {pre_count} prospects and their sequences, cadence enrollments, tasks, stakeholder links, reminders, and angel mappings. Deals and activity history retained.",
     }
 
 
