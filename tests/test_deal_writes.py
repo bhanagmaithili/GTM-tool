@@ -341,3 +341,25 @@ async def test_bulk_closed_lost_without_reason_changes_nothing(transition_env):
         )
     assert deal.stage == "demo_done"
     session.add.assert_not_called()
+
+
+# ── R6: stage alerts follow the non-production allowlist ─────────────────────
+
+
+def test_stage_alert_recipients_filtered_outside_production(monkeypatch):
+    from app.config import settings as app_settings
+
+    monkeypatch.setattr(app_settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(app_settings, "SALES_REPORT_NONPROD_RECIPIENTS", "dev@beacon.li, QA@beacon.li")
+
+    recipients = deals._stage_alert_recipients(["ceo@beacon.li", "dev@beacon.li", "qa@beacon.li", ""])
+
+    assert recipients == ["dev@beacon.li", "qa@beacon.li"]
+
+
+def test_stage_alert_recipients_unfiltered_in_production(monkeypatch):
+    from app.config import settings as app_settings
+
+    monkeypatch.setattr(app_settings, "ENVIRONMENT", "production")
+    assert deals._stage_alert_recipients(["ceo@beacon.li", " "]) == ["ceo@beacon.li"]
+    assert deals._stage_alert_recipients(None) == []

@@ -960,6 +960,32 @@ class DealStageMoveRequest(BaseModel):
     reason_detail: Optional[str] = None
 
 
+def _stage_alert_recipients(configured: object) -> list[str]:
+    """The stage-alert list, filtered for this environment.
+
+    Same non-production guard as the scheduled reports
+    (``SALES_REPORT_NONPROD_RECIPIENTS``): outside production only allowlisted
+    addresses get mail, because staging runs on copies of the production
+    database and would otherwise email the real alert list on every test move.
+    """
+    from app.config import settings as app_settings
+    from app.services.weekly_digest import is_production_environment
+
+    recipients = [
+        str(item).strip()
+        for item in (configured if isinstance(configured, list) else [])
+        if str(item or "").strip()
+    ]
+    if is_production_environment():
+        return recipients
+    allowed = {
+        email.strip().lower()
+        for email in app_settings.SALES_REPORT_NONPROD_RECIPIENTS.split(",")
+        if email.strip()
+    }
+    return [email for email in recipients if email.lower() in allowed]
+
+
 async def _send_stage_change_alert_background(
     moves: list[_StageMove],
     changed_by_name: str,
@@ -991,7 +1017,7 @@ async def _send_stage_change_alert_background(
     async with AsyncSessionLocal() as session:
         try:
             settings = await get_analytics_settings(session)
-            recipients = [r for r in (settings.get("stage_change_alert_emails") or []) if r]
+            recipients = _stage_alert_recipients(settings.get("stage_change_alert_emails"))
             if not recipients:
                 return
 
