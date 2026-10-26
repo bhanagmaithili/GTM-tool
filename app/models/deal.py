@@ -34,6 +34,73 @@ MEDDPICC_FIELDS = [
     "paper_process", "identify_pain", "champion", "competition",
 ]
 
+MEDDPICC_MAX_LEVEL = 3
+
+
+def meddpicc_level(value: Any) -> int:
+    """A stored MEDDPICC level as an int 0-3, whatever shape it was saved in.
+
+    Writers store ints, but PUT /deals used to accept any JSON, so a "2" (or
+    junk) could land on one deal and every board read that compared it with an
+    int raised — one bad row 500'd /deals/board for the whole team. Readers go
+    through here: digit strings count, anything unreadable counts as 0.
+    """
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        level = value
+    elif isinstance(value, float) and value.is_integer():
+        level = int(value)
+    elif isinstance(value, str) and value.strip().isdigit():
+        level = int(value.strip())
+    else:
+        return 0
+    return max(0, min(MEDDPICC_MAX_LEVEL, level))
+
+
+def _validated_meddpicc_level(field: str, value: Any) -> int | None:
+    """Strict write-side check: a whole number 0-3, or None to clear the field.
+
+    Digit strings are accepted and normalised so a client echoing back a legacy
+    "2" can still save the deal (and heals the row) instead of being stuck.
+    """
+    if value is None:
+        return None
+    level: int | None = None
+    if isinstance(value, int) and not isinstance(value, bool):
+        level = value
+    elif isinstance(value, str) and value.strip().isdigit():
+        level = int(value.strip())
+    if level is None or not 0 <= level <= MEDDPICC_MAX_LEVEL:
+        raise ValueError(
+            f"qualification.meddpicc.{field} must be a whole number from 0 to {MEDDPICC_MAX_LEVEL}"
+        )
+    return level
+
+
+def validate_qualification_payload(value: Any) -> Any:
+    """Validate the MEDDPICC levels inside a qualification write.
+
+    Only ``meddpicc`` is checked; the rest of the JSON (details, AI output,
+    close reasons) is free-form. Unknown keys inside ``meddpicc`` pass through
+    untouched so a stale legacy key can never block a save.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("qualification must be an object")
+    meddpicc = value.get("meddpicc")
+    if meddpicc is None:
+        return value
+    if not isinstance(meddpicc, dict):
+        raise ValueError("qualification.meddpicc must be an object of levels")
+    cleaned = {
+        key: _validated_meddpicc_level(key, level) if key in MEDDPICC_FIELDS else level
+        for key, level in meddpicc.items()
+    }
+    return {**value, "meddpicc": cleaned}
+
+
 def compute_meddpicc_score(qualification: dict | None) -> int | None:
     """Compute MEDDPICC score (0-100) from qualification.meddpicc dict.
 
@@ -56,7 +123,7 @@ def compute_meddpicc_score(qualification: dict | None) -> int | None:
     total = 0
     filled = 0
     for f in MEDDPICC_FIELDS:
-        level = meddpicc.get(f, 0) or 0
+        level = meddpicc_level(meddpicc.get(f))
         if level > 0 and detail_has_capture(get_meddpicc_detail(qualification, f)):
             total += level
             filled += 1
@@ -193,6 +260,11 @@ class DealCreate(SQLModel):
     def strip_timezone(cls, v: Any) -> Optional[datetime]:
         return to_naive_utc(v)
 
+    @field_validator("qualification")
+    @classmethod
+    def check_qualification(cls, v: Any) -> Any:
+        return validate_qualification_payload(v)
+
 
 class DealRead(DealBase):
     id: UUID
@@ -292,6 +364,11 @@ class DealUpdate(SQLModel):
     @classmethod
     def strip_timezone(cls, v: Any) -> Optional[datetime]:
         return to_naive_utc(v)
+
+    @field_validator("qualification")
+    @classmethod
+    def check_qualification(cls, v: Any) -> Any:
+        return validate_qualification_payload(v)
 
 
 # ── DealContact junction ─────────────────────────────────────────────────────
