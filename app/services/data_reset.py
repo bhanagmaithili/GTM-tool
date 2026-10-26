@@ -15,14 +15,17 @@ from app.models.company_stage_milestone import CompanyStageMilestone
 from app.models.contact import Contact
 from app.models.custom_demo import CustomDemo
 from app.models.deal import Deal, DealContact
+from app.models.deal_document import DealDocument
 from app.models.meeting import Meeting
 from app.models.outreach import OutreachSequence
 from app.models.reminder import Reminder
+from app.models.sequence import Enrollment
 from app.models.signal import Signal
 from app.models.sourcing_batch import SourcingBatch
 from app.models.task import Task, TaskComment
 from app.repositories.company import CompanyRepository
 from app.services.account_sourcing import refresh_company_prospecting_fields
+from app.services.record_purge import purge_contacts
 
 
 def _count_deleted(result: Any) -> int:
@@ -30,6 +33,9 @@ def _count_deleted(result: Any) -> int:
 
 
 async def reset_account_sourcing_data(session: AsyncSession) -> dict[str, int]:
+    """Delete every sourced account (and its deals and prospects) in ONE
+    transaction. It used to commit once per company, so a failure part-way
+    left a half-wiped workspace."""
     company_ids = list(
         (
             await session.execute(
@@ -65,12 +71,11 @@ async def reset_account_sourcing_data(session: AsyncSession) -> dict[str, int]:
     signals_result = await session.execute(delete(Signal).where(Signal.company_id.in_(company_ids)))
     meetings_result = await session.execute(delete(Meeting).where(or_(*meeting_filter)))
     demos_result = await session.execute(delete(CustomDemo).where(or_(*custom_demo_filter)))
-    await session.commit()
 
     repo = CompanyRepository(session)
     deleted_companies = 0
     for company_id in company_ids:
-        await repo.delete_with_cascade(company_id)
+        await repo.delete_with_cascade(company_id, commit=False)
         deleted_companies += 1
 
     batch_result = await session.execute(delete(SourcingBatch))
@@ -86,11 +91,10 @@ async def reset_account_sourcing_data(session: AsyncSession) -> dict[str, int]:
 
 
 async def reset_prospecting_data(session: AsyncSession) -> dict[str, int]:
-    sequence_result = await session.execute(delete(OutreachSequence))
-    activity_result = await session.execute(delete(Activity).where(Activity.contact_id.isnot(None)))
-    reminders_result = await session.execute(delete(Reminder).where(Reminder.contact_id.isnot(None)))
-    contact_result = await session.execute(delete(Contact))
-    await session.commit()
+    # Every prospect and its NO ACTION dependents (cadence enrollments too,
+    # which used to 500 the reset). Deal history that merely names a prospect
+    # is kept, detached; everything commits once below.
+    purge = await purge_contacts(session, None, keep_activity_history=False)
 
     companies = list((await session.execute(unscoped_for_background_job(Company, "data reset system work"))).scalars().all())
     refreshed_companies = 0
@@ -116,10 +120,12 @@ async def reset_prospecting_data(session: AsyncSession) -> dict[str, int]:
     await session.commit()
 
     return {
-        "contacts_deleted": _count_deleted(contact_result),
-        "outreach_sequences_deleted": _count_deleted(sequence_result),
-        "activities_deleted": _count_deleted(activity_result),
-        "reminders_deleted": _count_deleted(reminders_result),
+        "contacts_deleted": purge["contacts_deleted"],
+        "outreach_sequences_deleted": purge["outreach_sequences_deleted"],
+        "activities_deleted": purge["activities_deleted"],
+        "activities_kept_as_deal_history": purge["activities_detached"],
+        "reminders_deleted": purge["reminders_deleted"],
+        "enrollments_deleted": purge["enrollments_deleted"],
         "companies_refreshed": refreshed_companies,
     }
 
@@ -129,6 +135,10 @@ async def reset_workspace_data(session: AsyncSession) -> dict[str, int]:
     # Order: child rows → parent rows.
     task_comments_result = await session.execute(delete(TaskComment))
     tasks_result = await session.execute(delete(Task))
+    # NO ACTION FKs: cadence enrollments block contacts, attached documents
+    # block deals. Sequence templates themselves are workspace config and stay.
+    enrollments_result = await session.execute(delete(Enrollment))
+    deal_documents_result = await session.execute(delete(DealDocument))
     deal_contacts_result = await session.execute(delete(DealContact))
     milestones_result = await session.execute(delete(CompanyStageMilestone))
     angel_mappings_result = await session.execute(delete(AngelMapping))
@@ -162,4 +172,6 @@ async def reset_workspace_data(session: AsyncSession) -> dict[str, int]:
         "deal_contacts_deleted": _count_deleted(deal_contacts_result),
         "milestones_deleted": _count_deleted(milestones_result),
         "angel_mappings_deleted": _count_deleted(angel_mappings_result),
+        "enrollments_deleted": _count_deleted(enrollments_result),
+        "deal_documents_deleted": _count_deleted(deal_documents_result),
     }

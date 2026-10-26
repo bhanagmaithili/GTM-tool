@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.repositories.visibility import unscoped_for_background_job
+from app.core.url_safety import safe_web_url_or_none
 from app.database import AsyncSessionLocal
 from app.models.company import Company
 from app.models.contact import Contact
@@ -287,15 +288,32 @@ def _slugify(name: str) -> str:
     return s or "unknown"
 
 
+# First number in a headcount cell: a thousands-grouped number ("1,001",
+# "1.234") or a plain one, optionally scaled by a k/m suffix ("10k+", "1.5K").
+_EMPLOYEE_NUMBER = re.compile(r"(\d{1,3}(?:[,.]\d{3})+|\d+(?:\.\d+)?)(?:\s*([kKmM])(?![a-zA-Z]))?")
+
+
 def _parse_employee_count(val: str) -> Optional[int]:
+    """Headcount from a sheet cell, e.g. "1000", "1,001", "51+ (Jul 17, 2025)".
+
+    A range ("11-50", "1,001-5,000") yields its FIRST number. The old
+    strip-every-non-digit version glued the ends together — "11-50" became
+    1150 and "1,001-5,000" 10,015,000 — which put accounts in the wrong ICP
+    band. Shared by the prospecting CSV import.
+    """
     if not val:
         return None
-    base = val.split("(")[0]
-    digits = re.sub(r"[^\d]", "", base)
-    try:
-        return int(digits) if digits else None
-    except ValueError:
+    base = str(val).split("(")[0]
+    match = _EMPLOYEE_NUMBER.search(base)
+    if not match:
         return None
+    number, suffix = match.groups()
+    if suffix:
+        scale = 1_000 if suffix.lower() == "k" else 1_000_000
+        return int(float(number.replace(",", "")) * scale)
+    if re.fullmatch(r"\d{1,3}(?:[,.]\d{3})+", number):
+        return int(re.sub(r"[,.]", "", number))
+    return int(float(number))
 
 
 def _parse_number(val: str) -> Optional[float]:
@@ -1147,7 +1165,10 @@ def row_to_contact_fields(row: dict[str, str], company_fields: dict[str, Any]) -
     last = _find(row, "contact_last_name")
     title = _find(row, "contact_title")
     email = _clean_email(_find(row, "contact_email"))
-    linkedin_url = _find(row, "linkedin_url") or _find_person_linkedin(row) or None
+    # safe_web_url_or_none: a sheet cell (or an XLSX hyperlink target) like
+    # "javascript:...//linkedin.com" must never become a clickable link; the
+    # bad value is dropped, the row still imports.
+    linkedin_url = safe_web_url_or_none(_find(row, "linkedin_url") or _find_person_linkedin(row) or None)
     # Prefer "Direct / Mobile (Personal)"; else generic contact phone; else HQ
     # direct line; else any column with 'phone' in its header (catches a 2nd
     # de-collided "Phone" column). Normalize to strip fused type-prefixes like
@@ -2691,8 +2712,10 @@ async def re_enrich_contact_service(contact_id: UUID, session: AsyncSession) -> 
                 contact.seniority = person["seniority"]
             if person.get("email"):
                 contact.email = person["email"]
-            if person.get("linkedin_url"):
-                contact.linkedin_url = person["linkedin_url"]
+            # Vendor data: keep the row, drop a non-web link.
+            vendor_linkedin = safe_web_url_or_none(person.get("linkedin_url"))
+            if vendor_linkedin:
+                contact.linkedin_url = vendor_linkedin
             if person.get("phone"):
                 contact.phone = person["phone"]
             existing_enrichment = contact.enrichment_data if isinstance(contact.enrichment_data, dict) else {}

@@ -18,12 +18,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from app.models.deal import MEDDPICC_FIELDS
+from app.models.deal import MEDDPICC_FIELDS, meddpicc_level
 from app.services.meddpicc_updates import (
     detail_has_capture,
     detail_updated_at,
     get_meddpicc_detail,
-    get_meddpicc_snapshot,
 )
 
 # A level-3 ("confirmed") field reverts to YELLOW after this many days without
@@ -83,7 +82,12 @@ def compute_deal_flags(
     Pure function — no DB, no I/O. Safe to call from board queries.
     """
     now = now or datetime.utcnow()
-    snapshot = get_meddpicc_snapshot(qualification)
+    # meddpicc_level rather than get_meddpicc_snapshot's int(): this runs for
+    # every card on /deals/board, so one legacy "high" must read as 0 instead
+    # of raising for the whole board.
+    meddpicc = qualification.get("meddpicc") if isinstance(qualification, dict) else None
+    meddpicc = meddpicc if isinstance(meddpicc, dict) else {}
+    snapshot = {field: meddpicc_level(meddpicc.get(field)) for field in MEDDPICC_FIELDS}
 
     flags: dict[str, str] = {}
     blockers: list[str] = []

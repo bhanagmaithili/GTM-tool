@@ -27,6 +27,7 @@ from app.models.deal import (
 from app.models.user import User
 from app.repositories.base import BaseRepository
 from app.services.business_days import business_days_between
+from app.services.deal_activity import engagement_only
 from app.services.deal_flags import compute_deal_flags
 
 
@@ -201,15 +202,22 @@ class DealRepository(BaseRepository[Deal]):
         company = await self.session.get(Company, company_id)
         return company.name if company else None
 
-    async def create(self, data: dict) -> Deal:
+    async def create(self, data: dict, *, commit: bool = True) -> Deal:
+        """Insert a deal. ``commit=False`` only flushes (the id is then set),
+        so the caller can write the deal's audit rows in the same transaction."""
         if not data.get("email_cc_alias"):
             account_name = await self._account_name_for_alias(data.get("company_id"))
             data["email_cc_alias"] = await self.generate_unique_email_cc_alias(
                 account_name or str(data.get("name") or "deal")
             )
-        return await super().create(data)
+        if commit:
+            return await super().create(data)
+        deal = Deal(**data)
+        self.session.add(deal)
+        await self.session.flush()
+        return deal
 
-    async def update(self, obj: Deal, data: dict) -> Deal:
+    async def update(self, obj: Deal, data: dict, *, commit: bool = True) -> Deal:
         if "email_cc_alias" in data and data["email_cc_alias"]:
             normalized = self._slugify_alias(str(data["email_cc_alias"]))
             if normalized != obj.email_cc_alias:
@@ -226,7 +234,15 @@ class DealRepository(BaseRepository[Deal]):
             account_name = await self._account_name_for_alias(data["company_id"])
             if account_name:
                 data["email_cc_alias"] = await self.generate_unique_email_cc_alias(account_name, exclude_id=obj.id)
-        return await super().update(obj, data)
+        if commit:
+            return await super().update(obj, data)
+        # commit=False: stage the change and flush so the caller's audit rows
+        # and side effects land in the same transaction as the row itself.
+        for key, value in data.items():
+            setattr(obj, key, value)
+        self.session.add(obj)
+        await self.session.flush()
+        return obj
 
     @staticmethod
     def _email_domain(value: str | None) -> str:
@@ -248,7 +264,7 @@ class DealRepository(BaseRepository[Deal]):
         return row.type in {"call", "meeting", "transcript", "note"} or row.source in {"aircall", "tldv", "google_calendar"}
 
     @classmethod
-    def _is_client_touch(cls, row) -> bool:
+    def _is_client_touch(cls, row, *, via_stakeholder: bool = False) -> bool:
         if row.type == "email":
             # A non-internal sender alone isn't enough — marketing/event/no-reply
             # blasts (e.g. terrapinn@tp2.terrapinn.com) are non-internal too. Only
@@ -265,6 +281,11 @@ class DealRepository(BaseRepository[Deal]):
         # Meetings/transcripts (buyer was present) and Aircall records still count.
         if row.type == "call" and (row.source or "").strip().lower() == "manual":
             return False
+        if via_stakeholder:
+            # Reached through deal_contacts, so contact_id is always set — it
+            # says nothing about the buyer engaging (a rep's LinkedIn log on
+            # the stakeholder has one too). Only real conversations count.
+            return row.type in {"call", "meeting", "transcript"}
         return bool(row.contact_id) or row.type in {"call", "meeting", "transcript"}
 
     # Friendly source names for the engagement tooltip — so reps see "via
@@ -483,19 +504,30 @@ class DealRepository(BaseRepository[Deal]):
         # covers both _signal_label (latest row) and _infer_engagement_reason
         # (top-6 recent per side). Output is byte-identical to the old all-rows,
         # all-columns load.
-        lite_rows = (
+        lite_columns = (
+            Activity.id,
+            Activity.created_at,
+            Activity.type,
+            Activity.source,
+            Activity.email_from,
+            Activity.contact_id,
+        )
+        direct_rows = (
             await self.session.execute(
-                select(
-                    Activity.id,
-                    Activity.deal_id,
-                    Activity.created_at,
-                    Activity.type,
-                    Activity.source,
-                    Activity.email_from,
-                    Activity.contact_id,
-                ).where(
+                select(Activity.deal_id, *lite_columns).where(
                     Activity.deal_id.in_(deal_ids)
                 )
+            )
+        ).all()
+        # Reps log calls against the CONTACT, not the deal (on prod only 24 of
+        # 13,139 calls carried a deal_id), so the badges also read human
+        # touches on the deal's stakeholders — the same definition
+        # deal_activity.deal_activity_condition gives the timeline and health.
+        stakeholder_rows = (
+            await self.session.execute(
+                select(DealContact.deal_id.label("deal_id"), *lite_columns)
+                .join(Activity, Activity.contact_id == DealContact.contact_id)
+                .where(DealContact.deal_id.in_(deal_ids), engagement_only())
             )
         ).all()
 
@@ -505,21 +537,27 @@ class DealRepository(BaseRepository[Deal]):
         client_signal: dict[UUID, dict] = {}
         seller_rows: dict[UUID, list[Any]] = {}
         client_rows: dict[UUID, list[Any]] = {}
-        # id -> enriched row object the helpers run against (heavy fields filled
-        # in pass 2). Only rows that survive the per-side recency cap are kept.
-        enriched_by_id: dict[UUID, _EngagementRow] = {}
-        for row in lite_rows:
-            if not row.deal_id:
+        # id -> enriched row objects the helpers run against (heavy fields
+        # filled in pass 2). One activity can count for several deals (a
+        # stakeholder linked to two deals), hence a list per id.
+        enriched_by_id: dict[UUID, list[_EngagementRow]] = {}
+        seen: set[tuple[UUID, UUID]] = set()
+        tagged_rows = [(row, False) for row in direct_rows] + [(row, True) for row in stakeholder_rows]
+        for row, via_stakeholder in tagged_rows:
+            # Direct rows come first, so an activity reached both ways is
+            # classified (and counted) once, as a direct one.
+            if not row.deal_id or (row.deal_id, row.id) in seen:
                 continue
+            seen.add((row.deal_id, row.id))
             er = _EngagementRow(row)
             is_seller = self._is_seller_touch(row)
-            is_client = self._is_client_touch(row)
+            is_client = self._is_client_touch(row, via_stakeholder=via_stakeholder)
             if is_seller:
                 seller_rows.setdefault(row.deal_id, []).append(er)
             if is_client:
                 client_rows.setdefault(row.deal_id, []).append(er)
             if is_seller or is_client:
-                enriched_by_id[row.id] = er
+                enriched_by_id.setdefault(row.id, []).append(er)
 
         # Keep only the rows the signal helpers consume: the most recent
         # _SIGNAL_ROW_CAP per (deal, side). _infer_engagement_reason reads the
@@ -560,8 +598,7 @@ class DealRepository(BaseRepository[Deal]):
                 )
             ).all()
             for hr in heavy_rows:
-                er = enriched_by_id.get(hr.id)
-                if er is not None:
+                for er in enriched_by_id.get(hr.id, ()):
                     er.email_subject = hr.email_subject
                     er.content = hr.content
                     er.ai_summary = hr.ai_summary

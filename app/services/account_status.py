@@ -85,13 +85,27 @@ async def bump_company_account_status(
     No-op when the company is missing or the move would be a downgrade or an
     override of a parked state. Returns the new status when it changed, else
     None. Caller is responsible for committing.
+
+    Like every other status write it leaves an AccountStatusHistory row
+    (changed_by_id None = automation), and it clears account_status_reason:
+    that text explains a parked status (not a fit, DND, reach out later) the
+    account just left, and none of the automated targets takes a reason.
     """
+    from app.services.account_status_history import record_account_status_change
+
     company = await session.get(Company, company_id)
     if company is None:
         return None
     if not should_advance_account_status(company.account_status, target):
         return None
+    await record_account_status_change(
+        session,
+        company_id=company.id,
+        from_status=company.account_status,
+        to_status=target,
+    )
     company.account_status = target
+    company.account_status_reason = None
     session.add(company)
     return target
 

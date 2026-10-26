@@ -13,6 +13,8 @@ import re
 import zipfile
 import xml.etree.ElementTree as ET
 
+from fastapi import HTTPException
+
 _XLSX_NS = {
     "main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
     "rel": "http://schemas.openxmlformats.org/package/2006/relationships",
@@ -259,6 +261,29 @@ def _forward_fill_company(rows: list[dict[str, str]]) -> None:
                 row[domain_key] = last_domain
 
 
+def decode_csv_bytes(content: bytes) -> str:
+    """Uploaded CSV bytes as text.
+
+    UTF-8 first (BOM stripped), then cp1252 — what Excel's plain "Save as
+    CSV" writes on Windows, which used to raise UnicodeDecodeError and 500 the
+    upload. Anything else gets a 400 the uploader can act on.
+    """
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        pass
+    try:
+        return content.decode("cp1252")
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Couldn't read this file's text encoding. Save it as \"CSV UTF-8\" "
+                "(Excel: File > Save As) or as .xlsx and upload again."
+            ),
+        ) from None
+
+
 def parse_csv(content: bytes) -> list[dict[str, str]]:
     """Parse CSV bytes into normalized dicts. Skip rows without name or domain.
 
@@ -266,7 +291,7 @@ def parse_csv(content: bytes) -> list[dict[str, str]]:
     _forward_fill_company), so contacts listed under a company whose name only
     appears on the group's first row are kept and linked rather than dropped.
     """
-    text = content.decode("utf-8-sig")
+    text = decode_csv_bytes(content)
     # Use csv.reader + _normalize_row (NOT DictReader): DictReader is last-wins on
     # DUPLICATE headers, so a file with two "Phone" columns (direct + mobile, as
     # Apollo / Sales Nav and the Beacon template export) collapsed to a single

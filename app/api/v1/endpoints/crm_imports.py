@@ -13,9 +13,13 @@ logger = logging.getLogger(__name__)
 
 
 class ClickUpCrmImportRequest(SQLModel):
-    replace_existing: bool = True
+    # Upsert by default. Replace deletes every ClickUp-imported deal before
+    # re-importing; it used to default to true, so a bare `{}` POST wiped the
+    # pipeline. (There is no cache_dir any more: the path was client-supplied
+    # and its cache made re-runs import stale data. Old clients that still
+    # send it are ignored.)
+    replace_existing: bool = False
     limit: Optional[int] = None
-    cache_dir: Optional[str] = "tmp/clickup_import_cache"
     skip_comments: bool = False
     skip_subtasks: bool = False
 
@@ -35,7 +39,6 @@ async def import_clickup_sales_crm(
     task = run_clickup_import.delay(
         replace_existing=body.replace_existing,
         limit=body.limit or 0,
-        cache_dir=body.cache_dir,
         skip_comments=body.skip_comments,
         skip_subtasks=body.skip_subtasks,
     )

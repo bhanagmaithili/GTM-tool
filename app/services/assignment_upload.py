@@ -152,15 +152,29 @@ class RepResolver:
 
 
 class CompanyIndex:
-    """Domain-first, name-second account matching."""
+    """Domain-first, name-second account matching over LIVE accounts.
+
+    Soft-deleted and merged-away accounts are skipped: a merge loser still has
+    its old domain and name, so indexing it assigned owners to an invisible
+    account and made the live winner "ambiguous". Alias domains
+    (additional_domains) match too, after primary domains.
+    """
 
     def __init__(self, companies: list[Company]):
         self._by_domain: dict[str, list[Company]] = {}
+        self._by_alias: dict[str, list[Company]] = {}
         self._by_name: dict[str, list[Company]] = {}
         for company in companies:
+            if getattr(company, "deleted_at", None) is not None:
+                continue
             domain = normalize_domain(company.domain)
             if domain:
                 self._by_domain.setdefault(domain, []).append(company)
+            aliases = getattr(company, "additional_domains", None)
+            for alias in aliases if isinstance(aliases, list) else []:
+                key = normalize_domain(str(alias or ""))
+                if key and key != domain:
+                    self._by_alias.setdefault(key, []).append(company)
             name = normalize_name(company.name)
             if name:
                 self._by_name.setdefault(name, []).append(company)
@@ -169,7 +183,7 @@ class CompanyIndex:
         """Domain is authoritative; names are only used when unambiguous."""
         key = normalize_domain(domain)
         if key:
-            hits = self._by_domain.get(key) or []
+            hits = self._by_domain.get(key) or self._by_alias.get(key) or []
             if len(hits) == 1:
                 return hits[0], None
             if len(hits) > 1:
@@ -203,7 +217,13 @@ async def plan_assignment_upload(
     users = (
         await session.execute(select(User).where(User.is_active == True))  # noqa: E712
     ).scalars().all()
-    companies = (await session.execute(unscoped_for_background_job(Company, "assignment upload system work"))).scalars().all()
+    companies = (
+        await session.execute(
+            unscoped_for_background_job(Company, "assignment upload system work").where(
+                Company.deleted_at.is_(None)
+            )
+        )
+    ).scalars().all()
     resolver = RepResolver(list(users))
     index = CompanyIndex(list(companies))
     user_names = {u.id: u.name for u in users}

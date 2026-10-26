@@ -8,7 +8,7 @@ import re
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import and_, cast as sa_cast, func, or_, select, true
+from sqlalchemy import cast as sa_cast, func, or_, select, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,14 +57,7 @@ def _normalize_company_name(name: str) -> str:
                 break
     return re.sub(r"[^a-z0-9]+", "", s)
 
-from app.models.activity import Activity
-from app.models.company_stage_milestone import CompanyStageMilestone
 from app.models.company import Company, INACTIVE_ACCOUNT_STATUSES
-from app.models.contact import Contact
-from app.models.deal import Deal
-from app.models.outreach import OutreachSequence
-from app.models.reminder import Reminder
-from app.models.task import Task, TaskComment
 from app.models.user import User
 from app.repositories.base import BaseRepository
 
@@ -251,9 +244,17 @@ class CompanyRepository(BaseRepository[Company]):
         return result.scalars().first()
 
     async def get_by_name(self, name: str) -> Optional[Company]:
-        """Case-insensitive, whitespace-trimmed name lookup."""
+        """Case-insensitive, whitespace-trimmed name lookup over LIVE accounts.
+
+        Used for import/manual-add dedupe: a match on a soft-deleted or
+        merged-away account would attach prospects (and backfill orphans) to
+        an account nobody can see, and silently skip creating the new one.
+        """
         result = await self.session.execute(
-            select(Company).where(func.lower(func.trim(Company.name)) == name.strip().lower())
+            select(Company).where(
+                Company.deleted_at.is_(None),
+                func.lower(func.trim(Company.name)) == name.strip().lower(),
+            )
         )
         return result.scalars().first()
 
@@ -296,7 +297,11 @@ class CompanyRepository(BaseRepository[Company]):
             )
         )
         result = await self.session.execute(
-            stmt.where(func.lower(Company.name).like(f"{prefix}%"))
+            stmt.where(
+                # Live accounts only, for the same reason as get_by_name.
+                Company.deleted_at.is_(None),
+                func.lower(Company.name).like(f"{prefix}%"),
+            )
         )
         matches: list[Company] = []
         for candidate in result.scalars().all():
@@ -315,121 +320,16 @@ class CompanyRepository(BaseRepository[Company]):
             return matches[0]
         return None
 
-    async def delete_with_cascade(self, company_id: UUID) -> None:
+    async def delete_with_cascade(self, company_id: UUID, *, commit: bool = True) -> None:
+        """Hard-delete a company with its deals, prospects and every dependent.
+
+        See record_purge.purge_company for the order and what survives (a
+        deal's activity that names a contact elsewhere stays on that contact).
+        ``commit=False`` lets a bulk wipe delete many accounts in ONE
+        transaction instead of half-finishing when one fails.
         """
-        Delete a company and every dependent record in FK dependency order:
-          1. outreach_sequences (FK on company_id + contact_id)
-          2. activities (via contact_ids + deal_ids)
-          3. company_stage_milestones
-          3. deals
-          4. contacts (+ any remaining outreach_sequences on contact_id)
-          5. company  (signals cascade via DB ON DELETE CASCADE;
-                       meetings use ON DELETE SET NULL so they survive)
-        """
-        # 1. outreach_sequences owned by this company
-        seqs = await self.session.execute(
-            select(OutreachSequence).where(OutreachSequence.company_id == company_id)
-        )
-        for seq in seqs.scalars().all():
-            await self.session.delete(seq)
+        from app.services.record_purge import purge_company
 
-        # collect contacts + deals for cascade
-        contacts = (
-            await self.session.execute(
-                select(Contact).where(Contact.company_id == company_id)
-            )
-        ).scalars().all()
-        contact_ids = [c.id for c in contacts]
-
-        deals = (
-            await self.session.execute(
-                select(Deal).where(Deal.company_id == company_id)
-            )
-        ).scalars().all()
-        deal_ids = [d.id for d in deals]
-
-        # 2. activities
-        if contact_ids or deal_ids:
-            acts_stmt = select(Activity)
-            if contact_ids and deal_ids:
-                acts_stmt = acts_stmt.where(
-                    or_(
-                        Activity.contact_id.in_(contact_ids),
-                        Activity.deal_id.in_(deal_ids),
-                    )
-                )
-            elif contact_ids:
-                acts_stmt = acts_stmt.where(Activity.contact_id.in_(contact_ids))
-            else:
-                acts_stmt = acts_stmt.where(Activity.deal_id.in_(deal_ids))
-
-            for act in (await self.session.execute(acts_stmt)).scalars().all():
-                await self.session.delete(act)
-
-        # 3. company stage milestones
-        milestones = await self.session.execute(
-            select(CompanyStageMilestone).where(CompanyStageMilestone.company_id == company_id)
-        )
-        for milestone in milestones.scalars().all():
-            await self.session.delete(milestone)
-
-        # 3b. reminders — their contact_id/company_id FKs are NO ACTION, so
-        # leaving them in place aborts the whole cascade with a
-        # ForeignKeyViolation (ContactRepository.delete_many learned this the
-        # hard way; this path never did).
-        reminder_stmt = select(Reminder).where(Reminder.company_id == company_id)
-        if contact_ids:
-            reminder_stmt = select(Reminder).where(
-                or_(
-                    Reminder.company_id == company_id,
-                    Reminder.contact_id.in_(contact_ids),
-                )
-            )
-        for reminder in (await self.session.execute(reminder_stmt)).scalars().all():
-            await self.session.delete(reminder)
-
-        # 3c. tasks — entity_id is polymorphic (no FK possible), so deletes
-        # must clean them explicitly or they orphan: prod accumulated 1,925
-        # ghost tasks (13 still open) pointing at deleted deals/contacts.
-        task_filters = [and_(Task.entity_type == "company", Task.entity_id == company_id)]
-        if contact_ids:
-            task_filters.append(and_(Task.entity_type == "contact", Task.entity_id.in_(contact_ids)))
-        if deal_ids:
-            task_filters.append(and_(Task.entity_type == "deal", Task.entity_id.in_(deal_ids)))
-        task_rows = (
-            await self.session.execute(select(Task).where(or_(*task_filters)))
-        ).scalars().all()
-        if task_rows:
-            task_row_ids = [t.id for t in task_rows]
-            for comment in (
-                await self.session.execute(
-                    select(TaskComment).where(TaskComment.task_id.in_(task_row_ids))
-                )
-            ).scalars().all():
-                await self.session.delete(comment)
-            for task_row in task_rows:
-                await self.session.delete(task_row)
-
-        # 4. deals
-        for deal in deals:
-            await self.session.delete(deal)
-
-        # 5. contacts (+ leftover outreach_sequences on contact_id)
-        for contact in contacts:
-            extra = (
-                await self.session.execute(
-                    select(OutreachSequence).where(
-                        OutreachSequence.contact_id == contact.id
-                    )
-                )
-            ).scalars().all()
-            for seq in extra:
-                await self.session.delete(seq)
-            await self.session.delete(contact)
-
-        # 6. company
-        company = await self.get(company_id)
-        if company:
-            await self.session.delete(company)
-
-        await self.session.commit()
+        await purge_company(self.session, company_id)
+        if commit:
+            await self.session.commit()

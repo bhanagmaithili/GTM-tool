@@ -7,6 +7,8 @@ from sqlalchemy import Column, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlmodel import Field, SQLModel
 
+from app.core.url_safety import clean_web_url, safe_web_url_or_none
+
 # Manual per-prospect sourcing status (the account-level counterpart is
 # ACCOUNT_STATUS_VALUES on companies). Canonical snake_case values stored in the
 # DB; human labels + display order live in frontend/src/lib/contactStatus.ts.
@@ -108,6 +110,13 @@ class ContactCreate(ContactBase):
     additional_phones: Optional[Any] = None
     persona_type: Optional[str] = None
 
+    @field_validator("linkedin_url")
+    @classmethod
+    def _web_link_only(cls, value: Optional[str]) -> Optional[str]:
+        # The UI renders this as a clickable link: a javascript: value ran in
+        # the CRM origin for every viewer who clicked it. 422 on non-web schemes.
+        return clean_web_url(value)
+
 
 class ContactBoardCard(SQLModel):
     """Slim projection for the prospect kanban board.
@@ -157,6 +166,11 @@ class ContactBoardCard(SQLModel):
     @classmethod
     def from_read(cls, contact: "ContactRead") -> "ContactBoardCard":
         return cls.model_validate(contact, from_attributes=True)
+
+    @field_validator("linkedin_url", mode="before")
+    @classmethod
+    def _hide_unsafe_link(cls, value: Any) -> Optional[str]:
+        return safe_web_url_or_none(value)
 
 
 class ContactRead(ContactBase):
@@ -229,6 +243,13 @@ class ContactRead(ContactBase):
     created_at: datetime
     updated_at: datetime
 
+    @field_validator("linkedin_url", mode="before")
+    @classmethod
+    def _hide_unsafe_link(cls, value: Any) -> Optional[str]:
+        # Rows saved before writes were validated may still hold a
+        # javascript:/data: link; never hand one to a client.
+        return safe_web_url_or_none(value)
+
 
 class ContactUpdate(SQLModel):
     first_name: Optional[str] = None
@@ -276,6 +297,11 @@ class ContactUpdate(SQLModel):
     # dialogs reused as-is); on success it advances that task's Enrollment to
     # its next step. See app.services.sequences.complete_cadence_step.
     cadence_task_id: Optional[UUID] = None
+
+    @field_validator("linkedin_url")
+    @classmethod
+    def _web_link_only(cls, value: Optional[str]) -> Optional[str]:
+        return clean_web_url(value)
 
     @field_validator("account_status", mode="before")
     @classmethod

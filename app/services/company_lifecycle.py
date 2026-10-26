@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import or_, select, update as sa_update
+from sqlalchemy import delete as sa_delete, or_, select, update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.company import Company
@@ -198,6 +198,9 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
     now = datetime.utcnow()
     moved: dict[str, int] = {}
 
+    # Must run before the re-point: see _fold_shared_milestones.
+    moved["milestones_deduplicated"] = await _fold_shared_milestones(session, winner, loser, now)
+
     for table in _COMPANY_ID_TABLES:
         result = await session.execute(
             sa_update(_TABLE_MODELS[table])
@@ -239,6 +242,56 @@ async def merge_companies(session: AsyncSession, winner: Company, loser: Company
     session.add(loser)
 
     return moved
+
+
+async def _fold_shared_milestones(
+    session: AsyncSession, winner: Company, loser: Company, now: datetime
+) -> int:
+    """Resolve stage milestones both accounts reached, ahead of the re-point.
+
+    company_stage_milestones is UNIQUE(company_id, milestone_key), so a stage
+    both accounts reached cannot simply move to the winner — the bulk UPDATE
+    raised IntegrityError and such duplicates could never be merged. One row
+    per key survives on the winner, carrying the EARLIER first_reached_at (and
+    that row's provenance); the loser's copy is deleted. Returns how many were.
+    """
+    winner_rows = {
+        row.milestone_key: row
+        for row in (
+            await session.execute(
+                select(CompanyStageMilestone).where(CompanyStageMilestone.company_id == winner.id)
+            )
+        ).scalars().all()
+    }
+    if not winner_rows:
+        return 0
+    duplicates = [
+        row
+        for row in (
+            await session.execute(
+                select(CompanyStageMilestone).where(CompanyStageMilestone.company_id == loser.id)
+            )
+        ).scalars().all()
+        if row.milestone_key in winner_rows
+    ]
+    for duplicate in duplicates:
+        keep = winner_rows[duplicate.milestone_key]
+        if duplicate.first_reached_at is not None and (
+            keep.first_reached_at is None or duplicate.first_reached_at < keep.first_reached_at
+        ):
+            keep.first_reached_at = duplicate.first_reached_at
+            keep.deal_id = duplicate.deal_id
+            keep.source_activity_id = duplicate.source_activity_id
+            keep.source = duplicate.source
+            keep.updated_at = now
+            session.add(keep)
+    if duplicates:
+        await session.execute(
+            sa_delete(CompanyStageMilestone)
+            .where(CompanyStageMilestone.id.in_([row.id for row in duplicates]))
+            .execution_options(synchronize_session=False)
+        )
+    return len(duplicates)
 
 
 async def restore_company(session: AsyncSession, company: Company) -> dict:

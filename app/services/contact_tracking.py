@@ -331,7 +331,9 @@ async def load_deal_signals(
                 Deal.updated_at,
             )
             .join(Deal, Deal.id == DealContact.deal_id)
-            .where(DealContact.contact_id.in_(contact_ids))
+            # A soft-deleted deal is gone from every current-state surface;
+            # its delete also bumps updated_at, so it used to WIN this pick.
+            .where(DealContact.contact_id.in_(contact_ids), Deal.deleted_at.is_(None))
             .order_by(DealContact.contact_id, Deal.updated_at.desc())
         )
     ).all()

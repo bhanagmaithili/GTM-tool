@@ -15,7 +15,6 @@ from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.core.exceptions import NotFoundError
 from app.models.company import Company
 from app.models.contact import Contact, ContactBoardCard, ContactCreate, ContactRead, ContactUpdate
-from app.models.meeting import to_naive_utc
 from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository, get_or_create_contact_by_email
 from app.schemas.common import PaginatedResponse
@@ -30,12 +29,9 @@ from app.services.account_sourcing import (
     row_to_contact_fields,
 )
 from app.services.contact_tracking import apply_contact_tracking, to_contact_read
+from app.services.contact_update import apply_contact_update
+from app.services.csv_safety import neutralize_csv_cell
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
-from app.services.disposition_effects import (
-    apply_call_disposition_effects,
-    apply_linkedin_status_effects,
-    link_contact_as_meeting_booked,
-)
 from app.services.timeline import build_contact_timeline
 from app.services.permissions import can_view_all_prospects, require_workspace_permission
 from app.services.persona_classifier import classify_persona
@@ -328,7 +324,12 @@ async def export_contacts_csv(
     writer = csv.writer(buffer)
     writer.writerow([label for _, label in columns])
     for item in items:
-        writer.writerow(["" if (v := getattr(item, key, None)) is None else v for key, _ in columns])
+        # neutralize_csv_cell: names/titles come from imports and vendors, and
+        # a cell starting with = + - @ runs as a formula in Excel/Sheets.
+        writer.writerow([
+            "" if (v := getattr(item, key, None)) is None else neutralize_csv_cell(v)
+            for key, _ in columns
+        ])
 
     filename = f"prospects_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.csv"
     return StreamingResponse(
@@ -439,39 +440,18 @@ async def purge_all_prospects(
             detail="Pass ?confirm=DELETE+ALL+PROSPECTS to confirm. This is irreversible.",
         )
 
-    # Count for reporting
-    pre_count = (
-        await session.execute(select(func.count(Contact.id)))
-    ).scalar_one()
+    # One transaction through the shared purge, which also clears cadence
+    # enrollments and contact tasks: enrollments.contact_id is NO ACTION, so
+    # the old hand-rolled delete 500'd once anyone had been enrolled.
+    from app.services.record_purge import purge_contacts
 
-    # Order matters: dependents first. Use raw DELETE for speed on large tables.
-    from sqlalchemy import delete as _sql_delete
-    from app.models.outreach import OutreachSequence, OutreachStep
-    from app.models.deal import DealContact
-    from app.models.reminder import Reminder
-    from app.models.angel import AngelMapping
-    from app.models.activity import Activity
-
-    # Null-out activity links (keep activity history)
-    await session.execute(
-        Activity.__table__.update().values(contact_id=None).where(Activity.contact_id.is_not(None))
-    )
-    # Delete outreach steps via their parent sequences
-    seq_ids_subq = select(OutreachSequence.id)
-    await session.execute(_sql_delete(OutreachStep).where(OutreachStep.sequence_id.in_(seq_ids_subq)))
-    await session.execute(_sql_delete(OutreachSequence))
-    # Delete deal_contacts (stakeholder links) — deals themselves stay
-    await session.execute(_sql_delete(DealContact))
-    # Delete reminders + angel mappings
-    await session.execute(_sql_delete(Reminder))
-    await session.execute(_sql_delete(AngelMapping))
-    # Finally the contacts
-    await session.execute(_sql_delete(Contact))
+    stats = await purge_contacts(session, None, keep_activity_history=True)
     await session.commit()
+    pre_count = stats["contacts_deleted"]
 
     return {
         "deleted_contacts": pre_count,
-        "message": f"Purged {pre_count} prospects and their sequences, stakeholder links, reminders, and angel mappings. Deals and activity history retained.",
+        "message": f"Purged {pre_count} prospects and their sequences, cadence enrollments, tasks, stakeholder links, reminders, and angel mappings. Deals and activity history retained.",
     }
 
 
@@ -647,117 +627,19 @@ async def get_contact(contact_id: UUID, session: DBSession, _user: CurrentUser):
 
 @router.put("/{contact_id}", response_model=ContactRead)
 async def update_contact(contact_id: UUID, payload: ContactUpdate, session: DBSession, _user: CurrentUser):
-    repo = ContactRepository(session)
     contact = await get_visible_contact(session, _user, contact_id)
     update_data = payload.model_dump(exclude_unset=True)
     # Prospect edits are owner-only. The exception is logging a call: any
     # AE/SDR/admin may do that on any prospect, so a payload made only of
     # call-log fields takes the call-logging rule. Must be decided before
-    # update_data is mutated below (status-reason handling adds keys).
+    # update_data is mutated (status-reason handling adds keys).
     if update_data and set(update_data) <= CALL_LOG_FIELDS:
         await authorize_call_logging(session, _user, contact)
     else:
         await authorize_contact_edit(session, _user, contact)
-    # Not a Contact column — pulled out before the generic setattr loop below.
-    cadence_task_id = update_data.pop("cadence_task_id", None)
-    previous_call_disposition = contact.call_disposition
-    from app.services.contact_status_reason import resolve_contact_status_reason
-
-    status_reason = resolve_contact_status_reason(update_data, contact.account_status)
-    for key, value in update_data.items():
-        # Normalize to naive UTC so asyncpg doesn't mix aware/naive datetimes
-        # (replace() alone would keep the foreign wall-clock time)
-        if isinstance(value, datetime) and value.tzinfo is not None:
-            value = to_naive_utc(value)
-        setattr(contact, key, value)
-    if "title" in update_data or "seniority" in update_data:
-        contact.persona = classify_persona(contact)
-
-    # If the rep updated the phone (or the contact still has no timezone),
-    # re-run inference. A rep explicitly setting `timezone` always wins.
-    if "timezone" not in update_data:
-        phone_changed = "phone" in update_data
-        if phone_changed or not contact.timezone:
-            from app.services.timezone_infer import infer_timezone
-
-            company_for_tz = (
-                (
-                    await session.execute(
-                        CompanyRepository.visible_to(_user, include_disabled=True).where(
-                            Company.id == contact.company_id
-                        )
-                    )
-                ).scalar_one_or_none()
-                if contact.company_id
-                else None
-            )
-            inferred = infer_timezone(
-                phone=contact.phone,
-                company_hq=getattr(company_for_tz, "headquarters", None),
-                company_region=getattr(company_for_tz, "region", None),
-                company_name=getattr(company_for_tz, "name", None),
-            )
-            if inferred:
-                contact.timezone = inferred
-
-    contact.updated_at = datetime.utcnow()
-    if status_reason:
-        from app.models.activity import Activity
-        from app.services.contact_status_reason import status_reason_note
-
-        session.add(
-            Activity(
-                type="note",
-                source="manual",
-                contact_id=contact.id,
-                content=status_reason_note(contact.account_status, status_reason),
-                created_by_id=_user.id,
-            )
-        )
-    saved = await repo.save(contact)
-
-    # Server-side source of truth for the rep-driven state machine: when a
-    # call or LinkedIn outcome was just logged, derive the correct
-    # sequence_status, pause Instantly if this was a dead-end disposition, and
-    # refresh system tasks (book-the-meeting, retry-call, etc.) so the rep
-    # sees an accurate next-best-action without waiting for a cron.
-    if "call_disposition" in update_data:
-        await apply_call_disposition_effects(
-            session, saved, disposition=update_data.get("call_disposition")
-        )
-        if saved.call_disposition != previous_call_disposition:
-            from app.services.contact_disposition_history import record_disposition_change
-
-            await record_disposition_change(
-                session,
-                contact_id=saved.id,
-                from_disposition=previous_call_disposition,
-                to_disposition=saved.call_disposition,
-                changed_by_id=_user.id,
-            )
-    if "linkedin_status" in update_data:
-        await apply_linkedin_status_effects(
-            session, saved, linkedin_status=update_data.get("linkedin_status")
-        )
-    # The prospect-page status pill (Cold / In Progress / Meeting Booked / ...)
-    # writes account_status directly and — unlike call_disposition — never
-    # went through apply_call_disposition_effects, so marking "Meeting Booked"
-    # here never linked the contact to the deal's Meeting Contact list. Same
-    # direct, unconditional link as the call-disposition path above.
-    if update_data.get("account_status") == "meeting_booked":
-        await link_contact_as_meeting_booked(session, saved)
-    if "call_disposition" in update_data or "linkedin_status" in update_data or "account_status" in update_data:
-        await session.commit()
-        await session.refresh(saved)
-
-    # This save came from a reused Call/LinkedIn/Email dialog opened off an
-    # Outreach Sequence task — advance that step now that the real action
-    # (whatever it was) already succeeded above.
-    if cadence_task_id:
-        from app.services.sequences import complete_cadence_step
-
-        await complete_cadence_step(session, task_id=cadence_task_id)
-
+    # Same write path as PUT /account-sourcing/contacts/{id}; see
+    # app.services.contact_update for every side effect it runs.
+    saved = await apply_contact_update(session, _user, contact, update_data)
     return await to_contact_read(session, saved)
 
 

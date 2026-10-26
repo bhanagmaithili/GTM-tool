@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 
 from app.core.dependencies import CurrentUser, DBSession
+from app.core.exceptions import NotFoundError
 from app.repositories.company import CompanyRepository
 
 router = APIRouter(prefix="/enrichment", tags=["enrichment"])
@@ -14,6 +15,10 @@ async def trigger_company_enrichment(
 ) -> dict:
     """Queue a Celery enrichment task for the given company."""
     company = await CompanyRepository(session).get_or_raise(company_id)
+    # A soft-deleted/merged account is gone from every surface; don't spend
+    # paid Apollo/Hunter/BuiltWith calls re-enriching it.
+    if company.deleted_at is not None:
+        raise NotFoundError(f"Company {company_id} not found")
     try:
         from app.tasks.enrichment import enrich_company_task
 
