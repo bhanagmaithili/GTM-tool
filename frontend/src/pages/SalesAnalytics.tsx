@@ -2545,6 +2545,15 @@ export default function SalesAnalytics() {
   }, [filterSearch, location.search, navigate]);
 
   useEffect(() => {
+    // Only the Overview renders this payload. The performance tabs request
+    // what they need themselves (Pipeline Health and Outreach Analysis ask for
+    // the same dashboard), so fetching it here too ran the heaviest query in
+    // the app twice per filter change.
+    if (activeTab !== "overview") {
+      forceRefreshRef.current = false;
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -2567,7 +2576,7 @@ export default function SalesAnalytics() {
     return () => {
       cancelled = true;
     };
-  }, [windowDays, repFilter, geographyFilter, fromDate, toDate, refreshNonce]);
+  }, [activeTab, windowDays, repFilter, geographyFilter, fromDate, toDate, refreshNonce]);
 
   // The window the BACKEND actually resolved, echoed back in the payload. This
   // is what the "As of" strip shows and what CSV filenames carry — never the
@@ -3067,12 +3076,16 @@ export default function SalesAnalytics() {
             manual refresh that bypasses the 45s server-side cache. */}
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "flex-end", gap: 8 }}>
           <div style={{ display: "grid", gap: 2, textAlign: "right", lineHeight: 1.35 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#68788d", whiteSpace: "nowrap" }}>
-              {data?.generated_at ? `As of ${formatSnapshotTime(data.generated_at)}` : loading ? "Loading…" : "—"}
-            </span>
+            {/* The snapshot time and resolved window describe the Overview
+                payload, which other tabs don't load — don't show a stale one. */}
+            {activeTab === "overview" ? (
+              <span style={{ fontSize: 11, fontWeight: 700, color: "#68788d", whiteSpace: "nowrap" }}>
+                {data?.generated_at ? `As of ${formatSnapshotTime(data.generated_at)}` : loading ? "Loading…" : "—"}
+              </span>
+            ) : null}
             <span style={{ fontSize: 11, fontWeight: 600, color: "#94a3b8", whiteSpace: "nowrap" }}>
               {usingCustomRange ? "Custom" : windowPresetLabel(windowDays)}
-              {resolvedWindowLabel ? ` · ${resolvedWindowLabel}` : ""}
+              {activeTab === "overview" && resolvedWindowLabel ? ` · ${resolvedWindowLabel}` : ""}
             </span>
           </div>
           {/* Visuals live in sales-analytics-refresh.css (.sa-refresh-button) —
