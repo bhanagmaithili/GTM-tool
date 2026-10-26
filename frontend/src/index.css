@@ -2497,6 +2497,14 @@ html[data-dialog-open] .mobile-nav,
   display: none !important;
 }
 
+/* The slot only scopes the launcher rules below. It sits inside the
+   .crm-shell grid, so as a normal box it took the sidebar's column and pushed
+   the sidebar and the page into the wrong cells; the launcher itself is
+   position: fixed and needs no box from its wrapper. */
+.zippy-launcher-slot {
+  display: contents;
+}
+
 /* Phones and tablets (bottom nav visible): keep the Zippy launcher's default
    corner above the nav — at bottom: 28px it sat on the last tab and on the
    last list rows. Only the default corner sets `bottom`; a launcher the rep
