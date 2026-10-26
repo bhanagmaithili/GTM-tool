@@ -1717,7 +1717,6 @@ async def _execute_find_deal(args: dict) -> ToolOutcome:
     """Read-only deal lookup — returns current field values + a deal_found
     artifact so Zippy can build a confirmation before any write."""
     from sqlalchemy import or_
-    from sqlmodel import select as sm_select
 
     from app.database import AsyncSessionLocal as async_session
     from app.models.company import Company
@@ -1925,7 +1924,6 @@ async def _execute_find_entity_for_task(args: dict) -> ToolOutcome:
     """Read-only lookup of a deal / contact / company to get its ID before
     creating a task linked to it."""
     from sqlalchemy import or_
-    from sqlmodel import select as sm_select
 
     from app.database import AsyncSessionLocal as async_session
     from app.models.company import Company

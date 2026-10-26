@@ -8,7 +8,7 @@ import re
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import cast as sa_cast, func, or_, select, true
+from sqlalchemy import cast as sa_cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,7 +57,7 @@ def _normalize_company_name(name: str) -> str:
                 break
     return re.sub(r"[^a-z0-9]+", "", s)
 
-from app.models.company import Company, INACTIVE_ACCOUNT_STATUSES
+from app.models.company import Company
 from app.models.user import User
 from app.repositories.base import BaseRepository
 

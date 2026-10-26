@@ -36,12 +36,9 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.config import settings
 from app.core.dependencies import CurrentUser, DBSession
-from app.models.company import Company
 from app.repositories.company import CompanyRepository
 from app.services.account_sourcing import _parse_employee_count as parse_employee_count
 from app.services.account_sourcing_tabular import decode_csv_bytes
-from app.services.icp_scorer import score_company
-from app.tasks.enrichment import enrich_company_task
 
 router = APIRouter(prefix="/prospecting", tags=["prospecting"])
 

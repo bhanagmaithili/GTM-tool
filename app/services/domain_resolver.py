@@ -30,7 +30,6 @@ from bs4 import BeautifulSoup
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import cast, func, or_
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlmodel import select
 
 from app.repositories.visibility import unscoped_for_background_job
 from app.models.company import Company

@@ -6,7 +6,6 @@ from sqlalchemy.dialects.postgresql import JSON, JSONB
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
-from sqlmodel import SQLModel
 
 from app.config import settings
 from app.services.text_sanitize import sanitize_json_value, sanitize_text

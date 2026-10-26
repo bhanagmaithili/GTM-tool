@@ -21,7 +21,6 @@ from __future__ import annotations
 import logging
 import time
 from datetime import datetime
-from uuid import UUID
 
 from app.celery_app import celery_app
 from app.config import settings

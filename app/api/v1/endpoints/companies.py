@@ -10,7 +10,6 @@ from sqlmodel import select
 
 from app.services.record_access import authorize_account_owner_update, authorize_company_edit
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
-from app.core.exceptions import NotFoundError
 from app.models.company import Company, CompanyCreate, CompanyRead, CompanyUpdate, INACTIVE_ACCOUNT_STATUSES
 from app.models.deal import Deal, DealRead
 from app.repositories.company import CompanyRepository, can_see_company, company_visibility_filter

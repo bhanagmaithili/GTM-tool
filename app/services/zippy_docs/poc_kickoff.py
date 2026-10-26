@@ -13,7 +13,6 @@ the template's two use-case structure even when only one was discussed.
 """
 from __future__ import annotations
 
-import io
 import logging
 from dataclasses import dataclass
 from datetime import datetime

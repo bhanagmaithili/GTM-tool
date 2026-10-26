@@ -15,18 +15,16 @@ Endpoints:
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
 from sqlmodel import select as sm_select
 
 from app.core.dependencies import CurrentUser, DBSession, DirectUser
 from app.core.exceptions import NotFoundError, ValidationError
-from app.models.activity import Activity, ActivityRead
-from app.models.user_email_connection import UserEmailConnection, UserEmailConnectionRead, UserEmailConnectionStatus
+from app.models.activity import Activity
+from app.models.user_email_connection import UserEmailConnection, UserEmailConnectionStatus
 from app.services.email_connections import (
     all_connections_stmt,
     connection_for_mailbox_stmt,

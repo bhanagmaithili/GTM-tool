@@ -7,8 +7,7 @@ Falls back gracefully when scraping fails.
 """
 import logging
 import re
-from typing import Optional
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import httpx
 from bs4 import BeautifulSoup

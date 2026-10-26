@@ -12,7 +12,6 @@ from app.core.dependencies import CurrentUser, DBSession, Pagination
 from app.models.company import Company
 from app.models.deal import Deal
 from app.models.meeting import Meeting, MeetingCreate, MeetingRead, MeetingUpdate
-from app.models.user import User
 from app.repositories.company import CompanyRepository
 from app.repositories.meeting import MeetingRepository
 from app.services.call_levels import (

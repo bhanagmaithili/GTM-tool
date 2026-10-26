@@ -1,5 +1,4 @@
 """Signal repository — adds deduplication helper used by the refresh endpoint."""
-from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import select

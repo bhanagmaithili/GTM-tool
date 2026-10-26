@@ -20,7 +20,7 @@ import json
 import logging
 import re
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -136,7 +136,6 @@ async def _resolve_domain(ws, company_name: str) -> str:
 async def _safe_apply_resolved_domain(session, company, resolved_domain: str) -> dict[str, Any]:
     """Apply a newly resolved domain unless it collides with another company."""
     from sqlalchemy import func
-    from sqlmodel import select
     from app.models.company import Company
 
     normalized = (resolved_domain or "").strip().lower()
@@ -1693,7 +1692,6 @@ async def research_company_and_update(
     refreshed_profile["committee_snapshot"] = committee_coverage
     company.prospecting_profile = refreshed_profile
 
-    from sqlmodel import select
     contacts = (
         await session.execute(unscoped_for_background_job(Contact, "icp intelligence system work").where(Contact.company_id == company.id))
     ).scalars().all()
@@ -1880,7 +1878,6 @@ async def research_company_and_update_free(
         refresh_contact_sequence_plan,
     )
     from app.services.icp_scorer import score_company
-    from sqlmodel import select
 
     company = await session.get(Company, company_id)
     if not company:

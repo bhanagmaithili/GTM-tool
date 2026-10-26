@@ -116,7 +116,6 @@ class ApolloClient:
             return []
 
         import httpx
-        import logging
         headers = {"X-Api-Key": self.api_key, "Content-Type": "application/json"}
 
         # ── Attempt 1: mixed_people/search ──────────────────────────────────

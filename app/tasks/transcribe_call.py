@@ -76,7 +76,6 @@ async def _run(recording_id: UUID) -> dict:
     from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
     from sqlalchemy.orm import sessionmaker
     from app.config import settings
-    from app.models.call_recording import CallRecording
 
     engine = create_async_engine(settings.DATABASE_URL, echo=False)
     SessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)

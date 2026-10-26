@@ -17,31 +17,25 @@ Credit conservation:
 from __future__ import annotations
 
 import asyncio
-import csv
 import copy
-import io
 import logging
 import re
-import zipfile
-import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from typing import Any, Iterable, Optional
 from uuid import UUID
 
-from sqlalchemy import func, update as sa_update
+from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
 
 from app.repositories.visibility import unscoped_for_background_job
 from app.core.url_safety import safe_web_url_or_none
-from app.database import AsyncSessionLocal
 from app.models.company import Company
 from app.models.contact import Contact
-from app.models.sourcing_batch import SourcingBatch
 from app.services.icp_scorer import score_company
 from app.services.log_safety import safe_error_message
-from app.services.prospect_hygiene import is_valid_prospect_candidate
-from app.services.account_sourcing_tabular import (
+# The tabular parsers moved to account_sourcing_tabular; endpoints and scripts
+# still import them from here.
+from app.services.account_sourcing_tabular import (  # noqa: F401
     parse_csv,
     parse_prospect_upload_file,
     parse_prospect_xlsx,

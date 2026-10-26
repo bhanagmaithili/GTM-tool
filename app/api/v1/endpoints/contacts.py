@@ -28,7 +28,7 @@ from app.services.account_sourcing import (
     row_to_company_fields,
     row_to_contact_fields,
 )
-from app.services.contact_tracking import apply_contact_tracking, to_contact_read
+from app.services.contact_tracking import to_contact_read
 from app.services.contact_update import apply_contact_update
 from app.services.csv_safety import neutralize_csv_cell
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events

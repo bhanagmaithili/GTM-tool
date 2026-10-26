@@ -125,7 +125,6 @@ async def _create_contacts_from_hunter(
     from app.services.persona_classifier import classify_persona
     from app.services.prospect_hygiene import is_valid_prospect_candidate
     from sqlalchemy import func
-    from sqlmodel import select
 
     for c in contacts:
         email = c.get("email")

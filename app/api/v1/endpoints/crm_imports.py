@@ -1,7 +1,7 @@
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from sqlmodel import SQLModel
 
 from app.core.dependencies import CurrentUser, DBSession

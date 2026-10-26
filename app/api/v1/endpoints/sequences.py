@@ -31,7 +31,6 @@ from app.models.sequence import (
     SequenceStep,
     SequenceStepCreate,
     SequenceStepRead,
-    SequenceUpdate,
 )
 from app.models.user import User
 from app.services.disposition_effects import outreach_stop_reason
@@ -371,7 +370,6 @@ async def add_task_contact_to_instantly(task_id: UUID, session: DBSession, curre
     eventually confirms the send and calls complete_cadence_step.
     """
     from app.clients.instantly import InstantlyClient
-    from app.models.contact import Contact
     from app.models.task import Task
 
     task = await session.get(Task, task_id)

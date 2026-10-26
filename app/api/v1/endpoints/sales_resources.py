@@ -22,7 +22,6 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, UploadFile, File, Form
-from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import defer
 

@@ -19,11 +19,10 @@ from __future__ import annotations
 
 import io
 import logging
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator
 
 from docx import Document as DocxDocument
 from docx.document import Document as DocxDocumentType
-from docx.table import _Cell
 from pptx import Presentation
 
 logger = logging.getLogger(__name__)

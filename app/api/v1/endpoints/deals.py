@@ -1,5 +1,4 @@
 import logging
-import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Optional
@@ -15,12 +14,10 @@ from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.core.exceptions import DuplicateDealError, NotFoundError, ValidationError
 from app.core.url_safety import UnsafeURLError, clean_web_url
 from app.models.activity import Activity, ActivityRead
-from app.models.contact import Contact
 from app.models.deal_document import DealDocument, DealDocumentRead
 from app.models.deal_stage_history import DealStageHistory, DealStageHistoryRead
 from app.models.deal import (
-    ALL_STAGES, DEAL_STAGES, PROSPECT_STAGES, PRIORITIES,
-    Deal, DealContactCreate, DealContactRead, DealCreate, DealRead, DealUpdate,
+    PROSPECT_STAGES, Deal, DealContactCreate, DealContactRead, DealCreate, DealRead, DealUpdate,
 )
 from app.models.user import User
 from app.repositories.deal import DealRepository, can_see_deal, deal_visibility_filter

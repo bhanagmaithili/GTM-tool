@@ -2,7 +2,6 @@ import unittest
 from datetime import datetime, timedelta
 
 from app.services.deal_flags import (
-    FLAG_GREEN,
     FLAG_RED,
     FLAG_YELLOW,
     FORECAST_BEST_CASE,

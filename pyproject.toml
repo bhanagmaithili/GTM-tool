@@ -63,7 +63,11 @@ extend-exclude = [
 #   B023   - a closure capturing a loop variable. clients/brand_scraper.py had
 #            one that worked only because the callback happened to be invoked
 #            synchronously.
-select = ["E9", "F63", "F7", "F82", "F811", "F632", "E711", "E713", "E714", "B023"]
+#   F401   - unused import. Cleared to zero on 2026-10-26 (116 hits); package
+#            __init__ re-exports are exempt below because they register
+#            SQLModel tables and public names.
+#   F541   - f-string without placeholders.
+select = ["E9", "F63", "F7", "F82", "F811", "F632", "E711", "E713", "E714", "B023", "F401", "F541"]
 
 # Deliberately NOT selected, with reasons — do not "tidy" these in later:
 #   B008 (49 hits) - flags FastAPI's `Depends()` / `Query()` / `File()` in
@@ -73,7 +77,11 @@ select = ["E9", "F63", "F7", "F82", "F811", "F632", "E711", "E713", "E714", "B02
 #          SQLAlchemy column that invokes __bool__ instead of building a SQL
 #          expression, so the "fix" breaks the query. See
 #          services/account_sourcing.py `Contact.email_verified == False`.
-#   F401 (89), F841 (17), B904 (49), PIE794 (21) - real but numerous; they need
-#          a cleanup pass before they can gate, and gating them while red would
+#   F841 (17), B904 (54), PIE794 (21) - real but numerous; they need a
+#          cleanup pass before they can gate, and gating them while red would
 #          just train everyone to ignore the output again.
 ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+# Package __init__ modules re-export on purpose (model registration, API).
+"__init__.py" = ["F401"]

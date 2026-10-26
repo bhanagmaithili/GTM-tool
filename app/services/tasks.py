@@ -4,11 +4,9 @@ import hashlib
 import json
 import logging
 from datetime import datetime, timedelta
-from typing import Callable, Iterable
 from uuid import UUID
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.visibility import unscoped_for_background_job
@@ -16,7 +14,7 @@ from app.config import settings
 from app.models.activity import Activity
 from app.models.company import Company
 from app.models.contact import Contact
-from app.models.deal import DEAL_STAGES, Deal, DealContact
+from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.models.task import Task
 from app.models.user import User
@@ -527,7 +525,7 @@ async def _refresh_contact_tasks(session: AsyncSession, entity_id: UUID) -> None
             system_key="contact_follow_up_reply",
             title="Follow up on email reply",
             description=(
-                f"This prospect replied to an outreach email. Review their reply and send a personalised follow-up to keep momentum."
+                "This prospect replied to an outreach email. Review their reply and send a personalised follow-up to keep momentum."
                 + (f"\n\nReply excerpt: {reply_content[:300]}" if reply_content else "")
             ),
             priority="high",

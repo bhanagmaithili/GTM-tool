@@ -33,7 +33,7 @@ import asyncio
 import sys
 from typing import Iterable
 
-from sqlalchemy import select, delete
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import AsyncSessionLocal

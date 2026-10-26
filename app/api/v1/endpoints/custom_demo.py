@@ -28,7 +28,6 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlmodel import col
 
 from app.core.dependencies import CurrentUser, DBSession
 from app.models.custom_demo import CustomDemo

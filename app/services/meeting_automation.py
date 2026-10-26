@@ -17,7 +17,6 @@ from app.config import settings
 from app.database import task_session
 from app.models.activity import Activity
 from app.models.company import Company
-from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.meeting import Meeting
 from app.models.settings import WorkspaceSettings

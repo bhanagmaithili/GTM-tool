@@ -32,7 +32,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.visibility import unscoped_for_background_job
-from app.models.company import Company, INACTIVE_ACCOUNT_STATUSES
+from app.models.company import Company
 from app.models.contact import Contact
 
 logger = logging.getLogger(__name__)

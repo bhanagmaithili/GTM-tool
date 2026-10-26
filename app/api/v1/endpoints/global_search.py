@@ -1,5 +1,4 @@
 from typing import Optional
-from uuid import UUID
 
 from fastapi import APIRouter, Query
 from sqlalchemy import and_, func, literal, or_, select

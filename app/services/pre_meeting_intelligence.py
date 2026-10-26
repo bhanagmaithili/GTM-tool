@@ -1254,7 +1254,6 @@ async def run_research_more(
       - conversation_starter + why_now if missing from icp_analysis
     Returns a summary of what was filled.
     """
-    from datetime import timedelta
     from app.models.meeting import Meeting
     from app.models.company import Company
     from app.clients.hunter import HunterClient
@@ -1431,10 +1430,8 @@ async def run_research_more(
             filled.append(f"icp_fields ({', '.join(missing_icp_fields)})")
 
     # Persist updated cache
-    from sqlalchemy import text as sa_text
     from sqlalchemy import update
     from app.models.company import Company as CompanyModel
-    import json as _json
 
     stmt = (
         update(CompanyModel)

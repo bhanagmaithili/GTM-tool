@@ -18,8 +18,8 @@ import email.utils
 import logging
 import re
 from datetime import datetime
-from typing import Awaitable, Callable, Optional
-from uuid import UUID, uuid4
+from typing import Awaitable, Callable
+from uuid import UUID
 
 from sqlalchemy import and_, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,7 +39,6 @@ from app.services.activity_signal_classifier import detect_latest_intent_from_se
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from app.models.user import User
 from app.models.user_email_connection import UserEmailConnection
-from app.services.prospect_hygiene import is_valid_prospect_candidate
 from app.services.tasks import refresh_system_tasks_for_entity
 
 logger = logging.getLogger(__name__)

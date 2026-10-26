@@ -5,7 +5,7 @@ blank cells must not unassign anyone, and rep names must never fuzzy-match.
 """
 import unittest
 from types import SimpleNamespace
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from app.services.assignment_upload import (
     UNASSIGN_TOKENS,

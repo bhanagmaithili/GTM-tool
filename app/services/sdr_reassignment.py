@@ -3,7 +3,6 @@ from typing import NamedTuple
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
 
 from app.repositories.visibility import unscoped_for_background_job
 from app.models.company import Company

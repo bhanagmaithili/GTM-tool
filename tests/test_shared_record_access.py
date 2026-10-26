@@ -7,7 +7,7 @@ import pytest
 from fastapi import BackgroundTasks, HTTPException
 
 from app.models.company import Company, CompanyUpdate
-from app.models.contact import Contact, ContactUpdate
+from app.models.contact import Contact
 from app.models.user import User
 from app.services.permissions import can_view_all_prospects
 from app.services.record_access import authorize_company_edit, authorize_prospect_delete

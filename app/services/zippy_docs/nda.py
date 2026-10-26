@@ -16,7 +16,6 @@ or a blank was merged/split. The new flow is template-structure agnostic:
 """
 from __future__ import annotations
 
-import io
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime

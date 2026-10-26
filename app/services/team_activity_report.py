@@ -18,7 +18,7 @@ from __future__ import annotations
 import html
 import logging
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from typing import Any, Awaitable, Callable
 from uuid import UUID
 from zoneinfo import ZoneInfo

@@ -15,7 +15,6 @@ LinkedIn profile at a public address, and every request the page makes
 (redirects, XHR, sub-resources) to a non-public host is aborted.
 """
 import logging
-from typing import Optional
 from urllib.parse import urlsplit
 
 from app.core.url_safety import UnsafeURLError, ensure_public_http_url_async

@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
 
 from app.repositories.visibility import unscoped_for_background_job
 from app.database import task_session

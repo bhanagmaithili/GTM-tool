@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.router import router as v1_router
 from app.config import settings
-from app.core.exceptions import BeaconError, register_exception_handlers
+from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
 from app.core.request_context import get_request_id, request_id_var
 from app.services.realtime import broadcaster

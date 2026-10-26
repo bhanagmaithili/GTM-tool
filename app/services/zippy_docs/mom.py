@@ -14,7 +14,6 @@ MOM via ``_render_fallback_docx`` so the tool never hard-fails.
 """
 from __future__ import annotations
 
-import io
 import logging
 from dataclasses import dataclass
 from datetime import datetime

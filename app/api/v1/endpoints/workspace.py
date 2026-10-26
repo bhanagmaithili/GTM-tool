@@ -19,8 +19,7 @@ from app.core.dependencies import CurrentUser, DBSession
 from app.models.battlecard import Battlecard
 from app.models.company import Company
 from app.models.contact import Contact, ContactRead
-from app.models.activity import Activity
-from app.models.deal import Deal, DealContact
+from app.models.deal import Deal
 from app.models.meeting import Meeting
 from app.repositories.contact import ContactRepository
 from app.services.contact_tracking import apply_contact_tracking

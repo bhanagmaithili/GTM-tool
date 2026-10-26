@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections import defaultdict
 # NOTE: never `from datetime import time` here — it shadows the stdlib `time`
 # module imported above, and the dashboard cache's time.monotonic() then 500s
 # every uncached request (bit us on 2026-08-16; caught in pre-deploy smoke).
@@ -11,7 +10,6 @@ from typing import Annotated, Literal, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import aliased
 
@@ -255,7 +253,6 @@ from app.services.metric_definitions import (  # noqa: E402
     is_outbound_send,
     local_midnight_utc,
     manual_email_dedupe_key,
-    meeting_attendee_rep_ids as _meeting_attendee_rep_ids,
     meeting_rep_ids as _meeting_rep_ids,
     normalized_email_subject,
     reported_email_from,

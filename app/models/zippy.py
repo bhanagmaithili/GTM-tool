@@ -7,7 +7,7 @@ itself lives in Qdrant — Postgres only stores pointers.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Optional
 from uuid import UUID, uuid4
 
 from sqlalchemy import BigInteger, Column, LargeBinary, Text
