@@ -17,6 +17,7 @@ import {
   type SelectedDriveFolder,
 } from "../../lib/api";
 import SafeLink from "../SafeLink";
+import { shouldAutoIndex } from "./knowledgeAutoIndex";
 
 /**
  * Single merged panel that replaces both the "Google Drive Folders" and
@@ -26,8 +27,8 @@ import SafeLink from "../SafeLink";
  *   • Pick / change / clear the Drive folder
  *   • See live indexing stats (files, chunks, last synced)
  *   • Trigger a sync (Sync now / Force rebuild / Reset)
- *   • Auto-sync is fired whenever the folder id changes, so they usually
- *     never have to click anything.
+ *   • Auto-sync is fired when the folder id changes (or the server has never
+ *     indexed the scope), so they usually never have to click anything.
  */
 
 export interface KnowledgeSourcePanelProps {
@@ -57,10 +58,12 @@ export function KnowledgeSourcePanel({
   const [indexMessage, setIndexMessage] = useState<string | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
 
-  // Track which folder ids we've already auto-indexed so we don't re-fire
-  // every time the component rerenders.
-  const autoIndexedUserFolderRef = useRef<string | null>(null);
-  const autoIndexedAdminFolderRef = useRef<string | null>(null);
+  // The folder id this mount last saw per scope (undefined until the first
+  // status load). Compared with the server's index status in shouldAutoIndex
+  // so opening Settings doesn't re-scan a folder that's already indexed.
+  const seenUserFolderRef = useRef<string | null | undefined>(undefined);
+  const seenAdminFolderRef = useRef<string | null | undefined>(undefined);
+  const [statusLoaded, setStatusLoaded] = useState(false);
 
   async function refresh() {
     try {
@@ -70,6 +73,7 @@ export function KnowledgeSourcePanel({
       ]);
       setUserStatus(u);
       setAdminStatus(a);
+      setStatusLoaded(true);
     } catch (e) {
       setIndexError(formatError(e));
     }
@@ -79,36 +83,40 @@ export function KnowledgeSourcePanel({
     if (!connected) {
       setUserStatus(null);
       setAdminStatus(null);
+      setStatusLoaded(false);
+      seenUserFolderRef.current = undefined;
+      seenAdminFolderRef.current = undefined;
       return;
     }
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin, connected]);
 
-  // Auto-reindex when the user picks/changes a folder the first time.
+  // Auto-sync when the user picks/changes a folder, or when the server has
+  // never indexed the selected one. Waits for both the index status and the
+  // folder props so the first look can tell an indexed folder from a new one.
   useEffect(() => {
-    if (!connected) return;
+    if (!connected || !statusLoaded || driveLoading) return;
     const personalFolderId =
-      userFolder && !userFolder.is_admin_folder ? userFolder.folder_id : null;
-    if (
-      personalFolderId &&
-      autoIndexedUserFolderRef.current !== personalFolderId
-    ) {
-      autoIndexedUserFolderRef.current = personalFolderId;
+      userFolder && !userFolder.is_admin_folder ? userFolder.folder_id ?? null : null;
+    const previous = seenUserFolderRef.current;
+    seenUserFolderRef.current = personalFolderId;
+    if (shouldAutoIndex(previous, personalFolderId, userStatus)) {
       void runReindex("user", false, { silent: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userFolder?.folder_id, userFolder?.is_admin_folder, connected]);
+  }, [userFolder?.folder_id, userFolder?.is_admin_folder, connected, statusLoaded, driveLoading]);
 
   useEffect(() => {
-    if (!connected || !isAdmin) return;
+    if (!connected || !isAdmin || !statusLoaded || driveLoading) return;
     const id = adminFolder?.folder_id ?? null;
-    if (id && autoIndexedAdminFolderRef.current !== id) {
-      autoIndexedAdminFolderRef.current = id;
+    const previous = seenAdminFolderRef.current;
+    seenAdminFolderRef.current = id;
+    if (shouldAutoIndex(previous, id, adminStatus)) {
       void runReindex("admin", false, { silent: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [adminFolder?.folder_id, connected, isAdmin]);
+  }, [adminFolder?.folder_id, connected, isAdmin, statusLoaded, driveLoading]);
 
   async function runReindex(
     scope: "user" | "admin",
