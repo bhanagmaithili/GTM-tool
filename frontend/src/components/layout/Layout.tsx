@@ -110,7 +110,11 @@ function Layout() {
           <GlobalSearchModal open={showGlobalSearch} onClose={() => setShowGlobalSearch(false)} />
         </Suspense>
       )}
-      <ZippyLauncher />
+      {/* The slot lets index.css lift the launcher's default corner above the
+          mobile bottom nav, where it covered the last tab and list rows. */}
+      <div className="zippy-launcher-slot">
+        <ZippyLauncher />
+      </div>
       <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((value) => !value)} />
       <main className="crm-main">
         <header className="crm-topbar">
@@ -124,6 +128,9 @@ function Layout() {
             <div style={{ position: "relative" }}>
               <button
                 type="button"
+                className="crm-new-button"
+                aria-label="New"
+                aria-expanded={showNewMenu}
                 onClick={() => {
                   setShowNewMenu((value) => !value);
                   setShowUserMenu(false);
@@ -145,8 +152,9 @@ function Layout() {
                 }}
               >
                 <Plus size={15} />
-                New
-                <ChevronDown size={13} />
+                {/* Label + chevron drop out on phones (index.css), leaving a "+". */}
+                <span className="crm-new-label">New</span>
+                <ChevronDown size={13} className="crm-new-label" />
               </button>
               {showNewMenu && (
                 <div
@@ -226,6 +234,8 @@ function Layout() {
             <div style={{ position: "relative" }}>
               <button
                 type="button"
+                aria-label={`Account menu${user?.name ? ` — ${user.name}` : ""}`}
+                aria-expanded={showUserMenu}
                 onClick={() => setShowUserMenu((v) => !v)}
                 style={{
                   display: "flex",
@@ -249,11 +259,12 @@ function Layout() {
                 ) : (
                   <div className="crm-user-badge">{user?.name?.charAt(0) ?? "?"}</div>
                 )}
-                <span style={{ color: "#1d2f43", fontSize: "13px", fontWeight: 700 }}>
+                <span className="crm-user-name" style={{ color: "#1d2f43", fontSize: "13px", fontWeight: 700 }}>
                   {user?.name?.split(" ")[0]}
                 </span>
                 {isAdmin && (
                   <span
+                    className="crm-user-name"
                     style={{
                       fontSize: "10px",
                       padding: "1px 6px",
