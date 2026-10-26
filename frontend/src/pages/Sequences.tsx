@@ -5,6 +5,7 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import { sequencesApi, outreachApi, type Sequence, type SequenceStepDraft, type SequenceStepType, type SequenceLinkedinCategory } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
+import { delayAmount, delayMinutes, unitAndAmountFromMinutes, type DelayUnit } from "./sequenceDelay";
 
 const STEP_TYPE_META: Record<SequenceStepType, { label: string; icon: typeof Mail; color: string }> = {
   email: { label: "Email", icon: Mail, color: "#1f7a4d" },
@@ -16,18 +17,6 @@ function emptyStep(): SequenceStepDraft {
   return { type: "email", delay_minutes: 0, send_via: "personal", instantly_campaign_id: null };
 }
 
-type DelayUnit = "days" | "hours" | "minutes";
-const UNIT_MINUTES: Record<DelayUnit, number> = { days: 1440, hours: 60, minutes: 1 };
-
-// delay_minutes is always the normalized-to-minutes value on the wire; the
-// amount + unit fields are purely a friendlier input for it. Pick the
-// largest unit that divides the stored value evenly so editing an existing
-// "3 days" step shows "3" + "Days", not "4320" + "Min".
-function unitAndAmountFromMinutes(total: number): { unit: DelayUnit; amount: number } {
-  if (total !== 0 && total % 1440 === 0) return { unit: "days", amount: total / 1440 };
-  if (total !== 0 && total % 60 === 0) return { unit: "hours", amount: total / 60 };
-  return { unit: "minutes", amount: total };
-}
 
 function SortableStepCard({
   id,
@@ -105,7 +94,7 @@ function SortableStepCard({
             <input
               type="number"
               min={0}
-              value={unitAndAmountFromMinutes(step.delay_minutes).amount}
+              value={delayAmount(step.delay_minutes, unit)}
               onChange={(e) => onSetAmount(Number(e.target.value))}
               style={{ width: 90, boxSizing: "border-box", height: 36, borderRadius: 9, border: "1px solid #c8d9e8", padding: "0 10px", fontSize: 13 }}
             />
@@ -188,6 +177,12 @@ function BuilderModal({
   const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Editing starts from the saved steps, not the blank one above: saving
+  // replaces the whole step list, so saving before they load (or after the
+  // load failed) used to delete every step past the first.
+  const [stepsStatus, setStepsStatus] = useState<"ready" | "loading" | "error">(editing ? "loading" : "ready");
+  const [stepsLoadError, setStepsLoadError] = useState("");
+  const [stepsReloadKey, setStepsReloadKey] = useState(0);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   useEffect(() => {
@@ -195,31 +190,43 @@ function BuilderModal({
   }, []);
 
   useEffect(() => {
-    if (editing) {
-      sequencesApi.getSteps(editing.id).then((existing) => {
-        if (existing.length) {
-          setSteps(existing.map((s) => ({ type: s.type, delay_minutes: s.delay_minutes, send_via: s.send_via, instantly_campaign_id: s.instantly_campaign_id, linkedin_category: s.linkedin_category })));
-          setUnits(existing.map((s) => unitAndAmountFromMinutes(s.delay_minutes).unit));
-          setStepIds(existing.map(() => crypto.randomUUID()));
-        } else {
-          setSteps([emptyStep()]);
-          setUnits(["days"]);
-          setStepIds([crypto.randomUUID()]);
-        }
-      }).catch(() => {});
-    }
-  }, [editing]);
+    if (!editing) return;
+    let cancelled = false;
+    setStepsStatus("loading");
+    setStepsLoadError("");
+    sequencesApi.getSteps(editing.id).then((existing) => {
+      if (cancelled) return;
+      if (existing.length) {
+        setSteps(existing.map((s) => ({ type: s.type, delay_minutes: s.delay_minutes, send_via: s.send_via, instantly_campaign_id: s.instantly_campaign_id, linkedin_category: s.linkedin_category })));
+        setUnits(existing.map((s) => unitAndAmountFromMinutes(s.delay_minutes).unit));
+        setStepIds(existing.map(() => crypto.randomUUID()));
+      } else {
+        setSteps([emptyStep()]);
+        setUnits(["days"]);
+        setStepIds([crypto.randomUUID()]);
+      }
+      setStepsStatus("ready");
+    }).catch((e) => {
+      if (cancelled) return;
+      setStepsLoadError(e instanceof Error ? e.message : "Could not load this sequence's steps.");
+      setStepsStatus("error");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [editing, stepsReloadKey]);
 
   const updateStep = (index: number, patch: Partial<SequenceStepDraft>) => {
     setSteps((current) => current.map((s, i) => (i === index ? { ...s, ...patch } : s)));
   };
+  // Switching the unit keeps the number on screen ("3" Days → "3" Hours).
   const setStepUnit = (index: number, unit: DelayUnit) => {
+    const amount = delayAmount(steps[index].delay_minutes, units[index]);
     setUnits((current) => current.map((u, i) => (i === index ? unit : u)));
-    const amount = unitAndAmountFromMinutes(steps[index].delay_minutes).amount;
-    updateStep(index, { delay_minutes: amount * UNIT_MINUTES[unit] });
+    updateStep(index, { delay_minutes: delayMinutes(amount, unit) });
   };
   const setStepAmount = (index: number, amount: number) => {
-    updateStep(index, { delay_minutes: Math.max(0, amount) * UNIT_MINUTES[units[index]] });
+    updateStep(index, { delay_minutes: delayMinutes(amount, units[index]) });
   };
   const removeStep = (index: number) => {
     setSteps((current) => current.filter((_, i) => i !== index));
@@ -238,6 +245,7 @@ function BuilderModal({
   };
 
   const handleSave = async () => {
+    if (stepsStatus !== "ready") return;
     if (!name.trim()) {
       setError("Sequence name is required.");
       return;
@@ -257,7 +265,7 @@ function BuilderModal({
         setError(`${label}: channel is required.`);
         return;
       }
-      if (unitAndAmountFromMinutes(s.delay_minutes).amount <= 0) {
+      if (s.delay_minutes <= 0) {
         setError(`${label}: "Send message in" must be greater than 0.`);
         return;
       }
@@ -322,37 +330,51 @@ function BuilderModal({
 
           <div style={{ display: "grid", gap: 10 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: "#2c4a63" }}>Steps</div>
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-              <SortableContext items={stepIds} strategy={verticalListSortingStrategy}>
-                {steps.map((step, i) => (
-                  <SortableStepCard
-                    key={stepIds[i]}
-                    id={stepIds[i]}
-                    index={i}
-                    total={steps.length}
-                    step={step}
-                    unit={units[i]}
-                    campaigns={campaigns}
-                    onUpdate={(patch) => updateStep(i, patch)}
-                    onSetUnit={(u) => setStepUnit(i, u)}
-                    onSetAmount={(a) => setStepAmount(i, a)}
-                    onRemove={() => removeStep(i)}
-                  />
-                ))}
-              </SortableContext>
-            </DndContext>
-            <button type="button" onClick={() => { setSteps((s) => [...s, emptyStep()]); setUnits((u) => [...u, "days"]); setStepIds((ids) => [...ids, crypto.randomUUID()]); }}
-              style={{ display: "inline-flex", alignItems: "center", gap: 6, justifySelf: "start", border: "1px dashed #b9cbe0", background: "#fff", color: "#2563eb", borderRadius: 10, padding: "8px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-              <Plus size={14} /> Add step
-            </button>
+            {stepsStatus === "loading" ? (
+              <div style={{ color: "#7a96b0", fontSize: 13, padding: "10px 0" }}>Loading steps…</div>
+            ) : stepsStatus === "error" ? (
+              <div role="alert" style={{ border: "1px solid #f0c1c8", background: "#fff5f6", color: "#b42336", borderRadius: 12, padding: "12px 14px", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                <span>{stepsLoadError || "Could not load this sequence's steps."} Saving is disabled so the existing steps aren't overwritten.</span>
+                <button type="button" onClick={() => setStepsReloadKey((key) => key + 1)}
+                  style={{ border: "1px solid #f0c1c8", background: "#fff", color: "#b42336", borderRadius: 9, padding: "6px 12px", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>
+                  Retry
+                </button>
+              </div>
+            ) : (
+            <>
+              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                <SortableContext items={stepIds} strategy={verticalListSortingStrategy}>
+                  {steps.map((step, i) => (
+                    <SortableStepCard
+                      key={stepIds[i]}
+                      id={stepIds[i]}
+                      index={i}
+                      total={steps.length}
+                      step={step}
+                      unit={units[i]}
+                      campaigns={campaigns}
+                      onUpdate={(patch) => updateStep(i, patch)}
+                      onSetUnit={(u) => setStepUnit(i, u)}
+                      onSetAmount={(a) => setStepAmount(i, a)}
+                      onRemove={() => removeStep(i)}
+                    />
+                  ))}
+                </SortableContext>
+              </DndContext>
+              <button type="button" onClick={() => { setSteps((s) => [...s, emptyStep()]); setUnits((u) => [...u, "days"]); setStepIds((ids) => [...ids, crypto.randomUUID()]); }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, justifySelf: "start", border: "1px dashed #b9cbe0", background: "#fff", color: "#2563eb", borderRadius: 10, padding: "8px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                <Plus size={14} /> Add step
+              </button>
+            </>
+            )}
           </div>
 
           {error && <div style={{ color: "#ef4444", fontSize: 13 }}>{error}</div>}
 
           <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
             <button onClick={onClose} style={{ padding: "10px 18px", borderRadius: 10, border: "1px solid #dce8f4", background: "#fff", color: "#4a6580", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
-            <button onClick={() => void handleSave()} disabled={saving}
-              style={{ padding: "10px 20px", borderRadius: 10, border: "none", background: "#6fae27", color: "#fff", fontWeight: 700, cursor: "pointer", opacity: saving ? 0.7 : 1 }}>
+            <button onClick={() => void handleSave()} disabled={saving || stepsStatus !== "ready"}
+              style={{ padding: "10px 20px", borderRadius: 10, border: "none", background: "#6fae27", color: "#fff", fontWeight: 700, cursor: saving || stepsStatus !== "ready" ? "not-allowed" : "pointer", opacity: saving || stepsStatus !== "ready" ? 0.7 : 1 }}>
               {saving ? "Saving…" : "Save sequence"}
             </button>
           </div>
