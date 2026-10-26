@@ -1,4 +1,4 @@
-import type { DealQualification } from "../../types";
+import type { DealQualification, MeddpiccFieldDetail } from "../../types";
 
 /**
  * MEDDPICC writes from the deal drawer.
@@ -18,7 +18,14 @@ import type { DealQualification } from "../../types";
  * createSerialQueue) so each one is built after the previous write landed.
  */
 
-type QualificationPatch = Partial<Pick<DealQualification, "meddpicc" | "meddpicc_details">>;
+// The server applies these as a JSON merge patch (RFC 7386): nested objects
+// merge key by key, so a key that is simply left out keeps its stored value.
+// Clearing a field therefore has to send an explicit null.
+type DetailPatch = Omit<MeddpiccFieldDetail, "notes"> & { notes?: string | null };
+type QualificationPatch = {
+  meddpicc?: DealQualification["meddpicc"];
+  meddpicc_details?: Record<string, DetailPatch>;
+};
 
 export function meddpiccLevelPatch(
   current: DealQualification | null | undefined,
@@ -37,10 +44,10 @@ export function meddpiccNotesPatch(
   notes: string,
   now: string = new Date().toISOString(),
 ): QualificationPatch | null {
-  const details = { ...(current?.meddpicc_details ?? {}) };
+  const details: Record<string, DetailPatch> = { ...(current?.meddpicc_details ?? {}) };
   const trimmed = notes.trim();
   if ((details[key]?.notes ?? "").trim() === trimmed) return null;
-  details[key] = { ...(details[key] ?? {}), notes: trimmed || undefined, updated_at: now };
+  details[key] = { ...(details[key] ?? {}), notes: trimmed || null, updated_at: now };
   return { meddpicc_details: details };
 }
 

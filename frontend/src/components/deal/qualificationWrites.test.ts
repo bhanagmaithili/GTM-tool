@@ -34,6 +34,21 @@ describe("meddpiccNotesPatch", () => {
     });
   });
 
+  it("clears notes with an explicit null, which the server's merge patch removes", () => {
+    const patch = meddpiccNotesPatch(
+      { meddpicc_details: { metrics: { notes: "old", summary: "AI summary" } } },
+      "metrics",
+      "   ",
+      "2026-10-25T00:00:00.000Z",
+    );
+    expect(patch).toEqual({
+      meddpicc_details: { metrics: { notes: null, summary: "AI summary", updated_at: "2026-10-25T00:00:00.000Z" } },
+    });
+    // JSON.stringify must keep the key; an undefined value would be dropped
+    // and the stored notes would survive the merge.
+    expect(JSON.stringify(patch)).toContain('"notes":null');
+  });
+
   it("sends nothing on a blur without an edit", () => {
     expect(meddpiccNotesPatch({ meddpicc_details: { metrics: { notes: "same" } } }, "metrics", "same ")).toBeNull();
     expect(meddpiccNotesPatch({}, "metrics", "   ")).toBeNull();
