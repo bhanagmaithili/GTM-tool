@@ -14,7 +14,9 @@ import {
   Building2, Target, Settings2, Phone, Upload, Download, MoreHorizontal,
   Mail, Clock, PhoneCall, Globe, X, AlertTriangle, ArrowLeftRight, EyeOff, GripVertical,
   Mic, ArrowRight, MessageCircle, MessageSquare, Send, Linkedin, Pencil, Check, Repeat, CalendarDays,
+  MailPlus, ClipboardPen,
 } from "lucide-react";
+import { safeHref } from "../lib/safeHref";
 import { avatarColor, formatDomain, getInitials, gmailComposeUrl } from "../lib/utils";
 import {
   CALL_DISPOSITION_OPTIONS,
@@ -235,6 +237,19 @@ const lastCallPresets: { label: string; getRange: () => DateRangeValue }[] = [
 // toggles visibility, so a rep cannot reorder it back themselves. Reposition
 // once, remembered by a flag, then never touch their order again.
 const COLUMN_ORDER_MIGRATION_KEY = "crm.contacts.tableColumns.actionMovedLeft";
+
+// Icon-only secondary buttons in the pinned Action column.
+const ICON_ACTION_STYLE: React.CSSProperties = {
+  width: 34,
+  height: 38,
+  borderRadius: 10,
+  padding: 0,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  cursor: "pointer",
+  flexShrink: 0,
+};
 
 function migrateActionColumnLeft(columns: ContactTableColumnKey[]): ContactTableColumnKey[] {
   try {
@@ -526,6 +541,14 @@ export default function Contacts() {
       .map((key) => CONTACT_TABLE_COLUMNS.find((column) => column.key === key))
       .filter((column): column is typeof CONTACT_TABLE_COLUMNS[number] => Boolean(column)),
     [tableColumns],
+  );
+  // Action is rendered last and pinned to the scroller's right edge
+  // (.prospect-sticky-action). Even moved left of the reference columns, the
+  // table was 2,119px wide in a 1,142px scroller at 1440px, so Call and Email
+  // started off-screen on every row.
+  const renderedColumns = useMemo(
+    () => [...visibleColumns.filter((column) => column.key !== "action"), ...visibleColumns.filter((column) => column.key === "action")],
+    [visibleColumns],
   );
   const visibleCompanySelectionOptions = useMemo(() => {
     const byCompany = new Map<string, { id: string; name: string; count: number }>();
@@ -3446,7 +3469,10 @@ export default function Contacts() {
                               <button type="button" onClick={() => moveTableColumn(column.key, -1)} disabled={!active} title="Move left" style={{ border: "none", background: "transparent", cursor: active ? "grab" : "default", color: active ? "#7a8ea4" : "#c5d1de", display: "inline-flex" }}>
                                 <GripVertical size={13} />
                               </button>
-                              <span style={{ flex: 1, fontSize: 12.5, color: "#24364b", fontWeight: 600 }}>{column.label}</span>
+                              <span style={{ flex: 1, fontSize: 12.5, color: "#24364b", fontWeight: 600 }}>
+                                {column.label}
+                                {column.key === "action" && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: "#8aa0b6" }}>· pinned right</span>}
+                              </span>
                               <button type="button" onClick={() => toggleTableColumn(column.key)} style={{ border: "1px solid #dce8f4", background: active ? "#f3fbe3" : "#fff", color: active ? "#4d7c0f" : "#546679", borderRadius: 8, padding: "4px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}>
                                 <EyeOff size={11} />
                                 {active ? "Hide" : "Show"}
@@ -3795,8 +3821,14 @@ export default function Contacts() {
                             />
                           </th>
                         )}
-                        {visibleColumns.map((column) => (
-                          <th key={column.key} style={{ position: "sticky", top: 0, zIndex: 2, background: "#f7faff" }}>{column.label}</th>
+                        {renderedColumns.map((column) => (
+                          <th
+                            key={column.key}
+                            className={column.key === "action" ? "prospect-sticky-action" : undefined}
+                            style={{ position: "sticky", top: 0, zIndex: column.key === "action" ? 3 : 2, background: "#f7faff" }}
+                          >
+                            {column.label}
+                          </th>
                         ))}
                       </tr>
                     </thead>
@@ -3814,7 +3846,7 @@ export default function Contacts() {
                               />
                             </td>
                           )}
-                          {visibleColumns.map((column) => {
+                          {renderedColumns.map((column) => {
                             switch (column.key) {
                               case "name": {
                                 const persona = c.persona_type ? personaChipStyle(c.persona_type) : null;
@@ -4293,8 +4325,16 @@ export default function Contacts() {
                                 ];
                                 const hasMultipleNumbers = allNumbers.length > 1;
                                 const isPhoneMenuOpen = openPhoneMenuId === c.id;
+                                const linkedinHref = safeHref(c.linkedin_url);
                                 return (
-                                  <td key={column.key} onClick={(e) => e.stopPropagation()}>
+                                  <td
+                                    key={column.key}
+                                    className="prospect-sticky-action"
+                                    onClick={(e) => e.stopPropagation()}
+                                    // Sticky cells stack in row order; lift this one while
+                                    // its menu is open so the next rows don't cover it.
+                                    style={{ zIndex: openActionsId === c.id || isPhoneMenuOpen ? 6 : 1 }}
+                                  >
                                     <div style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 8 }}>
                                       {/* Call button + a caption showing how many
                                           times this prospect was called and how
@@ -4415,19 +4455,21 @@ export default function Contacts() {
                                       {/* Email "Log" — the email twin of the LinkedIn Log button.
                                           Gmail compose records nothing, so without this a personally
                                           sent email stayed grey "Not sent" in the progress cell. */}
-                                      <button type="button" onClick={(e) => { e.stopPropagation(); setEmailLogContact(c); setEmailLogStatus(getManualEmailLog(c)?.status || "sent"); setEmailLogNotes(""); }} style={{ height: 38, borderRadius: 10, border: "1px solid #bfd8c7", background: "#ecfdf3", color: "#1f7a4d", padding: "0 10px", display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 700 }} title="Log an email you sent or a reply you received" disabled={!canEditRecord(user, c)}>
-                                        <Mail size={13} /> Log
+                                      {/* Secondary actions are icon buttons (tooltip + label for
+                                          screen readers) so the pinned column stays narrow. */}
+                                      <button type="button" onClick={(e) => { e.stopPropagation(); setEmailLogContact(c); setEmailLogStatus(getManualEmailLog(c)?.status || "sent"); setEmailLogNotes(""); }} style={{ ...ICON_ACTION_STYLE, border: "1px solid #bfd8c7", background: "#ecfdf3", color: "#1f7a4d" }} title="Log an email you sent or a reply you received" aria-label="Log email" disabled={!canEditRecord(user, c)}>
+                                        <MailPlus size={15} />
                                       </button>
-                                      <a href={c.linkedin_url || undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); if (!c.linkedin_url) e.preventDefault(); }} style={{ height: 38, borderRadius: 10, border: "1px solid #b8d4f0", background: c.linkedin_url ? "#e8f2ff" : "#f6f8fb", color: c.linkedin_url ? "#0a66c2" : "#9aa8b7", padding: "0 10px", display: "inline-flex", alignItems: "center", gap: 6, cursor: c.linkedin_url ? "pointer" : "default", fontSize: 12.5, fontWeight: 700, textDecoration: "none" }} title={c.linkedin_url ? "Open LinkedIn profile" : "No LinkedIn profile"}>
-                                        <Link2 size={13} /> LinkedIn
+                                      <a href={linkedinHref} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); if (!linkedinHref) e.preventDefault(); }} style={{ ...ICON_ACTION_STYLE, border: "1px solid #b8d4f0", background: linkedinHref ? "#e8f2ff" : "#f6f8fb", color: linkedinHref ? "#0a66c2" : "#9aa8b7", cursor: linkedinHref ? "pointer" : "default", textDecoration: "none" }} title={linkedinHref ? "Open LinkedIn profile" : "No LinkedIn profile"} aria-label="Open LinkedIn profile" aria-disabled={!linkedinHref}>
+                                        <Linkedin size={15} />
                                       </a>
-                                      <button type="button" onClick={(e) => { e.stopPropagation(); setLinkedinContact(c); setLinkedinStatus(c.linkedin_status && c.linkedin_status !== "none" ? c.linkedin_status : "sent"); setLinkedinNotes(""); }} style={{ height: 38, borderRadius: 10, border: "1px solid #ddd6fe", background: "#f5f3ff", color: "#6d28d9", padding: "0 10px", display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12.5, fontWeight: 700 }} title="Log LinkedIn touch" disabled={!canEditRecord(user, c)}>
-                                        <Link2 size={13} /> Log
+                                      <button type="button" onClick={(e) => { e.stopPropagation(); setLinkedinContact(c); setLinkedinStatus(c.linkedin_status && c.linkedin_status !== "none" ? c.linkedin_status : "sent"); setLinkedinNotes(""); }} style={{ ...ICON_ACTION_STYLE, border: "1px solid #ddd6fe", background: "#f5f3ff", color: "#6d28d9" }} title="Log LinkedIn touch" aria-label="Log LinkedIn touch" disabled={!canEditRecord(user, c)}>
+                                        <ClipboardPen size={15} />
                                       </button>
-                                      <button type="button" disabled={!canEditRecord(user, c) || (!c.phone)} onClick={(e) => { e.stopPropagation(); if (c.phone) { setWhatsappContact(c); setWhatsappOutcome("sent"); setWhatsappNotes(""); } }} style={{ height: 38, borderRadius: 10, border: "1px solid #b7e3c5", background: c.phone ? "#e7f9ef" : "#f6f8fb", color: c.phone ? "#0f9d58" : "#9aa8b7", padding: "0 10px", display: "inline-flex", alignItems: "center", gap: 6, cursor: c.phone ? "pointer" : "default", fontSize: 12.5, fontWeight: 700 }} title={c.phone ? "WhatsApp & log message" : "No phone number"}>
-                                        <MessageCircle size={13} /> WhatsApp
+                                      <button type="button" disabled={!canEditRecord(user, c) || (!c.phone)} onClick={(e) => { e.stopPropagation(); if (c.phone) { setWhatsappContact(c); setWhatsappOutcome("sent"); setWhatsappNotes(""); } }} style={{ ...ICON_ACTION_STYLE, border: "1px solid #b7e3c5", background: c.phone ? "#e7f9ef" : "#f6f8fb", color: c.phone ? "#0f9d58" : "#9aa8b7", cursor: c.phone ? "pointer" : "default" }} title={c.phone ? "WhatsApp & log message" : "No phone number"} aria-label="WhatsApp and log message">
+                                        <MessageCircle size={15} />
                                       </button>
-                                      <button type="button" onClick={(e) => { e.stopPropagation(); setOpenActionsId((current) => (current === c.id ? null : c.id)); }} style={{ width: 38, height: 38, borderRadius: 12, border: "1px solid #dce8f4", background: "#fff", color: "#4a6580", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }} title="Prospect actions">
+                                      <button type="button" onClick={(e) => { e.stopPropagation(); setOpenActionsId((current) => (current === c.id ? null : c.id)); }} style={{ width: 38, height: 38, borderRadius: 12, border: "1px solid #dce8f4", background: "#fff", color: "#4a6580", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }} title="Prospect actions" aria-label="More prospect actions" aria-expanded={openActionsId === c.id}>
                                         <MoreHorizontal size={16} />
                                       </button>
                                       {openActionsId === c.id ? (
