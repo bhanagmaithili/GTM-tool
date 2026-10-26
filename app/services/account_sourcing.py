@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.repositories.visibility import unscoped_for_background_job
+from app.core.url_safety import safe_web_url_or_none
 from app.database import AsyncSessionLocal
 from app.models.company import Company
 from app.models.contact import Contact
@@ -1147,7 +1148,10 @@ def row_to_contact_fields(row: dict[str, str], company_fields: dict[str, Any]) -
     last = _find(row, "contact_last_name")
     title = _find(row, "contact_title")
     email = _clean_email(_find(row, "contact_email"))
-    linkedin_url = _find(row, "linkedin_url") or _find_person_linkedin(row) or None
+    # safe_web_url_or_none: a sheet cell (or an XLSX hyperlink target) like
+    # "javascript:...//linkedin.com" must never become a clickable link; the
+    # bad value is dropped, the row still imports.
+    linkedin_url = safe_web_url_or_none(_find(row, "linkedin_url") or _find_person_linkedin(row) or None)
     # Prefer "Direct / Mobile (Personal)"; else generic contact phone; else HQ
     # direct line; else any column with 'phone' in its header (catches a 2nd
     # de-collided "Phone" column). Normalize to strip fused type-prefixes like
@@ -2691,8 +2695,10 @@ async def re_enrich_contact_service(contact_id: UUID, session: AsyncSession) -> 
                 contact.seniority = person["seniority"]
             if person.get("email"):
                 contact.email = person["email"]
-            if person.get("linkedin_url"):
-                contact.linkedin_url = person["linkedin_url"]
+            # Vendor data: keep the row, drop a non-web link.
+            vendor_linkedin = safe_web_url_or_none(person.get("linkedin_url"))
+            if vendor_linkedin:
+                contact.linkedin_url = vendor_linkedin
             if person.get("phone"):
                 contact.phone = person["phone"]
             existing_enrichment = contact.enrichment_data if isinstance(contact.enrichment_data, dict) else {}

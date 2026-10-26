@@ -7,6 +7,7 @@ from sqlalchemy import Column, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlmodel import Field, SQLModel
 
+from app.core.url_safety import clean_web_url, safe_web_url_or_none
 from app.models.money import MoneyDecimal
 
 # Manual account-sourcing status. Canonical snake_case values stored in the DB;
@@ -312,6 +313,13 @@ class CompanyRead(CompanyBase):
     medd_competition: Optional[str] = None
     opp_current_deal_status: Optional[str] = None
 
+    @field_validator("opp_aop_doc_link", "opp_msp_doc_link", mode="before")
+    @classmethod
+    def _hide_unsafe_links(cls, value: Any) -> Optional[str]:
+        # Rows saved before writes were validated may still hold a
+        # javascript:/data: link; never hand one to a client.
+        return safe_web_url_or_none(value)
+
 
 class CompanySourcingSummary(SQLModel):
     total_companies: int
@@ -417,6 +425,13 @@ class CompanyUpdate(SQLModel):
     medd_champion_win: Optional[str] = None
     medd_competition: Optional[str] = None
     opp_current_deal_status: Optional[str] = None
+
+    @field_validator("opp_aop_doc_link", "opp_msp_doc_link")
+    @classmethod
+    def _web_links_only(cls, value: Optional[str]) -> Optional[str]:
+        # Rendered as clickable links on the account page; a javascript:
+        # value would run in the CRM origin. 422 on non-web schemes.
+        return clean_web_url(value)
 
     @field_validator("account_status", mode="before")
     @classmethod
