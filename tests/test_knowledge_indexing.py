@@ -317,7 +317,7 @@ def test_transcription_without_ffmpeg_refuses_oversized_audio(monkeypatch, tmp_p
     path.write_bytes(b"x" * 10)
     monkeypatch.setattr(text_extraction.settings, "OPENAI_API_KEY", "sk-test")
     monkeypatch.setattr(text_extraction.shutil, "which", lambda name: None)
-    monkeypatch.setattr(text_extraction, "_WHISPER_MAX_BYTES", 5)
+    monkeypatch.setattr(text_extraction, "WHISPER_MAX_BYTES", 5)
     with pytest.raises(text_extraction.MediaTooLongError):
         text_extraction.transcribe_audio_path(str(path))
 

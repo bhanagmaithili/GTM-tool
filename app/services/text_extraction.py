@@ -43,7 +43,7 @@ SUPPORTED_MIME_PREFIXES = (
 )
 
 # Whisper hard file-size cap.
-_WHISPER_MAX_BYTES = 25 * 1024 * 1024
+WHISPER_MAX_BYTES = 25 * 1024 * 1024
 # Longer audio is re-encoded to mono 16 kHz 64 kbps MP3 (~8 KB/s) and split
 # into chunks this long — ~9.6 MB each, comfortably under the per-request cap —
 # so a recording of any length can be transcribed instead of being skipped.
@@ -115,7 +115,7 @@ def transcribe_audio_path(path: str, *, max_minutes: Optional[int] = None) -> st
         raise TranscriptionUnavailable("OPENAI_API_KEY is not set")
     size = os.path.getsize(path)
     if not shutil.which("ffmpeg"):
-        if size > _WHISPER_MAX_BYTES:
+        if size > WHISPER_MAX_BYTES:
             raise MediaTooLongError(f"{size} bytes exceeds the 25 MB transcription cap and ffmpeg is missing")
         with open(path, "rb") as fh:
             return _transcribe_single(fh.read(), os.path.basename(path) or "audio.mp3")
@@ -404,7 +404,7 @@ def _transcribe_audio_bytes(data: bytes, filename: str) -> str:
     """OpenAI transcription of an in-memory audio file; chunks oversized ones."""
     if not settings.OPENAI_API_KEY or not data:
         return ""
-    if len(data) <= _WHISPER_MAX_BYTES:
+    if len(data) <= WHISPER_MAX_BYTES:
         return _transcribe_single(data, filename)
     # A sales meeting can run 60+ min — split it rather than skipping it.
     with tempfile.TemporaryDirectory() as tmp:
