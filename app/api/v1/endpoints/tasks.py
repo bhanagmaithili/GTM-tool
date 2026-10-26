@@ -354,9 +354,13 @@ async def list_tasks(
     refresh_result = "skipped"
     tasks: list[Task]
 
+    # Assignment repair is scoped to this entity, like the background refresh:
+    # reading one prospect's tasks can't change anyone else's, and the old
+    # unscoped sweep loaded every open task in the workspace on each read.
+    # (The scheduled reconciliation in app.tasks.health still sweeps it all.)
     if refresh_mode == "force":
         await refresh_system_tasks_for_entity(session, entity_type, entity_id)
-        await backfill_open_task_assignments(session)
+        await backfill_open_task_assignments(session, entity_type=entity_type, entity_id=entity_id)
         await session.commit()
         tasks = await _list_entity_tasks(session, entity_type, entity_id, include_closed)
         refresh_result = "sync"
@@ -364,7 +368,7 @@ async def list_tasks(
         if refresh_mode == "auto":
             await refresh_system_tasks_for_entity(session, entity_type, entity_id)
             refresh_result = "sync"
-        await backfill_open_task_assignments(session)
+        await backfill_open_task_assignments(session, entity_type=entity_type, entity_id=entity_id)
         await session.commit()
         tasks = await _list_entity_tasks(session, entity_type, entity_id, include_closed)
     else:
@@ -372,7 +376,7 @@ async def list_tasks(
         current_tasks = await _list_entity_tasks(session, entity_type, entity_id, include_closed)
         if deal and refresh_mode == "auto" and deal.ai_tasks_refreshed_at is None:
             await refresh_system_tasks_for_entity(session, entity_type, entity_id)
-            await backfill_open_task_assignments(session)
+            await backfill_open_task_assignments(session, entity_type=entity_type, entity_id=entity_id)
             await session.commit()
             tasks = await _list_entity_tasks(session, entity_type, entity_id, include_closed)
             refresh_result = "sync"
@@ -384,7 +388,7 @@ async def list_tasks(
                     session.add(deal)
                     background_tasks.add_task(_refresh_entity_tasks_background, entity_type, entity_id)
                     refresh_result = "queued"
-            await backfill_open_task_assignments(session)
+            await backfill_open_task_assignments(session, entity_type=entity_type, entity_id=entity_id)
             await session.commit()
             tasks = current_tasks if refresh_result != "queued" else await _list_entity_tasks(session, entity_type, entity_id, include_closed)
 
@@ -425,10 +429,17 @@ async def get_task_count(session: DBSession, current_user: CurrentUser):
     return {"open": count}
 
 
+# Closed (completed/dismissed) history is paged; open tasks — the actual work
+# queue — are always returned in full.
+WORKSPACE_CLOSED_TASKS_DEFAULT_LIMIT = 200
+WORKSPACE_CLOSED_TASKS_MAX_LIMIT = 1000
+
+
 @router.get("/workspace", response_model=list[TaskWorkspaceRead])
 async def list_workspace_tasks(
     session: DBSession,
     current_user: CurrentUser,
+    response: Response,
     include_closed: bool = Query(default=False),
     task_type: str | None = Query(default=None),
     entity_type: str | None = Query(default=None),
@@ -436,7 +447,15 @@ async def list_workspace_tasks(
     scope: str = Query(default="mine"),
     source: str | None = Query(default=None),
     sequence_id: UUID | None = Query(default=None),
+    closed_limit: int = Query(default=WORKSPACE_CLOSED_TASKS_DEFAULT_LIMIT, ge=1, le=WORKSPACE_CLOSED_TASKS_MAX_LIMIT),
+    closed_offset: int = Query(default=0, ge=0),
 ):
+    """The Tasks page queue: every open task, plus the most recently updated
+    ``closed_limit`` closed ones (skipping ``closed_offset``) when
+    ``include_closed`` is set. The closed total and the page used come back in
+    the X-Beacon-Closed-Total / -Limit / -Offset headers so the client can page
+    further back; the body shape is unchanged.
+    """
     if task_type and task_type not in {"manual", "system"}:
         raise ValidationError("task_type must be one of: ['manual', 'system']")
     if entity_type:
@@ -457,15 +476,14 @@ async def list_workspace_tasks(
         else_=2,
     )
 
+    # No assignment-repair sweep here: it loaded and rewrote every open task in
+    # the workspace on each page view. The scheduled reconciliation in
+    # app.tasks.health repairs assignments, and writes repair their own entity.
     stmt = select(Task).where(
         await _visible_task_entity_filter(session, current_user)
-    ).order_by(status_rank, priority_rank, Task.updated_at.desc())
-    await backfill_open_task_assignments(session)
-    await session.commit()
+    )
     if scope == "mine" or not current_user.is_admin:
         stmt = stmt.where(Task.assigned_to_id == current_user.id)
-    if not include_closed:
-        stmt = stmt.where(Task.status == "open")
     if task_type:
         stmt = stmt.where(Task.task_type == task_type)
     if entity_type:
@@ -486,7 +504,39 @@ async def list_workspace_tasks(
             SequenceStep.sequence_id == sequence_id
         )
 
-    tasks = (await session.execute(stmt)).scalars().all()
+    tasks = list(
+        (
+            await session.execute(
+                stmt.where(Task.status == "open").order_by(priority_rank, Task.updated_at.desc())
+            )
+        ).scalars().all()
+    )
+    if include_closed:
+        closed_stmt = stmt.where(Task.status != "open")
+        closed_total = (
+            await session.execute(select(func.count()).select_from(closed_stmt.subquery()))
+        ).scalar_one()
+        # The page is the most recently touched closed tasks; inside it they
+        # keep the order the combined list always had (completed before
+        # dismissed, then priority, newest first).
+        page_ids = (
+            closed_stmt.with_only_columns(Task.id)
+            .order_by(Task.updated_at.desc(), Task.id)
+            .offset(closed_offset)
+            .limit(closed_limit)
+        )
+        tasks.extend(
+            (
+                await session.execute(
+                    select(Task)
+                    .where(Task.id.in_(page_ids.scalar_subquery()))
+                    .order_by(status_rank, priority_rank, Task.updated_at.desc())
+                )
+            ).scalars().all()
+        )
+        response.headers["X-Beacon-Closed-Total"] = str(closed_total)
+        response.headers["X-Beacon-Closed-Limit"] = str(closed_limit)
+        response.headers["X-Beacon-Closed-Offset"] = str(closed_offset)
     return await _build_workspace_task_reads(session, tasks, current_user)
 
 
