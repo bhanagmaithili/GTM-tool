@@ -28,7 +28,8 @@ from urllib.parse import urlparse
 import httpx
 from bs4 import BeautifulSoup
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import func
+from sqlalchemy import cast, func, or_
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import select
 
 from app.repositories.visibility import unscoped_for_background_job
@@ -430,10 +431,28 @@ async def resolve_and_update_domain(company: Company, session: AsyncSession) -> 
         logger.info(f"Domain resolver: no verified domain found for '{company.name}'")
         return False
 
-    existing = await session.execute(
-        unscoped_for_background_job(Company, "domain resolver system work").where(func.lower(Company.domain) == (resolved or "").lower(), Company.id != company.id)
-    )
-    if existing.scalar_one_or_none():
+    # Taken = another LIVE account holds it as its primary domain or as an
+    # alias (additional_domains). The old primary-only check missed aliases
+    # and, with scalar_one_or_none, raised when more than one row held the
+    # domain (e.g. a deleted account plus a live one).
+    normalized = (resolved or "").strip().lower()
+    taken = (
+        await session.execute(
+            unscoped_for_background_job(Company, "domain resolver system work")
+            .where(
+                Company.id != company.id,
+                Company.deleted_at.is_(None),
+                or_(
+                    func.lower(Company.domain) == normalized,
+                    func.coalesce(Company.additional_domains, cast("[]", JSONB)).op("@>")(
+                        func.jsonb_build_array(normalized)
+                    ),
+                ),
+            )
+            .limit(1)
+        )
+    ).scalars().first()
+    if taken is not None:
         logger.warning(
             f"Domain resolver: '{resolved}' already belongs to another company — skipping update for '{company.name}'"
         )
