@@ -20,7 +20,7 @@ const RESET_ACTIONS: ResetAction[] = [
     title: "Clear Account Sourcing",
     phrase: "CLEAR ACCOUNT SOURCING",
     description:
-      "Permanently deletes every account that came from an Account Sourcing import — with its prospects, deals, meetings, signals and custom demos — and all import batches. Accounts added by hand stay.",
+      "Permanently deletes every account that came from an Account Sourcing import — with its prospects, deals, activities, meetings, signals and custom demos — and all import batches. Accounts added by hand stay.",
   },
   {
     scope: "workspace",
