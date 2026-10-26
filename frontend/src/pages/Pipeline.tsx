@@ -37,7 +37,7 @@ type ProspectStageId = "outreach" | "in_progress" | "meeting_booked" | "negative
 type DragItem = { kind: "deal"; id: string; fromStage: string } | { kind: "prospect"; id: string; fromStage: ProspectStageId };
 type PendingDealMove = { dealId: string; dealName: string; fromStage: string; targetStage: string };
 
-// Same 0-3 level scale + colors as the MEDDPICC tab's picker (DealDetailDrawer.tsx)
+// Same 0-3 level scale + colors as the MEDDPICC tab's picker (deal/MeddpiccPanel.tsx)
 // — kept in sync manually since the two live in separate page components.
 const MEDDPICC_LEVEL_LABELS = ["Not Started", "Identified", "Validated", "Confirmed"] as const;
 const MEDDPICC_LEVEL_COLORS = ["#94a3b8", "#f59e0b", "#3b82f6", "#22c55e"] as const;
@@ -72,7 +72,7 @@ export const CLOSE_DATE_VISIBLE_STAGES = new Set([
 // Mandatory MEDDPICC capture gates — moving a deal INTO one of these stages
 // (from anywhere) requires filling in each listed dimension before the move
 // is allowed to proceed (usually two fields, but a gate may list just one).
-// Keys must match MEDDPICC_DIMENSIONS keys in DealDetailDrawer.tsx so the
+// Keys must match MEDDPICC_DIMENSIONS keys in deal/MeddpiccPanel.tsx so the
 // captured text lands on the right dimension.
 type MeddpiccGateKey = "identify_pain" | "competition" | "metrics" | "champion" | "economic_buyer" | "decision_criteria" | "decision_process" | "paper_process";
 type StageQualificationGate = {
