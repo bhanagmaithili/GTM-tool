@@ -7,6 +7,10 @@ metadata:
     {{- include "beacon.selectorLabels" (dict "context" . "component" "beat") | nindent 4 }}
 spec:
   replicas: {{ .Values.beat.replicas }}
+  # Recreate, never a rolling update: two beat schedulers side by side during
+  # a rollout enqueue every scheduled job twice.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "beacon.selectorLabels" (dict "context" . "component" "beat") | nindent 6 }}

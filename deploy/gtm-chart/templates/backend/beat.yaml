@@ -13,11 +13,12 @@ spec:
   selector:
     matchLabels:
       k8s-app: {{.Release.Name}}-{{ printf "beat" }}
+  # Recreate, never RollingUpdate: beat is the scheduler, and a surge pod
+  # running beside the old one enqueues every job twice for the length of the
+  # rollout (two report sends racing for one send key). A brief gap with no
+  # scheduler is harmless — the report and sync jobs catch up on their next tick.
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 25%
-      maxSurge: 25%
+    type: Recreate
   template:
     metadata:
       labels:
