@@ -26,6 +26,10 @@ abort the rest: a Recotap outage during the push should not also cost us the
 pull. Steps that could not run report ``status: "error"`` with the reason rather
 than a zero count, because a zero that means "did nothing" and a zero that means
 "nothing to do" are the difference between a healthy job and a silent one.
+
+Any failed step makes the run ``status: "partial"``, which job health records as
+a failure; if EVERY step failed (revoked key, Recotap down) the task raises, so
+Celery itself marks the run failed instead of reporting success.
 """
 from __future__ import annotations
 
@@ -36,6 +40,10 @@ from app.celery_app import celery_app
 from app.tasks._runner import run_async_task as _run_async_task
 
 logger = logging.getLogger(__name__)
+
+
+class RecotapSyncFailed(RuntimeError):
+    """Every step of a sync run failed — nothing reached or left Recotap."""
 
 
 async def _sync(full: bool) -> dict[str, Any]:
@@ -61,10 +69,11 @@ async def _sync(full: bool) -> dict[str, Any]:
         return {"status": "skipped", "reason": "recotap_not_configured"}
 
     out: dict[str, Any] = {"status": "ok"}
+    failed_steps: list[str] = []
     # A fresh session per step so one step's failed transaction cannot poison
     # the next — an exception leaves the session in a rolled-back state that
     # every later statement on it would raise on.
-    for key, fn in (
+    steps = (
         ("pull", lambda s: pull_into_db(s, incremental=not full)),
         ("link", link_recotap_accounts),
         ("crm_journey", sync_crm_journey),
@@ -77,14 +86,23 @@ async def _sync(full: bool) -> dict[str, Any]:
         ("push_deals", push_deals),
         # Calls + emails, so Recotap can read intent against actual rep effort.
         ("push_activities", lambda s: push_activities(s, dry_run=False)),
-    ):
+    )
+    for key, fn in steps:
         try:
             async with task_session() as session:
                 out[key] = await fn(session)
         except Exception as exc:
             logger.exception("recotap sync: step %s failed", key)
             out[key] = {"status": "error", "error": str(exc)[:300]}
-            out["status"] = "partial"
+        # A step can also report its own failure without raising.
+        if isinstance(out[key], dict) and str(out[key].get("status") or "").lower() == "error":
+            failed_steps.append(key)
+    if failed_steps:
+        out["status"] = "partial"
+    if len(failed_steps) == len(steps):
+        raise RecotapSyncFailed(
+            "; ".join(f"{key}: {out[key].get('error') or 'error'}" for key in failed_steps)[:1000]
+        )
     return out
 
 
@@ -96,9 +114,8 @@ def sync_recotap(full: bool = False) -> dict:
     window. Recotap's lastSync omits deletions, so a periodic full pass is the
     only way a removed account ever leaves our copy — the weekly entry in
     beat_schedule exists for exactly that.
+
+    Exceptions propagate: this used to return ``{"status": "error"}``, which
+    Celery and System Health both recorded as a successful run.
     """
-    try:
-        return _run_async_task(_sync(full))
-    except Exception as exc:
-        logger.exception("Recotap sync failed")
-        return {"status": "error", "error": str(exc)[:300]}
+    return _run_async_task(_sync(full))

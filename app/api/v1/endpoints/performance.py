@@ -317,6 +317,25 @@ class RedAlertDeal(BaseModel):
     close_date: Optional[str] = None
 
 
+def _funnel_snapshot_stmt(rep_id: Optional[UUID]):
+    """Funnel snapshot — current deal count/value per stage, live deals only.
+
+    Soft-deleted deals used to stay in these counts while the board, the
+    dashboard and every other pipeline surface had already dropped them.
+    """
+    from app.models.deal import Deal
+    from sqlalchemy import func, select
+
+    stmt = (
+        select(Deal.stage, func.count(Deal.id), func.coalesce(func.sum(Deal.value), 0))
+        .where(Deal.pipeline_type == "deal", Deal.deleted_at.is_(None))
+        .group_by(Deal.stage)
+    )
+    if rep_id:
+        stmt = stmt.where(Deal.assigned_to_id == rep_id)
+    return stmt
+
+
 @router.get("/funnel", response_model=FunnelResponse)
 async def get_funnel(
     session: DBSession,
@@ -342,15 +361,7 @@ async def get_funnel(
     rep = await _resolve_rep(session, current_user, rep_id)
     rep_uuid = rep.id if rep else None
 
-    # Funnel snapshot — current counts/values per stage.
-    stmt = (
-        select(Deal.stage, func.count(Deal.id), func.coalesce(func.sum(Deal.value), 0))
-        .where(Deal.pipeline_type == "deal")
-        .group_by(Deal.stage)
-    )
-    if rep_uuid:
-        stmt = stmt.where(Deal.assigned_to_id == rep_uuid)
-    rows = (await session.execute(stmt)).all()
+    rows = (await session.execute(_funnel_snapshot_stmt(rep_uuid))).all()
     by_stage = {r[0]: (r[1], float(r[2] or 0)) for r in rows}
     funnel = [
         StageCount(stage=s, deal_count=by_stage.get(s, (0, 0.0))[0], total_value=by_stage.get(s, (0, 0.0))[1])

@@ -3,7 +3,7 @@ import logging
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
-from typing import Any
+from typing import Any, Awaitable, Callable
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -11,7 +11,6 @@ from sqlalchemy import func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
-from app.clients.gmail_sender import GMAIL_RECONNECT_REQUIRED_ERROR, send_gmail_email
 from app.repositories.visibility import unscoped_for_background_job
 from app.config import settings
 from app.core.pods import get_pod
@@ -24,6 +23,8 @@ from app.models.deal_stage_history import DealStageHistory
 from app.models.meeting import Meeting
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
+from app.services.metric_definitions import is_connected_call
+from app.services.report_delivery import deliver_report
 
 logger = logging.getLogger(__name__)
 
@@ -454,18 +455,6 @@ def _bucket_from_manual_disposition_text(activity: Activity) -> str | None:
     return None
 
 
-def _is_connected_call(activity: Activity) -> bool:
-    disposition_bucket = _bucket_from_manual_disposition_text(activity)
-    if disposition_bucket in {"connected", "callback"}:
-        return True
-    outcome = _normalize(activity.call_outcome).replace("-", "_")
-    if outcome in {"connected", "answered", "completed", "success"}:
-        return True
-    if outcome in {"missed", "no_answer", "not_answered", "voicemail", "failed", "busy"}:
-        return False
-    return bool(activity.call_duration and activity.call_duration >= 60)
-
-
 def _outcome_bucket(activity: Activity) -> str:
     disposition_bucket = _bucket_from_manual_disposition_text(activity)
     if disposition_bucket:
@@ -607,14 +596,39 @@ async def _heal_orphaned_meeting_booked_deal_links(
         )
 
 
+def _deal_meeting_times(meetings, now: datetime) -> dict[UUID, datetime]:
+    """Per deal: its earliest upcoming meeting, else its most recent past one.
+
+    ``meetings`` must be ordered by scheduled_at ascending. Until an upcoming
+    meeting turns up, each later past meeting replaces the one before — the
+    old loop never replaced a past meeting, so the fallback was the OLDEST.
+    """
+    times: dict[UUID, datetime] = {}
+    for meeting in meetings:
+        existing = times.get(meeting.deal_id)
+        if existing is None or existing < now:
+            times[meeting.deal_id] = meeting.scheduled_at
+    return times
+
+
+def _meeting_time_label(meeting_at: datetime, tz: ZoneInfo) -> str:
+    """Meeting start in the report's label zone, with the zone named.
+    Stored times are naive UTC and used to be printed as-is, unlabelled."""
+    local = meeting_at.replace(tzinfo=timezone.utc).astimezone(tz)
+    return f"{local.strftime('%b %d, %I:%M %p')} {local.tzname()}"
+
+
 async def _build_call_detail_rows(
-    session: AsyncSession, candidates: list[dict[str, Any]]
+    session: AsyncSession,
+    candidates: list[dict[str, Any]],
+    report_settings: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Enrich raw per-call rows with contact/company/meeting names.
 
     One batched query per lookup table (contacts, companies, meetings) rather
     than N+1 per call — the daily call volume across a pod can be 50-100+.
     """
+    label_tz = _report_zone(report_settings, "report_label_timezone", REPORT_TIMEZONE)
     if not candidates:
         return []
 
@@ -647,23 +661,15 @@ async def _build_call_detail_rows(
     meeting_by_deal: dict[UUID, datetime] = {}
     booked_deal_ids = {c["deal_id"] for c in candidates if c["deal_id"] and c["is_meeting_booked"]}
     if booked_deal_ids:
+        # Two columns, not whole Meeting rows (which carry transcripts).
         meetings = (
             await session.execute(
-                select(Meeting)
+                select(Meeting.deal_id, Meeting.scheduled_at)
                 .where(Meeting.deal_id.in_(booked_deal_ids), Meeting.scheduled_at.is_not(None))
                 .order_by(Meeting.scheduled_at.asc())
             )
-        ).scalars().all()
-        now = datetime.utcnow()
-        for meeting in meetings:
-            existing = meeting_by_deal.get(meeting.deal_id)
-            if existing is None:
-                meeting_by_deal[meeting.deal_id] = meeting.scheduled_at
-                continue
-            # Prefer the first upcoming meeting found; otherwise keep whichever
-            # is closest to now among past meetings already seen.
-            if meeting.scheduled_at >= now and existing < now:
-                meeting_by_deal[meeting.deal_id] = meeting.scheduled_at
+        ).all()
+        meeting_by_deal = _deal_meeting_times(meetings, datetime.utcnow())
 
     close_date_by_deal: dict[UUID, date] = {}
     deals = (
@@ -683,7 +689,7 @@ async def _build_call_detail_rows(
         meeting_at = meeting_by_deal.get(deal_id) if deal_id else None
         close_date = close_date_by_deal.get(deal_id) if deal_id else None
         if meeting_at:
-            meeting_date_display = meeting_at.strftime("%b %d, %I:%M %p")
+            meeting_date_display = _meeting_time_label(meeting_at, label_tz)
         elif close_date:
             meeting_date_display = close_date.strftime("%b %d, %Y")
         else:
@@ -1012,7 +1018,10 @@ async def _build_us_pod_call_report_for_period(
         )
 
         bucket = _outcome_bucket(activity)
-        if bucket == "connected" or _is_connected_call(activity):
+        # "Connected" is the shared definition (also SalesAnalytics, the
+        # scorecard and the team report); the outcome columns below stay this
+        # report's own breakdown.
+        if is_connected_call(activity):
             metrics["connected_calls"] += 1
         if bucket == "callback":
             metrics["callback"] += 1
@@ -1109,7 +1118,7 @@ async def _build_us_pod_call_report_for_period(
     # still counts every call; this section is a spotlight on the calls that
     # actually converted, not a full per-call log.
     meeting_booked_candidates = [c for c in call_detail_candidates if c["is_meeting_booked"]]
-    call_details = await _build_call_detail_rows(session, meeting_booked_candidates)
+    call_details = await _build_call_detail_rows(session, meeting_booked_candidates, config)
 
     report = {
         "report_type": report_type,
@@ -1377,7 +1386,10 @@ async def send_us_pod_call_report_email(
     config_key: str = "sales_report",
     config_defaults: dict | None = None,
     pod_label: str = "US Pod",
+    on_result: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
 ) -> dict[str, Any]:
+    """Build and email the report. ``on_result`` runs after each recipient —
+    the scheduled task uses it to record delivery progress as it goes."""
     report_settings = await load_sales_report_settings(session, key=config_key, defaults=config_defaults)
     report = await build_us_pod_period_call_report(
         session,
@@ -1411,81 +1423,18 @@ async def send_us_pod_call_report_email(
         ]
         return report
 
-    settings_row = await session.get(WorkspaceSettings, 1)
-    if (
-        not settings_row
-        or not settings_row.report_sender_email
-        or not settings_row.report_sender_connected_email
-        or not settings_row.report_sender_token_data
-    ):
-        report["send_results"] = [
-            {
-                "status": "not_configured",
-                "error": "Report sender Gmail account is not connected in Settings.",
-            }
-        ]
-        return report
-
-    if settings_row.report_sender_email.lower() != settings_row.report_sender_connected_email.lower():
-        report["send_results"] = [
-            {
-                "status": "failed",
-                "error": (
-                    f"Configured report sender {settings_row.report_sender_email} does not match "
-                    f"connected Gmail account {settings_row.report_sender_connected_email}."
-                ),
-            }
-        ]
-        return report
-
-    send_results = []
-    token_data = settings_row.report_sender_token_data
-    reconnect_failure: dict[str, Any] | None = None
-    # Attempt every recipient. Earlier this loop did `break` on the first
-    # non-"sent" result, which meant a single transient Gmail hiccup
-    # silently skipped every later recipient (Pulkit was at position 6 of
-    # 7 — incident on 2026-05-22). Now we attempt each independently and
-    # accumulate any errors so the operator gets one combined report,
-    # while still letting the caller decide whether to commit the
-    # scheduled send_key based on whether every recipient succeeded.
-    failures: list[str] = []
-    for recipient in report["recipients"]:
-        if reconnect_failure is not None:
-            result = dict(reconnect_failure)
-        else:
-            try:
-                result, token_data = await send_gmail_email(
-                    token_data=token_data,
-                    from_email=settings_row.report_sender_email,
-                    to=recipient,
-                    subject=report["subject"],
-                    body=report["body"],
-                    html_body=report.get("html_body"),
-                    from_name="Beacon Sales Ops",
-                )
-            except Exception as exc:  # network/timeout/quota/auth — never crash the whole report
-                logger.exception("Gmail send raised for %s: %s", recipient, exc)
-                result = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
-            if result.get("reconnect_required"):
-                reconnect_failure = dict(result)
-        send_results.append({"to": recipient, **result})
-        if result.get("status") != "sent":
-            failures.append(f"{recipient}: {result.get('error') or 'Gmail send failed'}")
-
-    if token_data != settings_row.report_sender_token_data:
-        settings_row.report_sender_token_data = token_data
-    if reconnect_failure is not None:
-        settings_row.report_sender_last_error = GMAIL_RECONNECT_REQUIRED_ERROR
-    elif failures:
-        # Cap the combined error so it fits the 500-char column. Multi-line
-        # so the UI/log can show each failure on its own line.
-        joined = " | ".join(failures)
-        settings_row.report_sender_last_error = joined[:500]
-    else:
-        settings_row.report_sender_last_error = None
-    session.add(settings_row)
-    await session.commit()
-
+    # Every recipient is attempted independently (a `break` on the first
+    # failure once skipped Pulkit, 6th of 7, on 2026-05-22); the caller decides
+    # from send_results whether the scheduled send key is complete.
+    send_results = await deliver_report(
+        session,
+        recipients=report["recipients"],
+        subject=report["subject"],
+        body=report["body"],
+        html_body=report.get("html_body"),
+        from_name="Beacon Sales Ops",
+        on_result=on_result,
+    )
     report["send_results"] = send_results
     sent_ok = sum(1 for r in send_results if r.get("status") == "sent")
     logger.info(

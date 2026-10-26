@@ -33,6 +33,10 @@ from app.tasks._runner import run_async_task as _run_async_task
 logger = logging.getLogger(__name__)
 
 
+class InstantlySyncFailed(RuntimeError):
+    """Every campaign this run tried to sync failed (e.g. a revoked API key)."""
+
+
 def _parse_instantly_datetime(value) -> datetime | None:
     if not value:
         return None
@@ -419,6 +423,8 @@ async def _async_sync_active_campaigns() -> dict:
 
         synced = 0
         errors = 0
+        # Sequences this run actually tried (not skipped as deleted upstream).
+        attempted = 0
         tracking_enabled = 0
         # Campaigns whose analytics were unchanged since the last pass, so the
         # per-lead API call was skipped. On a steady-state run this should be
@@ -441,6 +447,7 @@ async def _async_sync_active_campaigns() -> dict:
                 # left to reconcile or sync, so skip without another API call.
                 if campaign_id and campaign_id in _DEAD_CAMPAIGN_IDS:
                     continue
+                attempted += 1
 
                 # Safety-net: UI-created campaigns linked to our sequences are
                 # born with open tracking off. Flip it on once per campaign so
@@ -633,8 +640,14 @@ async def _async_sync_active_campaigns() -> dict:
 
         await session.commit()
 
+    # Failures used to come back as {"status": "ok", "errors": N}, which job
+    # health recorded as a clean run — a revoked key showed green for days.
+    # A total failure raises so Celery marks the run failed; a partial one
+    # reports "partial", which job health also records as a failure.
+    if attempted and errors >= attempted:
+        raise InstantlySyncFailed(f"all {attempted} campaign syncs failed; see worker log for each")
     return {
-        "status": "ok",
+        "status": "partial" if errors else "ok",
         "synced": synced,
         "errors": errors,
         "campaigns_checked": len(sequences),

@@ -298,6 +298,10 @@ class SalesActivityDrilldownRow(BaseModel):
     to_email: Optional[str] = None
     call_outcome: Optional[str] = None
     call_duration: Optional[int] = None
+    # The shared connected-call verdict (metric_definitions.is_connected_call),
+    # for call rows only — the outcome string alone misses calls connected by
+    # disposition label or talk time.
+    connected: Optional[bool] = None
     contact_name: Optional[str] = None
     contact_email: Optional[str] = None
     company_name: Optional[str] = None

@@ -19,18 +19,19 @@ import html
 import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
-from typing import Any
+from typing import Any, Awaitable, Callable
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.clients.gmail_sender import GMAIL_RECONNECT_REQUIRED_ERROR, send_gmail_email
 from app.config import settings
+from app.core.report_recipients import default_nonprod_report_recipients, default_team_activity_report_recipients
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
 from app.services import performance_metrics as pm
+from app.services.report_delivery import deliver_report
 from app.services.weekly_digest import is_production_environment
 
 logger = logging.getLogger(__name__)
@@ -39,10 +40,9 @@ TEAM_ACTIVITY_REPORT_CONFIG_KEY = "team_activity_report"
 
 TEAM_ACTIVITY_REPORT_ROLES = ("ae", "sdr")
 
-DEFAULT_TEAM_ACTIVITY_REPORT_RECIPIENTS = [
-    "maithili@beacon.li",
-    "sarthak@beacon.li",
-]
+# Configurable (TEAM_ACTIVITY_REPORT_DEFAULT_RECIPIENTS); defaults to the original list.
+DEFAULT_TEAM_ACTIVITY_REPORT_RECIPIENTS = default_team_activity_report_recipients()
+NONPROD_DEFAULT_RECIPIENTS = default_nonprod_report_recipients()
 
 DEFAULT_TEAM_ACTIVITY_REPORT_SETTINGS = {
     "enabled": True,
@@ -52,7 +52,7 @@ DEFAULT_TEAM_ACTIVITY_REPORT_SETTINGS = {
     "send_minute": 30,
     "send_days": ["mon"],
     "nonprod_scheduled_enabled": False,
-    "nonprod_recipients": ["sarthak@beacon.li"],
+    "nonprod_recipients": NONPROD_DEFAULT_RECIPIENTS,
     "last_scheduled_send_key": None,
     "last_scheduled_send_at": None,
     "partial_send_key": None,
@@ -104,7 +104,7 @@ def normalize_team_activity_report_settings(value: dict | None) -> dict[str, Any
         "send_minute": max(0, min(59, int(merged.get("send_minute") or 0))),
         "send_days": send_days,
         "nonprod_scheduled_enabled": bool(merged.get("nonprod_scheduled_enabled")),
-        "nonprod_recipients": _emails(merged.get("nonprod_recipients"), ["sarthak@beacon.li"]),
+        "nonprod_recipients": _emails(merged.get("nonprod_recipients"), NONPROD_DEFAULT_RECIPIENTS),
         "last_scheduled_send_key": merged.get("last_scheduled_send_key"),
         "last_scheduled_send_at": merged.get("last_scheduled_send_at"),
         "partial_send_key": merged.get("partial_send_key"),
@@ -136,7 +136,7 @@ def _resolve_report_recipients(
         email.strip().lower()
         for email in settings.SALES_REPORT_NONPROD_RECIPIENTS.split(",")
         if email.strip()
-    ] or report_settings.get("nonprod_recipients") or ["sarthak@beacon.li"]
+    ] or report_settings.get("nonprod_recipients") or NONPROD_DEFAULT_RECIPIENTS
     allowed = set(nonprod)
     safe = [r for r in requested if r.lower() in allowed]
     blocked = [r for r in requested if r.lower() not in allowed]
@@ -157,6 +157,16 @@ def team_activity_report_period(
     period_end = yesterday
     period_start = period_end - timedelta(days=period_end.weekday())
     return period_start, period_end
+
+
+def team_activity_report_window(period_start: date, period_end: date, tz_name: str) -> pm.Period:
+    """Exactly period_start..period_end (inclusive, local midnights).
+
+    The report used to widen any start date to its whole ISO week, so a
+    mid-week "send test" headed "Mon – Tue" counted activity through Sunday
+    (i.e. up to now). For the Monday send the two are the same Mon–Sun week.
+    """
+    return pm.resolve_period("custom", custom_start=period_start, custom_end=period_end, tz_name=tz_name)
 
 
 @dataclass
@@ -214,7 +224,7 @@ async def build_team_activity_report(
 ) -> TeamActivityReport:
     config = report_settings or DEFAULT_TEAM_ACTIVITY_REPORT_SETTINGS
     tz_name = config.get("send_timezone", "Asia/Kolkata")
-    period = pm.resolve_period("week", anchor=period_start, tz_name=tz_name)
+    period = team_activity_report_window(period_start, period_end, tz_name)
 
     reps = (
         await session.execute(
@@ -224,18 +234,24 @@ async def build_team_activity_report(
         )
     ).scalars().all()
 
+    # One grouped query per metric for the whole team (was six queries per
+    # rep), on the shared definitions: emails by sending mailbox, so Instantly
+    # sends and replies finally land on the rep who sent them.
+    activity = await pm.rep_activity_counts(session, period, [rep.id for rep in reps])
+    email_counts = await pm.email_counts_by_rep(session, period)
     rows: list[RepActivityRow] = []
     for rep in reps:
+        emails = email_counts.get(rep.id) or pm.RepEmailCounts()
         rows.append(
             RepActivityRow(
                 rep_id=rep.id,
                 rep_name=rep.name,
-                calls_made=await pm.calls_made(session, rep.id, period),
-                calls_connected=await pm.calls_connected(session, rep.id, period),
-                emails_sent_manual=await pm.emails_sent_manual(session, rep.id, period),
-                emails_sent_instantly=await pm.emails_sent_instantly(session, rep.id, period),
-                emails_replied_to=await pm.emails_replied_to(session, rep.id, period),
-                linkedin_touches=await pm.linkedin_touches(session, rep.id, period),
+                calls_made=activity[rep.id]["calls_made"],
+                calls_connected=activity[rep.id]["calls_connected"],
+                emails_sent_manual=emails.manual,
+                emails_sent_instantly=emails.instantly,
+                emails_replied_to=emails.replied,
+                linkedin_touches=activity[rep.id]["linkedin_touches"],
             )
         )
 
@@ -378,8 +394,9 @@ def _render_report_html(report: TeamActivityReport) -> str:
     </table>
 
     <div style="margin-top:14px;font-size:11px;color:#94a3b8;line-height:1.6;">
-      "Connect %" is Calls Connected &divide; Calls Made. "Manual" is Gmail-sent and manually logged emails combined;
-      "Instantly" is automated sequence sends. LinkedIn touches are only what reps logged via "Log LinkedIn" &mdash;
+      "Connect %" is Calls Connected &divide; Calls Made. "Manual" is Gmail-sent and manually logged emails combined
+      (each email once, counted for the rep who sent it); "Instantly" is automated sequence sends from the rep's
+      Instantly mailbox. LinkedIn touches are only what reps logged via "Log LinkedIn" &mdash;
       there's no LinkedIn API, so this column reflects logging habits, not raw LinkedIn activity.
     </div>
 
@@ -400,7 +417,10 @@ async def send_team_activity_report_email(
     *,
     recipients: list[str] | None = None,
     report_settings: dict[str, Any] | None = None,
+    on_result: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
 ) -> TeamActivityReport:
+    """Build and email the report. ``on_result`` runs after each recipient —
+    the scheduled task uses it to record delivery progress as it goes."""
     config = report_settings or await load_team_activity_report_settings(session)
     report = await build_team_activity_report(session, period_start, period_end, report_settings=config)
 
@@ -420,65 +440,14 @@ async def send_team_activity_report_email(
         ]
         return report
 
-    settings_row = await session.get(WorkspaceSettings, 1)
-    if (
-        not settings_row
-        or not settings_row.report_sender_email
-        or not settings_row.report_sender_connected_email
-        or not settings_row.report_sender_token_data
-    ):
-        report.send_results = [
-            {"status": "not_configured", "error": "Report sender Gmail account is not connected in Settings."}
-        ]
-        return report
-
-    if settings_row.report_sender_email.lower() != settings_row.report_sender_connected_email.lower():
-        report.send_results = [
-            {
-                "status": "failed",
-                "error": (
-                    f"Configured report sender {settings_row.report_sender_email} does not match "
-                    f"connected Gmail account {settings_row.report_sender_connected_email}."
-                ),
-            }
-        ]
-        return report
-
-    send_results = []
-    token_data = settings_row.report_sender_token_data
-    reconnect_failure: dict[str, Any] | None = None
-    for recipient in report.recipients:
-        if reconnect_failure is not None:
-            result = dict(reconnect_failure)
-        else:
-            try:
-                result, token_data = await send_gmail_email(
-                    token_data=token_data,
-                    from_email=settings_row.report_sender_email,
-                    to=recipient,
-                    subject=report.subject,
-                    body=report.body,
-                    html_body=report.html_body,
-                    from_name="Beacon CRM",
-                )
-            except Exception as exc:
-                logger.exception("Gmail send raised for %s: %s", recipient, exc)
-                result = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
-            if result.get("reconnect_required"):
-                reconnect_failure = dict(result)
-        send_results.append({"to": recipient, **result})
-
-    if token_data != settings_row.report_sender_token_data:
-        settings_row.report_sender_token_data = token_data
-    failures = [f"{r['to']}: {r.get('error') or 'Gmail send failed'}" for r in send_results if r.get("status") != "sent"]
-    if reconnect_failure is not None:
-        settings_row.report_sender_last_error = GMAIL_RECONNECT_REQUIRED_ERROR
-    elif failures:
-        settings_row.report_sender_last_error = " | ".join(failures)[:500]
-    else:
-        settings_row.report_sender_last_error = None
-    session.add(settings_row)
-    await session.commit()
-
+    send_results = await deliver_report(
+        session,
+        recipients=report.recipients,
+        subject=report.subject,
+        body=report.body,
+        html_body=report.html_body,
+        from_name="Beacon CRM",
+        on_result=on_result,
+    )
     report.send_results = send_results
     return report

@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 from app.api.v1.endpoints import settings as settings_endpoint
 from app.clients import gmail_sender
-from app.services import us_pod_call_report, weekly_digest
+from app.services import report_delivery, us_pod_call_report, weekly_digest
 
 
 class _InvalidGrantResponse:
@@ -92,7 +92,7 @@ async def test_daily_report_stops_refreshing_after_reconnect_failure(monkeypatch
             row.report_sender_token_data,
         )
     )
-    monkeypatch.setattr(us_pod_call_report, "send_gmail_email", send)
+    monkeypatch.setattr(report_delivery, "send_gmail_email", send)
 
     result = await us_pod_call_report.send_us_pod_call_report_email(session, report_day)
 
@@ -133,7 +133,7 @@ async def test_weekly_digest_stops_refreshing_after_reconnect_failure(monkeypatc
             row.report_sender_token_data,
         )
     )
-    monkeypatch.setattr(weekly_digest, "send_gmail_email", send)
+    monkeypatch.setattr(report_delivery, "send_gmail_email", send)
 
     result = await weekly_digest.send_weekly_digest_email(
         session,

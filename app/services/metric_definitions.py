@@ -7,11 +7,17 @@ one bulk pass over a window for every rep at once. What they must NEVER do is
 disagree on what a metric MEANS. Every definition that both engines need lives
 here, and only here:
 
-- what counts as an outbound email / a reply,
-- the unit a phone call is counted in,
+- what counts as an outbound email / a reply, and WHO sent it (the sender
+  mailbox, resolved through users + user_aliases — never created_by_id, which
+  Instantly rows do not carry and personal inbox sync sets to the syncing rep),
+- the unit a phone call is counted in, and what a CONNECTED call is,
+- what a LinkedIn touch is,
 - which Meeting rows are the same real-world meeting (cross-source dedupe),
 - who a meeting is attributed to,
 - what "the meeting happened" means.
+
+The email/call/LinkedIn rules are used by SalesAnalytics, the performance
+scorecard, the weekly Team Activity Report and the pod call reports alike.
 
 Attribution note (deliberate, shared): outcome metrics attribute to the deal's
 CURRENT ``assigned_to_id`` — reassigning a deal moves its history to the new
@@ -21,15 +27,18 @@ not exist yet; both engines share the same rule so at least they agree.
 from __future__ import annotations
 
 import logging
+import re
 from collections import defaultdict
 from datetime import date, datetime, time, timezone as dt_timezone
-from typing import Optional
+from typing import Iterable, Literal, Optional
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import String, and_, cast, func, or_
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.models.activity import Activity
+from app.services.zippy_tagging import BEACON_SENDING_DOMAINS, is_zippy_address
 
 logger = logging.getLogger(__name__)
 
@@ -67,10 +76,27 @@ def workspace_today(tz: ZoneInfo, now_utc: Optional[datetime] = None) -> date:
 
 
 # ── Emails ───────────────────────────────────────────────────────────────────
+#
+# One Python definition, applied to narrow activity rows by every surface.
+# (The scorecard used to count SQL rows by created_by_id: Instantly rows carry
+# none, so every rep's Instantly/Replied counts were 0; and personal inbox sync
+# stores RECEIVED mail with created_by_id = the syncing rep, so "Manual Email"
+# counted inbound mail and the copies CC'd teammates hold.)
+
+# Instantly cold-outreach lookalike domains — unattributed sends on them are
+# campaign traffic.
+INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com"})
+
+# Statuses of a manual "Log Email" entry that record a SEND. The dialog also
+# logs outcomes ("replied", "no_response", "meeting_booked") of mail sent earlier.
+MANUAL_LOG_SEND_STATUSES = frozenset({"", "sent"})
+
+_EMAIL_RE = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
+_SUBJECT_PREFIX_RE = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
 
 
 def email_event_type():
-    """The Instantly event type stored in Activity.event_metadata.
+    """The Instantly event type stored in Activity.event_metadata (SQL).
 
     Rows written before the webhook stamped event_type (and manual UI-logged
     emails) have none — those are sends, hence the 'email_sent' coalesce.
@@ -81,57 +107,316 @@ def email_event_type():
     )
 
 
-def outbound_email_filter():
-    """Predicate: this Activity row is an email a rep actually SENT.
-
-    Three producer families, matched by construction (see app/tasks/email_sync.py,
-    app/api/v1/endpoints/webhooks.py, and frontend/src/components/LogEmailDialog.tsx):
-      * Instantly/webhook + synced rows: medium="email" — but the webhook also
-        logs replies/opens/clicks under type="email", so gate on
-        event_type == 'email_sent' (old rows without one are sends). Also
-        covers personal_email_sync rows, which carry medium="email" the same way.
-      * Gmail-synced sends: NO medium, source="gmail_sync"; rep sends carry
-        created_by_id (resolved from the sender address). Deal-thread rows
-        without created_by_id include the PROSPECT's inbound mail — excluded.
-      * Manually logged sends (the "Log Email" dialog): source="manual", NO
-        medium set at all, event_metadata.event_type="manual_email_logged" —
-        satisfies neither branch above, so these were silently excluded from
-        every "emails sent" number (Scorecard, SalesAnalytics, team activity
-        report) until this branch was added. created_by_id is always set by
-        the activities-create endpoint, so attribution was never the problem.
-    """
+def email_activity_filter():
+    """SQL prefilter: email rows that can be a send or a reply (not opens,
+    clicks, bounces — the bulk of Instantly's rows). Classification itself is
+    ``email_event_kind`` in Python."""
     return and_(
-        Activity.type == "email",
-        or_(
-            and_(
-                Activity.medium == "email",
-                Activity.source.is_distinct_from("email_reply"),
-                email_event_type() == "email_sent",
-            ),
-            and_(
-                Activity.source == "gmail_sync",
-                Activity.created_by_id.is_not(None),
-            ),
-            Activity.source == "manual",
-        ),
-    )
-
-
-def reply_email_filter():
-    """Predicate: this Activity row is a prospect REPLY.
-
-    Matches what the system actually writes for replies: Instantly
-    webhook/sync rows with event_metadata.event_type == 'reply_received', plus
-    the legacy source='email_reply' marker kept for old rows.
-    """
-    return and_(
-        Activity.type == "email",
+        or_(func.lower(Activity.type) == "email", func.lower(Activity.medium) == "email"),
         or_(
             Activity.source == "email_reply",
-            func.jsonb_extract_path_text(Activity.event_metadata, "event_type")
-            == "reply_received",
+            email_event_type().in_(("email_sent", "reply_received", "manual_email_logged")),
         ),
     )
+
+
+def slim_event_metadata():
+    """SQL: just the event_metadata keys these definitions read, as a small
+    JSON object labelled ``event_metadata``. Aircall and Instantly rows carry
+    whole webhook payloads (transcripts, conversation intelligence) in that
+    column; aggregating code has no reason to load them."""
+    def key(name: str):
+        return func.jsonb_extract_path_text(Activity.event_metadata, name)
+
+    return func.jsonb_build_object(
+        "event_type", key("event_type"),
+        "raw_email_from", key("raw_email_from"),
+        "synced_by_user_id", key("synced_by_user_id"),
+        "email_status", key("email_status"),
+        type_=JSONB,
+    ).label("event_metadata")
+
+
+def email_row_columns() -> tuple:
+    """Columns the email definitions need — everything but bodies and payloads."""
+    return (
+        Activity.id,
+        Activity.type,
+        Activity.medium,
+        Activity.source,
+        Activity.external_source,
+        Activity.created_by_id,
+        Activity.deal_id,
+        Activity.contact_id,
+        Activity.created_at,
+        Activity.email_message_id,
+        Activity.email_subject,
+        Activity.email_from,
+        Activity.email_to,
+        Activity.email_cc,
+        Activity.email_bcc,
+        slim_event_metadata(),
+    )
+
+
+def _metadata(row) -> dict:
+    metadata = getattr(row, "event_metadata", None)
+    return metadata if isinstance(metadata, dict) else {}
+
+
+def reported_email_from(row) -> str:
+    """Actual sender address, including for rows stored before raw preservation."""
+    raw_from = str(_metadata(row).get("raw_email_from") or "").strip()
+    if raw_from:
+        return raw_from
+    return str(getattr(row, "email_from", None) or "").strip()
+
+
+def email_from_domain(row) -> str:
+    from_addr = reported_email_from(row).strip().lower()
+    return from_addr.split("@", 1)[1] if "@" in from_addr else ""
+
+
+def zippy_in_cc_or_bcc(row) -> bool:
+    """True if any Zippy address appears in email_cc or email_bcc of the row."""
+    for field_val in (getattr(row, "email_cc", None), getattr(row, "email_bcc", None)):
+        for addr in str(field_val or "").lower().split(","):
+            if is_zippy_address(addr):
+                return True
+    return False
+
+
+def beacon_sender_local(email_from) -> Optional[str]:
+    """Local-part of ``email_from`` when it is one of OUR sending identities,
+    else None (received mail or a non-rep sender)."""
+    local, _, domain = str(email_from or "").strip().lower().partition("@")
+    if not local or not domain:
+        return None
+    if domain in BEACON_SENDING_DOMAINS or domain.startswith("beaconli."):
+        return local
+    return None
+
+
+def beacon_recipient_local(row) -> Optional[str]:
+    """Local-part of the first OUR-domain address in email_to/email_cc — the
+    rep who RECEIVED this mail (i.e. sent the outreach it replies to)."""
+    for field in (getattr(row, "email_to", None), getattr(row, "email_cc", None)):
+        for addr in str(field or "").split(","):
+            local = beacon_sender_local(addr)
+            if local:
+                return local
+    return None
+
+
+def email_event_kind(row) -> Optional[Literal["send", "open", "reply"]]:
+    """Classify an email Activity: 'send' | 'open' | 'reply' | None.
+
+    Only sends count toward "emails sent"; opens/replies feed open/reply
+    rates; other Instantly events (bounce, campaign_completed, lead_*) are
+    ignored. A manual "Log Email" entry is a send when it logs one.
+    """
+    meta = _metadata(row)
+    et = str(meta.get("event_type") or "").strip().lower()
+    if et == "email_opened":
+        return "open"
+    if et == "reply_received" or str(getattr(row, "source", None) or "").strip().lower() == "email_reply":
+        return "reply"
+    if et == "manual_email_logged":
+        status = str(meta.get("email_status") or "").strip().lower()
+        return "send" if status in MANUAL_LOG_SEND_STATUSES else None
+    if et in {"email_sent", ""}:
+        return "send"
+    return None
+
+
+def email_out_bucket(row) -> Optional[Literal["manual", "instantly"]]:
+    """Emails Out bucket rule, in priority order:
+
+    1. source/external_source says Instantly -> Instantly, whatever the domain.
+       Checked FIRST because many Instantly rows have a blank or prospect-domain
+       sender; requiring one of our domains before this drops them.
+    2. A manual "Log Email" entry (source manual) -> Manual; it has no sender.
+    3. Not one of our sending domains -> not an outbound send, do not count.
+    4. Positive manual evidence -> Manual, on ANY of our sending domains:
+        - source personal_email_sync (rep's own inbox)
+        - source gmail_sync (shared Zippy inbox)
+        - Zippy in CC/BCC, plain or zippy+<deal-alias> form
+    5. Otherwise, the beaconli.com/.co cold-outreach domains default to
+       Instantly; a bare @beacon.li row with no signal is not counted.
+    """
+    source = str(getattr(row, "source", None) or "").strip().lower()
+    external_source = str(getattr(row, "external_source", None) or "").strip().lower()
+    if source == "instantly" or external_source.startswith("instantly"):
+        return "instantly"
+    if source == "manual":
+        return "manual"
+
+    domain = email_from_domain(row)
+    if domain not in BEACON_SENDING_DOMAINS and not domain.startswith("beaconli."):
+        return None
+    # Instantly campaigns never CC Zippy and never arrive via a rep's own inbox
+    # sync, so either signal means a human send even from a lookalike domain.
+    if source in {"personal_email_sync", "gmail_sync"} or zippy_in_cc_or_bcc(row):
+        return "manual"
+    if domain in INSTANTLY_DOMAINS:
+        return "instantly"
+    return None
+
+
+def build_sender_index(users: Iterable, aliases: Iterable) -> dict[str, UUID]:
+    """Sending address / local-part -> rep id, from users + user_aliases.
+
+    A rep shares one local-part across our domains (annie@beacon.li ==
+    annie@beaconli.com), so the local-part of a primary @beacon.li address maps
+    to its user; aliases map by full address (an Instantly mailbox can have a
+    different local-part) and claim their local-part only if it is still free.
+    ``users`` rows need ``id`` and ``email``; ``aliases`` rows ``user_id``/``email``.
+    """
+    index: dict[str, UUID] = {}
+    for user in users:
+        email = str(getattr(user, "email", None) or "").strip().lower()
+        if email.endswith("@beacon.li"):
+            index[email.split("@")[0]] = user.id
+    for alias in aliases:
+        email = str(getattr(alias, "email", None) or "").strip().lower()
+        if not email or "@" not in email:
+            continue
+        local, domain = email.split("@", 1)
+        if domain in BEACON_SENDING_DOMAINS:
+            index[email] = alias.user_id
+            index.setdefault(local, alias.user_id)
+    return index
+
+
+def sender_rep_id(address: Optional[str], sender_index: dict[str, UUID]) -> Optional[UUID]:
+    """The rep behind one of OUR sending addresses, else None."""
+    full = str(address or "").strip().lower()
+    local = beacon_sender_local(full)
+    if not local:
+        return None
+    return sender_index.get(full) or sender_index.get(local)
+
+
+def _syncing_user_id(row) -> Optional[UUID]:
+    if getattr(row, "created_by_id", None):
+        return row.created_by_id
+    raw = _metadata(row).get("synced_by_user_id")
+    try:
+        return UUID(str(raw)) if raw else None
+    except (TypeError, ValueError):
+        return None
+
+
+def email_send_rep_id(row, sender_index: dict[str, UUID]) -> Optional[UUID]:
+    """Who SENT this email: the rep whose mailbox is the sender.
+
+    - Manual "Log Email" entries have no sender; the rep who logged it sent it.
+    - Personal inbox sync stores everything in the syncing rep's mailbox:
+      received mail and copies of teammates' mail they were CC'd on included.
+      Such a row is a send only when the syncing user (or one of their
+      aliases) is the sender.
+    - Everything else (Instantly, the shared Gmail inbox) by sender mailbox.
+    """
+    source = str(getattr(row, "source", None) or "").strip().lower()
+    if source == "manual":
+        return getattr(row, "created_by_id", None)
+    rep_id = sender_rep_id(reported_email_from(row), sender_index)
+    if source == "personal_email_sync" and rep_id != _syncing_user_id(row):
+        return None
+    return rep_id
+
+
+def is_outbound_send(row, sender_index: dict[str, UUID]) -> bool:
+    """An email one of our people sent: a send event, from one of our sending
+    identities (or a manual log), and — for a personal-inbox copy — sent by
+    the owner of that inbox. Received mail and CC'd copies are not sends."""
+    if email_event_kind(row) != "send" or email_out_bucket(row) is None:
+        return False
+    if str(getattr(row, "source", None) or "").strip().lower() == "personal_email_sync":
+        return email_send_rep_id(row, sender_index) is not None
+    return True
+
+
+def email_reply_rep_id(row, sender_index: dict[str, UUID]) -> Optional[UUID]:
+    """The rep a REPLY belongs to — whose outreach earned it — or None when it
+    names no rep mailbox (callers then fall back to deal/contact owner).
+
+    The rep's address it was sent TO, else (Instantly reply_received events)
+    the rep mailbox stored as email_from, i.e. the account that received it.
+    """
+    local = beacon_recipient_local(row)
+    if local and local in sender_index:
+        return sender_index[local]
+    return sender_rep_id(reported_email_from(row), sender_index)
+
+
+def email_addresses(value: Optional[str]) -> list[str]:
+    return [match.group(0).lower() for match in _EMAIL_RE.finditer(str(value or ""))]
+
+
+def normalized_email_subject(value: Optional[str]) -> str:
+    subject = str(value or "").strip().lower()
+    while True:
+        next_subject = _SUBJECT_PREFIX_RE.sub("", subject, count=1)
+        if next_subject == subject:
+            break
+        subject = next_subject.strip()
+    return " ".join(subject.split())
+
+
+def manual_email_dedupe_key(row, rep_key: str) -> Optional[tuple]:
+    """Fallback dedupe for legacy manual rows without a message id.
+
+    Distinct Gmail message ids are distinct sends, even when recipient, subject,
+    and day match. Collapsing those rows hides legitimate same-thread follow-ups.
+    """
+    if email_out_bucket(row) != "manual":
+        return None
+    if str(getattr(row, "email_message_id", None) or "").strip():
+        return None
+    created_at = getattr(row, "created_at", None)
+    if not created_at:
+        return None
+    recipient_key = None
+    contact_id = getattr(row, "contact_id", None)
+    if contact_id:
+        recipient_key = f"contact:{contact_id}"
+    else:
+        to_addrs = email_addresses(getattr(row, "email_to", None))
+        if to_addrs:
+            recipient_key = f"to:{','.join(sorted(set(to_addrs)))}"
+    if not recipient_key:
+        return None
+    subject_key = normalized_email_subject(getattr(row, "email_subject", None)) or "<blank-subject>"
+    return ("manual-email", rep_key, created_at.date(), recipient_key, subject_key)
+
+
+class EmailSendCounter:
+    """Counts each send once per rep: one email_message_id is one email, however
+    many rows hold it (the sender's inbox sync, the shared Zippy inbox, one row
+    per linked deal). Legacy manual rows without an id use
+    ``manual_email_dedupe_key``. Feed rows in created_at order."""
+
+    def __init__(self) -> None:
+        self._seen_ids: dict[str, set[str]] = defaultdict(set)
+        self._seen_manual: dict[str, set[tuple]] = defaultdict(set)
+
+    def count(self, row, rep_key: str) -> Optional[Literal["manual", "instantly"]]:
+        """The send's bucket if ``row`` is a new outbound send for ``rep_key``, else None."""
+        msg_id = str(getattr(row, "email_message_id", None) or "").strip()
+        if msg_id:
+            if msg_id in self._seen_ids[rep_key]:
+                return None
+            self._seen_ids[rep_key].add(msg_id)
+        bucket = email_out_bucket(row)
+        if bucket is None:
+            return None
+        manual_key = manual_email_dedupe_key(row, rep_key)
+        if manual_key:
+            if manual_key in self._seen_manual[rep_key]:
+                return None
+            self._seen_manual[rep_key].add(manual_key)
+        return bucket
 
 
 # ── Calls ────────────────────────────────────────────────────────────────────
@@ -146,6 +431,86 @@ def call_unit():
     their own row id, i.e. one row = one call.
     """
     return func.coalesce(Activity.call_id, cast(Activity.id, String))
+
+
+def call_activity_filter():
+    """A call row: type "call" (manual logs, Aircall call events) or medium
+    "call" (Aircall transcript/note rows, deduped by ``call_unit``)."""
+    return or_(func.lower(Activity.type) == "call", func.lower(Activity.medium) == "call")
+
+
+# What a CONNECTED call is. SalesAnalytics counted only outcomes
+# connected/callback/answered, the scorecard also the manual disposition text,
+# the pod report also "talked for a minute": one rep, three numbers.
+CONNECTED_CALL_OUTCOMES = frozenset({"connected", "answered", "completed", "success", "callback"})
+NOT_CONNECTED_CALL_OUTCOMES = frozenset(
+    {"missed", "no_answer", "not_answered", "voicemail", "left_voicemail", "failed", "busy", "attempted"}
+)
+# Manual call logs start their content with the rep's disposition label. Legacy
+# rows kept the UI's default outcome "attempted" whatever the rep picked, so
+# the label is what says the call connected.
+CONNECTED_DISPOSITION_PREFIXES = (
+    "demo scheduled/booked",
+    "interested/follow-up required",
+    "meeting confirmed",
+    "gatekeeper (connected to admin, not lead)",
+    "connected - not interested",
+    "do not contact/dnc",
+    "contact poor fit",
+    "redirected to other icp",
+    "call back later/rescheduled",
+)
+# An Aircall call with no recorded outcome counts as connected after a minute.
+CONNECTED_CALL_MIN_SECONDS = 60
+
+
+def _normalized(value) -> str:
+    return " ".join(str(value or "").strip().lower().split())
+
+
+def is_connected_call(row) -> bool:
+    """Python form of ``connected_call_filter`` — keep the two in lockstep."""
+    outcome = _normalized(getattr(row, "call_outcome", None)).replace("-", "_")
+    if outcome in CONNECTED_CALL_OUTCOMES:
+        return True
+    if _normalized(getattr(row, "source", None)) == "manual" and _normalized(
+        getattr(row, "content", None)
+    ).startswith(CONNECTED_DISPOSITION_PREFIXES):
+        return True
+    if outcome in NOT_CONNECTED_CALL_OUTCOMES:
+        return False
+    return (getattr(row, "call_duration", None) or 0) >= CONNECTED_CALL_MIN_SECONDS
+
+
+def connected_call_filter():
+    """SQL form of ``is_connected_call``."""
+    outcome = func.replace(func.lower(func.trim(func.coalesce(Activity.call_outcome, ""))), "-", "_")
+    content = func.lower(func.trim(func.coalesce(Activity.content, "")))
+    return or_(
+        outcome.in_(CONNECTED_CALL_OUTCOMES),
+        and_(
+            func.lower(Activity.source) == "manual",
+            or_(*[content.like(f"{prefix}%") for prefix in CONNECTED_DISPOSITION_PREFIXES]),
+        ),
+        and_(
+            outcome.not_in(NOT_CONNECTED_CALL_OUTCOMES),
+            func.coalesce(Activity.call_duration, 0) >= CONNECTED_CALL_MIN_SECONDS,
+        ),
+    )
+
+
+# ── LinkedIn ─────────────────────────────────────────────────────────────────
+
+
+def is_linkedin_touch(row) -> bool:
+    """A logged LinkedIn touch. The prospect quick-log writes type="linkedin"
+    with no medium, so medium alone missed every one of them."""
+    return "linkedin" in (_normalized(getattr(row, "medium", None)), _normalized(getattr(row, "type", None)))
+
+
+def linkedin_touch_filter(*, include_whatsapp: bool = False):
+    channels = ("linkedin", "whatsapp") if include_whatsapp else ("linkedin",)
+    return or_(func.lower(Activity.medium).in_(channels), func.lower(Activity.type).in_(channels))
 
 
 # ── Meetings ─────────────────────────────────────────────────────────────────

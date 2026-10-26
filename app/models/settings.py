@@ -8,8 +8,11 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Optional
+from pydantic import field_validator
 from sqlmodel import Field, SQLModel, Column
 from sqlalchemy import JSON, Text
+
+from app.core.report_recipients import normalize_recipient_input
 
 
 class WorkspaceSettings(SQLModel, table=True):
@@ -537,6 +540,13 @@ class SalesReportSettingsUpdate(SQLModel):
     nonprod_scheduled_enabled: Optional[bool] = None
     nonprod_recipients: Optional[list[str]] = None
 
+    # A malformed address is rejected at save time (422 naming it) rather than
+    # stored and then failing that report's Gmail send on every 15-minute tick.
+    @field_validator("recipients", "nonprod_recipients")
+    @classmethod
+    def _valid_recipients(cls, value: Optional[list[str]]) -> Optional[list[str]]:
+        return normalize_recipient_input(value)
+
 
 class WeeklyDigestSettingsRead(SQLModel):
     enabled: bool
@@ -561,6 +571,13 @@ class WeeklyDigestSettingsUpdate(SQLModel):
     nonprod_scheduled_enabled: Optional[bool] = None
     nonprod_recipients: Optional[list[str]] = None
 
+    # A malformed address is rejected at save time (422 naming it) rather than
+    # stored and then failing that report's Gmail send on every 15-minute tick.
+    @field_validator("recipients", "nonprod_recipients")
+    @classmethod
+    def _valid_recipients(cls, value: Optional[list[str]]) -> Optional[list[str]]:
+        return normalize_recipient_input(value)
+
 
 class TeamActivityReportSettingsRead(SQLModel):
     enabled: bool
@@ -584,3 +601,10 @@ class TeamActivityReportSettingsUpdate(SQLModel):
     send_days: Optional[list[str]] = None
     nonprod_scheduled_enabled: Optional[bool] = None
     nonprod_recipients: Optional[list[str]] = None
+
+    # A malformed address is rejected at save time (422 naming it) rather than
+    # stored and then failing that report's Gmail send on every 15-minute tick.
+    @field_validator("recipients", "nonprod_recipients")
+    @classmethod
+    def _valid_recipients(cls, value: Optional[list[str]]) -> Optional[list[str]]:
+        return normalize_recipient_input(value)

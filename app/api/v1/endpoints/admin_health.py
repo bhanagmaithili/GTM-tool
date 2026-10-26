@@ -51,7 +51,10 @@ async def get_job_health(session: DBSession, _admin: AdminUser) -> dict:
         task = entry.get("task")
         sched = entry.get("schedule")
         gap = _expected_gap_seconds(sched)
-        r = rows.get(task)
+        # Rows are keyed by beat entry for tasks that several entries run (see
+        # job_health_signals._job_key), by task name otherwise. The task-name
+        # row is also the fallback while a newly split entry has not run yet.
+        r = rows.get(beat_name) or rows.get(task)
         last_run = r.last_run_at if r else None
         last_run_aware = (
             last_run.replace(tzinfo=timezone.utc)

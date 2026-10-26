@@ -9,7 +9,10 @@ visible red badge.
 Design notes:
 - Only beat-scheduled task names are recorded (filtered against the live
   ``beat_schedule``), so the table stays one row per scheduled job rather than
-  exploding with ad-hoc/user-triggered tasks.
+  exploding with ad-hoc/user-triggered tasks. A task run by several beat
+  entries (the nightly and the weekly-full RecoTap sync) gets one row per
+  entry, matched on the entry's args/kwargs — sharing one row let the next
+  nightly success paint over a failed weekly run.
 - The DB write runs in its own fresh event loop (the task's own loop has already
   closed by post-run) and is fully guarded — a tracking failure must never break
   the task it is observing.
@@ -20,6 +23,11 @@ Design notes:
   meeting since April, no pre-meeting brief had gone out all month, and
   personal inbox sync had been skipping every user since the previous evening.
   Each of those tasks was, accurately, running and returning without error.
+- The mirror image: a task that returns normally with a failure status
+  (``partial_failure`` from a report that missed recipients, ``partial`` /
+  ``error`` from a sync whose steps failed) is recorded as a FAILURE. Those
+  runs used to count as plain successes, so System Health stayed green while
+  reports were not reaching people and RecoTap/Instantly calls were failing.
 """
 from __future__ import annotations
 
@@ -43,6 +51,30 @@ def _scheduled_task_names(app) -> set[str]:
         return {entry.get("task") for entry in schedule.values() if entry.get("task")}
     except Exception:
         return set()
+
+
+def _job_key(app, task_name: str, args, kwargs) -> str | None:
+    """The job_health row a run updates, or None when it is not a scheduled run.
+
+    One beat entry for the task → the task name (every existing row keeps its
+    key and history). Several → the name of the entry whose args/kwargs this
+    call carries; a call matching none of them is an ad-hoc run, not recorded.
+    """
+    try:
+        schedule = app.conf.beat_schedule or {}
+    except Exception:
+        return None
+    entries = [(name, entry) for name, entry in schedule.items() if entry.get("task") == task_name]
+    if not entries:
+        return None
+    if len(entries) == 1:
+        return task_name
+    for name, entry in entries:
+        if list(entry.get("args") or []) == list(args or []) and dict(entry.get("kwargs") or {}) == dict(
+            kwargs or {}
+        ):
+            return name
+    return None
 
 
 def _run(coro) -> None:
@@ -75,6 +107,37 @@ def _skip_reason(retval) -> str | None:
         return None
     reason = retval.get("reason") or status
     return str(reason)[:500]
+
+
+_FAILURE_STATUSES = {"partial_failure", "partial", "error", "failed", "failure"}
+
+
+def _failure_reason(retval) -> str | None:
+    """Return why a run that returned normally still failed, or None.
+
+    Reads the same ``status`` convention as ``_skip_reason``; the reason names
+    what failed (recipients, sync steps) so the panel says more than "error".
+    """
+    if not isinstance(retval, dict):
+        return None
+    status = str(retval.get("status") or "").strip().lower()
+    if status not in _FAILURE_STATUSES:
+        return None
+    parts: list[str] = []
+    if retval.get("error"):
+        parts.append(str(retval["error"]))
+    failed = list(retval.get("failed_recipients") or [])
+    for result in retval.get("results") or []:
+        if isinstance(result, dict):
+            failed.extend(result.get("failed_recipients") or [])
+    if failed:
+        parts.append("not delivered to: " + ", ".join(str(r) for r in failed))
+    for key, value in retval.items():
+        if isinstance(value, dict) and str(value.get("status") or "").strip().lower() == "error":
+            parts.append(f"{key}: {value.get('error') or 'error'}")
+    if retval.get("errors"):
+        parts.append(f"{retval['errors']} error(s)")
+    return f"{status}: {'; '.join(parts) or 'no detail'}"[:1000]
 
 
 async def _record(
@@ -135,17 +198,23 @@ def _on_prerun(task_id=None, task=None, **_kwargs) -> None:
 
 
 @task_postrun.connect
-def _on_postrun(task_id=None, task=None, retval=None, state=None, **_kwargs) -> None:
+def _on_postrun(task_id=None, task=None, retval=None, state=None, args=None, kwargs=None, **_kwargs) -> None:
     try:
         if task is None or task.name not in _scheduled_task_names(task.app):
             return
         start = _STARTS.pop(task_id, None)
+        job_key = _job_key(task.app, task.name, args, kwargs)
+        if job_key is None:
+            return
         duration_ms = int((time.perf_counter() - start) * 1000) if start is not None else None
         if state == "SUCCESS":
             status, error = "success", None
             skip_reason = _skip_reason(retval)
+            failure = _failure_reason(retval)
+            if failure is not None:
+                status, error, skip_reason = "failure", failure, None
         else:
             status, error, skip_reason = "failure", str(retval), None
-        _run(_record(task.name, status, error, duration_ms, skip_reason))
+        _run(_record(job_key, status, error, duration_ms, skip_reason))
     except Exception:  # pragma: no cover - never let tracking break the task
         logger.warning("job_health: failed to record %s", getattr(task, "name", "?"), exc_info=True)

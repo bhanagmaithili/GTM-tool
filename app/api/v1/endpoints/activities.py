@@ -40,6 +40,8 @@ logger = logging.getLogger(__name__)
 # the fallback when no report config is loadable.
 REPORT_CUTOFF_TIMEZONE = ZoneInfo("Asia/Kolkata")
 REPORT_CUTOFF_HOUR = 6
+# Activity types that are also a medium (the channel the touch went through).
+_CHANNEL_TYPES = {"call", "email", "linkedin", "whatsapp", "sms"}
 
 
 async def _ensure_visible_deal(session, user, deal_id: UUID) -> None:
@@ -282,6 +284,11 @@ async def create_activity(payload: ActivityCreate, session: DBSession, current_u
     data["created_by_id"] = current_user.id
     if not data.get("source"):
         data["source"] = "manual"
+    # The quick-log buttons send only a type (e.g. type="linkedin"); fill the
+    # channel so code that reads medium sees the touch too — LinkedIn touches
+    # were missing from the Team Activity Report this way.
+    if not data.get("medium") and str(data.get("type") or "").strip().lower() in _CHANNEL_TYPES:
+        data["medium"] = str(data["type"]).strip().lower()
     activity = await ActivityRepository(session).create(data)
 
     # Any manual touch on a prospect (LinkedIn / email / WhatsApp / call /

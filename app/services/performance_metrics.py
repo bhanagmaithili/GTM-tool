@@ -12,6 +12,7 @@ Rules:
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone, timezone as dt_timezone
 from decimal import Decimal
@@ -23,17 +24,29 @@ from sqlalchemy import String, and_, case, cast, distinct, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
+from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.deal_stage_history import DealStageHistory
 from app.models.meeting import Meeting
+from app.models.user import User
+from app.models.user_alias import UserAlias
 from app.services.business_days import business_days_between
 from app.services.metric_definitions import (
+    EmailSendCounter,
+    build_sender_index,
+    call_activity_filter,
     call_unit as _call_unit,
+    connected_call_filter,
     dedupe_meetings_across_sources,
+    email_activity_filter,
+    email_event_kind,
+    email_reply_rep_id,
+    email_row_columns,
+    email_send_rep_id,
+    is_outbound_send,
+    linkedin_touch_filter,
     meeting_happened,
     meeting_rep_ids,
-    outbound_email_filter,
-    reply_email_filter,
 )
 
 
@@ -182,24 +195,8 @@ def _distinct_call_day_key():
     )
 
 
-def _connected_call_filter():
-    outcome = func.lower(func.coalesce(Activity.call_outcome, ""))
-    content = func.lower(func.trim(func.coalesce(Activity.content, "")))
-    connected_prefixes = (
-        "demo scheduled/booked",
-        "interested/follow-up required",
-        "meeting confirmed",
-        "gatekeeper (connected to admin, not lead)",
-        "connected - not interested",
-        "do not contact/dnc",
-        "contact poor fit",
-        "redirected to other icp",
-        "call back later/rescheduled",
-    )
-    return or_(
-        outcome.in_(("connected", "answered", "completed", "success")),
-        *[content.like(f"{prefix}%") for prefix in connected_prefixes],
-    )
+# The shared definition (metric_definitions); the old name stays for callers.
+_connected_call_filter = connected_call_filter
 
 
 # ── Activity metrics ─────────────────────────────────────────────────────────
@@ -216,7 +213,7 @@ async def calls_made(
     The deduplicated view is still available as ``contacts_dialed``.
     """
     stmt = select(func.count(distinct(_call_unit()))).select_from(Activity).where(
-        Activity.type == "call",
+        call_activity_filter(),
         Activity.created_at >= period.start,
         Activity.created_at < period.end,
         _activity_rep_filter(rep_id),
@@ -231,11 +228,12 @@ async def calls_connected(
 
     Must stay in the same units as ``calls_made`` — ``connect_rate`` divides
     one by the other, so mixing raw counts with deduplicated groups would
-    silently distort the rate.
+    silently distort the rate. "Connected" is the shared definition
+    (metric_definitions.connected_call_filter).
     """
     stmt = select(func.count(distinct(_call_unit()))).select_from(Activity).where(
-        Activity.type == "call",
-        _connected_call_filter(),
+        call_activity_filter(),
+        connected_call_filter(),
         Activity.created_at >= period.start,
         Activity.created_at < period.end,
         _activity_rep_filter(rep_id),
@@ -260,21 +258,98 @@ async def contacts_dialed(
     return (await session.execute(stmt)).scalar_one() or 0
 
 
+@dataclass
+class RepEmailCounts:
+    sent: int = 0
+    manual: int = 0
+    instantly: int = 0
+    replied: int = 0
+
+
+async def email_counts_by_rep(session: AsyncSession, period: Period) -> dict[Optional[UUID], RepEmailCounts]:
+    """Sends (split manual/Instantly) and replies per rep for the period.
+
+    Every number uses the definitions SalesAnalytics uses (metric_definitions):
+    a send belongs to the rep whose mailbox SENT it, resolved through users +
+    user_aliases — never created_by_id, which Instantly rows do not carry (so
+    every rep's Instantly and Replied counts read 0) and which personal inbox
+    sync sets to the syncing rep on mail they RECEIVED or were CC'd on. A
+    personal-inbox copy is a send only when the syncing rep sent it, and each
+    email_message_id counts once per rep. A reply belongs to the rep it was
+    sent to, else the deal's / contact's owner, else its creator.
+
+    Key None collects sends from our domains no user is mapped to. Computed
+    once per period per session — the scorecard asks for several of these.
+    """
+    cache = session.info.setdefault("email_counts_by_rep", {})
+    cache_key = (period.start, period.end)
+    if cache_key in cache:
+        return cache[cache_key]
+
+    rows = (
+        await session.execute(
+            select(*email_row_columns())
+            .where(
+                email_activity_filter(),
+                Activity.created_at >= period.start,
+                Activity.created_at < period.end,
+            )
+            .order_by(Activity.created_at.asc())
+        )
+    ).all()
+    sender_index = build_sender_index(
+        (await session.execute(select(User.id, User.email))).all(),
+        (await session.execute(select(UserAlias.user_id, UserAlias.email))).all(),
+    )
+
+    replies = [row for row in rows if email_event_kind(row) == "reply"]
+    deal_ids = {row.deal_id for row in replies if row.deal_id}
+    contact_ids = {row.contact_id for row in replies if row.contact_id}
+    deal_owner = dict(
+        (await session.execute(select(Deal.id, Deal.assigned_to_id).where(Deal.id.in_(deal_ids)))).all()
+    ) if deal_ids else {}
+    contact_owner = dict(
+        (
+            await session.execute(select(Contact.id, Contact.assigned_to_id).where(Contact.id.in_(contact_ids)))
+        ).all()
+    ) if contact_ids else {}
+
+    counts: dict[Optional[UUID], RepEmailCounts] = defaultdict(RepEmailCounts)
+    send_counter = EmailSendCounter()
+    for row in rows:
+        kind = email_event_kind(row)
+        if kind == "send":
+            if not is_outbound_send(row, sender_index):
+                continue
+            rep = email_send_rep_id(row, sender_index)
+            bucket = send_counter.count(row, str(rep))
+            if bucket:
+                counts[rep].sent += 1
+                setattr(counts[rep], bucket, getattr(counts[rep], bucket) + 1)
+        elif kind == "reply":
+            rep = (
+                email_reply_rep_id(row, sender_index)
+                or deal_owner.get(row.deal_id)
+                or contact_owner.get(row.contact_id)
+                or row.created_by_id
+            )
+            counts[rep].replied += 1
+    cache[cache_key] = dict(counts)
+    return cache[cache_key]
+
+
+def _email_count(counts: dict[Optional[UUID], RepEmailCounts], rep_id: Optional[UUID], field: str) -> int:
+    if rep_id is None:
+        return sum(getattr(c, field) for c in counts.values())
+    return getattr(counts.get(rep_id) or RepEmailCounts(), field)
+
+
 async def emails_sent(
     session: AsyncSession, rep_id: Optional[UUID], period: Period
 ) -> int:
-    """Outbound emails a rep actually SENT.
-
-    Definition lives in app.services.metric_definitions.outbound_email_filter —
-    SHARED with SalesAnalytics so the two surfaces cannot drift apart again.
-    """
-    stmt = select(func.count(Activity.id)).where(
-        outbound_email_filter(),
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        _activity_rep_filter(rep_id),
-    )
-    return (await session.execute(stmt)).scalar_one() or 0
+    """Outbound emails a rep actually SENT (shared definition, see
+    ``email_counts_by_rep``)."""
+    return _email_count(await email_counts_by_rep(session, period), rep_id, "sent")
 
 
 async def emails_sent_manual(
@@ -284,50 +359,30 @@ async def emails_sent_manual(
     or personal) plus manually logged — excluding Instantly automated
     sequence sends. See ``emails_sent_instantly`` for the other half; the two
     always sum to ``emails_sent``."""
-    stmt = select(func.count(Activity.id)).where(
-        outbound_email_filter(),
-        Activity.source.is_distinct_from("instantly"),
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        _activity_rep_filter(rep_id),
-    )
-    return (await session.execute(stmt)).scalar_one() or 0
+    return _email_count(await email_counts_by_rep(session, period), rep_id, "manual")
 
 
 async def emails_sent_instantly(
     session: AsyncSession, rep_id: Optional[UUID], period: Period
 ) -> int:
-    """``emails_sent``, narrowed to Instantly automated sequence sends only.
-    See ``emails_sent_manual`` for the other half."""
-    stmt = select(func.count(Activity.id)).where(
-        outbound_email_filter(),
-        Activity.source == "instantly",
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        _activity_rep_filter(rep_id),
-    )
-    return (await session.execute(stmt)).scalar_one() or 0
+    """``emails_sent``, narrowed to Instantly automated sequence sends only,
+    attributed by the rep's Instantly sending mailbox."""
+    return _email_count(await email_counts_by_rep(session, period), rep_id, "instantly")
 
 
 async def emails_replied_to(
     session: AsyncSession, rep_id: Optional[UUID], period: Period, lookback_days: int = 1
 ) -> int:
-    """Prospect replies received in the period (shared definition —
-    metric_definitions.reply_email_filter)."""
-    stmt = select(func.count(Activity.id)).where(
-        reply_email_filter(),
-        Activity.created_at >= period.start,
-        Activity.created_at < period.end,
-        _activity_rep_filter(rep_id),
-    )
-    return (await session.execute(stmt)).scalar_one() or 0
+    """Prospect replies received in the period (shared definition, see
+    ``email_counts_by_rep``)."""
+    return _email_count(await email_counts_by_rep(session, period), rep_id, "replied")
 
 
 async def linkedin_whatsapp_touches(
     session: AsyncSession, rep_id: Optional[UUID], period: Period
 ) -> int:
     stmt = select(func.count(Activity.id)).where(
-        Activity.medium.in_(["linkedin", "whatsapp"]),
+        linkedin_touch_filter(include_whatsapp=True),
         Activity.created_at >= period.start,
         Activity.created_at < period.end,
         _activity_rep_filter(rep_id),
@@ -342,14 +397,49 @@ async def linkedin_touches(
     that need the channel on its own (e.g. the team activity report). There
     is no LinkedIn API integration in this app — every row here exists only
     because a rep manually clicked "Log LinkedIn", so this counts logging
-    activity, not raw LinkedIn usage."""
+    activity, not raw LinkedIn usage. Matches type OR medium: the prospect
+    quick-log writes type="linkedin" with no medium."""
     stmt = select(func.count(Activity.id)).where(
-        Activity.medium == "linkedin",
+        linkedin_touch_filter(),
         Activity.created_at >= period.start,
         Activity.created_at < period.end,
         _activity_rep_filter(rep_id),
     )
     return (await session.execute(stmt)).scalar_one() or 0
+
+
+async def rep_activity_counts(
+    session: AsyncSession, period: Period, rep_ids: list[UUID]
+) -> dict[UUID, dict[str, int]]:
+    """The team activity report's numbers for every rep at once: one grouped
+    query per metric instead of six queries per rep, same definitions as the
+    per-rep functions above."""
+    out: dict[UUID, dict[str, int]] = {
+        rep_id: {"calls_made": 0, "calls_connected": 0, "linkedin_touches": 0} for rep_id in rep_ids
+    }
+    if not rep_ids:
+        return out
+    window = (
+        Activity.created_at >= period.start,
+        Activity.created_at < period.end,
+        Activity.created_by_id.in_(rep_ids),
+    )
+    grouped = (
+        ("calls_made", func.count(distinct(_call_unit())), (call_activity_filter(),)),
+        ("calls_connected", func.count(distinct(_call_unit())), (call_activity_filter(), connected_call_filter())),
+        ("linkedin_touches", func.count(Activity.id), (linkedin_touch_filter(),)),
+    )
+    for field, aggregate, predicates in grouped:
+        rows = (
+            await session.execute(
+                select(Activity.created_by_id, aggregate)
+                .where(*predicates, *window)
+                .group_by(Activity.created_by_id)
+            )
+        ).all()
+        for created_by_id, value in rows:
+            out[created_by_id][field] = int(value or 0)
+    return out
 
 
 async def meetings_done(

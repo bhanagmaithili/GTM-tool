@@ -85,6 +85,12 @@ from app.services.gmail_oauth import (
 )
 from app.services.meeting_automation import normalize_pre_meeting_settings, run_due_pre_meeting_intel_once
 from app.services.permissions import normalize_role_permissions, require_workspace_permission
+from app.services.sync_settings import (
+    merge_sync_settings_block,
+    merge_sync_settings_keys,
+    report_config_fields,
+    report_schedule_reset,
+)
 from app.services.us_pod_call_report import INDIA_DEFAULT_SALES_REPORT_SETTINGS, normalize_sales_report_settings
 from app.services.weekly_digest import WEEKLY_DIGEST_CONFIG_KEY, normalize_weekly_digest_settings
 from app.services.team_activity_report import (
@@ -979,8 +985,7 @@ async def _update_sales_report_settings_block(
     defaults: dict | None = None,
 ) -> SalesReportSettingsRead:
     row = await _get_or_create(session)
-    sync_settings = dict(row.sync_schedule_settings or {})
-    raw = sync_settings.get(key)
+    raw = (row.sync_schedule_settings or {}).get(key)
     current = normalize_sales_report_settings(raw if isinstance(raw, dict) else None, defaults=defaults)
     updates = body.model_dump(exclude_unset=True)
     # Forget "today's report already went out" only when a schedule value
@@ -989,21 +994,16 @@ async def _update_sales_report_settings_block(
     # a recipient, toggling skip_weekends) and the next 15-minute beat tick
     # re-delivered that morning's daily/weekly report to everyone.
     schedule_keys = {"send_timezone", "send_hour", "send_minute", "send_days", "weekly_report_day"}
+    reset: dict = {}
     if any(key in updates and updates[key] != current.get(key) for key in schedule_keys):
-        for history_key in (
-            "last_scheduled_send_key",
-            "last_scheduled_send_at",
-            "last_scheduled_daily_send_key",
-            "last_scheduled_weekly_send_key",
-        ):
-            current[history_key] = None
+        reset = report_schedule_reset(("daily", "weekly"))
+    current.update(reset)
     current.update(updates)
     normalized = normalize_sales_report_settings(current, defaults=defaults)
-    sync_settings[key] = normalized
-    row.sync_schedule_settings = sync_settings
-    session.add(row)
+    # Merge only this block's config (plus any reset) — never the whole blob,
+    # and never send bookkeeping read before a report claimed its send.
+    await merge_sync_settings_block(session, key, {**report_config_fields(normalized), **reset})
     await session.commit()
-    await session.refresh(row)
     return SalesReportSettingsRead(**normalized)
 
 
@@ -1025,8 +1025,10 @@ async def update_sync_schedule(body: SyncScheduleSettingsUpdate, session: DBSess
     current["tldv_max_pages"] = max(1, min(10, current["tldv_max_pages"]))
     current["email_sync_interval_seconds"] = max(60, min(3600, current["email_sync_interval_seconds"]))
     current["deal_health_hour"] = max(0, min(23, current["deal_health_hour"]))
-    row.sync_schedule_settings = current
-    session.add(row)
+    # Write only the keys this form edits. Writing `current` back whole would
+    # also restore the report blocks and the tl;dv cursor as they were when
+    # this request read them.
+    await merge_sync_settings_keys(session, {key: current[key] for key in updates})
     await session.commit()
     await session.refresh(row)
     return _normalized_sync_schedule(row.sync_schedule_settings)
@@ -1087,26 +1089,21 @@ async def get_weekly_digest_settings(session: DBSession, _user: CurrentUser):
 @router.patch("/weekly-digest", response_model=WeeklyDigestSettingsRead)
 async def update_weekly_digest_settings(body: WeeklyDigestSettingsUpdate, session: DBSession, _admin: AdminUser):
     row = await _get_or_create(session)
-    sync_settings = dict(row.sync_schedule_settings or {})
-    raw = sync_settings.get(WEEKLY_DIGEST_CONFIG_KEY)
+    raw = (row.sync_schedule_settings or {}).get(WEEKLY_DIGEST_CONFIG_KEY)
     current = normalize_weekly_digest_settings(raw if isinstance(raw, dict) else None)
     updates = body.model_dump(exclude_unset=True)
     # Same dedup-reset rule as the daily pod reports: only clear "already sent
     # this week" bookkeeping when a schedule value actually changes, not on
     # every unrelated save (recipient tweak, enabled toggle).
     schedule_keys = {"send_timezone", "send_hour", "send_minute", "send_days"}
+    reset: dict = {}
     if any(key in updates and updates[key] != current.get(key) for key in schedule_keys):
-        current["last_scheduled_send_key"] = None
-        current["last_scheduled_send_at"] = None
-        current["partial_send_key"] = None
-        current["partial_sent_recipients"] = []
+        reset = report_schedule_reset(())
+    current.update(reset)
     current.update(updates)
     normalized = normalize_weekly_digest_settings(current)
-    sync_settings[WEEKLY_DIGEST_CONFIG_KEY] = normalized
-    row.sync_schedule_settings = sync_settings
-    session.add(row)
+    await merge_sync_settings_block(session, WEEKLY_DIGEST_CONFIG_KEY, {**report_config_fields(normalized), **reset})
     await session.commit()
-    await session.refresh(row)
     return WeeklyDigestSettingsRead(**normalized)
 
 
@@ -1126,25 +1123,22 @@ async def update_team_activity_report_settings(
     body: TeamActivityReportSettingsUpdate, session: DBSession, _admin: AdminUser
 ):
     row = await _get_or_create(session)
-    sync_settings = dict(row.sync_schedule_settings or {})
-    raw = sync_settings.get(TEAM_ACTIVITY_REPORT_CONFIG_KEY)
+    raw = (row.sync_schedule_settings or {}).get(TEAM_ACTIVITY_REPORT_CONFIG_KEY)
     current = normalize_team_activity_report_settings(raw if isinstance(raw, dict) else None)
     updates = body.model_dump(exclude_unset=True)
     # Same dedup-reset rule as the weekly digest: only clear "already sent
     # this week" bookkeeping when a schedule value actually changes.
     schedule_keys = {"send_timezone", "send_hour", "send_minute", "send_days"}
+    reset: dict = {}
     if any(key in updates and updates[key] != current.get(key) for key in schedule_keys):
-        current["last_scheduled_send_key"] = None
-        current["last_scheduled_send_at"] = None
-        current["partial_send_key"] = None
-        current["partial_sent_recipients"] = []
+        reset = report_schedule_reset(())
+    current.update(reset)
     current.update(updates)
     normalized = normalize_team_activity_report_settings(current)
-    sync_settings[TEAM_ACTIVITY_REPORT_CONFIG_KEY] = normalized
-    row.sync_schedule_settings = sync_settings
-    session.add(row)
+    await merge_sync_settings_block(
+        session, TEAM_ACTIVITY_REPORT_CONFIG_KEY, {**report_config_fields(normalized), **reset}
+    )
     await session.commit()
-    await session.refresh(row)
     return TeamActivityReportSettingsRead(**normalized)
 
 
@@ -1178,11 +1172,8 @@ async def trigger_tldv_sync_now(_admin: AdminUser):
 
 @router.post("/sync-schedule/tldv-stop", response_model=dict)
 async def stop_tldv_sync(session: DBSession, _admin: AdminUser):
-    row = await _get_or_create(session)
-    current = {**SYNC_DEFAULTS, **(row.sync_schedule_settings or {})}
-    current["tldv_sync_enabled"] = False
-    row.sync_schedule_settings = current
-    session.add(row)
+    await _get_or_create(session)
+    await merge_sync_settings_keys(session, {"tldv_sync_enabled": False})
     await session.commit()
     return {"status": "stopped", "tldv_sync_enabled": False}
 
