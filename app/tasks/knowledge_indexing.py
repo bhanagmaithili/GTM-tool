@@ -40,7 +40,11 @@ def last_report_key(connection_id: str) -> str:
 def _redis():
     import redis
 
-    return redis.Redis.from_url(settings.REDIS_URL, decode_responses=True)
+    # Short timeouts: /knowledge/status reads these on every Settings and
+    # Zippy-panel render, and must answer (as "not indexing") if Redis is down.
+    return redis.Redis.from_url(
+        settings.REDIS_URL, decode_responses=True, socket_connect_timeout=2, socket_timeout=2
+    )
 
 
 def is_indexing(connection_id: str, client=None) -> bool:

@@ -599,16 +599,21 @@ async def confirm_action(
 
     if result.get("stage_changed"):
         # Same live alert a manual stage move sends (PATCH /deals/{id}/stage).
-        from app.api.v1.endpoints.deals import _send_stage_change_alert_background
+        # The change is already applied; a problem here must not turn the
+        # response into an error.
+        try:
+            from app.api.v1.endpoints.deals import _send_stage_change_alert_background
 
-        background_tasks.add_task(
-            _send_stage_change_alert_background,
-            result.get("deal_name") or "",
-            result.get("from_stage") or "",
-            result.get("to_stage") or "",
-            current_user.name or current_user.email,
-            now,
-        )
+            background_tasks.add_task(
+                _send_stage_change_alert_background,
+                result.get("deal_name") or "",
+                result.get("from_stage") or "",
+                result.get("to_stage") or "",
+                current_user.name or current_user.email,
+                now,
+            )
+        except Exception:
+            logger.exception("Could not schedule the stage-change alert for Zippy action %s", action_id)
     return PendingActionResponse(message_id=message_id, action=action)
 
 
