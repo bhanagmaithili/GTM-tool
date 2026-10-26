@@ -140,7 +140,7 @@ function CompanyDetailPage() {
   const [dealForm, setDealForm] = useState({
     name: "",
     value: "",
-    stage: "discovery",
+    stage: defaultDealStage(FALLBACK_DEAL_STAGES),
     close_date_est: "",
   });
   // Configured pipeline stages — the hardcoded discovery/demo/poc list this
@@ -168,22 +168,44 @@ function CompanyDetailPage() {
   const [contactBriefs, setContactBriefs] = useState<Record<string, string>>({});
   const [contactBriefLoading, setContactBriefLoading] = useState<Record<string, boolean>>({});
 
+  // Why the account itself didn't load, and which side panels didn't. One
+  // failing side request (signals, deals…) used to reject the whole
+  // Promise.all and turn a live account into "Company not found".
+  const [loadError, setLoadError] = useState("");
+  const [sideLoadErrors, setSideLoadErrors] = useState<string[]>([]);
+
   const loadCompanyContext = async (companyId: string) => {
-    const [c, cs, ds, sig] = await Promise.all([
+    const [c, cs, ds, sig] = await Promise.allSettled([
       companiesApi.get(companyId),
       contactsApi.listAllForCompany(companyId),
       companiesApi.getDeals(companyId),
       signalsApi.getCompanySignals(companyId),
     ]);
-    setCompany(c);
-    setContacts(cs);
-    setCompanyDeals(ds);
-    setSignals(sig.slice(0, 8));
+    if (c.status === "fulfilled") {
+      setCompany(c.value);
+      setLoadError("");
+    } else {
+      setLoadError(c.reason instanceof Error ? c.reason.message : "Could not load this account.");
+    }
+    if (cs.status === "fulfilled") setContacts(cs.value);
+    if (ds.status === "fulfilled") setCompanyDeals(ds.value);
+    if (sig.status === "fulfilled") setSignals(sig.value.slice(0, 8));
+    setSideLoadErrors([
+      cs.status === "rejected" ? "stakeholders" : "",
+      ds.status === "rejected" ? "deals" : "",
+      sig.status === "rejected" ? "signals" : "",
+    ].filter(Boolean));
+  };
+
+  const reloadCompanyContext = () => {
+    if (!id) return;
+    setLoading(true);
+    loadCompanyContext(id).finally(() => setLoading(false));
   };
 
   useEffect(() => {
-    if (!id) return;
-    loadCompanyContext(id).finally(() => setLoading(false));
+    reloadCompanyContext();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handleGetBrief = async () => {
@@ -258,14 +280,21 @@ function CompanyDetailPage() {
         value: dealForm.value ? Number(dealForm.value) : undefined,
         close_date_est: dealForm.close_date_est || undefined,
       });
-      const refreshedDeals = await companiesApi.getDeals(company.id);
-      setCompanyDeals(refreshedDeals);
-      setShowDealModal(false);
-      setDealForm({ name: "", value: "", stage: "discovery", close_date_est: "" });
     } catch (e) {
       setDealError(e instanceof Error ? e.message : "Failed to create deal");
-    } finally {
       setCreatingDeal(false);
+      return;
+    }
+    // The deal exists now — a failed list refresh must not read as "Failed to
+    // create deal" and invite a duplicate. The next deal starts in the first
+    // configured stage ("discovery" isn't a pipeline stage any more).
+    setShowDealModal(false);
+    setDealForm({ name: "", value: "", stage: defaultDealStage(availableDealStages), close_date_est: "" });
+    setCreatingDeal(false);
+    try {
+      setCompanyDeals(await companiesApi.getDeals(company.id));
+    } catch {
+      setSideLoadErrors((current) => (current.includes("deals") ? current : [...current, "deals"]));
     }
   };
 
@@ -282,7 +311,14 @@ function CompanyDetailPage() {
   };
 
   if (loading) return <div className="crm-panel p-14"><SkeletonList rows={5} /></div>;
-  if (!company) return <div className="crm-panel p-14 text-center crm-muted">Company not found.</div>;
+  if (!company) {
+    return (
+      <div className="crm-panel p-14 text-center crm-muted" style={{ display: "grid", gap: 12, justifyItems: "center" }}>
+        <span>{loadError ? `Couldn't load this account: ${loadError}` : "Company not found."}</span>
+        {loadError ? <button type="button" className="crm-button soft" onClick={reloadCompanyContext}>Retry</button> : null}
+      </div>
+    );
+  }
 
   const techStack = company.tech_stack as Record<string, string> | null;
   const initials = getInitials(company.name);
@@ -331,6 +367,19 @@ function CompanyDetailPage() {
             ) : null}
           </div>
         </div>
+
+        {sideLoadErrors.length > 0 || loadError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#f0d4ac] bg-[#fff4e6] px-4 py-3 text-[13px] text-[#a46206]">
+            <span>
+              {loadError ? `Couldn't refresh this account (${loadError}). ` : ""}
+              {sideLoadErrors.length > 0 ? `Couldn't load ${sideLoadErrors.join(", ")} — what's shown may be incomplete.` : ""}
+            </span>
+            <button type="button" className="crm-button soft" onClick={reloadCompanyContext}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+          </div>
+        ) : null}
 
         <section
           className="crm-panel company-detail-hero"
