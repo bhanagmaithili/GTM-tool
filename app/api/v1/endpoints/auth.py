@@ -9,14 +9,15 @@ from typing import List, Optional
 from urllib.parse import urlencode
 from uuid import UUID
 
-from fastapi import APIRouter, Query
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import SQLModel, func, select
 
 from app.config import settings
 from app.core.dependencies import CurrentUser, DBSession
 from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
+from app.core.one_time import OneTimeStoreUnavailable
 from app.models.user import User, UserRead, UserUpdate
 from app.models.user_alias import UserAlias
 from app.services.auth import (
@@ -25,6 +26,10 @@ from app.services.auth import (
     create_access_token,
     create_impersonation_token,
     exchange_google_code,
+    issue_login_code,
+    login_state_matches,
+    new_login_state,
+    redeem_login_code,
 )
 from app.services.permissions import require_workspace_permission
 
@@ -82,6 +87,42 @@ def _role_for_new_user(email: str, user_count: int) -> str:
 
 # ── Google OAuth flow ────────────────────────────────────────────────────────
 
+# Random per-sign-in value, set when the browser starts the login and checked on
+# the callback (OAuth `state`) and again when the SPA swaps the one-time code.
+# It ties both steps to the browser that started them, which is what stops a
+# login-CSRF link from signing someone into another person's account.
+_LOGIN_STATE_COOKIE = "beacon_login_state"
+_LOGIN_STATE_MAX_AGE = 10 * 60  # time allowed on Google's consent screen
+_LOGIN_STATE_COOKIE_PATH = "/api/v1/auth"  # login, callback and exchange only
+
+
+def _set_login_state_cookie(response: Response, state: str) -> None:
+    response.set_cookie(
+        _LOGIN_STATE_COOKIE,
+        state,
+        max_age=_LOGIN_STATE_MAX_AGE,
+        httponly=True,
+        # Lax still rides along on Google's top-level redirect back to us.
+        samesite="lax",
+        secure=settings.GOOGLE_REDIRECT_URI.lower().startswith("https://"),
+        path=_LOGIN_STATE_COOKIE_PATH,
+    )
+
+
+def _clear_login_state_cookie(response: Response) -> None:
+    response.delete_cookie(
+        _LOGIN_STATE_COOKIE,
+        path=_LOGIN_STATE_COOKIE_PATH,
+        httponly=True,
+        samesite="lax",
+        secure=settings.GOOGLE_REDIRECT_URI.lower().startswith("https://"),
+    )
+
+
+def _login_error_redirect(reason: str) -> RedirectResponse:
+    """Send the browser back to the login page with a machine-readable reason."""
+    return RedirectResponse(f"{settings.FRONTEND_URL}/login?{urlencode({'error': reason})}")
+
 
 @router.get("/google/login")
 async def google_login():
@@ -91,19 +132,33 @@ async def google_login():
         raise UnauthorizedError(
             "Google OAuth is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET."
         )
-    url = build_google_login_url(settings.GOOGLE_REDIRECT_URI)
-    return RedirectResponse(url)
+    state = new_login_state()
+    response = RedirectResponse(build_google_login_url(settings.GOOGLE_REDIRECT_URI, state))
+    _set_login_state_cookie(response, state)
+    return response
 
 
 @router.get("/google/callback")
 async def google_callback(
+    request: Request,
     session: DBSession,
-    code: str = Query(..., description="Authorization code from Google"),
+    code: Optional[str] = Query(None, description="Authorization code from Google"),
+    state: Optional[str] = Query(None, description="OAuth state echoed back by Google"),
+    error: Optional[str] = Query(None, description="Set by Google when consent was refused"),
 ):
     """
     Handle the OAuth callback from Google.
-    Creates the user if first login, then issues a JWT and redirects to the frontend.
+    Creates the user if first login, then issues a JWT and hands it to the
+    frontend through a one-time code (see /auth/exchange).
     """
+    # Checked before anything else, Google included: a callback this browser
+    # didn't start (login CSRF) or an expired attempt goes back to the login page.
+    if not login_state_matches(request.cookies.get(_LOGIN_STATE_COOKIE), state):
+        logger.warning("Rejected Google sign-in callback: OAuth state missing or mismatched")
+        return _login_error_redirect("login_expired")
+    if error or not code:
+        return _login_error_redirect("google_failed")
+
     # Google sends back a short-lived authorization code; we exchange it for the
     # user's identity details that our app stores locally.
     try:
@@ -112,7 +167,7 @@ async def google_callback(
         # Log the underlying error server-side, but never echo provider/internal
         # detail back to the browser.
         logger.exception("Google OAuth exchange failed")
-        raise UnauthorizedError("Failed to authenticate with Google. Please try again.")
+        return _login_error_redirect("google_failed")
 
     email = google_info["email"]
 
@@ -240,13 +295,54 @@ async def google_callback(
     # Deactivated users may still exist in the database, but they should not be
     # able to complete sign-in and receive a new application token.
     if not user.is_active:
-        raise ForbiddenError("Your account has been deactivated")
+        return _login_error_redirect("account_disabled")
 
-    # After Google auth succeeds, this app issues its own JWT and hands it to the
-    # frontend via a redirect so subsequent API calls use our auth scheme.
+    # After Google auth succeeds, this app issues its own JWT. It never goes in
+    # a URL (browser history, Referer, proxy access logs): the redirect carries
+    # a 60-second single-use code in the fragment, which browsers don't send to
+    # any server, and the SPA swaps it at /auth/exchange from this same browser.
     token = create_access_token(user.id, user.role)
-    frontend_url = f"{settings.FRONTEND_URL}/auth/callback?{urlencode({'token': token})}"
-    return RedirectResponse(frontend_url)
+    try:
+        login_code = await issue_login_code(token, browser_state=state)
+    except OneTimeStoreUnavailable:
+        logger.exception("Could not store the sign-in hand-off code")
+        return _login_error_redirect("signin_unavailable")
+    return RedirectResponse(f"{settings.FRONTEND_URL}/auth/callback#{urlencode({'code': login_code})}")
+
+
+class LoginCodeExchangeRequest(SQLModel):
+    code: str
+
+
+class LoginCodeExchangeResponse(SQLModel):
+    token: str
+
+
+@router.post("/exchange", response_model=LoginCodeExchangeResponse)
+async def exchange_login_code(payload: LoginCodeExchangeRequest, request: Request):
+    """Swap the one-time code from the /auth/callback redirect for the JWT.
+
+    Works once, within 60 seconds, and only from the browser that started the
+    sign-in (the state cookie set by /auth/google/login).
+    """
+    try:
+        token = await redeem_login_code(payload.code, browser_state=request.cookies.get(_LOGIN_STATE_COOKIE))
+    except OneTimeStoreUnavailable:
+        logger.exception("Could not redeem a sign-in hand-off code")
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Sign-in is temporarily unavailable. Please try again in a minute."},
+        )
+    if not token:
+        response = JSONResponse(
+            status_code=401,
+            content={"detail": "This sign-in link has expired or was already used. Please sign in again."},
+        )
+    else:
+        response = JSONResponse(content={"token": token})
+    # The state has done its job either way.
+    _clear_login_state_cookie(response)
+    return response
 
 
 # ── Current user ─────────────────────────────────────────────────────────────
