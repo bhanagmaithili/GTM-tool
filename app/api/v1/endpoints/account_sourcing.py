@@ -2430,7 +2430,10 @@ async def merge_sourced_company(
     addresses), empty fields inherit, and the source is soft-deleted with the
     merge recorded in this account's activity log.
     """
-    from app.services.company_lifecycle import company_domain_family, merge_companies
+    from sqlalchemy.exc import IntegrityError
+
+    from app.services import company_lifecycle
+    from app.services.company_lifecycle import company_domain_family
 
     repo = CompanyRepository(session)
     winner = await repo.get_or_raise(company_id)
@@ -2439,9 +2442,16 @@ async def merge_sourced_company(
     loser_domains = sorted(company_domain_family(loser))
 
     try:
-        moved = await merge_companies(session, winner, loser)
+        moved = await company_lifecycle.merge_companies(session, winner, loser)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    except IntegrityError as exc:
+        # Some other per-account unique key clashed; report it instead of a 500.
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=f"These accounts could not be merged: {getattr(exc, 'orig', exc)}",
+        ) from exc
 
     moved_total = sum(moved.values())
     append_company_activity_log(
@@ -2470,7 +2480,14 @@ async def merge_sourced_company(
     refresh_company_prospecting_fields(winner, winner_contacts)
     winner.icp_score, winner.icp_tier = score_company(winner)
     session.add(winner)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=f"These accounts could not be merged: {getattr(exc, 'orig', exc)}",
+        ) from exc
     await session.refresh(winner)
 
     return {
