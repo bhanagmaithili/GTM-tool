@@ -18,6 +18,7 @@ import { avatarColor, formatDate, formatDateOnly, getInitials, parseDateOnly } f
 import { formatCurrencyAmount } from "../lib/currencies";
 import { formatCurrencyTotals, hasPositiveTotal, totalsByCurrency, type CurrencyTotal } from "./pipeline/currencyTotals";
 import { mergeGateUseCases } from "./pipeline/stageGate";
+import { humanizeEnum } from "../lib/labels";
 import { EVENT_OPTIONS, MARKETING_LEAD_SOURCES, MARKETING_SOURCE_LABELS, parseMarketingSource, serializeMarketingSource } from "../lib/dealSources";
 // Split out of the board chunk: neither renders until the user asks for it
 // (a card click, a view-mode switch), but statically imported they made
@@ -1354,7 +1355,7 @@ function ProspectDetailDrawer({
   });
   const fullName = contactName(currentContact);
   const stage = prospectStage(currentContact);
-  const stageLabel = stages.find((item) => item.id === stage)?.label ?? stage;
+  const stageLabel = stages.find((item) => item.id === stage)?.label ?? humanizeEnum(stage);
   const [savingContact, setSavingContact] = useState(false);
   const canConvert = stage === "meeting_booked";
   const currentCompany = currentContact.company_id
@@ -1618,7 +1619,7 @@ function ProspectDetailDrawer({
                         </div>
                         <span style={{ fontSize: 11, color: "#94a3b8" }}>{formatDate(activity.created_at)}</span>
                       </div>
-                      {activity.call_outcome && <div style={{ marginTop: 8, fontSize: 12, color: "#475569" }}>Call outcome: {activity.call_outcome}</div>}
+                      {activity.call_outcome && <div style={{ marginTop: 8, fontSize: 12, color: "#475569" }}>Call outcome: {humanizeEnum(activity.call_outcome)}</div>}
                       {activity.email_subject && <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: "#1f2d3d" }}>{activity.email_subject}</div>}
                       {activity.ai_summary && <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 10, background: positive ? "#dcfce7" : "#eef4ff", color: positive ? "#166534" : "#175089", fontSize: 12, fontWeight: 600 }}>{activity.ai_summary}</div>}
                       {!activity.ai_summary && activity.content && <div style={{ marginTop: 8, fontSize: 12, color: "#475569", lineHeight: 1.55 }}>{activity.content}</div>}

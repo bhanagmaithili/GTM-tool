@@ -17,6 +17,7 @@ import {
   MailPlus, ClipboardPen,
 } from "lucide-react";
 import { safeHref } from "../lib/safeHref";
+import { humanizeEnum } from "../lib/labels";
 import { avatarColor, formatDomain, getInitials, gmailComposeUrl } from "../lib/utils";
 import {
   CALL_DISPOSITION_OPTIONS,
@@ -3915,7 +3916,7 @@ export default function Contacts() {
                                         )}
                                         {c.seniority && (
                                           <p style={{ fontSize: 11.5, color: "#7d8ea6", fontWeight: 600, lineHeight: 1.2, margin: 0 }}>
-                                            {c.seniority}
+                                            {humanizeEnum(c.seniority)}
                                           </p>
                                         )}
                                         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 2 }}>
@@ -5522,7 +5523,7 @@ export default function Contacts() {
                     </button>
                     {callContact.linkedin_url && (
                       <a
-                        href={callContact.linkedin_url}
+                        href={safeHref(callContact.linkedin_url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, padding: "8px 10px", borderRadius: 10, background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", textDecoration: "none" }}

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Mail, PhoneCall, Link2, ChevronDown, ChevronRight, ExternalLink, User, Clock, AtSign, Headphones, Info } from "lucide-react";
 import type { LifecycleStep, LifecycleStepState, LifecycleEvent } from "../../lib/api";
+import { humanizeEnum } from "../../lib/labels";
 
 export const LIFECYCLE_DOT_STYLE: Record<LifecycleStepState, { bg: string; ring: string; border: string; text: string }> = {
   sent:     { bg: "#22c55e", ring: "#dcfce7", border: "#16a34a", text: "#15803d" },
@@ -437,7 +438,7 @@ export function LifecycleStepRow({ step }: { step: LifecycleStep }) {
 
         {step.state === "skipped" && step.skip_reason && (
           <div style={{ fontSize: 12, color: "#64748b", fontStyle: "italic" }}>
-            Skipped — {step.skip_reason.replace(/_/g, " ")}
+            Skipped — {humanizeEnum(step.skip_reason)}
           </div>
         )}
         {step.state === "upcoming" && !step.fired_at && (

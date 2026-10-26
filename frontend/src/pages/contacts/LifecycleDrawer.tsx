@@ -5,6 +5,8 @@ import { activitiesApi, callRecordingsApi } from "../../lib/api";
 import type { Activity, CallRecording } from "../../types";
 import { formatLifecycleDate, LifecycleStepRow } from "./LifecycleStepRow";
 import { SkeletonList } from "../../components/ui/Skeleton";
+import { formatCallDisposition } from "../../lib/prospectWorkflow";
+import { humanizeEnum } from "../../lib/labels";
 
 // Pick an icon + short human label for an Activity row. Reads from
 // metadata.event_type first (Instantly webhooks fill this), then falls back
@@ -24,7 +26,7 @@ function describeActivity(a: Activity): { Icon: typeof Mail; label: string; tone
   }
   if (type === "call") {
     const hasRecording = typeof meta.recording_id === "string" && meta.recording_id;
-    const base = a.call_outcome ? `Call · ${a.call_outcome.replace(/_/g, " ")}` : "Call logged";
+    const base = a.call_outcome ? `Call · ${humanizeEnum(a.call_outcome)}` : "Call logged";
     return {
       Icon: hasRecording ? Headphones : PhoneCall,
       label: hasRecording ? `${base} · recorded` : base,
@@ -154,7 +156,7 @@ function RecordingDetails({ recordingId }: { recordingId: string }) {
           </div>
           {rec.ai_disposition ? (
             <div style={{ fontSize: 11.5, fontWeight: 800, color: "#15803d", marginBottom: 4 }}>
-              Disposition: {rec.ai_disposition.replace(/_/g, " ")}
+              Disposition: {formatCallDisposition(rec.ai_disposition)}
             </div>
           ) : null}
           {rec.ai_summary ? (
@@ -427,7 +429,7 @@ export function LifecycleDrawer({
                   const tone = statusChipTone(detail.status);
                   return (
                     <span style={{ padding: "4px 10px", borderRadius: 999, background: tone.bg, color: tone.color, border: `1px solid ${tone.border}`, fontSize: 11.5, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                      {detail.status.replace(/_/g, " ")}
+                      {humanizeEnum(detail.status)}
                     </span>
                   );
                 })()}

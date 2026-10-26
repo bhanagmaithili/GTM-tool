@@ -3,6 +3,7 @@ import { Mic, Square, Loader2, CheckCircle2, AlertTriangle, Sparkles, History, R
 import { callRecordingsApi } from "../../lib/api";
 import type { CallRecording } from "../../types";
 import { acknowledgeRecordingConsent, getRecordingConsent } from "./callRecordingConsent";
+import { formatCallDisposition } from "../../lib/prospectWorkflow";
 
 /**
  * In-browser call recording panel for the manual-call drawer.
@@ -585,7 +586,7 @@ export const CallRecordingPanel = forwardRef<CallRecordingPanelHandle, {
                     </span>
                     {r.ai_disposition ? (
                       <span style={{ fontSize: 11, color: "#475569", fontWeight: 700 }}>
-                        · {r.ai_disposition.replace(/_/g, " ")}
+                        · {formatCallDisposition(r.ai_disposition)}
                       </span>
                     ) : null}
                     <span style={{ flex: 1 }} />

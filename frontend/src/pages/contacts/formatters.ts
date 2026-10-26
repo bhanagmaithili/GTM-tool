@@ -1,4 +1,5 @@
 import type { Contact } from "../../types";
+import { humanizeEnum } from "../../lib/labels";
 
 
 export function parseSearchParamList(value: string | null): string[] {
@@ -78,7 +79,8 @@ export function personaChipStyle(personaType?: string): { bg: string; fg: string
   if (t === "buyer")    return { bg: "#eff6ff", fg: "#1d4ed8", border: "#bfdbfe", label: "Buyer" };
   if (t === "evaluator")return { bg: "#f5f3ff", fg: "#6d28d9", border: "#ddd6fe", label: "Evaluator" };
   if (t === "blocker")  return { bg: "#fef2f2", fg: "#b91c1c", border: "#fecaca", label: "Blocker" };
-  return { bg: "#f1f5f9", fg: "#475569", border: "#e2e8f0", label: personaType || "Unknown" };
+  // humanizeEnum: stored values like "technical_evaluator" showed raw.
+  return { bg: "#f1f5f9", fg: "#475569", border: "#e2e8f0", label: humanizeEnum(personaType) || "Unknown" };
 }
 
 export function normalizeContactTableColumns(raw: string | null): ContactTableColumnKey[] {

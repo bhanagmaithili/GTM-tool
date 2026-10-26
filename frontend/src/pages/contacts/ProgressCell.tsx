@@ -1,7 +1,7 @@
 import { Mail, PhoneCall, Linkedin } from "lucide-react";
 import type { Contact } from "../../types";
 import type { LifecycleSummary } from "../../lib/api";
-import { linkedinOutcomeColor } from "../../lib/prospectWorkflow";
+import { formatCallDisposition, linkedinOutcomeColor } from "../../lib/prospectWorkflow";
 
 /**
  * Compact single-line progress cell.
@@ -271,7 +271,7 @@ function getCallChannel(contact: Contact): ChannelState {
     }
   } else {
     label = `${effectiveAttempts} attempt${effectiveAttempts === 1 ? "" : "s"}`;
-    sub = disp ? disp.replace(/_/g, " ") : "Awaiting disposition";
+    sub = disp ? formatCallDisposition(disp) : "Awaiting disposition";
   }
 
   return { dots, terminalDot, overflowCount, heroColor, label, sub, timestamp: ts, followupDateLabel };

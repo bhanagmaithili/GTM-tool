@@ -16,6 +16,7 @@ import { CallRecordingPanel, type AISuggestion, type CallRecordingPanelHandle } 
 import { hasRecordingConsent } from "./callRecordingConsent";
 import { safeHref } from "../../lib/safeHref";
 import { useDialog } from "../../hooks/useDialog";
+import { humanizeEnum } from "../../lib/labels";
 import { PreCallIntelPanel } from "./PreCallIntelPanel";
 import { canonicalTimezone, formatTimezoneLabel } from "./timezones";
 import LogLinkedInDialog from "../../components/LogLinkedInDialog";
@@ -40,7 +41,7 @@ function personaChipStyle(personaType?: string): { bg: string; fg: string; borde
   if (t === "buyer")    return { bg: "#eff6ff", fg: "#1d4ed8", border: "#bfdbfe", label: "Buyer" };
   if (t === "evaluator")return { bg: "#f5f3ff", fg: "#6d28d9", border: "#ddd6fe", label: "Evaluator" };
   if (t === "blocker")  return { bg: "#fef2f2", fg: "#b91c1c", border: "#fecaca", label: "Blocker" };
-  return { bg: "#f1f5f9", fg: "#475569", border: "#e2e8f0", label: personaType || "Unknown" };
+  return { bg: "#f1f5f9", fg: "#475569", border: "#e2e8f0", label: humanizeEnum(personaType) || "Unknown" };
 }
 
 interface CallDispositionDrawerProps {
