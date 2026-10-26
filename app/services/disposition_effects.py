@@ -456,7 +456,7 @@ def derive_status_from_linkedin(
     return target if _should_advance(current_status, target) else None
 
 
-async def _remove_from_instantly(contact: Contact, *, reason: str, blocklist: bool = False) -> bool:
+async def remove_from_instantly(contact: Contact, *, reason: str, blocklist: bool = False) -> bool:
     """Take this one prospect out of every Instantly campaign they are in.
 
     Removes just their lead record, never pauses the campaign: campaigns are
@@ -502,7 +502,7 @@ async def _stop_outreach(
 ) -> None:
     """Terminal outcome: pull the prospect out of Instantly and end any active
     sequence enrollment (its open step task is dismissed). Caller commits."""
-    if await _remove_from_instantly(contact, reason=reason, blocklist=blocklist):
+    if await remove_from_instantly(contact, reason=reason, blocklist=blocklist):
         changes["instantly"] = "removed"
         contact.instantly_status = "removed"
         session.add(contact)

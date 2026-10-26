@@ -19,9 +19,9 @@ It also owns the DISABLE cascade (``apply_account_disable_effects``): when a
 rep parks an account as ``not_a_fit``/``dnd``, its prospects leave the
 prospecting queue via query-level gating (see
 ``ContactRepository.active_account_contact_filter``) — no per-contact state is
-rewritten, so re-enabling the account restores everything — but running
-Instantly campaigns are an EXTERNAL side effect that query filters cannot
-stop, so those are paused here.
+rewritten, so re-enabling the account restores everything — but Instantly
+sends are an EXTERNAL side effect that query filters cannot stop, so the
+account's prospects are taken out of their campaigns here.
 """
 from __future__ import annotations
 
@@ -118,103 +118,63 @@ async def apply_account_disable_effects(
 ) -> dict:
     """Stop OUTBOUND for a freshly-disabled (not_a_fit/dnd) account.
 
-    Pauses every Instantly campaign that exclusively serves this account's
-    prospects (contact-level ``instantly_campaign_id``, legacy per-contact
-    ``OutreachSequence`` campaigns, and the company-level campaign). A campaign
-    shared with contacts of OTHER companies is skipped and logged — pausing it
-    would silently stop a whole cohort's outreach, the same guard
-    ``disposition_effects._maybe_pause_instantly_campaign`` applies per contact.
+    Every prospect of the account that was pushed to Instantly (contact-level
+    ``instantly_campaign_id`` or a legacy ``OutreachSequence`` campaign) is
+    taken out of the campaigns they are in — just their lead record — and any
+    active sequence enrollment is ended. Campaigns are never paused: they are
+    shared across accounts, so pausing one stopped other accounts' prospects,
+    while the old pause-unless-shared rule usually did nothing and the parked
+    account's prospects kept getting steps.
 
-    Deliberately does NOT touch per-contact fields (``sequence_status``,
+    Deliberately does NOT touch per-prospect sales fields (``sequence_status``,
     ``next_followup_at``): those describe per-prospect truth and must survive a
     re-enable. Visibility and reminder gating are query-level. Re-enabling does
-    NOT auto-resume paused campaigns — restarting outreach after a park is a
-    deliberate rep decision, not a status flip side effect.
+    NOT put prospects back into Instantly — restarting outreach after a park is
+    a deliberate rep decision, not a status flip side effect.
 
-    Best-effort per campaign: an Instantly API failure is logged and skipped so
-    the status update itself never fails. Caller commits.
+    Best-effort per prospect: an Instantly failure is logged and skipped so the
+    status update itself never fails. Caller commits.
     """
     from app.models.outreach import OutreachSequence
+    from app.services.disposition_effects import remove_from_instantly
+    from app.services.sequences import stop_contact_enrollments
 
     contacts = (
         await session.execute(unscoped_for_background_job(Contact, "account status system work").where(Contact.company_id == company.id))
     ).scalars().all()
     contact_ids = {c.id for c in contacts}
 
-    campaign_ids: set[str] = {c.instantly_campaign_id for c in contacts if c.instantly_campaign_id}
-    if company.instantly_campaign_id:
-        campaign_ids.add(company.instantly_campaign_id)
+    in_instantly = {c.id for c in contacts if c.instantly_campaign_id}
     if contact_ids:
-        seq_campaigns = (
-            await session.execute(
-                select(OutreachSequence.instantly_campaign_id).where(
-                    OutreachSequence.contact_id.in_(contact_ids),
-                    OutreachSequence.instantly_campaign_id.is_not(None),
-                )
-            )
-        ).scalars().all()
-        campaign_ids.update(seq_campaigns)
-
-    paused: list[str] = []
-    skipped_shared: list[str] = []
-    for campaign_id in sorted(campaign_ids):
-        outside = (
-            await session.execute(
-                select(Contact.id)
-                .where(
-                    Contact.instantly_campaign_id == campaign_id,
-                    Contact.company_id.is_distinct_from(company.id),
-                )
-                .limit(1)
-            )
-        ).first()
-        if outside is None:
-            outside = (
+        in_instantly.update(
+            (
                 await session.execute(
-                    select(OutreachSequence.id)
-                    .join(Contact, OutreachSequence.contact_id == Contact.id)
-                    .where(
-                        OutreachSequence.instantly_campaign_id == campaign_id,
-                        Contact.company_id.is_distinct_from(company.id),
+                    select(OutreachSequence.contact_id).where(
+                        OutreachSequence.contact_id.in_(contact_ids),
+                        OutreachSequence.instantly_campaign_id.is_not(None),
                     )
-                    .limit(1)
                 )
-            ).first()
-        if outside is not None:
-            skipped_shared.append(campaign_id)
-            logger.info(
-                "Account disable (%s): skipping Instantly campaign %s for company %s — "
-                "shared with contacts outside the account",
-                reason, campaign_id, company.id,
-            )
-            continue
-        try:
-            from app.clients.instantly import InstantlyClient
+            ).scalars().all()
+        )
 
-            client = InstantlyClient()
-            await client.pause_campaign(campaign_id)
-            paused.append(campaign_id)
-            logger.info(
-                "Account disable (%s): paused Instantly campaign %s for company %s",
-                reason, campaign_id, company.id,
-            )
-        except Exception as exc:  # pragma: no cover — network/transient
-            logger.warning(
-                "Account disable (%s): failed to pause Instantly campaign %s for company %s: %s",
-                reason, campaign_id, company.id, exc,
-            )
+    leads_removed = 0
+    enrollments_stopped = 0
+    for contact in contacts:
+        if contact.id in in_instantly and await remove_from_instantly(contact, reason=reason):
+            contact.instantly_status = "removed"
+            session.add(contact)
+            leads_removed += 1
+        enrollments_stopped += await stop_contact_enrollments(session, contact_id=contact.id, reason=reason)
 
-    if paused:
-        paused_set = set(paused)
-        for contact in contacts:
-            if contact.instantly_campaign_id in paused_set:
-                contact.instantly_status = "paused"
-                session.add(contact)
-
+    if leads_removed or enrollments_stopped:
+        logger.info(
+            "Account disable (%s) for company %s: %d lead(s) removed from Instantly, %d enrollment(s) ended",
+            reason, company.id, leads_removed, enrollments_stopped,
+        )
     return {
         "contacts": len(contacts),
-        "campaigns_paused": len(paused),
-        "campaigns_skipped_shared": len(skipped_shared),
+        "instantly_leads_removed": leads_removed,
+        "enrollments_stopped": enrollments_stopped,
     }
 
 

@@ -60,7 +60,7 @@ async def _apply_company_update(session, company: Company, update_data: dict, ch
     if sdr_update_requested:
         await sync_company_sdr_assignment_to_contacts(session, company, previous_sdr_id)
     # Keep the disable cascade identical to the account-sourcing update path:
-    # both routes can park an account, so both must pause its outreach.
+    # both routes can park an account, so both must stop its outreach.
     if (
         company.account_status in INACTIVE_ACCOUNT_STATUSES
         and previous_account_status not in INACTIVE_ACCOUNT_STATUSES

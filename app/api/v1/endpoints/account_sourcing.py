@@ -2392,8 +2392,8 @@ async def update_sourced_company(company_id: UUID, payload: CompanyUpdate, curre
 
     # Disable cascade: parking the account (not_a_fit/dnd) removes its
     # prospects from the prospecting queue via query gating, but running
-    # Instantly campaigns keep sending unless paused HERE. Log the cascade on
-    # the account so reps can see what the flip actually did.
+    # Instantly keeps sending unless the prospects are taken out HERE. Log the
+    # cascade on the account so reps can see what the flip actually did.
     became_disabled = (
         company.account_status in INACTIVE_ACCOUNT_STATUSES
         and previous_account_status not in INACTIVE_ACCOUNT_STATUSES
@@ -2412,13 +2412,8 @@ async def update_sourced_company(company_id: UUID, payload: CompanyUpdate, curre
             message=(
                 f"Account parked ({company.account_status}). "
                 f"{disable_summary['contacts']} prospect(s) removed from the prospecting queue; "
-                f"{disable_summary['campaigns_paused']} Instantly campaign(s) paused"
-                + (
-                    f", {disable_summary['campaigns_skipped_shared']} shared campaign(s) left running"
-                    if disable_summary["campaigns_skipped_shared"]
-                    else ""
-                )
-                + "."
+                f"{disable_summary['instantly_leads_removed']} taken out of Instantly campaigns; "
+                f"{disable_summary['enrollments_stopped']} sequence enrollment(s) ended."
             ),
             metadata=disable_summary,
         )

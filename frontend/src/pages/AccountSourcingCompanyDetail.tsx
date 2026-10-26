@@ -1446,7 +1446,7 @@ function AccountSourcingCompanyDetailPage() {
         // the rep what actually happened so the prospects "disappearing" from
         // Prospecting reads as intended behavior, not a bug.
         toast.success(
-          "Account disabled: its prospects are hidden from Prospecting and running Instantly campaigns for this account were paused. Re-enable the account to bring them back.",
+          "Account disabled: its prospects are hidden from Prospecting, taken out of their Instantly campaigns and their sequences ended. Re-enable the account to show them again (outreach has to be restarted by hand).",
           "Prospects hidden",
         );
       } else if (wasDisabled && !nowDisabled) {
