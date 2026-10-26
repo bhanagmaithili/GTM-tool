@@ -197,6 +197,22 @@ type DueBadge = {
   bucket: Exclude<DueDateFilter, "all">;
 };
 
+// At ≤1080 px the page renders only the "My tasks" list (media query below).
+const COMPACT_TASKS_QUERY = "(max-width: 1080px)";
+
+function useCompactTasksLayout() {
+  const [compact, setCompact] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(COMPACT_TASKS_QUERY).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(COMPACT_TASKS_QUERY);
+    const update = () => setCompact(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return compact;
+}
+
 function startOfLocalDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
@@ -589,6 +605,7 @@ function TaskWorkspaceCard({
 export default function TasksPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const compactLayout = useCompactTasksLayout();
   const [searchParams, setSearchParams] = useSearchParams();
   const [tasks, setTasks] = useState<TaskWorkspaceItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -731,14 +748,16 @@ export default function TasksPage() {
         // tasks. Pinning task_type to "manual" also hides any historical (now
         // dismissed) auto-tasks from the "all statuses" view.
         taskType: "manual",
-        entityType: entityFilter === "all" ? undefined : entityFilter,
-        dealId: dealFilter || undefined,
-        scope: isAdmin ? queueScope : "mine",
+        // The compact "My tasks" list has no filter controls, so it must not
+        // inherit the hidden desktop ones (team queue, entity, deal, sequence).
+        entityType: compactLayout || entityFilter === "all" ? undefined : entityFilter,
+        dealId: compactLayout ? undefined : dealFilter || undefined,
+        scope: compactLayout || !isAdmin ? "mine" : queueScope,
         // Manual tab: everything except cadence (unchanged from before the
         // split — cadence tasks just moved to their own tab). Sequences tab:
         // cadence only, optionally narrowed to one specific Sequence template.
         source: viewMode === "sequences" ? "cadence" : undefined,
-        sequenceId: viewMode === "sequences" && sequenceFilter ? sequenceFilter : undefined,
+        sequenceId: viewMode === "sequences" && sequenceFilter && !compactLayout ? sequenceFilter : undefined,
       });
       // A newer request superseded this one — drop the stale response.
       if (seq !== loadSeqRef.current) return;
@@ -757,7 +776,7 @@ export default function TasksPage() {
 
   useEffect(() => {
     void load();
-  }, [entityFilter, queueScope, dealFilter, isAdmin, viewMode, sequenceFilter]);
+  }, [entityFilter, queueScope, dealFilter, isAdmin, viewMode, sequenceFilter, compactLayout]);
 
   const visibleTasks = useMemo(() => {
     const filtered = statusFilter === "all" ? tasks : tasks.filter((task) => task.status === statusFilter);
@@ -894,10 +913,11 @@ export default function TasksPage() {
 
   // ── Mobile-only: a strict subset of the desktop workspace. Show only the
   // current user's open tasks, sorted with overdue first, then due-today,
-  // then upcoming, then unscheduled. One CTA per card: Complete. Filters,
-  // pagination, team queue, and task creation all stay desktop-only.
+  // then upcoming, then unscheduled. One CTA per card: Complete (or the
+  // sequence step's own action). Filters, pagination, team queue, and task
+  // creation all stay desktop-only — load() drops those filters at this width.
   const mobileTasks = useMemo(() => {
-    const openTasks = tasks.filter((task) => task.status === "open");
+    const openTasks = tasks.filter((task) => task.status === "open" && task.assigned_to_id === user?.id);
     const bucketRank: Record<string, number> = { overdue: 0, today: 1, tomorrow: 2, this_week: 3, upcoming: 4 };
     return openTasks.slice().sort((a, b) => {
       const aBadge = getDueBadge(a.due_at, a.status);
@@ -909,7 +929,7 @@ export default function TasksPage() {
       const bDue = b.due_at ? new Date(b.due_at).getTime() : Number.MAX_SAFE_INTEGER;
       return aDue - bDue;
     });
-  }, [tasks]);
+  }, [tasks, user?.id]);
 
   return (
     <>
@@ -1056,9 +1076,9 @@ export default function TasksPage() {
                     </Link>
                   )}
                   {task.source === "cadence" ? (
-                    <div style={{ fontSize: 12, color: colors.faint, fontWeight: 600 }}>
-                      Log the {task.step_type} on the full Tasks view to advance this sequence.
-                    </div>
+                    // Same reused Call/LinkedIn/Email dialog as the desktop row,
+                    // so a sequence step can be advanced from a phone too.
+                    <CadenceStepAction task={task} onAdvanced={() => void load()} />
                   ) : (
                     <button
                       type="button"
