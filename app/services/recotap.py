@@ -27,6 +27,7 @@ from app.models.deal import Deal
 from app.models.recotap import RECOTAP_JOURNEY_STAGES, RecotapAccount, RecotapAccountRead
 from app.models.settings import WorkspaceSettings
 from app.services.deal_stages import get_configured_deal_stages
+from app.services.sync_settings import merge_sync_settings_keys
 
 logger = logging.getLogger(__name__)
 
@@ -339,13 +340,12 @@ async def pull_into_db(session: AsyncSession, *, incremental: bool = True) -> di
         row.pulled_at = datetime.utcnow()
         row.updated_at = datetime.utcnow()
         pulled += 1
-    # Persist Recotap's "as of" marker for the next incremental pull. Reassign the
-    # dict (not in-place) so SQLAlchemy detects the JSON change.
+    # Persist Recotap's "as of" marker for the next incremental pull — that key
+    # only. The copy of the settings blob loaded above is minutes old by now,
+    # and writing it back whole erased the team report's "already sent" claim
+    # on 2026-10-05 (both jobs run at 04:00 UTC on Mondays).
     if settings_row is not None and client.last_sync_timestamp:
-        sched = dict(settings_row.sync_schedule_settings or {})
-        sched["recotap_last_sync_at"] = client.last_sync_timestamp
-        settings_row.sync_schedule_settings = sched
-        session.add(settings_row)
+        await merge_sync_settings_keys(session, {"recotap_last_sync_at": client.last_sync_timestamp})
     await session.commit()
     return {
         "pulled": pulled,
@@ -642,11 +642,8 @@ async def resolve_crm_stage_field_key(
         return None
 
     if key and settings_row is not None:
-        # New dict, not in-place — plain JSONB has no mutation tracking.
-        sched = dict(settings_row.sync_schedule_settings or {})
-        sched[_CRM_STAGE_FIELD_SETTING] = key
-        settings_row.sync_schedule_settings = sched
-        session.add(settings_row)
+        # This key only — never write back the whole (shared) settings blob.
+        await merge_sync_settings_keys(session, {_CRM_STAGE_FIELD_SETTING: key})
         await session.commit()
     return key
 

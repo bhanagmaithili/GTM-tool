@@ -37,6 +37,7 @@ from app.models.contact import Contact
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
 from app.services.recotap import is_pushable_domain, normalize_domain
+from app.services.sync_settings import merge_sync_settings_keys
 
 logger = logging.getLogger(__name__)
 
@@ -265,10 +266,7 @@ async def push_activities(
         # kept 24,505 activities from ever being pushed.
         newest_seen = max((a.created_at for a in rows if a.created_at), default=None)
         if settings_row is not None and newest_seen is not None:
-            sched = dict(settings_row.sync_schedule_settings or {})
-            sched[_WATERMARK_KEY] = newest_seen.isoformat()
-            settings_row.sync_schedule_settings = sched
-            session.add(settings_row)
+            await merge_sync_settings_keys(session, {_WATERMARK_KEY: newest_seen.isoformat()})
             await session.commit()
         return {"configured": 1, "candidates": len(rows), "sent": 0,
                 "unsendable": unsendable, "since": _iso(since),
@@ -282,11 +280,11 @@ async def push_activities(
     # for a missing contact email may gain one later. The wholly-unsendable
     # window is handled separately above; that case cannot resolve itself and
     # would otherwise wedge the sync permanently.
+    #
+    # The watermark key alone is written: the settings blob is shared with the
+    # report jobs, and the copy loaded at the start of this push is stale by now.
     if settings_row is not None and newest_sent is not None and int(summary.get("created") or 0) > 0:
-        sched = dict(settings_row.sync_schedule_settings or {})
-        sched[_WATERMARK_KEY] = newest_sent.isoformat()
-        settings_row.sync_schedule_settings = sched
-        session.add(settings_row)
+        await merge_sync_settings_keys(session, {_WATERMARK_KEY: newest_sent.isoformat()})
         await session.commit()
 
     failures = [r for r in (body.get("results") or []) if r.get("status") != "created"]
