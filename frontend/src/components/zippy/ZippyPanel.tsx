@@ -8,9 +8,48 @@ import {
   type ZippyConversationSummary,
   type ZippyMessage,
 } from "../../lib/api";
+import type { ZippyDialArtifact, ZippyPendingAction } from "../../lib/api/integrations";
 import { ZippyMessageBubble } from "./ZippyMessageBubble";
 import { ZippyComposer, type ComposerImage } from "./ZippyComposer";
 import { useZippy } from "./ZippyContext";
+
+// Which thread the panel is showing: a saved conversation's id, or a token
+// for an unsaved "new chat". A reply is only applied to the thread it was
+// sent from — switching chats mid-send used to pull the user back to the old
+// chat and append the reply to whatever was open.
+let newChatCounter = 0;
+function newChatKey(): string {
+  newChatCounter += 1;
+  return `new:${newChatCounter}`;
+}
+
+// The reply's "call this prospect" instruction, if any.
+function dialArtifactOf(message: ZippyMessage): ZippyDialArtifact | undefined {
+  return (message.artifacts ?? []).find(
+    (a): a is ZippyDialArtifact => (a as { type?: string } | null)?.type === "aircall_dial",
+  );
+}
+
+// A copy of the messages with one action's server state swapped in.
+function withActionUpdate(
+  messages: ZippyMessage[],
+  messageId: string,
+  action: ZippyPendingAction,
+): ZippyMessage[] {
+  return messages.map((m) =>
+    m.id !== messageId
+      ? m
+      : {
+          ...m,
+          artifacts: (m.artifacts ?? []).map((a) =>
+            (a as ZippyPendingAction | null)?.type === "pending_action" &&
+            (a as ZippyPendingAction).action_id === action.action_id
+              ? action
+              : a,
+          ),
+        },
+  );
+}
 
 interface ZippyPanelProps {
   open: boolean;
@@ -32,7 +71,22 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
   const [conversations, setConversations] = useState<ZippyConversationSummary[]>([]);
   const [messages, setMessages] = useState<ZippyMessage[]>([]);
   const [activeTitle, setActiveTitle] = useState<string>("");
-  const [sending, setSending] = useState(false);
+  // Threads (view keys) with a reply still in flight.
+  const [pendingViews, setPendingViews] = useState<string[]>([]);
+  const viewKeyRef = useRef<string>("");
+  const lastActiveIdRef = useRef<string | null>(activeId);
+  if (!viewKeyRef.current) viewKeyRef.current = activeId ?? newChatKey();
+  if (lastActiveIdRef.current !== activeId) {
+    // Cleared from outside the panel (a page's "send to a new chat"): that is
+    // a fresh thread, not the one a pending reply belongs to.
+    if (activeId === null && viewKeyRef.current === lastActiveIdRef.current) {
+      viewKeyRef.current = newChatKey();
+    }
+    lastActiveIdRef.current = activeId;
+  }
+  const viewKey = activeId ?? viewKeyRef.current;
+  viewKeyRef.current = viewKey;
+  const sending = pendingViews.includes(viewKey);
   const [loadingThread, setLoadingThread] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,11 +167,24 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
     }
   }
 
-  // Load the selected thread's messages + title.
+  // Load the selected thread's messages + title. Skipped once when a new
+  // chat's first reply gives it an id — the thread is already on screen, and
+  // reloading it would race the optimistic messages.
+  const skipLoadForRef = useRef<string | null>(null);
   useEffect(() => {
     if (!activeId) {
       setMessages([]);
       setActiveTitle("");
+      return;
+    }
+    if (skipLoadForRef.current === activeId) {
+      skipLoadForRef.current = null;
+      zippyApi
+        .getConversation(activeId)
+        .then((data) => {
+          if (viewKeyRef.current === activeId) setActiveTitle(data.title || "");
+        })
+        .catch(() => {});
       return;
     }
     let cancelled = false;
@@ -148,21 +215,10 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
     el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages.length, loadingThread]);
 
-  // When the latest assistant message carries an aircall_dial artifact,
-  // trigger the Aircall dial pad directly (frontend-only — the backend
-  // only looked up the number, it never placed the call).
-  useEffect(() => {
-    if (!messages.length) return;
-    const last = messages[messages.length - 1];
-    if (last.role !== "assistant" || !last.artifacts) return;
-    const dialArtifact = (last.artifacts as any[]).find(
-      (a) => a?.type === "aircall_dial",
-    );
-    if (!dialArtifact) return;
-    if (typeof window.__aircallDial === "function") {
-      window.__aircallDial(dialArtifact.phone, dialArtifact.contact_name);
-    }
-  }, [messages]);
+  // Dialling happens only in sendMessage, from the live reply to the message
+  // the user just sent. It used to run off every messages change, so opening
+  // an old conversation re-dialled its last "call X", and a new chat could
+  // dial twice (once for the reply, again when the thread reloaded).
 
   const footerStats = useMemo(() => {
     const userFiles = userStatus?.total_files ?? 0;
@@ -231,9 +287,10 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
     // screenshot ("here's a LinkedIn profile, draft outreach"). If both
     // text and image are empty we no-op.
     if (!text.trim() && !image) return;
-    if (sending) return;
+    const originKey = viewKeyRef.current;
+    if (pendingViews.includes(originKey)) return;
     setError(null);
-    setSending(true);
+    setPendingViews((prev) => [...prev, originKey]);
 
     // Optimistic user bubble. We keep the bubble text-only on purpose —
     // ZippyMessageBubble doesn't render images, and the image isn't
@@ -255,25 +312,73 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
         image_base64: image?.base64,
         image_media_type: image?.mediaType,
       });
-      setActiveId(res.conversation_id);
-      setMessages((prev) => {
-        const normalised = prev.map((m) =>
-          m.id === optimistic.id ? { ...m, conversation_id: res.conversation_id } : m,
-        );
-        return [...normalised, res.message];
-      });
+      if (viewKeyRef.current === originKey) {
+        // Still on the thread this was sent from. A brand-new chat now has a
+        // real id; keep the same view (no reload) and adopt it.
+        if (originKey !== res.conversation_id) skipLoadForRef.current = res.conversation_id;
+        viewKeyRef.current = res.conversation_id;
+        setActiveId(res.conversation_id);
+        setMessages((prev) => {
+          const sent = { ...optimistic, conversation_id: res.conversation_id };
+          // If the thread was reloaded mid-send (the user left and came
+          // back), the optimistic bubble is gone — put it back.
+          const base = prev.some((m) => m.id === optimistic.id)
+            ? prev.map((m) => (m.id === optimistic.id ? sent : m))
+            : [...prev, sent];
+          return [...base, res.message];
+        });
+        const dial = dialArtifactOf(res.message);
+        if (dial && typeof window.__aircallDial === "function") {
+          window.__aircallDial(dial.phone, dial.contact_name);
+        }
+      }
+      // Otherwise the user moved to another chat: leave their screen alone.
+      // The reply is saved server-side and shows when they reopen that chat.
       zippyApi
         .listConversations(30)
         .then(setConversations)
         .catch(() => {});
     } catch (e) {
-      setError(formatError(e));
+      if (viewKeyRef.current === originKey) setError(formatError(e));
     } finally {
-      setSending(false);
+      setPendingViews((prev) => prev.filter((key) => key !== originKey));
+    }
+  }
+
+  async function confirmAction(messageId: string, actionId: string) {
+    try {
+      const res = await zippyApi.confirmAction(messageId, actionId);
+      setMessages((prev) => withActionUpdate(prev, messageId, res.action));
+    } catch (e) {
+      // The server records failures on the card; reload so it shows them.
+      void reloadThread(messageId);
+      throw e;
+    }
+  }
+
+  async function cancelAction(messageId: string, actionId: string) {
+    try {
+      const res = await zippyApi.cancelAction(messageId, actionId);
+      setMessages((prev) => withActionUpdate(prev, messageId, res.action));
+    } catch (e) {
+      void reloadThread(messageId);
+      throw e;
+    }
+  }
+
+  async function reloadThread(messageId: string) {
+    const conversationId = messages.find((m) => m.id === messageId)?.conversation_id;
+    if (!conversationId) return;
+    try {
+      const data = await zippyApi.getConversation(conversationId);
+      if (viewKeyRef.current === conversationId) setMessages(data.messages);
+    } catch {
+      // Keep what's on screen; the card shows the click's error.
     }
   }
 
   function startNewChat() {
+    viewKeyRef.current = newChatKey();
     setActiveId(null);
     setMessages([]);
     setError(null);
@@ -366,6 +471,11 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
 
       {/* Slide-over panel */}
       <aside
+        // ZippyLauncher's Escape handler looks the panel up by this id.
+        id="zippy-panel"
+        role="dialog"
+        aria-modal={open}
+        aria-label="Zippy"
         style={{ display: open ? undefined : "none" }}
         className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-[520px] transform flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
           open ? "translate-x-0" : "translate-x-full"
@@ -400,7 +510,11 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
                   onChange={(e) => setRenameDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") commitRename();
-                    if (e.key === "Escape") cancelRename();
+                    if (e.key === "Escape") {
+                      // Handled: cancel the rename, keep the panel open.
+                      e.preventDefault();
+                      cancelRename();
+                    }
                   }}
                   className="mt-0.5 w-full rounded border border-violet-300 bg-white text-stone-700 outline-none focus:border-violet-500"
                   style={{ fontSize: 11.5, padding: "2px 5px", lineHeight: 1.3 }}
@@ -569,7 +683,10 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
                                 onChange={(e) => setRenameDraft(e.target.value)}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") commitRename();
-                                  if (e.key === "Escape") cancelRename();
+                                  if (e.key === "Escape") {
+                                    e.preventDefault();
+                                    cancelRename();
+                                  }
                                 }}
                                 onClick={(e) => e.stopPropagation()}
                                 className="min-w-0 flex-1 rounded border border-violet-300 bg-white outline-none focus:border-violet-500"
@@ -721,7 +838,8 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
               <ZippyMessageBubble
                 key={m.id}
                 message={m}
-                onQuickReply={(text) => void sendMessage(text)}
+                onConfirmAction={confirmAction}
+                onCancelAction={cancelAction}
               />
             ))}
             {sending && (
