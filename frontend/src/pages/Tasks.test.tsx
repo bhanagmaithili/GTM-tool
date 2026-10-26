@@ -42,11 +42,14 @@ function setViewport(compact: boolean) {
 describe("Tasks on a phone or tablet", () => {
   const originalMatchMedia = window.matchMedia;
   beforeEach(() => {
-    api.workspace.mockReset().mockResolvedValue([
-      { ...baseTask, id: "mine", title: "Call Jane", assigned_to_id: "me" },
-      { ...baseTask, id: "theirs", title: "Teammate task", assigned_to_id: "other" },
-      { ...baseTask, id: "step", title: "Sequence call", assigned_to_id: "me", source: "cadence", step_type: "call", contact_id: "c1" },
-    ]);
+    api.workspace.mockReset().mockResolvedValue({
+      items: [
+        { ...baseTask, id: "mine", title: "Call Jane", assigned_to_id: "me" },
+        { ...baseTask, id: "theirs", title: "Teammate task", assigned_to_id: "other" },
+        { ...baseTask, id: "step", title: "Sequence call", assigned_to_id: "me", source: "cadence", step_type: "call", contact_id: "c1" },
+      ],
+      closedTotal: 0,
+    });
   });
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
@@ -90,5 +93,34 @@ describe("Tasks on a phone or tablet", () => {
     );
     await waitFor(() => expect(api.workspace).toHaveBeenCalled());
     expect(lastWorkspaceParams()).toMatchObject({ scope: "team", entityType: "deal" });
+  });
+});
+
+describe("Tasks closed history paging", () => {
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it("loads the next page of closed tasks when the server has more", async () => {
+    setViewport(false);
+    const done = (id: string, title: string) => ({ ...baseTask, id, title, status: "completed" as const, assigned_to_id: "me" });
+    api.workspace
+      .mockReset()
+      .mockResolvedValueOnce({ items: [done("c1", "Newest done"), done("c2", "Second done")], closedTotal: 3 })
+      .mockResolvedValueOnce({ items: [done("c3", "Oldest done")], closedTotal: 3 });
+
+    const { findByRole, findByText, queryByRole } = render(
+      <MemoryRouter initialEntries={["/tasks?status=completed"]}>
+        <TasksPage />
+      </MemoryRouter>,
+    );
+
+    expect(await findByText(/latest 2 of 3 closed tasks/)).toBeInTheDocument();
+    (await findByRole("button", { name: "Load older" })).click();
+
+    await waitFor(() => expect(lastWorkspaceParams()).toMatchObject({ closedOffset: 2 }));
+    expect(await findByText("Oldest done")).toBeInTheDocument();
+    await waitFor(() => expect(queryByRole("button", { name: "Load older" })).not.toBeInTheDocument());
   });
 });
