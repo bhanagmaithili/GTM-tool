@@ -23,20 +23,42 @@ class Settings(BaseSettings):
 
     # ── Security / auth policy ────────────────────────────────────────────────
     # Comma-separated Google Workspace domains allowed to sign in. Empty = allow
-    # any Google account (current behaviour). Set e.g. "beacon.li" to lock down.
+    # any Google account outside production; in production an empty value falls
+    # back to the workspace's own domain (see endpoints/auth.py). Set e.g.
+    # "beacon.li" to make the policy explicit.
     ALLOWED_EMAIL_DOMAINS: str = ""
     # Comma-separated emails granted admin on first sign-in. Empty keeps the
-    # legacy "first user to sign in becomes admin" bootstrap.
+    # legacy "first user to sign in becomes admin" bootstrap (development only;
+    # production never hands admin to whoever signs in first).
     ADMIN_BOOTSTRAP_EMAILS: str = ""
+    # Workspace owners who always hold the superadmin role. Enforced on every
+    # sign-in so an accidental role edit cannot remove recovery access.
+    SUPERADMIN_EMAILS: str = "sarthak@beacon.li,rakesh@beacon.li"
     # When true, inbound webhooks without a verifiable signature/secret are
     # rejected (fail-closed). Defaults off so local/dev keeps working; enable in
     # prod via env.
     REQUIRE_WEBHOOK_SECRETS: bool = False
     # Per-source webhook shared secrets. INSTANTLY_/AIRCALL_ equivalents already
-    # exist further down; these cover the previously-unverified sources.
+    # exist further down; these cover the previously-unverified sources. A
+    # caller proves it knows the secret with an X-Beacon-Webhook-Secret header
+    # or, for providers that only let you configure a URL, a ?secret= query
+    # parameter on the registered webhook URL.
     FIREFLIES_WEBHOOK_SECRET: str = ""
     TLDV_WEBHOOK_SECRET: str = ""
     RB2B_WEBHOOK_SECRET: str = ""
+    # Fernet key(s) for encrypting stored Google OAuth tokens at rest
+    # (user_email_connections.token_data, workspace_settings.*_token_data).
+    # Empty = store plaintext (the historical behaviour). Comma-separate several
+    # keys to rotate: the first encrypts, all of them decrypt. Rows written
+    # before the key was set stay readable and are encrypted on their next write.
+    # Generate one with:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    TOKEN_ENCRYPTION_KEY: str = ""
+
+    # SQL statement logging. Off unless asked for: echo used to switch on with
+    # ENVIRONMENT=development, which is also what staging runs, and it logged
+    # OAuth token payloads. Bound parameters are never logged either way.
+    DB_ECHO: bool = False
 
     # ── Observability ─────────────────────────────────────────────────────────
     SENTRY_DSN: str = ""             # empty = error tracking disabled
@@ -75,7 +97,10 @@ class Settings(BaseSettings):
     BUILTWITH_API_KEY: str = ""
     INSTANTLY_API_KEY: str = ""
     INSTANTLY_WEBHOOK_URL: str = ""  # e.g. https://yourdomain.com/api/v1/webhooks/instantly
-    INSTANTLY_WEBHOOK_SECRET: str = ""  # Shared secret sent as X-Beacon-Webhook-Secret header
+    # Shared secret Instantly sends as the X-Beacon-Webhook-Secret header.
+    # InstantlyClient.ensure_webhook registers (and back-fills) the header on
+    # every webhook it manages, so setting this is the only step needed.
+    INSTANTLY_WEBHOOK_SECRET: str = ""
     FIREFLIES_API_KEY: str = ""
     NEWS_API_KEY: str = ""  # No longer required — news client uses Google News RSS
 
@@ -204,7 +229,11 @@ class Settings(BaseSettings):
     AIRCALL_API_ID: str = ""
     AIRCALL_API_TOKEN: str = ""
     AIRCALL_WEBHOOK_URL: str = ""
-    AIRCALL_WEBHOOK_SECRET: str = ""  # Shared secret sent as X-Beacon-Webhook-Secret header
+    # The token Aircall generates for the webhook (Aircall dashboard →
+    # Integrations → Webhooks, or the `token` returned by
+    # POST /api/v1/aircall/register-webhook). Aircall can't send custom headers;
+    # it puts this token in every payload's `token` field instead.
+    AIRCALL_WEBHOOK_SECRET: str = ""
     AIRCALL_DEFAULT_NUMBER: str = ""  # E.164 digits of the default outbound number
 
     # Google Chat Incoming Webhook — AE meeting reminders
@@ -330,6 +359,62 @@ class Settings(BaseSettings):
     def admin_bootstrap_emails(self) -> set:
         """Lowercased emails auto-granted admin; empty means legacy first-user bootstrap."""
         return {e.strip().lower() for e in self.ADMIN_BOOTSTRAP_EMAILS.split(",") if e.strip()}
+
+    @property
+    def superadmin_emails(self) -> set:
+        """Lowercased emails that always hold the superadmin role."""
+        return {e.strip().lower() for e in self.SUPERADMIN_EMAILS.split(",") if e.strip()}
+
+    def security_warnings(self) -> List[str]:
+        """
+        Non-blocking production misconfigurations, logged at startup.
+
+        Unlike validate_runtime_secrets() these never stop the app: production
+        runs today without a sign-in allowlist or webhook secrets, and refusing
+        to boot would take the CRM down rather than make it safer. The point is
+        to keep the gaps visible in the logs until they are closed.
+        """
+        if not self.is_production:
+            return []
+        warnings: List[str] = []
+        if not self.allowed_email_domains:
+            warnings.append(
+                "ALLOWED_EMAIL_DOMAINS is unset — sign-in falls back to the workspace "
+                "domain and its alias domains. Set it explicitly to make the policy visible."
+            )
+        unverified = [
+            name
+            for name, value in (
+                ("INSTANTLY_WEBHOOK_SECRET", self.INSTANTLY_WEBHOOK_SECRET),
+                ("AIRCALL_WEBHOOK_SECRET", self.AIRCALL_WEBHOOK_SECRET),
+                ("TLDV_WEBHOOK_SECRET", self.TLDV_WEBHOOK_SECRET),
+                ("FIREFLIES_WEBHOOK_SECRET", self.FIREFLIES_WEBHOOK_SECRET),
+                ("RB2B_WEBHOOK_SECRET", self.RB2B_WEBHOOK_SECRET),
+            )
+            if not value
+        ]
+        if unverified:
+            outcome = (
+                "rejected (REQUIRE_WEBHOOK_SECRETS is on)"
+                if self.REQUIRE_WEBHOOK_SECRETS
+                else "accepted WITHOUT verification"
+            )
+            warnings.append(
+                f"Webhook secret(s) unset: {', '.join(unverified)} — calls to those "
+                f"webhooks are {outcome}."
+            )
+        elif not self.REQUIRE_WEBHOOK_SECRETS:
+            warnings.append(
+                "REQUIRE_WEBHOOK_SECRETS is off — a webhook source whose secret is "
+                "removed later would silently fall back to unverified."
+            )
+        if not self.TOKEN_ENCRYPTION_KEY:
+            warnings.append(
+                "TOKEN_ENCRYPTION_KEY is unset — Google OAuth tokens are stored in plaintext."
+            )
+        if self.DB_ECHO:
+            warnings.append("DB_ECHO is on — every SQL statement is logged.")
+        return warnings
 
     def validate_runtime_secrets(self) -> List[str]:
         """

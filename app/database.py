@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from sqlalchemy import event
+from sqlalchemy import TypeDecorator, event
 from sqlalchemy.dialects.postgresql import JSON, JSONB
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -13,7 +13,11 @@ from app.services.text_sanitize import sanitize_json_value, sanitize_text
 
 engine = create_async_engine(
     settings.DATABASE_URL,
-    echo=settings.ENVIRONMENT == "development",
+    # Opt-in only. Echo used to follow ENVIRONMENT=development, which staging
+    # also runs, and it wrote OAuth token payloads and prospect PII to the logs.
+    echo=settings.DB_ECHO,
+    # Keep bound values out of echo output and out of DBAPI error messages.
+    hide_parameters=True,
     pool_pre_ping=True,
     pool_size=10,
     max_overflow=20,
@@ -56,6 +60,7 @@ async def task_session() -> AsyncGenerator[AsyncSession, None]:
     local_engine = create_async_engine(
         settings.DATABASE_URL,
         echo=False,                # tasks shouldn't echo, regardless of dev/prod
+        hide_parameters=True,      # task errors must not log token/PII values
         poolclass=NullPool,        # never reuse connections across tasks
         pool_pre_ping=False,       # irrelevant with NullPool
     )
@@ -101,6 +106,10 @@ def _sanitize_on_flush(sess, flush_context, instances):
             if value is None:
                 continue
             col_type = column.type
+            # Look through TypeDecorators (e.g. the encrypted OAuth token
+            # columns) so a JSON column wrapped in one is still cleaned.
+            if isinstance(col_type, TypeDecorator):
+                col_type = col_type.impl
             if isinstance(col_type, (JSON, JSONB)):
                 cleaned = sanitize_json_value(value)
                 if cleaned is not value:

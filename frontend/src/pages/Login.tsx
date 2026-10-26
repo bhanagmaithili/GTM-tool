@@ -1,6 +1,13 @@
+import { useSearchParams } from "react-router-dom";
 import { authApi } from "../lib/api";
+import { loginErrorMessage } from "../lib/authSession";
 
 export default function Login() {
+  // The backend callback and /auth/callback send people back here with a
+  // machine-readable ?error= reason (domain not allowed, expired attempt, ...).
+  const [searchParams] = useSearchParams();
+  const errorMessage = loginErrorMessage(searchParams.get("error"));
+
   return (
     <div
       style={{
@@ -60,9 +67,27 @@ export default function Login() {
         <h2 style={{ color: "#e2e8f0", fontSize: "20px", fontWeight: 600, marginBottom: "8px" }}>
           Sign in to your workspace
         </h2>
-        <p style={{ color: "#64748b", fontSize: "13px", marginBottom: "32px" }}>
+        <p style={{ color: "#64748b", fontSize: "13px", marginBottom: errorMessage ? "20px" : "32px" }}>
           Use your Google account to continue
         </p>
+
+        {errorMessage && (
+          <p
+            role="alert"
+            style={{
+              color: "#fecaca",
+              background: "rgba(220, 38, 38, 0.12)",
+              border: "1px solid rgba(248, 113, 113, 0.35)",
+              borderRadius: "10px",
+              padding: "10px 12px",
+              fontSize: "13px",
+              lineHeight: 1.5,
+              marginBottom: "20px",
+            }}
+          >
+            {errorMessage}
+          </p>
+        )}
 
         <a
           href={authApi.googleLoginUrl()}
@@ -99,10 +124,6 @@ export default function Login() {
           </svg>
           Continue with Google
         </a>
-
-        <p style={{ color: "#475569", fontSize: "11px", marginTop: "32px" }}>
-          First sign-in automatically creates an admin account
-        </p>
       </div>
     </div>
   );

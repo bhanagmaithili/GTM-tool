@@ -1,22 +1,23 @@
 """
 Authentication endpoints — Google OAuth2 login, token exchange, user management.
 
-The first user to sign in is automatically granted the 'admin' role.
-Subsequent users default to 'sdr'.
+New users default to 'sdr'. Outside production the first user to sign in is
+granted 'admin' so a fresh local database is usable; production never does that.
 """
 import logging
 from typing import List, Optional
 from urllib.parse import urlencode
 from uuid import UUID
 
-from fastapi import APIRouter, Query
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import SQLModel, func, select
 
 from app.config import settings
 from app.core.dependencies import CurrentUser, DBSession
 from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
+from app.core.one_time import OneTimeStoreUnavailable
 from app.models.user import User, UserRead, UserUpdate
 from app.models.user_alias import UserAlias
 from app.services.auth import (
@@ -25,13 +26,21 @@ from app.services.auth import (
     create_access_token,
     create_impersonation_token,
     exchange_google_code,
+    issue_login_code,
+    login_state_matches,
+    new_login_state,
+    redeem_login_code,
 )
 from app.services.permissions import require_workspace_permission
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-ALLOWED_USER_ROLES = {"superadmin", "admin", "ae", "sdr", "marketing"}
+# `agency` (outsourced prospecting partners) is assignable as an AE/SDR owner in
+# assignments.py / account_sourcing.py, so user management has to accept it too.
+_ROLE_ORDER = ("superadmin", "admin", "ae", "sdr", "marketing", "agency")
+ALLOWED_USER_ROLES = set(_ROLE_ORDER)
+_ROLE_CHOICES_MESSAGE = "Role must be one of: " + ", ".join(_ROLE_ORDER)
 
 # Alternate domains whose users are auto-linked to their beacon.li primary account
 # by username match (e.g. sipra@beaconli.com → sipra@beacon.li).
@@ -39,7 +48,80 @@ _ALIAS_DOMAINS = {"beaconli.com", "beaconli.co"}
 _PRIMARY_DOMAIN = "beacon.li"
 
 
+def _sign_in_domains() -> list[str]:
+    """Domains whose Google accounts may sign in; an empty list means any account.
+
+    ALLOWED_EMAIL_DOMAINS wins whenever it is set. Production never runs open:
+    with the setting unset it falls back to the workspace's own domain, so a
+    stray Google account cannot self-register as an SDR. Outside production an
+    unset value still admits anyone, so local dev and staging keep working with
+    personal test accounts.
+    """
+    configured = settings.allowed_email_domains
+    if configured or not settings.is_production:
+        return configured
+    return [_PRIMARY_DOMAIN]
+
+
+def _domain_may_sign_in(email_domain: str) -> bool:
+    # _ALIAS_DOMAINS (beaconli.com, beaconli.co) are always let through because
+    # they map onto existing beacon.li accounts.
+    allowed = _sign_in_domains()
+    return not allowed or email_domain in _ALIAS_DOMAINS or email_domain in allowed
+
+
+def _role_for_new_user(email: str, user_count: int) -> str:
+    """Role for a first-time sign-in: superadmins always get superadmin, emails
+    on ADMIN_BOOTSTRAP_EMAILS get admin, everyone else sdr. The legacy "first
+    user to sign in becomes admin" fallback only exists for a fresh local/dev
+    database — in production an empty users table must not hand admin to
+    whoever happens to arrive first."""
+    if email in SUPERADMIN_EMAILS:
+        return "superadmin"
+    if email.lower() in settings.admin_bootstrap_emails:
+        return "admin"
+    if user_count == 0 and not settings.is_production:
+        return "admin"
+    return "sdr"
+
+
 # ── Google OAuth flow ────────────────────────────────────────────────────────
+
+# Random per-sign-in value, set when the browser starts the login and checked on
+# the callback (OAuth `state`) and again when the SPA swaps the one-time code.
+# It ties both steps to the browser that started them, which is what stops a
+# login-CSRF link from signing someone into another person's account.
+_LOGIN_STATE_COOKIE = "beacon_login_state"
+_LOGIN_STATE_MAX_AGE = 10 * 60  # time allowed on Google's consent screen
+_LOGIN_STATE_COOKIE_PATH = "/api/v1/auth"  # login, callback and exchange only
+
+
+def _set_login_state_cookie(response: Response, state: str) -> None:
+    response.set_cookie(
+        _LOGIN_STATE_COOKIE,
+        state,
+        max_age=_LOGIN_STATE_MAX_AGE,
+        httponly=True,
+        # Lax still rides along on Google's top-level redirect back to us.
+        samesite="lax",
+        secure=settings.GOOGLE_REDIRECT_URI.lower().startswith("https://"),
+        path=_LOGIN_STATE_COOKIE_PATH,
+    )
+
+
+def _clear_login_state_cookie(response: Response) -> None:
+    response.delete_cookie(
+        _LOGIN_STATE_COOKIE,
+        path=_LOGIN_STATE_COOKIE_PATH,
+        httponly=True,
+        samesite="lax",
+        secure=settings.GOOGLE_REDIRECT_URI.lower().startswith("https://"),
+    )
+
+
+def _login_error_redirect(reason: str) -> RedirectResponse:
+    """Send the browser back to the login page with a machine-readable reason."""
+    return RedirectResponse(f"{settings.FRONTEND_URL}/login?{urlencode({'error': reason})}")
 
 
 @router.get("/google/login")
@@ -50,19 +132,33 @@ async def google_login():
         raise UnauthorizedError(
             "Google OAuth is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET."
         )
-    url = build_google_login_url(settings.GOOGLE_REDIRECT_URI)
-    return RedirectResponse(url)
+    state = new_login_state()
+    response = RedirectResponse(build_google_login_url(settings.GOOGLE_REDIRECT_URI, state))
+    _set_login_state_cookie(response, state)
+    return response
 
 
 @router.get("/google/callback")
 async def google_callback(
+    request: Request,
     session: DBSession,
-    code: str = Query(..., description="Authorization code from Google"),
+    code: Optional[str] = Query(None, description="Authorization code from Google"),
+    state: Optional[str] = Query(None, description="OAuth state echoed back by Google"),
+    error: Optional[str] = Query(None, description="Set by Google when consent was refused"),
 ):
     """
     Handle the OAuth callback from Google.
-    Creates the user if first login, then issues a JWT and redirects to the frontend.
+    Creates the user if first login, then issues a JWT and hands it to the
+    frontend through a one-time code (see /auth/exchange).
     """
+    # Checked before anything else, Google included: a callback this browser
+    # didn't start (login CSRF) or an expired attempt goes back to the login page.
+    if not login_state_matches(request.cookies.get(_LOGIN_STATE_COOKIE), state):
+        logger.warning("Rejected Google sign-in callback: OAuth state missing or mismatched")
+        return _login_error_redirect("login_expired")
+    if error or not code:
+        return _login_error_redirect("google_failed")
+
     # Google sends back a short-lived authorization code; we exchange it for the
     # user's identity details that our app stores locally.
     try:
@@ -71,28 +167,23 @@ async def google_callback(
         # Log the underlying error server-side, but never echo provider/internal
         # detail back to the browser.
         logger.exception("Google OAuth exchange failed")
-        raise UnauthorizedError("Failed to authenticate with Google. Please try again.")
+        return _login_error_redirect("google_failed")
 
     email = google_info["email"]
 
-    # Domain allowlist (opt-in). When ALLOWED_EMAIL_DOMAINS is empty the list is
-    # empty and we allow any Google account — preserving the current default so
-    # nobody is locked out. When set (e.g. "beacon.li"), only emails on those
-    # domains may sign in; everyone else is bounced to the login screen with a
-    # machine-readable reason (no sensitive detail leaked).
-    # Note: _ALIAS_DOMAINS (beaconli.com, beaconli.co) are always allowed through
-    # because they map to existing beacon.li accounts.
-    allowed_domains = settings.allowed_email_domains
+    # Domain allowlist (see _sign_in_domains): explicit ALLOWED_EMAIL_DOMAINS,
+    # else the workspace domain in production, else anyone. Rejected accounts
+    # are bounced to the login screen with a machine-readable reason (no
+    # sensitive detail leaked).
     email_domain = email.rsplit("@", 1)[-1].lower() if "@" in email else ""
-    if allowed_domains and email_domain not in _ALIAS_DOMAINS:
-        if email_domain not in allowed_domains:
-            logger.warning(
-                "Rejected sign-in for %s: domain %r not in allowlist",
-                email,
-                email_domain,
-            )
-            error_url = f"{settings.FRONTEND_URL}/login?{urlencode({'error': 'domain_not_allowed'})}"
-            return RedirectResponse(error_url)
+    if not _domain_may_sign_in(email_domain):
+        logger.warning(
+            "Rejected sign-in for %s: domain %r not in allowlist",
+            email,
+            email_domain,
+        )
+        error_url = f"{settings.FRONTEND_URL}/login?{urlencode({'error': 'domain_not_allowed'})}"
+        return RedirectResponse(error_url)
 
     # We treat Google as the source of truth for identity, so the lookup is keyed
     # by Google's stable user id rather than by email.
@@ -174,20 +265,10 @@ async def google_callback(
                 )
 
         if user is None:
-            # Genuinely new user — superadmins always get superadmin; emails on the
-            # ADMIN_BOOTSTRAP_EMAILS allowlist get admin; otherwise the legacy
-            # "first user to sign in becomes admin" fallback applies; everyone
-            # else defaults to sdr. With ADMIN_BOOTSTRAP_EMAILS unset the
-            # bootstrap set is empty, so behaviour is unchanged.
+            # Genuinely new user — role per _role_for_new_user (superadmin list,
+            # ADMIN_BOOTSTRAP_EMAILS, dev-only first-user bootstrap, else sdr).
             user_count = (await session.execute(select(func.count(User.id)))).scalar_one()
-            is_bootstrap_admin = email.lower() in settings.admin_bootstrap_emails
-            role = (
-                "superadmin"
-                if google_info["email"] in SUPERADMIN_EMAILS
-                else "admin"
-                if is_bootstrap_admin or user_count == 0
-                else "sdr"
-            )
+            role = _role_for_new_user(google_info["email"], user_count)
 
             user = User(
                 email=google_info["email"],
@@ -214,13 +295,54 @@ async def google_callback(
     # Deactivated users may still exist in the database, but they should not be
     # able to complete sign-in and receive a new application token.
     if not user.is_active:
-        raise ForbiddenError("Your account has been deactivated")
+        return _login_error_redirect("account_disabled")
 
-    # After Google auth succeeds, this app issues its own JWT and hands it to the
-    # frontend via a redirect so subsequent API calls use our auth scheme.
+    # After Google auth succeeds, this app issues its own JWT. It never goes in
+    # a URL (browser history, Referer, proxy access logs): the redirect carries
+    # a 60-second single-use code in the fragment, which browsers don't send to
+    # any server, and the SPA swaps it at /auth/exchange from this same browser.
     token = create_access_token(user.id, user.role)
-    frontend_url = f"{settings.FRONTEND_URL}/auth/callback?{urlencode({'token': token})}"
-    return RedirectResponse(frontend_url)
+    try:
+        login_code = await issue_login_code(token, browser_state=state)
+    except OneTimeStoreUnavailable:
+        logger.exception("Could not store the sign-in hand-off code")
+        return _login_error_redirect("signin_unavailable")
+    return RedirectResponse(f"{settings.FRONTEND_URL}/auth/callback#{urlencode({'code': login_code})}")
+
+
+class LoginCodeExchangeRequest(SQLModel):
+    code: str
+
+
+class LoginCodeExchangeResponse(SQLModel):
+    token: str
+
+
+@router.post("/exchange", response_model=LoginCodeExchangeResponse)
+async def exchange_login_code(payload: LoginCodeExchangeRequest, request: Request):
+    """Swap the one-time code from the /auth/callback redirect for the JWT.
+
+    Works once, within 60 seconds, and only from the browser that started the
+    sign-in (the state cookie set by /auth/google/login).
+    """
+    try:
+        token = await redeem_login_code(payload.code, browser_state=request.cookies.get(_LOGIN_STATE_COOKIE))
+    except OneTimeStoreUnavailable:
+        logger.exception("Could not redeem a sign-in hand-off code")
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Sign-in is temporarily unavailable. Please try again in a minute."},
+        )
+    if not token:
+        response = JSONResponse(
+            status_code=401,
+            content={"detail": "This sign-in link has expired or was already used. Please sign in again."},
+        )
+    else:
+        response = JSONResponse(content={"token": token})
+    # The state has done its job either way.
+    _clear_login_state_cookie(response)
+    return response
 
 
 # ── Current user ─────────────────────────────────────────────────────────────
@@ -285,7 +407,7 @@ def _validate_seed_user(email: str, name: str, role: str) -> tuple[str, str, str
     if not normalized_name:
         raise ForbiddenError("Name is required")
     if normalized_role not in ALLOWED_USER_ROLES:
-        raise ForbiddenError("Role must be one of: superadmin, admin, ae, sdr, marketing")
+        raise ForbiddenError(_ROLE_CHOICES_MESSAGE)
     return normalized_email, normalized_name, normalized_role
 
 
@@ -321,8 +443,10 @@ async def update_user(
     if not user:
         raise NotFoundError("User not found")
 
-    if data.role and data.role not in ALLOWED_USER_ROLES:
-        raise ForbiddenError("Role must be one of: superadmin, admin, ae, sdr, marketing")
+    # Checked whenever `role` was sent at all: a blank or null role used to slip
+    # past a truthiness check and be saved onto the user.
+    if "role" in data.model_fields_set and data.role not in ALLOWED_USER_ROLES:
+        raise ForbiddenError(_ROLE_CHOICES_MESSAGE)
 
     # A delegated team manager can administer ordinary teammates but must not
     # be able to create or modify administrator accounts.

@@ -50,20 +50,38 @@ router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 # ── Auth / idempotency helpers ────────────────────────────────────────────────
 
 _WEBHOOK_SECRET_HEADER = "x-beacon-webhook-secret"
+# For providers that only let you register a URL (tl;dv, Fireflies, RB2B, or
+# Aircall behind a proxy): https://…/api/v1/webhooks/tldv?secret=<value>.
+_WEBHOOK_SECRET_PARAM = "secret"
 
 
-def _verify_webhook_secret(request: Request, expected: str, source: str = "webhook") -> None:
-    """Constant-time compare of the shared-secret header.
+def _secret_matches(provided: Any, expected: str) -> bool:
+    if not isinstance(provided, str) or not provided:
+        return False
+    # Compare bytes: hmac.compare_digest refuses non-ASCII str, and a caller
+    # must not be able to turn a bad guess into a 500.
+    return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
+
+
+def _verify_webhook_secret(
+    request: Request,
+    expected: str,
+    source: str = "webhook",
+    *,
+    body_token: Any = None,
+) -> None:
+    """Constant-time check that the caller knows the source's shared secret.
 
     Behaviour by configuration:
-      * `expected` is set → the request must carry a matching
-        X-Beacon-Webhook-Secret header (constant-time compare); mismatch or
-        missing header is rejected with 401.
+      * `expected` is set → the request must present it in one of: the
+        X-Beacon-Webhook-Secret header, a ?secret= query parameter, or
+        `body_token` (Aircall can't send headers; it puts the webhook's token
+        in every payload). Anything else is rejected with 401.
       * `expected` is empty/unset and REQUIRE_WEBHOOK_SECRETS is True →
         fail-closed: reject with 401 because the source cannot be verified.
       * `expected` is empty/unset and REQUIRE_WEBHOOK_SECRETS is False →
-        allow (so local/dev keeps working) but emit a warning so the
-        unverified source is visible in logs.
+        allow (production ingestion keeps working until secrets are set) but
+        emit a warning so the unverified source is visible in logs.
     """
     if not expected:
         if settings.REQUIRE_WEBHOOK_SECRETS:
@@ -79,8 +97,13 @@ def _verify_webhook_secret(request: Request, expected: str, source: str = "webho
             source,
         )
         return
-    provided = request.headers.get(_WEBHOOK_SECRET_HEADER, "") or ""
-    if not hmac.compare_digest(provided, expected):
+    candidates = (
+        request.headers.get(_WEBHOOK_SECRET_HEADER),
+        request.query_params.get(_WEBHOOK_SECRET_PARAM),
+        body_token,
+    )
+    if not any(_secret_matches(candidate, expected) for candidate in candidates):
+        logger.warning("Rejecting %s webhook: missing or invalid secret.", source)
         raise HTTPException(status_code=401, detail="Invalid webhook secret")
 
 
@@ -1317,8 +1340,22 @@ async def aircall_webhook(request: Request, session: DBSession) -> dict:
       call.commented     → sync agent note to CRM activity
       call.missed        → log missed call
     """
-    _verify_webhook_secret(request, settings.AIRCALL_WEBHOOK_SECRET, source="aircall")
-    payload: Dict[str, Any] = await request.json()
+    # Aircall authenticates with the webhook's `token` inside the JSON body, so
+    # the body is parsed before verification. A body that isn't a JSON object
+    # carries no token and is rejected like any other unverified call.
+    try:
+        payload: Dict[str, Any] = await request.json()
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    _verify_webhook_secret(
+        request, settings.AIRCALL_WEBHOOK_SECRET, source="aircall", body_token=payload.get("token")
+    )
+    if not payload:
+        raise HTTPException(status_code=400, detail="Expected a JSON object")
+    # The token is the shared secret; never persist it with the payload below.
+    payload.pop("token", None)
 
     event = str(payload.get("event", "") or "")
     data: Dict[str, Any] = payload.get("data", {}) or {}
@@ -1629,14 +1666,10 @@ async def aircall_webhook(request: Request, session: DBSession) -> dict:
         call_outcome,
     )
 
-    return {
-        "status": "ok",
-        "event": event,
-        "activity_id": str(activity.id),
-        "contact_id": str(contact_id) if contact_id else None,
-        "deal_id": str(deal_id) if deal_id else None,
-        "matched": contact_id is not None,
-    }
+    # Aircall only looks at the status code. Echoing contact/deal ids or a
+    # "matched" flag turned this endpoint into a phone-number lookup oracle for
+    # anyone who can reach it; the match details are in the log line above.
+    return {"status": "ok"}
 
 
 # ── RB2B webhook ───────────────────────────────────────────────────────────────

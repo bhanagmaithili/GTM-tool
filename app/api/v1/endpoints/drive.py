@@ -26,7 +26,7 @@ from sqlmodel import select as sm_select
 
 from app.clients import google_drive
 from app.config import settings
-from app.core.dependencies import AdminUser, CurrentUser, DBSession
+from app.core.dependencies import CurrentUser, DBSession, DirectAdminUser, DirectUser
 from app.core.exceptions import NotFoundError, ValidationError
 from app.models.user_email_connection import UserEmailConnection
 from app.services.email_connections import primary_connection_stmt
@@ -105,6 +105,9 @@ def _as_drive_folder(raw: dict[str, Any]) -> DriveFolder:
     )
 
 
+# Routes that call Google with the connection's token take DirectUser /
+# DirectAdminUser: a view-as (impersonation) token must not browse the
+# teammate's own Drive.
 async def _get_active_connection(session, user_id) -> UserEmailConnection:
     result = await session.execute(
         primary_connection_stmt(user_id, active_only=True)
@@ -132,7 +135,7 @@ async def _persist_refreshed_token(session, connection: UserEmailConnection, upd
 @router.get("/folders", response_model=DriveFolderList)
 async def list_drive_folders(
     session: DBSession,
-    current_user: CurrentUser,
+    current_user: DirectUser,
     parent_id: Optional[str] = Query(
         default=None,
         description="If set, only return folders directly inside this parent. Omit for top-level.",
@@ -167,7 +170,7 @@ async def list_drive_folders(
 @router.get("/folders/search", response_model=DriveFolderList)
 async def search_drive_folders(
     session: DBSession,
-    current_user: CurrentUser,
+    current_user: DirectUser,
     q: str = Query(..., min_length=1, description="Folder name to search for"),
 ):
     """Search folders by name (contains match)."""
@@ -195,7 +198,7 @@ async def search_drive_folders(
 async def list_drive_files(
     folder_id: str,
     session: DBSession,
-    current_user: CurrentUser,
+    current_user: DirectUser,
 ):
     """Files directly inside a folder (not sub-folders) — the second half of
     the deal-document Drive picker, after the rep drills into a folder with
@@ -244,7 +247,7 @@ async def _resolve_folder_name(
 async def select_user_folder(
     payload: SelectFolderRequest,
     session: DBSession,
-    current_user: CurrentUser,
+    current_user: DirectUser,
 ):
     """Save the current user's personal Drive folder selection."""
     connection = await _get_active_connection(session, current_user.id)
@@ -272,7 +275,7 @@ async def select_user_folder(
 async def select_admin_folder(
     payload: SelectFolderRequest,
     session: DBSession,
-    admin: AdminUser,
+    admin: DirectAdminUser,
 ):
     """
     Save the admin's shared Drive folder.
