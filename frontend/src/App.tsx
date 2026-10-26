@@ -18,6 +18,8 @@ const Companies = lazy(() => import("./pages/Companies"));
 const CompanyDetail = lazy(() => import("./pages/CompanyDetail"));
 const Contacts = lazy(() => import("./pages/Contacts"));
 const Sequences = lazy(() => import("./pages/Sequences"));
+const MarketingInbound = lazy(() => import("./pages/MarketingInbound"));
+const MarketingFunnel = lazy(() => import("./pages/MarketingFunnel"));
 const ContactDetail = lazy(() => import("./pages/ContactDetail"));
 const DealDetail = lazy(() => import("./pages/DealDetail"));
 const Meetings = lazy(() => import("./pages/Meetings"));
@@ -122,6 +124,13 @@ export default function App() {
                 <Route path="contacts" element={<Contacts />} />
                 <Route path="prospecting" element={<Contacts />} />
                 <Route path="sequences" element={<Sequences />} />
+                <Route path="marketing-inbound" element={<MarketingInbound />}>
+                  <Route index element={<Navigate to="accounts" replace />} />
+                  <Route path="accounts" element={<AccountSourcing />} />
+                  <Route path="prospects" element={<Contacts />} />
+                  <Route path="overall" element={<MarketingFunnel />} />
+                  <Route path="funnel" element={<Navigate to="../overall" replace />} />
+                </Route>
                 <Route path="contacts/:id" element={<ContactDetail />} />
                 <Route path="meetings" element={<PreMeetingAssistance />} />
                 <Route path="meetings/manage" element={<Meetings />} />

@@ -142,7 +142,6 @@ STEP 3 — Identify the AE from the transcript.
   | Shahruk           | shahruk@beacon.li    |
   | Yashveer Singh    | yash@beacon.li       |
   | Pravalika Jamalpur| pravalika@beacon.li  |
-  | Pulkit Anand      | pulkit@beacon.li     |
   | Rakesh Vaddadi    | rakesh@beacon.li     |
   | Mahesh Pothula    | mahesh@beacon.li     |
   If no AE is identifiable, ask the user before proceeding.

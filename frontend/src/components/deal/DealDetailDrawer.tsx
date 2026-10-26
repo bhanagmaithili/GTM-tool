@@ -18,7 +18,9 @@ import type { Activity, Company, Contact, Deal, DealContact, DealDocument, DealQ
 import { avatarColor, formatCurrency, formatDate, formatDateOnly, getInitials, parseDateOnly } from "../../lib/utils";
 import { SUPPORTED_CURRENCY_CODES, getCurrencyOption, formatCurrencyAmount } from "../../lib/currencies";
 import { CLOSE_REASONS, isCloseReasonStage } from "../../lib/closeReasons";
-import { EVENT_OPTIONS, MARKETING_LEAD_SOURCES, parseMarketingSource, serializeMarketingSource } from "../../lib/dealSources";
+import { EventListEditButton } from "../EventListEditor";
+import { useEventOptions } from "../../lib/useEventOptions";
+import { MARKETING_LEAD_SOURCES, parseMarketingSource, serializeMarketingSource } from "../../lib/dealSources";
 import TaskCenterModal from "../tasks/TaskCenterModal";
 import TranscriptPreview from "../activity/TranscriptPreview";
 import ProvenanceBar from "../ProvenanceBar";
@@ -614,6 +616,7 @@ function BeaconSuggestions({ dealId, onChanged }: { dealId: string; onChanged: (
 }
 
 function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdated, onDealDeleted, onConvert }: Props) {
+  const sharedEventOptions = useEventOptions();
   const toast = useToast();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
@@ -1819,11 +1822,12 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                       style={{ ...fieldInputStyle, marginTop: 6 }}
                     >
                       <option value="">Select event</option>
-                      {EVENT_OPTIONS.map((eventName) => (
+                      {sharedEventOptions.map((eventName) => (
                         <option key={eventName} value={eventName}>{eventName}</option>
                       ))}
                     </select>
                   )}
+                  {parseMarketingSource(deal.marketing_source).base === "events" && <EventListEditButton label />}
                   {parseMarketingSource(deal.marketing_source).base === "other" && (
                     <input
                       value={marketingCustom}

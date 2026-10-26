@@ -65,6 +65,11 @@ class Contact(ContactBase, table=True):
     account_status: Optional[str] = Field(default=None, index=True)
     # Why the prospect was last moved to Not the Right Prospect / Reach Out Later / DND.
     account_status_reason: Optional[str] = Field(default=None, sa_column=Column(Text))
+    # Marketing Inbound origin (see Company.lead_origin).
+    lead_origin: Optional[str] = Field(default=None, index=True)
+    marketing_channel: Optional[str] = None
+    marketing_added_at: Optional[datetime] = None
+    marketing_moved_at: Optional[datetime] = None
     instantly_status: Optional[str] = None
     instantly_campaign_id: Optional[str] = None
     warm_intro_strength: Optional[int] = None
@@ -105,6 +110,11 @@ class Contact(ContactBase, table=True):
 
 class ContactCreate(ContactBase):
     company_id: Optional[UUID] = None
+    # Marketing Inbound only: the channel this lead came from.
+    marketing_channel: Optional[str] = None
+    # Marketing Inbound only: free-text context about the person. Saved as the
+    # prospect's first note (detail page) and comment (Comments column).
+    additional_notes: Optional[str] = None
     additional_phones: Optional[Any] = None
     persona_type: Optional[str] = None
 
@@ -185,6 +195,8 @@ class ContactRead(ContactBase):
     sequence_status: Optional[str] = None
     account_status: Optional[str] = None
     account_status_reason: Optional[str] = None
+    lead_origin: Optional[str] = None
+    marketing_channel: Optional[str] = None
     instantly_status: Optional[str] = None
     instantly_campaign_id: Optional[str] = None
     warm_intro_strength: Optional[int] = None
