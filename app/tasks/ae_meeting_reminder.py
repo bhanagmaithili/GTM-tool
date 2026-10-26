@@ -158,22 +158,33 @@ async def _match_company(
         if not _is_internal(e) and _domain_from_email(e) not in FREE_EMAIL_PROVIDERS
     }
     if external_domains:
-        for domain in external_domains:
+        for domain in sorted(external_domains):
             normalized = (domain or "").lower()
+            primary_match = func.lower(Company.domain) == normalized
             company = (
                 await session.execute(
                     CompanyRepository.unscoped_for_background_job(
                         "scheduled AE meeting reminder domain matching"
-                    ).where(
+                    )
+                    .where(
+                        # A deleted/merged account keeps its domain, so after a
+                        # delete + re-source two rows matched and
+                        # scalar_one_or_none() raised MultipleResultsFound —
+                        # no reminder went out that day for anyone.
+                        Company.deleted_at.is_(None),
                         or_(
-                            func.lower(Company.domain) == normalized,
+                            primary_match,
                             func.coalesce(
                                 Company.additional_domains, sa_cast("[]", JSONB)
                             ).op("@>")(func.jsonb_build_array(normalized)),
-                        )
+                        ),
                     )
+                    # Still deterministic if several live accounts claim it:
+                    # primary-domain owner first, then the newest.
+                    .order_by(primary_match.desc(), Company.created_at.desc(), Company.id)
+                    .limit(1)
                 )
-            ).scalar_one_or_none()
+            ).scalars().first()
             if company:
                 return company
 
@@ -182,7 +193,9 @@ async def _match_company(
     if len(title_key) < 4:
         return None
 
-    result = await session.execute(select(Company.id, Company.name, Company.domain))
+    result = await session.execute(
+        select(Company.id, Company.name, Company.domain).where(Company.deleted_at.is_(None))
+    )
     rows = result.all()
     # Sort longest name first so "Procore Technologies" beats "Procore"
     rows_sorted = sorted(rows, key=lambda r: len(r.name or ""), reverse=True)
@@ -200,7 +213,7 @@ async def _match_company(
                         "scheduled AE meeting reminder company hydration"
                     ).where(Company.id == company_id)
                 )
-            ).scalar_one_or_none()
+            ).scalars().first()
             if company:
                 return company
 
@@ -240,17 +253,58 @@ async def _get_deal_stage_for_company(
     return None, None
 
 
-async def _async_send_ae_meeting_reminder() -> dict:
-    from app.clients.google_calendar import fetch_upcoming_events
-    from app.models.settings import WorkspaceSettings
+def _chat_space_id(webhook_url: str) -> str:
+    """The space id in https://chat.googleapis.com/v1/spaces/<id>/messages?..."""
+    match = re.search(r"/spaces/([^/?#]+)", webhook_url or "")
+    return match.group(1) if match else ""
 
+
+def _nonprod_chat_spaces() -> set[str]:
+    """AE_MEETING_REMINDER_NONPROD_CHAT_SPACES: comma-separated Chat space ids
+    staging/dev may post to. Read defensively — until the setting is declared
+    in app.config it is simply absent, which means "none"."""
+    raw = getattr(settings, "AE_MEETING_REMINDER_NONPROD_CHAT_SPACES", "") or ""
+    return {space.strip() for space in str(raw).split(",") if space.strip()}
+
+
+def _nonprod_chat_allowed(webhook_url: str) -> bool:
+    """Outside production, post only to an explicitly allowlisted Chat space.
+
+    Staging runs on a copy of production data and the same webhook URL, so it
+    used to post tomorrow's real meetings into the team's real space. Same
+    rule as the report emails' non-prod recipient allowlist: production sends
+    normally; anywhere else the webhook's space must be allowlisted.
+    """
+    from app.services.weekly_digest import is_production_environment
+
+    if is_production_environment():
+        return True
+    return _chat_space_id(webhook_url) in _nonprod_chat_spaces()
+
+
+async def _async_send_ae_meeting_reminder() -> dict:
     webhook_url = settings.GOOGLE_CHAT_WEBHOOK_URL
     if not webhook_url:
         logger.warning("ae_meeting_reminder: GOOGLE_CHAT_WEBHOOK_URL not set — skipping")
         return {"status": "skipped", "reason": "no_webhook_url"}
+    if not _nonprod_chat_allowed(webhook_url):
+        logger.info("ae_meeting_reminder: non-production and the Chat space is not allowlisted — skipping")
+        return {"status": "skipped", "reason": "nonprod_chat_space_not_allowlisted"}
 
-    # Fresh engine per task (same pattern as email_sync, enrichment, etc.)
+    # Fresh engine per task (same pattern as email_sync, enrichment, etc.),
+    # disposed when the run ends: it used to be left open, leaking its pool's
+    # connections until the worker process recycled.
     engine = create_async_engine(settings.DATABASE_URL, echo=False)
+    try:
+        return await _send_with_engine(engine, webhook_url)
+    finally:
+        await engine.dispose()
+
+
+async def _send_with_engine(engine, webhook_url: str) -> dict:
+    from app.clients.google_calendar import fetch_upcoming_events
+    from app.models.settings import WorkspaceSettings
+
     SessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
     # ── load zippy's calendar token ──────────────────────────────────────────
