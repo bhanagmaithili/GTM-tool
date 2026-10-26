@@ -458,7 +458,7 @@ async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: 
     repo = DealRepository(session)
     now = datetime.utcnow()
     valid_cache: dict[str, frozenset[str]] = {}
-    updated = 0
+    updated_ids: list = []
     # One IN() fetch instead of up-to-200 session.get round trips. Scope the
     # fetch to deals the caller may see so a non-admin can't mutate deals they
     # don't own; ids they can't see are simply absent from the map and the loop
@@ -513,13 +513,17 @@ async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: 
             update_data["days_in_stage"] = 0
             stage_changed = True
 
-        if payload.reassign:
+        if payload.reassign and payload.assigned_to_id != deal.assigned_to_id:
             update_data["assigned_to_id"] = payload.assigned_to_id
 
         if payload.add_tags:
             existing = list(deal.tags or [])
-            update_data["tags"] = existing + [t for t in payload.add_tags if t and t not in existing]
+            new_tags = [t for t in dict.fromkeys(payload.add_tags) if t and t not in existing]
+            if new_tags:
+                update_data["tags"] = existing + new_tags
 
+        # Nothing actually changes for this deal: no write, no count, no
+        # broadcast (each broadcast makes every open Pipeline tab refetch).
         if not update_data:
             continue
 
@@ -531,7 +535,7 @@ async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: 
 
         update_data["updated_at"] = now
         upd = await repo.update(deal, update_data)
-        updated += 1
+        updated_ids.append(deal_id)
 
         if stage_changed:
             session.add(Activity(
@@ -550,9 +554,9 @@ async def bulk_update_deals(payload: BulkDealUpdate, session: DBSession, _user: 
             )
 
     await session.commit()
-    for deal_id in updated:
+    for deal_id in updated_ids:
         broadcaster.publish_deal_change("deal.updated", str(deal_id))
-    return {"updated": updated}
+    return {"updated": len(updated_ids)}
 
 
 # ── Get single ───────────────────────────────────────────────────────────────
