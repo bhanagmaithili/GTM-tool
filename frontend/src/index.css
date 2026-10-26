@@ -2489,6 +2489,13 @@ textarea:focus {
   .mobile-only { display: none !important; }
 }
 
+/* While a drawer or modal is open (useDialog sets the attribute), hide the
+   bottom nav: it is fixed at z-index 200 and painted over drawer footers
+   (the call drawer's Save/Skip bar, the deal drawer) on phones. */
+html[data-dialog-open] .mobile-nav {
+  display: none !important;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
