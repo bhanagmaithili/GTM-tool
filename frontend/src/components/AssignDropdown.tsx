@@ -3,12 +3,16 @@ import { UserPlus } from "lucide-react";
 import { assignmentsApi } from "../lib/api";
 import { getCachedUsers } from "../lib/cachedFetch";
 import { useAuth } from "../lib/AuthContext";
+import { humanizeEnum } from "../lib/labels";
 import type { User } from "../types";
 
 function roleLabel(role: User["role"]) {
   if (role === "admin") return "Admin";
   if (role === "ae") return "AE";
-  return "SDR";
+  if (role === "sdr") return "SDR";
+  if (role === "agency") return "Agency";
+  // Superadmins, marketing, and any unexpected/blank role — never pass as SDR.
+  return role ? humanizeEnum(role) : "No role";
 }
 
 interface Props {

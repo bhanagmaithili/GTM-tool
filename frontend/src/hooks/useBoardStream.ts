@@ -125,6 +125,8 @@ export function useBoardStream(onChange: (event: BoardChangeEvent) => void, enab
     let closed = false;
     let failures = 0;
     let gaveUp = false;
+    // Set by a 401/403 or a missing token: only a new sign-in can help.
+    let rejected = false;
     let everConnected = false;
     let reconnectTimer: number | undefined;
     let changeTimer: number | undefined;
@@ -168,7 +170,10 @@ export function useBoardStream(onChange: (event: BoardChangeEvent) => void, enab
       if (closed) return;
 
       const token = localStorage.getItem("beacon_token");
-      if (!token) return; // signed out — nothing to stream
+      if (!token) {
+        rejected = true; // signed out — nothing to stream until a new sign-in
+        return;
+      }
 
       let res: Response;
       try {
@@ -183,7 +188,10 @@ export function useBoardStream(onChange: (event: BoardChangeEvent) => void, enab
 
       // A rejected credential is permanent: retrying cannot produce a
       // different answer, and it is exactly the loop this hook used to run.
-      if (res.status === 401 || res.status === 403) return;
+      if (res.status === 401 || res.status === 403) {
+        rejected = true;
+        return;
+      }
       if (!res.ok || !res.body) {
         scheduleRetry();
         return;
@@ -231,14 +239,27 @@ export function useBoardStream(onChange: (event: BoardChangeEvent) => void, enab
       scheduleRetry();
     };
 
+    // The expired-session prompt signs in again in another tab, which writes a
+    // new token; resume then instead of staying dead until a reload. (Storage
+    // events only fire in other documents, which is exactly that case.)
+    const onStorage = (event: StorageEvent) => {
+      if (closed || !rejected || event.key !== "beacon_token" || !event.newValue) return;
+      rejected = false;
+      gaveUp = false;
+      failures = 0;
+      void connect();
+    };
+
     window.addEventListener("online", revive);
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("storage", onStorage);
     void connect();
 
     return () => {
       closed = true;
       window.removeEventListener("online", revive);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("storage", onStorage);
       window.clearTimeout(reconnectTimer);
       window.clearTimeout(changeTimer);
       controller.abort();

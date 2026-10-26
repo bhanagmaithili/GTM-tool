@@ -172,6 +172,10 @@ class Settings(BaseSettings):
     # without accidentally emailing the team.
     SALES_REPORT_NONPROD_RECIPIENTS: str = "sarthak@beacon.li,maithili@beacon.li"
     SALES_REPORT_ENABLE_NONPROD_SCHEDULED_SENDS: bool = False
+    # Same rule for the AE meeting reminder's Google Chat post: outside
+    # production it only posts to these comma-separated space ids (empty =
+    # never), so a staging copy of the webhook can't reach the real space.
+    AE_MEETING_REMINDER_NONPROD_CHAT_SPACES: str = ""
 
     # Gmail shared inbox (email-to-activity sync)
     GMAIL_SHARED_INBOX: str = ""  # e.g. sales@beacon.li

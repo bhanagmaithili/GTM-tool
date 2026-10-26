@@ -772,8 +772,7 @@ export interface RolePermissionsSettings {
   ae: RolePermissionFlags;
   sdr: RolePermissionFlags;
   marketing: RolePermissionFlags;
-  // Optional: settings saved before the agency role existed have no block.
-  agency?: RolePermissionFlags;
+  agency: RolePermissionFlags;
 }
 
 export interface PreMeetingAutomationSettings {

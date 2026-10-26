@@ -608,6 +608,12 @@ export default function TasksPage() {
   const compactLayout = useCompactTasksLayout();
   const [searchParams, setSearchParams] = useSearchParams();
   const [tasks, setTasks] = useState<TaskWorkspaceItem[]>([]);
+  // The server pages closed tasks (newest first). Count what it has returned so
+  // far, before the manual/cadence filter, so "Load older" asks for the next page.
+  const closedLoadedRef = useRef(0);
+  const [closedTotal, setClosedTotal] = useState<number | null>(null);
+  const [closedLoaded, setClosedLoaded] = useState(0);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [loading, setLoading] = useState(true);
   // A failed load used to fall through to "No tasks match these filters".
   const [loadError, setLoadError] = useState("");
@@ -738,30 +744,62 @@ export default function TasksPage() {
     sequencesApi.list().then(setSequenceOptions).catch(() => setSequenceOptions([]));
   }, []);
 
+  const workspaceParams = () => ({
+    includeClosed: true,
+    // Manual-tasks-only product: the workspace never shows system-generated
+    // tasks. Pinning task_type to "manual" also hides any historical (now
+    // dismissed) auto-tasks from the "all statuses" view.
+    taskType: "manual" as const,
+    // The compact "My tasks" list has no filter controls, so it must not
+    // inherit the hidden desktop ones (team queue, entity, deal, sequence).
+    entityType: compactLayout || entityFilter === "all" ? undefined : entityFilter,
+    dealId: compactLayout ? undefined : dealFilter || undefined,
+    scope: compactLayout || !isAdmin ? ("mine" as const) : queueScope,
+    // Manual tab: everything except cadence (unchanged from before the
+    // split — cadence tasks just moved to their own tab). Sequences tab:
+    // cadence only, optionally narrowed to one specific Sequence template.
+    source: viewMode === "sequences" ? "cadence" : undefined,
+    sequenceId: viewMode === "sequences" && sequenceFilter && !compactLayout ? sequenceFilter : undefined,
+  });
+
+  // The server returns the newest closed tasks only; fetch the next page and
+  // append it (open tasks come back in full every time and are ignored here).
+  const loadOlderClosed = async () => {
+    const seq = loadSeqRef.current;
+    setLoadingOlder(true);
+    try {
+      const { items: rows, closedTotal: total } = await tasksApi.workspace({
+        ...workspaceParams(),
+        closedOffset: closedLoadedRef.current,
+      });
+      if (seq !== loadSeqRef.current) return; // filters changed meanwhile
+      const older = rows.filter((task) => task.status !== "open");
+      closedLoadedRef.current += older.length;
+      setClosedLoaded(closedLoadedRef.current);
+      setClosedTotal(total);
+      const keep = viewMode === "manual" ? older.filter((task) => task.source !== "cadence") : older;
+      setTasks((current) => {
+        const seen = new Set(current.map((task) => task.id));
+        return [...current, ...keep.filter((task) => !seen.has(task.id))];
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Please try again.", "Couldn't load older tasks");
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
   const load = async () => {
     const seq = ++loadSeqRef.current;
     setLoading(true);
     try {
-      const rows = await tasksApi.workspace({
-        includeClosed: true,
-        // Manual-tasks-only product: the workspace never shows system-generated
-        // tasks. Pinning task_type to "manual" also hides any historical (now
-        // dismissed) auto-tasks from the "all statuses" view.
-        taskType: "manual",
-        // The compact "My tasks" list has no filter controls, so it must not
-        // inherit the hidden desktop ones (team queue, entity, deal, sequence).
-        entityType: compactLayout || entityFilter === "all" ? undefined : entityFilter,
-        dealId: compactLayout ? undefined : dealFilter || undefined,
-        scope: compactLayout || !isAdmin ? "mine" : queueScope,
-        // Manual tab: everything except cadence (unchanged from before the
-        // split — cadence tasks just moved to their own tab). Sequences tab:
-        // cadence only, optionally narrowed to one specific Sequence template.
-        source: viewMode === "sequences" ? "cadence" : undefined,
-        sequenceId: viewMode === "sequences" && sequenceFilter && !compactLayout ? sequenceFilter : undefined,
-      });
+      const { items: rows, closedTotal: total } = await tasksApi.workspace(workspaceParams());
       // A newer request superseded this one — drop the stale response.
       if (seq !== loadSeqRef.current) return;
       setTasks(viewMode === "manual" ? rows.filter((task) => task.source !== "cadence") : rows);
+      closedLoadedRef.current = rows.filter((task) => task.status !== "open").length;
+      setClosedLoaded(closedLoadedRef.current);
+      setClosedTotal(total);
       setLoadError("");
       if (dealFilter && !dealFilterLabel) {
         const matched = rows.find((task) => task.entity_type === "deal" && task.entity_id === dealFilter);
@@ -1356,6 +1394,31 @@ export default function TasksPage() {
                     Next
                   </button>
                 </div>
+              </div>
+            ) : null}
+            {statusFilter !== "open" && closedTotal !== null && closedTotal > closedLoaded ? (
+              <div style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                padding: "12px 18px",
+                borderRadius: 14,
+                border: `1px dashed ${colors.border}`,
+                background: "#fff",
+              }}>
+                <span style={{ fontSize: 12, color: colors.sub, fontWeight: 600 }}>
+                  Showing the latest {closedLoaded} of {closedTotal} closed tasks
+                </span>
+                <button
+                  type="button"
+                  className="crm-button soft"
+                  onClick={() => void loadOlderClosed()}
+                  disabled={loadingOlder}
+                  style={{ padding: "0 12px" }}
+                >
+                  {loadingOlder ? "Loading…" : "Load older"}
+                </button>
               </div>
             ) : null}
           </>

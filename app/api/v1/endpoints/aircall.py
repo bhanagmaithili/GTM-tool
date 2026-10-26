@@ -171,6 +171,9 @@ async def register_webhook(_user: CurrentUser) -> dict[str, Any]:
 
     try:
         result = await client.ensure_webhook(settings.AIRCALL_WEBHOOK_URL, events)
-        return {"status": "ok", "webhook": result}
+        # The result carries Aircall's webhook token — the webhook secret since
+        # verification was added — so only the id goes back to the browser.
+        webhook_id = (result or {}).get("webhook_id") or (result or {}).get("id")
+        return {"status": "ok", "webhook_id": webhook_id}
     except AircallError as e:
         return {"status": "error", "detail": e.detail}

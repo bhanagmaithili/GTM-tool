@@ -872,7 +872,8 @@ async def update_role_permissions(
     _admin: AdminUser,
 ):
     row = await _get_or_create(session)
-    row.role_permissions = body.model_dump()
+    # Merge over the stored roles: a role the client didn't send keeps its flags.
+    row.role_permissions = {**(row.role_permissions or {}), **body.model_dump(exclude_none=True)}
     session.add(row)
     await session.commit()
     await session.refresh(row)

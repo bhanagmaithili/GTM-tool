@@ -154,6 +154,36 @@ describe("useBoardStream", () => {
     vi.useRealTimers();
   });
 
+  it("resumes after a 401 once a new sign-in writes a fresh token", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 401 }))
+      .mockResolvedValue(openResponse().response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderHook(() => useBoardStream(() => {}));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    // Another tab (the "sign in again" prompt) stored a new token.
+    localStorage.setItem("beacon_token", "fresh-token");
+    window.dispatchEvent(new StorageEvent("storage", { key: "beacon_token", newValue: "fresh-token" }));
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const headers = fetchMock.mock.calls[1][1].headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer fresh-token");
+  });
+
+  it("ignores unrelated storage changes after a 401", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("", { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderHook(() => useBoardStream(() => {}));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    window.dispatchEvent(new StorageEvent("storage", { key: "crm.accountSourcing.filters", newValue: "x" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("retries a transient network failure on a widening delay, then stops", async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockRejectedValue(new Error("network down"));

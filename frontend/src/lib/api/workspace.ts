@@ -30,7 +30,7 @@ import type {
   User,
   WeeklyDigestSettings,
 } from "../../types";
-import { BASE, getAuthHeaders, normalizeUtcDateStrings, request, requestList, requestPaginated } from "./core";
+import { BASE, request, requestList, requestPaginated, requestWithHeaders } from "./core";
 
 export const tasksApi = {
   listDetailed: async (
@@ -39,25 +39,14 @@ export const tasksApi = {
     includeClosed = true,
     refreshMode: "auto" | "force" | "none" = "auto",
   ) => {
-    const res = await fetch(
-      `${BASE}/api/v1/tasks/?entity_type=${encodeURIComponent(entityType)}&entity_id=${encodeURIComponent(entityId)}&include_closed=${includeClosed ? "true" : "false"}&refresh_mode=${refreshMode}`,
-      {
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-      },
+    // Through the shared helper: a 401 shows the sign-in prompt instead of
+    // navigating away from whatever the rep was typing.
+    const { data, headers } = await requestWithHeaders<TaskItem[]>(
+      `/api/v1/tasks/?entity_type=${encodeURIComponent(entityType)}&entity_id=${encodeURIComponent(entityId)}&include_closed=${includeClosed ? "true" : "false"}&refresh_mode=${refreshMode}`,
     );
-    if (res.status === 401) {
-      localStorage.removeItem("beacon_token");
-      window.location.href = "/login";
-      throw new Error("Session expired");
-    }
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: res.statusText }));
-      throw new Error(err.detail ?? "Request failed");
-    }
-    const payload = normalizeUtcDateStrings(await res.json()) as TaskItem[];
     return {
-      items: payload,
-      refreshMode: res.headers.get("X-Beacon-Refresh-Mode") ?? "skipped",
+      items: data,
+      refreshMode: headers.get("X-Beacon-Refresh-Mode") ?? "skipped",
     };
   },
   list: async (
@@ -77,6 +66,10 @@ export const tasksApi = {
     scope?: "mine" | "team";
     source?: string;
     sequenceId?: string;
+    // Closed tasks are paged on the server (newest first, 200 by default);
+    // open tasks always come back in full.
+    closedLimit?: number;
+    closedOffset?: number;
   }) => {
     const search = new URLSearchParams();
     search.set("include_closed", params?.includeClosed ? "true" : "false");
@@ -86,7 +79,12 @@ export const tasksApi = {
     if (params?.scope) search.set("scope", params.scope);
     if (params?.source) search.set("source", params.source);
     if (params?.sequenceId) search.set("sequence_id", params.sequenceId);
-    return request<TaskWorkspaceItem[]>(`/api/v1/tasks/workspace?${search}`);
+    if (params?.closedLimit) search.set("closed_limit", String(params.closedLimit));
+    if (params?.closedOffset) search.set("closed_offset", String(params.closedOffset));
+    return requestWithHeaders<TaskWorkspaceItem[]>(`/api/v1/tasks/workspace?${search}`).then(({ data, headers }) => {
+      const total = Number(headers.get("X-Beacon-Closed-Total"));
+      return { items: data, closedTotal: Number.isFinite(total) && headers.has("X-Beacon-Closed-Total") ? total : null };
+    });
   },
   create: (data: {
     entity_type: "company" | "contact" | "deal";

@@ -2377,7 +2377,7 @@ export default function SettingsPage() {
                       <div style={{ fontSize: 13, fontWeight: 700, color: "#142335", marginBottom: 6 }}>{permission.label}</div>
                       <div className="crm-muted" style={{ fontSize: 12, lineHeight: 1.6 }}>{permission.help}</div>
                     </div>
-                    {(["ae", "sdr", "marketing"] as const).map((role) => (
+                    {(["ae", "sdr", "marketing", "agency"] as const).map((role) => (
                       <label key={role} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, border: "1px solid #e3e9f2", borderRadius: 10, padding: "10px 12px", background: "#fbfdff" }}>
                         <div>
                           <div style={{ fontSize: 11, fontWeight: 700, color: "#142335", textTransform: "uppercase", letterSpacing: "0.08em" }}>{role}</div>

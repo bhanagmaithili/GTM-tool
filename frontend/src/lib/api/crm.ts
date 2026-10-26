@@ -14,7 +14,7 @@ import type {
   ProspectBoardCard,
   ProspectImportResponse,
 } from "../../types";
-import { BASE, getAuthHeaders, request, requestAllPages, requestList, requestPaginated } from "./core";
+import { BASE, getAuthHeaders, notifySessionExpired, request, requestAllPages, requestList, requestPaginated } from "./core";
 
 export const companiesApi = {
   list: (skip = 0, limit = 1000) =>
@@ -317,8 +317,8 @@ export const contactsApi = {
 
       xhr.onload = () => {
         if (xhr.status === 401) {
-          localStorage.removeItem("beacon_token");
-          window.location.href = "/login";
+          // Same as request(): prompt to sign in again without leaving the page.
+          notifySessionExpired();
           reject(new Error("Session expired"));
           return;
         }

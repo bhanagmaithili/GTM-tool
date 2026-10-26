@@ -103,7 +103,9 @@ function readErrorDetail(detail: unknown, fallback: string): string {
   return fallback;
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+/** Like request(), but also hands back the response headers — for endpoints
+ *  that report paging or refresh state in X-Beacon-* headers. */
+async function requestWithHeaders<T>(path: string, options?: RequestInit): Promise<{ data: T; headers: Headers }> {
   // A multipart body must keep the browser-generated Content-Type, which
   // carries the boundary. Forcing application/json here made the server see no
   // file at all ("Field required"), which is why every upload call site until
@@ -141,9 +143,13 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     (apiError as Error & { type?: string; body?: unknown }).body = err;
     throw apiError;
   }
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204) return { data: undefined as T, headers: res.headers };
   const payload = await res.json();
-  return normalizeUtcDateStrings(payload) as T;
+  return { data: normalizeUtcDateStrings(payload) as T, headers: res.headers };
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  return (await requestWithHeaders<T>(path, options)).data;
 }
 
 export {
@@ -153,6 +159,7 @@ export {
   normalizeUtcDateStrings,
   notifySessionExpired,
   request,
+  requestWithHeaders,
   requestAllPages,
   requestList,
   requestPaginated,

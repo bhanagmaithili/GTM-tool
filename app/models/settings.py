@@ -386,12 +386,15 @@ class RolePermissionsRead(SQLModel):
     ae: RolePermissionFlags
     sdr: RolePermissionFlags
     marketing: RolePermissionFlags
+    agency: RolePermissionFlags
 
 
 class RolePermissionsUpdate(SQLModel):
     ae: RolePermissionFlags
     sdr: RolePermissionFlags
     marketing: RolePermissionFlags
+    # Optional so a client that predates the agency role can't wipe its row.
+    agency: Optional[RolePermissionFlags] = None
 
 
 class PreMeetingAutomationSettingsRead(SQLModel):

@@ -661,7 +661,7 @@ async def _summarize_aircall_signal(
 
         async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
-                model="claude-haiku-4-5-20251001",
+                model=settings.CLAUDE_MODEL_SIMPLE,
                 max_tokens=100,
                 messages=[{
                     "role": "user",
@@ -1254,13 +1254,8 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
         await refresh_system_tasks_for_entity(session, "deal", deal_id)
     await session.commit()
 
-    return {
-        "status": "ok",
-        "event_type": event_type,
-        "activity_id": str(activity.id),
-        "contact_id": str(contact_id) if contact_id else None,
-        "sequence_id": str(sequence.id) if sequence else None,
-    }
+    # Acknowledge only — webhook callers never need our internal ids.
+    return {"status": "ok", "event_type": event_type}
 
 
 # ── Fireflies webhook ──────────────────────────────────────────────────────────
@@ -1293,7 +1288,7 @@ async def fireflies_webhook(request: Request, session: DBSession) -> dict:
         activity.ai_summary = payload["ai_summary"]
         session.add(activity)
         await session.commit()
-    return {"status": "ok", "activity_id": str(activity.id)}
+    return {"status": "ok"}
 
 
 # ── tl;dv webhook ─────────────────────────────────────────────────────────────
@@ -1307,19 +1302,17 @@ async def tldv_webhook(request: Request, session: DBSession) -> dict:
     meeting_id = str(data.get("meetingId") or data.get("id") or "").strip()
 
     if event not in {"MeetingReady", "TranscriptReady"} or not meeting_id:
-        return {"status": "ignored", "event": event, "meeting_id": meeting_id or None}
+        return {"status": "ignored", "event": event}
 
-    result = await sync_tldv_meeting(
+    await sync_tldv_meeting(
         session,
         meeting_id=meeting_id,
         preloaded_meeting=data if event == "MeetingReady" else None,
         preloaded_transcript=data if event == "TranscriptReady" else None,
     )
-    return {
-        "status": "ok",
-        "event": event,
-        **result,
-    }
+    # The sync result carries meeting/deal/company/contact ids; the caller
+    # only needs the acknowledgement.
+    return {"status": "ok", "event": event}
 
 
 # ── Aircall webhook ────────────────────────────────────────────────────────────
@@ -1689,4 +1682,4 @@ async def rb2b_webhook(request: Request, session: DBSession) -> dict:
         content=f"{visitor} from {company_name} visited: {pages_str or 'website'}",
         payload=payload,
     )
-    return {"status": "ok", "activity_id": str(activity.id)}
+    return {"status": "ok"}

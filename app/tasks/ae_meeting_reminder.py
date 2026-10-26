@@ -261,9 +261,8 @@ def _chat_space_id(webhook_url: str) -> str:
 
 def _nonprod_chat_spaces() -> set[str]:
     """AE_MEETING_REMINDER_NONPROD_CHAT_SPACES: comma-separated Chat space ids
-    staging/dev may post to. Read defensively — until the setting is declared
-    in app.config it is simply absent, which means "none"."""
-    raw = getattr(settings, "AE_MEETING_REMINDER_NONPROD_CHAT_SPACES", "") or ""
+    staging/dev may post to; empty means none."""
+    raw = settings.AE_MEETING_REMINDER_NONPROD_CHAT_SPACES or ""
     return {space.strip() for space in str(raw).split(",") if space.strip()}
 
 
