@@ -49,6 +49,7 @@ from app.services.sdr_reassignment import (
     sync_company_ae_assignment_to_contacts,
     sync_company_sdr_assignment_to_contacts,
 )
+from app.services.sequences import follow_owner_change
 
 
 async def _apply_contact_assignment(
@@ -83,6 +84,13 @@ async def _apply_contact_assignment(
     # A bulk SDR change is still a handoff: the incoming rep starts from zero.
     if is_sdr and contact.sdr_id != current_assigned_id:
         reset_contact_outreach_progress(contact)
+    # Open sequence steps the outgoing owner held move with the prospect.
+    await follow_owner_change(
+        session,
+        contact_id=contact.id,
+        previous_owner_id=current_assigned_id,
+        new_owner_id=contact.sdr_id if is_sdr else contact.assigned_to_id,
+    )
     backfilled = False
     if user and contact.company_id:
         company = company_cache.get(contact.company_id)
@@ -414,6 +422,12 @@ async def assign_contact(
     # AE changes do not reset — outreach progress belongs to the SDR motion.
     if is_sdr and contact.sdr_id != current_assigned_id:
         reset_contact_outreach_progress(contact)
+    await follow_owner_change(
+        session,
+        contact_id=contact.id,
+        previous_owner_id=current_assigned_id,
+        new_owner_id=contact.sdr_id if is_sdr else contact.assigned_to_id,
+    )
 
     contact.updated_at = datetime.utcnow()
     session.add(contact)

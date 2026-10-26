@@ -373,22 +373,49 @@ async def reassign_open_cadence_tasks(
     *,
     contact_id: UUID,
     assigned_to_id: UUID,
+    from_user_id: Optional[UUID] = None,
 ) -> int:
     """Hand a prospect's open sequence-step tasks to their new owner.
 
     Call wherever a prospect's owner changes; later steps then follow too,
     because complete_cadence_step assigns each next step to the previous
-    step's assignee. Caller commits. Returns how many tasks moved.
+    step's assignee. ``from_user_id`` limits the move to tasks the previous
+    owner held, so an AE change doesn't pull the SDR's steps over. Caller
+    commits. Returns how many tasks moved.
     """
+    conditions = [
+        Task.entity_type == "contact",
+        Task.entity_id == contact_id,
+        Task.source == "cadence",
+        Task.status == "open",
+        Task.assigned_to_id.is_distinct_from(assigned_to_id),
+    ]
+    if from_user_id is not None:
+        conditions.append(Task.assigned_to_id == from_user_id)
     result = await session.execute(
-        update(Task)
-        .where(
-            Task.entity_type == "contact",
-            Task.entity_id == contact_id,
-            Task.source == "cadence",
-            Task.status == "open",
-            Task.assigned_to_id.is_distinct_from(assigned_to_id),
-        )
-        .values(assigned_to_id=assigned_to_id, updated_at=datetime.utcnow())
+        update(Task).where(*conditions).values(assigned_to_id=assigned_to_id, updated_at=datetime.utcnow())
     )
     return int(result.rowcount or 0)
+
+
+async def follow_owner_change(
+    session: AsyncSession,
+    *,
+    contact_id: UUID,
+    previous_owner_id: Optional[UUID],
+    new_owner_id: Optional[UUID],
+) -> int:
+    """Move the open sequence steps the previous owner held to the new owner.
+
+    For the assignment paths (SDR or AE slot changes). Unassigning leaves the
+    tasks where they are — someone still has to work them — and a first-time
+    assignment has no previous holder to take them from.
+    """
+    if not previous_owner_id or not new_owner_id or previous_owner_id == new_owner_id:
+        return 0
+    return await reassign_open_cadence_tasks(
+        session,
+        contact_id=contact_id,
+        assigned_to_id=new_owner_id,
+        from_user_id=previous_owner_id,
+    )

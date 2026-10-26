@@ -38,6 +38,7 @@ from app.models.contact import Contact
 from app.models.user import User
 from app.services.account_sourcing import append_company_activity_log
 from app.services.sdr_reassignment import sync_company_sdr_assignment_to_contacts
+from app.services.sequences import follow_owner_change
 
 UNASSIGN_TOKENS = {"unassign", "unassigned", "none", "remove", "clear"}
 
@@ -351,8 +352,15 @@ async def apply_assignment_plan(
                 for contact in contacts:
                     if contact.assigned_to_id not in (None, previous_ae_id):
                         continue
+                    previous_contact_ae_id = contact.assigned_to_id
                     contact.assigned_to_id = company.assigned_to_id
                     contact.assigned_rep_email = company.assigned_rep_email
+                    await follow_owner_change(
+                        session,
+                        contact_id=contact.id,
+                        previous_owner_id=previous_contact_ae_id,
+                        new_owner_id=contact.assigned_to_id,
+                    )
                     contact.updated_at = now
                     session.add(contact)
                     touched_contact_ids.add(contact.id)

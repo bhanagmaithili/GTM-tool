@@ -8,6 +8,7 @@ from sqlmodel import select
 from app.repositories.visibility import unscoped_for_background_job
 from app.models.company import Company
 from app.models.contact import Contact
+from app.services.sequences import follow_owner_change
 
 
 class CascadeResult(NamedTuple):
@@ -145,10 +146,18 @@ async def sync_company_sdr_assignment_to_contacts(
         if contact.sdr_id not in (None, previous_sdr_id):
             kept_divergent.append(contact)
             continue
+        previous_contact_sdr_id = contact.sdr_id
         contact.sdr_id = company.sdr_id
         contact.sdr_name = company.sdr_name
         if sdr_changed:
             reset_contact_outreach_progress(contact)
+        # Open sequence steps the outgoing SDR held move with the prospect.
+        await follow_owner_change(
+            session,
+            contact_id=contact.id,
+            previous_owner_id=previous_contact_sdr_id,
+            new_owner_id=contact.sdr_id,
+        )
         contact.updated_at = datetime.utcnow()
         session.add(contact)
         moved.append(contact)
@@ -176,8 +185,15 @@ async def sync_company_ae_assignment_to_contacts(
         if contact.assigned_to_id not in (None, previous_ae_id):
             kept_divergent.append(contact)
             continue
+        previous_contact_ae_id = contact.assigned_to_id
         contact.assigned_to_id = company.assigned_to_id
         contact.assigned_rep_email = company.assigned_rep_email
+        await follow_owner_change(
+            session,
+            contact_id=contact.id,
+            previous_owner_id=previous_contact_ae_id,
+            new_owner_id=contact.assigned_to_id,
+        )
         contact.updated_at = datetime.utcnow()
         session.add(contact)
         moved.append(contact)

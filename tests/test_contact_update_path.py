@@ -49,6 +49,8 @@ def _session():
     session.refresh = AsyncMock()
     session.add = MagicMock()
     session.get = AsyncMock(return_value=None)
+    # Owner changes move open sequence-step tasks with a bulk UPDATE.
+    session.execute = AsyncMock(return_value=MagicMock(rowcount=0))
     return session
 
 
@@ -123,3 +125,40 @@ async def test_prospects_put_uses_the_same_path(monkeypatch, effects):
 
     shared.assert_awaited_once()
     assert shared.call_args.args[3] == {"title": "CTO"}
+
+
+async def test_owner_change_moves_the_outgoing_owners_sequence_steps(monkeypatch, effects):
+    import app.services.sequences as sequences
+
+    follow = AsyncMock(return_value=1)
+    monkeypatch.setattr(sequences, "follow_owner_change", follow)
+    old_sdr, new_sdr, ae = uuid4(), uuid4(), uuid4()
+    contact = _contact(sdr_id=old_sdr, assigned_to_id=ae)
+
+    await _sourcing_put(monkeypatch, contact, ContactUpdate(sdr_id=new_sdr))
+
+    moves = {(c.kwargs["previous_owner_id"], c.kwargs["new_owner_id"]) for c in follow.await_args_list}
+    assert (old_sdr, new_sdr) in moves
+    # The AE slot did not change; the call is a no-op inside follow_owner_change.
+    assert (ae, ae) in moves
+
+
+async def test_sequence_step_completes_before_the_disposition_effects_run(monkeypatch, effects):
+    import app.services.sequences as sequences
+
+    order: list[str] = []
+    complete = AsyncMock(side_effect=lambda *a, **k: order.append("complete_step"))
+    effects.call.side_effect = lambda *a, **k: order.append("disposition_effects")
+    monkeypatch.setattr(sequences, "complete_cadence_step", complete)
+    contact = _contact(call_disposition=None)
+    task_id = uuid4()
+
+    payload = ContactUpdate(call_disposition="do_not_contact_dnc")
+    payload.cadence_task_id = task_id
+    await _sourcing_put(monkeypatch, contact, payload)
+
+    # A DNC logged from a step completes that step, then ends the enrollment —
+    # running the effects first used to leave the step "dismissed".
+    assert order == ["complete_step", "disposition_effects"]
+    # The task must belong to the prospect being saved.
+    assert complete.await_args.kwargs == {"task_id": task_id, "contact_id": contact.id}

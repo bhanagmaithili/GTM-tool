@@ -64,11 +64,14 @@ async def apply_contact_update(
         apply_linkedin_status_effects,
         link_contact_as_meeting_booked,
     )
+    from app.services.sequences import complete_cadence_step, follow_owner_change
     from app.services.timezone_infer import infer_timezone
 
     # Not a Contact column — pulled out before the generic setattr loop below.
     cadence_task_id = update_data.pop("cadence_task_id", None)
     previous_call_disposition = contact.call_disposition
+    previous_sdr_id = contact.sdr_id
+    previous_ae_id = contact.assigned_to_id
     status_reason = resolve_contact_status_reason(update_data, contact.account_status)
 
     # A per-prospect SDR change is a handoff, exactly like the assignment
@@ -117,9 +120,31 @@ async def apply_contact_update(
                 created_by_id=user.id,
             )
         )
+    # Open sequence steps the outgoing owner held move with the prospect.
+    for previous_owner_id, new_owner_id in (
+        (previous_sdr_id, contact.sdr_id),
+        (previous_ae_id, contact.assigned_to_id),
+    ):
+        await follow_owner_change(
+            session,
+            contact_id=contact.id,
+            previous_owner_id=previous_owner_id,
+            new_owner_id=new_owner_id,
+        )
     session.add(contact)
     await session.commit()
     await session.refresh(contact)
+
+    # This save came from a reused Call/LinkedIn/Email dialog opened off an
+    # Outreach Sequence task — advance that step now that the real action
+    # already succeeded. It runs before the disposition effects so a terminal
+    # outcome (DNC, not interested, meeting booked) completes the step that
+    # logged it and then ends the enrollment, instead of the effects ending
+    # the enrollment first and the step reading as dismissed. Passing the
+    # contact makes a task id belonging to another prospect a no-op.
+    if cadence_task_id:
+        await complete_cadence_step(session, task_id=cadence_task_id, contact_id=contact.id)
+        await session.refresh(contact)
 
     # Server-side source of truth for the rep-driven state machine: when a
     # call or LinkedIn outcome was just logged, derive the correct
@@ -163,13 +188,5 @@ async def apply_contact_update(
         company.updated_at = datetime.utcnow()
         session.add(company)
         await session.commit()
-
-    # This save came from a reused Call/LinkedIn/Email dialog opened off an
-    # Outreach Sequence task — advance that step now that the real action
-    # (whatever it was) already succeeded above.
-    if cadence_task_id:
-        from app.services.sequences import complete_cadence_step
-
-        await complete_cadence_step(session, task_id=cadence_task_id)
 
     return contact
