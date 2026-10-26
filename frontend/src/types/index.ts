@@ -626,7 +626,7 @@ export interface GlobalSearchResponse {
 }
 
 export type User = Omit<components["schemas"]["UserRead"], "role"> & {
-  role: "superadmin" | "admin" | "ae" | "sdr" | "marketing";
+  role: "superadmin" | "admin" | "ae" | "sdr" | "marketing" | "agency";
 };
 
 export type Task = components["schemas"]["TaskRead"];
@@ -772,6 +772,8 @@ export interface RolePermissionsSettings {
   ae: RolePermissionFlags;
   sdr: RolePermissionFlags;
   marketing: RolePermissionFlags;
+  // Optional: settings saved before the agency role existed have no block.
+  agency?: RolePermissionFlags;
 }
 
 export interface PreMeetingAutomationSettings {

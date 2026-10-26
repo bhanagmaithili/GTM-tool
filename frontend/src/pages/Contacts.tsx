@@ -2935,11 +2935,11 @@ export default function Contacts() {
                                 </a>
                                 <a
                                   className="prospect-mobile-secondary"
-                                  href={c.linkedin_url || undefined}
+                                  href={safeHref(c.linkedin_url)}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  onClick={(e) => { if (!c.linkedin_url) e.preventDefault(); }}
-                                  style={{ opacity: c.linkedin_url ? 1 : 0.55 }}
+                                  onClick={(e) => { if (!safeHref(c.linkedin_url)) e.preventDefault(); }}
+                                  style={{ opacity: safeHref(c.linkedin_url) ? 1 : 0.55 }}
                                 >
                                   <Link2 size={14} />
                                   LinkedIn
@@ -4777,8 +4777,8 @@ export default function Contacts() {
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-2">
                                     <span className="truncate text-[14px] font-bold text-[#25384d]">{name}</span>
-                                    {linkedin && (
-                                      <a href={linkedin} target="_blank" rel="noopener noreferrer" className="text-[#2b6cb0] hover:text-[#1a4f8a]">
+                                    {safeHref(linkedin) && (
+                                      <a href={safeHref(linkedin)} target="_blank" rel="noopener noreferrer" className="text-[#2b6cb0] hover:text-[#1a4f8a]">
                                         <ExternalLink className="h-3.5 w-3.5" />
                                       </a>
                                     )}
@@ -6090,8 +6090,8 @@ export default function Contacts() {
 
             {/* Form */}
             <div style={{ padding: "18px 22px 22px", display: "grid", gap: 14 }}>
-              {linkedinContact.linkedin_url && (
-                <a href={linkedinContact.linkedin_url} target="_blank" rel="noopener noreferrer"
+              {safeHref(linkedinContact.linkedin_url) && (
+                <a href={safeHref(linkedinContact.linkedin_url)} target="_blank" rel="noopener noreferrer"
                   style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "#0a66c2", fontWeight: 600, textDecoration: "none" }}>
                   <ExternalLink size={13} /> Open LinkedIn profile
                 </a>

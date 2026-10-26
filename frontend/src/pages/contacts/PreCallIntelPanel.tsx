@@ -2,6 +2,7 @@ import React from "react";
 import type { Contact } from "../../types";
 import type { PreCallBrief } from "../../lib/api";
 import { humanizeEnum } from "../../lib/labels";
+import { safeHref } from "../../lib/safeHref";
 
 export function PreCallIntelPanel({
   contact,
@@ -115,10 +116,10 @@ export function PreCallIntelPanel({
                 <span>
                   <span style={{ fontWeight: 600 }}>{s.title}</span>
                   {s.summary && <span style={{ color: "#546679" }}> — {s.summary}</span>}
-                  {s.url && (
+                  {safeHref(s.url) && (
                     <>
                       {" "}
-                      <a href={s.url} target="_blank" rel="noopener noreferrer" style={{ color: "#1a56db", fontSize: 11 }}>open</a>
+                      <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" style={{ color: "#1a56db", fontSize: 11 }}>open</a>
                     </>
                   )}
                 </span>

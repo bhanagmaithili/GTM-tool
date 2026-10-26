@@ -19,6 +19,7 @@ import { formatCurrencyAmount } from "../lib/currencies";
 import { formatCurrencyTotals, hasPositiveTotal, totalsByCurrency, type CurrencyTotal } from "./pipeline/currencyTotals";
 import { mergeGateUseCases } from "./pipeline/stageGate";
 import { humanizeEnum } from "../lib/labels";
+import { safeHref } from "../lib/safeHref";
 import { EVENT_OPTIONS, MARKETING_LEAD_SOURCES, MARKETING_SOURCE_LABELS, parseMarketingSource, serializeMarketingSource } from "../lib/dealSources";
 // Split out of the board chunk: neither renders until the user asks for it
 // (a card click, a view-mode switch), but statically imported they made
@@ -1570,8 +1571,8 @@ function ProspectDetailDrawer({
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Globe size={14} color="#6b7f95" />
-                  {currentContact.linkedin_url ? (
-                    <a href={currentContact.linkedin_url} target="_blank" rel="noreferrer" style={{ color: "#55657a", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>LinkedIn Profile</a>
+                  {safeHref(currentContact.linkedin_url) ? (
+                    <a href={safeHref(currentContact.linkedin_url)} target="_blank" rel="noreferrer" style={{ color: "#55657a", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>LinkedIn Profile</a>
                   ) : (
                     <>
                       <span style={{ flex: 1, fontSize: 13, color: "#94a3b8" }}>No LinkedIn yet</span>

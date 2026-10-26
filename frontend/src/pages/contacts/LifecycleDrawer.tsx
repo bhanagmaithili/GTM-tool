@@ -7,6 +7,7 @@ import { formatLifecycleDate, LifecycleStepRow } from "./LifecycleStepRow";
 import { SkeletonList } from "../../components/ui/Skeleton";
 import { formatCallDisposition } from "../../lib/prospectWorkflow";
 import { humanizeEnum } from "../../lib/labels";
+import { safeHref } from "../../lib/safeHref";
 
 // Pick an icon + short human label for an Activity row. Reads from
 // metadata.event_type first (Instantly webhooks fill this), then falls back
@@ -293,8 +294,8 @@ function ActivityDetailCard({ activity }: { activity: Activity }) {
             <DetailRow
               icon={<Headphones size={12} />}
               label="Recording"
-              value={activity.recording_url ? (
-                <a href={activity.recording_url} target="_blank" rel="noreferrer" style={{ color: "#1d4ed8", display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 800, textDecoration: "none" }}>
+              value={safeHref(activity.recording_url) ? (
+                <a href={safeHref(activity.recording_url)} target="_blank" rel="noreferrer" style={{ color: "#1d4ed8", display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 800, textDecoration: "none" }}>
                   Listen <ExternalLink size={11} />
                 </a>
               ) : null}
