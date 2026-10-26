@@ -81,6 +81,22 @@ async def _get_deal_for_update(session, deal_id: UUID) -> Deal:
     return deal
 
 
+# Free-text columns the update path trims (blank -> None) before comparing or
+# storing, so "  x " and "x" are the same value.
+_NORMALIZED_TEXT_FIELDS = ("description", "next_step", "qualification_reason")
+
+
+def _is_unchanged(deal: Deal, key: str, value: object) -> bool:
+    """True when writing ``value`` to ``deal.key`` would store what is already there."""
+    current = getattr(deal, key, None)
+    if key in _NORMALIZED_TEXT_FIELDS:
+        current = _normalize_optional_text(current)
+    try:
+        return bool(current == value)
+    except Exception:  # pragma: no cover — exotic types never compare equal
+        return False
+
+
 def _summarize_text_change(label: str, value: str | None) -> str:
     if not value:
         return f"{label} cleared"
@@ -613,21 +629,29 @@ async def update_deal(deal_id: UUID, payload: DealUpdate, session: DBSession, _u
         # one key; `qualification: null` still clears the whole column.
         update_data["qualification"] = merge_patch(deal.qualification, update_data["qualification"])
 
-    if "description" in update_data:
-        update_data["description"] = _normalize_optional_text(update_data.get("description"))
-    if "next_step" in update_data:
-        update_data["next_step"] = _normalize_optional_text(update_data.get("next_step"))
-        # Default a due date when a rep sets a next step without one, so Beacon
-        # reminds them. Skip if the same request sets/clears the due explicitly,
-        # or the deal already has one (don't override).
-        if (
-            update_data["next_step"]
-            and "next_step_due_at" not in update_data
-            and deal.next_step_due_at is None
-        ):
-            update_data["next_step_due_at"] = _default_next_step_due()
-    if "qualification_reason" in update_data:
-        update_data["qualification_reason"] = _normalize_optional_text(update_data.get("qualification_reason"))
+    for key in _NORMALIZED_TEXT_FIELDS:
+        if key in update_data:
+            update_data[key] = _normalize_optional_text(update_data.get(key))
+
+    # Drop every field the request merely restates. The drawer PATCHes on each
+    # blur, and every write used to bump updated_at and broadcast deal.updated,
+    # which makes every open Pipeline tab refetch the whole board.
+    update_data = {
+        key: value for key, value in update_data.items() if not _is_unchanged(deal, key, value)
+    }
+    if not update_data:
+        return await repo.get_with_joins(deal_id) or deal
+
+    # Default a due date when a rep sets a next step without one, so Beacon
+    # reminds them. Skip if the same request sets/clears the due explicitly,
+    # or the deal already has one (don't override). Only for a next step that
+    # actually changed — re-saving the same text is not "setting" one.
+    if (
+        update_data.get("next_step")
+        and "next_step_due_at" not in update_data
+        and deal.next_step_due_at is None
+    ):
+        update_data["next_step_due_at"] = _default_next_step_due()
 
     # Validate stage if changed
     if "stage" in update_data and update_data["stage"] != deal.stage:

@@ -166,3 +166,55 @@ async def test_put_locks_the_row_before_merging(put_env):
     _, kwargs = session.get.call_args
     assert kwargs["with_for_update"] == {"key_share": True}
     assert kwargs["populate_existing"] is True
+
+
+# ── P4: a PUT/PATCH that changes nothing writes nothing ──────────────────────
+
+
+async def test_noop_patch_does_not_write_or_broadcast(put_env, published, monkeypatch):
+    stamped = datetime(2026, 10, 1)
+    deal = _deal(
+        name="Acme",
+        value=100,
+        next_step="Send proposal",
+        qualification={"meddpicc": {"metrics": 2}},
+        updated_at=stamped,
+    )
+    session = put_env(deal)
+    update = AsyncMock()
+    monkeypatch.setattr(deals.DealRepository, "update", update)
+
+    payload = deals.DealUpdate(
+        name="Acme",
+        value=100,
+        next_step="  Send proposal ",
+        stage="demo_scheduled",
+        qualification={"meddpicc": {"metrics": 2}},
+    )
+    await deals.patch_deal(deal.id, payload, session, _user())
+
+    update.assert_not_awaited()
+    session.commit.assert_not_awaited()
+    assert deal.updated_at == stamped
+    assert published == []
+
+
+async def test_restating_next_step_does_not_invent_a_due_date(put_env, published):
+    deal = _deal(next_step="Call back", next_step_due_at=None)
+    session = put_env(deal)
+
+    await deals.update_deal(deal.id, deals.DealUpdate(next_step="Call back"), session, _user())
+
+    assert deal.next_step_due_at is None
+    assert published == []
+
+
+async def test_real_change_still_writes_and_broadcasts(put_env, published):
+    deal = _deal(priority="normal")
+    session = put_env(deal)
+
+    await deals.update_deal(deal.id, deals.DealUpdate(priority="high", name=deal.name), session, _user())
+
+    assert deal.priority == "high"
+    assert [event[0] for event in published] == ["deal.updated"]
+    session.commit.assert_awaited()
