@@ -9,10 +9,12 @@ erased the team activity report's "already sent this week" key and the report
 went out twice.
 
 The helpers here are single ``UPDATE ... jsonb_set(...)`` statements, so they
-only touch the keys they name and are serialised by the row lock. Every writer
-of the column goes through them: ``merge_sync_settings_block`` for a report's
-config block, ``merge_sync_settings_keys`` for top-level scalars (RecoTap
-watermarks, tl;dv toggles), and the report-send claim helpers below.
+only touch the keys they name and are serialised by the row lock. Writers go
+through them: ``merge_sync_settings_block`` for a report's config block,
+``merge_sync_settings_keys`` for top-level scalars (RecoTap watermarks, tl;dv
+toggles), and the report-send claim helpers below. The one whole-blob writer
+left is the tl;dv task's cursor save (tests/test_sync_settings_writers.py
+tracks it).
 """
 from __future__ import annotations
 
