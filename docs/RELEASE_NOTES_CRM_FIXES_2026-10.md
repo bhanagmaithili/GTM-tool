@@ -10,22 +10,35 @@ ESLint 0 errors (warnings ratcheted at 227 in CI); `pip-audit` and
 `npm audit --omit=dev` clean; local Docker stack smoke-tested in a browser at
 desktop and 375 px (no JS errors, CSP violations or failed API calls).
 
-## Before deploying — blocker
+## Status
 
-Production currently runs builds that are **not in git**. The frontend is
-`gtm-fe:…-mktinbound1` (a marketing-inbound feature). Since 2026-10-26 the
-backend, workers and beat (prod and staging) run
-`gtm-be:v0.261026-83c6ec5-podroster1`: further unpublished changes on top of
-the marketing-inbound backend, still carrying its migrations 147–151 (that
-deploy's migration step found nothing to apply). Land that source on `main`
-first and merge this branch on top of it. Expect
-conflicts in the files both touched (account sourcing, assignments, contacts,
-deals, events, router, celery_app, the company/contact/notification/settings
-models, the contact repository, account_assignment_notify,
-account_sourcing_tabular). Deploying this branch without it fails at the
-migration step (the database is ahead of the code).
+- **Staging (2026-10-26):** Helm revision 287 runs
+  `gtm-be` / `gtm-fe:v0.261026-6897e09-crmfixes1` (code at 6897e09; the chart
+  fix for beat is 6fc64b2). All workloads rolled out with 0 restarts, no
+  migrations to apply, no errors in the logs. Rollback: re-run the staging
+  upgrade with backend `v0.261026-83c6ec5-podroster1` and frontend
+  `v0.261024-83c6ec5-mktinbound1`.
+- **Production:** not touched. It still runs `podroster1` / `mktinbound1`. Deploy
+  only after sign-off, with the prod chart (`deploy/gtm-chart`) and the drift
+  gate from `.claude/skills/crm-deployment`.
 
-This branch adds **no** Alembic migrations.
+## Production code captured (was the deploy blocker)
+
+Prod and staging ran builds whose source was never pushed: frontend
+`gtm-fe:…-mktinbound1` (marketing inbound) and, since 2026-10-26, backend
+`gtm-be:v0.261026-83c6ec5-podroster1` (the same plus a US pod roster change).
+On 2026-10-26 that source was recovered from `/app` in the podroster1 image
+(its build context also held the frontend source) into
+`claude/prod-capture-2026-10-26`, and merged here. Deploying this branch
+therefore keeps Marketing Inbound / Funnel and the roster change. Merge the
+capture branch to `main` before or together with this one.
+
+The image did not contain `tests/`, `docs/`, `scripts/` or the Helm charts,
+so any changes those builds had there are not recoverable. One existing test
+(`test_pod_rosters.py`) was updated for the roster change.
+
+Migrations 147–151 come from the capture; prod and staging already have them.
+This branch adds no migrations of its own.
 
 ## What users will notice
 
@@ -88,8 +101,9 @@ New (all safe at their defaults):
 4. **Knowledge index.** Run a forced admin reindex, and ask reps to
    force-reindex their folders (moves vectors to scoped ids). Indexing uses a
    default-queue worker slot for up to ~55 min per run.
-5. **Beat.** The beat Deployment now uses `strategy: Recreate`; if `kubectl`
-   rejects a leftover `rollingUpdate` block, delete it. After both RecoTap
+5. **Beat.** The beat Deployment now uses `strategy: Recreate`; both charts
+   set `rollingUpdate: null` so the upgrade clears the old block (Kubernetes
+   rejects Recreate next to it). After both RecoTap
    schedules have run once, the old `app.tasks.recotap.sync_recotap`
    job_health row can be deleted.
 6. **Instantly.** Verify the new per-lead calls against a test lead
