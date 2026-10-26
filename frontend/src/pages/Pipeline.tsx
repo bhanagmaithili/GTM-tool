@@ -11,6 +11,7 @@ import { useToast } from "../lib/ToastContext";
 import { useBoardStream } from "../hooks/useBoardStream";
 import { useDialog } from "../hooks/useDialog";
 import { useMobileLayout } from "../hooks/useMobileLayout";
+import { useStableCallback } from "../hooks/useStableCallback";
 import PagedCards from "../components/PagedCards";
 import type { Activity, Company, Contact, CrmImportResponse, Deal, DealStageSetting, PipelineSummarySettings, RolePermissionsSettings, User } from "../types";
 import { avatarColor, formatDate, formatDateOnly, getInitials, parseDateOnly } from "../lib/utils";
@@ -1410,7 +1411,10 @@ function ProspectDetailDrawer({
               <button
                 type="button"
                 disabled={converting}
-                onClick={onConvert}
+                // Not onClick={onConvert}: that handed the click event to the
+                // converter as "the prospect", which has no company_id, so
+                // the button silently did nothing.
+                onClick={() => void onConvert()}
                 style={{ borderRadius: 10, border: "1px solid #6fae27", background: "#6fae27", color: "#fff", padding: "8px 12px", fontSize: 12, fontWeight: 800, cursor: converting ? "wait" : "pointer" }}
               >
                 {converting ? "Converting..." : "Convert to Deal"}
@@ -2648,7 +2652,10 @@ export default function Pipeline() {
       next[updated.stage] = [...(next[updated.stage] ?? []), updated];
       return next;
     });
-    setSelectedDeal(updated);
+    // Only refresh the drawer if it still shows this deal. A save that lands
+    // after the rep closed the drawer (or opened another deal) used to reopen
+    // it, or switch it back to the deal that was just saved.
+    setSelectedDeal((current) => (current?.id === updated.id ? updated : current));
   };
 
   const handleDealDeleted = (dealId: string) => {
@@ -2666,6 +2673,20 @@ export default function Pipeline() {
       }, { replace: true });
     }
   };
+
+  // Stable identities for the memoised drawer: inline closures were new props
+  // on every Pipeline render (each SSE refresh, each keystroke in the filter
+  // rail), so the whole drawer re-rendered with them.
+  const closeDealDrawer = useStableCallback(() => {
+    setSelectedDeal(null);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("deal");
+      return next;
+    }, { replace: true });
+  });
+  const onDrawerDealUpdated = useStableCallback(handleDealUpdated);
+  const onDrawerDealDeleted = useStableCallback(handleDealDeleted);
 
   const handleDealCreated = (deal: Deal) => setDealBoard((current) => ({ ...current, [deal.stage]: [...(current[deal.stage] ?? []), deal] }));
 
@@ -2902,13 +2923,18 @@ export default function Pipeline() {
     }
   };
 
-  const handleConvertProspectToDeal = async (prospect?: Contact | null) => {
-    const sourceProspect = prospect ?? selectedProspect;
-    if (!sourceProspect || !sourceProspect.company_id) return;
+  const handleConvertProspectToDeal = async (sourceProspect: Contact | null) => {
+    if (!sourceProspect) return;
+    if (!sourceProspect.company_id) {
+      toast.warning("Link this prospect to a company before converting it to a deal.", "Company required");
+      return;
+    }
     const company = companyMap.get(sourceProspect.company_id);
+    const prospectLabel = contactName(sourceProspect) || "the prospect";
     setConvertingProspect(true);
+    let deal: Deal | null = null;
     try {
-      const deal = await dealsApi.create({
+      deal = await dealsApi.create({
         name: `${company?.name ?? sourceProspect.company_name ?? "Account"} - ${contactName(sourceProspect)}`,
         pipeline_type: "deal",
         stage: "demo_done",
@@ -2919,13 +2945,36 @@ export default function Pipeline() {
         next_step: "Review booked meeting and align demo follow-up",
       } as Partial<Deal>);
       await dealsApi.addContact(deal.id, sourceProspect.id, "champion");
-      setPendingConvertProspect(null);
-      setSelectedProspect(null);
-      setSelectedDeal(deal);
-      await loadBoard();
-    } finally {
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "The request failed.";
       setConvertingProspect(false);
+      if (!deal) {
+        toast.error(reason, "Conversion failed");
+        return;
+      }
+      // The deal exists but the prospect isn't linked to it. Roll it back so
+      // a retry doesn't collide with a half-made deal; deleting is admin-only
+      // on the server, so when that fails open the deal instead of leaving
+      // it somewhere the rep doesn't know about.
+      const orphan = deal;
+      try {
+        await dealsApi.delete(orphan.id);
+        toast.error(`${reason} Nothing was created — try again.`, "Conversion failed");
+      } catch {
+        setPendingConvertProspect(null);
+        setSelectedProspect(null);
+        setSelectedDeal(orphan);
+        toast.warning(`The deal was created, but ${prospectLabel} couldn't be linked to it (${reason}).`, "Prospect not linked");
+        await loadBoard().catch(() => undefined);
+      }
+      return;
     }
+    setPendingConvertProspect(null);
+    setSelectedProspect(null);
+    setSelectedDeal(deal);
+    setConvertingProspect(false);
+    // The deal is real at this point; a failed board refresh is not a failed conversion.
+    await loadBoard().catch(() => undefined);
   };
 
   const handleSaveFunnelSettings = async (config: PipelineSummarySectionConfig) => {
@@ -3532,15 +3581,8 @@ export default function Pipeline() {
           keys not in settings — e.g. a stage deleted while deals sat in it);
           those render on the board for visibility but the backend validator
           rejects moving a deal INTO them, so offering them silently failed. */}
-      {selectedDeal && <Suspense fallback={null}><DealDetailDrawer key={selectedDeal.id} deal={selectedDeal} companies={companies} users={users} stages={dealStages.length ? dealStages : DEFAULT_DEAL_STAGES} onClose={() => {
-        setSelectedDeal(null);
-        setSearchParams((current) => {
-          const next = new URLSearchParams(current);
-          next.delete("deal");
-          return next;
-        }, { replace: true });
-      }} onDealUpdated={handleDealUpdated} onDealDeleted={handleDealDeleted} /></Suspense>}
-      {selectedProspect && <ProspectDetailDrawer contact={selectedProspect} company={selectedProspect.company_id ? companyMap.get(selectedProspect.company_id) : undefined} companies={companies} activities={prospectActivities} loading={loadingProspectActivities} converting={convertingProspect} onConvert={handleConvertProspectToDeal} stages={effectiveProspectStages} onClose={() => setSelectedProspect(null)} onUpdated={loadProspectBoard} />}
+      {selectedDeal && <Suspense fallback={null}><DealDetailDrawer key={selectedDeal.id} deal={selectedDeal} companies={companies} users={users} stages={dealStages.length ? dealStages : DEFAULT_DEAL_STAGES} onClose={closeDealDrawer} onDealUpdated={onDrawerDealUpdated} onDealDeleted={onDrawerDealDeleted} /></Suspense>}
+      {selectedProspect && <ProspectDetailDrawer contact={selectedProspect} company={selectedProspect.company_id ? companyMap.get(selectedProspect.company_id) : undefined} companies={companies} activities={prospectActivities} loading={loadingProspectActivities} converting={convertingProspect} onConvert={() => handleConvertProspectToDeal(selectedProspect)} stages={effectiveProspectStages} onClose={() => setSelectedProspect(null)} onUpdated={loadProspectBoard} />}
       {pendingDealMove && (
         <>
           <div
