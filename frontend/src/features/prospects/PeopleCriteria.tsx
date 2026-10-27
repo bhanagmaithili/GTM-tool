@@ -33,11 +33,11 @@ function splitList(value: string): string[] {
 }
 
 /** Narrow the people at an account. Empty means everyone the provider knows there. */
-export function PeopleCriteria({ busy, onSearch }: { busy: boolean; onSearch: (criteria: Criteria) => void }) {
-  const [titles, setTitles] = useState("");
-  const [seniorities, setSeniorities] = useState<string[]>([]);
-  const [locations, setLocations] = useState("");
-  const [keywords, setKeywords] = useState("");
+export function PeopleCriteria({ busy, onSearch, initial }: { busy: boolean; onSearch: (criteria: Criteria) => void; initial?: Criteria }) {
+  const [titles, setTitles] = useState(initial?.titles.join(", ") ?? "");
+  const [seniorities, setSeniorities] = useState<string[]>(initial?.seniorities ?? []);
+  const [locations, setLocations] = useState(initial?.locations.join(", ") ?? "");
+  const [keywords, setKeywords] = useState(initial?.keywords ?? "");
 
   return (
     <form

@@ -25,8 +25,10 @@ import type {
 
 import type {
   AccountDetail,
+  AccountEngagement,
   AccountOptions,
   AccountPatch,
+  AccountSignals,
   AccountSummary,
   GetAccountSummaryParams,
   HTTPValidationError,
@@ -49,7 +51,7 @@ export const getListAccountsUrl = (params?: ListAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","intent","journey"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -264,7 +266,7 @@ export const getGetAccountSummaryUrl = (params?: GetAccountSummaryParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","intent","journey"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -545,6 +547,107 @@ export const useUpdateAccount = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The buying committee, who on the team knows the account, and how recently it was worked.
+ * @summary Get Account Engagement
+ */
+export const getGetAccountEngagementUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/engagement`
+}
+
+export const getAccountEngagement = async (accountId: string, options?: RequestInit): Promise<AccountEngagement> => {
+  
+  return apiFetch<AccountEngagement>(getGetAccountEngagementUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAccountEngagementQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/engagement`
+    ] as const;
+    }
+
+    
+export const getGetAccountEngagementQueryOptions = <TData = Awaited<ReturnType<typeof getAccountEngagement>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountEngagement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountEngagementQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountEngagement>>> = ({ signal }) => getAccountEngagement(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountEngagement>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountEngagementQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountEngagement>>>
+export type GetAccountEngagementQueryError = HTTPValidationError
+
+
+export function useGetAccountEngagement<TData = Awaited<ReturnType<typeof getAccountEngagement>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountEngagement>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountEngagement>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountEngagement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountEngagement<TData = Awaited<ReturnType<typeof getAccountEngagement>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountEngagement>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountEngagement>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountEngagement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountEngagement<TData = Awaited<ReturnType<typeof getAccountEngagement>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountEngagement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Account Engagement
+ */
+
+export function useGetAccountEngagement<TData = Awaited<ReturnType<typeof getAccountEngagement>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountEngagement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountEngagementQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Get Account History
  */
 export const getGetAccountHistoryUrl = (accountId: string,) => {
@@ -633,6 +736,107 @@ export function useGetAccountHistory<TData = Awaited<ReturnType<typeof getAccoun
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAccountHistoryQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Recotap intent, news, the research's buying signals and warm intros.
+ * @summary Get Account Signals
+ */
+export const getGetAccountSignalsUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/signals`
+}
+
+export const getAccountSignals = async (accountId: string, options?: RequestInit): Promise<AccountSignals> => {
+  
+  return apiFetch<AccountSignals>(getGetAccountSignalsUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAccountSignalsQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/signals`
+    ] as const;
+    }
+
+    
+export const getGetAccountSignalsQueryOptions = <TData = Awaited<ReturnType<typeof getAccountSignals>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSignals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountSignalsQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountSignals>>> = ({ signal }) => getAccountSignals(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountSignals>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountSignalsQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountSignals>>>
+export type GetAccountSignalsQueryError = HTTPValidationError
+
+
+export function useGetAccountSignals<TData = Awaited<ReturnType<typeof getAccountSignals>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSignals>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountSignals>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountSignals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountSignals<TData = Awaited<ReturnType<typeof getAccountSignals>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSignals>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountSignals>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountSignals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountSignals<TData = Awaited<ReturnType<typeof getAccountSignals>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSignals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Account Signals
+ */
+
+export function useGetAccountSignals<TData = Awaited<ReturnType<typeof getAccountSignals>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSignals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountSignalsQueryOptions(accountId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

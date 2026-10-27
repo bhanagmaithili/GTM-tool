@@ -1160,127 +1160,14 @@ textarea:not(:where([data-ui] *)):focus {
   margin-bottom: 8px;
 }
 
-.companies-toolbar,
 .contacts-toolbar {
   padding: 18px 22px;
   margin-bottom: 6px;
 }
 
-.companies-table-panel,
 .contacts-table-panel {
   margin-top: 2px;
   border-radius: 14px;
-}
-
-.companies-importer-panel {
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.companies-importer-controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.companies-importer-controls input[type="file"] {
-  flex: 1;
-  min-width: 260px;
-}
-
-.companies-importer-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.companies-importer-preview {
-  border-radius: 14px;
-  border: 1px solid #e1e6f4;
-}
-
-.companies-importer-result {
-  border: 1px solid #dde3f4;
-  border-radius: 12px;
-  background: #f8f9fe;
-  padding: 12px;
-}
-
-.companies-importer-stat {
-  border: 1px solid #dfe4f3;
-  border-radius: 10px;
-  background: #fff;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  box-shadow: 0 1px 0 rgba(18, 25, 56, 0.03);
-}
-
-.companies-importer-stat span {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #6f8399;
-}
-
-.companies-importer-stat strong {
-  font-size: 16px;
-  color: #273b50;
-}
-
-.company-detail-page {
-  gap: 24px;
-  padding-bottom: 8px;
-}
-
-.company-detail-top-actions {
-  margin-bottom: 0;
-  row-gap: 10px;
-}
-
-.company-detail-hero {
-  padding: 30px;
-}
-
-.company-detail-hero-header {
-  gap: 24px;
-}
-
-.company-detail-hero-identity {
-  min-width: 0;
-  flex: 1;
-}
-
-.company-detail-hero-title {
-  min-width: 0;
-}
-
-.company-detail-hero-badges {
-  align-self: flex-start;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.company-detail-facts {
-  padding: 28px;
-}
-
-.company-detail-automation,
-.company-detail-brief,
-.company-detail-signals,
-.company-detail-deals,
-.company-detail-stakeholders {
-  padding: 24px;
-}
-
-.company-detail-core-grid,
-.company-detail-insights-grid {
-  row-gap: 20px;
 }
 
 .deal-detail-page {
@@ -1682,43 +1569,14 @@ textarea:not(:where([data-ui] *)):focus {
   .dashboard-kpi-card,
   .dashboard-chart-main,
   .dashboard-chart-side,
-  .company-detail-hero,
-  .company-detail-facts,
-  .company-detail-automation,
-  .company-detail-signals,
-  .company-detail-deals,
-  .company-detail-brief,
-  .company-detail-stakeholders,
   .deal-detail-summary,
   .deal-detail-meddpicc,
   .deal-detail-timeline {
     padding: 16px;
   }
 
-  .company-detail-page {
-    gap: 16px;
-  }
-
   .execution-tracker-grid {
     grid-template-columns: 1fr;
-  }
-
-  .company-detail-hero-header {
-    gap: 16px;
-  }
-
-  .company-detail-hero-identity {
-    gap: 14px;
-  }
-
-  .company-detail-hero-badges {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .company-detail-core-grid,
-  .company-detail-insights-grid {
-    row-gap: 16px;
   }
 
   .dashboard-responsive-wrap,
@@ -1727,14 +1585,9 @@ textarea:not(:where([data-ui] *)):focus {
     margin: 6px 0;
   }
 
-  .companies-toolbar,
   .contacts-toolbar {
     padding: 16px;
     margin-bottom: 0;
-  }
-
-  .companies-importer-panel {
-    padding: 16px;
   }
 
   .pipeline-toolbar-left,

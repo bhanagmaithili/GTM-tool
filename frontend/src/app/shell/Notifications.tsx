@@ -7,7 +7,6 @@ import { isApiError } from "@/shared/api/http";
 import { notifications, type AppNotification } from "@/shared/api/legacy";
 import { cn } from "@/shared/lib/cn";
 import { formatRelative } from "@/shared/lib/format";
-import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, Popover, PopoverContent, PopoverTrigger, Skeleton, toast, Tooltip } from "@/shared/ui";
 import { preferRebuilt } from "./nav";
 
@@ -32,7 +31,6 @@ function targetOf(notification: AppNotification): string | null {
 export function Notifications({ className }: { className?: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: me } = useMe();
   const [open, setOpen] = useState(false);
   const count = useQuery({
     queryKey: COUNT_KEY,
@@ -56,7 +54,7 @@ export function Notifications({ className }: { className?: string }) {
       const accepted = list.data?.find((n) => n.id === id);
       if (accepted?.type === SUGGEST_DEAL && result.deal_id) {
         setOpen(false);
-        navigate(preferRebuilt(`/pipeline?deal=${result.deal_id}`, me?.flags ?? []));
+        navigate(preferRebuilt(`/pipeline?deal=${result.deal_id}`));
       }
     },
     onSettled: refresh,
@@ -111,7 +109,7 @@ export function Notifications({ className }: { className?: string }) {
                         if (!target) return;
                         if (!n.read_at) markRead.mutate(n.id);
                         setOpen(false);
-                        navigate(preferRebuilt(target, me?.flags ?? []));
+                        navigate(preferRebuilt(target));
                       }}
                       onKeyDown={(event) => {
                         if (target && (event.key === "Enter" || event.key === " ")) {

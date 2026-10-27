@@ -17,4 +17,7 @@ export const ListAccountsSort = {
   enriched_first: 'enriched_first',
   unenriched_first: 'unenriched_first',
   updated: 'updated',
+  intent_desc: 'intent_desc',
+  touched_asc: 'touched_asc',
+  touched_desc: 'touched_desc',
 } as const;

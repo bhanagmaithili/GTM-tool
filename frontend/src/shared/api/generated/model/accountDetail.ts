@@ -18,6 +18,10 @@ import type { AccountDetailHeadquarters } from './accountDetailHeadquarters';
 import type { AccountDetailIcpScore } from './accountDetailIcpScore';
 import type { AccountDetailIcpTier } from './accountDetailIcpTier';
 import type { AccountDetailIndustry } from './accountDetailIndustry';
+import type { AccountDetailIntent } from './accountDetailIntent';
+import type { AccountDetailIntentScore } from './accountDetailIntentScore';
+import type { AccountDetailJourneyStage } from './accountDetailJourneyStage';
+import type { AccountDetailLastTouchAt } from './accountDetailLastTouchAt';
 import type { AccountDetailLeadOrigin } from './accountDetailLeadOrigin';
 import type { AccountDetailMarketingChannel } from './accountDetailMarketingChannel';
 import type { AccountDetailOutboundSummary } from './accountDetailOutboundSummary';
@@ -34,6 +38,7 @@ import type { AccountDetailStrategicInvestors } from './accountDetailStrategicIn
 import type { AccountDetailVcInvestors } from './accountDetailVcInvestors';
 import type { AccountDetailVertical } from './accountDetailVertical';
 import type { AccountDetailWhyNow } from './accountDetailWhyNow';
+import type { AccountDetailZippyCc } from './accountDetailZippyCc';
 
 export interface AccountDetail {
   account_status: AccountDetailAccountStatus;
@@ -57,6 +62,13 @@ export interface AccountDetail {
   icp_tier: AccountDetailIcpTier;
   id: string;
   industry: AccountDetailIndustry;
+  intent: AccountDetailIntent;
+  /** Recotap's intent score, 1-100; None until Recotap scores the account. */
+  intent_score: AccountDetailIntentScore;
+  /** Recotap journey stage (a live deal's stage first). */
+  journey_stage: AccountDetailJourneyStage;
+  /** The team's latest call, email, LinkedIn or WhatsApp touch or meeting. */
+  last_touch_at: AccountDetailLastTouchAt;
   lead_origin: AccountDetailLeadOrigin;
   marketing_channel: AccountDetailMarketingChannel;
   name: string;
@@ -79,4 +91,6 @@ export interface AccountDetail {
   version: number;
   vertical: AccountDetailVertical;
   why_now: AccountDetailWhyNow;
+  /** CC this address on an email and it lands on the account. */
+  zippy_cc: AccountDetailZippyCc;
 }

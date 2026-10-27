@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Copy, ExternalLink, Flag, MoreHorizontal, Pencil, RefreshCw } from "lucide-react";
+import { ArrowLeft, BrainCircuit, ChevronRight, Combine, Copy, ExternalLink, Flag, MoreHorizontal, Pencil, RefreshCw, Rocket, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model";
@@ -7,19 +7,23 @@ import { getListEnrichmentRunsQueryKey, useEnrichAccount } from "@/shared/api/ge
 import { isApiError } from "@/shared/api/http";
 import { formatDate, humanize } from "@/shared/lib/format";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast } from "@/shared/ui";
+import type { AccountDialog } from "./AccountDialogs";
 import { dispositionColor, labelFor, laneColor, statusColor, tierColor } from "./labels";
 
 interface Props {
   account: AccountDetail;
   options: AccountOptions | undefined;
   canEdit: boolean;
+  isAdmin: boolean;
   backTo: string;
   onChangeStatus: () => void;
   onEditAll: () => void;
+  onResearch: () => void;
+  onDialog: (dialog: AccountDialog) => void;
 }
 
 /** Who the account is, how well it fits, where it stands, and what you can do with it. */
-export function AccountHeader({ account, options, canEdit, backTo, onChangeStatus, onEditAll }: Props) {
+export function AccountHeader({ account, options, canEdit, isAdmin, backTo, onChangeStatus, onEditAll, onResearch, onDialog }: Props) {
   const queryClient = useQueryClient();
   const enrich = useEnrichAccount({
     mutation: {
@@ -110,8 +114,14 @@ export function AccountHeader({ account, options, canEdit, backTo, onChangeStatu
                   <MenuItem onSelect={onEditAll}>
                     <Pencil /> Edit all fields
                   </MenuItem>
+                  <MenuItem onSelect={onResearch}>
+                    <BrainCircuit /> Research with AI (free)
+                  </MenuItem>
                   <MenuItem disabled={enrich.isPending} onSelect={() => enrich.mutate({ accountId: account.id })}>
-                    <RefreshCw /> Enrich now
+                    <RefreshCw /> Enrich from Apollo (1 credit)
+                  </MenuItem>
+                  <MenuItem onSelect={() => onDialog("launch")}>
+                    <Rocket /> Launch email campaign
                   </MenuItem>
                   <MenuSeparator />
                 </>
@@ -123,6 +133,17 @@ export function AccountHeader({ account, options, canEdit, backTo, onChangeStatu
               >
                 <Copy /> Copy link
               </MenuItem>
+              {isAdmin ? (
+                <>
+                  <MenuSeparator />
+                  <MenuItem onSelect={() => onDialog("merge")}>
+                    <Combine /> Merge a duplicate into this
+                  </MenuItem>
+                  <MenuItem onSelect={() => onDialog("delete")} className="text-danger">
+                    <Trash2 /> Delete account
+                  </MenuItem>
+                </>
+              ) : null}
             </MenuContent>
           </Menu>
         </div>

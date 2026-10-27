@@ -12,7 +12,7 @@ import { pickColumns, resolveColumns } from "@/shared/lib/columns";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
-import { useFlag, useMe } from "@/shared/session/me";
+import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, Segmented, SortMenu, toast } from "@/shared/ui";
 import { CallScreen } from "@/features/calls/CallScreen";
@@ -52,7 +52,6 @@ export function ProspectsPage() {
   const location = useLocation();
   const now = useNow();
   const { data: me } = useMe();
-  const accountsV2 = useFlag("accounts_v2");
   const { state, update, reset, query, filters, hasFilters } = useProspectListState({ defaultMine: isRep(me) });
   const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
@@ -95,14 +94,14 @@ export function ProspectsPage() {
           canEdit: (p) => canEditProspect(me, p),
           canAssign: (p) => canAssignProspect(me, p),
           onStatus: setStatusFor,
-          accountHref: (id) => (accountsV2 ? `/accounts/${id}` : `/account-sourcing/${id}`),
+          accountHref: (id) => `/accounts/${id}`,
           linkState: { from: location.search },
           now,
           onCall: calls ? (p) => openCall(p.id, p.phone) : undefined,
         }),
         resolved,
       ),
-    [accountsV2, calls, location.search, me, now, openCall, options, resolved, team],
+    [calls, location.search, me, now, openCall, options, resolved, team],
   );
 
   const exportAll = async () => {

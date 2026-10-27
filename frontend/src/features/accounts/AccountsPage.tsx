@@ -1,6 +1,6 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
-import { Building2, Download, Sparkles } from "lucide-react";
+import { BarChart3, Building2, Download } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -12,6 +12,7 @@ import { formatNumber } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, SortMenu, toast } from "@/shared/ui";
 import { AccountBulkBar } from "./AccountBulkBar";
+import { AccountsActions } from "./AccountsActions";
 import { accountColumns } from "./accountColumns";
 import { AccountStats } from "./AccountStats";
 import { AccountsToolbar } from "./AccountsToolbar";
@@ -23,7 +24,19 @@ import { fetchMatching, useAccountSelection } from "./useAccountSelection";
 const SORT_FOR_COLUMN: Record<string, (desc: boolean) => ListAccountsSort> = {
   name_asc: (desc) => (desc ? "name_desc" : "name_asc"),
   icp_desc: () => "icp_desc",
+  intent: () => "intent_desc",
+  touched: (desc) => (desc ? "touched_desc" : "touched_asc"),
   recent: () => "recent",
+};
+// Which column header shows the arrow for a sort.
+const COLUMN_FOR_SORT: Partial<Record<ListAccountsSort, { id: string; desc: boolean }>> = {
+  name_asc: { id: "name_asc", desc: false },
+  name_desc: { id: "name_asc", desc: true },
+  icp_desc: { id: "icp_desc", desc: true },
+  intent_desc: { id: "intent", desc: true },
+  touched_desc: { id: "touched", desc: true },
+  touched_asc: { id: "touched", desc: false },
+  recent: { id: "recent", desc: true },
 };
 
 const FIVE_MINUTES = 5 * 60_000;
@@ -58,8 +71,8 @@ export function AccountsPage() {
       }),
     [isAdmin, location.search, me, options, team],
   );
-  const sorting: SortingState =
-    state.sort === "name_desc" ? [{ id: "name_asc", desc: true }] : [{ id: state.sort, desc: state.sort !== "name_asc" }];
+  const sortedBy = COLUMN_FOR_SORT[state.sort];
+  const sorting: SortingState = sortedBy ? [sortedBy] : [];
 
   const exportAll = async () => {
     setExporting(true);
@@ -82,7 +95,7 @@ export function AccountsPage() {
       action={<Button onClick={() => update({ mine: false })}>Show all accounts</Button>}
     />
   ) : (
-    <EmptyState title="No accounts yet" description="Find companies that fit and add them as accounts." />
+    <EmptyState title="No accounts yet" description="Add one by hand, import a file of target companies, or find companies that fit." />
   );
 
   return (
@@ -97,15 +110,18 @@ export function AccountsPage() {
         meta={accounts.data ? formatNumber(total) : undefined}
         actions={
           <>
+            {state.origin === "marketing" ? (
+              <Button asChild size="sm" variant="ghost">
+                <Link to="/marketing-inbound/overall">
+                  <BarChart3 /> Marketing performance
+                </Link>
+              </Button>
+            ) : null}
             <Button size="sm" loading={exporting} disabled={!total} onClick={() => void exportAll()}>
               <Download /> Export
             </Button>
             {isAdmin ? (
-              <Button asChild variant="primary" size="sm">
-                <Link to="/accounts/find">
-                  <Sparkles /> Find companies
-                </Link>
-              </Button>
+              <AccountsActions team={team} origin={state.origin === "marketing" ? "marketing" : undefined} onViewImport={(batch) => update({ batch, mine: false, origin: "all" })} />
             ) : null}
           </>
         }

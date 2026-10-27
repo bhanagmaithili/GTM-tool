@@ -10,9 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import repo
+from gtm.modules.accounts.zippy import ensure_alias
 from gtm.modules.accounts.icp import Firmographics, score
 from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
-from gtm.modules.accounts.repo import AccountFilters
+from gtm.modules.accounts.repo import AccountFilters, ListRow
 from gtm.modules.accounts.schemas import (
     AccountDetail,
     AccountListItem,
@@ -21,7 +22,8 @@ from gtm.modules.accounts.schemas import (
     AccountSummary,
     PersonRef,
 )
-from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, UNRESOLVED_DOMAIN_SUFFIX
+from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, UNRESOLVED_DOMAIN_SUFFIX, engagement_of
+from gtm.modules.outreach.prospect import zippy_cc
 from gtm.platform.audit import bind_actor, history as audit_history
 from gtm.platform.schemas import FieldSource, HistoryEntry
 from gtm.platform.auth import Actor
@@ -33,15 +35,16 @@ from gtm.platform.types import utc_now_naive
 PROVENANCE_KEY = "_provenance"
 # Status and reason history comes from account_status_history, with its reason.
 _STATUS_FIELDS = {"account_status", "account_status_reason"}
-# Bookkeeping that the record page already shows elsewhere (the enrichment card).
-_UNLISTED_FIELDS = _STATUS_FIELDS | {"enriched_at"}
+# Bookkeeping that the record page already shows elsewhere (the enrichment card, the Zippy ID).
+_UNLISTED_FIELDS = _STATUS_FIELDS | {"enriched_at", "email_cc_alias"}
 
 
 def _person(user: UserRecord | None) -> PersonRef | None:
     return PersonRef(id=user.id, name=user.name) if user else None
 
 
-def _list_item(account: AccountRecord, owner: UserRecord | None, sdr: UserRecord | None, prospects: int) -> AccountListItem:
+def _list_item(row: ListRow) -> AccountListItem:
+    account = row.account
     return AccountListItem(
         id=account.id,
         name=account.name,
@@ -58,12 +61,16 @@ def _list_item(account: AccountRecord, owner: UserRecord | None, sdr: UserRecord
         priority_tag=account.priority_tag,
         events=list(account.events or []),
         lead_origin=account.lead_origin,
-        owner=_person(owner),
-        sdr=_person(sdr),
-        prospect_count=prospects,
+        owner=_person(row.owner),
+        sdr=_person(row.sdr),
+        prospect_count=row.prospects,
         enriched_at=account.enriched_at,
         created_at=account.created_at,
         updated_at=account.updated_at,
+        intent_score=row.intent_score,
+        intent=engagement_of(row.intent_score),
+        journey_stage=row.journey_stage,
+        last_touch_at=row.last_touch_at,
     )
 
 
@@ -126,7 +133,7 @@ async def list_accounts(
 ) -> Page[AccountListItem]:
     rows, total = await repo.list_page(session, filters, sort, paging.limit, paging.offset)
     return Page(
-        items=[_list_item(*row) for row in rows], total=total, limit=paging.limit, offset=paging.offset
+        items=[_list_item(row) for row in rows], total=total, limit=paging.limit, offset=paging.offset
     )
 
 
@@ -135,12 +142,13 @@ async def summarize(session: AsyncSession, filters: AccountFilters) -> AccountSu
 
 
 async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDetail:
+    alias = await ensure_alias(session, account_id)
     found = await repo.get_with_people(session, account_id)
     if found is None:
         raise NotFound("This account doesn't exist or was deleted.")
     account, owner, sdr = found
     prospects, deals = await repo.counts_for(session, account_id)
-    base = _list_item(account, owner, sdr, prospects).model_dump()
+    base = _list_item(ListRow(account, owner, sdr, prospects, *await repo.signals_for(session, account_id))).model_dump()
     return AccountDetail(
         **base,
         additional_domains=[str(d) for d in account.additional_domains or []],
@@ -164,6 +172,7 @@ async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDe
         created_by_name=account.created_by_name,
         deal_count=deals,
         provenance=provenance_of(account),
+        zippy_cc=zippy_cc(alias),
         version=account.version,
     )
 

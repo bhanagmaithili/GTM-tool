@@ -7,10 +7,14 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select, text
 
 from gtm.modules.accounts import service
+from gtm.modules.accounts.engagement import account_engagement
+from gtm.modules.accounts.intent import account_signals
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.repo import AccountFilters
 from gtm.modules.accounts.schemas import (
     AccountDetail,
+    AccountEngagement,
+    AccountSignals,
     AccountListItem,
     AccountOptions,
     AccountPatch,
@@ -20,7 +24,9 @@ from gtm.modules.accounts.schemas import (
 )
 from gtm.modules.accounts.vocabulary import (
     DISPOSITION_LABELS,
+    JOURNEY_STAGES,
     LANE_LABELS,
+    QUIET_AFTER,
     STATUS_LABELS,
     TIER_LABELS,
     UNASSIGNED,
@@ -58,6 +64,9 @@ def account_filters(
     origin: Literal["marketing", "all"] | None = None,
     batch_id: uuid.UUID | None = None,
     enriched: bool | None = None,
+    intent: Annotated[list[Literal["hot", "warm", "cold", "__empty__"]], Query()] = [],
+    journey: Annotated[list[str], Query()] = [],
+    touched: Literal["never", "quiet", "recent"] | None = None,
 ) -> AccountFilters:
     return AccountFilters(
         q=q,
@@ -72,6 +81,9 @@ def account_filters(
         origin=origin,
         batch_id=batch_id,
         enriched=enriched,
+        intent=tuple(intent),
+        journey=tuple(journey),
+        touched=touched,
     )
 
 
@@ -105,6 +117,8 @@ async def get_account_options(session: DbSession, _actor: CurrentActor) -> Accou
         dispositions=[Option(value=v, label=label) for v, label in DISPOSITION_LABELS.items()],
         lanes=[Option(value=v, label=label) for v, label in LANE_LABELS.items()],
         events=sorted(events, key=str.lower),
+        journey_stages=list(JOURNEY_STAGES),
+        quiet_after_days=QUIET_AFTER.days,
     )
 
 
@@ -126,3 +140,15 @@ async def update_account(
 @router.get("/{account_id}/history", response_model=list[HistoryEntry])
 async def get_account_history(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor):
     return await service.get_history(session, account_id)
+
+
+@router.get("/{account_id}/engagement", response_model=AccountEngagement)
+async def get_account_engagement(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountEngagement:
+    """The buying committee, who on the team knows the account, and how recently it was worked."""
+    return await account_engagement(session, account_id)
+
+
+@router.get("/{account_id}/signals", response_model=AccountSignals)
+async def get_account_signals(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountSignals:
+    """Recotap intent, news, the research's buying signals and warm intros."""
+    return await account_signals(session, account_id)

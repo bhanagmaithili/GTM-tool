@@ -6,8 +6,7 @@ import Layout from "./components/layout/Layout";
 import { ToastProvider } from "./lib/ToastContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { AppProviders } from "@/app/providers";
-import { PilotGate } from "@/app/PilotGate";
-import { MeetingsRedirect, PipelineRedirect, ProspectRedirect, ProspectsRedirect } from "@/app/redirects";
+import { AccountRedirect, AccountsRedirect, MeetingsRedirect, PipelineRedirect, ProspectRedirect, ProspectsRedirect } from "@/app/redirects";
 import { useMe } from "@/shared/session/me";
 
 // Lazy — the aircall-everywhere SDK is heavy and only ~a few reps enable the
@@ -16,22 +15,18 @@ const AircallPhonePanel = lazy(() => import("./components/AircallPhone"));
 
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
-const ImportPage = lazy(() => import("./pages/Import"));
-const Companies = lazy(() => import("./pages/Companies"));
-const CompanyDetail = lazy(() => import("./pages/CompanyDetail"));
 const MarketingInbound = lazy(() => import("./pages/MarketingInbound"));
 const MarketingFunnel = lazy(() => import("./pages/MarketingFunnel"));
 const SalesAnalytics = lazy(() => import("./pages/SalesAnalytics"));
-const AccountSourcing = lazy(() => import("./pages/AccountSourcing"));
-const AccountSourcingCompanyDetail = lazy(() => import("./pages/AccountSourcingCompanyDetail"));
 const TeamManagement = lazy(() => import("./pages/TeamManagement"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
 const DataRoomPage = lazy(() => import("./pages/DataRoom"));
 const Dial = lazy(() => import("./pages/Dial"));
-// Rebuilt modules, behind their pilot flags until they replace the classic pages.
+// Rebuilt modules (src/features), loaded on demand.
 const AppShell = lazy(() => import("@/app/shell/AppShell"));
 const AccountsPage = lazy(() => import("@/features/accounts/AccountsPage"));
 const AccountRecordPage = lazy(() => import("@/features/accounts/AccountRecordPage"));
+const NeedsReviewPage = lazy(() => import("@/features/accounts/review/NeedsReviewPage"));
 const FindCompaniesPage = lazy(() => import("@/features/prospecting/FindCompaniesPage"));
 const ProspectsPage = lazy(() => import("@/features/prospects/ProspectsPage"));
 const ProspectRecordPage = lazy(() => import("@/features/prospects/ProspectRecordPage"));
@@ -146,23 +141,24 @@ export default function App() {
                   <Route index element={<Navigate to="/my-day" replace />} />
                   <Route path="my-day" element={<MyDayPage />} />
                   <Route path="pipeline" element={<PipelineRedirect />} />
-                  <Route path="import" element={<ImportPage />} />
-                  <Route path="companies" element={<Companies />} />
-                  <Route path="account-sourcing" element={<AccountSourcing />} />
-                  <Route path="account-sourcing/:id" element={<AccountSourcingCompanyDetail />} />
+                  <Route path="import" element={<AccountsRedirect importing />} />
+                  <Route path="companies" element={<AccountsRedirect />} />
+                  <Route path="account-sourcing" element={<AccountsRedirect />} />
+                  <Route path="account-sourcing/:id" element={<AccountRedirect />} />
                   <Route path="account-sourcing/contacts/:id" element={<ProspectRedirect />} />
-                  <Route path="companies/:id" element={<CompanyDetail />} />
-                  <Route path="accounts" element={<PilotGate flag="accounts_v2" fallback={() => "/account-sourcing"}><AccountsPage /></PilotGate>} />
-                  <Route path="accounts/find" element={<PilotGate flag="accounts_v2" fallback={() => "/account-sourcing"}><FindCompaniesPage /></PilotGate>} />
-                  <Route path="accounts/:id" element={<PilotGate flag="accounts_v2" fallback={({ id }) => `/account-sourcing/${id}`}><AccountRecordPage /></PilotGate>} />
+                  <Route path="companies/:id" element={<AccountRedirect />} />
+                  <Route path="accounts" element={<AccountsPage />} />
+                  <Route path="accounts/find" element={<FindCompaniesPage />} />
+                  <Route path="accounts/review" element={<NeedsReviewPage />} />
+                  <Route path="accounts/:id" element={<AccountRecordPage />} />
                   <Route path="prospects" element={<ProspectsPage />} />
                   <Route path="prospects/:id" element={<ProspectRecordPage />} />
                   <Route path="contacts" element={<ProspectsRedirect />} />
                   <Route path="prospecting" element={<ProspectsRedirect />} />
                   <Route path="sequences" element={<SequencesPage />} />
                   <Route path="marketing-inbound" element={<MarketingInbound />}>
-                    <Route index element={<Navigate to="accounts" replace />} />
-                    <Route path="accounts" element={<AccountSourcing />} />
+                    <Route index element={<Navigate to="overall" replace />} />
+                    <Route path="accounts" element={<AccountsRedirect origin="marketing" />} />
                     <Route path="prospects" element={<ProspectsRedirect origin="marketing" />} />
                     <Route path="overall" element={<MarketingFunnel />} />
                     <Route path="funnel" element={<Navigate to="../overall" replace />} />

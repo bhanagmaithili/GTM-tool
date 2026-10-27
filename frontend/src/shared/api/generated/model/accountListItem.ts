@@ -12,6 +12,10 @@ import type { AccountListItemHeadquarters } from './accountListItemHeadquarters'
 import type { AccountListItemIcpScore } from './accountListItemIcpScore';
 import type { AccountListItemIcpTier } from './accountListItemIcpTier';
 import type { AccountListItemIndustry } from './accountListItemIndustry';
+import type { AccountListItemIntent } from './accountListItemIntent';
+import type { AccountListItemIntentScore } from './accountListItemIntentScore';
+import type { AccountListItemJourneyStage } from './accountListItemJourneyStage';
+import type { AccountListItemLastTouchAt } from './accountListItemLastTouchAt';
 import type { AccountListItemLeadOrigin } from './accountListItemLeadOrigin';
 import type { AccountListItemOwner } from './accountListItemOwner';
 import type { AccountListItemPriorityTag } from './accountListItemPriorityTag';
@@ -32,6 +36,13 @@ export interface AccountListItem {
   icp_tier: AccountListItemIcpTier;
   id: string;
   industry: AccountListItemIndustry;
+  intent: AccountListItemIntent;
+  /** Recotap's intent score, 1-100; None until Recotap scores the account. */
+  intent_score: AccountListItemIntentScore;
+  /** Recotap journey stage (a live deal's stage first). */
+  journey_stage: AccountListItemJourneyStage;
+  /** The team's latest call, email, LinkedIn or WhatsApp touch or meeting. */
+  last_touch_at: AccountListItemLastTouchAt;
   lead_origin: AccountListItemLeadOrigin;
   name: string;
   owner: AccountListItemOwner;

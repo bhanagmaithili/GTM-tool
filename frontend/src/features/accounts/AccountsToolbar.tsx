@@ -1,7 +1,9 @@
+import { X } from "lucide-react";
+
 import type { AccountOptions, TeamMember } from "@/shared/api/generated/model";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
-import { coloured, dispositionColor, laneColor, statusColor, tierColor } from "./labels";
+import { INTENT_LABELS, coloured, dispositionColor, intentColor, laneColor, statusColor, tierColor } from "./labels";
 import type { AccountListState } from "./useAccountListState";
 
 const SOURCES = [
@@ -19,9 +21,18 @@ interface Props {
   team: TeamMember[] | undefined;
 }
 
+const INTENTS = [...coloured(Object.entries(INTENT_LABELS).map(([value, label]) => ({ value, label })), intentColor), { value: "__empty__", label: "Not scored" }];
+
 /** Scope, search and filters: always visible, so reps never hunt for them. */
 export function AccountsToolbar({ state, update, reset, hasFilters, options, team }: Props) {
   const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
+  const quiet = options?.quiet_after_days ?? 14;
+  const touches = [
+    { value: "", label: "Any time" },
+    { value: "never", label: "Never touched" },
+    { value: "quiet", label: `Quiet ${quiet}+ days` },
+    { value: "recent", label: `Touched in ${quiet} days` },
+  ];
 
   const people = [{ value: "__unassigned__", label: "Unassigned" }, ...(team ?? []).map((member) => ({ value: member.id, label: member.name }))];
 
@@ -39,6 +50,8 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, tea
       <SearchInput value={search} onChange={onSearch} placeholder="Search name, domain, industry, owner…" className="w-full sm:w-64" aria-label="Search accounts" />
       <MultiSelect label="Status" options={[...coloured(options?.statuses, statusColor), { value: "unset", label: "No status" }]} value={state.status} onChange={(status) => update({ status })} />
       <MultiSelect label="ICP fit" options={coloured(options?.tiers, tierColor)} value={state.tier} onChange={(tier) => update({ tier })} />
+      <MultiSelect label="Intent" options={INTENTS} value={state.intent} onChange={(intent) => update({ intent })} />
+      <SelectChip label="Last touch" options={touches} value={state.touched} onChange={(touched) => update({ touched: touched as AccountListState["touched"] })} />
       <MultiSelect label="AE" options={people} value={state.ae} onChange={(ae) => update({ ae })} />
       <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
       <MultiSelect
@@ -55,6 +68,11 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, tea
       />
       <MultiSelect label="Event" options={(options?.events ?? []).map((event) => ({ value: event, label: event }))} value={state.event} onChange={(event) => update({ event })} />
       <SelectChip label="Source" options={SOURCES} value={state.origin} onChange={(origin) => update({ origin: origin as AccountListState["origin"] })} />
+      {state.batch ? (
+        <Button size="sm" variant="secondary" onClick={() => update({ batch: "" })} aria-label="Stop showing one import">
+          One import <X />
+        </Button>
+      ) : null}
       {hasFilters ? (
         <Button variant="ghost" size="sm" onClick={reset}>
           Clear

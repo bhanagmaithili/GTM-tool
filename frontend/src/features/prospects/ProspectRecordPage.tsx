@@ -6,7 +6,7 @@ import { useGetProspect, useGetProspectOptions } from "@/shared/api/generated/pr
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
-import { useFlag, useMe } from "@/shared/session/me";
+import { useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
 import { CallHistory } from "@/features/calls/CallHistory";
 import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
@@ -55,7 +55,6 @@ interface RecordProps {
 function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
   const location = useLocation();
   const now = useNow();
-  const accountsV2 = useFlag("accounts_v2");
   const [params, setParams] = useSearchParams();
   const [changingStatus, setChangingStatus] = useState(false);
   const [finding, setFinding] = useState(false);
@@ -69,7 +68,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
   const actions = useProspectActions(prospect, { onNewDeal: () => setConverting(true), back: back.to });
 
   const canEdit = canEditProspect(me, prospect);
-  const accountHref = prospect.account ? (accountsV2 ? `/accounts/${prospect.account.id}` : `/account-sourcing/${prospect.account.id}`) : null;
+  const accountHref = prospect.account ? `/accounts/${prospect.account.id}` : null;
   const tabParam = params.get("tab");
   const tab: Tab = TABS.includes(tabParam as Tab) ? (tabParam as Tab) : "overview";
   const openTab = (next: string) =>

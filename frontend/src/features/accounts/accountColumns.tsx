@@ -5,7 +5,7 @@ import type { AccountListItem, AccountOptions, TeamMember } from "@/shared/api/g
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { OwnerCell, StatusCell } from "./AccountCells";
-import { dispositionColor, labelFor, tierColor } from "./labels";
+import { INTENT_LABELS, dispositionColor, intentColor, labelFor, tierColor } from "./labels";
 
 export interface ColumnContext {
   options: AccountOptions | undefined;
@@ -53,6 +53,26 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
         ),
     },
     {
+      id: "intent",
+      header: "Intent",
+      enableSorting: true,
+      cell: ({ row: { original: a } }) =>
+        a.intent || a.journey_stage ? (
+          <Tooltip content="Recotap's read of their buying intent, and where they are in the journey">
+            <span className="flex flex-col items-start gap-0.5">
+              {a.intent ? (
+                <Tag color={intentColor(a.intent)}>
+                  {INTENT_LABELS[a.intent]} · {a.intent_score}
+                </Tag>
+              ) : null}
+              {a.journey_stage ? <span className="text-xs text-fg-muted">{a.journey_stage}</span> : null}
+            </span>
+          </Tooltip>
+        ) : (
+          <span className="text-fg-subtle">—</span>
+        ),
+    },
+    {
       id: "status",
       header: "Status",
       cell: ({ row: { original: a } }) => (
@@ -77,6 +97,17 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       meta: { className: "text-right tabular-nums" },
       cell: ({ row: { original: a } }) =>
         a.prospect_count ? formatNumber(a.prospect_count) : <span className="text-fg-subtle">0</span>,
+    },
+    {
+      id: "touched",
+      header: "Last touch",
+      enableSorting: true,
+      cell: ({ row: { original: a } }) =>
+        a.last_touch_at ? (
+          <span className="whitespace-nowrap text-fg-muted">{formatRelative(a.last_touch_at)}</span>
+        ) : (
+          <span className="whitespace-nowrap text-warning">Never</span>
+        ),
     },
     {
       id: "disposition",

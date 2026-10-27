@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GetAccountSummaryIntentItem } from './getAccountSummaryIntentItem';
 
 export type GetAccountSummaryParams = {
 q?: string | null;
@@ -18,4 +19,7 @@ event?: string[];
 origin?: 'marketing' | 'all' | null;
 batch_id?: string | null;
 enriched?: boolean | null;
+intent?: GetAccountSummaryIntentItem[];
+journey?: string[];
+touched?: 'never' | 'quiet' | 'recent' | null;
 };

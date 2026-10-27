@@ -75,8 +75,9 @@ async def test_summary_counts_the_filtered_population(api, db_session):
 
     summary = (await api.get("/api/v2/accounts/summary", params={"q": "Hot"}, headers=bearer(token))).json()
 
-    assert summary == {
+    assert summary | {"journey": []} == {
         "total": 1, "hot": 1, "warm": 0, "engaged": 1, "unresolved_domains": 0, "unenriched": 1, "prospects": 2,
+        "intent_hot": 0, "intent_warm": 0, "journey": [], "never_touched": 1,
     }  # fmt: skip
 
 

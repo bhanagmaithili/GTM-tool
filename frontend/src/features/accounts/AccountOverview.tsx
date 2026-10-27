@@ -1,9 +1,12 @@
+import { BrainCircuit } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { AccountDetail, AccountOptions, AccountPatch } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatNumber, formatRelative, humanize } from "@/shared/lib/format";
-import { EmptyState, InlineEdit, Tag } from "@/shared/ui";
+import { Button, EmptyState, InlineEdit, Tag } from "@/shared/ui";
+import { AccountSignals } from "./AccountSignals";
+import { BuyingCommittee } from "./BuyingCommittee";
 import { labelFor, statusColor } from "./labels";
 
 type BriefField = "account_thesis" | "why_now" | "beacon_angle" | "outbound_summary" | "rep_feedback" | "description";
@@ -42,10 +45,13 @@ interface Props {
   canEdit: boolean;
   save: (field: Exclude<keyof AccountPatch, "version">, value: string | null) => Promise<unknown>;
   openTab: (tab: string) => void;
+  /** Research the account with AI (free of provider credits); offered while the brief is empty. */
+  onResearch?: () => void;
+  researching?: boolean;
 }
 
-/** At a glance, then the account brief, every part of it editable in place. */
-export function AccountOverview({ account, options, canEdit, save, openTab }: Props) {
+/** At a glance, who's in the deal and why now, then the account brief, every part of it editable in place. */
+export function AccountOverview({ account, options, canEdit, save, openTab, onResearch, researching }: Props) {
   const visible = BRIEF.filter(({ field }) => canEdit || account[field]?.trim());
   const reason = account.account_status_reason?.trim();
   const score = account.icp_score;
@@ -70,8 +76,8 @@ export function AccountOverview({ account, options, canEdit, save, openTab }: Pr
         <Highlight label="Deals" hint="Open and closed" onClick={() => openTab("deals")}>
           {formatNumber(account.deal_count)}
         </Highlight>
-        <Highlight label="Last enriched" hint={account.enriched_at ? "From a data provider" : "Not enriched yet"}>
-          {account.enriched_at ? formatRelative(account.enriched_at) : "Never"}
+        <Highlight label="Last touch" hint={account.last_touch_at ? "Call, email, LinkedIn or meeting" : "Nobody has reached out yet"} onClick={() => openTab("activity")}>
+          {account.last_touch_at ? formatRelative(account.last_touch_at) : "Never"}
         </Highlight>
       </div>
 
@@ -81,6 +87,19 @@ export function AccountOverview({ account, options, canEdit, save, openTab }: Pr
             {labelFor(options?.statuses, account.account_status)}
           </Tag>
           <span className="text-fg">{reason}</span>
+        </div>
+      ) : null}
+
+      <BuyingCommittee account={{ id: account.id, name: account.name }} openTab={openTab} />
+      <AccountSignals account={{ id: account.id, name: account.name }} />
+
+      {canEdit && onResearch && !account.account_thesis?.trim() && !account.why_now?.trim() ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-line px-4 py-3 text-sm">
+          <BrainCircuit aria-hidden className="size-5 text-accent" />
+          <span className="min-w-0 flex-1 text-fg-muted">No brief yet. Claude can research the company and its prospects and write the thesis, why now and Beacon angle. No Apollo or Hunter credits.</span>
+          <Button size="sm" loading={researching} onClick={onResearch}>
+            Research with AI
+          </Button>
         </div>
       ) : null}
 

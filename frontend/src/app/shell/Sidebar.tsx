@@ -4,12 +4,12 @@ import { NavLink, useLocation } from "react-router-dom";
 
 import { useGetMyDayCount } from "@/shared/api/generated/my-day/my-day";
 import { cn } from "@/shared/lib/cn";
-import { useCan, useMe } from "@/shared/session/me";
+import { useCan } from "@/shared/session/me";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
 import { BeaconWordmark } from "./BeaconWordmark";
 import { useZippy } from "./legacy";
-import { NAV, hrefFor, isActive } from "./nav";
+import { NAV, isActive } from "./nav";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
 
@@ -62,7 +62,6 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, onNavigate, className }: SidebarProps) {
   const { pathname } = useLocation();
-  const flags = useMe().data?.flags ?? [];
   const zippy = useZippy();
   const canManageTeam = useCan("manage_team");
   // What "Do now" lists (due by tonight, up to a week late), not every open task: a number worth acting on.
@@ -125,8 +124,8 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
                     icon={item.icon}
                     label={item.label}
                     collapsed={collapsed}
-                    to={hrefFor(item, flags)}
-                    active={isActive(item, pathname, flags)}
+                    to={item.to}
+                    active={isActive(item, pathname)}
                     count={item.badge === "due" ? due.data?.due_now : undefined}
                     onClick={onNavigate}
                   />

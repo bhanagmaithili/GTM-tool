@@ -1,6 +1,8 @@
 """Account vocabularies: the same values and labels the legacy pages use."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from gtm.platform.picklists import PicklistOption as O
 from gtm.platform.picklists import register
 
@@ -60,3 +62,19 @@ STATUSES = register("account", "status", [
     O(value="dnd", label="DND", color="red", flags={"parks": True, "requires_reason": True}),
     O(value="reach_out_later", label="Reach Out Later", color="amber", flags={"requires_reason": True}),
 ])  # fmt: skip
+
+# Recotap's account journey, earliest first (its own stages; a live deal's stage maps onto them).
+JOURNEY_STAGES = ("Unaware", "Aware", "Consideration", "Opportunity", "Customer")
+# Recotap intent scores run 0-100 (0: not scored yet). The classic app's cut-offs, so both read the same.
+INTENT_HOT, INTENT_WARM = 72, 45
+INTENT_LEVELS = ("hot", "warm", "cold")
+
+
+def engagement_of(score: int | None) -> str | None:
+    """Hot, warm or cold from a Recotap score, or None when Recotap hasn't scored the account."""
+    if score is None or score <= 0:
+        return None
+    return "hot" if score >= INTENT_HOT else "warm" if score >= INTENT_WARM else "cold"
+
+# An account nobody has called, emailed or messaged for this long has gone quiet.
+QUIET_AFTER = timedelta(days=14)

@@ -1,22 +1,28 @@
-import { Download, RefreshCw, UserRoundPlus, X } from "lucide-react";
+import { BrainCircuit, CalendarPlus, Download, RefreshCw, UserRoundPlus, X } from "lucide-react";
 import { useState } from "react";
 
 import type { AccountOptions, TeamMember } from "@/shared/api/generated/model";
 import { enrichAccounts } from "@/shared/api/generated/prospecting/prospecting";
 import { isApiError } from "@/shared/api/http";
 import { assignAccounts } from "@/shared/api/legacy";
+import { researchAccount, tagAccounts } from "@/shared/api/legacyAccounts";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
+import { eachLimited } from "@/shared/lib/eachLimited";
 import { formatNumber } from "@/shared/lib/format";
 import { Button, Dialog, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
+import { EventPicker } from "./EventPicker";
 import { accountsCsv } from "./exportCsv";
 import type { useAccountSelection } from "./useAccountSelection";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
 type Selection = ReturnType<typeof useAccountSelection>;
-type Busy = null | "enrich" | "ae" | "sdr" | "export";
+type Busy = null | "enrich" | "research" | "event" | "ae" | "sdr" | "export";
+type Confirm = null | "enrich" | "research";
 
-// Bigger selections ask first: every enrichment spends provider credits.
-const CONFIRM_ENRICH_OVER = 25;
+// Enrichment spends an Apollo credit per account, so more than one asks first.
+// Research is free of provider credits but runs Claude for each account, so bigger batches ask too.
+const CONFIRM_ENRICH_OVER = 1;
+const CONFIRM_RESEARCH_OVER = 10;
 
 function chunks<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, index * size + size));
@@ -33,8 +39,8 @@ interface Props {
 export function AccountBulkBar({ selection, options, team, isAdmin }: Props) {
   const refresh = useRefreshAccounts();
   const [busy, setBusy] = useState<Busy>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [picking, setPicking] = useState<"ae" | "sdr" | null>(null);
+  const [confirming, setConfirming] = useState<Confirm>(null);
+  const [picking, setPicking] = useState<"ae" | "sdr" | "event" | null>(null);
   if (selection.count === 0) return null;
 
   const run = async (kind: Busy, action: () => Promise<void>) => {
@@ -65,6 +71,26 @@ export function AccountBulkBar({ selection, options, team, isAdmin }: Props) {
       window.setTimeout(() => refresh(), 5000);
     });
 
+  const research = () =>
+    run("research", async () => {
+      const rows = await selection.resolve();
+      const { done, failed } = await eachLimited(rows, 4, (row) => researchAccount(row.id));
+      toast.success(`Researching ${formatNumber(done)} account${done === 1 ? "" : "s"}`, {
+        description: `Briefs, buying signals and ICP scores fill in over the next few minutes.${failed ? ` ${formatNumber(failed)} skipped: not yours to edit.` : ""}`,
+      });
+      selection.clear();
+    });
+
+  const tag = (event: string) =>
+    run("event", async () => {
+      const rows = await selection.resolve();
+      let changed = 0;
+      for (const ids of chunks(rows.map((row) => row.id), 200)) changed += (await tagAccounts(event, ids)).companies_changed;
+      toast.success(`${event} added to ${formatNumber(changed)} account${changed === 1 ? "" : "s"}`);
+      selection.clear();
+      refresh();
+    });
+
   const assign = (role: "ae" | "sdr", userId: string | null) =>
     run(role, async () => {
       const rows = await selection.resolve();
@@ -90,9 +116,28 @@ export function AccountBulkBar({ selection, options, team, isAdmin }: Props) {
       className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1.5 pl-3 font-ui text-sm text-fg shadow-pop"
     >
       <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{label} selected</span>
-      <Button size="sm" loading={busy === "enrich"} onClick={() => (selection.count > CONFIRM_ENRICH_OVER ? setConfirming(true) : void enrich())}>
+      <Button size="sm" loading={busy === "research"} onClick={() => (selection.count > CONFIRM_RESEARCH_OVER ? setConfirming("research") : void research())}>
+        <BrainCircuit /> Research
+      </Button>
+      <Button size="sm" loading={busy === "enrich"} onClick={() => (selection.count > CONFIRM_ENRICH_OVER ? setConfirming("enrich") : void enrich())}>
         <RefreshCw /> Enrich
       </Button>
+      <Popover open={picking === "event"} onOpenChange={(open) => setPicking(open ? "event" : null)}>
+        <PopoverTrigger asChild>
+          <Button size="sm" loading={busy === "event"}>
+            <CalendarPlus /> Event
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent side="top" className="w-64">
+          <EventPicker
+            events={options?.events ?? []}
+            onPick={(event) => {
+              setPicking(null);
+              void tag(event);
+            }}
+          />
+        </PopoverContent>
+      </Popover>
       {isAdmin
         ? (["ae", "sdr"] as const).map((role) => (
             <Popover key={role} open={picking === role} onOpenChange={(open) => setPicking(open ? role : null)}>
@@ -122,26 +167,31 @@ export function AccountBulkBar({ selection, options, team, isAdmin }: Props) {
       </Button>
 
       <Dialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={`Enrich ${label.toLowerCase()} accounts?`}
-        description="Each lookup uses data-provider credits. Accounts you can't edit, or that are already enriching, are skipped. Manual edits are never overwritten."
+        open={confirming !== null}
+        onOpenChange={(open) => !open && setConfirming(null)}
+        title={confirming === "research" ? `Research ${label.toLowerCase()} accounts?` : `Enrich ${label.toLowerCase()} accounts?`}
+        description={
+          confirming === "research"
+            ? "Claude reads the web and each account's own prospects, then writes its brief, buying signals and ICP score. No Apollo or Hunter credits."
+            : `Each account looked up uses an Apollo credit: up to ${formatNumber(selection.count)} credits. Accounts you can't edit, or that are already enriching, are skipped. Manual edits are never overwritten.`
+        }
         footer={
           <>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button onClick={() => setConfirming(null)}>Cancel</Button>
             <Button
               variant="primary"
               onClick={() => {
-                setConfirming(false);
-                void enrich();
+                const kind = confirming;
+                setConfirming(null);
+                void (kind === "research" ? research() : enrich());
               }}
             >
-              Enrich {formatNumber(selection.count)}
+              {confirming === "research" ? "Research" : "Enrich"} {formatNumber(selection.count)}
             </Button>
           </>
         }
       >
-        <p className="text-sm text-fg-muted">They run one after another in the background; the list updates as they finish.</p>
+        <p className="text-sm text-fg-muted">They run in the background; the list updates as they finish.</p>
       </Dialog>
     </div>
   );

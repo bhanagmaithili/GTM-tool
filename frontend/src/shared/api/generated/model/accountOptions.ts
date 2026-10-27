@@ -9,7 +9,10 @@ import type { Option } from './option';
 export interface AccountOptions {
   dispositions: Option[];
   events: string[];
+  journey_stages: string[];
   lanes: Option[];
+  /** An account nobody has touched for this long has gone quiet. */
+  quiet_after_days: number;
   statuses: Option[];
   tiers: Option[];
 }

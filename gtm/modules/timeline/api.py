@@ -39,6 +39,7 @@ _meetings = table(
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name"), column("last_name"))
 _deals = table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("deleted_at"))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
+_companies = table("companies", column("id", UUID), column("enrichment_cache", JSONB))
 
 
 class RecordRef(BaseModel):
@@ -109,8 +110,33 @@ def _activities_query(scope) -> Select:
     )
 
 
-async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int) -> TimelinePage:
-    """Merge activities (and meetings) newest first, cursor-paged on (time, id)."""
+def _account_log(cache: Any) -> list[tuple[datetime, str, TimelineEvent]]:
+    """The account's own log (notes, imports, owner changes), kept on the account by the classic app."""
+    entries = cache.get("activity_log") if isinstance(cache, dict) else None
+    events = []
+    for index, entry in enumerate(entries if isinstance(entries, list) else []):
+        try:
+            at = datetime.fromisoformat(str(entry["at"])).replace(tzinfo=None)
+        except (KeyError, TypeError, ValueError):
+            continue
+        note = entry.get("action") == "note"
+        actor = entry.get("actor_name")
+        events.append((at, f"log-{index:03d}", TimelineEvent(
+            id=f"log:{index}:{at.isoformat()}",
+            kind="note" if note else "account_log",
+            occurred_at=at,
+            title=f"Note by {actor}" if note and actor else "Note" if note else _preview(entry.get("message")) or "Account updated",
+            body=_preview(entry.get("message")) if note else None,
+            actor=None,
+            prospect=None,
+            deal=None,
+            details={"by": actor} if actor else {},
+        )))  # fmt: skip
+    return events
+
+
+async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int, extra=()) -> TimelinePage:
+    """Merge activities (and meetings, and any extra events) newest first, cursor-paged on (time, id)."""
     before = _decode(cursor) if cursor else None
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     if before:
@@ -152,6 +178,7 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
                 details={k: v for k, v in {"status": row.status, "meeting_type": row.meeting_type}.items() if v},
             )))  # fmt: skip
 
+    events.extend(item for item in extra if not before or (item[0], item[1]) < before)
     events.sort(key=lambda item: (item[0], item[1]), reverse=True)
     page, more = events[:limit], len(events) > limit
     next_cursor = _encode(page[-1][0], page[-1][1]) if more and page else None
@@ -166,13 +193,14 @@ async def get_account_timeline(
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
 ) -> TimelinePage:
-    """Everything on the account: its prospects' and deals' activities, and its meetings."""
+    """Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log."""
     contact_ids = select(_contacts.c.id).where(_contacts.c.company_id == account_id)
     deal_ids = select(_deals.c.id).where(_deals.c.company_id == account_id, _deals.c.deleted_at.is_(None))
     acts = _activities_query(or_(_activities.c.contact_id.in_(contact_ids), _activities.c.deal_id.in_(deal_ids)))
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.company_id == account_id)
-    return await _page(session, acts, meets, cursor, limit)
+    cache = await session.scalar(select(_companies.c.enrichment_cache).where(_companies.c.id == account_id))
+    return await _page(session, acts, meets, cursor, limit, _account_log(cache))
 
 
 @router.get("/prospects/{prospect_id}", response_model=TimelinePage)

@@ -8,7 +8,6 @@ import type { PersonCandidateRead } from "@/shared/api/generated/model";
 import { addPeople, searchPeople } from "@/shared/api/generated/prospecting/prospecting";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
-import { useFlag } from "@/shared/session/me";
 import { Avatar, Button, Dialog, EmptyState, ErrorState, Pagination, Skeleton, Tag, toast } from "@/shared/ui";
 import { AccountSearch } from "./AccountSearch";
 import { PeopleCriteria, type Criteria } from "./PeopleCriteria";
@@ -29,6 +28,8 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Find people at this account; without one, the sheet asks which account first. */
   account?: Target;
+  /** A search to start from, e.g. the titles for a buying role the account is missing. */
+  initialCriteria?: Partial<Criteria>;
 }
 
 interface Added {
@@ -76,14 +77,13 @@ function Candidate({ person, checked, onToggle, onLeave }: CandidateProps) {
 }
 
 /** Find the right people at an account and add them as prospects, owned like the account. */
-export function FindPeopleSheet({ open, onOpenChange, account: given }: Props) {
+export function FindPeopleSheet({ open, onOpenChange, account: given, initialCriteria }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
   const refresh = useRefreshProspects();
-  const accountsV2 = useFlag("accounts_v2");
   const [account, setAccount] = useState<Target | null>(given ?? null);
-  const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
+  const [criteria, setCriteria] = useState<Criteria>({ ...NO_CRITERIA, ...initialCriteria });
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Map<string, PersonCandidateRead>>(new Map());
   // Said inside the sheet: it's modal, so a toast's button behind it can't be clicked.
@@ -188,6 +188,7 @@ export function FindPeopleSheet({ open, onOpenChange, account: given }: Props) {
           ) : null}
           <PeopleCriteria
             busy={results.isFetching}
+            initial={criteria}
             onSearch={(next) => {
               setCriteria(next);
               setPage(1);
@@ -204,7 +205,7 @@ export function FindPeopleSheet({ open, onOpenChange, account: given }: Props) {
                 <Button size="xs" onClick={() => go(`/prospects/${added.prospectIds[0]}`)}>
                   Open
                 </Button>
-              ) : accountsV2 && accountPage && location.pathname !== accountPage && added.created ? (
+              ) : accountPage && location.pathname !== accountPage && added.created ? (
                 <Button size="xs" onClick={() => go(`${accountPage}?tab=prospects`)}>
                   View on account
                 </Button>

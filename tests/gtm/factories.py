@@ -67,7 +67,7 @@ async def make_account(
     domain: str | None = None,
     **columns: Any,
 ) -> uuid.UUID:
-    """An account in its own sourcing batch (a trigger requires one)."""
+    """An account in its own sourcing batch (a trigger requires one), with a Zippy ID like most accounts have."""
     batch_id = uuid.uuid4()
     await session.execute(
         text(
@@ -77,7 +77,10 @@ async def make_account(
         {"id": batch_id},
     )
     account_id = uuid.uuid4()
-    values = {"id": account_id, "name": name, "domain": domain or f"{account_id.hex[:10]}.example", "sourcing_batch_id": batch_id, **columns}
+    values = {
+        "id": account_id, "name": name, "domain": domain or f"{account_id.hex[:10]}.example", "sourcing_batch_id": batch_id,
+        "email_cc_alias": f"account-{account_id.hex[:10]}", **columns,
+    }  # fmt: skip
     names = ", ".join(values)
     params = ", ".join(f":{key}" for key in values)
     await session.execute(text(f"INSERT INTO companies ({names}) VALUES ({params})"), values)

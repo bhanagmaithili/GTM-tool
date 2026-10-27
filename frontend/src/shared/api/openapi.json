@@ -194,6 +194,59 @@
             ],
             "title": "Industry"
           },
+          "intent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hot",
+                  "warm",
+                  "cold"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "intent_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recotap's intent score, 1-100; None until Recotap scores the account.",
+            "title": "Intent Score"
+          },
+          "journey_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recotap journey stage (a live deal's stage first).",
+            "title": "Journey Stage"
+          },
+          "last_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The team's latest call, email, LinkedIn or WhatsApp touch or meeting.",
+            "title": "Last Touch At"
+          },
           "lead_origin": {
             "anyOf": [
               {
@@ -394,6 +447,18 @@
               }
             ],
             "title": "Why Now"
+          },
+          "zippy_cc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "CC this address on an email and it lands on the account.",
+            "title": "Zippy Cc"
           }
         },
         "required": [
@@ -418,6 +483,10 @@
           "enriched_at",
           "created_at",
           "updated_at",
+          "intent_score",
+          "intent",
+          "journey_stage",
+          "last_touch_at",
           "additional_domains",
           "vertical",
           "region",
@@ -439,9 +508,89 @@
           "created_by_name",
           "deal_count",
           "provenance",
+          "zippy_cc",
           "version"
         ],
         "title": "AccountDetail",
+        "type": "object"
+      },
+      "AccountEngagement": {
+        "properties": {
+          "committee": {
+            "items": {
+              "$ref": "#/components/schemas/CommitteeRole"
+            },
+            "title": "Committee",
+            "type": "array"
+          },
+          "last_touch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastTouch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meetings_held_90d": {
+            "title": "Meetings Held 90D",
+            "type": "integer"
+          },
+          "missing_roles": {
+            "description": "Buying roles with nobody in them yet.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Roles",
+            "type": "array"
+          },
+          "next_meeting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextMeeting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prospects": {
+            "title": "Prospects",
+            "type": "integer"
+          },
+          "relationships": {
+            "items": {
+              "$ref": "#/components/schemas/Relationship"
+            },
+            "title": "Relationships",
+            "type": "array"
+          },
+          "touches_30d": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelCount"
+            },
+            "title": "Touches 30D",
+            "type": "array"
+          },
+          "untouched": {
+            "description": "Prospects nobody has called, emailed or messaged yet.",
+            "title": "Untouched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "committee",
+          "missing_roles",
+          "prospects",
+          "untouched",
+          "last_touch",
+          "touches_30d",
+          "relationships",
+          "next_meeting",
+          "meetings_held_90d"
+        ],
+        "title": "AccountEngagement",
         "type": "object"
       },
       "AccountLink": {
@@ -579,6 +728,59 @@
             ],
             "title": "Industry"
           },
+          "intent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hot",
+                  "warm",
+                  "cold"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "intent_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recotap's intent score, 1-100; None until Recotap scores the account.",
+            "title": "Intent Score"
+          },
+          "journey_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Recotap journey stage (a live deal's stage first).",
+            "title": "Journey Stage"
+          },
+          "last_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The team's latest call, email, LinkedIn or WhatsApp touch or meeting.",
+            "title": "Last Touch At"
+          },
           "lead_origin": {
             "anyOf": [
               {
@@ -667,7 +869,11 @@
           "prospect_count",
           "enriched_at",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "intent_score",
+          "intent",
+          "journey_stage",
+          "last_touch_at"
         ],
         "title": "AccountListItem",
         "type": "object"
@@ -688,12 +894,24 @@
             "title": "Events",
             "type": "array"
           },
+          "journey_stages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Journey Stages",
+            "type": "array"
+          },
           "lanes": {
             "items": {
               "$ref": "#/components/schemas/Option"
             },
             "title": "Lanes",
             "type": "array"
+          },
+          "quiet_after_days": {
+            "description": "An account nobody has touched for this long has gone quiet.",
+            "title": "Quiet After Days",
+            "type": "integer"
           },
           "statuses": {
             "items": {
@@ -715,7 +933,9 @@
           "tiers",
           "dispositions",
           "lanes",
-          "events"
+          "events",
+          "journey_stages",
+          "quiet_after_days"
         ],
         "title": "AccountOptions",
         "type": "object"
@@ -1010,6 +1230,52 @@
         "title": "AccountRef",
         "type": "object"
       },
+      "AccountSignals": {
+        "properties": {
+          "news": {
+            "items": {
+              "$ref": "#/components/schemas/NewsSignal"
+            },
+            "title": "News",
+            "type": "array"
+          },
+          "recotap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecotapIntent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "research": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchSignals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warm_intros": {
+            "items": {
+              "$ref": "#/components/schemas/WarmIntro"
+            },
+            "title": "Warm Intros",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recotap",
+          "news",
+          "research",
+          "warm_intros"
+        ],
+        "title": "AccountSignals",
+        "type": "object"
+      },
       "AccountSummary": {
         "properties": {
           "engaged": {
@@ -1018,6 +1284,25 @@
           },
           "hot": {
             "title": "Hot",
+            "type": "integer"
+          },
+          "intent_hot": {
+            "title": "Intent Hot",
+            "type": "integer"
+          },
+          "intent_warm": {
+            "title": "Intent Warm",
+            "type": "integer"
+          },
+          "journey": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyCount"
+            },
+            "title": "Journey",
+            "type": "array"
+          },
+          "never_touched": {
+            "title": "Never Touched",
             "type": "integer"
           },
           "prospects": {
@@ -1048,7 +1333,11 @@
           "engaged",
           "unresolved_domains",
           "unenriched",
-          "prospects"
+          "prospects",
+          "intent_hot",
+          "intent_warm",
+          "journey",
+          "never_touched"
         ],
         "title": "AccountSummary",
         "type": "object"
@@ -2131,6 +2420,136 @@
           "oldest"
         ],
         "title": "CatchUp",
+        "type": "object"
+      },
+      "ChannelCount": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "count"
+        ],
+        "title": "ChannelCount",
+        "type": "object"
+      },
+      "CommitteeMember": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Touch At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "sequence_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "touches": {
+            "title": "Touches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "seniority",
+          "touches",
+          "last_touch_at",
+          "sequence_status"
+        ],
+        "title": "CommitteeMember",
+        "type": "object"
+      },
+      "CommitteeRole": {
+        "description": "One buying role from the workspace's persona picklist, with the account's prospects in it.",
+        "properties": {
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/CommitteeMember"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "persona": {
+            "title": "Persona",
+            "type": "string"
+          }
+        },
+        "required": [
+          "persona",
+          "label",
+          "hint",
+          "people"
+        ],
+        "title": "CommitteeRole",
         "type": "object"
       },
       "CompanyCandidateRead": {
@@ -4326,6 +4745,54 @@
         "title": "HistoryEntry",
         "type": "object"
       },
+      "JourneyCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "count"
+        ],
+        "title": "JourneyCount",
+        "type": "object"
+      },
+      "LastTouch": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "channel",
+          "by"
+        ],
+        "title": "LastTouch",
+        "type": "object"
+      },
       "LevelSuggestion": {
         "description": "What the attendee list implies, and how much of it could be seen.",
         "properties": {
@@ -5858,6 +6325,90 @@
           "prospects"
         ],
         "title": "NewLead",
+        "type": "object"
+      },
+      "NewsSignal": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "source",
+          "title",
+          "url",
+          "summary",
+          "published_at"
+        ],
+        "title": "NewsSignal",
+        "type": "object"
+      },
+      "NextMeeting": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "at"
+        ],
+        "title": "NextMeeting",
         "type": "object"
       },
       "Objection": {
@@ -7589,6 +8140,178 @@
         "title": "Recording",
         "type": "object"
       },
+      "RecotapIntent": {
+        "description": "Recotap's read of the account, merged across its domains.",
+        "properties": {
+          "advertising": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advertising"
+          },
+          "bombora": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bombora"
+          },
+          "engagement": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hot",
+                  "warm",
+                  "cold"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engagement"
+          },
+          "g2": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "G2"
+          },
+          "icp_fit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icp Fit"
+          },
+          "journey_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "crm",
+                  "recotap"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journey Source"
+          },
+          "journey_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the account is: a live deal's stage when there is one, else Recotap's.",
+            "title": "Journey Stage"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "recotap_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recotap Stage"
+          },
+          "sample": {
+            "description": "Generated sandbox data, not Recotap's.",
+            "title": "Sample",
+            "type": "boolean"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-100; None until Recotap scores the account.",
+            "title": "Score"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "required": [
+          "score",
+          "engagement",
+          "journey_stage",
+          "journey_source",
+          "recotap_stage",
+          "icp_fit",
+          "website",
+          "g2",
+          "bombora",
+          "advertising",
+          "last_activity_at",
+          "synced_at",
+          "sample"
+        ],
+        "title": "RecotapIntent",
+        "type": "object"
+      },
       "Ref": {
         "properties": {
           "id": {
@@ -7606,6 +8329,37 @@
           "name"
         ],
         "title": "Ref",
+        "type": "object"
+      },
+      "Relationship": {
+        "description": "A teammate who knows the account, by how recently and often they've worked it.",
+        "properties": {
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "touches": {
+            "title": "Touches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person",
+          "touches",
+          "last_at"
+        ],
+        "title": "Relationship",
         "type": "object"
       },
       "Reply": {
@@ -7655,6 +8409,85 @@
           "at"
         ],
         "title": "Reply",
+        "type": "object"
+      },
+      "ResearchSignal": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "detail"
+        ],
+        "title": "ResearchSignal",
+        "type": "object"
+      },
+      "ResearchSignals": {
+        "description": "What the ICP research (web search and Claude) found for and against buying now.",
+        "properties": {
+          "classification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "negative": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchSignal"
+            },
+            "title": "Negative",
+            "type": "array"
+          },
+          "positive": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchSignal"
+            },
+            "title": "Positive",
+            "type": "array"
+          }
+        },
+        "required": [
+          "positive",
+          "negative",
+          "classification",
+          "confidence",
+          "evidence"
+        ],
+        "title": "ResearchSignals",
         "type": "object"
       },
       "SequenceDetail": {
@@ -8950,6 +9783,127 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WarmIntro": {
+        "description": "A path in through one of Beacon's angel investors.",
+        "properties": {
+          "approach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approach"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "strength": {
+            "description": "1 (weak) to 5 (strong).",
+            "title": "Strength",
+            "type": "integer"
+          },
+          "through": {
+            "title": "Through",
+            "type": "string"
+          },
+          "through_linkedin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through Linkedin"
+          },
+          "through_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through Role"
+          },
+          "to": {
+            "$ref": "#/components/schemas/WarmIntroPerson"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "through",
+          "through_role",
+          "through_linkedin",
+          "to",
+          "strength",
+          "path",
+          "why",
+          "approach"
+        ],
+        "title": "WarmIntro",
+        "type": "object"
+      },
+      "WarmIntroPerson": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title"
+        ],
+        "title": "WarmIntroPerson",
+        "type": "object"
       }
     }
   },
@@ -8976,7 +9930,10 @@
                 "name_desc",
                 "enriched_first",
                 "unenriched_first",
-                "updated"
+                "updated",
+                "intent_desc",
+                "touched_asc",
+                "touched_desc"
               ],
               "title": "Sort",
               "type": "string"
@@ -9150,6 +10107,59 @@
                 }
               ],
               "title": "Enriched"
+            }
+          },
+          {
+            "in": "query",
+            "name": "intent",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "hot",
+                  "warm",
+                  "cold",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Intent",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "journey",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Journey",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "touched",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "never",
+                    "quiet",
+                    "recent"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Touched"
             }
           },
           {
@@ -9398,6 +10408,59 @@
               ],
               "title": "Enriched"
             }
+          },
+          {
+            "in": "query",
+            "name": "intent",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "hot",
+                  "warm",
+                  "cold",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Intent",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "journey",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Journey",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "touched",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "never",
+                    "quiet",
+                    "recent"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Touched"
+            }
           }
         ],
         "responses": {
@@ -9522,6 +10585,50 @@
         ]
       }
     },
+    "/api/v2/accounts/{account_id}/engagement": {
+      "get": {
+        "description": "The buying committee, who on the team knows the account, and how recently it was worked.",
+        "operationId": "get_account_engagement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountEngagement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Account Engagement",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/v2/accounts/{account_id}/history": {
       "get": {
         "operationId": "get_account_history",
@@ -9564,6 +10671,50 @@
           }
         },
         "summary": "Get Account History",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/{account_id}/signals": {
+      "get": {
+        "description": "Recotap intent, news, the research's buying signals and warm intros.",
+        "operationId": "get_account_signals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSignals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Account Signals",
         "tags": [
           "accounts"
         ]
@@ -12576,7 +13727,7 @@
     },
     "/api/v2/timeline/accounts/{account_id}": {
       "get": {
-        "description": "Everything on the account: its prospects' and deals' activities, and its meetings.",
+        "description": "Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log.",
         "operationId": "get_account_timeline",
         "parameters": [
           {

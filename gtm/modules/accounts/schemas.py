@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from gtm.platform.schemas import FieldSource, PersonRef
 from gtm.platform.types import UtcDatetime
 
-AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated"]
+AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated", "intent_desc", "touched_asc", "touched_desc"]
 
 
 class AccountListItem(BaseModel):
@@ -33,6 +33,15 @@ class AccountListItem(BaseModel):
     enriched_at: UtcDatetime | None
     created_at: UtcDatetime
     updated_at: UtcDatetime
+    intent_score: int | None = Field(description="Recotap's intent score, 1-100; None until Recotap scores the account.")
+    intent: Literal["hot", "warm", "cold"] | None
+    journey_stage: str | None = Field(description="Recotap journey stage (a live deal's stage first).")
+    last_touch_at: UtcDatetime | None = Field(description="The team's latest call, email, LinkedIn or WhatsApp touch or meeting.")
+
+
+class JourneyCount(BaseModel):
+    stage: str
+    count: int
 
 
 class AccountSummary(BaseModel):
@@ -43,6 +52,10 @@ class AccountSummary(BaseModel):
     unresolved_domains: int
     unenriched: int
     prospects: int
+    intent_hot: int
+    intent_warm: int
+    journey: list[JourneyCount]
+    never_touched: int
 
 
 class AccountDetail(AccountListItem):
@@ -67,6 +80,7 @@ class AccountDetail(AccountListItem):
     created_by_name: str | None
     deal_count: int
     provenance: dict[str, FieldSource]
+    zippy_cc: str | None = Field(description="CC this address on an email and it lands on the account.")
     version: int
 
 
@@ -114,3 +128,131 @@ class AccountOptions(BaseModel):
     dispositions: list[Option]
     lanes: list[Option]
     events: list[str]
+    journey_stages: list[str]
+    quiet_after_days: int = Field(description="An account nobody has touched for this long has gone quiet.")
+
+
+class CommitteeMember(BaseModel):
+    id: uuid.UUID
+    name: str
+    title: str | None
+    seniority: str | None
+    touches: int
+    last_touch_at: UtcDatetime | None
+    sequence_status: str | None
+
+
+class CommitteeRole(BaseModel):
+    """One buying role from the workspace's persona picklist, with the account's prospects in it."""
+
+    persona: str
+    label: str
+    hint: str | None
+    people: list[CommitteeMember]
+
+
+class LastTouch(BaseModel):
+    at: UtcDatetime
+    channel: str
+    by: PersonRef | None
+
+
+class ChannelCount(BaseModel):
+    channel: str
+    count: int
+
+
+class Relationship(BaseModel):
+    """A teammate who knows the account, by how recently and often they've worked it."""
+
+    person: PersonRef | None
+    touches: int
+    last_at: UtcDatetime
+
+
+class NextMeeting(BaseModel):
+    id: uuid.UUID
+    title: str
+    at: UtcDatetime
+
+
+class AccountEngagement(BaseModel):
+    committee: list[CommitteeRole]
+    missing_roles: list[str] = Field(description="Buying roles with nobody in them yet.")
+    prospects: int
+    untouched: int = Field(description="Prospects nobody has called, emailed or messaged yet.")
+    last_touch: LastTouch | None
+    touches_30d: list[ChannelCount]
+    relationships: list[Relationship]
+    next_meeting: NextMeeting | None
+    meetings_held_90d: int
+
+
+class RecotapIntent(BaseModel):
+    """Recotap's read of the account, merged across its domains."""
+
+    score: int | None = Field(description="0-100; None until Recotap scores the account.")
+    engagement: Literal["hot", "warm", "cold"] | None
+    journey_stage: str | None = Field(description="Where the account is: a live deal's stage when there is one, else Recotap's.")
+    journey_source: Literal["crm", "recotap"] | None
+    recotap_stage: str | None
+    icp_fit: str | None
+    website: int | None
+    g2: int | None
+    bombora: int | None
+    advertising: int | None
+    last_activity_at: UtcDatetime | None
+    synced_at: UtcDatetime | None
+    sample: bool = Field(description="Generated sandbox data, not Recotap's.")
+
+
+class NewsSignal(BaseModel):
+    id: uuid.UUID
+    kind: str
+    source: str
+    title: str
+    url: str | None
+    summary: str | None
+    published_at: UtcDatetime
+
+
+class ResearchSignal(BaseModel):
+    label: str
+    detail: str
+
+
+class ResearchSignals(BaseModel):
+    """What the ICP research (web search and Claude) found for and against buying now."""
+
+    positive: list[ResearchSignal]
+    negative: list[ResearchSignal]
+    classification: str | None
+    confidence: str | None
+    evidence: str | None
+
+
+class WarmIntroPerson(BaseModel):
+    id: uuid.UUID
+    name: str
+    title: str | None
+
+
+class WarmIntro(BaseModel):
+    """A path in through one of Beacon's angel investors."""
+
+    id: uuid.UUID
+    through: str
+    through_role: str | None
+    through_linkedin: str | None
+    to: WarmIntroPerson
+    strength: int = Field(description="1 (weak) to 5 (strong).")
+    path: str | None
+    why: str | None
+    approach: str | None
+
+
+class AccountSignals(BaseModel):
+    recotap: RecotapIntent | None
+    news: list[NewsSignal]
+    research: ResearchSignals | None
+    warm_intros: list[WarmIntro]

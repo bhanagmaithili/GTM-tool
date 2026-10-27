@@ -14,9 +14,6 @@ import type { User as UserRecord } from "../../types";
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/pipeline": { title: "Pipeline", subtitle: "Track movement across every revenue stage" },
-  "/account-sourcing": { title: "Account Sourcing", subtitle: "Source, import, and prioritize target accounts" },
-  "/import": { title: "Account Sourcing", subtitle: "Upload target account CSVs and run bulk prospecting" },
-  "/companies": { title: "Account Sourcing", subtitle: "Target accounts and ICP fit" },
   "/marketing-inbound": { title: "Marketing Inbound", subtitle: "Leads sourced by marketing" },
   "/prospecting": { title: "Prospecting", subtitle: "Activate contacts, personas, and outreach readiness" },
   "/contacts": { title: "Prospecting", subtitle: "Stakeholders, personas, and outreach" },

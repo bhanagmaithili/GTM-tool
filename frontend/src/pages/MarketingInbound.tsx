@@ -5,15 +5,13 @@ import { useAuth } from "../lib/AuthContext";
 import { useToast } from "../lib/ToastContext";
 import { marketingEventMoveApi, type EventMoveOptions, type EventMoveResult } from "../lib/api/marketing";
 
-// Marketing Inbound — marketing-sourced accounts and prospects, kept out of
-// Account Sourcing and Prospecting and worked end to end here. The Accounts and
-// Prospects views are the regular Account Sourcing / Prospecting screens; while
-// the URL is under /marketing-inbound the API layer scopes every list, summary,
-// export and bulk call to marketing leads (see withLeadOrigin in lib/api/core.ts).
+// Marketing Inbound — the marketing hub: overall performance and the event-tag
+// import. Its Accounts and Prospects tabs open the rebuilt lists, filtered to
+// marketing-sourced leads (?origin=marketing).
 const TABS = [
+  { to: "overall", label: "Overall Performance" },
   { to: "accounts", label: "Accounts" },
   { to: "prospects", label: "Prospects" },
-  { to: "overall", label: "Overall Performance" },
 ];
 
 const LINE = "#e3e9f2";

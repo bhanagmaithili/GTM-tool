@@ -70,7 +70,7 @@ jobs:
       # 2026-10-27, after the classic prospect and deal pages went; mostly
       # unused variables). Lower the number as they are cleaned up; never raise it.
       - name: Lint
-        run: npm run lint -- --max-warnings 95
+        run: npm run lint -- --max-warnings 27
 
       - name: Typecheck
         run: npx tsc --noEmit

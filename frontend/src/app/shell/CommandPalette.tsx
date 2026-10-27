@@ -31,7 +31,7 @@ import {
   Spinner,
 } from "@/shared/ui";
 import { useZippy } from "./legacy";
-import { MORE_PAGES, NAV, createActionsFor, hrefFor, preferRebuilt } from "./nav";
+import { MORE_PAGES, NAV, createActionsFor, preferRebuilt } from "./nav";
 
 function iconFor(kind: string): LucideIcon {
   const k = kind.toLowerCase();
@@ -56,7 +56,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [theme, setTheme] = useTheme();
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 200);
-  const flags = me?.flags ?? [];
   const search = useQuery({
     queryKey: ["shell", "search", term],
     queryFn: ({ signal }) => globalSearch(term, signal),
@@ -76,7 +75,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
 
   const q = query.trim();
   const pages = [...NAV.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
-  const creates = createActionsFor(Boolean(me?.is_admin), flags).filter((action) => matches(`New ${action.label}`, q));
+  const creates = createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));
   const sections = term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];
 
   return (
@@ -95,7 +94,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             {section.items.slice(0, 6).map((hit) => {
               const Icon = iconFor(hit.kind || section.key);
               return (
-                <CommandItem key={`${section.key}:${hit.id}`} value={`${section.key}:${hit.id}`} onSelect={() => go(preferRebuilt(hit.link, flags))}>
+                <CommandItem key={`${section.key}:${hit.id}`} value={`${section.key}:${hit.id}`} onSelect={() => go(preferRebuilt(hit.link))}>
                   <Icon />
                   <span className="min-w-0 truncate">{hit.title}</span>
                   {hit.subtitle ? <span className="min-w-0 truncate text-xs text-fg-muted">{hit.subtitle}</span> : null}
@@ -108,7 +107,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         {pages.length ? (
           <CommandGroup heading="Go to">
             {pages.map((item) => (
-              <CommandItem key={item.to} value={`go:${item.label}`} onSelect={() => go(hrefFor(item, flags))}>
+              <CommandItem key={item.to} value={`go:${item.label}`} onSelect={() => go(item.to)}>
                 <item.icon />
                 {item.label}
               </CommandItem>

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { ListAccountsSort } from './listAccountsSort';
+import type { ListAccountsIntentItem } from './listAccountsIntentItem';
 
 export type ListAccountsParams = {
 sort?: ListAccountsSort;
@@ -20,6 +21,9 @@ event?: string[];
 origin?: 'marketing' | 'all' | null;
 batch_id?: string | null;
 enriched?: boolean | null;
+intent?: ListAccountsIntentItem[];
+journey?: string[];
+touched?: 'never' | 'quiet' | 'recent' | null;
 /**
  * @minimum 1
  * @maximum 200

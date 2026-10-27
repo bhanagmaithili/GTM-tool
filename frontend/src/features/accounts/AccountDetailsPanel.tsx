@@ -1,11 +1,18 @@
-import type { ReactNode } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { Copy, Plus, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import type { AccountDetail, AccountOptions, AccountPatch, TeamMember } from "@/shared/api/generated/model";
+import { isApiError } from "@/shared/api/http";
+import { tagAccounts } from "@/shared/api/legacyAccounts";
 import { formatNumber } from "@/shared/lib/format";
-import { InlineEdit, SourceNote, Tag } from "@/shared/ui";
+import { Button, InlineEdit, Popover, PopoverContent, PopoverTrigger, SourceNote, Tag, Tooltip, toast } from "@/shared/ui";
 import { OwnerCell } from "./AccountCells";
-import { dispositionColor, labelFor, laneColor } from "./labels";
+import { AccountDomains } from "./AccountDomains";
 import { EnrichmentStatus } from "./EnrichmentStatus";
+import { EventPicker } from "./EventPicker";
+import { dispositionColor, labelFor, laneColor } from "./labels";
+import { useRefreshAccounts } from "./useRefreshAccounts";
 
 type Field = Exclude<keyof AccountPatch, "version">;
 
@@ -33,7 +40,52 @@ interface Props {
   team: TeamMember[] | undefined;
   isAdmin: boolean;
   canEdit: boolean;
-  save: (field: Field, value: string | number | null) => Promise<unknown>;
+  save: (field: Field, value: AccountPatch[Field]) => Promise<unknown>;
+}
+
+/** The events the account was at (or is tagged for), added and removed in place. */
+function Events({ account, options, canEdit }: { account: AccountDetail; options: AccountOptions | undefined; canEdit: boolean }) {
+  const refresh = useRefreshAccounts();
+  const [picking, setPicking] = useState(false);
+  const tag = useMutation({
+    mutationFn: ({ event, action }: { event: string; action: "add" | "remove" }) => tagAccounts(event, [account.id], action),
+    onSuccess: () => refresh(account.id),
+    onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't change the events"),
+  });
+  return (
+    <div className="flex min-h-7 flex-wrap items-center gap-1 py-1">
+      {account.events.map((event) => (
+        <Tag key={event} color="purple">
+          {event}
+          {canEdit ? (
+            <button type="button" aria-label={`Remove ${event}`} className="-mr-1 ml-0.5 rounded hover:opacity-70" onClick={() => tag.mutate({ event, action: "remove" })}>
+              <X className="size-3" />
+            </button>
+          ) : null}
+        </Tag>
+      ))}
+      {!account.events.length && !canEdit ? <span className="text-sm text-fg-subtle">—</span> : null}
+      {canEdit ? (
+        <Popover open={picking} onOpenChange={setPicking}>
+          <PopoverTrigger asChild>
+            <Button size="sm" variant="ghost" loading={tag.isPending}>
+              <Plus /> Event
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-64">
+            <EventPicker
+              events={options?.events ?? []}
+              exclude={account.events}
+              onPick={(event) => {
+                setPicking(false);
+                tag.mutate({ event, action: "add" });
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+      ) : null}
+    </div>
+  );
 }
 
 /** Owners, firmographics (editable in place, with sources) and enrichment. */
@@ -48,6 +100,26 @@ export function AccountDetailsPanel({ account, options, team, isAdmin, canEdit, 
 
   return (
     <div className="flex flex-col divide-y divide-line">
+      <Section title="Domains">
+        <Row label="Website">
+          <AccountDomains account={account} canEdit={canEdit} />
+        </Row>
+        {account.zippy_cc ? (
+          <Row label="Zippy CC">
+            <Tooltip content="CC this on an email and it's logged on the account">
+              <button
+                type="button"
+                className="flex min-h-7 max-w-full items-center gap-1.5 py-1 text-left text-sm text-fg hover:underline"
+                onClick={() => void navigator.clipboard.writeText(account.zippy_cc ?? "").then(() => toast.success("Zippy CC address copied"))}
+              >
+                <span className="truncate">{account.zippy_cc}</span>
+                <Copy aria-hidden className="size-3.5 shrink-0 text-fg-muted" />
+              </button>
+            </Tooltip>
+          </Row>
+        ) : null}
+      </Section>
+
       <Section title="Owners">
         <Row label="AE">
           <div className="py-0.5">
@@ -117,8 +189,17 @@ export function AccountDetailsPanel({ account, options, team, isAdmin, canEdit, 
         <Row label="Investors">
           <p className="py-1.5 text-sm break-words text-fg">{investors || <span className="text-fg-subtle">—</span>}</p>
         </Row>
-        <Row label="Domains">
-          <p className="py-1.5 text-sm break-words text-fg">{[account.domain, ...account.additional_domains].join(", ")}</p>
+        <Row label="Use cases">
+          <InlineEdit
+            label="Use cases"
+            emptyLabel="What they'd use Beacon for"
+            value={account.use_case.join(", ") || null}
+            readOnly={!canEdit}
+            onSave={(value) => save("use_case", (value ?? "").split(",").map((item) => item.trim()).filter(Boolean))}
+          />
+        </Row>
+        <Row label="Events">
+          <Events account={account} options={options} canEdit={canEdit} />
         </Row>
       </Section>
 

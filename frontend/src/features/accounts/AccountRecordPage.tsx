@@ -1,25 +1,32 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+
+import { RecordTasks } from "@/features/tasks/RecordTasks";
 
 import { useGetAccount, useGetAccountOptions } from "@/shared/api/generated/accounts/accounts";
 import type { AccountDetail, AccountOptions, MeRead, TeamMember } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
-import { formatNumber } from "@/shared/lib/format";
+import { accountTombstone } from "@/shared/api/legacyAccounts";
+import { formatDate, formatNumber } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
 import { AccountDeals } from "./AccountDeals";
 import { AccountDetailsPanel } from "./AccountDetailsPanel";
+import { AccountDialogs, type AccountDialog } from "./AccountDialogs";
 import { AccountHeader } from "./AccountHeader";
 import { AccountHistory } from "./AccountHistory";
+import { AccountNoteBox } from "./AccountNoteBox";
 import { AccountOverview } from "./AccountOverview";
 import { AccountProspects } from "./AccountProspects";
 import { AccountTimeline } from "./AccountTimeline";
 import { EditAccountDialog } from "./EditAccountDialog";
 import { StatusDialog } from "./StatusDialog";
 import { useAccountPatch } from "./useAccountPatch";
+import { useResearchAccount } from "./useResearchAccount";
 
-const TABS = ["overview", "activity", "prospects", "deals", "history"] as const;
+const TABS = ["overview", "activity", "prospects", "deals", "tasks", "history"] as const;
 type Tab = (typeof TABS)[number];
 const FIVE_MINUTES = 5 * 60_000;
 
@@ -36,7 +43,9 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
   const [params, setParams] = useSearchParams();
   const [editingAll, setEditingAll] = useState(false);
   const [changingStatus, setChangingStatus] = useState(false);
+  const [dialog, setDialog] = useState<AccountDialog | null>(null);
   const save = useAccountPatch(account);
+  const research = useResearchAccount(account.id);
 
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
   // View-as is read-only, and only the account's AE/SDR or an admin may edit it.
@@ -60,9 +69,12 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
         account={account}
         options={options}
         canEdit={canEdit}
+        isAdmin={isAdmin}
         backTo={backTo}
         onChangeStatus={() => setChangingStatus(true)}
         onEditAll={() => setEditingAll(true)}
+        onResearch={() => research.mutate()}
+        onDialog={setDialog}
       />
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 px-4 md:px-6">
@@ -76,12 +88,22 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
               <TabsTrigger value="deals">
                 Deals <span className="text-fg-subtle tabular-nums">{formatNumber(account.deal_count)}</span>
               </TabsTrigger>
+              <TabsTrigger value="tasks">Tasks</TabsTrigger>
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
             <TabsContent value="overview">
-              <AccountOverview account={account} options={options} canEdit={canEdit} save={save} openTab={openTab} />
+              <AccountOverview
+                account={account}
+                options={options}
+                canEdit={canEdit}
+                save={save}
+                openTab={openTab}
+                onResearch={() => research.mutate()}
+                researching={research.isPending}
+              />
             </TabsContent>
-            <TabsContent value="activity" className="py-5">
+            <TabsContent value="activity" className="flex flex-col gap-4 py-5">
+              {canEdit ? <AccountNoteBox accountId={account.id} /> : null}
               <AccountTimeline accountId={account.id} />
             </TabsContent>
             <TabsContent value="prospects" className="py-5">
@@ -89,6 +111,9 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
             </TabsContent>
             <TabsContent value="deals" className="py-5">
               <AccountDeals account={{ id: account.id, name: account.name }} />
+            </TabsContent>
+            <TabsContent value="tasks" className="py-5">
+              <RecordTasks entityType="company" entityId={account.id} name={account.name} team={team} meId={me?.id} canEdit={Boolean(me && !me.impersonated_by)} />
             </TabsContent>
             <TabsContent value="history" className="py-3">
               <AccountHistory accountId={account.id} options={options} />
@@ -105,7 +130,33 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
           <StatusDialog account={account} options={options} open={changingStatus} onOpenChange={setChangingStatus} />
         </>
       ) : null}
+      {dialog ? <AccountDialogs account={{ id: account.id, name: account.name }} dialog={dialog} onClose={() => setDialog(null)} /> : null}
     </Page>
+  );
+}
+
+/** Where a dead account link went: merged into another account, deleted, or never existed. */
+function Gone({ accountId, backTo }: { accountId: string; backTo: string }) {
+  const tombstone = useQuery({ queryKey: ["account-tombstone", accountId], queryFn: () => accountTombstone(accountId), retry: false });
+  const t = tombstone.data;
+  if (tombstone.isLoading) return <Skeleton className="mx-auto h-24 w-80" />;
+  const merged = t?.deleted && t.merged_into_id;
+  return (
+    <EmptyState
+      title={merged ? `${t?.name ?? "This account"} was merged into ${t?.merged_into_name}` : t?.deleted ? `${t.name ?? "This account"} was deleted` : "Account not found"}
+      description={
+        merged
+          ? "Its prospects, deals and history are on that account now."
+          : t?.deleted
+            ? `Deleted ${formatDate(t.deleted_at)}. An admin can restore it from Settings.`
+            : "The link may be wrong, or the account never existed."
+      }
+      action={
+        <Button asChild variant={merged ? "primary" : "secondary"}>
+          {merged ? <Link to={`/accounts/${t?.merged_into_id}`}>Open {t?.merged_into_name}</Link> : <Link to={backTo}>Back to accounts</Link>}
+        </Button>
+      }
+    />
   );
 }
 
@@ -142,15 +193,7 @@ export function AccountRecordPage() {
     return (
       <Page className="justify-center">
         {missing ? (
-          <EmptyState
-            title="Account not found"
-            description="It may have been deleted or merged into another account."
-            action={
-              <Button asChild>
-                <Link to={backTo}>Back to accounts</Link>
-              </Button>
-            }
-          />
+          <Gone accountId={id} backTo={backTo} />
         ) : (
           <ErrorState title="Couldn't load this account" action={<Button onClick={() => void account.refetch()}>Try again</Button>} />
         )}

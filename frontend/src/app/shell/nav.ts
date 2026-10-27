@@ -22,8 +22,8 @@ export interface CreateAction {
   hint: string;
   icon: LucideIcon;
   to: string;
-  /** Only for admins on this pilot flag. */
-  adminFlag?: string;
+  /** Only for admins (company search spends provider credits). */
+  adminOnly?: boolean;
 }
 
 // The classic pages open their create forms from these query parameters.
@@ -32,20 +32,17 @@ export const CREATE_ACTIONS: CreateAction[] = [
   { label: "Prospect", hint: "Add a person to work", icon: UserPlus, to: "/prospects?new=prospect" },
   { label: "Meeting", hint: "Log or schedule a call", icon: CalendarPlus, to: "/meetings?new=meeting" },
   { label: "Task", hint: "Assign a follow-up", icon: CheckSquare, to: "/tasks?new=task" },
-  { label: "Companies", hint: "Find companies and add them as accounts", icon: Sparkles, to: "/accounts/find", adminFlag: "accounts_v2" },
+  { label: "Companies", hint: "Find companies and add them as accounts", icon: Sparkles, to: "/accounts/find", adminOnly: true },
 ];
 
-export function createActionsFor(isAdmin: boolean, flags: readonly string[]): CreateAction[] {
-  return CREATE_ACTIONS.filter((action) => !action.adminFlag || (isAdmin && flags.includes(action.adminFlag)));
+export function createActionsFor(isAdmin: boolean): CreateAction[] {
+  return CREATE_ACTIONS.filter((action) => !action.adminOnly || isAdmin);
 }
 
 export interface NavItem {
   label: string;
   icon: LucideIcon;
-  /** The classic page. */
   to: string;
-  /** The rebuilt page, for users its pilot flag is on for. */
-  rebuilt?: { to: string; flag: string };
   /** Other paths that belong to this item, so it stays highlighted on its records. */
   also?: string[];
   /** "due": what My day's "Do now" lists. */
@@ -69,13 +66,8 @@ export const NAV: NavGroup[] = [
   {
     label: "Records",
     items: [
-      {
-        label: "Accounts",
-        icon: Building2,
-        to: "/account-sourcing",
-        rebuilt: { to: "/accounts", flag: "accounts_v2" },
-        also: ["/companies", "/import", "/accounts"],
-      },
+      // The classic sourcing, companies and import pages redirect here.
+      { label: "Accounts", icon: Building2, to: "/accounts", also: ["/account-sourcing", "/companies", "/import"] },
       { label: "Prospects", icon: Users, to: "/prospects", also: ["/prospecting", "/contacts", "/account-sourcing/contacts"] },
     ],
   },
@@ -105,30 +97,21 @@ export function isRebuiltPath(pathname: string): boolean {
   return REBUILT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-export function hrefFor(item: NavItem, flags: readonly string[]): string {
-  return item.rebuilt && flags.includes(item.rebuilt.flag) ? item.rebuilt.to : item.to;
-}
-
-export function isActive(item: NavItem, pathname: string, flags: readonly string[]): boolean {
-  const paths = [hrefFor(item, flags), item.to, ...(item.also ?? [])];
+export function isActive(item: NavItem, pathname: string): boolean {
+  const paths = [item.to, ...(item.also ?? [])];
   // Prospect records live under /account-sourcing/contacts, which mustn't light up Accounts.
-  if (item.to === "/account-sourcing" && pathname.startsWith("/account-sourcing/contacts")) return false;
+  if (item.to === "/accounts" && pathname.startsWith("/account-sourcing/contacts")) return false;
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
-/**
- * Send links into rebuilt pages: deals and prospects always (their classic
- * pages are gone), accounts when the user is on its pilot.
- */
-export function preferRebuilt(link: string, flags: readonly string[]): string {
+/** Send links (search results, notifications) into the rebuilt pages: the classic ones are gone. */
+export function preferRebuilt(link: string): string {
   const deal = /^\/(?:pipeline\?(?:.*&)?deal=|deals\/)([0-9a-f-]{36})(?:[&#].*)?$/i.exec(link);
   if (deal) return `/deals/${deal[1]}`;
   if (link === "/pipeline" || link.startsWith("/pipeline?")) return link.replace("/pipeline", "/deals");
   const prospect = /^\/(?:account-sourcing\/contacts|contacts)\/([0-9a-f-]{36})(?:[?#].*)?$/i.exec(link);
   if (prospect) return `/prospects/${prospect[1]}`;
-  if (flags.includes("accounts_v2")) {
-    const match = /^\/(?:account-sourcing|companies)\/([0-9a-f-]{36})(?:[?#].*)?$/i.exec(link);
-    if (match) return `/accounts/${match[1]}`;
-  }
+  const account = /^\/(?:account-sourcing|companies)\/([0-9a-f-]{36})(?:[?#].*)?$/i.exec(link);
+  if (account) return `/accounts/${account[1]}`;
   return link;
 }

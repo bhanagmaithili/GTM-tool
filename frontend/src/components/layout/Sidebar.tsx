@@ -13,13 +13,11 @@ import {
   PanelLeftOpen,
   Repeat,
   Megaphone,
-  Sparkles,
   Sun,
 } from "lucide-react";
 import { getCachedRolePermissions } from "../../lib/cachedFetch";
 import { useAuth } from "../../lib/AuthContext";
 import { useGetMyDayCount } from "@/shared/api/generated/my-day/my-day";
-import { useMe } from "@/shared/session/me";
 
 // Navigation is grouped so the rail reads as a focused command center rather
 // than a flat list. "Workspace" = the build-the-pipeline surfaces; "Insights"
@@ -31,9 +29,7 @@ const NAV_GROUPS = [
     items: [
       { to: "/my-day", label: "My day", description: "Today's callbacks, sequence steps, tasks, meetings and new leads in one list.", icon: Sun },
       { to: "/pipeline", label: "Pipeline", description: "Drag stages, manage forecast, and move revenue forward.", icon: KanbanSquare },
-      { to: "/account-sourcing", label: "Account Sourcing", description: "Import, score, and prioritize target accounts.", icon: Building2 },
-      // Pilot entry for the rebuilt Accounts module; shown only to users its flag is on for.
-      { to: "/accounts", label: "Accounts (new)", description: "Pilot: rebuilt accounts with enrichment and company search.", icon: Sparkles, flag: "accounts_v2" },
+      { to: "/accounts", label: "Accounts", description: "Import, enrich, score and assign target accounts.", icon: Building2 },
       { to: "/prospecting", label: "Prospecting", description: "Activate personas, ownership, and outreach readiness.", icon: UserSearch },
       { to: "/sequences", label: "Sequences", description: "Build outreach cadences and enroll contacts.", icon: Repeat },
       { to: "/marketing-inbound", label: "Marketing Inbound", description: "Marketing-sourced accounts and prospects, worked end to end.", icon: Megaphone },
@@ -85,7 +81,6 @@ function TaskBadge({ count, collapsed }: { count: number; collapsed: boolean }) 
 
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { isAdmin, user } = useAuth();
-  const flags = useMe().data?.flags ?? [];
   const [canManageTeam, setCanManageTeam] = useState(isAdmin);
   const { pathname } = useLocation();
   const due = useGetMyDayCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { enabled: Boolean(user), refetchInterval: 60_000, refetchOnWindowFocus: true, staleTime: 30_000 } });
@@ -141,7 +136,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         {NAV_GROUPS.map((group) => (
           <div className="crm-nav-group" key={group.label}>
             <p className="crm-nav-section-label">{group.label}</p>
-            {group.items.filter((item) => !item.flag || flags.includes(item.flag)).map((item) => {
+            {group.items.map((item) => {
               const Icon = item.icon;
               // Tasks opens from My day, so My day carries the badge and stays lit on /tasks.
               const isMyDay = item.to === "/my-day";

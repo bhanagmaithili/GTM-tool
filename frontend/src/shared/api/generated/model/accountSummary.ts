@@ -4,10 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { JourneyCount } from './journeyCount';
 
 export interface AccountSummary {
   engaged: number;
   hot: number;
+  intent_hot: number;
+  intent_warm: number;
+  journey: JourneyCount[];
+  never_touched: number;
   prospects: number;
   total: number;
   unenriched: number;

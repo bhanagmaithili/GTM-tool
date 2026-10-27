@@ -3366,20 +3366,27 @@ async def bulk_enrich_companies(
 
 
 @router.post("/companies/{company_id}/icp-research")
-async def icp_research_company(company_id: UUID, _user: CurrentUser, session: DBSession = None):
+async def icp_research_company(
+    company_id: UUID,
+    _user: CurrentUser,
+    session: DBSession = None,
+    free: bool = Query(default=False, description="Web search and Claude only: no Apollo or Hunter credits."),
+):
     """Run the full ICP intelligence pipeline for a single company.
 
     Uses web search, Apollo, website scraping, and Claude AI to produce
     comprehensive ICP analysis with TAL filtering and intent scoring.
+    ``free=true`` runs the credit-free variant the bulk research uses (the
+    account's existing contacts, web research and Claude).
     """
     company = await session.get(Company, company_id)
     if not company or not can_see_company(company, _user):
         raise HTTPException(status_code=404, detail="Company not found")
     authorize_company_edit(_user, company)
     try:
-        from app.tasks.enrichment import icp_research_single_task
+        from app.tasks.enrichment import icp_research_free_task, icp_research_single_task
 
-        task = icp_research_single_task.delay(str(company_id))
+        task = (icp_research_free_task if free else icp_research_single_task).delay(str(company_id))
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Failed to queue ICP research") from exc
     return {

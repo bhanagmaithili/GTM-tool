@@ -44,11 +44,11 @@ const QUICK_ACTIONS: QuickAction[] = [
   },
   {
     id: "accounts",
-    title: "Open Account Sourcing",
+    title: "Open Accounts",
     subtitle: "Import, score, and prioritize target accounts.",
     meta: "Quick Actions",
-    link: "/account-sourcing",
-    keywords: "accounts sourcing companies target icp",
+    link: "/accounts",
+    keywords: "accounts sourcing companies target icp import",
     icon: "accounts",
   },
   {

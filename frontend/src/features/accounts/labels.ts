@@ -30,6 +30,10 @@ const LANE: Record<string, TagColor> = {
   cold_strategic: "blue",
 };
 
+// Recotap's read of buying intent.
+const INTENT: Record<string, TagColor> = { hot: "red", warm: "amber", cold: "blue" };
+export const INTENT_LABELS: Record<string, string> = { hot: "Hot", warm: "Warm", cold: "Cold" };
+
 const pick = (map: Record<string, TagColor>) => (value: string | null | undefined): TagColor =>
   (value && map[value]) || "gray";
 
@@ -37,6 +41,7 @@ export const tierColor = pick(TIER);
 export const statusColor = pick(STATUS);
 export const dispositionColor = pick(DISPOSITION);
 export const laneColor = pick(LANE);
+export const intentColor = pick(INTENT);
 
 export const PARKED_STATUSES = new Set(["not_a_fit", "dnd"]);
 export const REASON_REQUIRED_STATUSES = new Set(["not_a_fit", "reach_out_later", "dnd"]);

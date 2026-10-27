@@ -25,12 +25,16 @@ const row = (overrides: Partial<AccountListItem>): AccountListItem => ({
   sdr: null,
   created_at: "2026-10-26T10:00:00Z",
   updated_at: "2026-10-26T10:00:00Z",
+  intent_score: null,
+  intent: null,
+  journey_stage: null,
+  last_touch_at: null,
   ...overrides,
 });
 
 describe("accountsCsv", () => {
   it("writes a header and one line per account, with labels", () => {
-    const options = { tiers: [{ value: "hot", label: "Hot" }], statuses: [], dispositions: [], lanes: [], events: [] };
+    const options = { tiers: [{ value: "hot", label: "Hot" }], statuses: [], dispositions: [], lanes: [], events: [], journey_stages: [], quiet_after_days: 14 };
     const [header, line] = accountsCsv([row({})], options).split("\r\n");
 
     expect(header.startsWith("Account,Domain,ICP tier,ICP score")).toBe(true);

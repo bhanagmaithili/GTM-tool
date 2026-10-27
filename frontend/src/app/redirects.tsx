@@ -34,3 +34,28 @@ export function MeetingsRedirect() {
   const params = new URLSearchParams(useLocation().search);
   return <Navigate to={params.get("new") === "meeting" ? "/meetings?new=meeting" : "/meetings"} replace />;
 }
+
+/**
+ * /account-sourcing, /companies, /import and /marketing-inbound/accounts: the
+ * accounts list, keeping what the old links asked for (add an account by name,
+ * import a file, an import's accounts, the marketing view).
+ */
+export function AccountsRedirect({ origin, importing }: { origin?: "marketing"; importing?: boolean }) {
+  const params = new URLSearchParams(useLocation().search);
+  const next = new URLSearchParams();
+  if (params.get("new") === "company") {
+    next.set("new", "account");
+    if (params.get("name")) next.set("name", params.get("name") as string);
+  }
+  if (importing) next.set("import", "1");
+  if (params.get("batch")) next.set("batch", params.get("batch") as string);
+  if (origin) next.set("origin", origin);
+  const query = next.toString();
+  return <Navigate to={`/accounts${query ? `?${query}` : ""}`} replace />;
+}
+
+/** /account-sourcing/<id> and /companies/<id>: that account's page. */
+export function AccountRedirect() {
+  const { id = "" } = useParams();
+  return <Navigate to={`/accounts/${id}`} replace />;
+}
