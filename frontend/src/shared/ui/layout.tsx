@@ -2,9 +2,12 @@ import type { HTMLAttributes, ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 
-/** Root of every rebuilt page: Studio typography and surface, independent of legacy page styles. */
+/**
+ * Root of every rebuilt page: Studio typography and surface. data-ui opts the
+ * subtree out of the classic app's global element styles (see index.css).
+ */
 export function Page({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex min-h-full flex-col gap-5 bg-surface font-ui text-fg", className)} {...props} />;
+  return <div data-ui="" className={cn("flex min-h-full flex-col gap-5 bg-surface font-ui text-fg", className)} {...props} />;
 }
 
 interface PageHeaderProps {

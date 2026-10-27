@@ -44,8 +44,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading || undefined}
         {...props}
       >
-        {loading && !asChild ? <Spinner className="h-3.5 w-3.5" /> : null}
-        {children}
+        {/* Slot needs exactly one child element, so asChild buttons get no spinner slot. */}
+        {asChild ? (
+          children
+        ) : (
+          <>
+            {loading ? <Spinner className="h-3.5 w-3.5" /> : null}
+            {children}
+          </>
+        )}
       </Component>
     );
   },

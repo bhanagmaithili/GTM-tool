@@ -40,11 +40,16 @@
   to   { opacity: 1; }
 }
 
+/* Rebuilt pages mark their roots (and portalled dialogs, menus, popovers) with
+   data-ui. The global element rules below skip everything inside them: these
+   rules are unlayered, so they would otherwise beat every Tailwind utility
+   there. The :where() keeps each selector's specificity unchanged. */
+
 /* Universal tactile "press" on real buttons (links/inputs unaffected). */
-button {
+button:not(:where([data-ui] *)) {
   transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-button:active:not(:disabled) {
+button:active:not(:disabled):not(:where([data-ui] *)) {
   transform: scale(0.97);
 }
 
@@ -155,7 +160,8 @@ button:active:not(:disabled) {
   --shadow-card: 0 18px 40px rgba(15, 23, 42, 0.08);
 }
 
-* {
+/* Inside [data-ui], Tailwind's preflight does this reset in a layer utilities can override. */
+*:not(:where([data-ui], [data-ui] *)) {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -1434,9 +1440,9 @@ html[data-theme="dark"] .crm-sidebar canvas {
   background: #fbfcff;
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
-select,
-textarea {
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where([data-ui] *)),
+select:not(:where([data-ui] *)),
+textarea:not(:where([data-ui] *)) {
   border: 1px solid #d7e0ea;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.96);
@@ -1445,9 +1451,9 @@ textarea {
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus,
-select:focus,
-textarea:focus {
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where([data-ui] *)):focus,
+select:not(:where([data-ui] *)):focus,
+textarea:not(:where([data-ui] *)):focus {
   outline: none;
   border-color: #9ace3d;
   background: #fff;
@@ -1459,7 +1465,7 @@ textarea:focus {
    click doesn't leave a ring. Low specificity via :where() so component-level
    focus styles (e.g. the sidebar toggle) still win. Checkboxes/radios keep
    the native outline for clarity. */
-:where(button, a, [role="button"], [tabindex]):focus-visible {
+:where(button, a, [role="button"], [tabindex]):not(:where([data-ui], [data-ui] *)):focus-visible {
   outline: 2px solid rgba(154, 206, 61, 0.7);
   outline-offset: 2px;
 }

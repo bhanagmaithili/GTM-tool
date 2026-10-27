@@ -5,6 +5,7 @@ export { DataTable, Pagination } from "./data-table";
 export { Badge, EmptyState, ErrorState, Skeleton, Spinner, type BadgeTone } from "./feedback";
 export { Field, Input, Select, Textarea } from "./form";
 export { Card, CardBody, CardHeader, KeyValue, Page, PageHeader } from "./layout";
+export { MultiSelect, type MultiSelectOption } from "./multi-select";
 export {
   Dialog,
   Menu,

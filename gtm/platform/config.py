@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
 
     db_echo: bool = False
+
+    # Prospecting providers. Without an Apollo key, non-production environments
+    # use the labelled demo provider and production refuses prospecting calls.
+    apollo_api_key: str | None = None
     db_pool_size: int = 5
     db_max_overflow: int = 10
 

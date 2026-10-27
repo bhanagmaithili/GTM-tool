@@ -27,7 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # gtm settings come from the environment; give tests a signing secret when the
 # runner doesn't provide one. Tokens are minted with whatever value is in effect.
-os.environ.setdefault("JWT_SECRET", "gtm-test-signing-secret")
+os.environ.setdefault("JWT_SECRET", "gtm-test-signing-secret-of-at-least-32-bytes")
 
 
 def _admin_dsn(server_url: str, database: str | None = None) -> str:
@@ -104,15 +104,23 @@ async def db_session(gtm_database_url: str) -> AsyncIterator[AsyncSession]:
 
 @pytest.fixture
 def gtm_app(db_session: AsyncSession):
+    from contextlib import asynccontextmanager
+
     from gtm.app import create_app
-    from gtm.platform.db import get_session
+    from gtm.platform.db import background_sessions, get_session
 
     app = create_app()
 
     async def _session() -> AsyncIterator[AsyncSession]:
         yield db_session
 
+    @asynccontextmanager
+    async def _same_session() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
     app.dependency_overrides[get_session] = _session
+    # Work scheduled after the response shares the test's transaction.
+    app.dependency_overrides[background_sessions] = lambda: _same_session
     return app
 
 

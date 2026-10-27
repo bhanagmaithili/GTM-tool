@@ -1,8 +1,9 @@
 import { memo, useId, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Building2, CalendarDays, ChartColumnBig, CheckSquare, Database, KanbanSquare, Megaphone, MoreHorizontal, Radar, Repeat, Search, Settings, X } from "lucide-react";
+import { Building2, CalendarDays, ChartColumnBig, CheckSquare, Database, KanbanSquare, Megaphone, MoreHorizontal, Radar, Repeat, Search, Settings, Sparkles, X } from "lucide-react";
 import { useDialog } from "../../hooks/useDialog";
 import { useAuth } from "../../lib/AuthContext";
+import { useMe } from "@/shared/session/me";
 import { useZippy } from "../zippy/ZippyContext";
 
 // Four everyday destinations stay one tap away; everything else lives in the
@@ -18,6 +19,7 @@ const PRIMARY = [
 // The desktop sidebar is hidden on phones, so this is the only way to these.
 const MORE = [
   { to: "/account-sourcing", label: "Account Sourcing", icon: Building2 },
+  { to: "/accounts", label: "Accounts (new)", icon: Sparkles, flag: "accounts_v2" },
   { to: "/marketing-inbound", label: "Marketing Inbound", icon: Megaphone },
   { to: "/sequences", label: "Sequences", icon: Repeat },
   { to: "/sales-analytics", label: "Sales Analytics", icon: ChartColumnBig },
@@ -66,8 +68,12 @@ function MoreSheet({ onClose, onSearch }: { onClose: () => void; onSearch?: () =
   const titleId = useId();
   const dialogRef = useDialog<HTMLDivElement>(onClose);
   const { user } = useAuth();
-  // Same rule as the desktop sidebar: the marketing role doesn't get this entry.
-  const items = MORE.filter((item) => !(item.to === "/marketing-inbound" && user?.role === "marketing"));
+  const flags = useMe().data?.flags ?? [];
+  // Same rules as the desktop sidebar: the marketing role doesn't get Marketing
+  // Inbound, and pilot entries show only to users their flag is on for.
+  const items = MORE.filter(
+    (item) => !(item.to === "/marketing-inbound" && user?.role === "marketing") && (!item.flag || flags.includes(item.flag)),
+  );
   return (
     <>
       <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.35)", zIndex: 210 }} />

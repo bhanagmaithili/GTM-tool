@@ -56,3 +56,39 @@ def token_for(
 
 def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+async def make_account(
+    session: AsyncSession,
+    *,
+    name: str = "Acme",
+    domain: str | None = None,
+    **columns: Any,
+) -> uuid.UUID:
+    """An account in its own sourcing batch (a trigger requires one)."""
+    batch_id = uuid.uuid4()
+    await session.execute(
+        text(
+            "INSERT INTO sourcing_batches (id, filename, status, created_at, updated_at) "
+            "VALUES (:id, 'test.csv', 'completed', now(), now())"
+        ),
+        {"id": batch_id},
+    )
+    account_id = uuid.uuid4()
+    values = {"id": account_id, "name": name, "domain": domain or f"{account_id.hex[:10]}.example", "sourcing_batch_id": batch_id, **columns}
+    names = ", ".join(values)
+    params = ", ".join(f":{key}" for key in values)
+    await session.execute(text(f"INSERT INTO companies ({names}) VALUES ({params})"), values)
+    return account_id
+
+
+async def make_prospect(session: AsyncSession, account_id: uuid.UUID, *, first_name: str = "Pat", last_name: str = "Lee") -> uuid.UUID:
+    prospect_id = uuid.uuid4()
+    await session.execute(
+        text(
+            "INSERT INTO contacts (id, company_id, first_name, last_name, email, created_at, updated_at) "
+            "VALUES (:id, :company_id, :first, :last, :email, now(), now())"
+        ),
+        {"id": prospect_id, "company_id": account_id, "first": first_name, "last": last_name, "email": f"{prospect_id.hex[:8]}@acme.example"},
+    )
+    return prospect_id

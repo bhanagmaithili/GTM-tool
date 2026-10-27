@@ -6,6 +6,7 @@ import Layout from "./components/layout/Layout";
 import { ToastProvider } from "./lib/ToastContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { AppProviders } from "@/app/providers";
+import { PilotGate } from "@/app/PilotGate";
 
 // Lazy — the aircall-everywhere SDK is heavy and only ~a few reps enable the
 // dialer. Keeping it out of the main bundle speeds up boot for everyone else.
@@ -35,6 +36,10 @@ const SettingsPage = lazy(() => import("./pages/Settings"));
 const TasksPage = lazy(() => import("./pages/Tasks"));
 const DataRoomPage = lazy(() => import("./pages/DataRoom"));
 const Dial = lazy(() => import("./pages/Dial"));
+// Rebuilt modules, behind their pilot flags until they replace the classic pages.
+const AccountsPage = lazy(() => import("@/features/accounts/AccountsPage"));
+const AccountRecordPage = lazy(() => import("@/features/accounts/AccountRecordPage"));
+const FindCompaniesPage = lazy(() => import("@/features/prospecting/FindCompaniesPage"));
 
 function PageSkeleton() {
   return (
@@ -136,6 +141,9 @@ export default function App() {
                   <Route path="account-sourcing/:id" element={<AccountSourcingCompanyDetail />} />
                   <Route path="account-sourcing/contacts/:id" element={<AccountSourcingContactDetail />} />
                   <Route path="companies/:id" element={<CompanyDetail />} />
+                  <Route path="accounts" element={<PilotGate flag="accounts_v2" fallback={() => "/account-sourcing"}><AccountsPage /></PilotGate>} />
+                  <Route path="accounts/find" element={<PilotGate flag="accounts_v2" fallback={() => "/account-sourcing"}><FindCompaniesPage /></PilotGate>} />
+                  <Route path="accounts/:id" element={<PilotGate flag="accounts_v2" fallback={({ id }) => `/account-sourcing/${id}`}><AccountRecordPage /></PilotGate>} />
                   <Route path="contacts" element={<Contacts />} />
                   <Route path="prospecting" element={<Contacts />} />
                   <Route path="sequences" element={<Sequences />} />

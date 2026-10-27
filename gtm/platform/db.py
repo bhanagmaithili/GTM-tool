@@ -1,7 +1,8 @@
 """Database access for gtm: one async engine, a session per request, a typed base."""
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager
 from functools import lru_cache
 from typing import Annotated
 
@@ -55,3 +56,14 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
+
+
+SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
+
+
+def background_sessions() -> SessionFactory:
+    """Sessions for work that runs after the response is sent. Tests override this."""
+    return get_session_factory()
+
+
+BackgroundSessions = Annotated[SessionFactory, Depends(background_sessions)]

@@ -10,6 +10,7 @@ import { cn } from "@/shared/lib/cn";
 /*
  * Dialogs, side sheets, menus, tabs and tooltips on Radix primitives, so focus
  * trapping, Escape, aria-modal and keyboard navigation come built in.
+ * Portalled content renders outside any Page, so it carries its own data-ui.
  */
 
 interface DialogProps {
@@ -27,8 +28,9 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-fg/30" />
+        <DialogPrimitive.Overlay data-ui="" className="fixed inset-0 z-[300] bg-fg/30" />
         <DialogPrimitive.Content
+          data-ui=""
           className={cn(
             "fixed z-[301] flex flex-col bg-surface font-ui text-fg shadow-pop focus:outline-none",
             side === "center"
@@ -63,6 +65,7 @@ export function MenuContent({ className, ...props }: ComponentPropsWithoutRef<ty
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Content
+        data-ui=""
         sideOffset={4}
         align="end"
         className={cn("z-[310] min-w-44 rounded-lg border border-line bg-surface p-1 font-ui shadow-pop", className)}
@@ -114,6 +117,7 @@ export function Tooltip({ content, children }: { content: ReactNode; children: R
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
+          data-ui=""
           sideOffset={4}
           className="z-[320] max-w-xs rounded-md bg-fg px-2 py-1 font-ui text-xs text-surface shadow-pop"
         >

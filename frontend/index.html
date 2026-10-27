@@ -14,7 +14,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <style>
-      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      /* Rebuilt pages ([data-ui]) get this reset from Tailwind's preflight instead, so their spacing utilities apply. */
+      :not(:where([data-ui], [data-ui] *)),
+      :not(:where([data-ui], [data-ui] *))::before,
+      :not(:where([data-ui], [data-ui] *))::after { box-sizing: border-box; margin: 0; padding: 0; }
       html { height: 100%; }
       body, #root { height: 100%; min-height: 100%; }
       body {

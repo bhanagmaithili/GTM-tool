@@ -1,0 +1,347 @@
+"""Account commands and queries: the only code in gtm that writes the account tables."""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts import repo
+from gtm.modules.accounts.icp import Firmographics, score
+from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
+from gtm.modules.accounts.repo import AccountFilters
+from gtm.modules.accounts.schemas import (
+    AccountDetail,
+    AccountListItem,
+    AccountPatch,
+    AccountSort,
+    AccountSummary,
+    HistoryEntry,
+    PersonRef,
+)
+from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, UNRESOLVED_DOMAIN_SUFFIX
+from gtm.platform.audit import bind_actor, history as audit_history
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
+from gtm.platform.identity import UserRecord
+from gtm.platform.pagination import Page, PageParams
+from gtm.platform.types import utc_now_naive
+
+PROVENANCE_KEY = "_provenance"
+# Status and reason history comes from account_status_history, with its reason.
+_STATUS_FIELDS = {"account_status", "account_status_reason"}
+# Bookkeeping that the record page already shows elsewhere (the enrichment card).
+_UNLISTED_FIELDS = _STATUS_FIELDS | {"enriched_at"}
+
+
+def _person(user: UserRecord | None) -> PersonRef | None:
+    return PersonRef(id=user.id, name=user.name) if user else None
+
+
+def _list_item(account: AccountRecord, owner: UserRecord | None, sdr: UserRecord | None, prospects: int) -> AccountListItem:
+    return AccountListItem(
+        id=account.id,
+        name=account.name,
+        domain=account.domain,
+        domain_unresolved=account.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX),
+        industry=account.industry,
+        headquarters=account.headquarters,
+        employee_count=account.employee_count,
+        icp_score=account.icp_score,
+        icp_tier=account.icp_tier,
+        account_status=account.account_status,
+        disposition=account.disposition,
+        recommended_outreach_lane=account.recommended_outreach_lane,
+        priority_tag=account.priority_tag,
+        events=list(account.events or []),
+        lead_origin=account.lead_origin,
+        owner=_person(owner),
+        sdr=_person(sdr),
+        prospect_count=prospects,
+        enriched_at=account.enriched_at,
+        created_at=account.created_at,
+        updated_at=account.updated_at,
+    )
+
+
+def provenance_of(account: AccountRecord) -> dict[str, str]:
+    """Where each field's value came from: "manual", "apollo", "import", …"""
+    sources = account.enrichment_sources if isinstance(account.enrichment_sources, dict) else {}
+    marks = sources.get(PROVENANCE_KEY)
+    if not isinstance(marks, dict):
+        return {}
+    return {name: str(mark.get("source")) for name, mark in marks.items() if isinstance(mark, dict)}
+
+
+def _technologies(tech_stack: Any) -> list[str]:
+    if isinstance(tech_stack, list):
+        return [str(item) for item in tech_stack if item]
+    if isinstance(tech_stack, dict):
+        return [str(key) for key in tech_stack]
+    return []
+
+
+async def ensure_can_edit(session: AsyncSession, actor: Actor, account_id: uuid.UUID) -> None:
+    """Same rule as the legacy app: the account's AE or SDR, or an admin, may edit it."""
+    owners = (
+        await session.execute(
+            select(AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(
+                AccountRecord.id == account_id, AccountRecord.deleted_at.is_(None)
+            )
+        )
+    ).first()
+    if owners is None:
+        raise NotFound("This account doesn't exist or was deleted.")
+    if not actor.is_admin and actor.user_id not in owners:
+        raise Forbidden("Only the account's AE or SDR, or an admin, can edit it.")
+
+
+async def list_accounts(
+    session: AsyncSession, filters: AccountFilters, sort: AccountSort, paging: PageParams
+) -> Page[AccountListItem]:
+    rows, total = await repo.list_page(session, filters, sort, paging.limit, paging.offset)
+    return Page(
+        items=[_list_item(*row) for row in rows], total=total, limit=paging.limit, offset=paging.offset
+    )
+
+
+async def summarize(session: AsyncSession, filters: AccountFilters) -> AccountSummary:
+    return AccountSummary(**await repo.summarize(session, filters))
+
+
+async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDetail:
+    found = await repo.get_with_people(session, account_id)
+    if found is None:
+        raise NotFound("This account doesn't exist or was deleted.")
+    account, owner, sdr = found
+    prospects, deals = await repo.counts_for(session, account_id)
+    base = _list_item(account, owner, sdr, prospects).model_dump()
+    return AccountDetail(
+        **base,
+        additional_domains=[str(d) for d in account.additional_domains or []],
+        vertical=account.vertical,
+        region=account.region,
+        funding_stage=account.funding_stage,
+        ownership_stage=account.ownership_stage,
+        description=account.description,
+        tech_stack=_technologies(account.tech_stack),
+        account_thesis=account.account_thesis,
+        why_now=account.why_now,
+        beacon_angle=account.beacon_angle,
+        outbound_summary=account.outbound_summary,
+        rep_feedback=account.rep_feedback,
+        pe_investors=account.pe_investors,
+        vc_investors=account.vc_investors,
+        strategic_investors=account.strategic_investors,
+        account_status_reason=account.account_status_reason,
+        use_case=[str(u) for u in account.use_case or []],
+        marketing_channel=account.marketing_channel,
+        created_by_name=account.created_by_name,
+        deal_count=deals,
+        provenance=provenance_of(account),
+        version=account.version,
+    )
+
+
+def _clean(changes: dict[str, Any]) -> dict[str, Any]:
+    cleaned: dict[str, Any] = {}
+    for key, value in changes.items():
+        if isinstance(value, str):
+            value = value.strip() or None
+        cleaned[key] = value
+    if cleaned.get("name", "") is None:
+        raise Unprocessable("An account needs a name.")
+    if cleaned.get("disposition") not in (None, *DISPOSITION_LABELS):
+        raise Unprocessable("Unknown disposition.")
+    if cleaned.get("recommended_outreach_lane") not in (None, *LANE_LABELS):
+        raise Unprocessable("Unknown outreach lane.")
+    if "use_case" in cleaned and cleaned["use_case"] is None:
+        cleaned["use_case"] = []
+    return cleaned
+
+
+def mark_provenance(account: AccountRecord, fields: list[str], source: str, by: uuid.UUID | None = None) -> None:
+    sources = dict(account.enrichment_sources or {})
+    marks = dict(sources.get(PROVENANCE_KEY) or {})
+    at = utc_now_naive().isoformat() + "Z"
+    for name in fields:
+        marks[name] = {"source": source, "at": at, **({"by": str(by)} if by else {})}
+    sources[PROVENANCE_KEY] = marks
+    account.enrichment_sources = sources
+
+
+async def update_account(
+    session: AsyncSession, actor: Actor, account_id: uuid.UUID, patch: AccountPatch
+) -> AccountDetail:
+    account = await session.get(AccountRecord, account_id, with_for_update=True, populate_existing=True)
+    if account is None or account.deleted_at is not None:
+        raise NotFound("This account doesn't exist or was deleted.")
+    if account.version != patch.version:
+        raise Conflict(
+            "Someone else changed this account while you were editing. Reload to see their changes.",
+            current_version=account.version,
+        )
+    changes = {
+        key: value
+        for key, value in _clean(patch.model_dump(exclude_unset=True, exclude={"version"})).items()
+        if getattr(account, key) != value
+    }
+    if changes:
+        await bind_actor(session, actor.user_id)
+        for key, value in changes.items():
+            setattr(account, key, value)
+        mark_provenance(account, list(changes), "manual", actor.user_id)
+        account.updated_at = utc_now_naive()
+        await session.commit()
+        await session.refresh(account, ["version"])
+    return await get_account(session, account_id)
+
+
+async def get_history(session: AsyncSession, account_id: uuid.UUID, *, limit: int = 50) -> list[HistoryEntry]:
+    entries: list[tuple[HistoryEntry, uuid.UUID | None]] = []
+    for row in await audit_history(session, "companies", account_id, limit=limit):
+        if row.action == "update":
+            changes = {k: v for k, v in (row.changes or {}).items() if k not in _UNLISTED_FIELDS}
+            if not changes:
+                continue
+            entry = HistoryEntry(occurred_at=row.occurred_at, actor=None, kind="changed", changes=changes)
+        else:
+            entry = HistoryEntry(occurred_at=row.occurred_at, actor=None, kind="created" if row.action == "insert" else "deleted")
+        entries.append((entry, row.actor_id))
+    statuses = await session.scalars(
+        select(AccountStatusChange)
+        .where(AccountStatusChange.company_id == account_id)
+        .order_by(AccountStatusChange.changed_at.desc())
+        .limit(limit)
+    )
+    for change in statuses:
+        entry = HistoryEntry(
+            occurred_at=change.changed_at,
+            actor=None,
+            kind="status",
+            changes={"account_status": {"from": change.from_status, "to": change.to_status}},
+            reason=change.reason,
+        )
+        entries.append((entry, change.changed_by_id))
+
+    actor_ids = {actor_id for _, actor_id in entries if actor_id}
+    names = {}
+    if actor_ids:
+        names = {u.id: u for u in await session.scalars(select(UserRecord).where(UserRecord.id.in_(actor_ids)))}
+    resolved = [
+        entry.model_copy(update={"actor": _person(names.get(actor_id))}) for entry, actor_id in entries
+    ]
+    return sorted(resolved, key=lambda e: e.occurred_at, reverse=True)[:limit]
+
+
+@dataclass(frozen=True)
+class NewAccount:
+    name: str
+    domain: str
+    source: str
+    facts: dict[str, Any]
+
+
+async def create_accounts(
+    session: AsyncSession, actor: Actor, new_accounts: list[NewAccount], *, batch_label: str
+) -> list[uuid.UUID]:
+    """Create accounts in one sourcing batch, skipping domains that already exist."""
+    existing = await repo.find_by_domains(session, [a.domain for a in new_accounts])
+    fresh = [a for a in new_accounts if a.domain.lower() not in existing]
+    if not fresh:
+        return []
+    await bind_actor(session, actor.user_id)
+    now = utc_now_naive()
+    batch = SourcingBatch(
+        filename=batch_label,
+        status="completed",
+        total_rows=len(fresh),
+        processed_rows=len(fresh),
+        created_companies=len(fresh),
+        meta={"source": "prospecting"},
+        created_by_id=actor.user_id,
+        created_by_name=actor.name,
+        created_by_email=actor.email,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(batch)
+    await session.flush()
+    created: list[uuid.UUID] = []
+    for new in fresh:
+        account = AccountRecord(
+            id=uuid.uuid4(),
+            name=new.name,
+            domain=new.domain.lower(),
+            sourcing_batch_id=batch.id,
+            created_by_id=actor.user_id,
+            created_by_name=actor.name,
+            enrichment_sources={new.source: new.facts},
+            events=[],
+            use_case=[],
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(account)
+        created.append(account.id)
+    await session.commit()
+    return created
+
+
+async def existing_by_domain(session: AsyncSession, domains: list[str]) -> dict[str, uuid.UUID]:
+    return await repo.find_by_domains(session, domains)
+
+
+# Fields enrichment may fill. It never overwrites a manual edit or a value it
+# didn't set itself (imported or legacy data); it only fills blanks or
+# refreshes what an enrichment source wrote before.
+ENRICHABLE = ("industry", "employee_count", "headquarters", "description", "funding_stage", "tech_stack")
+ENRICHMENT_SOURCES = frozenset({"apollo", "demo", "hunter", "builtwith"})
+
+
+async def apply_enrichment(
+    session: AsyncSession, account_id: uuid.UUID, facts: dict[str, Any], *, source: str, raw: dict[str, Any]
+) -> list[str]:
+    account = await session.get(AccountRecord, account_id, with_for_update=True, populate_existing=True)
+    if account is None or account.deleted_at is not None:
+        raise NotFound("This account doesn't exist or was deleted.")
+    marks = provenance_of(account)
+    updated = []
+    for field_name in ENRICHABLE:
+        value = facts.get(field_name)
+        current = getattr(account, field_name)
+        if value in (None, "", [], ()):
+            continue
+        if current not in (None, "", [], {}) and marks.get(field_name) not in ENRICHMENT_SOURCES:
+            continue
+        if current != value:
+            setattr(account, field_name, value)
+            updated.append(field_name)
+    now = utc_now_naive()
+    sources = dict(account.enrichment_sources or {})
+    sources[source] = {**raw, "fetched_at": now.isoformat() + "Z"}
+    account.enrichment_sources = sources
+    mark_provenance(account, updated, source)
+    rescore(account)
+    account.enriched_at = now
+    account.updated_at = now
+    return updated
+
+
+def rescore(account: AccountRecord) -> None:
+    """Recompute the ICP fit the way the legacy scorer does, import profile included."""
+    sources = account.enrichment_sources if isinstance(account.enrichment_sources, dict) else {}
+    account.icp_score, account.icp_tier = score(
+        Firmographics(
+            employee_count=account.employee_count,
+            funding_stage=account.funding_stage,
+            industry=account.industry,
+            vertical=account.vertical,
+            has_dap=account.has_dap,
+            technologies=tuple(_technologies(account.tech_stack)),
+            arr_estimate=float(account.arr_estimate) if account.arr_estimate is not None else None,
+        ),
+        sources.get("import"),
+    )

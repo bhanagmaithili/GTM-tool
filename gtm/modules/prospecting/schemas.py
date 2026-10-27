@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+EmployeeRange = Literal["1,10", "11,50", "51,200", "201,500", "501,1000", "1001,5000", "5001,10000", "10001,1000000"]
+
+
+class SourceInfo(BaseModel):
+    name: str
+    is_demo: bool
+
+
+class CompanySearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    keywords: list[str] = Field(default_factory=list, max_length=20)
+    locations: list[str] = Field(default_factory=list, max_length=20)
+    employee_ranges: list[EmployeeRange] = Field(default_factory=list)
+    name: str | None = Field(default=None, max_length=120)
+    page: int = Field(default=1, ge=1, le=500)
+    per_page: int = Field(default=25, ge=1, le=100)
+
+
+class CompanyCandidateRead(BaseModel):
+    name: str
+    domain: str
+    website: str | None
+    linkedin_url: str | None
+    founded_year: int | None
+    source_id: str | None
+    account_id: uuid.UUID | None = Field(description="Set when an account with this domain already exists.")
+
+
+class CompanySearchResult(BaseModel):
+    source: SourceInfo
+    items: list[CompanyCandidateRead]
+    total: int
+    page: int
+    per_page: int
+
+
+class CompanyToAdd(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    domain: str = Field(min_length=3, max_length=253)
+    website: str | None = None
+    linkedin_url: str | None = None
+    source_id: str | None = None
+
+
+class AddCompaniesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    companies: list[CompanyToAdd] = Field(min_length=1, max_length=100)
+    enrich: bool = True
+
+
+class AddCompaniesResult(BaseModel):
+    created: int
+    skipped_existing: int
+    account_ids: list[uuid.UUID]
+    enrichment_run_ids: list[uuid.UUID]
+
+
+class EnrichmentRunRead(BaseModel):
+    id: uuid.UUID
+    account_id: uuid.UUID
+    status: str
+    source: str
+    fields_updated: list[str]
+    error: str | None
+    created_at: datetime
+    finished_at: datetime | None
