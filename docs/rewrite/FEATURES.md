@@ -15,12 +15,14 @@
 
 ## Where the items live
 
-| Checklist | Covers |
-|---|---|
-| [research/features-prospecting-accounts.md](research/features-prospecting-accounts.md) | `PRO`, `PDT`, `ACC`, `ADT`, `CMP`, `IMP`, `DIA`, `MKT`, `SEQ`: prospects, accounts and account sourcing, companies, import, dial, marketing inbound, sequences |
-| [research/features-pipeline-meetings-admin.md](research/features-pipeline-meetings-admin.md) | `SHL`, `ZIP`, `CAL`, `PIP`, `DEA`, `MTG`, `TSK`, `ANA`, `DRM`, `TEAM`, `SET`: app shell, Zippy, Aircall phone, pipeline, deals, meetings, tasks, analytics, data room, team, settings |
-| This file, below | `JOB`, `WHK`, `INT`, `SYS`: scheduled jobs, webhooks, integrations, system behaviour |
-| [research/api-and-jobs-inventory.md](research/api-and-jobs-inventory.md) | All 388 HTTP routes, 21 beat entries and 33 Celery tasks. Every route is reached through an item in one of the lists above |
+About 1,440 live user-facing items and 100 dormant ones, plus the 78 backend items below.
+
+| Checklist | Covers | Items |
+|---|---|---|
+| [research/features-prospecting-accounts.md](research/features-prospecting-accounts.md) | `PRO`, `PDT`, `ACC`, `ADT`, `CMP`, `IMP`, `DIA`, `MKT`, `SEQ`, `XC`: prospects, accounts and account sourcing, companies, import, dial, marketing inbound, sequences, cross-cutting rules | 655 live, 31 dormant |
+| [research/features-pipeline-meetings-admin.md](research/features-pipeline-meetings-admin.md) | `SHL`, `ZIP`, `CAL`, `PIP`, `DEA`, `MTG`, `TSK`, `ANA`, `DRM`, `TEAM`, `SET`: app shell, Zippy, Aircall phone, pipeline, deals, meetings, tasks, analytics, data room, team, settings | 787 live, 70 dormant |
+| This file, below | `JOB`, `WHK`, `INT`, `SYS`: scheduled jobs, webhooks, integrations, system behaviour | 21 + 5 + 16 + 36 |
+| [research/api-and-jobs-inventory.md](research/api-and-jobs-inventory.md) | All 388 HTTP routes, 21 beat entries and 33 Celery tasks. Every route is reached through an item in one of the lists above | — |
 
 ## Prefix → new module → phase
 
@@ -250,3 +252,9 @@ The URLs stay the same. Each webhook gets provider-native verification, the inbo
   - RAG over Drive and sales resources.
   - `services/zippy_*.py`, `knowledge_context.py`.
   - **assistant, phase 4**
+
+## Known overlaps and open calls from the inventories
+
+- **Overlaps.** A few shared components are listed in both UI checklists: the company picker, multi-select filter, board/table toggle, card pager, event chips and the event list. When ticking, count them once.
+- **Bugs recorded as current behaviour.** Some items describe behaviour that is probably a bug (each checklist ends with a cross-cutting section listing them). The rewrite keeps the feature and fixes the behaviour, noting the change on the item.
+- **Two date fields on deals.** `close_date_est` is labelled "Date of meeting" but filters and analytics treat it as the close date. The rewrite needs an owner decision on which field means what (PLAN §10).

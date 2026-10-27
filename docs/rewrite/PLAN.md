@@ -58,11 +58,15 @@ The strangler makes every step reversible with a flag flip until its final "cont
 - The target schema is reached per module by expand → backfill → switch reads → contract.
 - Each step is rehearsed on a restored prod snapshot and reconciled against counts and checksums, with a verified backup taken before it.
 
+**Prospecting and enrichment** (owner request, 2026-10-27).
+- Finding companies and people, enriching them and getting leads is in scope as a first-class capability, not just ported (§6.4).
+- Company prospecting ships with Accounts and people prospecting with Prospects.
+
 **UI and features.**
 - The UI is redesigned around what each role does every day: My day, call mode, one record page with the timeline at its centre, saved views, ⌘K, and AI in context (§4.9).
 - §6 lists the improvements to existing features (borrowed from Studio and the open-source CRMs) and optional new features, starting with marketing's lead intake.
 
-**Effort.** Roughly 74–93 engineer-weeks for full parity plus the redesign: about 9–11 months with two engineers, or 6–8 with three. The optional new features add 17–22 ew. The first new screens reach users at milestone M1, around week 9.
+**Effort.** Roughly 77–97 engineer-weeks for full parity, the redesign and prospecting: about 9–11 months with two engineers, or 6–8 with three. The optional new features add 17–22 ew. The first new screens reach users at milestone M1, around week 9.
 
 **Decisions needed now** (full list in §10):
 1. Approve the strangler approach.
@@ -680,7 +684,7 @@ frontend/src/
 ### 6.1 The parity contract
 
 [FEATURES.md](FEATURES.md) is the acceptance checklist:
-- every user-facing feature found in today's code, with an ID, the source file, the API it uses, and its target module and phase;
+- every user-facing feature found in today's code (about 1,440 live and 100 dormant), with an ID, the source file, the API it uses, and its target module and phase;
 - the backend half: all 388 routes, 21 beat entries, 33 Celery tasks and 5 webhooks, generated from source ([research/api-and-jobs-inventory.md](research/api-and-jobs-inventory.md)).
 
 Rules:
@@ -749,6 +753,20 @@ Rules:
 | N15 | **Onboard reps to the redesign with Beacon's DAP Studio**: product tours, tooltips, in-app surveys | Dogfooding; also feeds the pilot's feedback loop |
 
 Tier 1 totals 17–22 ew if all of it is taken. It's **not** included in the §8 estimate, and each item is scheduled only after the owner says yes.
+
+### 6.4 Prospecting and enrichment (owner request, 2026-10-27)
+
+Today the CRM can enrich accounts it is given, from a CSV or by hand, but it can't **find** new companies or the right people at them, and lead intake is manual. The new Accounts and Prospects modules make this first-class.
+
+| Capability | What it does | Built with |
+|---|---|---|
+| **Find companies** | Search by ICP criteria: industry, size, region, keywords, technologies, funding.<br>• Results show which companies are already in the CRM (matched on domain).<br>• Selected companies are added as accounts with an ICP score, in one step. | A provider interface with Apollo organization search first. A clearly labelled demo provider for local and staging, where there are no keys |
+| **Find people** | At a target account, search by title, seniority and department.<br>• Results show who is already a prospect (matched on email or LinkedIn).<br>• Selected people are added as prospects with an owner. | Apollo people search; email lookup and verification through Hunter |
+| **Enrich** | A waterfall per field: Apollo → Hunter → BuiltWith → web research.<br>• Every value keeps its source and date.<br>• Manual edits are never overwritten.<br>• Re-enrichment runs as a background job with progress. | Today's providers (`app/clients/apollo.py`, `hunter.py`, `builtwith.py`), behind one interface |
+| **Spend guardrails** | Dedupe before any credit is spent; per-provider budgets with a warning; results cached by domain | `enrichment_runs` with per-provider cost |
+| **Lead intake** | Inbound forms, LinkedIn lead forms, event CSVs and intent signals (RB2B visitors, RecoTap surges) land in one **lead inbox** to accept, assign or reject | The N1 asks (§6.3) plus the existing RB2B and RecoTap feeds |
+
+LinkedIn member data stays out of AI steps, per LinkedIn's developer policy. Provider terms decide what may be stored and for how long.
 
 ## 7. Migration and cutover
 
@@ -900,12 +918,12 @@ Track **legacy lines of code** weekly as the headline progress metric.
 |---|---|---|---|
 | **0. Safety net** (2–3 wks) | • Merge PRs #17/#18 (owned elsewhere).<br>• Postgres off `bitnamilegacy`, with PITR, nightly backups and a restore drill.<br>• One chart; CI-built SHA images and CI deploys; sops-encrypted values.<br>• Sentry and `pg_stat_statements`.<br>• Usage data (route hits, job runs, table activity) to order the work and feed UX discovery. **Nothing is dropped.**<br>• Legacy schema freeze in CI; FEATURES.md refreshed | **M0:** restore drill passes; prod deployed from CI | 4–5 ew |
 | **1. Foundations and design system** (6–7 wks) | **Backend:**<br>• `gtm` skeleton, config, DB, baseline and stamp, typed models, module template, import-linter.<br>• Errors and pagination.<br>• Auth: OIDC, cookie sessions, capabilities, alias rule, impersonation.<br>• Audit trigger; outbox, inbox and `job_runs`, with a one-week Procrastinate spike first (Celery is the fallback); outbound gate; AI gateway.<br>• Real-DB test harness and CI gates.<br>**Frontend:** shell with role-aware nav, ⌘K and global widgets; the kit on Studio's tokens; the five page templates; generated client and query layer; Playwright smoke.<br>**UX:** discovery sessions, plus a clickable prototype of My day, call mode and the deal page reviewed with users | **M1:** new shell live for everyone; cookie sessions; audit log on; **My day** for pilot users | 13–16 ew |
-| **2. Core records** (7–9 wks) | • **Accounts**, built first as the reference module: domains, merge, provenance.<br>• **Prospects:** views, record page, edit, import/export, duplicates.<br>• **Deals and pipeline:** board, record page, stage gates, MEDDPICC rows, time-in-stage.<br>• Timeline read model (D6), ⌘K search, ownership and assignments, saved views, realtime invalidation | **M2:** Accounts, Prospects and Pipeline redesigned and live for all; their legacy pages deleted | 15–19 ew |
+| **2. Core records** (7–9 wks) | • **Accounts**, built first as the reference module: domains, merge, provenance, **find companies** and enrichment (§6.4).<br>• **Prospects:** views, record page, edit, import/export, duplicates, **find people** and contact enrichment.<br>• **Deals and pipeline:** board, record page, stage gates, MEDDPICC rows, time-in-stage.<br>• Timeline read model (D6), ⌘K search, ownership and assignments, saved views, realtime invalidation | **M2:** Accounts, Prospects and Pipeline redesigned and live for all; their legacy pages deleted | 18–23 ew |
 | **3. Engagement** (8–10 wks) | • Tasks and My day.<br>• Sequences and cadences with one set of stop rules.<br>• Instantly: inbox, memberships, per-lead operations, sync.<br>• Calls: Aircall, **call mode**, recording, consent, transcription.<br>• Email: shared and personal sync, threads, send.<br>• Notification centre, push, Chat, reminders | **M3:** all 5 webhooks and both Gmail syncs on new modules; SDR day fully on the new UI | 16–20 ew |
 | **4. Meetings, intelligence, marketing** (6–7 wks) | • Meetings + Calendar; tl;dv/Fireflies notes; pre-meeting briefs.<br>• **AI tasks:** the system generators come back behind `ENABLE_SYSTEM_TASKS`, off by default as today.<br>• Zippy: record-aware, with a regression suite.<br>• Knowledge on pgvector.<br>• RB2B, RecoTap, enrichment.<br>• Marketing inbound, funnel and MQL | **M4:** no legacy AI, meeting or marketing code left | 11–13 ew |
 | **5. Reporting, admin, long tail** (6–7 wks) | • Metrics layer; Sales Analytics with drill-down.<br>• Weekly digest, US/ROW pod reports and team activity report with **2 weeks of golden-master parity**.<br>• Settings, team, roles, Integrations page; import wizard.<br>• Sales library (battlecards, resources, Data Room), custom demos, angel-investor mapping.<br>• UI that's dormant behind `SHOW_*` flags | **M5:** report parity signed off by the owner; every FEATURES.md item checked | 12–15 ew |
 | **6. Decommission** (2–3 wks) | Delete legacy code; final contract window (`timestamptz`, dropped columns); retire Celery and beat; docs | **M6:** legacy LOC = 0 | 3–5 ew |
-| **Total** | | | **~74–93 ew**: about 9–11 months with 2 engineers, 6–8 with 3. Tier-1 new features (§6.3) add 17–22 ew |
+| **Total** | | | **~77–97 ew**: about 9–11 months with 2 engineers, 6–8 with 3. Tier-1 new features (§6.3) add 17–22 ew |
 
 **Sequencing.**
 - **Core records come first** because every other module links to them.
@@ -963,3 +981,4 @@ Value lands at every milestone from M1 (around week 9). Phases 3 and 4 can overl
 15. **AI tasks.** The system-task generators come back behind the same switch, which is off in prod today. Which of them do you want switched **on** after the rewrite?
 16. **Observability backend.** Does the AKS cluster already run Prometheus and Grafana (or Azure Managed Prometheus)? Or should the CRM bring the OTel Collector, Tempo and Prometheus shape from Bao's `infra/monitoring`?
 17. **New features.** Which Tier-1 items (N1–N8) should be scheduled, and should marketing's lead intake (N1) come first?
+18. **Deal dates.** `close_date_est` is labelled "Date of meeting", but filters and analytics treat it as the close date; `close_date` is a separate field. Which is which in the rebuilt deal page?

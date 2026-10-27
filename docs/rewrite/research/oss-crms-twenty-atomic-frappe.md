@@ -1,5 +1,7 @@
 # Open-source CRM research for the GTM-tool rewrite: Twenty, Atomic CRM, Frappe CRM
 
+> **Input to [PLAN.md](../PLAN.md).** Where a "for the CRM" suggestion here differs from the plan, the plan decides. For example, this note may suggest keeping Celery; the plan recommends Procrastinate, with Celery as the fallback.
+
 Research date: 2026-10-26. Evidence: official docs and release notes (fetched live), GitHub API metadata, and read-only shallow clones of each default branch (nothing installed or executed). File links are pinned to the commit read.
 Beacon lens: FastAPI/SQLModel/Celery/Postgres/Qdrant, React front end, about 23 users, open access inside the team, a dozen-plus vendor integrations. Effort figures are rough, unvalidated estimates.
 

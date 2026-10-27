@@ -1,5 +1,7 @@
 # Open-source CRM research for the GTM-tool rewrite: EspoCRM, Krayin, Odoo CRM (+ Erxes)
 
+> **Input to [PLAN.md](../PLAN.md).** Where a "for the CRM" suggestion here differs from the plan, the plan decides. For example, this note may suggest keeping Celery; the plan recommends Procrastinate, with Celery as the fallback.
+
 Looked at on 2026-10-26. Context: Beacon GTM-tool (FastAPI/SQLModel/Alembic/Celery/Postgres/Qdrant + React/TS), ~23 users, ~770 deals, 1.6k accounts, 7k prospects, 61k activities, 7.5k call recordings; access stays open inside the team.
 Evidence tags: **[src]** read in a shallow clone of the default branch; **[doc]** official docs or release notes; **[2nd]** forum or third-party (weaker); **[est]** my own estimate. Anything unverified is labelled.
 Bottom line: none of the three should replace GTM-tool. The integration work is platform-independent and dominates the cost, so use them as pattern libraries (section 7).

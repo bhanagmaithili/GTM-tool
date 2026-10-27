@@ -1,5 +1,7 @@
 # Studio backend (Bao): practices to borrow for the CRM rewrite
 
+> **Input to [PLAN.md](../PLAN.md).** Where a "for the CRM" suggestion here differs from the plan, the plan decides. For example, this note may suggest keeping Celery; the plan recommends Procrastinate, with Celery as the fallback.
+
 Read-only survey of `/Users/sarthak/Documents/bao` on branch `llmGuard` @ `90421e5f3` (2026-08-18), a working tree with 38 uncommitted changes. Line numbers refer to that working tree.
 Paths are relative to the Bao root. `cullinan/…` means `/Users/sarthak/Documents/cullinan` (branch `llmGuard` @ `59cb89891`), which was read only for the frontend contract.
 Neither checkout was modified, and no secret values are reproduced here. This is a companion to [current-state.md](current-state.md), which it cites for the CRM's current problems.

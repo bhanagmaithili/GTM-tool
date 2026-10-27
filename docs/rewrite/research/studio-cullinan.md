@@ -1,5 +1,7 @@
 # Cullinan (Beacon Studio) frontend: practices to borrow for the GTM-tool rewrite
 
+> **Input to [PLAN.md](../PLAN.md).** Where a "for the CRM" suggestion here differs from the plan, the plan decides. For example, this note may suggest keeping Celery; the plan recommends Procrastinate, with Celery as the fallback.
+
 _Research note, 2026-10-26. Source: `/Users/sarthak/Documents/cullinan`, read-only (branch `llmGuard`, HEAD `59cb89891`, 2026-08-18; 11 uncommitted local paths left untouched). Counts come from tracked files (`git ls-files`, `wc -l`, `grep`). Nothing was installed, built, linted or run. Paths are relative to the Cullinan root unless prefixed `bao/` (that is, `/Users/sarthak/Documents/bao`, consulted only for deployment). Line numbers refer to this checkout._
 
 ## Stack summary
