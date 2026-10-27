@@ -69,7 +69,8 @@ class _DashboardSession:
         if "activities.call_id" in select_list and "from activities" in sql:
             return _Result(self.activity_rows)
         if "from deals" in sql and "deals.id in" in sql and "deals.assigned_to_id" in select_list:
-            return _Result([SimpleNamespace(id=DEAL_B, assigned_to_id=REP_B, stage="demo_scheduled", company_id=None)])
+            return _Result([SimpleNamespace(id=DEAL_B, assigned_to_id=REP_B, stage="demo_scheduled", company_id=None,
+                                            geography="US", pipeline_type="deal", deleted_at=None)])
         if "from contacts" in sql and "contacts.assigned_to_id" in select_list and "group by" not in sql:
             return _Result([SimpleNamespace(id=CONTACT_A, assigned_to_id=REP_A, company_id=None, company_region=None,
                                             created_at=None, outreach_lane=None, sequence_status=None,

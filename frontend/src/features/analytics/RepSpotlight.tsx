@@ -147,8 +147,7 @@ export function RepSpotlight({ dashboard, reps, scope, onMetric, onDrill }: Prop
         })}
       </div>
       <p className="text-xs text-fg-muted">
-        Emails count for the mailbox that sent them; calls and LinkedIn logged by hand for whoever logged them; Aircall calls and email opens for the deal&apos;s or contact&apos;s
-        owner.
+        Emails count for the mailbox that sent them; calls and LinkedIn for whoever logged them; email opens for the deal&apos;s or contact&apos;s owner.
       </p>
     </section>
   );

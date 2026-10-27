@@ -12,7 +12,10 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
         'Days in the workspace\'s time zone. "Last 30 days" counts today as day one; a custom range runs from midnight to midnight; All reaches back three years. Changes compare with the same length just before.',
       ],
       ["Rep filter", "On deal numbers it means the deal's AE; on activity numbers, whoever did the work. Pods are the US and Rest-of-World rosters the pod reports use."],
-      ["Geography", "America (US, Canada, Latin America and the like), Rest of the World (everything else), or No geography."],
+      [
+        "Geography",
+        "America (US, Canada, Latin America and the like), Rest of the World (everything else), or No geography. Activity counts in its deal's or contact's region, whoever owns them.",
+      ],
       ["Small samples", "Below ten, a change shows as a count (+2) rather than a percentage, and rates are greyed: three deals can't carry a trend."],
     ],
   },
@@ -64,7 +67,7 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
       ["Emails", "Each message once, manual or Instantly; credited to the mailbox that sent it. Replies are per email received."],
       [
         "Who gets credit",
-        "Hand-logged calls and LinkedIn: whoever logged them. Aircall calls and email opens: the deal's or contact's owner. Demos: the deal's SDR (or the account's), and its AE on the AE board.",
+        "Calls and LinkedIn: whoever logged them. Email opens: the deal's or contact's owner. Demos: the deal's SDR (or the account's), and its AE on the AE board.",
       ],
       ["Meetings", "Meetings with prospects from the calendar, tl;dv or logged by hand, duplicates merged. Cancelled ones are left out; no-shows still count."],
       [

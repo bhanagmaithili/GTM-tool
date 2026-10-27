@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import dataclass
 # NOTE: never `from datetime import time` here — it shadows the stdlib `time`
 # module imported above, and the dashboard cache's time.monotonic() then 500s
 # every uncached request (bit us on 2026-08-16; caught in pre-deploy smoke).
 from datetime import date, datetime, timezone, timedelta
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
@@ -240,7 +241,6 @@ from app.services.metric_definitions import (  # noqa: E402
     beacon_recipient_local,
     beacon_sender_local,
     build_sender_index,
-    connected_call_filter,
     dedupe_meetings_across_sources as _dedupe_meetings_across_sources,
     email_addresses,
     email_event_kind,
@@ -730,6 +730,117 @@ def _activity_row_is_early_funnel(
     return True
 
 
+# Activity columns the counting rules read — never bodies or webhook payloads.
+# Aircall and Instantly rows carry whole payloads (transcripts, conversation
+# intelligence) in event_metadata; the dashboard used to load every one of
+# them for the window, and again for the previous window. The drill-downs read
+# the same columns, so a list is counted exactly like the number it opens.
+def _activity_columns():
+    return (
+        Activity.id,
+        Activity.deal_id,
+        Activity.contact_id,
+        Activity.type,
+        Activity.source,
+        Activity.external_source,
+        Activity.medium,
+        slim_event_metadata(),
+        Activity.created_at,
+        Activity.created_by_id,
+        Activity.aircall_user_name,
+        Activity.call_id,
+        Activity.call_outcome,
+        Activity.call_duration,
+        # Only manual logs' content is read: their disposition / LinkedIn
+        # label leads it.
+        case(
+            (func.lower(Activity.source) == "manual", func.left(Activity.content, 200)),
+            else_=None,
+        ).label("content"),
+        Activity.email_from,
+        Activity.email_to,
+        Activity.email_cc,
+        Activity.email_bcc,
+        Activity.email_message_id,
+        Activity.email_subject,
+    )
+
+
+@dataclass
+class _DrillUnit:
+    """One thing an activity number counted: a call (all its rows), a send, a
+    reply or a LinkedIn touch."""
+
+    rep_id: UUID | None
+    first: Any  # the row that counted it: a call's first row
+    last: Any  # the row shown: a call's final state, with its outcome
+    connected: bool = False
+    live: bool = False
+
+
+_CALL_METRICS = {"calls", "connected_calls", "live_calls"}
+
+
+def _drill_units(
+    rows,
+    *,
+    metric: str,
+    rep_id: UUID | None,
+    deal_owner: dict[UUID, UUID | None],
+    contact_owner: dict[UUID, UUID | None],
+    rep_id_by_local: dict[str, UUID],
+    rep_user_ids: set[UUID],
+    users: dict[UUID, str],
+    deal_stage_by_id: dict[UUID, str],
+    advanced_stage_ids: set[str],
+) -> list[_DrillUnit]:
+    """The records behind one activity number, counted by the dashboard's own
+    rules: attribution, the early-funnel call gate, one unit per call (connected
+    or live if any of its rows is), the send dedupe. ``rows`` must already be
+    geography-filtered like the dashboard's. "total" is calls + sends + LinkedIn,
+    the Touches number; meetings aren't touches."""
+    units: list[_DrillUnit] = []
+    calls: dict[tuple[str, str], _DrillUnit] = {}
+    send_counter = EmailSendCounter()
+    for row in sorted(rows, key=lambda r: r.created_at or datetime.min):
+        row_rep_id = _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local)
+        if not _is_rep(row_rep_id, rep_user_ids) or (rep_id and row_rep_id != rep_id):
+            continue
+        rep_key = _label_for_rep(row_rep_id, users)[0]
+        channels = (str(row.medium or "").strip().lower(), str(row.type or "").strip().lower())
+        if "call" in channels:
+            if not (metric in _CALL_METRICS or metric == "total"):
+                continue
+            if not _activity_row_is_early_funnel(row, deal_stage_by_id=deal_stage_by_id, advanced_stage_ids=advanced_stage_ids):
+                continue
+            call_key = str(row.call_id or "").strip()
+            unit = calls.get((rep_key, call_key)) if call_key else None
+            if unit is None:
+                unit = _DrillUnit(row_rep_id, row, row)
+                units.append(unit)
+                if call_key:
+                    calls[(rep_key, call_key)] = unit
+            unit.last = row
+            unit.connected = unit.connected or is_connected_call(row)
+            unit.live = unit.live or str(row.call_outcome or "").strip().lower() in {"connected", "answered"}
+        elif "email" in channels:
+            kind = email_event_kind(row)
+            if metric == "email_replies":
+                if kind == "reply":
+                    units.append(_DrillUnit(row_rep_id, row, row))
+            elif (metric in EMAIL_SEND_METRICS or metric == "total") and kind == "send" and is_outbound_send(row, rep_id_by_local):
+                bucket = send_counter.count(row, rep_key)
+                if bucket and metric in {"emails", "total", f"{bucket}_emails"}:
+                    units.append(_DrillUnit(row_rep_id, row, row))
+        elif "linkedin" in channels and metric in {"linkedin_reachouts", "total"}:
+            units.append(_DrillUnit(row_rep_id, row, row))
+    if metric == "connected_calls":
+        return [unit for unit in units if unit.connected]
+    if metric == "live_calls":
+        return [unit for unit in units if unit.live]
+    return units
+
+
 def _headline_activity_counts(
     activity_rows,
     *,
@@ -1000,343 +1111,127 @@ async def sales_activity_drilldown(
     # AE/SDR users plus any admins explicitly configured for Sales Analytics.
     rep_user_ids = _sales_analytics_rep_user_ids(user_rows, analytics_settings)
 
-    # Geography must be applied via _normalize_geography_key in Python, exactly
-    # like sales_dashboard does — the filter param holds bucket labels
-    # ("America", "Rest of the World", "Unassigned") while the DB columns hold
-    # raw values ("US", "APAC", NULL), so an IN() on the raw columns matches
-    # nothing and the drilldown disagrees with the dashboard tiles.
-    deal_stmt = select(Deal.id, Deal.name, Deal.assigned_to_id, Deal.company_id, Deal.geography)
-    if rep_id:
-        deal_stmt = deal_stmt.where(Deal.assigned_to_id == rep_id)
-    scoped_deal_rows = (await session.execute(deal_stmt)).all()
-    if filter_geographies:
-        scoped_deal_rows = [
-            row for row in scoped_deal_rows
-            if _normalize_geography_key(row.geography) in filter_geographies
-        ]
-    scoped_deal_ids = {row.id for row in scoped_deal_rows}
+    advanced_stage_ids = _advanced_stage_ids(await get_configured_deal_stages(session))
 
-    contact_stmt = (
-        select(Contact.id, Contact.assigned_to_id, Contact.company_id, Company.region.label("company_region"))
-        .outerjoin(Company, Contact.company_id == Company.id)
-    )
-    if rep_id:
-        contact_stmt = contact_stmt.where(Contact.assigned_to_id == rep_id)
-    scoped_contact_rows = (await session.execute(contact_stmt)).all()
-    if filter_geographies:
-        scoped_contact_rows = [
-            row for row in scoped_contact_rows
-            if _normalize_geography_key(row.company_region) in filter_geographies
-        ]
-    scoped_contact_ids = {row.id for row in scoped_contact_rows}
-
-    def activity_metric_filter():
-        type_lower = func.lower(Activity.type)
-        medium_lower = func.lower(Activity.medium)
-        if metric in EMAIL_SEND_METRICS or metric == "email_replies":
-            return or_(type_lower == "email", medium_lower == "email")
-        if metric in {"calls", "connected_calls", "live_calls"}:
-            base = or_(type_lower == "call", medium_lower == "call")
-            if metric == "connected_calls":
-                return base & connected_call_filter()
-            if metric == "live_calls":
-                return base & func.lower(Activity.call_outcome).in_(["connected", "answered"])
-            return base
-        if metric == "linkedin_reachouts":
-            return or_(type_lower == "linkedin", medium_lower == "linkedin")
-        return or_(
-            type_lower.in_(["email", "call", "linkedin"]),
-            medium_lower.in_(["email", "call", "linkedin"]),
-        )
-
+    # Activity lists are counted by the dashboard's own pass (_drill_units) over
+    # the same columns, owners, regions and stages, so a list always matches the
+    # number it opens: the same attribution, the early-funnel call gate, one row
+    # per call, and the page's geography whether or not a rep is picked.
+    # Geography, like the dashboard's, is the record's region (a live deal
+    # there, or a contact at a company there), whoever owns it.
     rows: list[SalesActivityDrilldownRow] = []
-    # Demo-funnel metrics are NOT activity-table backed; the activity stream must
-    # only run for the activity metrics (and "total", which merges in meetings).
-    if metric in EMAIL_SEND_METRICS or metric in {"email_replies", "calls", "connected_calls", "live_calls", "linkedin_reachouts", "total"}:
-        activity_stmt = (
-            select(Activity)
-            .where(Activity.created_at >= window_start, Activity.created_at <= window_end)
-            .where(activity_metric_filter())
-        )
-        if rep_id and metric in EMAIL_SEND_METRICS:
-            # Emails are sender-based: fetch this rep's OUTBOUND sends across all
-            # our sending domains (beacon.li + outreach lookalikes), not emails
-            # that merely sit on deals/contacts they own.
-            rep_local = (user_emails.get(rep_id) or "").split("@")[0]
-            rep_from = {f"{rep_local}@{d}" for d in BEACON_SENDING_DOMAINS} if rep_local else set()
-            # Also include any alias emails registered for this rep — an alias can
-            # have a different local-part (e.g. primary "sipra.palta@beacon.li" but
-            # Instantly account "sipra@beaconli.com").  Without this, the SQL IN()
-            # clause never fetches those rows regardless of the rep_id_by_local fix.
-            for alias in alias_rows:
-                if alias.user_id == rep_id:
-                    alias_email = str(alias.email or "").strip().lower()
-                    if alias_email and "@" in alias_email:
-                        rep_from.add(alias_email)
-            activity_stmt = activity_stmt.where(
-                or_(
-                    func.lower(Activity.email_from).in_(rep_from or {"__none__"}),
-                    # Manual "Log Email" entries carry no sender; the logger sent it.
-                    and_(Activity.source == "manual", Activity.created_by_id == rep_id),
-                )
-            )
-        elif rep_id and metric == "email_replies":
-            # Replies are credited recipient-based (the beacon address the
-            # outreach was sent TO), with an owner fallback — NOT by who the row
-            # sits on. A reply can therefore belong to the rep via the beacon
-            # recipient local-part even when its deal/contact is owned elsewhere,
-            # so narrowing in SQL by owner/created_by would drop rows the
-            # dashboard's email_replies count includes. We fetch the full email
-            # window and attribute in Python with the SAME _activity_rep_id the
-            # dashboard uses, exactly like _meeting_rep_ids does for meetings.
-            pass
-        elif rep_id:
-            activity_stmt = activity_stmt.where(
-                or_(
-                    Activity.created_by_id == rep_id,
-                    Activity.deal_id.in_(scoped_deal_ids or {UUID(int=0)}),
-                    Activity.contact_id.in_(scoped_contact_ids or {UUID(int=0)}),
-                )
-            )
-        elif filter_geographies:
-            activity_stmt = activity_stmt.where(
-                or_(
-                    Activity.deal_id.in_(scoped_deal_ids or {UUID(int=0)}),
-                    Activity.contact_id.in_(scoped_contact_ids or {UUID(int=0)}),
-                )
-            )
-        # For metric="total" the activity and meeting streams are merged and
-        # paginated ONCE on the combined list below, so we must NOT pre-offset
-        # this stream — fetch from the top through offset+limit (+1 sentinel).
-        # metric="email_replies" is reply-vs-send + recipient-credited and cannot
-        # be expressed in SQL, so it is filtered in Python and paginated on the
-        # filtered list below — it likewise must fetch the whole email window
-        # un-offset (no SQL limit, since SQL rows are pre-filter).
-        # Other metrics paginate this stream alone, so keep the SQL offset.
-        if metric == "total":
-            activity_stmt = activity_stmt.order_by(Activity.created_at.desc()).limit(offset + limit + 1)
-        elif metric in EMAIL_SEND_METRICS or metric == "email_replies":
-            activity_stmt = activity_stmt.order_by(Activity.created_at.desc())
-        elif metric in {"calls", "connected_calls", "live_calls"}:
-            # Call metrics dedupe per call_id in Python (one Aircall call spans
-            # several rows), so fetch the window un-offset and paginate the
-            # deduped list below — SQL offset over raw rows would misalign the
-            # pages with the deduped card counts.
-            activity_stmt = activity_stmt.order_by(Activity.created_at.desc())
+    activity_has_more = False
+    if metric in EMAIL_SEND_METRICS or metric in {"email_replies", "linkedin_reachouts", "total"} | _CALL_METRICS:
+        if metric in EMAIL_SEND_METRICS or metric == "email_replies":
+            channels = ["email"]
+        elif metric in _CALL_METRICS:
+            channels = ["call"]
+        elif metric == "linkedin_reachouts":
+            channels = ["linkedin"]
         else:
-            activity_stmt = activity_stmt.order_by(Activity.created_at.desc()).offset(offset).limit(limit + 1)
-        activities = (await session.execute(activity_stmt)).scalars().all()
-
-        send_has_more = False
-        if metric in EMAIL_SEND_METRICS:
-            # The same send rules as the dashboard count (metric_definitions),
-            # so the list always matches the tile it opens.
-            send_filtered = []
-            send_counter = EmailSendCounter()
-            for activity in activities:
-                if not is_outbound_send(activity, rep_id_by_local):
-                    continue
-                bucket = _email_out_bucket(activity)
-                if metric == "manual_emails" and bucket != "manual":
-                    continue
-                if metric == "instantly_emails" and bucket != "instantly":
-                    continue
-                row_rep_id = _activity_rep_id(
-                    activity,
-                    deal_owner={},
-                    contact_owner={},
-                    rep_id_by_local=rep_id_by_local,
+            channels = ["email", "call", "linkedin"]
+        window_rows = (
+            await session.execute(
+                select(*_activity_columns()).where(
+                    Activity.created_at >= window_start,
+                    Activity.created_at <= window_end,
+                    or_(func.lower(Activity.type).in_(channels), func.lower(Activity.medium).in_(channels)),
                 )
-                if not _is_rep(row_rep_id, rep_user_ids):
-                    continue
-                if rep_id and row_rep_id != rep_id:
-                    continue
-                if not send_counter.count(activity, _label_for_rep(row_rep_id, users)[0]):
-                    continue
-                send_filtered.append(activity)
-            send_has_more = len(send_filtered) > offset + limit
-            activities = send_filtered[offset:offset + limit + 1]
-
-        # email_replies: keep only inbound replies credited to the requested rep,
-        # using the SAME _email_event_kind/_activity_rep_id the dashboard uses, so
-        # the row set == the dashboard email_replies count. Owner maps for
-        # attribution are built below; replies fall back to owner attribution only
-        # when no beacon recipient is found, matching the dashboard exactly. The
-        # filtered list is paginated (offset/limit + sentinel) before row-building.
-        reply_has_more = False
-        if metric == "email_replies":
-            reply_deal_ids = {a.deal_id for a in activities if a.deal_id}
-            reply_contact_ids = {a.contact_id for a in activities if a.contact_id}
-            reply_deal_owner: dict[UUID, UUID | None] = {row.id: row.assigned_to_id for row in scoped_deal_rows}
-            reply_contact_owner: dict[UUID, UUID | None] = {row.id: row.assigned_to_id for row in scoped_contact_rows}
-            if reply_deal_ids:
-                for row in (
-                    await session.execute(
-                        select(Deal.id, Deal.assigned_to_id).where(Deal.id.in_(reply_deal_ids))
-                    )
-                ).all():
-                    reply_deal_owner[row.id] = row.assigned_to_id
-            if reply_contact_ids:
-                for row in (
-                    await session.execute(
-                        select(Contact.id, Contact.assigned_to_id).where(Contact.id.in_(reply_contact_ids))
-                    )
-                ).all():
-                    reply_contact_owner[row.id] = row.assigned_to_id
-            reply_filtered = []
-            for activity in activities:
-                if _email_event_kind(activity) != "reply":
-                    continue
-                row_rep_id = _activity_rep_id(
-                    activity,
-                    deal_owner=reply_deal_owner,
-                    contact_owner=reply_contact_owner,
-                    rep_id_by_local=rep_id_by_local,
-                )
-                if not _is_rep(row_rep_id, rep_user_ids):
-                    continue
-                if rep_id and row_rep_id != rep_id:
-                    continue
-                reply_filtered.append(activity)
-            reply_has_more = len(reply_filtered) > offset + limit
-            activities = reply_filtered[offset:offset + limit + 1]
-
-        # Call metrics: one row per CALL, not per Aircall event row — the rows
-        # are ordered newest-first, so the surviving row is the final-state one
-        # (call.ended, which carries the outcome). Mirrors the dashboard's
-        # per-call rollup so drilldown rows == card count.
-        call_has_more = False
-        if metric in {"calls", "connected_calls", "live_calls"}:
-            call_filtered = []
-            seen_call_units: set[str] = set()
-            for activity in activities:
-                unit = (activity.call_id or "").strip()
-                if unit:
-                    if unit in seen_call_units:
-                        continue
-                    seen_call_units.add(unit)
-                call_filtered.append(activity)
-            call_has_more = len(call_filtered) > offset + limit
-            activities = call_filtered[offset:offset + limit + 1]
-        elif metric == "total":
-            # The merged "total" stream must also count each call once.
-            _seen_units: set[str] = set()
-            _dedup_total = []
-            for activity in activities:
-                unit = (activity.call_id or "").strip()
-                if unit:
-                    if unit in _seen_units:
-                        continue
-                    _seen_units.add(unit)
-                _dedup_total.append(activity)
-            activities = _dedup_total
-
-        # total merges globally, so every fetched activity must participate;
-        # single-metric pages are already the final slice (cap at limit).
-        activity_page = activities if metric == "total" else activities[:limit]
-        contact_ids = {activity.contact_id for activity in activity_page if activity.contact_id}
-        deal_ids = {activity.deal_id for activity in activity_page if activity.deal_id}
-
-        contact_owner: dict[UUID, UUID | None] = {row.id: row.assigned_to_id for row in scoped_contact_rows}
-        contact_names: dict[UUID, str | None] = {}
-        contact_emails: dict[UUID, str | None] = {}
-        contact_company_ids: dict[UUID, UUID | None] = {row.id: row.company_id for row in scoped_contact_rows}
-        if contact_ids:
-            detail_contacts = (
-                await session.execute(
-                    select(Contact.id, Contact.first_name, Contact.last_name, Contact.email, Contact.assigned_to_id, Contact.company_id)
-                    .where(Contact.id.in_(contact_ids))
-                )
-            ).all()
-            for row in detail_contacts:
-                contact_owner[row.id] = row.assigned_to_id
-                contact_names[row.id] = " ".join(part for part in [row.first_name, row.last_name] if part).strip() or row.email
-                contact_emails[row.id] = row.email
-                contact_company_ids[row.id] = row.company_id
-
-        deal_owner: dict[UUID, UUID | None] = {row.id: row.assigned_to_id for row in scoped_deal_rows}
-        deal_names: dict[UUID, str | None] = {row.id: row.name for row in scoped_deal_rows}
-        deal_company_ids: dict[UUID, UUID | None] = {row.id: row.company_id for row in scoped_deal_rows}
-        if deal_ids:
-            detail_deals = (
-                await session.execute(
-                    select(Deal.id, Deal.name, Deal.assigned_to_id, Deal.company_id).where(Deal.id.in_(deal_ids))
-                )
-            ).all()
-            for row in detail_deals:
-                deal_owner[row.id] = row.assigned_to_id
-                deal_names[row.id] = row.name
-                deal_company_ids[row.id] = row.company_id
-
-        company_ids = {cid for cid in deal_company_ids.values() if cid} | {cid for cid in contact_company_ids.values() if cid}
+            )
+        ).all()
+        deal_info = {
+            row.id: row
+            for row in await _rows_for_ids(
+                session,
+                select(Deal.id, Deal.name, Deal.assigned_to_id, Deal.company_id, Deal.stage, Deal.geography, Deal.pipeline_type, Deal.deleted_at),
+                Deal.id,
+                {row.deal_id for row in window_rows if row.deal_id},
+            )
+        }
+        contact_info = {
+            row.id: row
+            for row in await _rows_for_ids(
+                session,
+                select(
+                    Contact.id, Contact.first_name, Contact.last_name, Contact.email, Contact.assigned_to_id, Contact.company_id,
+                    Company.region.label("company_region"),
+                ).outerjoin(Company, Contact.company_id == Company.id),
+                Contact.id,
+                {row.contact_id for row in window_rows if row.contact_id},
+            )
+        }
+        if filter_geographies:
+            region_deal_ids = {
+                deal.id
+                for deal in deal_info.values()
+                if deal.pipeline_type == "deal" and deal.deleted_at is None and _normalize_geography_key(deal.geography) in filter_geographies
+            }
+            region_contact_ids = {contact.id for contact in contact_info.values() if _normalize_geography_key(contact.company_region) in filter_geographies}
+            window_rows = [row for row in window_rows if row.deal_id in region_deal_ids or row.contact_id in region_contact_ids]
+        units = _drill_units(
+            window_rows,
+            metric=metric,
+            rep_id=rep_id,
+            deal_owner={deal_id: deal.assigned_to_id for deal_id, deal in deal_info.items()},
+            contact_owner={contact_id: contact.assigned_to_id for contact_id, contact in contact_info.items()},
+            rep_id_by_local=rep_id_by_local,
+            rep_user_ids=rep_user_ids,
+            users=users,
+            deal_stage_by_id={deal_id: str(deal.stage or "").strip().lower() for deal_id, deal in deal_info.items()},
+            advanced_stage_ids=advanced_stage_ids,
+        )
+        units.sort(key=lambda unit: unit.first.created_at or datetime.min, reverse=True)
+        activity_has_more = len(units) > offset + limit
+        page = units[offset:offset + limit]
+        # Bodies and full payloads only for the rows on this page.
+        shown = {
+            activity.id: activity
+            for activity in (
+                await session.execute(select(Activity).where(Activity.id.in_([unit.last.id for unit in page] or [UUID(int=0)])))
+            ).scalars()
+        }
+        page_company_ids = {deal_info[u.last.deal_id].company_id for u in page if u.last.deal_id in deal_info} | {
+            contact_info[u.last.contact_id].company_id for u in page if u.last.contact_id in contact_info
+        }
+        page_company_ids.discard(None)
         company_names: dict[UUID, str] = {}
-        if company_ids:
+        if page_company_ids:
             company_names = {
                 row.id: row.name
-                for row in (await session.execute(select(Company.id, Company.name).where(Company.id.in_(company_ids)))).all()
+                for row in (await session.execute(select(Company.id, Company.name).where(Company.id.in_(page_company_ids)))).all()
             }
-
-        seen_drilldown_msg_ids: set[str] = set()
-        for activity in activity_page:
-            is_email = str(activity.type or "").strip().lower() == "email" or str(activity.medium or "").strip().lower() == "email"
-            if metric in EMAIL_SEND_METRICS:
-                # The emails metric is sender-based and SENDS only — independent
-                # of contact/deal linkage; opens/replies and inbound are excluded.
-                if _email_event_kind(activity) != "send":
-                    continue
-                bucket = _email_out_bucket(activity)
-                if bucket is None:
-                    continue
-                if metric == "manual_emails" and bucket != "manual":
-                    continue
-                if metric == "instantly_emails" and bucket != "instantly":
-                    continue
-                # Dedup: same email can be captured by both personal_email_sync
-                # and gmail_sync — skip if we've already shown this message.
-                msg_id = str(activity.email_message_id or "").strip()
-                if msg_id and msg_id in seen_drilldown_msg_ids:
-                    continue
-                if msg_id:
-                    seen_drilldown_msg_ids.add(msg_id)
-            elif metric == "email_replies":
-                # Replies were already classified, credited and rep-matched (and
-                # the page already paginated) above — independent of contact/deal
-                # linkage, exactly like the dashboard email_replies count. Do not
-                # re-gate on contact/deal here or beacon-recipient-credited
-                # replies with no linked deal/contact would be dropped.
-                pass
-            elif not activity.contact_id and not activity.deal_id:
+        for unit in page:
+            activity = shown.get(unit.last.id)
+            if activity is None:
                 continue
-            row_rep_id = _activity_rep_id(
-                activity, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local
-            )
-            if not _is_rep(row_rep_id, rep_user_ids):
-                continue
-            if rep_id and row_rep_id != rep_id:
-                continue
-            rep_email = user_emails.get(row_rep_id) if row_rep_id else None
+            deal = deal_info.get(activity.deal_id)
+            contact = contact_info.get(activity.contact_id)
+            medium = str(activity.medium or "").strip().lower()
+            activity_type = str(activity.type or activity.medium or "activity").strip().lower() or "activity"
+            is_call = "call" in (activity_type, medium)
             direction = None
             if metric == "email_replies":
                 # Inbound by definition — the prospect (email_from) is the
                 # counterparty; the beacon rep is the recipient.
                 direction = "inbound"
-            elif is_email:
+            elif "email" in (activity_type, medium):
                 # outbound iff it came from one of OUR sending identities.
                 direction = "outbound" if _beacon_sender_local(_reported_email_from(activity)) else "inbound"
-            company_id = contact_company_ids.get(activity.contact_id) or deal_company_ids.get(activity.deal_id)
-            activity_type = str(activity.type or activity.medium or "activity").strip().lower() or "activity"
-            source = activity.source
-            source_label = _source_label(source)
+            company_id = (contact.company_id if contact else None) or (deal.company_id if deal else None)
+            contact_name = None
+            if contact:
+                contact_name = " ".join(part for part in [contact.first_name, contact.last_name] if part).strip() or contact.email
             rows.append(
                 SalesActivityDrilldownRow(
                     id=activity.id,
                     kind="activity",
                     activity_type=activity_type,
-                    occurred_at=activity.created_at,
-                    rep_user_id=row_rep_id,
-                    rep_name=_label_for_rep(row_rep_id, users)[2],
-                    source=source,
-                    source_label=source_label,
+                    # A call shows when it started; its outcome comes from its last row.
+                    occurred_at=unit.first.created_at,
+                    rep_user_id=unit.rep_id,
+                    rep_name=_label_for_rep(unit.rep_id, users)[2],
+                    source=activity.source,
+                    source_label=_source_label(activity.source),
                     subject=activity.email_subject,
                     direction=direction,
                     from_email=_reported_email_from(activity) or None,
@@ -1344,22 +1239,18 @@ async def sales_activity_drilldown(
                     email_body=activity.content,
                     call_outcome=activity.call_outcome,
                     call_duration=activity.call_duration,
-                    connected=(
-                        is_connected_call(activity)
-                        if "call" in (activity_type, str(activity.medium or "").strip().lower())
-                        else None
-                    ),
-                    contact_name=contact_names.get(activity.contact_id),
-                    contact_email=contact_emails.get(activity.contact_id),
+                    connected=unit.connected if is_call else None,
+                    contact_name=contact_name,
+                    contact_email=contact.email if contact else None,
                     company_name=company_names.get(company_id),
-                    deal_name=deal_names.get(activity.deal_id),
+                    deal_name=deal.name if deal else None,
                     deal_id=str(activity.deal_id) if activity.deal_id else None,
                     company_id=str(company_id) if company_id else None,
                 )
             )
 
     meeting_has_more = False
-    if metric in {"meetings", "total"}:
+    if metric == "meetings":
         meeting_stmt = select(Meeting).where(
             Meeting.is_internal.is_(False),
             or_(Meeting.company_id.isnot(None), Meeting.deal_id.isnot(None)),
@@ -1368,28 +1259,39 @@ async def sales_activity_drilldown(
                 Meeting.scheduled_at.is_(None) & (Meeting.created_at >= window_start) & (Meeting.created_at <= window_end),
             ),
         )
-        # Geography scoping only when no rep is selected — matches the prior
-        # behaviour. Rep attribution itself is NOT done in SQL here: a meeting
-        # can belong to a rep purely via attendee email (not owner/synced_by/
-        # deal owner), and the dashboard count attributes those via
-        # _meeting_rep_ids. Filtering by owner/synced_by/deal in SQL silently
-        # dropped attendee-only meetings, so the count said "1" while the
-        # drilldown showed nothing. We fetch the window and attribute in Python
-        # with the SAME _meeting_rep_ids the count uses, then paginate here.
-        # Meeting volume is small (hundreds), so this stays cheap.
-        if filter_geographies and not rep_id:
-            meeting_stmt = meeting_stmt.where(Meeting.deal_id.in_(scoped_deal_ids or {UUID(int=0)}))
+        # Rep attribution is NOT done in SQL here: a meeting can belong to a rep
+        # purely via attendee email (not owner/synced_by/deal owner), and the
+        # dashboard count attributes those via _meeting_rep_ids. Filtering by
+        # owner/synced_by/deal in SQL silently dropped attendee-only meetings,
+        # so the count said "1" while the drilldown showed nothing. We fetch the
+        # window and attribute in Python with the SAME _meeting_rep_ids the count
+        # uses, then paginate here. Meeting volume is small (hundreds), so this
+        # stays cheap.
         all_meeting_rows = (
             await session.execute(
                 meeting_stmt.order_by(Meeting.scheduled_at.desc(), Meeting.created_at.desc())
             )
         ).scalars().all()
+        if filter_geographies:
+            # The dashboard's rule, rep or no rep: the meeting's deal is a live
+            # deal in the region (company-only meetings have no region).
+            in_region = {
+                row.id
+                for row in await _rows_for_ids(
+                    session,
+                    select(Deal.id, Deal.geography, Deal.pipeline_type, Deal.deleted_at),
+                    Deal.id,
+                    {m.deal_id for m in all_meeting_rows if m.deal_id},
+                )
+                if row.pipeline_type == "deal" and row.deleted_at is None and _normalize_geography_key(row.geography) in filter_geographies
+            }
+            all_meeting_rows = [m for m in all_meeting_rows if m.deal_id in in_region]
 
         meeting_deal_ids = {m.deal_id for m in all_meeting_rows if m.deal_id}
         meeting_company_ids = {m.company_id for m in all_meeting_rows if m.company_id}
-        deal_owner = {row.id: row.assigned_to_id for row in scoped_deal_rows}
-        deal_names = {row.id: row.name for row in scoped_deal_rows}
-        deal_company_ids = {row.id: row.company_id for row in scoped_deal_rows}
+        deal_owner: dict[UUID, UUID | None] = {}
+        deal_names: dict[UUID, str | None] = {}
+        deal_company_ids: dict[UUID, UUID | None] = {}
         if meeting_deal_ids:
             detail_deals = (
                 await session.execute(
@@ -1438,15 +1340,7 @@ async def sales_activity_drilldown(
             reverse=True,
         )
         meeting_has_more = len(_meeting_entries) > offset + limit
-        # metric="total" merges this stream with activities and slices once
-        # below, so feed it the top offset+limit (+1 sentinel) un-offset; the
-        # meetings-only page is its own final slice.
-        meeting_slice = (
-            _meeting_entries[: offset + limit + 1]
-            if metric == "total"
-            else _meeting_entries[offset:offset + limit]
-        )
-        for meeting, row_rep_id in meeting_slice:
+        for meeting, row_rep_id in _meeting_entries[offset:offset + limit]:
             meeting_time = _meeting_reporting_timestamp(meeting, window_end=window_end)
             company_id = meeting.company_id or deal_company_ids.get(meeting.deal_id)
             rows.append(
@@ -1529,14 +1423,14 @@ async def sales_activity_drilldown(
                 dr = sched_deal_rows_dd.get(hist_r.deal_id)
                 if not dr:
                     continue
+                # Deals without an account count too, as on the tile (their
+                # region is unassigned).
                 cid = dr.company_id
-                if not cid:
-                    continue
-                sdr_id_dd = dr.sdr_id or sched_comp_sdr_dd.get(cid)
+                sdr_id_dd = dr.sdr_id or (sched_comp_sdr_dd.get(cid) if cid else None)
                 if sdr_id_dd != rep_id:
                     continue
                 if filter_geographies:
-                    region_key = _normalize_geography_key(sched_comp_region_dd.get(cid))
+                    region_key = _normalize_geography_key(sched_comp_region_dd.get(cid) if cid else None)
                     if region_key not in filter_geographies:
                         continue
                 demo_entries_sched.append((hist_r, dr))
@@ -1629,19 +1523,19 @@ async def sales_activity_drilldown(
                 dr = done_deal_rows_dd.get(hist_r.deal_id)
                 if not dr:
                     continue
+                # Deals without an account count too, as on the tile (their
+                # region is unassigned).
                 cid = dr.company_id
-                if not cid:
-                    continue
                 # SDR: deal.sdr_id takes priority, fall back to Company.sdr_id —
                 # identical to the demos_done TILE and to the demos_scheduled
                 # drilldown above. This branch previously used Company.sdr_id
                 # alone, so a deal whose own sdr_id differed from its company's
                 # was counted in the tile but missing from this drilldown.
-                sdr_id_dd = dr.sdr_id or done_comp_sdr_dd.get(cid)
+                sdr_id_dd = dr.sdr_id or (done_comp_sdr_dd.get(cid) if cid else None)
                 if sdr_id_dd != rep_id:
                     continue
                 if filter_geographies:
-                    region_key = _normalize_geography_key(done_comp_region_dd.get(cid))
+                    region_key = _normalize_geography_key(done_comp_region_dd.get(cid) if cid else None)
                     if region_key not in filter_geographies:
                         continue
                 demo_entries_done.append((hist_r, dr))
@@ -1716,16 +1610,20 @@ async def sales_activity_drilldown(
                 conv_dd_company_name = {r.id: r.name for r in conv_dd_comp_rows}
                 conv_dd_company_region = {r.id: r.region for r in conv_dd_comp_rows}
 
-            demo_has_more = len(unique_conv) > offset + limit
-            for hist_row in sorted(unique_conv, key=lambda r: r.changed_at, reverse=True)[offset:offset + limit]:
+            def _credited_here(hist_row) -> bool:
                 cid = conv_dd_deal_company.get(hist_row.deal_id)
-                sdr_id = conv_dd_deal_sdr.get(hist_row.deal_id) or (conv_dd_company_sdr.get(cid) if cid else None)
-                if sdr_id != rep_id:
-                    continue
-                if filter_geographies:
-                    region_key = _normalize_geography_key(conv_dd_company_region.get(cid) if cid else None)
-                    if region_key not in filter_geographies:
-                        continue
+                if (conv_dd_deal_sdr.get(hist_row.deal_id) or (conv_dd_company_sdr.get(cid) if cid else None)) != rep_id:
+                    return False
+                region_key = _normalize_geography_key(conv_dd_company_region.get(cid) if cid else None)
+                return not filter_geographies or region_key in filter_geographies
+
+            # This rep's conversions first, then the page: paging the whole
+            # team's conversions first left a rep's list short or empty once
+            # the window held more than a page of them.
+            credited = [r for r in sorted(unique_conv, key=lambda r: r.changed_at, reverse=True) if _credited_here(r)]
+            demo_has_more = len(credited) > offset + limit
+            for hist_row in credited[offset:offset + limit]:
+                cid = conv_dd_deal_company.get(hist_row.deal_id)
                 rows.append(
                     SalesActivityDrilldownRow(
                         id=hist_row.deal_id,
@@ -1815,30 +1713,13 @@ async def sales_activity_drilldown(
 
     rows.sort(key=lambda row: row.occurred_at, reverse=True)
     selected_rep_name = _label_for_rep(rep_id, users)[2] if rep_id else None
-    has_more = False
-    if metric == "total":
-        # Both streams were fetched un-offset, merged and sorted above; paginate
-        # the combined list exactly once so a page is never larger than `limit`
-        # and interleaved rows are not dropped/duplicated across page boundaries.
-        has_more = len(rows) > offset + limit
-        rows = rows[offset:offset + limit]
-    elif metric == "meetings":
+    # Every list was paginated on its own counted list above.
+    if metric == "meetings":
         has_more = meeting_has_more
-    elif metric in EMAIL_SEND_METRICS:
-        # Pagination happened on the Python-filtered send list because send
-        # classification is source/domain based.
-        has_more = locals().get("send_has_more", False)
-    elif metric == "email_replies":
-        # Pagination happened on the Python-filtered reply list (offset/limit +
-        # sentinel), so use that list's overflow flag, not the SQL page size.
-        has_more = locals().get("reply_has_more", False)
-    elif metric in {"calls", "connected_calls", "live_calls"}:
-        # Pagination happened on the per-call deduped list.
-        has_more = locals().get("call_has_more", False)
     elif metric in {"demos_scheduled", "demos_done", "demos_converted", "ae_demos_scheduled", "ae_demos_done", "ae_demos_converted"}:
         has_more = demo_has_more
     else:
-        has_more = len(locals().get("activities", [])) > limit
+        has_more = activity_has_more
     return SalesActivityDrilldownRead(
         generated_at=_utcnow(),
         metric=metric,
@@ -1975,7 +1856,6 @@ async def _compute_sales_dashboard(
     deal_rows = (await session.execute(deal_stmt)).all()
     if filter_geographies:
         deal_rows = [row for row in deal_rows if _normalize_geography_key(row.geography) in filter_geographies]
-    allowed_deal_ids = {row.id for row in deal_rows}
 
     advanced_stage_ids = _advanced_stage_ids(stage_settings)
 
@@ -2010,39 +1890,6 @@ async def _compute_sales_dashboard(
     # AE/SDR users plus any admins explicitly configured for Sales Analytics.
     rep_user_ids = _sales_analytics_rep_user_ids(user_rows, analytics_settings)
     seed_rep_user_ids = _sales_analytics_seed_user_ids(user_rows, analytics_settings)
-
-    # Activity columns the counting rules read — never bodies or webhook
-    # payloads. Aircall and Instantly rows carry whole payloads (transcripts,
-    # conversation intelligence) in event_metadata; the dashboard used to load
-    # every one of them for the window, and again for the previous window.
-    def _activity_columns():
-        return (
-            Activity.deal_id,
-            Activity.contact_id,
-            Activity.type,
-            Activity.source,
-            Activity.external_source,
-            Activity.medium,
-            slim_event_metadata(),
-            Activity.created_at,
-            Activity.created_by_id,
-            Activity.aircall_user_name,
-            Activity.call_id,
-            Activity.call_outcome,
-            Activity.call_duration,
-            # Only manual logs' content is read: their disposition / LinkedIn
-            # label leads it.
-            case(
-                (func.lower(Activity.source) == "manual", func.left(Activity.content, 200)),
-                else_=None,
-            ).label("content"),
-            Activity.email_from,
-            Activity.email_to,
-            Activity.email_cc,
-            Activity.email_bcc,
-            Activity.email_message_id,
-            Activity.email_subject,
-        )
 
     def _meeting_columns():
         return (
@@ -2121,7 +1968,10 @@ async def _compute_sales_dashboard(
     }
     window_contact_ids = {row.contact_id for row in (*activity_rows, *prev_activity_rows) if row.contact_id}
     deal_map_rows = await _rows_for_ids(
-        session, select(Deal.id, Deal.assigned_to_id, Deal.stage), Deal.id, window_deal_ids
+        session,
+        select(Deal.id, Deal.assigned_to_id, Deal.stage, Deal.geography, Deal.pipeline_type, Deal.deleted_at),
+        Deal.id,
+        window_deal_ids,
     )
     deal_owner = {row.id: row.assigned_to_id for row in deal_map_rows}
     # Stage state for the call exclusion once a deal has moved past demo_done.
@@ -2132,27 +1982,35 @@ async def _compute_sales_dashboard(
             session, select(Contact.id, Contact.assigned_to_id), Contact.id, window_contact_ids
         )
     }
-    allowed_contact_ids: set[UUID] = set()
+    # Geography is where the work happened: a live deal in the region, or a
+    # contact at a company there, whoever owns them. Requiring the filtered
+    # reps to own the record too dropped a rep's own calls and meetings on a
+    # teammate's accounts as soon as a region was picked.
+    region_deal_ids: set[UUID] = set()
+    region_contact_ids: set[UUID] = set()
     if filter_geographies:
+        region_deal_ids = {
+            row.id
+            for row in deal_map_rows
+            if row.pipeline_type == "deal" and row.deleted_at is None and _normalize_geography_key(row.geography) in filter_geographies
+        }
         geo_stmt = select(Contact.id, Company.region.label("company_region")).outerjoin(
             Company, Contact.company_id == Company.id
         )
-        if filter_rep_ids:
-            geo_stmt = geo_stmt.where(Contact.assigned_to_id.in_(filter_rep_ids))
-        allowed_contact_ids = {
+        region_contact_ids = {
             row.id
             for row in await _rows_for_ids(session, geo_stmt, Contact.id, window_contact_ids)
             if _normalize_geography_key(row.company_region) in filter_geographies
         }
 
-    # Apply rep filter on activities by checking ownership
+    # Apply rep filter on activities by who the work is credited to
     if filter_rep_ids:
         activity_rows = [
             row for row in activity_rows
             if _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local) in filter_rep_ids
         ]
     if filter_geographies:
-        activity_rows = [row for row in activity_rows if row.deal_id in allowed_deal_ids or row.contact_id in allowed_contact_ids]
+        activity_rows = [row for row in activity_rows if row.deal_id in region_deal_ids or row.contact_id in region_contact_ids]
 
     if filter_rep_ids:
         meetings_rows = [
@@ -2164,7 +2022,7 @@ async def _compute_sales_dashboard(
             )
         ]
     if filter_geographies:
-        meetings_rows = [row for row in meetings_rows if row.deal_id in allowed_deal_ids]
+        meetings_rows = [row for row in meetings_rows if row.deal_id in region_deal_ids]
 
     pipeline_by_stage: dict[str, dict[str, float | int | str]] = {}
     pipeline_by_owner: dict[str, dict] = {}
@@ -3470,7 +3328,7 @@ async def _compute_sales_dashboard(
             if _activity_rep_id(row, deal_owner=deal_owner, contact_owner=contact_owner, rep_id_by_local=rep_id_by_local) in filter_rep_ids
         ]
     if filter_geographies:
-        prev_activity_rows = [row for row in prev_activity_rows if row.deal_id in allowed_deal_ids or row.contact_id in allowed_contact_ids]
+        prev_activity_rows = [row for row in prev_activity_rows if row.deal_id in region_deal_ids or row.contact_id in region_contact_ids]
     prev_headline_counts = _headline_activity_counts(
         prev_activity_rows,
         deal_owner=deal_owner,
@@ -3486,7 +3344,7 @@ async def _compute_sales_dashboard(
     # the current-window meetings metric (CRM link, not cancelled, early-funnel
     # stage gate, real sources, cross-source dedupe, rep attribution).
     if filter_geographies:
-        prev_meeting_rows = [row for row in prev_meeting_rows if row.deal_id in allowed_deal_ids]
+        prev_meeting_rows = [row for row in prev_meeting_rows if row.deal_id in region_deal_ids]
     prev_meeting_candidates = [
         row
         for row in prev_meeting_rows

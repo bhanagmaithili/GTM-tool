@@ -51,7 +51,7 @@ export const SDR_COLUMNS: ScoreColumn[] = [
   {
     key: "calls",
     label: "Calls",
-    hint: "Calls made, one per call; calls on deals past Demo done don't count. Aircall calls count for the deal's or contact's owner.",
+    hint: "Calls made, one per call, credited to the rep who logged them; calls on deals past Demo done don't count.",
     value: (r) => r.calls,
     sub: (r) => share(r.connected_calls, r.calls, "connected"),
     prev: (r) => r.prev_calls,

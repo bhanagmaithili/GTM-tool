@@ -25,8 +25,12 @@ const isConnected = (row: ActivityRow) => row.connected ?? CONNECTED.has((row.ca
 const duration = (seconds: number | null) => (seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "");
 const who = (row: ActivityRow) => row.contact_name || row.contact_email || row.company_name || row.deal_name || "—";
 
+const isCall = (row: ActivityRow) => row.activity_type === "call" || Boolean(row.call_outcome);
+
 function detail(row: ActivityRow): string {
-  if (row.activity_type === "call" || row.call_outcome) return [row.call_outcome ? humanize(row.call_outcome) : "Call", duration(row.call_duration)].filter(Boolean).join(" · ");
+  // The Connected tag already says whether it connected; the outcome adds voicemail, busy and the like.
+  const outcome = row.call_outcome && !CONNECTED.has(row.call_outcome.toLowerCase()) ? humanize(row.call_outcome) : "";
+  if (isCall(row)) return [outcome, duration(row.call_duration)].filter(Boolean).join(" · ");
   if (row.kind === "meeting") return row.subject || "Meeting";
   return [row.subject, row.direction === "inbound" ? `from ${row.from_email ?? ""}` : row.to_email ? `to ${row.to_email}` : ""].filter(Boolean).join(" · ");
 }
@@ -56,15 +60,16 @@ function csv(rows: ActivityRow[]) {
 export function ActivitySheet({ drill, scope, onClose }: { drill: ActivityDrill; scope: AnalyticsScope; onClose: () => void }) {
   const [connectedOnly, setConnectedOnly] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  // "Connected only" asks for the connected calls, so it covers every page, not just the loaded ones.
+  const metric: ActivityMetric = connectedOnly && drill.metric === "calls" ? "connected_calls" : drill.metric;
   const query = useInfiniteQuery({
-    queryKey: ["analytics-activity", drill.metric, drill.repId, scope],
-    queryFn: ({ pageParam }) => activityRows(drill.metric, drill.repId, scope, pageParam),
+    queryKey: ["analytics-activity", metric, drill.repId, scope],
+    queryFn: ({ pageParam }) => activityRows(metric, drill.repId, scope, pageParam),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.has_more ? last.offset + last.limit : undefined),
   });
-  const loaded = query.data?.pages.flatMap((page) => page.rows) ?? [];
+  const rows = query.data?.pages.flatMap((page) => page.rows) ?? [];
   const calls = drill.metric === "calls";
-  const rows = connectedOnly && calls ? loaded.filter(isConnected) : loaded;
   const count = `${formatNumber(rows.length)}${query.hasNextPage ? "+" : ""} row${rows.length === 1 ? "" : "s"}`;
 
   return (
@@ -84,7 +89,7 @@ export function ActivitySheet({ drill, scope, onClose }: { drill: ActivityDrill;
           ) : (
             <span />
           )}
-          <Button disabled={!rows.length} onClick={() => downloadCsv(datedFilename(`${drill.repName}-${drill.metric}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")), csv(rows))}>
+          <Button disabled={!rows.length} onClick={() => downloadCsv(datedFilename(`${drill.repName}-${metric}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")), csv(rows))}>
             <Download /> Export CSV
           </Button>
         </div>
@@ -129,7 +134,7 @@ export function ActivitySheet({ drill, scope, onClose }: { drill: ActivityDrill;
                   {row.sdr_name ? <span>SDR {row.sdr_name}</span> : null}
                   {row.email_body ? (
                     <button type="button" className="text-fg hover:underline" onClick={() => setExpanded(expanded === row.id ? null : row.id)}>
-                      {expanded === row.id ? "Hide email" : "Show email"}
+                      {`${expanded === row.id ? "Hide" : "Show"} ${isCall(row) ? "note" : "email"}`}
                     </button>
                   ) : null}
                 </div>
