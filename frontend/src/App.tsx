@@ -141,8 +141,10 @@ export default function App() {
                     <Route index element={<Navigate to="accounts" replace />} />
                     <Route path="accounts" element={<AccountSourcing />} />
                     <Route path="prospects" element={<Contacts />} />
-                    <Route path="overall" element={<MarketingFunnel />} />
-                    <Route path="funnel" element={<Navigate to="../overall" replace />} />
+                    <Route path="report" element={<MarketingFunnel />} />
+                    {/* Older names for this tab keep working for bookmarks. */}
+                    <Route path="overall" element={<Navigate to="../report" replace />} />
+                    <Route path="funnel" element={<Navigate to="../report" replace />} />
                   </Route>
                   <Route path="contacts/:id" element={<ContactDetail />} />
                   <Route path="meetings" element={<PreMeetingAssistance />} />

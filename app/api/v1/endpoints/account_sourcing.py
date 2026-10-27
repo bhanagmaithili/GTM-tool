@@ -33,7 +33,7 @@ from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.core.geo import COUNTRY_TO_CONTINENT, OTHER
 from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
-from app.services.marketing_origin import normalize_channel
+from app.services.marketing_origin import current_channel_labels, is_complete_channel, normalize_channel
 from app.models.angel import AngelInvestor, AngelMapping
 from app.models.company import Company, CompanyRead, CompanySourcingSummary, CompanyUpdate, INACTIVE_ACCOUNT_STATUSES
 from app.models.contact import Contact, ContactRead, ContactUpdate
@@ -1035,6 +1035,7 @@ async def _process_uploaded_rows(
     batch_id = batch.id
     marketing_mode = (batch.meta or {}).get("origin") == "marketing"
     marketing_event_names = await current_event_names(session) if marketing_mode else []
+    marketing_channel_labels = await current_channel_labels(session) if marketing_mode else {}
     existing_in_crm: list[str] = []
     # Marketing Inbound uploads: what was newly added, for the alert email.
     mkt_new_accounts: list[dict] = []
@@ -1260,7 +1261,7 @@ async def _process_uploaded_rows(
                     created_by_id=UUID(admin_payload["id"]) if admin_payload.get("id") else None,
                     created_by_name=admin_payload.get("name"),
                     **(
-                        {"lead_origin": "marketing", "marketing_channel": normalize_channel(_find(row, "marketing_channel"), marketing_event_names), "marketing_added_at": datetime.utcnow()}
+                        {"lead_origin": "marketing", "marketing_channel": normalize_channel(_find(row, "marketing_channel"), marketing_event_names, marketing_channel_labels), "marketing_added_at": datetime.utcnow()}
                         if marketing_mode
                         else {}
                     ),
@@ -1329,7 +1330,7 @@ async def _process_uploaded_rows(
                     contact_fields = None
             if marketing_mode and contact_fields:
                 contact_fields["lead_origin"] = "marketing"
-                channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names)
+                channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names, marketing_channel_labels)
                 if channel:
                     contact_fields["marketing_channel"] = channel
             if contact_fields:
@@ -1940,6 +1941,8 @@ async def create_manual_company(
     marketing_mode = origin == "marketing"
     if marketing_mode and not (payload.marketing_channel or "").strip():
         raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound accounts.")
+    if marketing_mode and not is_complete_channel(payload.marketing_channel):
+        raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
     name = _clean_company_name(payload.name or "")
     if not name:
         raise HTTPException(status_code=400, detail="Company name is required")

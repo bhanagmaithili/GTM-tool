@@ -1,5 +1,8 @@
 from app.core.pods import pod_rep_emails
-from app.services.us_pod_call_report import INDIA_POD_REPS, US_POD_REPS
+from app.services.us_pod_call_report import (
+    INDIA_POD_REPS,
+    US_POD_REPS,
+)
 
 
 EXPECTED_US_REPS = {
@@ -13,7 +16,6 @@ EXPECTED_INDIA_REPS = {
     "yash@beacon.li",
     "bhavya@beacon.li",
     "sandeep@beacon.li",
-    "sipra@beacon.li",
 }
 
 

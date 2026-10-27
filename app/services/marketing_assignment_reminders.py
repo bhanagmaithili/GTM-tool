@@ -28,7 +28,7 @@ from app.models.user import User
 from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository
 from app.services.account_assignment_notify import _send_to_recipients, _table_row
-from app.services.marketing_origin import channel_label
+from app.services.marketing_origin import channel_label, current_channel_labels
 from app.services.notifications import create_notification
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,7 @@ def build_reminder_email(
     prospects: list[dict],
     prospect_total: int,
     url: str,
+    labels: Optional[dict] = None,
 ) -> tuple[str, str, str]:
     """(subject, plain, html) for one untouched assignment."""
     role_label = "AE" if role == "ae" else "SDR"
@@ -66,7 +67,7 @@ def build_reminder_email(
         ("Account", account),
         ("Assigned to", f"{rep_name} ({role_label})"),
         ("Assigned", when),
-        ("Channel", channel_label(channel) if channel else ""),
+        ("Channel", channel_label(channel, labels) if channel else ""),
         ("Prospects", str(prospect_total)),
     ]
     rows_html = "".join(_table_row(label, html.escape(value)) for label, value in lines if value)
@@ -182,6 +183,7 @@ async def send_due_marketing_assignment_reminders() -> dict[str, int]:
             )
         ).scalars().all()
 
+        channel_labels = await current_channel_labels(session)
         recipients = (
             await session.execute(select(User).where(func.lower(User.email).in_([e.lower() for e in REMINDER_RECIPIENTS])))
         ).scalars().all()
@@ -254,6 +256,7 @@ async def send_due_marketing_assignment_reminders() -> dict[str, int]:
                 ],
                 prospect_total=total,
                 url=url,
+                labels=channel_labels,
             )
 
             # Bell notification (idempotent via dedup_key), then the email.

@@ -89,17 +89,3 @@ export const marketingApi = {
       `/api/v1/marketing/funnel/accounts?step=${step}&days=${days}${channel !== undefined ? `&channel=${encodeURIComponent(channel)}` : ""}`,
     ),
 };
-
-export type EventMoveOption = { event: string; accounts: number; prospects: number };
-export type EventMoveOptions = { events: EventMoveOption[]; moved_accounts: number; moved_prospects: number };
-export type EventMoveResult = { dry_run: boolean; accounts: number; prospects: number; accounts_with_deals: number };
-
-export const marketingEventMoveApi = {
-  options: () => request<EventMoveOptions>("/api/v1/marketing/event-move/options"),
-  move: (events: string[], dryRun: boolean) =>
-    request<EventMoveResult>("/api/v1/marketing/event-move", {
-      method: "POST",
-      body: JSON.stringify({ events, dry_run: dryRun }),
-    }),
-  undo: () => request<{ accounts: number; prospects: number }>("/api/v1/marketing/event-move/undo", { method: "POST" }),
-};

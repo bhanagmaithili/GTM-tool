@@ -4,6 +4,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "re
 import type { CSSProperties } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { scopedFilterKey } from "../lib/filterStorage";
+import { isCompleteMarketingChannel } from "../lib/dealSources";
 import MarketingChannelSelect from "../components/MarketingChannelSelect";
 import { useAuth } from "../lib/AuthContext";
 import {
@@ -1759,9 +1760,8 @@ export default function AccountSourcing() {
       return;
     }
     if (isMarketingInbound) {
-      const channel = createForm.marketingChannel.trim();
-      if (!channel || channel === "events:" || channel === "other:") {
-        setCreateError("Choose a channel (and the event, if the channel is Events).");
+      if (!isCompleteMarketingChannel(createForm.marketingChannel)) {
+        setCreateError("Choose a channel and its option (for example the event or campaign).");
         return;
       }
     }

@@ -104,7 +104,7 @@ export default function MarketingFunnelView() {
     <div style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div>
-          <div style={{ fontSize: 16, fontWeight: 800, color: INK }}>Overall Performance</div>
+          <div style={{ fontSize: 16, fontWeight: 800, color: INK }}>Report</div>
           <div style={{ fontSize: 12.5, color: SUB, marginTop: 2 }}>
             Marketing leads and deals {days === 0 ? "to date" : `in the last ${days} days`}.
           </div>
