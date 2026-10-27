@@ -46,6 +46,7 @@ import { saveContactAccountStatus, shouldSyncContactStatusToAccount } from "../l
 import { avatarColor, formatDate, formatDomain, getAccountPrioritySnapshot, getInitials, gmailComposeUrl, isPlaceholderDomain } from "../lib/utils";
 import type { Activity, Company, Contact, Deal } from "../types";
 import { MessageSquare } from "lucide-react";
+import { formatTimezoneLabel, TIMEZONE_OPTIONS } from "./contacts/timezones";
 import {
   asList,
   asText,
@@ -106,6 +107,9 @@ function AccountSourcingContactDetailPage() {
   const [editingLinkedIn, setEditingLinkedIn] = useState(false);
   const [linkedInInput, setLinkedInInput] = useState("");
   const [linkedInSaving, setLinkedInSaving] = useState(false);
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [detailsDraft, setDetailsDraft] = useState({ first_name: "", last_name: "", title: "", timezone: "" });
+  const [detailsSaving, setDetailsSaving] = useState(false);
   const [editingPhones, setEditingPhones] = useState(false);
   const [phonesDraft, setPhonesDraft] = useState<{ number: string; label?: string }[]>([]);
   const [phonesSaving, setPhonesSaving] = useState(false);
@@ -382,6 +386,48 @@ function AccountSourcingContactDetailPage() {
   const cancelLinkedInEdit = () => {
     setEditingLinkedIn(false);
     setLinkedInInput(contact?.linkedin_url || "");
+  };
+
+  const startEditingDetails = () => {
+    if (!contact) return;
+    setDetailsDraft({
+      first_name: contact.first_name || "",
+      last_name: contact.last_name || "",
+      title: contact.title || "",
+      timezone: contact.timezone || "",
+    });
+    setEditingDetails(true);
+  };
+
+  // Only changed fields are sent: an untouched title must not re-run the
+  // server's persona classification.
+  const handleSaveDetails = async () => {
+    if (!contact || detailsSaving) return;
+    const firstName = detailsDraft.first_name.trim();
+    const lastName = detailsDraft.last_name.trim();
+    const title = detailsDraft.title.trim();
+    if (!firstName) {
+      toast.error("First name can't be empty.", "Not saved");
+      return;
+    }
+    const patch: Partial<Contact> = {};
+    if (firstName !== (contact.first_name || "")) patch.first_name = firstName;
+    if (lastName !== (contact.last_name || "")) patch.last_name = lastName;
+    if (title !== (contact.title || "")) patch.title = title || null;
+    if (detailsDraft.timezone !== (contact.timezone || "")) patch.timezone = detailsDraft.timezone || null;
+    if (Object.keys(patch).length === 0) {
+      setEditingDetails(false);
+      return;
+    }
+    setDetailsSaving(true);
+    try {
+      setContact(await contactsApi.update(contact.id, patch));
+      setEditingDetails(false);
+    } catch {
+      toast.error("Could not save the prospect details. Please try again.", "Update failed");
+    } finally {
+      setDetailsSaving(false);
+    }
   };
 
   const startEditingPhones = () => {
@@ -1253,8 +1299,89 @@ function AccountSourcingContactDetailPage() {
             <Section title="Prospect Snapshot" icon={<UserRound size={15} color={colors.primary} />}>
               <KV label="Auto Stage" value={getProspectTrackingStage(contact)} />
               <KV label="Momentum" value={`${getProspectTrackingScore(contact)} · ${getProspectTrackingSummary(contact)}`} />
-              <KV label="Name" value={fullName} />
-              <KV label="Title" value={contact.title} />
+              {editingDetails ? (
+                <div
+                  className="prospect-detail-edit-details"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") void handleSaveDetails();
+                    if (e.key === "Escape") setEditingDetails(false);
+                  }}
+                  style={{ display: "grid", gap: 10, border: `1px solid ${colors.border}`, borderRadius: 12, padding: 12, background: "#fbfdff" }}
+                >
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
+                    {([
+                      ["first_name", "First name"],
+                      ["last_name", "Last name"],
+                      ["title", "Title"],
+                    ] as const).map(([key, label]) => (
+                      <label key={key} style={{ display: "grid", gap: 4, color: colors.faint, fontSize: 11.5, fontWeight: 700, letterSpacing: 0.3, gridColumn: key === "title" ? "1 / -1" : undefined }}>
+                        {label.toUpperCase()}
+                        <input
+                          autoFocus={key === "first_name"}
+                          value={detailsDraft[key]}
+                          onChange={(e) => setDetailsDraft((prev) => ({ ...prev, [key]: e.target.value }))}
+                          placeholder={key === "title" ? "e.g. VP of Customer Success" : undefined}
+                          style={{ height: 36, minWidth: 0, borderRadius: 8, border: `1px solid ${colors.border}`, padding: "0 8px", fontSize: 13, color: colors.text, outline: "none" }}
+                        />
+                      </label>
+                    ))}
+                    <label style={{ display: "grid", gap: 4, color: colors.faint, fontSize: 11.5, fontWeight: 700, letterSpacing: 0.3, gridColumn: "1 / -1" }}>
+                      TIME ZONE
+                      <select
+                        value={detailsDraft.timezone}
+                        onChange={(e) => setDetailsDraft((prev) => ({ ...prev, timezone: e.target.value }))}
+                        style={{ height: 36, minWidth: 0, borderRadius: 8, border: `1px solid ${colors.border}`, background: "#fff", padding: "0 8px", fontSize: 13, color: colors.text, outline: "none" }}
+                      >
+                        <option value="">Not set</option>
+                        {detailsDraft.timezone && !TIMEZONE_OPTIONS.some((tz) => tz.value === detailsDraft.timezone) && (
+                          <option value={detailsDraft.timezone}>{formatTimezoneLabel(detailsDraft.timezone)} ({detailsDraft.timezone})</option>
+                        )}
+                        {TIMEZONE_OPTIONS.map((tz) => (
+                          <option key={tz.value} value={tz.value}>{tz.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <div style={{ color: colors.faint, fontSize: 12 }}>Changing the title re-checks the persona.</div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button type="button" disabled={detailsSaving} onClick={() => void handleSaveDetails()} className="crm-button primary" style={{ height: 36, padding: "0 12px" }}>
+                      {detailsSaving ? "Saving..." : "Save"}
+                    </button>
+                    <button type="button" onClick={() => setEditingDetails(false)} className="crm-button soft" style={{ height: 36, padding: "0 12px" }}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <KV
+                    label="Name"
+                    value={
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        {fullName}
+                        <button
+                          type="button"
+                          aria-label="Edit name and details"
+                          title="Edit name, title and time zone"
+                          onClick={startEditingDetails}
+                          disabled={!canEditRecord(user, contact)}
+                          style={{ height: 28, padding: "0 8px", borderRadius: 6, border: `1px solid ${colors.border}`, background: "#f7f9fc", color: colors.sub, fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}
+                        >
+                          <PenLine size={12} /> Edit
+                        </button>
+                      </span>
+                    }
+                  />
+                  <KV
+                    label="Title"
+                    value={contact.title || (canEditRecord(user, contact) ? (
+                      <button type="button" onClick={startEditingDetails}
+                        style={{ border: `1px dashed ${colors.border}`, background: "#fbfdff", color: colors.faint, borderRadius: 8, padding: "4px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <Plus size={12} /> Add title
+                      </button>
+                    ) : null)}
+                  />
+                  <KV label="Time Zone" value={contact.timezone ? `${formatTimezoneLabel(contact.timezone)} (${contact.timezone})` : null} />
+                </>
+              )}
               <KV
                 label="Email"
                 value={editingEmail ? (
@@ -1277,10 +1404,10 @@ function AccountSourcingContactDetailPage() {
                     </button>
                   </div>
                 ) : contact.email ? (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}>
                     <ContactActionButton icon={<Mail size={14} />} href={gmailComposeUrl(contact.email)} label={contact.email} tone="primary" />
-                    <button type="button" onClick={() => { setEmailInput(contact.email || ""); setEditingEmail(true); }}
-                      style={{ padding: "2px 8px", borderRadius: 6, border: `1px solid ${colors.border}`, background: "#f7f9fc", color: colors.sub, fontSize: 11, fontWeight: 700, cursor: "pointer" }} disabled={!canEditRecord(user, contact)}>
+                    <button type="button" aria-label="Edit email" onClick={() => { setEmailInput(contact.email || ""); setEditingEmail(true); }}
+                      style={{ flexShrink: 0, padding: "2px 8px", borderRadius: 6, border: `1px solid ${colors.border}`, background: "#f7f9fc", color: colors.sub, fontSize: 11, fontWeight: 700, cursor: "pointer" }} disabled={!canEditRecord(user, contact)}>
                       <PenLine size={12} />
                     </button>
                   </span>
@@ -1313,15 +1440,15 @@ function AccountSourcingContactDetailPage() {
                     </button>
                   </div>
                 ) : contact.phone ? (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}>
                     <ContactActionButton
                       icon={<Phone size={14} />}
                       onClick={() => setCallDrawerOpen(true)}
                       label={contact.phone}
                       tone="green"
                     />
-                    <button type="button" onClick={() => { setPhoneInput(contact.phone || ""); setEditingPhone(true); }}
-                      style={{ padding: "2px 8px", borderRadius: 6, border: `1px solid ${colors.border}`, background: "#f7f9fc", color: colors.sub, fontSize: 11, fontWeight: 700, cursor: "pointer" }} disabled={!canEditRecord(user, contact)}>
+                    <button type="button" aria-label="Edit phone" onClick={() => { setPhoneInput(contact.phone || ""); setEditingPhone(true); }}
+                      style={{ flexShrink: 0, padding: "2px 8px", borderRadius: 6, border: `1px solid ${colors.border}`, background: "#f7f9fc", color: colors.sub, fontSize: 11, fontWeight: 700, cursor: "pointer" }} disabled={!canEditRecord(user, contact)}>
                       <PenLine size={12} />
                     </button>
                   </span>
@@ -1424,14 +1551,14 @@ value={editingLinkedIn ? (
     <button type="button" onClick={cancelLinkedInEdit} className="crm-button soft" style={{ height: 36, padding: "0 12px" }}>Cancel</button>
   </div>
 ) : contact.linkedin_url ? (
-  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+  <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}>
     <ContactActionButton icon={<Linkedin size={14} />} href={contact.linkedin_url} label="View profile" tone="primary" />
     <button
       type="button"
       aria-label="Edit LinkedIn URL"
       title="Edit LinkedIn URL"
       onClick={() => { setLinkedInInput(contact.linkedin_url || ""); setEditingLinkedIn(true); }}
-      style={{ height: 28, width: 28, borderRadius: 6, border: `1px solid ${colors.border}`, background: "#f7f9fc", color: colors.sub, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }} disabled={!canEditRecord(user, contact)}
+      style={{ flexShrink: 0, height: 28, width: 28, borderRadius: 6, border: `1px solid ${colors.border}`, background: "#f7f9fc", color: colors.sub, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }} disabled={!canEditRecord(user, contact)}
     >
       <PenLine size={12} />
     </button>

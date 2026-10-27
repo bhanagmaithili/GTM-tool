@@ -18,6 +18,12 @@ desktop and 375 px (no JS errors, CSP violations or failed API calls).
   migrations to apply, no errors in the logs. Rollback: re-run the staging
   upgrade with backend `v0.261026-83c6ec5-podroster1` and frontend
   `v0.261024-83c6ec5-mktinbound1`.
+- **Staging data (2026-10-26):** staging's database was empty, so it was filled
+  with fake, prod-shaped data by a one-off seed script (kept out of git; about 770
+  deals, 1,600 accounts, 7,000 prospects, 31,000 activities, 1,250 meetings,
+  2,000 tasks; prod's stage, funnel, role and target settings). Nothing is
+  copied from prod; emails use `.example` domains and phones 555-01xx. Pod reps
+  exist under their roster emails, so signing in to staging shows your own book.
 - **Production:** not touched. It still runs `podroster1` / `mktinbound1`. Deploy
   only after sign-off, with the prod chart (`deploy/gtm-chart`) and the drift
   gate from `.claude/skills/crm-deployment`.
@@ -66,6 +72,11 @@ This branch adds no migrations of its own.
 - Tasks: the workspace list returns the newest 200 closed tasks per page
   ("Load older" fetches more).
 - Drive knowledge indexing runs in the background ("Indexing started…").
+- Prospect detail page: an Edit button next to the name in Prospect Snapshot
+  edits first name, last name, title and time zone (title changes re-check the
+  persona). A blank or null first name is now a 422 instead of a 500. The
+  Snapshot column no longer slides sideways and clips its labels when a long
+  email doesn't fit; long values truncate with "…" (full text on hover).
 
 ## Settings and environment
 

@@ -175,9 +175,11 @@ export function Chip({
 export function KV({ label, value }: { label: string; value?: ReactNode }) {
   if (value === undefined || value === null || value === "") return null;
   return (
-    <div className="prospect-detail-key-value" style={{ display: "grid", gridTemplateColumns: "150px minmax(0,1fr)", gap: 10, alignItems: "start" }}>
-      <div style={{ color: colors.faint, fontWeight: 700, fontSize: 12, letterSpacing: 0.3 }}>{label.toUpperCase()}</div>
-      <div style={{ color: colors.sub, fontSize: 13, lineHeight: 1.55 }}>{value}</div>
+    // The label column shrinks in the narrow sidebar so values keep most of the
+    // width; minWidth 0 lets long values wrap or truncate inside the card.
+    <div className="prospect-detail-key-value" style={{ display: "grid", gridTemplateColumns: "clamp(96px, 36%, 150px) minmax(0,1fr)", gap: 10, alignItems: "start" }}>
+      <div style={{ color: colors.faint, fontWeight: 700, fontSize: 12, letterSpacing: 0.3, overflowWrap: "anywhere" }}>{label.toUpperCase()}</div>
+      <div style={{ color: colors.sub, fontSize: 13, lineHeight: 1.55, minWidth: 0, overflowWrap: "anywhere" }}>{value}</div>
     </div>
   );
 }
@@ -225,11 +227,21 @@ export function ContactActionButton({
       ? { color: colors.primary, background: colors.primarySoft, border: "#cfe89a" }
       : { color: colors.sub, background: "#ffffff", border: colors.border };
 
+  // Long labels (an email address) truncate instead of widening the card.
+  const content = (
+    <>
+      <span style={{ display: "inline-flex", flexShrink: 0 }}>{icon}</span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+    </>
+  );
+
   const commonStyle: CSSProperties = {
     display: "inline-flex",
     alignItems: "center",
     gap: 8,
     minHeight: 36,
+    maxWidth: "100%",
+    minWidth: 0,
     borderRadius: 10,
     border: `1px solid ${style.border}`,
     background: style.background,
@@ -249,16 +261,14 @@ export function ContactActionButton({
     if (!safe) {
       return (
         <span style={{ ...commonStyle, cursor: "default", boxShadow: "none" }} title="Link hidden: unsupported URL">
-          {icon}
-          {label}
+          {content}
         </span>
       );
     }
     const external = isExternalHref(safe);
     return (
-      <a href={safe} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined} style={commonStyle}>
-        {icon}
-        {label}
+      <a href={safe} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined} title={title ?? label} style={commonStyle}>
+        {content}
       </a>
     );
   }
@@ -268,11 +278,10 @@ export function ContactActionButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      title={title ?? label}
       style={disabled ? { ...commonStyle, cursor: "not-allowed", opacity: 0.6 } : commonStyle}
     >
-      {icon}
-      {label}
+      {content}
     </button>
   );
 }

@@ -160,6 +160,10 @@
   gap: 12px;
   max-height: calc(100vh - 28px);
   overflow-y: auto;
+  /* overflow-y: auto makes x scrollable too; anything a pixel too wide used to
+   * let the whole sidebar slide sideways and clip the field labels. */
+  overflow-x: hidden;
+  min-width: 0;
   scrollbar-width: thin;
 }
 

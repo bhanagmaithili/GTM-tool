@@ -310,6 +310,21 @@ class ContactUpdate(SQLModel):
     # its next step. See app.services.sequences.complete_cadence_step.
     cadence_task_id: Optional[UUID] = None
 
+    # Both name columns are NOT NULL: a blank or null name would otherwise pass
+    # here and fail at the database as a 500. Only runs when a name is sent.
+    @field_validator("first_name", mode="before")
+    @classmethod
+    def _require_first_name(cls, value: Any) -> str:
+        name = str(value or "").strip()
+        if not name:
+            raise ValueError("first_name cannot be empty")
+        return name
+
+    @field_validator("last_name", mode="before")
+    @classmethod
+    def _trim_last_name(cls, value: Any) -> str:
+        return str(value or "").strip()
+
     @field_validator("linkedin_url")
     @classmethod
     def _web_link_only(cls, value: Optional[str]) -> Optional[str]:
