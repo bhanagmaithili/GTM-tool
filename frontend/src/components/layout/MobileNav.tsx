@@ -1,14 +1,15 @@
 import { memo, useId, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Building2, CalendarDays, ChartColumnBig, CheckSquare, Database, KanbanSquare, Megaphone, MoreHorizontal, Radar, Repeat, Search, Settings, Sparkles, X } from "lucide-react";
+import { Building2, CalendarDays, ChartColumnBig, CheckSquare, Database, KanbanSquare, Megaphone, MoreHorizontal, Radar, Repeat, Search, Settings, Sparkles, Sun, X } from "lucide-react";
 import { useDialog } from "../../hooks/useDialog";
 import { useMe } from "@/shared/session/me";
 import { useZippy } from "../zippy/ZippyContext";
 
-// Four everyday destinations stay one tap away; everything else lives in the
+// Five everyday destinations stay one tap away; everything else lives in the
 // "More" sheet. Eight tabs used to be squeezed into a 375px bar, pushing Data
 // Room and Search off-screen with nothing to show they were there.
 const PRIMARY = [
+  { to: "/my-day", label: "My day", icon: Sun },
   { to: "/pipeline", label: "Pipeline", icon: KanbanSquare },
   { to: "/prospecting", label: "Prospects", icon: Radar },
   { to: "/meetings", label: "Meetings", icon: CalendarDays },

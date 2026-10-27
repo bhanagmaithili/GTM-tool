@@ -31,6 +31,36 @@ export function deleteTask(taskId: string) {
   return apiFetch<void>(`/api/v1/tasks/${taskId}`, { method: "DELETE" });
 }
 
+export interface TaskChange {
+  title?: string;
+  description?: string | null;
+  priority?: "low" | "medium" | "high";
+  due_at?: string | null;
+  assigned_to_id?: string | null;
+}
+
+/** Reschedule, reassign, rename or re-prioritise. The assignee, a manual task's creator or an admin. */
+export function updateTask(taskId: string, change: TaskChange) {
+  return apiFetch<unknown>(`/api/v1/tasks/${taskId}`, { method: "PATCH", body: JSON.stringify(change) });
+}
+
+export function addTaskComment(taskId: string, body: string) {
+  return apiFetch<unknown>(`/api/v1/tasks/${taskId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+}
+
+/** A suggested task's one-click action (move the stage, re-enrich, convert to a deal…), done by the server. */
+export function acceptTask(taskId: string) {
+  return apiFetch<unknown>(`/api/v1/tasks/${taskId}/accept`, { method: "POST" });
+}
+
+/**
+ * Move or clear a prospect's follow-up. It's a call-log field, so any AE, SDR
+ * or admin may; the due reminder follows the new time.
+ */
+export function setFollowUp(prospectId: string, at: string | null) {
+  return apiFetch<unknown>(`/api/v1/contacts/${prospectId}`, { method: "PUT", body: JSON.stringify({ next_followup_at: at }) });
+}
+
 /** Stored with the deal; 20 MB at most. */
 export function uploadDealDocument(dealId: string, file: File) {
   const form = new FormData();

@@ -1,7 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { Download, KanbanSquare, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useBoardStream } from "@/app/shell/legacy";
 import type { DealCard } from "@/shared/api/generated/model";
@@ -40,6 +40,21 @@ export function DealsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [move, setMove] = useState<PendingMove | null>(null);
   const [creating, setCreating] = useState<{ stage?: string } | null>(null);
+  // Quick create (and old /pipeline?new=deal links) open the form through the URL.
+  const [params, setParams] = useSearchParams();
+  const fromLink = params.get("new") === "deal";
+  const closeCreate = () => {
+    setCreating(null);
+    if (fromLink)
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete("new");
+          return next;
+        },
+        { replace: true },
+      );
+  };
   const [page, setPage] = useState(0);
 
   const queryKey = JSON.stringify(query);
@@ -168,7 +183,7 @@ export function DealsPage() {
       )}
       <DealBulkBar selected={chosen} options={options} team={team} onClear={() => setSelected(new Set())} />
       <StageMoveDialog move={move} options={options} onClose={() => setMove(null)} />
-      {creating ? <NewDealDialog open onOpenChange={(next) => !next && setCreating(null)} options={options} team={team} me={me} stage={creating.stage} /> : null}
+      {creating || fromLink ? <NewDealDialog open onOpenChange={(next) => !next && closeCreate()} options={options} team={team} me={me} stage={creating?.stage} /> : null}
     </Page>
   );
 }

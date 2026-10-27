@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import uuid
+from datetime import date
+
+from pydantic import BaseModel, Field
+
+from gtm.modules.tasks.schemas import TaskItem
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import UtcDatetime
+
+
+class Ref(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class Callable(BaseModel):
+    """A prospect with what's needed to call them from the list."""
+
+    id: uuid.UUID
+    name: str
+    title: str | None
+    account: Ref | None
+    phone: str | None
+    email: str | None
+    linkedin_url: str | None
+    timezone: str | None
+    status: str | None
+    sequence_status: str | None
+    linkedin_status: str | None
+    last_disposition: str | None
+
+
+class FollowUp(BaseModel):
+    """A callback or follow-up you set on a prospect, now due."""
+
+    prospect: Callable
+    due_at: UtcDatetime
+    note: str | None = Field(description="Your notes from the last call.")
+
+
+class Meeting(BaseModel):
+    id: uuid.UUID
+    title: str
+    at: UtcDatetime
+    status: str | None
+    meeting_type: str | None
+    call_level: str | None
+    account: Ref | None
+    deal: Ref | None
+    url: str | None
+    has_brief: bool
+
+
+class DealAttention(BaseModel):
+    """One of your open deals that needs a move."""
+
+    id: uuid.UUID
+    name: str
+    account: Ref | None
+    stage: str
+    value: float | None
+    currency: str
+    reasons: list[str] = Field(description="next_step_overdue, no_next_step, no_contact, stalled, no_touch")
+    next_step: str | None
+    next_step_due_at: UtcDatetime | None
+    days_in_stage: int
+
+
+class NewLead(BaseModel):
+    """A marketing account handed to you that nobody on it has been touched since."""
+
+    account: Ref
+    channel: str | None
+    assigned_at: UtcDatetime
+    due_at: UtcDatetime = Field(description="When the pickup window (24 hours) runs out.")
+    prospects: list[Callable]
+
+
+class Reply(BaseModel):
+    """A prospect wrote back and you haven't touched them since."""
+
+    activity_id: uuid.UUID
+    prospect: Callable
+    subject: str | None
+    snippet: str | None
+    at: UtcDatetime
+
+
+class Suggestion(BaseModel):
+    """A decision the CRM is asking you for, e.g. create a deal for a booked meeting."""
+
+    notification_id: uuid.UUID
+    type: str
+    title: str
+    body: str | None
+    prospect_id: uuid.UUID | None
+    at: UtcDatetime
+
+
+class DayCounts(BaseModel):
+    overdue: int
+    due_today: int
+    meetings: int
+    upcoming_week: int = Field(description="Tasks, steps and follow-ups due later this week.")
+
+
+class CatchUp(BaseModel):
+    """Work overdue by more than a week: kept out of today's list so it doesn't bury it, but not dropped."""
+
+    tasks: int
+    followups: int
+    oldest: UtcDatetime | None
+
+
+class MyDay(BaseModel):
+    """Everything that's yours to do today, in one place, in your time zone."""
+
+    person: PersonRef
+    date: date
+    followups: list[FollowUp]
+    tasks: list[TaskItem] = Field(description="Tasks and sequence steps due today or overdue by up to a week.")
+    meetings: list[Meeting]
+    deals: list[DealAttention]
+    new_leads: list[NewLead]
+    replies: list[Reply]
+    suggestions: list[Suggestion]
+    catch_up: CatchUp
+    counts: DayCounts

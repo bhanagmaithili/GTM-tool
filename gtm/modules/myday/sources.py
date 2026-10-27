@@ -1,0 +1,226 @@
+"""Where My day's items come from: your prospects' follow-ups, today's meetings, new marketing
+leads waiting for a first touch, replies you haven't answered, and decisions waiting on you."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import Boolean, String, Text, column, func, or_, select, table
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
+from gtm.modules.myday.schemas import Callable, FollowUp, Meeting, NewLead, Ref, Reply, Suggestion
+from gtm.platform.clock import LocalDay
+
+contacts = table(
+    "contacts",
+    column("id", UUID), column("first_name", String), column("last_name", String), column("title", String),
+    column("company_id", UUID), column("phone", String), column("email", String), column("linkedin_url", String),
+    column("timezone", String), column("account_status", String), column("sequence_status", String),
+    column("linkedin_status", String), column("call_disposition", String), column("call_notes", Text),
+    column("next_followup_at"), column("sdr_id", UUID), column("assigned_to_id", UUID),
+)  # fmt: skip
+companies = table(
+    "companies", column("id", UUID), column("name", String), column("account_status", String), column("marketing_channel", String),
+)  # fmt: skip
+_deals = table("deals", column("id", UUID), column("name", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("deleted_at"))
+_meetings = table(
+    "meetings",
+    column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
+    column("status", String), column("meeting_type", String), column("call_level", String), column("meeting_url", Text),
+    column("pre_brief", Text), column("owner_user_id", UUID), column("is_internal", Boolean),
+)  # fmt: skip
+_activities = table(
+    "activities",
+    column("id", UUID), column("contact_id", UUID), column("deal_id", UUID), column("type", String), column("source", String),
+    column("content", Text), column("email_subject", String), column("email_from", String), column("created_by_id", UUID),
+    column("created_at"), column("metadata", JSONB),
+)  # fmt: skip
+_assignments = table(
+    "marketing_assignment_reminders",
+    column("id", UUID), column("company_id", UUID), column("user_id", UUID), column("assigned_at"), column("remind_at"), column("status", String),
+)  # fmt: skip
+_notifications = table(
+    "notifications",
+    column("id", UUID), column("user_id", UUID), column("type", String), column("title", String), column("body", Text),
+    column("action_payload", JSONB), column("dismissed_at"), column("accepted_at"), column("created_at"),
+)  # fmt: skip
+
+# A follow-up on someone who's said no, booked or bounced isn't work.
+DONE_SEQUENCE_STATUSES = ("not_interested", "meeting_booked", "bounced", "unsubscribed", "do_not_contact")
+SUGGESTION_TYPES = ("meeting_booked_suggest_deal",)
+LEAD_WINDOW = timedelta(days=7)
+REPLY_WINDOW = timedelta(days=3)
+SUGGESTION_WINDOW = timedelta(days=14)
+LIST_CAP = 100
+
+
+def owned_by(me: uuid.UUID):
+    """Your prospects: you're their SDR, or their AE with no SDR on them."""
+    return func.coalesce(contacts.c.sdr_id, contacts.c.assigned_to_id) == me
+
+
+def workable():
+    """Not on a parked (not a fit, DND) account, and not finished with outreach."""
+    parked = select(companies.c.id).where(companies.c.account_status.in_(INACTIVE_STATUSES))
+    return (
+        or_(contacts.c.company_id.is_(None), contacts.c.company_id.not_in(parked)),
+        func.coalesce(contacts.c.sequence_status, "").not_in(DONE_SEQUENCE_STATUSES),
+    )
+
+
+async def callables(session: AsyncSession, rows: list[Any]) -> dict[uuid.UUID, Callable]:
+    account_ids = list({row.company_id for row in rows if row.company_id})
+    names = dict((await session.execute(select(companies.c.id, companies.c.name).where(companies.c.id.in_(account_ids)))).all()) if account_ids else {}
+    return {
+        row.id: Callable(
+            id=row.id, name=" ".join(p for p in (row.first_name, row.last_name) if p) or "Unnamed prospect", title=row.title,
+            account=Ref(id=row.company_id, name=names[row.company_id]) if row.company_id in names else None,
+            phone=row.phone, email=row.email, linkedin_url=row.linkedin_url, timezone=row.timezone, status=row.account_status,
+            sequence_status=row.sequence_status, linkedin_status=row.linkedin_status, last_disposition=row.call_disposition,
+        )  # fmt: skip
+        for row in rows
+    }
+
+
+async def followups(session: AsyncSession, me: uuid.UUID, day: LocalDay, since: datetime) -> list[FollowUp]:
+    """Follow-ups due by the end of today, back to ``since`` (older ones are catch-up)."""
+    rows = (
+        await session.execute(
+            select(contacts)
+            .where(owned_by(me), contacts.c.next_followup_at >= since, contacts.c.next_followup_at < day.end, *workable())
+            .order_by(contacts.c.next_followup_at)
+            .limit(LIST_CAP)
+        )
+    ).all()
+    people = await callables(session, rows)
+    return [FollowUp(prospect=people[row.id], due_at=row.next_followup_at, note=row.call_notes) for row in rows]
+
+
+async def followups_before(session: AsyncSession, me: uuid.UUID, since: datetime) -> tuple[int, datetime | None]:
+    """How many follow-ups have been overdue since before ``since``, and the oldest."""
+    stmt = select(func.count(), func.min(contacts.c.next_followup_at)).where(owned_by(me), contacts.c.next_followup_at < since, *workable())
+    count, oldest = (await session.execute(stmt)).one()
+    return int(count or 0), oldest
+
+
+async def followups_later(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> int:
+    window = (contacts.c.next_followup_at >= day.end) & (contacts.c.next_followup_at < day.week_end)
+    return await session.scalar(select(func.count()).select_from(contacts).where(owned_by(me), window, *workable())) or 0
+
+
+def my_deal_ids(me: uuid.UUID):
+    return select(_deals.c.id).where(_deals.c.deleted_at.is_(None), or_(_deals.c.assigned_to_id == me, _deals.c.sdr_id == me))
+
+
+async def meetings(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Meeting]:
+    m = _meetings
+    rows = (
+        await session.execute(
+            select(m, companies.c.name.label("account_name"), _deals.c.name.label("deal_name"))
+            .outerjoin(companies, companies.c.id == m.c.company_id)
+            .outerjoin(_deals, _deals.c.id == m.c.deal_id)
+            .where(
+                m.c.scheduled_at >= day.start, m.c.scheduled_at < day.end, m.c.is_internal.is_not(True),
+                func.coalesce(m.c.status, "") != "cancelled", or_(m.c.owner_user_id == me, m.c.deal_id.in_(my_deal_ids(me))),
+            )  # fmt: skip
+            .order_by(m.c.scheduled_at)
+        )
+    ).all()
+    return [
+        Meeting(
+            id=r.id, title=r.title or "Meeting", at=r.scheduled_at, status=r.status, meeting_type=r.meeting_type, call_level=r.call_level,
+            account=Ref(id=r.company_id, name=r.account_name) if r.company_id and r.account_name else None,
+            deal=Ref(id=r.deal_id, name=r.deal_name) if r.deal_id and r.deal_name else None,
+            url=r.meeting_url, has_brief=bool((r.pre_brief or "").strip()),
+        )  # fmt: skip
+        for r in rows
+    ]
+
+
+async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[NewLead]:
+    """Marketing accounts handed to you this week where you haven't touched anyone yet."""
+    a = _assignments
+    rows = (
+        await session.execute(
+            select(a, companies.c.name, companies.c.marketing_channel)
+            .join(companies, companies.c.id == a.c.company_id)
+            .where(a.c.user_id == me, a.c.status.in_(("pending", "sent")), a.c.assigned_at >= day.now - LEAD_WINDOW)
+            .order_by(a.c.assigned_at)
+        )
+    ).all()
+    leads = []
+    for row in rows:
+        touched = await session.scalar(
+            select(func.count()).select_from(_activities).where(
+                _activities.c.created_by_id == me, _activities.c.created_at >= row.assigned_at,
+                _activities.c.contact_id.in_(select(contacts.c.id).where(contacts.c.company_id == row.company_id)),
+            )  # fmt: skip
+        )
+        if touched:
+            continue
+        people = (
+            await session.execute(
+                select(contacts).where(contacts.c.company_id == row.company_id).order_by(contacts.c.phone.is_(None), contacts.c.last_name).limit(3)
+            )
+        ).all()
+        by_id = await callables(session, people)
+        leads.append(NewLead(
+            account=Ref(id=row.company_id, name=row.name), channel=row.marketing_channel, assigned_at=row.assigned_at,
+            due_at=row.remind_at or row.assigned_at + timedelta(hours=24), prospects=[by_id[p.id] for p in people],
+        ))  # fmt: skip
+    return leads
+
+
+async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Reply]:
+    """Replies to your prospects in the last three days with nothing from you since."""
+    act = _activities
+    event = act.c.metadata["event_type"].astext
+    rows = (
+        await session.execute(
+            select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.content, act.c.created_at.label("replied_at"))
+            .join(contacts, contacts.c.id == act.c.contact_id)
+            .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received")
+            .order_by(act.c.created_at.desc())
+            .limit(40)
+        )
+    ).all()
+    newest: dict[uuid.UUID, Any] = {}
+    for row in rows:
+        newest.setdefault(row.id, row)
+    waiting = []
+    for row in newest.values():
+        answered = await session.scalar(
+            select(func.count()).select_from(act).where(act.c.contact_id == row.id, act.c.created_by_id == me, act.c.created_at > row.replied_at)
+        )
+        if not answered:
+            waiting.append(row)
+    people = await callables(session, waiting)
+    return [
+        Reply(activity_id=r.activity_id, prospect=people[r.id], subject=r.email_subject, snippet=(r.content or "")[:240] or None, at=r.replied_at)
+        for r in waiting
+    ]
+
+
+async def suggestions(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Suggestion]:
+    n = _notifications
+    rows = (
+        await session.execute(
+            select(n)
+            .where(n.c.user_id == me, n.c.type.in_(SUGGESTION_TYPES), n.c.dismissed_at.is_(None), n.c.accepted_at.is_(None),
+                   n.c.created_at >= day.now - SUGGESTION_WINDOW)  # fmt: skip
+            .order_by(n.c.created_at.desc())
+            .limit(20)
+        )
+    ).all()
+    out = []
+    for row in rows:
+        payload = row.action_payload if isinstance(row.action_payload, dict) else {}
+        try:
+            prospect_id = uuid.UUID(str(payload.get("contact_id"))) if payload.get("contact_id") else None
+        except ValueError:
+            prospect_id = None
+        out.append(Suggestion(notification_id=row.id, type=row.type, title=row.title, body=row.body, prospect_id=prospect_id, at=row.created_at))
+    return out

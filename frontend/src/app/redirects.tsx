@@ -6,10 +6,11 @@ import { Navigate, useLocation, useParams } from "react-router-dom";
  * rebuilt page for the same record.
  */
 
-/** /pipeline?deal=<id> opens that deal; any other /pipeline link opens the pipeline. */
+/** /pipeline?deal=<id> opens that deal, ?new=deal the New deal form; any other /pipeline link opens the pipeline. */
 export function PipelineRedirect() {
-  const deal = new URLSearchParams(useLocation().search).get("deal");
-  return <Navigate to={deal ? `/deals/${deal}` : "/deals"} replace />;
+  const params = new URLSearchParams(useLocation().search);
+  const deal = params.get("deal");
+  return <Navigate to={deal ? `/deals/${deal}` : params.get("new") === "deal" ? "/deals?new=deal" : "/deals"} replace />;
 }
 
 /** /prospecting and /contacts: the prospects list (keeping the quick-create "Add prospect"). */

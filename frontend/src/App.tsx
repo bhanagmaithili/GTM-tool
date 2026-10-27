@@ -29,7 +29,6 @@ const AccountSourcing = lazy(() => import("./pages/AccountSourcing"));
 const AccountSourcingCompanyDetail = lazy(() => import("./pages/AccountSourcingCompanyDetail"));
 const TeamManagement = lazy(() => import("./pages/TeamManagement"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
-const TasksPage = lazy(() => import("./pages/Tasks"));
 const DataRoomPage = lazy(() => import("./pages/DataRoom"));
 const Dial = lazy(() => import("./pages/Dial"));
 // Rebuilt modules, behind their pilot flags until they replace the classic pages.
@@ -42,6 +41,8 @@ const ProspectRecordPage = lazy(() => import("@/features/prospects/ProspectRecor
 const DealsPage = lazy(() => import("@/features/deals/DealsPage"));
 const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
 const SequencesPage = lazy(() => import("@/features/outreach/SequencesPage"));
+const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
+const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
 
 function PageSkeleton() {
   return (
@@ -143,7 +144,8 @@ export default function App() {
                 }
               >
                 <Route element={<RouteErrorBoundary />}>
-                  <Route index element={<Navigate to="/deals" replace />} />
+                  <Route index element={<Navigate to="/my-day" replace />} />
+                  <Route path="my-day" element={<MyDayPage />} />
                   <Route path="pipeline" element={<PipelineRedirect />} />
                   <Route path="import" element={<ImportPage />} />
                   <Route path="companies" element={<Companies />} />

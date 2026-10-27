@@ -144,7 +144,7 @@ function DealRecord({ deal, options, team, me, back }: RecordProps) {
               <DealEmails deal={deal} options={options} />
             </TabsContent>
             <TabsContent value="tasks" className="py-5">
-              <RecordTasks entityType="deal" entityId={deal.id} team={team} meId={me?.id} canEdit={canEdit} />
+              <RecordTasks entityType="deal" entityId={deal.id} name={deal.name} team={team} meId={me?.id} canEdit={canEdit} />
             </TabsContent>
             <TabsContent value="documents" className="py-5">
               <DealDocuments dealId={deal.id} canEdit={canEdit} />

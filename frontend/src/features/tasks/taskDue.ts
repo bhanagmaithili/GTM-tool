@@ -1,0 +1,91 @@
+/*
+ * When work is due, as a rep reads it: overdue, today, tomorrow, later this
+ * week, later, or no date, on their own clock.
+ */
+
+export type DueBucket = "overdue" | "today" | "tomorrow" | "week" | "later" | "none";
+
+export const BUCKETS: { key: DueBucket; label: string }[] = [
+  { key: "overdue", label: "Overdue" },
+  { key: "today", label: "Today" },
+  { key: "tomorrow", label: "Tomorrow" },
+  { key: "week", label: "Later this week" },
+  { key: "later", label: "Later" },
+  { key: "none", label: "No date" },
+];
+
+const DAY = 86_400_000;
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Days from today's midnight to the date's midnight. */
+function dayOffset(date: Date, now: Date): number {
+  return Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / DAY);
+}
+
+export function bucketOf(due: string | null | undefined, now: Date): DueBucket {
+  if (!due) return "none";
+  const at = new Date(due);
+  if (at < now) return "overdue";
+  const offset = dayOffset(at, now);
+  if (offset <= 0) return "today";
+  if (offset === 1) return "tomorrow";
+  // "This week" runs to the end of Sunday.
+  const daysToSunday = (7 - now.getDay()) % 7;
+  return offset <= daysToSunday ? "week" : "later";
+}
+
+const time = (at: Date) => at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** "2 days overdue", "Today 4:00 PM", "Tomorrow 9:00 AM", "Thu 9:00 AM", "12 Nov". */
+export function dueLabel(due: string | null | undefined, now: Date): string {
+  if (!due) return "No date";
+  const at = new Date(due);
+  const bucket = bucketOf(due, now);
+  if (bucket === "overdue") {
+    const days = -dayOffset(at, now);
+    if (days <= 0) {
+      const hours = Math.max(1, Math.round((now.getTime() - at.getTime()) / 3_600_000));
+      return `${hours}h overdue`;
+    }
+    return days === 1 ? "Since yesterday" : `${days} days overdue`;
+  }
+  if (bucket === "today") return `Today ${time(at)}`;
+  if (bucket === "tomorrow") return `Tomorrow ${time(at)}`;
+  if (bucket === "week") return `${at.toLocaleDateString(undefined, { weekday: "short" })} ${time(at)}`;
+  return at.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+}
+
+export type Snooze = "hours" | "tomorrow" | "monday" | "week";
+
+export const SNOOZES: { key: Snooze; label: string }[] = [
+  { key: "hours", label: "In 3 hours" },
+  { key: "tomorrow", label: "Tomorrow morning" },
+  { key: "monday", label: "Next Monday" },
+  { key: "week", label: "In a week" },
+];
+
+/** The new due time for a snooze; mornings land at the rep's chosen hour. */
+export function snoozeTo(snooze: Snooze, now: Date, morningHour = 9): Date {
+  const morning = (offsetDays: number) => {
+    const at = startOfDay(now);
+    at.setDate(at.getDate() + offsetDays);
+    at.setHours(morningHour, 0, 0, 0);
+    return at;
+  };
+  if (snooze === "hours") {
+    const at = new Date(now.getTime() + 3 * 3_600_000);
+    at.setMinutes(at.getMinutes() < 30 ? 0 : 30, 0, 0);
+    return at;
+  }
+  if (snooze === "tomorrow") return morning(1);
+  if (snooze === "monday") return morning(((8 - now.getDay()) % 7) || 7);
+  return morning(7);
+}
+
+/** Where a task's record lives in the app. */
+export function recordHref(record: { type: string; id: string }): string {
+  return record.type === "contact" ? `/prospects/${record.id}` : record.type === "deal" ? `/deals/${record.id}` : `/accounts/${record.id}`;
+}

@@ -15,6 +15,7 @@ import {
   Repeat,
   Megaphone,
   Sparkles,
+  Sun,
 } from "lucide-react";
 import { tasksApi } from "../../lib/api";
 import { getCachedRolePermissions } from "../../lib/cachedFetch";
@@ -29,6 +30,7 @@ const NAV_GROUPS = [
   {
     label: "Workspace",
     items: [
+      { to: "/my-day", label: "My day", description: "Today's callbacks, sequence steps, tasks, meetings and new leads in one list.", icon: Sun },
       { to: "/pipeline", label: "Pipeline", description: "Drag stages, manage forecast, and move revenue forward.", icon: KanbanSquare },
       { to: "/account-sourcing", label: "Account Sourcing", description: "Import, score, and prioritize target accounts.", icon: Building2 },
       // Pilot entry for the rebuilt Accounts module; shown only to users its flag is on for.

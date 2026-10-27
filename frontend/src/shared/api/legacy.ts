@@ -191,11 +191,6 @@ export function globalSearch(query: string, signal?: AbortSignal) {
   return apiFetch<{ query: string; sections: SearchSection[] }>(`/api/v1/search/global?q=${encodeURIComponent(query)}`, { signal });
 }
 
-/** Open follow-ups for the signed-in user, for the Tasks badge. */
-export function openTaskCount() {
-  return apiFetch<{ open: number }>("/api/v1/tasks/count");
-}
-
 export interface AppNotification {
   id: string;
   type: string;

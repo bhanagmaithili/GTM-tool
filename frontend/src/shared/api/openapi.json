@@ -1962,6 +1962,177 @@
         "title": "CallStats",
         "type": "object"
       },
+      "Callable": {
+        "description": "A prospect with what's needed to call them from the list.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_disposition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Disposition"
+          },
+          "linkedin_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Status"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "sequence_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Status"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "account",
+          "phone",
+          "email",
+          "linkedin_url",
+          "timezone",
+          "status",
+          "sequence_status",
+          "linkedin_status",
+          "last_disposition"
+        ],
+        "title": "Callable",
+        "type": "object"
+      },
+      "CatchUp": {
+        "description": "Work overdue by more than a week: kept out of today's list so it doesn't bury it, but not dropped.",
+        "properties": {
+          "followups": {
+            "title": "Followups",
+            "type": "integer"
+          },
+          "oldest": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks",
+          "followups",
+          "oldest"
+        ],
+        "title": "CatchUp",
+        "type": "object"
+      },
       "CompanyCandidateRead": {
         "properties": {
           "account_id": {
@@ -2219,6 +2390,127 @@
           "count"
         ],
         "title": "CurrencyTotal",
+        "type": "object"
+      },
+      "DayCounts": {
+        "properties": {
+          "due_today": {
+            "title": "Due Today",
+            "type": "integer"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "upcoming_week": {
+            "description": "Tasks, steps and follow-ups due later this week.",
+            "title": "Upcoming Week",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overdue",
+          "due_today",
+          "meetings",
+          "upcoming_week"
+        ],
+        "title": "DayCounts",
+        "type": "object"
+      },
+      "DealAttention": {
+        "description": "One of your open deals that needs a move.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_in_stage": {
+            "title": "Days In Stage",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "next_step_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step Due At"
+          },
+          "reasons": {
+            "description": "next_step_overdue, no_next_step, no_contact, stalled, no_touch",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "account",
+          "stage",
+          "value",
+          "currency",
+          "reasons",
+          "next_step",
+          "next_step_due_at",
+          "days_in_stage"
+        ],
+        "title": "DealAttention",
         "type": "object"
       },
       "DealBoard": {
@@ -3876,6 +4168,38 @@
         "title": "FieldSource",
         "type": "object"
       },
+      "FollowUp": {
+        "description": "A callback or follow-up you set on a prospect, now due.",
+        "properties": {
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your notes from the last call.",
+            "title": "Note"
+          },
+          "prospect": {
+            "$ref": "#/components/schemas/Callable"
+          }
+        },
+        "required": [
+          "prospect",
+          "due_at",
+          "note"
+        ],
+        "title": "FollowUp",
+        "type": "object"
+      },
       "FunnelBucket": {
         "properties": {
           "count": {
@@ -4262,6 +4586,236 @@
           "ai_confidence"
         ],
         "title": "MeddpiccDimension",
+        "type": "object"
+      },
+      "Meeting": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "call_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Level"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_brief": {
+            "title": "Has Brief",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "meeting_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Type"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "at",
+          "status",
+          "meeting_type",
+          "call_level",
+          "account",
+          "deal",
+          "url",
+          "has_brief"
+        ],
+        "title": "Meeting",
+        "type": "object"
+      },
+      "MyDay": {
+        "description": "Everything that's yours to do today, in one place, in your time zone.",
+        "properties": {
+          "catch_up": {
+            "$ref": "#/components/schemas/CatchUp"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/DayCounts"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/DealAttention"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "followups": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUp"
+            },
+            "title": "Followups",
+            "type": "array"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/Meeting"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "new_leads": {
+            "items": {
+              "$ref": "#/components/schemas/NewLead"
+            },
+            "title": "New Leads",
+            "type": "array"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/Reply"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "tasks": {
+            "description": "Tasks and sequence steps due today or overdue by up to a week.",
+            "items": {
+              "$ref": "#/components/schemas/TaskItem"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person",
+          "date",
+          "followups",
+          "tasks",
+          "meetings",
+          "deals",
+          "new_leads",
+          "replies",
+          "suggestions",
+          "catch_up",
+          "counts"
+        ],
+        "title": "MyDay",
+        "type": "object"
+      },
+      "NewLead": {
+        "description": "A marketing account handed to you that nobody on it has been touched since.",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "assigned_at": {
+            "format": "date-time",
+            "title": "Assigned At",
+            "type": "string"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "due_at": {
+            "description": "When the pickup window (24 hours) runs out.",
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "prospects": {
+            "items": {
+              "$ref": "#/components/schemas/Callable"
+            },
+            "title": "Prospects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account",
+          "channel",
+          "assigned_at",
+          "due_at",
+          "prospects"
+        ],
+        "title": "NewLead",
         "type": "object"
       },
       "Objection": {
@@ -5732,6 +6286,45 @@
         "title": "ProspectSummary",
         "type": "object"
       },
+      "QueueCounts": {
+        "description": "Open tasks in the view by when they're due (your time zone), plus the closed ones.",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "no_date": {
+            "title": "No Date",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "today": {
+            "title": "Today",
+            "type": "integer"
+          },
+          "upcoming": {
+            "title": "Upcoming",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "overdue",
+          "today",
+          "upcoming",
+          "no_date",
+          "done"
+        ],
+        "title": "QueueCounts",
+        "type": "object"
+      },
       "RecordRef": {
         "properties": {
           "id": {
@@ -5749,120 +6342,6 @@
           "name"
         ],
         "title": "RecordRef",
-        "type": "object"
-      },
-      "RecordTask": {
-        "properties": {
-          "assignee": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "completed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Completed At"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "created_by": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "due_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Due At"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "description": "Added by a person, a sequence step, or raised by the CRM.",
-            "enum": [
-              "manual",
-              "sequence",
-              "system"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "priority": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority"
-          },
-          "status": {
-            "description": "open, completed or dismissed",
-            "title": "Status",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "description",
-          "status",
-          "priority",
-          "kind",
-          "due_at",
-          "completed_at",
-          "created_at",
-          "assignee",
-          "created_by"
-        ],
-        "title": "RecordTask",
         "type": "object"
       },
       "Recording": {
@@ -6005,6 +6484,74 @@
           "mine"
         ],
         "title": "Recording",
+        "type": "object"
+      },
+      "Ref": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Ref",
+        "type": "object"
+      },
+      "Reply": {
+        "description": "A prospect wrote back and you haven't touched them since.",
+        "properties": {
+          "activity_id": {
+            "format": "uuid",
+            "title": "Activity Id",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "prospect": {
+            "$ref": "#/components/schemas/Callable"
+          },
+          "snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snippet"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "activity_id",
+          "prospect",
+          "subject",
+          "snippet",
+          "at"
+        ],
+        "title": "Reply",
         "type": "object"
       },
       "SequenceDetail": {
@@ -6441,6 +6988,707 @@
           "role"
         ],
         "title": "Stakeholder",
+        "type": "object"
+      },
+      "Suggestion": {
+        "description": "A decision the CRM is asking you for, e.g. create a deal for a booked meeting.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "notification_id": {
+            "format": "uuid",
+            "title": "Notification Id",
+            "type": "string"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notification_id",
+          "type",
+          "title",
+          "body",
+          "prospect_id",
+          "at"
+        ],
+        "title": "Suggestion",
+        "type": "object"
+      },
+      "TaskComment": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "author",
+          "at"
+        ],
+        "title": "TaskComment",
+        "type": "object"
+      },
+      "TaskCount": {
+        "description": "For the sidebar badge: what's yours to do now.",
+        "properties": {
+          "due_now": {
+            "description": "Overdue plus due today.",
+            "title": "Due Now",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "due_now"
+        ],
+        "title": "TaskCount",
+        "type": "object"
+      },
+      "TaskDetail": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_delete": {
+            "description": "Its creator or an admin.",
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "description": "You may complete, reschedule, reassign and comment: the assignee, its creator or an admin.",
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "comment_count": {
+            "title": "Comment Count",
+            "type": "integer"
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/TaskComment"
+            },
+            "title": "Comments",
+            "type": "array"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Added by a person, a sequence step, or suggested by the CRM.",
+            "enum": [
+              "task",
+              "sequence",
+              "suggested"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "prospect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskProspect"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommended_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A suggested task's one-click action.",
+            "title": "Recommended Action"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "description": "open, completed or dismissed",
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "status",
+          "priority",
+          "kind",
+          "due_at",
+          "completed_at",
+          "created_at",
+          "updated_at",
+          "assignee",
+          "created_by",
+          "record",
+          "prospect",
+          "step",
+          "comment_count",
+          "recommended_action",
+          "can_manage",
+          "can_delete",
+          "comments"
+        ],
+        "title": "TaskDetail",
+        "type": "object"
+      },
+      "TaskItem": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_delete": {
+            "description": "Its creator or an admin.",
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "description": "You may complete, reschedule, reassign and comment: the assignee, its creator or an admin.",
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "comment_count": {
+            "title": "Comment Count",
+            "type": "integer"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Added by a person, a sequence step, or suggested by the CRM.",
+            "enum": [
+              "task",
+              "sequence",
+              "suggested"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "prospect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskProspect"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommended_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A suggested task's one-click action.",
+            "title": "Recommended Action"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "description": "open, completed or dismissed",
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "status",
+          "priority",
+          "kind",
+          "due_at",
+          "completed_at",
+          "created_at",
+          "updated_at",
+          "assignee",
+          "created_by",
+          "record",
+          "prospect",
+          "step",
+          "comment_count",
+          "recommended_action",
+          "can_manage",
+          "can_delete"
+        ],
+        "title": "TaskItem",
+        "type": "object"
+      },
+      "TaskProspect": {
+        "description": "The person on a prospect task, with what calling or logging a touch needs.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "linkedin_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Status"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "sequence_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Status"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "linkedin_url",
+          "timezone",
+          "sequence_status",
+          "linkedin_status"
+        ],
+        "title": "TaskProspect",
+        "type": "object"
+      },
+      "TaskQueue": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/QueueCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ],
+        "title": "TaskQueue",
+        "type": "object"
+      },
+      "TaskRecord": {
+        "description": "What the task is about: a prospect, a deal or an account.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A prospect's title and account; a deal's account; an account's domain.",
+            "title": "Subtitle"
+          },
+          "type": {
+            "enum": [
+              "contact",
+              "deal",
+              "company"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "name",
+          "subtitle"
+        ],
+        "title": "TaskRecord",
+        "type": "object"
+      },
+      "TaskStep": {
+        "description": "A sequence step this task stands for.",
+        "properties": {
+          "linkedin_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Category"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "send_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Via"
+          },
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
+            "type": "string"
+          },
+          "sequence_name": {
+            "title": "Sequence Name",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "type": {
+            "description": "email, call or linkedin",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence_id",
+          "sequence_name",
+          "number",
+          "total",
+          "type",
+          "send_via",
+          "linkedin_category"
+        ],
+        "title": "TaskStep",
         "type": "object"
       },
       "TeamMember": {
@@ -8106,6 +9354,71 @@
         ]
       }
     },
+    "/api/v2/my-day": {
+      "get": {
+        "operationId": "get_my_day",
+        "parameters": [
+          {
+            "description": "Your time zone: today starts at your midnight.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone: today starts at your midnight.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Admins: open a teammate's day (to coach, or cover for them).",
+            "in": "query",
+            "name": "person",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Admins: open a teammate's day (to coach, or cover for them).",
+              "title": "Person"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDay"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get My Day",
+        "tags": [
+          "my day"
+        ]
+      }
+    },
     "/api/v2/outreach/prospects/{prospect_id}": {
       "get": {
         "description": "Where the prospect's outreach stands: enrollment and step tasks, the AI sequence, engagement and the stop rule.",
@@ -9543,6 +10856,7 @@
     },
     "/api/v2/tasks": {
       "get": {
+        "description": "A record's open tasks by due date, then its latest closed ones.",
         "operationId": "list_record_tasks",
         "parameters": [
           {
@@ -9590,7 +10904,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/RecordTask"
+                    "$ref": "#/components/schemas/TaskItem"
                   },
                   "title": "Response List Record Tasks",
                   "type": "array"
@@ -9611,6 +10925,274 @@
           }
         },
         "summary": "List Record Tasks",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v2/tasks/count": {
+      "get": {
+        "operationId": "get_task_count",
+        "parameters": [
+          {
+            "description": "Your time zone: 'today' and 'overdue' follow your clock.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone: 'today' and 'overdue' follow your clock.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task Count",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v2/tasks/queue": {
+      "get": {
+        "description": "Open tasks soonest first (overdue at the top), or the closed ones newest first.\n\n\"mine\" is what's assigned to you, \"delegated\" what you gave others, and\n\"team\" everyone's (the whole team works every record).",
+        "operationId": "get_task_queue",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "mine",
+              "enum": [
+                "mine",
+                "delegated",
+                "team"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "done"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "task",
+                    "sequence",
+                    "suggested"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "contact",
+                    "deal",
+                    "company"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Type"
+            }
+          },
+          {
+            "description": "The team view, narrowed to one person.",
+            "in": "query",
+            "name": "assignee",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The team view, narrowed to one person.",
+              "title": "Assignee"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Your time zone: 'today' and 'overdue' follow your clock.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone: 'today' and 'overdue' follow your clock.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Closed tasks only: open ones always come back in full.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Closed tasks only: open ones always come back in full.",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task Queue",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/v2/tasks/{task_id}": {
+      "get": {
+        "operationId": "get_task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task",
         "tags": [
           "tasks"
         ]

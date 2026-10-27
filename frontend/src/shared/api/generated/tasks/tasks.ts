@@ -20,9 +20,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  GetTaskCountParams,
+  GetTaskQueueParams,
   HTTPValidationError,
   ListRecordTasksParams,
-  RecordTask
+  TaskCount,
+  TaskDetail,
+  TaskItem,
+  TaskQueue
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -33,6 +38,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * A record's open tasks by due date, then its latest closed ones.
  * @summary List Record Tasks
  */
 export const getListRecordTasksUrl = (params: ListRecordTasksParams,) => {
@@ -50,9 +56,9 @@ export const getListRecordTasksUrl = (params: ListRecordTasksParams,) => {
   return stringifiedParams.length > 0 ? `/api/v2/tasks?${stringifiedParams}` : `/api/v2/tasks`
 }
 
-export const listRecordTasks = async (params: ListRecordTasksParams, options?: RequestInit): Promise<RecordTask[]> => {
+export const listRecordTasks = async (params: ListRecordTasksParams, options?: RequestInit): Promise<TaskItem[]> => {
   
-  return apiFetch<RecordTask[]>(getListRecordTasksUrl(params),
+  return apiFetch<TaskItem[]>(getListRecordTasksUrl(params),
   {      
     ...options,
     method: 'GET'
@@ -128,6 +134,324 @@ export function useListRecordTasks<TData = Awaited<ReturnType<typeof listRecordT
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListRecordTasksQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Get Task Count
+ */
+export const getGetTaskCountUrl = (params?: GetTaskCountParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/tasks/count?${stringifiedParams}` : `/api/v2/tasks/count`
+}
+
+export const getTaskCount = async (params?: GetTaskCountParams, options?: RequestInit): Promise<TaskCount> => {
+  
+  return apiFetch<TaskCount>(getGetTaskCountUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetTaskCountQueryKey = (params?: GetTaskCountParams,) => {
+    return [
+    `/api/v2/tasks/count`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetTaskCountQueryOptions = <TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(params?: GetTaskCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskCountQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskCount>>> = ({ signal }) => getTaskCount(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskCountQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskCount>>>
+export type GetTaskCountQueryError = HTTPValidationError
+
+
+export function useGetTaskCount<TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(
+ params: undefined |  GetTaskCountParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskCount>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskCount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTaskCount<TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(
+ params?: GetTaskCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskCount>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskCount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTaskCount<TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(
+ params?: GetTaskCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Task Count
+ */
+
+export function useGetTaskCount<TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(
+ params?: GetTaskCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskCountQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Open tasks soonest first (overdue at the top), or the closed ones newest first.
+
+"mine" is what's assigned to you, "delegated" what you gave others, and
+"team" everyone's (the whole team works every record).
+ * @summary Get Task Queue
+ */
+export const getGetTaskQueueUrl = (params?: GetTaskQueueParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/tasks/queue?${stringifiedParams}` : `/api/v2/tasks/queue`
+}
+
+export const getTaskQueue = async (params?: GetTaskQueueParams, options?: RequestInit): Promise<TaskQueue> => {
+  
+  return apiFetch<TaskQueue>(getGetTaskQueueUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetTaskQueueQueryKey = (params?: GetTaskQueueParams,) => {
+    return [
+    `/api/v2/tasks/queue`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetTaskQueueQueryOptions = <TData = Awaited<ReturnType<typeof getTaskQueue>>, TError = HTTPValidationError>(params?: GetTaskQueueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskQueue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskQueueQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskQueue>>> = ({ signal }) => getTaskQueue(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskQueue>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskQueueQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskQueue>>>
+export type GetTaskQueueQueryError = HTTPValidationError
+
+
+export function useGetTaskQueue<TData = Awaited<ReturnType<typeof getTaskQueue>>, TError = HTTPValidationError>(
+ params: undefined |  GetTaskQueueParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskQueue>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskQueue>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskQueue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTaskQueue<TData = Awaited<ReturnType<typeof getTaskQueue>>, TError = HTTPValidationError>(
+ params?: GetTaskQueueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskQueue>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskQueue>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskQueue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTaskQueue<TData = Awaited<ReturnType<typeof getTaskQueue>>, TError = HTTPValidationError>(
+ params?: GetTaskQueueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskQueue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Task Queue
+ */
+
+export function useGetTaskQueue<TData = Awaited<ReturnType<typeof getTaskQueue>>, TError = HTTPValidationError>(
+ params?: GetTaskQueueParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskQueue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskQueueQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Get Task
+ */
+export const getGetTaskUrl = (taskId: string,) => {
+
+
+  
+
+  return `/api/v2/tasks/${taskId}`
+}
+
+export const getTask = async (taskId: string, options?: RequestInit): Promise<TaskDetail> => {
+  
+  return apiFetch<TaskDetail>(getGetTaskUrl(taskId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetTaskQueryKey = (taskId?: string,) => {
+    return [
+    `/api/v2/tasks/${taskId}`
+    ] as const;
+    }
+
+    
+export const getGetTaskQueryOptions = <TData = Awaited<ReturnType<typeof getTask>>, TError = HTTPValidationError>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskQueryKey(taskId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTask>>> = ({ signal }) => getTask(taskId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(taskId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskQueryResult = NonNullable<Awaited<ReturnType<typeof getTask>>>
+export type GetTaskQueryError = HTTPValidationError
+
+
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = HTTPValidationError>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTask>>,
+          TError,
+          Awaited<ReturnType<typeof getTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTask>>,
+          TError,
+          Awaited<ReturnType<typeof getTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Task
+ */
+
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = HTTPValidationError>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskQueryOptions(taskId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

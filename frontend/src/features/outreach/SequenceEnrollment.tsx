@@ -4,12 +4,13 @@ import { Link } from "react-router-dom";
 
 import { useListSequences } from "@/shared/api/generated/outreach/outreach";
 import type { Enrollment, EnrollmentStep, ProspectOutreach } from "@/shared/api/generated/model";
-import { addStepToInstantly, enrollProspect, unenroll } from "@/shared/api/legacyOutreach";
+import { enrollProspect, unenroll } from "@/shared/api/legacyOutreach";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { cn } from "@/shared/lib/cn";
 import { Button, Select, Tag, toast, type TagColor } from "@/shared/ui";
 import type { TouchChannel } from "./LogTouchDialog";
 import { stepLabel } from "./sequenceLabels";
+import { StepActionButton } from "./StepActionButton";
 
 const STATE: Record<EnrollmentStep["state"], { label: string; color: TagColor; icon: typeof Circle }> = {
   done: { label: "Done", color: "green", icon: CheckCircle2 },
@@ -26,7 +27,6 @@ const STATUS: Record<string, { label: string; color: TagColor }> = {
   stopped: { label: "Stopped", color: "amber" },
 };
 
-const LINKEDIN_OUTCOME: Record<string, string> = { dm: "sent", follow_up: "follow_up", inmail: "inmail" };
 const CHANNEL_ICON = { email: Mail, call: Phone, linkedin: Linkedin } as const;
 
 interface Props {
@@ -39,29 +39,8 @@ interface Props {
 }
 
 function StepAction({ step, onCallStep, onTouchStep, onChanged }: Pick<Props, "onCallStep" | "onTouchStep" | "onChanged"> & { step: EnrollmentStep }) {
-  const [adding, setAdding] = useState(false);
-  const taskId = step.task_id;
-  if (!taskId || (step.state !== "due" && step.state !== "overdue")) return null;
-  if (step.type === "call") return <Button size="sm" variant="primary" onClick={() => onCallStep(taskId)}>Call now</Button>;
-  if (step.type === "linkedin") {
-    return <Button size="sm" variant="primary" onClick={() => onTouchStep("linkedin", taskId, LINKEDIN_OUTCOME[step.linkedin_category ?? ""])}>Log LinkedIn</Button>;
-  }
-  if (step.send_via === "instantly") {
-    const add = async () => {
-      setAdding(true);
-      try {
-        await addStepToInstantly(taskId);
-        toast.success("Added to the Instantly campaign", { description: "The step completes when Instantly sends it." });
-        onChanged();
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Couldn't add them to the campaign");
-      } finally {
-        setAdding(false);
-      }
-    };
-    return <Button size="sm" variant="primary" loading={adding} onClick={() => void add()}>Add to Instantly campaign</Button>;
-  }
-  return <Button size="sm" variant="primary" onClick={() => onTouchStep("email", taskId)}>Log the email</Button>;
+  if (!step.task_id || (step.state !== "due" && step.state !== "overdue")) return null;
+  return <StepActionButton step={step} taskId={step.task_id} onCall={onCallStep} onTouch={onTouchStep} onChanged={onChanged} />;
 }
 
 function EnrollmentSteps({ enrollment, now, ...actions }: Omit<Props, "prospectId" | "outreach"> & { enrollment: Enrollment }) {

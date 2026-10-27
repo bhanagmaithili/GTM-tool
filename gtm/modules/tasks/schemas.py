@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import UtcDatetime
+
+TaskKind = Literal["task", "sequence", "suggested"]
+EntityType = Literal["contact", "deal", "company"]
+
+
+class TaskRecord(BaseModel):
+    """What the task is about: a prospect, a deal or an account."""
+
+    type: EntityType
+    id: uuid.UUID
+    name: str
+    subtitle: str | None = Field(description="A prospect's title and account; a deal's account; an account's domain.")
+
+
+class TaskProspect(BaseModel):
+    """The person on a prospect task, with what calling or logging a touch needs."""
+
+    id: uuid.UUID
+    name: str
+    email: str | None
+    phone: str | None
+    linkedin_url: str | None
+    timezone: str | None
+    sequence_status: str | None
+    linkedin_status: str | None
+
+
+class TaskStep(BaseModel):
+    """A sequence step this task stands for."""
+
+    sequence_id: uuid.UUID
+    sequence_name: str
+    number: int
+    total: int
+    type: str = Field(description="email, call or linkedin")
+    send_via: str | None
+    linkedin_category: str | None
+
+
+class TaskItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    description: str | None
+    status: str = Field(description="open, completed or dismissed")
+    priority: str | None
+    kind: TaskKind = Field(description="Added by a person, a sequence step, or suggested by the CRM.")
+    due_at: UtcDatetime | None
+    completed_at: UtcDatetime | None
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+    assignee: PersonRef | None
+    created_by: PersonRef | None
+    record: TaskRecord | None
+    prospect: TaskProspect | None
+    step: TaskStep | None
+    comment_count: int
+    recommended_action: str | None = Field(description="A suggested task's one-click action.")
+    can_manage: bool = Field(description="You may complete, reschedule, reassign and comment: the assignee, its creator or an admin.")
+    can_delete: bool = Field(description="Its creator or an admin.")
+
+
+class TaskComment(BaseModel):
+    id: uuid.UUID
+    body: str
+    author: PersonRef | None
+    at: UtcDatetime
+
+
+class TaskDetail(TaskItem):
+    comments: list[TaskComment]
+
+
+class QueueCounts(BaseModel):
+    """Open tasks in the view by when they're due (your time zone), plus the closed ones."""
+
+    open: int
+    overdue: int
+    today: int
+    upcoming: int
+    no_date: int
+    done: int
+
+
+class TaskQueue(BaseModel):
+    items: list[TaskItem]
+    counts: QueueCounts
+
+
+class TaskCount(BaseModel):
+    """For the sidebar badge: what's yours to do now."""
+
+    open: int
+    due_now: int = Field(description="Overdue plus due today.")

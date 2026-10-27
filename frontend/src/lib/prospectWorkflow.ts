@@ -109,8 +109,7 @@ export const CALL_DISPOSITION_FILTER_OPTIONS = [
 ];
 
 // LinkedIn outcomes a rep can log, with the progress-bar color each maps to.
-// Single source of truth — the logger picker, the timeline label, and the
-// ProgressCell LinkedIn lane all read from here.
+// Single source of truth — the logger picker and the timeline label read from here.
 //   sent           → yellow (connection request out, no response yet)
 //   inmail         → yellow (paid InMail DM out, no response yet)
 //   accepted       → blue   (connection accepted, conversation open)

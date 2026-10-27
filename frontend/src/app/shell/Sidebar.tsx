@@ -3,7 +3,7 @@ import { PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, 
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
-import { openTaskCount } from "@/shared/api/legacy";
+import { getTaskCount } from "@/shared/api/generated/tasks/tasks";
 import { cn } from "@/shared/lib/cn";
 import { useCan, useMe } from "@/shared/session/me";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
@@ -67,7 +67,8 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   const canManageTeam = useCan("manage_team");
   const tasks = useQuery({
     queryKey: ["shell", "open-tasks"],
-    queryFn: openTaskCount,
+    // What's yours to do now (overdue or due today), not every open task: a number worth acting on.
+    queryFn: ({ signal }) => getTaskCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { signal }),
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     staleTime: 30_000,
@@ -132,7 +133,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
                     collapsed={collapsed}
                     to={hrefFor(item, flags)}
                     active={isActive(item, pathname, flags)}
-                    count={item.badge === "tasks" ? tasks.data?.open : undefined}
+                    count={item.badge === "tasks" ? tasks.data?.due_now : undefined}
                     onClick={onNavigate}
                   />
                 ))}

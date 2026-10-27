@@ -1,4 +1,4 @@
-"""Outreach reads: sequences, a prospect's enrollment and AI sequence, engagement and the stop rule; record tasks; deal emails and documents."""
+"""Outreach reads: sequences, a prospect's enrollment and AI sequence, engagement and the stop rule; deal emails and documents."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -76,26 +76,6 @@ async def test_the_stop_rule_names_why_outreach_is_closed(api, db_session):
         body = (await api.get(f"/api/v2/outreach/prospects/{prospect}", headers=bearer(token))).json()
         assert body["stop_reason"] == reason
         assert body["can_edit"] is False  # not their SDR or AE
-
-
-async def test_record_tasks_list_open_ones_by_due_date_then_closed_ones(api, db_session):
-    rep = await make_user(db_session, role="ae")
-    account = await make_account(db_session, name="Task Co")
-    deal = await make_deal(db_session, account)
-    now = utc_now_naive()
-
-    async def task(title, **columns):
-        return await insert_row(db_session, "tasks", entity_type="deal", entity_id=deal, title=title, created_at=now, updated_at=now, **columns)
-
-    later = await task("Later", due_at=now + timedelta(days=3), assigned_to_id=rep)
-    sooner = await task("Sooner", due_at=now + timedelta(days=1), task_type="system")
-    undated = await task("Undated")
-    done = await task("Done", status="completed", completed_at=now)
-
-    rows = (await api.get(f"/api/v2/tasks?entity_type=deal&entity_id={deal}", headers=bearer(token_for(rep, "ae")))).json()
-
-    assert [row["id"] for row in rows] == [str(sooner), str(later), str(undated), str(done)]
-    assert rows[0]["kind"] == "system" and rows[1]["kind"] == "manual" and rows[1]["assignee"]["id"] == str(rep)
 
 
 async def test_a_deals_email_threads_and_documents(api, db_session):

@@ -139,7 +139,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
               />
             </TabsContent>
             <TabsContent value="tasks" className="py-5">
-              <RecordTasks entityType="contact" entityId={prospect.id} team={team} meId={me?.id} canEdit={canEdit || canCall} />
+              <RecordTasks entityType="contact" entityId={prospect.id} name={prospect.name} team={team} meId={me?.id} canEdit={canEdit || canCall} />
             </TabsContent>
             <TabsContent value="history" className="py-3">
               <ProspectHistory prospectId={prospect.id} options={options} />

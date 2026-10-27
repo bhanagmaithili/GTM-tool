@@ -11,6 +11,7 @@ import {
   Megaphone,
   Repeat,
   Sparkles,
+  Sun,
   UserPlus,
   Users,
   type LucideIcon,
@@ -27,7 +28,7 @@ export interface CreateAction {
 
 // The classic pages open their create forms from these query parameters.
 export const CREATE_ACTIONS: CreateAction[] = [
-  { label: "Deal", hint: "Add a pipeline opportunity", icon: BriefcaseBusiness, to: "/pipeline?new=deal" },
+  { label: "Deal", hint: "Add a pipeline opportunity", icon: BriefcaseBusiness, to: "/deals?new=deal" },
   { label: "Prospect", hint: "Add a person to work", icon: UserPlus, to: "/prospects?new=prospect" },
   { label: "Meeting", hint: "Log or schedule a call", icon: CalendarPlus, to: "/meetings/manage?new=meeting" },
   { label: "Task", hint: "Assign a follow-up", icon: CheckSquare, to: "/tasks?new=task" },
@@ -58,6 +59,7 @@ export interface NavGroup {
 export const NAV: NavGroup[] = [
   {
     items: [
+      { label: "My day", icon: Sun, to: "/my-day" },
       { label: "Pipeline", icon: KanbanSquare, to: "/deals", also: ["/pipeline"] },
       { label: "Tasks", icon: ListChecks, to: "/tasks", badge: "tasks" },
       { label: "Meetings", icon: CalendarDays, to: "/meetings", also: ["/pre-meeting-assistance"] },
@@ -93,7 +95,7 @@ export const NAV: NavGroup[] = [
 ];
 
 /** Paths whose pages are rebuilt: they lay themselves out instead of sitting in the classic content frame. */
-const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences"];
+const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences", "/my-day", "/tasks"];
 
 export function isRebuiltPath(pathname: string): boolean {
   return REBUILT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

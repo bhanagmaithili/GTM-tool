@@ -1,0 +1,141 @@
+"""My day: today's follow-ups and tasks (week-old ones held for catch-up), meetings, new leads, replies, decisions and deals."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta
+
+from sqlalchemy import text
+
+from gtm.platform.clock import local_day
+from gtm.platform.types import utc_now_naive
+from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
+
+
+async def _my_day(api, user, role="sdr", **params):
+    query = "&".join(f"{key}={value}" for key, value in {"tz": "UTC", **params}.items())
+    return await api.get(f"/api/v2/my-day?{query}", headers=bearer(token_for(user, role)))
+
+
+def _naive(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+
+
+async def test_todays_follow_ups_and_tasks_are_listed_and_week_old_ones_wait_for_catch_up(api, db_session):
+    me, other = await make_user(db_session, role="sdr"), await make_user(db_session, role="sdr")
+    account = await make_account(db_session, name="Day Co")
+    parked = await make_account(db_session, name="Parked Co", account_status="not_a_fit")
+    day = local_day("UTC")
+    now = day.now
+
+    async def prospect(first_name, account_id=account, **columns):
+        return await make_prospect(db_session, account_id, first_name=first_name, **columns)
+
+    recent = await prospect("Recent", sdr_id=me, phone="+15550101", next_followup_at=now - timedelta(days=1))
+    await db_session.execute(text("UPDATE contacts SET call_notes = 'Call after the board meeting' WHERE id = :id"), {"id": recent})
+    await prospect("Mine as AE", assigned_to_id=me, next_followup_at=now - timedelta(hours=3))
+    await prospect("Stale", sdr_id=me, next_followup_at=now - timedelta(days=20))
+    await prospect("Said no", sdr_id=me, sequence_status="not_interested", next_followup_at=now - timedelta(hours=1))
+    await prospect("Parked", parked, sdr_id=me, next_followup_at=now - timedelta(hours=1))
+    await prospect("Theirs", sdr_id=other, assigned_to_id=me, next_followup_at=now - timedelta(hours=1))
+    contact = await prospect("Task", sdr_id=me)
+
+    async def task(title, **columns):
+        values = {"entity_type": "contact", "entity_id": contact, "assigned_to_id": me, "created_at": now, "updated_at": now, **columns}
+        return await insert_row(db_session, "tasks", title=title, **values)
+
+    await task("Two days late", due_at=now - timedelta(days=2))
+    await task("Tonight", due_at=now + (day.end - now) / 2)
+    old_due = now - timedelta(days=30)
+    await task("A month late", due_at=old_due)
+    await task("Auto-generated", task_type="system", due_at=now - timedelta(hours=1))
+    await task("Not mine", assigned_to_id=other, due_at=now - timedelta(hours=1))
+    await task("Closed", status="completed", completed_at=now, due_at=now - timedelta(hours=1))
+
+    body = (await _my_day(api, me)).json()
+
+    assert [f["prospect"]["name"] for f in body["followups"]] == ["Recent Lee", "Mine as AE Lee"]
+    assert body["followups"][0]["note"] == "Call after the board meeting" and body["followups"][0]["prospect"]["account"]["name"] == "Day Co"
+    assert [t["title"] for t in body["tasks"]] == ["Two days late", "Tonight"]
+    assert (body["catch_up"]["tasks"], body["catch_up"]["followups"], _naive(body["catch_up"]["oldest"])) == (1, 1, old_due)
+    assert (body["counts"]["overdue"], body["counts"]["due_today"]) == (3, 1)
+
+
+async def test_todays_meetings_are_the_external_ones_i_own_or_that_are_on_my_deals(api, db_session):
+    me, other = await make_user(db_session, role="ae"), await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Meet Co")
+    deal = await make_deal(db_session, account, name="Meet Co - Beacon", assigned_to_id=me)
+    day = local_day("UTC")
+    later = day.now + (day.end - day.now) / 2
+
+    async def meeting(title, **columns):
+        values = {"manually_linked": False, "scheduled_at": later, "company_id": account, "owner_user_id": me, **columns}
+        return await insert_row(db_session, "meetings", title=title, **values)
+
+    await meeting("Discovery", pre_brief="Their CFO joins", meeting_url="https://meet.example/abc")
+    await meeting("Demo", owner_user_id=other, deal_id=deal, scheduled_at=later - timedelta(minutes=1))
+    await meeting("Internal sync", is_internal=True)
+    await meeting("Cancelled", status="cancelled")
+    await meeting("Tomorrow", scheduled_at=day.end + timedelta(hours=1))
+    await meeting("Someone else's", owner_user_id=other)
+
+    body = (await _my_day(api, me, "ae")).json()
+
+    assert [m["title"] for m in body["meetings"]] == ["Demo", "Discovery"] and body["counts"]["meetings"] == 2
+    assert body["meetings"][0]["deal"] == {"id": str(deal), "name": "Meet Co - Beacon"}
+    assert body["meetings"][1]["has_brief"] is True and body["meetings"][1]["url"] == "https://meet.example/abc"
+
+
+async def test_new_leads_unanswered_replies_and_decisions_waiting_on_me(api, db_session):
+    me = await make_user(db_session, role="sdr")
+    now = utc_now_naive()
+    fresh = await make_account(db_session, name="Fresh Co", marketing_channel="webinar")
+    await make_prospect(db_session, fresh, first_name="Em", last_name="Ace")
+    await make_prospect(db_session, fresh, first_name="Cal", last_name="Zed", phone="+15550102")
+    worked = await make_account(db_session, name="Worked Co")
+    worked_contact = await make_prospect(db_session, worked, first_name="Wes")
+    for account in (fresh, worked):
+        await insert_row(db_session, "marketing_assignment_reminders", company_id=account, user_id=me, role="sdr", assigned_at=now - timedelta(hours=2),
+                         remind_at=now + timedelta(hours=22), status="pending")  # fmt: skip
+    await add_activity(db_session, contact_id=worked_contact, type="call", created_by_id=me, created_at=now - timedelta(hours=1))
+
+    replier = await make_prospect(db_session, None, first_name="Ria", sdr_id=me)
+    await add_activity(db_session, contact_id=replier, type="email", email_subject="Re: Intro", content="Sounds good, send times",
+                       metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=3))  # fmt: skip
+    answered = await make_prospect(db_session, None, first_name="Ans", sdr_id=me)
+    await add_activity(db_session, contact_id=answered, type="email", metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=3))
+    await add_activity(db_session, contact_id=answered, type="email", created_by_id=me, created_at=now - timedelta(hours=1))
+
+    async def notification(**columns):
+        return await insert_row(db_session, "notifications", user_id=me, type="meeting_booked_suggest_deal", title="Meeting booked: create a deal?",
+                                action_payload=json.dumps({"contact_id": str(replier)}), created_at=now - timedelta(hours=1), **columns)  # fmt: skip
+
+    waiting = await notification()
+    await notification(dismissed_at=now)
+
+    body = (await _my_day(api, me)).json()
+
+    assert [lead["account"]["name"] for lead in body["new_leads"]] == ["Fresh Co"]
+    assert body["new_leads"][0]["channel"] == "webinar" and [p["name"] for p in body["new_leads"][0]["prospects"]] == ["Cal Zed", "Em Ace"]
+    assert [(r["prospect"]["name"], r["subject"]) for r in body["replies"]] == [("Ria Lee", "Re: Intro")]
+    assert [(s["notification_id"], s["prospect_id"]) for s in body["suggestions"]] == [(str(waiting), str(replier))]
+
+
+async def test_deals_that_need_a_move_say_why_the_most_pressing_first(api, db_session):
+    me = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Deal Co")
+    now = utc_now_naive()
+    await make_deal(db_session, account, name="No step", assigned_to_id=me, value=90000)
+    await make_deal(db_session, account, name="Overdue step", assigned_to_id=me, next_step="Send the proposal", next_step_due_at=now - timedelta(days=2), value=50000)
+
+    deals = (await _my_day(api, me, "ae")).json()["deals"]
+
+    assert [d["name"] for d in deals] == ["Overdue step", "No step"]
+    assert deals[0]["reasons"][0] == "next_step_overdue" and deals[1]["reasons"][0] == "no_next_step" and deals[0]["next_step"] == "Send the proposal"
+
+
+async def test_admins_can_open_a_teammates_day_and_reps_cannot(api, db_session):
+    rep, other, admin = await make_user(db_session, role="sdr"), await make_user(db_session, role="sdr"), await make_user(db_session, role="admin")
+
+    assert (await _my_day(api, rep, person=other)).status_code == 403
+    response = await _my_day(api, admin, "admin", person=rep)
+    assert response.status_code == 200 and response.json()["person"]["id"] == str(rep)

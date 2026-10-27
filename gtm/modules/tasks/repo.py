@@ -1,0 +1,184 @@
+"""Reads over ``tasks``: whose they are, what they're about, and the sequence step behind them."""
+from __future__ import annotations
+
+import uuid
+from collections import Counter
+from typing import Any
+
+from sqlalchemy import Integer, Select, String, Text, case, column, func, or_, select, table, true
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from gtm.modules.tasks.schemas import TaskComment, TaskItem, TaskProspect, TaskRecord, TaskStep
+from gtm.platform.auth import Actor
+from gtm.platform.config import get_settings
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+tasks = table(
+    "tasks",
+    column("id", UUID), column("entity_type", String), column("entity_id", UUID), column("task_type", String),
+    column("title", String), column("description", Text), column("status", String), column("priority", String),
+    column("source", String), column("recommended_action", String), column("due_at"), column("assigned_to_id", UUID),
+    column("created_by_id", UUID), column("completed_at"), column("created_at"), column("updated_at"),
+    column("enrollment_id", UUID), column("step_id", UUID),
+)  # fmt: skip
+comments = table("task_comments", column("id", UUID), column("task_id", UUID), column("body", Text), column("created_by_id", UUID), column("created_at"))
+_contacts = table(
+    "contacts",
+    column("id", UUID), column("first_name", String), column("last_name", String), column("title", String),
+    column("company_id", UUID), column("email", String), column("phone", String), column("linkedin_url", String),
+    column("timezone", String), column("sequence_status", String), column("linkedin_status", String),
+)  # fmt: skip
+_deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID))
+_companies = table("companies", column("id", UUID), column("name", String), column("domain", String))
+_enrollments = table("enrollments", column("id", UUID), column("sequence_id", UUID))
+_sequences = table("sequences", column("id", UUID), column("name", String))
+_steps = table(
+    "sequence_steps", column("id", UUID), column("sequence_id", UUID), column("order", Integer), column("type", String),
+    column("send_via", String), column("linkedin_category", String),
+)  # fmt: skip
+
+OPEN = "open"
+DONE = ("completed", "dismissed")
+PRIORITY_RANK = case((tasks.c.priority == "high", 0), (tasks.c.priority == "medium", 1), else_=2)
+
+
+def listed():
+    """The tasks the lists show: with auto-generated tasks switched off, only the ones people made."""
+    return true() if get_settings().enable_system_tasks else tasks.c.task_type == "manual"
+
+
+def kind_of(row: Any) -> str:
+    if row.enrollment_id or row.source == "cadence":
+        return "sequence"
+    return "suggested" if row.task_type == "system" else "task"
+
+
+def base_query() -> Select:
+    assignee, creator = aliased(UserRecord), aliased(UserRecord)
+    return (
+        select(tasks, assignee.name.label("assignee_name"), creator.name.label("creator_name"))
+        .outerjoin(assignee, assignee.id == tasks.c.assigned_to_id)
+        .outerjoin(creator, creator.id == tasks.c.created_by_id)
+    )
+
+
+def open_order() -> tuple:
+    """Overdue and soonest first; undated last; then the most important."""
+    return (case((tasks.c.due_at.is_(None), 1), else_=0), tasks.c.due_at, PRIORITY_RANK, tasks.c.created_at)
+
+
+def _name(first: str | None, last: str | None) -> str:
+    return " ".join(part for part in (first, last) if part) or "Unnamed prospect"
+
+
+async def _records(session: AsyncSession, rows: list[Any]) -> tuple[dict, dict]:
+    """Every task's record, and the prospect itself for prospect tasks."""
+    ids: dict[str, set[uuid.UUID]] = {"contact": set(), "deal": set(), "company": set()}
+    for row in rows:
+        if row.entity_type in ids:
+            ids[row.entity_type].add(row.entity_id)
+    records: dict[tuple[str, uuid.UUID], TaskRecord] = {}
+    prospects: dict[uuid.UUID, TaskProspect] = {}
+    account_names: dict[uuid.UUID, str] = {}
+    contact_rows = (await session.execute(select(_contacts).where(_contacts.c.id.in_(list(ids["contact"]))))).all() if ids["contact"] else []
+    deal_rows = (await session.execute(select(_deals).where(_deals.c.id.in_(list(ids["deal"]))))).all() if ids["deal"] else []
+    account_ids = ids["company"] | {r.company_id for r in [*contact_rows, *deal_rows] if r.company_id}
+    for row in (await session.execute(select(_companies).where(_companies.c.id.in_(list(account_ids))))).all() if account_ids else []:
+        account_names[row.id] = row.name
+        records[("company", row.id)] = TaskRecord(type="company", id=row.id, name=row.name, subtitle=row.domain)
+    for row in contact_rows:
+        name = _name(row.first_name, row.last_name)
+        subtitle = " · ".join(part for part in (row.title, account_names.get(row.company_id)) if part) or None
+        records[("contact", row.id)] = TaskRecord(type="contact", id=row.id, name=name, subtitle=subtitle)
+        prospects[row.id] = TaskProspect(
+            id=row.id, name=name, email=row.email, phone=row.phone, linkedin_url=row.linkedin_url, timezone=row.timezone,
+            sequence_status=row.sequence_status, linkedin_status=row.linkedin_status,
+        )  # fmt: skip
+    for row in deal_rows:
+        records[("deal", row.id)] = TaskRecord(type="deal", id=row.id, name=row.name, subtitle=account_names.get(row.company_id))
+    return records, prospects
+
+
+async def _steps_for(session: AsyncSession, rows: list[Any]) -> dict[uuid.UUID, TaskStep]:
+    step_ids = {row.step_id for row in rows if row.step_id}
+    if not step_ids:
+        return {}
+    found = (
+        await session.execute(
+            select(_steps, _sequences.c.name.label("sequence_name"))
+            .join(_sequences, _sequences.c.id == _steps.c.sequence_id)
+            .where(_steps.c.id.in_(list(step_ids)))
+        )
+    ).all()
+    totals = dict(
+        (await session.execute(select(_steps.c.sequence_id, func.count()).where(_steps.c.sequence_id.in_(list({r.sequence_id for r in found}))).group_by(_steps.c.sequence_id))).all()
+    )
+    return {
+        row.id: TaskStep(
+            sequence_id=row.sequence_id, sequence_name=row.sequence_name, number=row.order + 1, total=totals.get(row.sequence_id, 0),
+            type=row.type, send_via=row.send_via, linkedin_category=row.linkedin_category,
+        )  # fmt: skip
+        for row in found
+    }
+
+
+async def to_items(session: AsyncSession, actor: Actor, rows: list[Any]) -> list[TaskItem]:
+    if not rows:
+        return []
+    records, prospects = await _records(session, rows)
+    steps = await _steps_for(session, rows)
+    counted = Counter(
+        dict((await session.execute(select(comments.c.task_id, func.count()).where(comments.c.task_id.in_([r.id for r in rows])).group_by(comments.c.task_id))).all())
+    )
+    items = []
+    for row in rows:
+        kind = kind_of(row)
+        manages = actor.is_admin or row.assigned_to_id == actor.user_id or (row.task_type == "manual" and row.created_by_id == actor.user_id)
+        items.append(TaskItem(
+            id=row.id, title=row.title, description=row.description, status=row.status, priority=row.priority, kind=kind,
+            due_at=row.due_at, completed_at=row.completed_at, created_at=row.created_at, updated_at=row.updated_at or row.created_at,
+            assignee=PersonRef(id=row.assigned_to_id, name=row.assignee_name) if row.assignee_name else None,
+            created_by=PersonRef(id=row.created_by_id, name=row.creator_name) if row.creator_name else None,
+            record=records.get((row.entity_type, row.entity_id)),
+            prospect=prospects.get(row.entity_id) if row.entity_type == "contact" else None,
+            step=steps.get(row.step_id) if row.step_id else None,
+            comment_count=counted.get(row.id, 0),
+            recommended_action=row.recommended_action if kind == "suggested" else None,
+            can_manage=manages and not actor.impersonated_by,
+            can_delete=(actor.is_admin or row.created_by_id == actor.user_id) and not actor.impersonated_by,
+        ))  # fmt: skip
+    return items
+
+
+async def task_comments(session: AsyncSession, task_id: uuid.UUID) -> list[TaskComment]:
+    author = aliased(UserRecord)
+    rows = (
+        await session.execute(
+            select(comments, author.name.label("author_name"))
+            .outerjoin(author, author.id == comments.c.created_by_id)
+            .where(comments.c.task_id == task_id)
+            .order_by(comments.c.created_at)
+        )
+    ).all()
+    return [
+        TaskComment(id=r.id, body=r.body, author=PersonRef(id=r.created_by_id, name=r.author_name) if r.author_name else None, at=r.created_at)
+        for r in rows
+    ]
+
+
+def search(q: str):
+    """Title, description or the record's name."""
+    like = f"%{q.strip()}%"
+    contact_match = select(_contacts.c.id).where(func.concat_ws(" ", _contacts.c.first_name, _contacts.c.last_name).ilike(like))
+    deal_match = select(_deals.c.id).where(_deals.c.name.ilike(like))
+    account_match = select(_companies.c.id).where(_companies.c.name.ilike(like))
+    return or_(
+        tasks.c.title.ilike(like),
+        tasks.c.description.ilike(like),
+        (tasks.c.entity_type == "contact") & tasks.c.entity_id.in_(contact_match),
+        (tasks.c.entity_type == "deal") & tasks.c.entity_id.in_(deal_match),
+        (tasks.c.entity_type == "company") & tasks.c.entity_id.in_(account_match),
+    )

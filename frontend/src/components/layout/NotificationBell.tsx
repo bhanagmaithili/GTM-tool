@@ -466,9 +466,7 @@ function NotificationRow({
   );
 }
 
-// Compact relative-time formatter. Mirror of the one in ProgressCell —
-// kept inline because the formats are subtly different (here we want
-// "5m ago" not "5m").
+// Compact relative-time formatter ("5m ago").
 function relativeTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
