@@ -143,7 +143,15 @@ State observed 2026-08-15. Re-check rather than assuming it still holds.
    at `~/Downloads/gtm-helm/` (gitignored here), and `postgresql.auth.*` in the
    committed `values.yaml` is placeheld with `REPLACE_AT_DEPLOY`. Always pass the
    real values file with `-f`. See `deploy/README.md`.
-4. **`DEPLOYMENT_HANDOFF.md` is stale** (Windows paths, older tags/revisions) and
+4. **The prod values files on this Mac are not current (checked 2026-10-26).**
+   `~/Downloads/gtm-helm/gtm-secrets.yaml` does not exist, and `gtm-prod.yaml`
+   (April) lacks 10 of the 55 live env vars (OpenAI, Qdrant, RecoTap, VAPID, Zippy
+   calendar, Google Chat). Deploying with them would reset the Postgres password
+   to `REPLACE_AT_DEPLOY` and drop those settings. Rev 256 was deployed with
+   `--reset-then-reuse-values` plus the two image `--set-string`s instead (same
+   flag on `helm diff`), which keeps the live release's values. Compare the
+   values files' key names with `helm get values` before ever using them again.
+5. **`DEPLOYMENT_HANDOFF.md` is stale** (Windows paths, older tags/revisions) and
    the separate PDF-style runbook is wrong about Step 4 — the chart takes full
    image strings `backend.image` / `frontend.image`, not an `image.tag` key.
    Prefer `--set-string` over editing `values.yaml`; editing the shared file makes

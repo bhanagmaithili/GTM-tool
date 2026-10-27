@@ -24,9 +24,18 @@ desktop and 375 px (no JS errors, CSP violations or failed API calls).
   2,000 tasks; prod's stage, funnel, role and target settings). Nothing is
   copied from prod; emails use `.example` domains and phones 555-01xx. Pod reps
   exist under their roster emails, so signing in to staging shows your own book.
-- **Production:** not touched. It still runs `podroster1` / `mktinbound1`. Deploy
-  only after sign-off, with the prod chart (`deploy/gtm-chart`) and the drift
-  gate from `.claude/skills/crm-deployment`.
+- **Staging (later, 2026-10-26):** Helm revision 288 runs
+  `v0.261026-0987804-crmfixes2` (adds the prospect edit and Snapshot layout fix).
+- **Production (2026-10-26):** Helm revision 256 runs `v0.261026-0987804-crmfixes2`
+  on all five workloads (was backend `podroster1`, frontend `mktinbound1`).
+  Deployed with `--reset-then-reuse-values` so every live value stayed as it was;
+  the drift diff showed only image tags and the beat strategy. Alembic stayed
+  at 151 (no migrations), Postgres and Redis were not touched, record counts
+  matched before and after, no errors in the logs. The cadence scheduler's
+  first run dismisses 398 open hidden system tasks (the intended badge fix);
+  their ids were captured beforehand for an exact undo. Rollback: the same
+  upgrade with backend `v0.261026-83c6ec5-podroster1` and frontend
+  `v0.261024-83c6ec5-mktinbound1`.
 
 ## Production code captured (was the deploy blocker)
 
