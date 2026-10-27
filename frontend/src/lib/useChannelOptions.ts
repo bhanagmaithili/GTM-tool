@@ -5,7 +5,7 @@ import { MARKETING_LEAD_SOURCES, MARKETING_SOURCE_LABELS } from "./dealSources";
 // The marketing channel list is saved server-side and editable by anyone. Every
 // channel dropdown reads it through this hook; one module-level cache means an
 // edit in one place updates all the others on screen immediately.
-const DEFAULT_OPTIONS: ChannelOption[] = MARKETING_LEAD_SOURCES.map((s) => ({ value: s.value as string, label: s.label }));
+const DEFAULT_OPTIONS: ChannelOption[] = MARKETING_LEAD_SOURCES.map((s) => ({ value: s.value as string, label: s.label, items: [] }));
 let cache: ChannelOption[] | null = null;
 let inflight: Promise<void> | null = null;
 const listeners = new Set<(options: ChannelOption[]) => void>();

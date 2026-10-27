@@ -1,4 +1,5 @@
 import EventSelect from "./EventListEditor";
+import ChannelItemSelect from "./ChannelItemSelect";
 import { ChannelListEditButton } from "./ChannelListEditor";
 import { serializeMarketingSource } from "../lib/dealSources";
 import { useChannelOptions } from "../lib/useChannelOptions";
@@ -14,7 +15,7 @@ function fromStored(value: string, known: Set<string>): { base: string; custom: 
   const sep = text.indexOf(":");
   if (sep > 0) {
     const base = text.slice(0, sep);
-    if (base === "events" || base === "other") return { base, custom: text.slice(sep + 1) };
+    if (base === "events" || base === "other" || known.has(base)) return { base, custom: text.slice(sep + 1) };
   }
   if (known.has(text)) return { base: text, custom: "" };
   // Older free-text channels: keep them as an "Other" description.
@@ -53,6 +54,14 @@ export default function MarketingChannelSelect({
           value={custom}
           onChange={(name) => onChange(serializeMarketingSource("events", name))}
           placeholder="Select an event"
+          style={style}
+        />
+      )}
+      {base && base !== "events" && base !== "other" && (
+        <ChannelItemSelect
+          channelKey={base}
+          value={custom}
+          onChange={(item) => onChange(serializeMarketingSource(base, item))}
           style={style}
         />
       )}

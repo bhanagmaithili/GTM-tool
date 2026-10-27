@@ -185,6 +185,8 @@ async def save_event_options(payload: EventOptionsUpdate, session: DBSession, _u
 class ChannelOption(BaseModel):
     value: str
     label: str
+    # The channel's own editable options (shown as the second dropdown).
+    items: list[str] = Field(default_factory=list)
 
 
 class ChannelOptionsRead(BaseModel):
@@ -201,7 +203,11 @@ class ChannelOptionsUpdate(BaseModel):
 
 
 def _visible(options: list[dict]) -> list[ChannelOption]:
-    return [ChannelOption(value=o["value"], label=o.get("label") or o["value"]) for o in options if not o.get("hidden")]
+    return [
+        ChannelOption(value=o["value"], label=o.get("label") or o["value"], items=list(o.get("items") or []))
+        for o in options
+        if not o.get("hidden")
+    ]
 
 
 @router.get("/channels", response_model=ChannelOptionsRead)
@@ -227,11 +233,11 @@ async def save_channel_options(payload: ChannelOptionsUpdate, session: DBSession
             raise ValidationError(f'"{label}" is in the list twice.')
         seen_labels.add(label.lower())
         if item.value and item.value in by_key:
-            result.append({"value": item.value, "label": label})
+            result.append({"value": item.value, "label": label, "items": list(by_key[item.value].get("items") or [])})
         else:
             key = make_channel_key(label, taken)
             taken.add(key)
-            result.append({"value": key, "label": label})
+            result.append({"value": key, "label": label, "items": []})
     for key in FIXED_CHANNEL_KEYS:
         fixed = next(c for c in DEFAULT_CHANNELS if c["value"] == key)
         result.append(dict(fixed))
@@ -239,9 +245,50 @@ async def save_channel_options(payload: ChannelOptionsUpdate, session: DBSession
     # Removed channels are hidden, not forgotten, so records keep their label.
     for old in stored:
         if old["value"] not in kept:
-            result.append({"value": old["value"], "label": old.get("label") or old["value"], "hidden": True})
+            result.append({
+                "value": old["value"],
+                "label": old.get("label") or old["value"],
+                "items": list(old.get("items") or []),
+                "hidden": True,
+            })
     row = await get_workspace_settings_row(session)
     row.channel_options = result
     session.add(row)
     await session.commit()
     return ChannelOptionsRead(options=_visible(result))
+
+
+class ChannelItemsUpdate(BaseModel):
+    items: list[str]
+    renames: list[EventRename] = Field(default_factory=list)
+
+
+@router.put("/channels/{key}/items", response_model=ChannelOptionsRead)
+async def save_channel_items(key: str, payload: ChannelItemsUpdate, session: DBSession, _user: CurrentUser):
+    """Edit one channel's own option list (the second dropdown). Renames carry
+    through to leads and deals that use the old option; removing only hides it."""
+    from fastapi import HTTPException
+    from sqlalchemy import text as sql_text
+
+    if key in FIXED_CHANNEL_KEYS:
+        raise HTTPException(status_code=400, detail="Events and Other don't have an option list.")
+    stored = await current_channel_options(session)
+    entry = next((o for o in stored if o["value"] == key), None)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Channel not found")
+    items = clean_options(payload.items)
+    for rename in payload.renames:
+        old = " ".join((rename.from_name or "").split())
+        new = " ".join((rename.to_name or "").split())
+        if not old or not new or old == new or new not in items:
+            continue
+        params = {"old_v": f"{key}:{old}", "new_v": f"{key}:{new}"}
+        await session.execute(sql_text("UPDATE deals SET marketing_source = :new_v WHERE marketing_source = :old_v"), params)
+        for table in ("companies", "contacts"):
+            await session.execute(sql_text(f"UPDATE {table} SET marketing_channel = :new_v WHERE marketing_channel = :old_v"), params)
+    entry["items"] = items
+    row = await get_workspace_settings_row(session)
+    row.channel_options = stored
+    session.add(row)
+    await session.commit()
+    return ChannelOptionsRead(options=_visible(stored))

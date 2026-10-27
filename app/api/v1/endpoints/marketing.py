@@ -29,7 +29,7 @@ from app.models.sourcing_batch import SourcingBatch
 from app.models.user import User
 from app.repositories.contact import ContactRepository
 from app.repositories.company import CompanyRepository
-from app.services.marketing_origin import channel_label, current_channel_labels
+from app.services.marketing_origin import channel_label, current_channel_labels, is_complete_channel
 
 router = APIRouter(prefix="/marketing", tags=["marketing"])
 
@@ -428,6 +428,8 @@ async def add_prospect_with_new_account(
         raise HTTPException(status_code=422, detail="First name and last name are required.")
     if not (payload.marketing_channel or "").strip():
         raise HTTPException(status_code=422, detail="Channel is required.")
+    if not is_complete_channel(payload.marketing_channel):
+        raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
     email = (payload.email or "").strip()
     if email:
         clash = (await session.execute(ContactRepository.email_uniqueness_conflict(email))).scalar_one_or_none()

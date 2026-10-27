@@ -18,6 +18,7 @@ import { EventListEditButton } from "../components/EventListEditor";
 import { useEventOptions } from "../lib/useEventOptions";
 import { parseMarketingSource, serializeMarketingSource } from "../lib/dealSources";
 import { ChannelListEditButton } from "../components/ChannelListEditor";
+import ChannelItemSelect from "../components/ChannelItemSelect";
 import { useChannelOptions } from "../lib/useChannelOptions";
 // Split out of the board chunk: neither renders until the user asks for it
 // (a card click, a view-mode switch), but statically imported they made
@@ -654,7 +655,8 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
   const isMarketingLeadStage = (stages.find((s) => s.id === form.stage)?.label || "").toLowerCase().includes("marketing lead");
   const handleCreate = async (confirmDuplicate = false) => {
     setDuplicateWarning(null);
-    const needsMarketingCustom = form.is_marketing_lead && (form.marketing_source === "other" || form.marketing_source === "events");
+    // Every channel needs its second choice (event / campaign / description).
+    const needsMarketingCustom = form.is_marketing_lead && !!form.marketing_source;
     const nextValidationErrors = {
       name: !form.name.trim(),
       company_id: !form.company_id,
@@ -911,6 +913,19 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
                     ))}
                   </select>
                   <ChannelListEditButton label />
+                  {form.marketing_source && form.marketing_source !== "events" && form.marketing_source !== "other" && (
+                    <div style={{ marginTop: 6 }}>
+                      <ChannelItemSelect
+                        channelKey={form.marketing_source}
+                        value={form.marketing_custom}
+                        onChange={(next) => {
+                          setForm((current) => ({ ...current, marketing_custom: next }));
+                          if (validationErrors.marketing_custom && next.trim()) setValidationErrors((current) => ({ ...current, marketing_custom: false }));
+                        }}
+                        style={{ ...modalInputStyle, background: form.marketing_custom.trim() ? "#fff" : "#fffbf5", border: validationErrors.marketing_custom || !form.marketing_custom.trim() ? "1.5px solid #fbbf24" : "1px solid #dbe6f2", color: form.marketing_custom.trim() ? "#1f2d3d" : "#92400e" }}
+                      />
+                    </div>
+                  )}
                   {form.marketing_source === "events" && (
                     <select
                       style={{ ...modalInputStyle, marginTop: 6, background: form.marketing_custom.trim() ? "#fff" : "#fffbf5", border: validationErrors.marketing_custom || !form.marketing_custom.trim() ? "1.5px solid #fbbf24" : "1px solid #dbe6f2", color: form.marketing_custom.trim() ? "#1f2d3d" : "#92400e" }}

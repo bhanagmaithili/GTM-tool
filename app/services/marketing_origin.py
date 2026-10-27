@@ -56,6 +56,12 @@ def channel_label(value: Optional[str], labels: Optional[Mapping[str, str]] = No
         return f"Events — {name}" if name else "Events"
     if text.startswith("other:"):
         return text[len("other:"):].strip() or "Other"
+    if ":" in text:
+        # "<channel key>:<option>", e.g. "linkedin_ads:Q4 Lead Gen"
+        key, _, item = text.partition(":")
+        name = labels.get(key) or _title(key)
+        item = item.strip()
+        return f"{name} — {item}" if item else name
     return labels.get(text) or _title(text)
 
 
@@ -87,6 +93,8 @@ def normalize_channel(
         return None
     if raw.startswith(("events:", "other:")):
         return raw
+    if ":" in raw and raw.partition(":")[0] in labels:
+        return raw  # already "<channel key>:<option>"
     if raw in labels:
         return raw
     lowered = raw.lower()
@@ -114,6 +122,8 @@ def deal_marketing_source(
     text = (channel or "").strip()
     if text.startswith(("events:", "other:")):
         return text
+    if ":" in text and text.partition(":")[0] in labels:
+        return text  # "<channel key>:<option>" passes straight across
     key = text.lower().replace(" ", "_")
     if key in labels and key not in ("other", "events"):
         return key
@@ -121,6 +131,16 @@ def deal_marketing_source(
     if key == "events" or "event" in key or "summit" in key or "round_table" in key:
         return f"events:{event_name}"
     return f"other:{text}" if text else "other:Marketing"
+
+
+def is_complete_channel(value: Optional[str]) -> bool:
+    """A new marketing lead needs a channel AND its option ("events:<event>",
+    "other:<text>", "<channel key>:<option>")."""
+    text = (value or "").strip()
+    if ":" not in text:
+        return False
+    key, _, item = text.partition(":")
+    return bool(key.strip() and item.strip())
 
 
 async def current_channel_options(session) -> list[dict]:

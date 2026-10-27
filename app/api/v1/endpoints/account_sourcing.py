@@ -33,7 +33,7 @@ from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.core.geo import COUNTRY_TO_CONTINENT, OTHER
 from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
-from app.services.marketing_origin import current_channel_labels, normalize_channel
+from app.services.marketing_origin import current_channel_labels, is_complete_channel, normalize_channel
 from app.models.angel import AngelInvestor, AngelMapping
 from app.models.company import Company, CompanyRead, CompanySourcingSummary, CompanyUpdate, INACTIVE_ACCOUNT_STATUSES
 from app.models.contact import Contact, ContactRead, ContactUpdate
@@ -1880,6 +1880,8 @@ async def create_manual_company(
     marketing_mode = origin == "marketing"
     if marketing_mode and not (payload.marketing_channel or "").strip():
         raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound accounts.")
+    if marketing_mode and not is_complete_channel(payload.marketing_channel):
+        raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
     name = _clean_company_name(payload.name or "")
     if not name:
         raise HTTPException(status_code=400, detail="Company name is required")
