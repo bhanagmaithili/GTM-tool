@@ -161,6 +161,28 @@ async def request_id_middleware(request: Request, call_next):
     return response
 
 
+# ── Who's asking, for the AI usage log ────────────────────────────────────────
+# Claude calls made while serving a signed-in request are credited to that
+# person in Settings → AI usage (app/clients/ai_audit.py). Only the token's
+# subject is read here; authorisation still happens in the routes.
+@app.middleware("http")
+async def ai_user_middleware(request: Request, call_next):
+    from app.clients.ai_audit import ai_user
+    from app.services.auth import decode_access_token
+
+    scheme, _, credentials = request.headers.get("authorization", "").partition(" ")
+    payload = decode_access_token(credentials.strip()) if scheme.lower() == "bearer" and credentials.strip() else None
+    try:
+        user_id = uuid.UUID(str(payload.get("sub"))) if payload else None
+    except ValueError:
+        user_id = None
+    token = ai_user.set(user_id)
+    try:
+        return await call_next(request)
+    finally:
+        ai_user.reset(token)
+
+
 # ── Catch-all for truly unhandled exceptions ──────────────────────────────────
 # BeaconError subclasses and HTTPException keep their existing handlers
 # (registered above / by FastAPI); this only fires for genuinely unexpected

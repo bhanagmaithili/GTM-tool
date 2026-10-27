@@ -13,13 +13,13 @@ from typing import Any
 
 from app.clients.lifecycle import closing_client
 from app.config import settings
+from app.clients.ai_audit import audited_anthropic
 
 logger = logging.getLogger(__name__)
 
 def _get_client():
     """Lazy-init Anthropic client."""
-    import anthropic
-    return anthropic.AsyncAnthropic(api_key=settings.claude_api_key)
+    return audited_anthropic("accounts.enrichment", api_key=settings.claude_api_key)
 
 
 def _extract_json_object(raw_text: str) -> dict[str, Any] | None:

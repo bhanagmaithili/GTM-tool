@@ -33,6 +33,29 @@ class Settings(BaseSettings):
     db_pool_size: int = 5
     db_max_overflow: int = 10
 
+    # Claude, for Zippy (the legacy app reads the same two names).
+    anthropic_api_key: str = ""
+    claude_api_key: str = ""
+    # ZIPPY_MODEL and ZIPPY_EFFORT: the model Zippy runs on and how hard it thinks
+    # (low, medium, high). Sonnet at low effort answers CRM questions well at about
+    # half Opus's price; the heavier starters (meeting debriefs) use medium.
+    zippy_model: str = "claude-sonnet-5-5"
+    zippy_effort: str = "low"
+    # The Drive knowledge index the legacy app builds (Qdrant + OpenAI embeddings).
+    qdrant_url: str = ""
+    qdrant_api_key: str = ""
+    qdrant_collection: str = "beacon_knowledge"
+    openai_api_key: str = ""
+    openai_embed_model: str = "text-embedding-3-small"
+    openai_embed_dims: int = 1536
+    # The legacy app embeds with Azure OpenAI when its embedding deployment is set (or EMBEDDINGS_PROVIDER=azure).
+    embeddings_provider: str = ""
+    azure_openai_api_key: str = ""
+    azure_openai_endpoint: str = ""
+    azure_openai_api_version: str = "2024-12-01-preview"
+    azure_openai_embed_deployment: str = ""
+    azure_openai_embed_dims: int = 1536
+
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() == "production"

@@ -9,6 +9,7 @@ import { humanize } from "@/shared/lib/format";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast, Tooltip } from "@/shared/ui";
 import type { TouchChannel } from "@/features/outreach/LogTouchDialog";
+import { AskZippy } from "@/features/zippy/AskZippy";
 import { LocalTime, OptionTag } from "./ProspectCells";
 import { gmailCompose, safeLinkedIn, telHref } from "./links";
 
@@ -134,6 +135,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
               </a>
             </Button>
           ) : null}
+          <AskZippy page={{ type: "prospect", id: p.id, label: p.name }} />
           {canEdit ? (
             <Button size="sm" onClick={onChangeStatus}>
               <Flag /> Status

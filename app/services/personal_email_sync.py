@@ -40,6 +40,7 @@ from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from app.models.user import User
 from app.models.user_email_connection import UserEmailConnection
 from app.services.tasks import refresh_system_tasks_for_entity
+from app.clients.ai_audit import audited_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -444,7 +445,6 @@ async def _ai_classify_email(
         return None
 
     try:
-        import anthropic
 
         known_companies = ", ".join(company_names[:20]) if company_names else "none known"
         known_contacts = ", ".join(contact_names[:20]) if contact_names else "none known"
@@ -464,7 +464,7 @@ async def _ai_classify_email(
             "Only match known CRM companies/contacts. Return null for unknowns."
         )
 
-        async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
+        async with closing_client(audited_anthropic("email.summaries", api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
                 model=settings.CLAUDE_MODEL_SIMPLE,
                 max_tokens=150,
@@ -488,9 +488,8 @@ async def _generate_email_summary(subject: str, body: str) -> str | None:
     if not settings.claude_api_key or len(body) < 100:
         return None
     try:
-        import anthropic
 
-        async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
+        async with closing_client(audited_anthropic("email.summaries", api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
                 model=settings.CLAUDE_MODEL_SIMPLE,
                 max_tokens=80,

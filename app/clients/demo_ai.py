@@ -19,6 +19,7 @@ import time
 
 from app.clients.lifecycle import closing_client
 from app.config import settings
+from app.clients.ai_audit import audited_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -359,7 +360,7 @@ async def generate_demo_html(
     # max_retries=0: _call_model already retries transient errors with its own
     # backoff/logging; the SDK's default max_retries=2 would multiply that into
     # up to 12 HTTP attempts of a 30K-max_tokens request. One retry layer total.
-    async with closing_client(anthropic.AsyncAnthropic(api_key=api_key, max_retries=0)) as client:
+    async with closing_client(audited_anthropic("demos", api_key=api_key, max_retries=0)) as client:
 
         logger.info(
             "[demo_ai] starting generation — client=%s model=%s "
@@ -431,7 +432,7 @@ async def repair_demo_html(existing_html: str, client_name: str = "Client") -> s
         raise RuntimeError("Claude API key is not configured.")
 
     # max_retries=0 — _call_model owns retries (see generate_demo_html).
-    async with closing_client(anthropic.AsyncAnthropic(api_key=api_key, max_retries=0)) as client:
+    async with closing_client(audited_anthropic("demos", api_key=api_key, max_retries=0)) as client:
 
         repair_prompt = f"""The following HTML demo is broken or truncated.
     Fix it into a complete, valid, self-contained interactive HTML document.

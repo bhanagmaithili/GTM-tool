@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, Bell, Bot, CalendarClock, FileText, Gauge, Layers, ListChecks, Mail, Plug, Send, ShieldCheck, Sparkles, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, Bell, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Send, ShieldCheck, Sparkles, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -14,7 +14,7 @@ export type SectionKey =
   | "meetings"
   | "reports"
   | "integrations"
-  | "prompt"
+  | "ai"
   | "health"
   | "trash"
   | "danger";
@@ -147,12 +147,12 @@ export const SECTIONS: SectionInfo[] = [
     access: "read",
   },
   {
-    key: "prompt",
-    label: "Zippy system prompt",
+    key: "ai",
+    label: "AI usage",
     group: "Admin tools",
-    icon: FileText,
-    summary: "The instructions every Zippy conversation starts from.",
-    keywords: "prompt zippy system instructions",
+    icon: BrainCircuit,
+    summary: "What AI costs and who uses it; Zippy's monthly limit and what it knows about Beacon.",
+    keywords: "ai usage cost spend tokens claude zippy budget limit audit model company context prompt",
     access: "admin",
   },
   {

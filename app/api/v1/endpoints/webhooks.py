@@ -43,6 +43,7 @@ from app.repositories.deal import DealRepository
 from app.services.disposition_effects import _should_advance
 from app.services.tasks import refresh_system_tasks_for_entity
 from app.services.tldv_sync import sync_tldv_meeting
+from app.clients.ai_audit import audited_anthropic
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
@@ -657,9 +658,8 @@ async def _summarize_aircall_signal(
         return None
 
     try:
-        import anthropic
 
-        async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
+        async with closing_client(audited_anthropic("calls.summaries", api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
                 model=settings.CLAUDE_MODEL_SIMPLE,
                 max_tokens=100,

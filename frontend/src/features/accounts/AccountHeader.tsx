@@ -7,6 +7,7 @@ import { getListEnrichmentRunsQueryKey, useEnrichAccount } from "@/shared/api/ge
 import { isApiError } from "@/shared/api/http";
 import { formatDate, humanize } from "@/shared/lib/format";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast } from "@/shared/ui";
+import { AskZippy } from "@/features/zippy/AskZippy";
 import type { AccountDialog } from "./AccountDialogs";
 import { dispositionColor, labelFor, laneColor, statusColor, tierColor } from "./labels";
 
@@ -97,6 +98,7 @@ export function AccountHeader({ account, options, canEdit, isAdmin, backTo, onCh
         </div>
 
         <div className="flex items-center gap-2">
+          <AskZippy page={{ type: "account", id: account.id, label: account.name }} />
           {canEdit ? (
             <Button size="sm" onClick={onChangeStatus}>
               <Flag /> Change status

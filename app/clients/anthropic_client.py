@@ -12,6 +12,7 @@ from typing import Optional
 import anthropic
 
 from app.config import settings
+from app.clients.ai_audit import audited_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -31,5 +32,5 @@ def get_anthropic_client() -> Optional[anthropic.AsyncAnthropic]:
     if not api_key:
         return None
     if _client is None:
-        _client = anthropic.AsyncAnthropic(api_key=api_key, timeout=ZIPPY_REQUEST_TIMEOUT_SECONDS)
+        _client = audited_anthropic("zippy.classic", api_key=api_key, timeout=ZIPPY_REQUEST_TIMEOUT_SECONDS)
     return _client

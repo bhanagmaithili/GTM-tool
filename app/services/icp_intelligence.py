@@ -29,6 +29,7 @@ from app.repositories.visibility import unscoped_for_background_job
 from app.config import settings
 from app.services.log_safety import safe_error_message
 from app.services.account_sourcing import OUTREACH_LANES
+from app.clients.ai_audit import audited_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -589,7 +590,6 @@ async def _run_icp_analysis(
         logger.warning("Claude API key not configured — skipping ICP analysis for %s", company_name)
         return None
 
-    import anthropic
 
     # Build the user message with all collected intelligence
     user_data = f"## Company: {company_name}\n"
@@ -730,7 +730,7 @@ async def _run_icp_analysis(
         user_data += "\n"
 
     try:
-        async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
+        async with closing_client(audited_anthropic("accounts.research", api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
                 model=settings.ANTHROPIC_MODEL,
                 max_tokens=5500,

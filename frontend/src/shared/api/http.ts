@@ -100,3 +100,37 @@ export async function apiBlob(url: string): Promise<Blob> {
 }
 
 export default apiFetch;
+
+/**
+ * POST and read a server-sent event stream: each `data:` line is parsed as JSON
+ * and handed to `onEvent` as it arrives. Errors before the stream starts throw
+ * `ApiError` like `apiFetch`; `signal` stops reading (the server finishes and saves).
+ */
+export async function apiStream(url: string, body: unknown, onEvent: (event: unknown) => void, signal?: AbortSignal): Promise<void> {
+  const headers = new Headers({ "Content-Type": "application/json", Accept: "text/event-stream" });
+  const token = readToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  headers.set("traceparent", traceparent());
+  const response = await fetch(`${BASE}${url}`, { method: "POST", headers, body: JSON.stringify(body), signal });
+  if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  if (!response.ok || !response.body) {
+    const isJson = (response.headers.get("content-type") ?? "").includes("json");
+    throw ApiError.fromBody(response.status, isJson ? await response.json() : await response.text());
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let end = buffer.indexOf("\n\n");
+    while (end >= 0) {
+      const chunk = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      for (const line of chunk.split("\n")) {
+        if (line.startsWith("data: ")) onEvent(JSON.parse(line.slice(6)));
+      }
+      end = buffer.indexOf("\n\n");
+    }
+  }
+}

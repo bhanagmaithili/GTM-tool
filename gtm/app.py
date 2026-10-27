@@ -7,6 +7,7 @@ from fastapi.routing import APIRoute
 from gtm.modules.accounts.api import router as accounts_router
 from gtm.modules.admin.api import router as admin_router
 from gtm.modules.analytics.api import router as analytics_router
+from gtm.modules.assistant.api import router as assistant_router
 from gtm.modules.calls.api import router as calls_router
 from gtm.modules.deals.api import router as deals_router
 from gtm.modules.marketing.api import router as marketing_router
@@ -40,6 +41,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     marketing_router,
     analytics_router,
     admin_router,
+    assistant_router,
 )
 
 

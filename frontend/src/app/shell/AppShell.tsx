@@ -8,7 +8,8 @@ import { useTheme } from "@/shared/session/theme";
 import { Button } from "@/shared/ui";
 import { BeaconWordmark } from "./BeaconWordmark";
 import { CommandPalette } from "./CommandPalette";
-import { ZippyLauncher, ZippyProvider } from "./legacy";
+import { ZippyDock } from "@/features/zippy/ZippyPanel";
+import { ZippyProvider } from "@/features/zippy/ZippyProvider";
 import { isRebuiltPath } from "./nav";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
@@ -109,6 +110,7 @@ export default function AppShell() {
             )}
           </main>
         </div>
+        <ZippyDock />
       </div>
 
       <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -132,8 +134,6 @@ export default function AppShell() {
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ViewAsBanner />
-      {/* Zippy opens from "Ask Zippy" in the sidebar (or ⌘J); no floating button over the work. */}
-      <ZippyLauncher floating={false} />
     </ZippyProvider>
   );
 }

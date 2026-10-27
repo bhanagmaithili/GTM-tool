@@ -2,7 +2,7 @@
  * Workspace settings still served by the classic /api/v1/settings and
  * /api/v1/performance/settings endpoints: pipeline lanes and funnel groups,
  * analytics targets and stage limits, role permissions, outreach AI, meeting
- * prep and Zippy's prompt. The server checks who may change each one.
+ * prep. The server checks who may change each one.
  */
 import { apiFetch } from "./http";
 
@@ -121,9 +121,3 @@ export const meetingPrep = () => apiFetch<MeetingPrep>("/api/v1/settings/pre-mee
 export const setMeetingPrep = (settings: MeetingPrep) => apiFetch<MeetingPrep>("/api/v1/settings/pre-meeting-automation", patch(settings));
 export const runMeetingPrep = () =>
   apiFetch<{ checked: number; generated: number; emailed: number; skipped: number }>("/api/v1/settings/pre-meeting-automation/run-now", { method: "POST" });
-
-// ── Zippy ───────────────────────────────────────────────────────────────────
-
-export const zippyPrompt = () => apiFetch<{ prompt: string; is_default: boolean }>("/api/v1/settings/zippy-system-prompt");
-/** An empty prompt puts the built-in one back. */
-export const setZippyPrompt = (prompt: string) => apiFetch<{ prompt: string; is_default: boolean }>("/api/v1/settings/zippy-system-prompt", patch({ prompt }));

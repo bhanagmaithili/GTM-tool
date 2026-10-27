@@ -7,7 +7,7 @@ import { useMe } from "@/shared/session/me";
 import { ErrorState, IconMark, Page, PageHeader, SearchInput, Select, Skeleton, toast } from "@/shared/ui";
 import { DangerZoneSection } from "./admin/DangerZoneSection";
 import { HealthSection } from "./admin/HealthSection";
-import { PromptSection } from "./admin/PromptSection";
+import { AiUsageSection } from "./admin/AiUsageSection";
 import { TrashSection } from "./admin/TrashSection";
 import { FieldsSection } from "./fields/FieldsSection";
 import { IntegrationsSection } from "./integrations/IntegrationsSection";
@@ -38,7 +38,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   meetings: MeetingsSection,
   reports: ReportsSection,
   integrations: IntegrationsSection,
-  prompt: PromptSection,
+  ai: AiUsageSection,
   health: HealthSection,
   trash: TrashSection,
   danger: DangerZoneSection,

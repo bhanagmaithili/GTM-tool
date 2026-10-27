@@ -8,7 +8,7 @@ import { useCan } from "@/shared/session/me";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
 import { BeaconWordmark } from "./BeaconWordmark";
-import { useZippy } from "./legacy";
+import { useZippy } from "@/features/zippy/context";
 import { NAV, isActive } from "./nav";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
@@ -142,7 +142,15 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       </nav>
 
       <div className={cn("flex shrink-0 flex-col gap-px border-t border-line p-3", collapsed && "items-center px-2")}>
-        <Row icon={Sparkles} label="Ask Zippy" collapsed={collapsed} onClick={() => zippy.setOpen(true)} />
+        <Row
+          icon={Sparkles}
+          label="Ask Zippy"
+          collapsed={collapsed}
+          onClick={() => {
+            onNavigate?.();
+            zippy.setOpen(true);
+          }}
+        />
         {canManageTeam ? (
           <Row icon={UsersRound} label="Team" collapsed={collapsed} to="/settings/team" active={pathname.startsWith("/settings/team")} onClick={onNavigate} />
         ) : null}

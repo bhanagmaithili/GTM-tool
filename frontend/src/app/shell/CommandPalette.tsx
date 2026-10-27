@@ -30,7 +30,7 @@ import {
   Kbd,
   Spinner,
 } from "@/shared/ui";
-import { useZippy } from "./legacy";
+import { useZippy } from "@/features/zippy/context";
 import { MORE_PAGES, NAV, createActionsFor, preferRebuilt } from "./nav";
 
 function iconFor(kind: string): LucideIcon {

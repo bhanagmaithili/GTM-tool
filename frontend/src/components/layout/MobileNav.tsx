@@ -2,7 +2,7 @@ import { memo, useId, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Building2, CalendarDays, ChartColumnBig, Database, KanbanSquare, Megaphone, MoreHorizontal, Radar, Repeat, Search, Settings, Sun, X } from "lucide-react";
 import { useDialog } from "../../hooks/useDialog";
-import { useZippy } from "../zippy/ZippyContext";
+import { useZippy } from "@/features/zippy/context";
 
 // Four everyday destinations stay one tap away; everything else lives in the
 // "More" sheet. Eight tabs used to be squeezed into a 375px bar, pushing Data

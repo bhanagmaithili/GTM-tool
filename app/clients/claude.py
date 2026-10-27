@@ -53,15 +53,26 @@ def resolve_model(tier: str, model_override: Optional[str] = None) -> tuple[str,
     return models[tier], tier, TIER_TIMEOUT_SECONDS[tier]
 
 
+def _caller() -> str:
+    """The feature asking for a completion, from its module ("app.services.pre_meeting_intel" → "pre_meeting_intel")."""
+    import sys
+
+    frame = sys._getframe(2)
+    while frame and frame.f_globals.get("__name__") == __name__:
+        frame = frame.f_back
+    return (frame.f_globals.get("__name__", "crm") if frame else "crm").rsplit(".", 1)[-1][:40]
+
+
 class ClaudeClient:
     def __init__(self) -> None:
         self.api_key = settings.claude_api_key
         self.mock = not self.api_key
 
     def _get_client(self):
-        import anthropic
+        from app.clients.ai_audit import audited_anthropic
 
-        return anthropic.AsyncAnthropic(api_key=self.api_key)
+        # Each call is logged under the module that asked for it (Settings → AI usage).
+        return audited_anthropic(_caller(), api_key=self.api_key)
 
     async def complete(
         self,

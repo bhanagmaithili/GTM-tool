@@ -117,3 +117,17 @@ export interface EmailSend {
 export function sendEmail(email: EmailSend) {
   return apiFetch<unknown>("/api/v1/personal-email-sync/send", { method: "POST", body: JSON.stringify(email) });
 }
+
+export interface CreatedDocument {
+  name: string;
+  drive_url: string | null;
+  drive_file_id: string | null;
+  /** A download link on the CRM, when Drive upload didn't happen. */
+  url: string | null;
+  summary: string;
+}
+
+/** A document Zippy drafted, created in your Drive folder: minutes (mom), an NDA (nda) or any other doc (doc). */
+export function createZippyDocument(request: Record<string, unknown>) {
+  return apiFetch<CreatedDocument>("/api/v1/zippy/documents/create", { method: "POST", body: JSON.stringify(request) });
+}

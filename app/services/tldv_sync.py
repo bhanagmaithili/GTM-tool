@@ -26,6 +26,7 @@ from app.models.settings import WorkspaceSettings
 from app.services.call_levels import apply_auto_call_level
 from app.services.internal_domains import get_internal_domains, is_internal_only
 from app.services.tasks import refresh_system_tasks_for_entity
+from app.clients.ai_audit import audited_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -484,9 +485,8 @@ async def _analyze_meeting_intelligence(
         )
 
     try:
-        import anthropic
 
-        async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
+        async with closing_client(audited_anthropic("meetings.tldv", api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
                 model=settings.CLAUDE_MODEL_SIMPLE,
                 max_tokens=700,

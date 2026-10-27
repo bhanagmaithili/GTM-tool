@@ -1693,6 +1693,49 @@
         "title": "AccountSummary",
         "type": "object"
       },
+      "ActionDecision": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What applying produced, e.g. a document's links.",
+            "title": "Result"
+          },
+          "status": {
+            "enum": [
+              "applied",
+              "dismissed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ActionDecision",
+        "type": "object"
+      },
       "AddCompaniesRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1913,6 +1956,106 @@
           "steps"
         ],
         "title": "AiSequence",
+        "type": "object"
+      },
+      "AiSettingsRead": {
+        "properties": {
+          "company_context": {
+            "description": "What Zippy knows about Beacon; empty uses the built-in text.",
+            "title": "Company Context",
+            "type": "string"
+          },
+          "default_context": {
+            "title": "Default Context",
+            "type": "string"
+          },
+          "effort": {
+            "title": "Effort",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "monthly_limit_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per person per calendar month; empty means no limit.",
+            "title": "Monthly Limit Usd"
+          },
+          "prices": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "The model's USD per million tokens: input, output, cache_read, cache_write.",
+            "title": "Prices",
+            "type": "object"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "monthly_limit_usd",
+          "company_context",
+          "default_context",
+          "model",
+          "effort",
+          "prices",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "AiSettingsRead",
+        "type": "object"
+      },
+      "AiSettingsWrite": {
+        "properties": {
+          "company_context": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Company Context",
+            "type": "string"
+          },
+          "monthly_limit_usd": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Limit Usd"
+          }
+        },
+        "title": "AiSettingsWrite",
         "type": "object"
       },
       "AiStep": {
@@ -2571,6 +2714,66 @@
         "title": "CallRef",
         "type": "object"
       },
+      "CallRow": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "cache_read_tokens": {
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "user",
+          "feature",
+          "model",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cost_usd",
+          "outcome"
+        ],
+        "title": "CallRow",
+        "type": "object"
+      },
       "CallStats": {
         "properties": {
           "connected": {
@@ -2739,6 +2942,68 @@
           "last_disposition"
         ],
         "title": "Callable",
+        "type": "object"
+      },
+      "Card": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "task, deal, note, email, prospect or meeting: which write Apply runs.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "description": "The write to run on Apply, in the shape its existing endpoint takes.",
+            "title": "Payload",
+            "type": "object"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "applied",
+              "dismissed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "lines",
+          "payload",
+          "status"
+        ],
+        "title": "Card",
         "type": "object"
       },
       "CatchUp": {
@@ -3362,6 +3627,34 @@
         "title": "CompanyToAdd",
         "type": "object"
       },
+      "CostLine": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "calls",
+          "cost_usd"
+        ],
+        "title": "CostLine",
+        "type": "object"
+      },
       "CurrencyTotal": {
         "properties": {
           "count": {
@@ -3383,6 +3676,30 @@
           "count"
         ],
         "title": "CurrencyTotal",
+        "type": "object"
+      },
+      "DayCost": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "calls",
+          "cost_usd"
+        ],
+        "title": "DayCost",
         "type": "object"
       },
       "DayCounts": {
@@ -7862,6 +8179,81 @@
         "title": "MeetingPrep",
         "type": "object"
       },
+      "MessageView": {
+        "properties": {
+          "cards": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Card"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "records": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RecordLink"
+            },
+            "description": "App path -> the record, for the links in text.",
+            "title": "Records",
+            "type": "object"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "zippy"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "text",
+          "status",
+          "cost_usd",
+          "created_at"
+        ],
+        "title": "MessageView",
+        "type": "object"
+      },
       "Movement": {
         "properties": {
           "buckets": {
@@ -8531,6 +8923,43 @@
         "title": "Outcomes",
         "type": "object"
       },
+      "PageContext": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "type": {
+            "enum": [
+              "deal",
+              "account",
+              "prospect",
+              "meeting"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "PageContext",
+        "type": "object"
+      },
       "Page_AccountListItem_": {
         "properties": {
           "items": {
@@ -8857,6 +9286,70 @@
           "name"
         ],
         "title": "PersonRef",
+        "type": "object"
+      },
+      "PersonUsage": {
+        "properties": {
+          "answers": {
+            "description": "Questions Zippy answered.",
+            "title": "Answers",
+            "type": "integer"
+          },
+          "calls": {
+            "description": "Requests to the model (an answer can take several).",
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "user",
+          "role",
+          "answers",
+          "calls",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "last_used"
+        ],
+        "title": "PersonUsage",
         "type": "object"
       },
       "PhoneNumber": {
@@ -10161,6 +10654,29 @@
         "title": "Rate",
         "type": "object"
       },
+      "RecordLink": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ],
+        "title": "RecordLink",
+        "type": "object"
+      },
       "RecordRef": {
         "properties": {
           "id": {
@@ -10892,6 +11408,47 @@
         "title": "Risks",
         "type": "object"
       },
+      "SendMessage": {
+        "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageContext"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page the person is on now."
+          },
+          "playbook": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A starter's key; its question is sent when text is empty.",
+            "title": "Playbook"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "SendMessage",
+        "type": "object"
+      },
       "SequenceDetail": {
         "properties": {
           "active_enrollments": {
@@ -11556,6 +12113,29 @@
           "role"
         ],
         "title": "Stakeholder",
+        "type": "object"
+      },
+      "Starter": {
+        "properties": {
+          "ask": {
+            "title": "Ask",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "ask"
+        ],
+        "title": "Starter",
         "type": "object"
       },
       "Suggestion": {
@@ -12268,6 +12848,142 @@
         "title": "TeamMember",
         "type": "object"
       },
+      "ThreadCreate": {
+        "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ThreadCreate",
+        "type": "object"
+      },
+      "ThreadDetail": {
+        "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageView"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "pinned",
+          "context",
+          "updated_at",
+          "messages"
+        ],
+        "title": "ThreadDetail",
+        "type": "object"
+      },
+      "ThreadSummary": {
+        "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "pinned",
+          "context",
+          "updated_at"
+        ],
+        "title": "ThreadSummary",
+        "type": "object"
+      },
+      "ThreadUpdate": {
+        "properties": {
+          "pinned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ThreadUpdate",
+        "type": "object"
+      },
       "TimelineEvent": {
         "properties": {
           "actor": {
@@ -12374,6 +13090,80 @@
           "next_cursor"
         ],
         "title": "TimelinePage",
+        "type": "object"
+      },
+      "UsageReport": {
+        "properties": {
+          "by_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCost"
+            },
+            "title": "By Day",
+            "type": "array"
+          },
+          "by_feature": {
+            "items": {
+              "$ref": "#/components/schemas/CostLine"
+            },
+            "title": "By Feature",
+            "type": "array"
+          },
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/CostLine"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "by_person": {
+            "items": {
+              "$ref": "#/components/schemas/PersonUsage"
+            },
+            "title": "By Person",
+            "type": "array"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "month_usd": {
+            "description": "Spend so far this calendar month.",
+            "title": "Month Usd",
+            "type": "number"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/CallRow"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "days",
+          "total_usd",
+          "calls",
+          "people",
+          "month_usd",
+          "by_person",
+          "by_feature",
+          "by_model",
+          "by_day",
+          "recent"
+        ],
+        "title": "UsageReport",
         "type": "object"
       },
       "ValidationError": {
@@ -12535,6 +13325,69 @@
           "title"
         ],
         "title": "WarmIntroPerson",
+        "type": "object"
+      },
+      "ZippyStatus": {
+        "properties": {
+          "available": {
+            "description": "False while viewing as someone else, or over the monthly limit.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "configured": {
+            "description": "False when the server has no Claude key: Zippy can't answer.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "limit_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Usd"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "spent_usd": {
+            "description": "This person's Zippy spend this calendar month.",
+            "title": "Spent Usd",
+            "type": "number"
+          },
+          "starters": {
+            "items": {
+              "$ref": "#/components/schemas/Starter"
+            },
+            "title": "Starters",
+            "type": "array"
+          }
+        },
+        "required": [
+          "configured",
+          "available",
+          "reason",
+          "model",
+          "spent_usd",
+          "limit_usd",
+          "starters"
+        ],
+        "title": "ZippyStatus",
         "type": "object"
       }
     }
@@ -14824,6 +15677,460 @@
         "summary": "Get Analytics Risks",
         "tags": [
           "analytics"
+        ]
+      }
+    },
+    "/api/v2/assistant/actions/{action_id}": {
+      "post": {
+        "description": "Record what happened to a card: applied (the page's write ran), dismissed, or failed with the error.",
+        "operationId": "decide_zippy_action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Action Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Zippy Action",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v2/assistant/settings": {
+      "get": {
+        "operationId": "get_ai_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Ai Settings",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "put": {
+        "description": "Admins: the monthly limit per person and the company context Zippy works from.",
+        "operationId": "save_ai_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSettingsWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Ai Settings",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v2/assistant/status": {
+      "get": {
+        "description": "Whether Zippy can answer for you, what you've spent this month, and the starters for the page you're on.",
+        "operationId": "get_zippy_status",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": "home",
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZippyStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Zippy Status",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v2/assistant/threads": {
+      "get": {
+        "description": "Your conversations, pinned first, then the most recent.",
+        "operationId": "list_zippy_threads",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ThreadSummary"
+                  },
+                  "title": "Response List Zippy Threads",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Zippy Threads",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "operationId": "create_zippy_thread",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Zippy Thread",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v2/assistant/threads/{thread_id}": {
+      "delete": {
+        "operationId": "delete_zippy_thread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Zippy Thread",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "get": {
+        "operationId": "get_zippy_thread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Zippy Thread",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "patch": {
+        "operationId": "update_zippy_thread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Zippy Thread",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v2/assistant/threads/{thread_id}/messages": {
+      "post": {
+        "description": "Ask Zippy. The answer streams as server-sent events: start, thinking, step, text, card, then done with the stored message.",
+        "operationId": "send_zippy_message",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Your time zone, for 'today'.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone, for 'today'.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Zippy Message",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v2/assistant/usage": {
+      "get": {
+        "description": "Admins: AI spend by person, feature, model and day, and the latest calls. Amounts only, never what was asked.",
+        "operationId": "get_ai_usage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Ai Usage",
+        "tags": [
+          "assistant"
         ]
       }
     },

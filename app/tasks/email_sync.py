@@ -23,6 +23,7 @@ from app.clients.lifecycle import closing_client
 from app.celery_app import celery_app
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS, is_our_sending_address
 from app.config import settings
+from app.clients.ai_audit import audited_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -779,10 +780,9 @@ async def _summarize_email(subject: str, body: str) -> str | None:
         return None
 
     try:
-        import anthropic
 
 
-        async with closing_client(anthropic.AsyncAnthropic(api_key=settings.claude_api_key)) as client:
+        async with closing_client(audited_anthropic("email.summaries", api_key=settings.claude_api_key)) as client:
             response = await client.messages.create(
                 model=settings.CLAUDE_MODEL_SIMPLE,
                 max_tokens=80,

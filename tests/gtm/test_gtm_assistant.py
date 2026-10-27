@@ -1,0 +1,239 @@
+"""Zippy, rebuilt: turns run through the real Anthropic SDK against recorded responses, never the live API."""
+from __future__ import annotations
+
+import json
+from decimal import Decimal
+
+import anthropic
+import httpx2
+import pytest
+from sqlalchemy import text
+
+from gtm.platform import ai
+from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
+
+
+def _stream(*blocks: dict, stop: str = "end_turn", usage: tuple[int, int] = (1200, 80)) -> bytes:
+    """One streamed Messages response, as the API sends it."""
+    events = [("message_start", {"type": "message_start", "message": {
+        "id": "msg_test", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5", "content": [], "stop_reason": None,
+        "stop_sequence": None, "usage": {"input_tokens": usage[0], "output_tokens": 1, "cache_read_input_tokens": 5000, "cache_creation_input_tokens": 0}}})]  # fmt: skip
+    for index, block in enumerate(blocks):
+        if block["type"] == "text":
+            events.append(("content_block_start", {"type": "content_block_start", "index": index, "content_block": {"type": "text", "text": ""}}))
+            events.append(("content_block_delta", {"type": "content_block_delta", "index": index, "delta": {"type": "text_delta", "text": block["text"]}}))
+        elif block["type"] == "thinking":
+            events.append(("content_block_start", {"type": "content_block_start", "index": index, "content_block": {"type": "thinking", "thinking": "", "signature": ""}}))
+            events.append(("content_block_delta", {"type": "content_block_delta", "index": index, "delta": {"type": "signature_delta", "signature": "sig-1"}}))
+        else:
+            events.append(("content_block_start", {"type": "content_block_start", "index": index,
+                                                   "content_block": {"type": "tool_use", "id": block["id"], "name": block["name"], "input": {}}}))  # fmt: skip
+            events.append(("content_block_delta", {"type": "content_block_delta", "index": index,
+                                                   "delta": {"type": "input_json_delta", "partial_json": json.dumps(block["input"])}}))  # fmt: skip
+        events.append(("content_block_stop", {"type": "content_block_stop", "index": index}))
+    events.append(("message_delta", {"type": "message_delta", "delta": {"stop_reason": stop, "stop_sequence": None}, "usage": {"output_tokens": usage[1]}}))
+    events.append(("message_stop", {"type": "message_stop"}))
+    return b"".join(f"event: {name}\ndata: {json.dumps(data)}\n\n".encode() for name, data in events)
+
+
+class Claude:
+    """A Claude that answers from a script and remembers every request it got."""
+
+    def __init__(self) -> None:
+        self.script: list[bytes] = []
+        self.requests: list[dict] = []
+
+    def client(self) -> anthropic.AsyncAnthropic:
+        def answer(request: httpx2.Request) -> httpx2.Response:
+            self.requests.append({"body": json.loads(request.content), "beta": request.headers.get("anthropic-beta", "")})
+            return httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=self.script.pop(0))
+
+        return anthropic.AsyncAnthropic(api_key="test", max_retries=0, http_client=anthropic.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(answer)))
+
+
+@pytest.fixture
+def claude(gtm_app) -> Claude:
+    fake = Claude()
+    client = fake.client()
+    gtm_app.dependency_overrides[ai.claude_client] = lambda: client
+    return fake
+
+
+def _events(body: str) -> list[dict]:
+    return [json.loads(line[6:]) for line in body.splitlines() if line.startswith("data: ")]
+
+
+async def _thread(api, token, context=None) -> str:
+    return (await api.post("/api/v2/assistant/threads", json={"context": context}, headers=bearer(token))).json()["id"]
+
+
+async def test_zippy_reads_the_crm_streams_and_links_what_it_used(api, db_session, claude):
+    rep = token_for(await make_user(db_session, role="ae", name="Ada Lovelace"), "ae")
+    deal = await make_deal(db_session, await make_account(db_session, name="Acme"), name="Acme – Beacon", stage="poc_wip")
+    page = {"type": "deal", "id": str(deal), "label": "Acme – Beacon"}
+    thread = await _thread(api, rep, page)
+    claude.script = [
+        _stream({"type": "thinking"}, {"type": "tool_use", "id": "toolu_1", "name": "get_deal", "input": {"deal_id": str(deal)}}, stop="tool_use"),
+        _stream({"type": "text", "text": f"[Acme – Beacon](/deals/{deal}) is in POC WIP with no next step."}),
+    ]
+
+    response = await api.post(f"/api/v2/assistant/threads/{thread}/messages?tz=Asia/Kolkata", json={"playbook": "deal_brief", "context": page}, headers=bearer(rep))
+
+    events = _events(response.text)
+    assert [e["type"] for e in events][:3] == ["start", "thinking", "step"] and events[-1]["type"] == "done"
+    done = events[-1]["message"]
+    assert done["text"].startswith("[Acme – Beacon]") and f"/deals/{deal}" in done["records"] and done["steps"] == ["Read the deal"]
+    first, second = claude.requests[0]["body"], claude.requests[1]["body"]
+    assert first["model"] == "claude-sonnet-5-5" and first["output_config"] == {"effort": "low"} and first["fallbacks"] == "default"
+    assert "server-side-fallback-2026-07-01" in claude.requests[0]["beta"] and first["cache_control"] == {"type": "ephemeral"}
+    assert all(tool.get("eager_input_streaming") for tool in first["tools"]) and first["system"][-1]["cache_control"]["type"] == "ephemeral"
+    assert first["messages"][0] == {"role": "user", "content": "Brief me on this deal."}
+    assert first["messages"][1]["role"] == "system" and "Ada Lovelace" in first["messages"][1]["content"] and "Five lines at most" in first["messages"][1]["content"]
+    result = second["messages"][-1]["content"][0]
+    assert result["tool_use_id"] == "toolu_1" and "Acme – Beacon" in result["content"] and "is_error" not in result
+    stored = (await db_session.execute(text("SELECT title FROM assistant_threads WHERE id = :t"), {"t": thread})).scalar()
+    calls = (await db_session.execute(text("SELECT count(*), sum(cost_usd) FROM ai_calls WHERE feature = 'zippy.deal_brief'"))).one()
+    assert stored == "Brief me on this deal." and calls[0] == 2 and calls[1] > 0
+
+
+async def test_the_next_turn_replays_the_conversation_unchanged(api, db_session, claude):
+    rep = token_for(await make_user(db_session, role="sdr"), "sdr")
+    thread = await _thread(api, rep)
+    claude.script = [_stream({"type": "thinking"}, {"type": "text", "text": "Nothing due today."})]
+    await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Anything due?"}, headers=bearer(rep))
+    claude.script = [_stream({"type": "text", "text": "Still nothing."})]
+
+    await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "And tomorrow?"}, headers=bearer(rep))
+
+    replayed = claude.requests[1]["body"]["messages"]
+    assert replayed[0] == claude.requests[0]["body"]["messages"][0] and replayed[1]["role"] == "system"
+    assert replayed[2]["role"] == "assistant" and replayed[2]["content"][0] == {"type": "thinking", "thinking": "", "signature": "sig-1"}
+    assert replayed[3] == {"role": "user", "content": "And tomorrow?"} and replayed[4]["role"] == "system"
+    detail = (await api.get(f"/api/v2/assistant/threads/{thread}", headers=bearer(rep))).json()
+    assert [m["role"] for m in detail["messages"]] == ["user", "zippy", "user", "zippy"] and detail["messages"][3]["text"] == "Still nothing."
+
+
+async def test_changes_are_cards_that_change_nothing_until_applied(api, db_session, claude):
+    rep = token_for(await make_user(db_session, role="ae"), "ae")
+    deal = await make_deal(db_session, await make_account(db_session), stage="demo_done", next_step="Old step")
+    thread = await _thread(api, rep)
+    change = {"deal_id": str(deal), "next_step": "Send the POC plan", "next_step_due": "2026-11-03",
+              "evidence": [{"dimension": "champion", "notes": "Priya offered to run the internal review"}]}  # fmt: skip
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "propose_deal_update", "input": change}, stop="tool_use"),
+        _stream({"type": "text", "text": "Here's the update to apply."}),
+    ]
+
+    events = _events((await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Update it"}, headers=bearer(rep))).text)
+
+    card = next(e["card"] for e in events if e["type"] == "card")
+    assert card["kind"] == "deal" and card["payload"]["changes"] == {"next_step": "Send the POC plan", "next_step_due_at": "2026-11-03T09:00:00"}
+    assert card["payload"]["notes"][0]["key"] == "champion" and "Next step: Send the POC plan" in card["lines"]
+    assert (await db_session.execute(text("SELECT next_step FROM deals WHERE id = :d"), {"d": deal})).scalar() == "Old step"
+    assert (await api.post(f"/api/v2/assistant/actions/{card['id']}", json={"status": "applied"}, headers=bearer(rep))).status_code == 204
+    claude.script = [_stream({"type": "text", "text": "Done."})]
+    await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Thanks"}, headers=bearer(rep))
+    assert "applied" in claude.requests[-1]["body"]["messages"][-1]["content"]
+
+
+async def test_stage_rules_are_checked_before_any_card(api, db_session, claude):
+    rep = token_for(await make_user(db_session, role="ae"), "ae")
+    deal = await make_deal(db_session, await make_account(db_session), stage="commercial_negotiation")
+    thread = await _thread(api, rep)
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "propose_deal_update", "input": {"deal_id": str(deal), "stage": "Closed Lost"}}, stop="tool_use"),
+        _stream({"type": "text", "text": "Which close reason?"}),
+    ]
+
+    events = _events((await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "We lost it"}, headers=bearer(rep))).text)
+
+    result = claude.requests[1]["body"]["messages"][-1]["content"][0]
+    assert result["is_error"] is True and "close reason" in result["content"]
+    assert not [e for e in events if e["type"] == "card"]
+
+
+async def test_spend_is_tracked_limited_and_shown_to_admins_only(api, db_session, claude):
+    admin = token_for(await make_user(db_session, role="admin", name="Ada Admin"), "admin")
+    rep_id = await make_user(db_session, role="sdr", name="Sam Rep")
+    rep = token_for(rep_id, "sdr")
+    thread = await _thread(api, rep)
+    claude.script = [_stream({"type": "text", "text": "Hi."}, usage=(20000, 4000))]
+    await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Hello"}, headers=bearer(rep))
+
+    saved = await api.put("/api/v2/assistant/settings", json={"monthly_limit_usd": 0.01, "company_context": "We sell X."}, headers=bearer(admin))
+    blocked = await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Again"}, headers=bearer(rep))
+    report = (await api.get("/api/v2/assistant/usage", headers=bearer(admin))).json()
+
+    assert saved.json()["company_context"] == "We sell X." and blocked.status_code == 429
+    sam = next(p for p in report["by_person"] if p["user"]["name"] == "Sam Rep")
+    assert sam["answers"] == 1 and sam["calls"] == 1 and sam["cost_usd"] == pytest.approx(float(ai.cost("claude-sonnet-5-5", _Usage())), rel=1e-3)
+    assert (await api.get("/api/v2/assistant/usage", headers=bearer(rep))).status_code == 403
+
+
+class _Usage:
+    input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens = 20000, 4000, 5000, 0
+
+
+async def test_conversations_are_private_and_zippy_says_when_it_is_not_set_up(api, db_session, gtm_app):
+    mine = token_for(await make_user(db_session, role="ae"), "ae")
+    theirs = token_for(await make_user(db_session, role="ae"), "ae")
+    gtm_app.dependency_overrides[ai.claude_client] = lambda: None
+    thread = await _thread(api, mine)
+
+    assert (await api.get(f"/api/v2/assistant/threads/{thread}", headers=bearer(theirs))).status_code == 404
+    assert (await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Hi"}, headers=bearer(mine))).status_code == 503
+    status = (await api.get("/api/v2/assistant/status", headers=bearer(mine))).json()
+    assert status["configured"] is False and status["available"] is False
+    # The refused question left an empty conversation, which history doesn't list.
+    assert [t["id"] for t in (await api.get("/api/v2/assistant/threads", headers=bearer(mine))).json()] == []
+
+
+def test_cost_uses_the_model_price():
+    assert ai.cost("claude-sonnet-5-5", _Usage()) == Decimal("0.081")
+
+
+async def test_documents_are_proposed_with_their_cost_and_created_only_on_click(api, db_session, claude):
+    rep = token_for(await make_user(db_session, role="ae"), "ae")
+    deal = await make_deal(db_session, await make_account(db_session, name="Acme"), name="Acme – Beacon")
+    thread = await _thread(api, rep)
+    doc = {"kind": "doc", "title": "Acme PoC kickoff plan", "markdown": "# Goals\n- Go live in 6 weeks\n# Team\n- Priya (champion)", "deal_id": str(deal)}
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "propose_document", "input": doc}, stop="tool_use"),
+        _stream({"type": "tool_use", "id": "toolu_2", "name": "propose_document", "input": {"kind": "nda"}}, stop="tool_use"),
+        _stream({"type": "text", "text": "Here's the plan; which NDA do they need?"}),
+    ]
+
+    events = _events((await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Kickoff plan and an NDA"}, headers=bearer(rep))).text)
+
+    card = next(e["card"] for e in events if e["type"] == "card")
+    assert card["kind"] == "document" and card["title"] == "Acme PoC kickoff plan" and card["payload"]["deal_name"] == "Acme – Beacon"
+    assert card["lines"][0] == "A Google Doc in your Drive folder, filed on Acme – Beacon" and "no extra AI cost" in card["lines"][-1]
+    nda = claude.requests[2]["body"]["messages"][-1]["content"][0]
+    assert nda["is_error"] is True and "India, US or Singapore" in nda["content"]
+    applied = {"status": "applied", "result": {"name": "Acme PoC kickoff plan.docx", "drive_url": "https://docs.google.com/document/d/x"}}
+    assert (await api.post(f"/api/v2/assistant/actions/{card['id']}", json=applied, headers=bearer(rep))).status_code == 204
+    stored = (await api.get(f"/api/v2/assistant/threads/{thread}", headers=bearer(rep))).json()["messages"][1]["cards"][0]
+    assert stored["status"] == "applied" and stored["result"]["drive_url"].startswith("https://docs.google.com")
+
+
+async def test_zippy_searches_drive_knowledge_scoped_to_the_person(api, db_session, claude, monkeypatch):
+    from gtm.platform import knowledge
+
+    me = await make_user(db_session, role="sdr")
+    asked: list = []
+
+    async def fake_search(query, user_id, limit=6):
+        asked.append((query, user_id))
+        return [knowledge.Snippet(file="Security answers 2026", url="https://drive.google.com/file/d/1", text="Beacon is SOC 2 Type II.", score=0.82)]
+
+    monkeypatch.setattr(knowledge, "search", fake_search)
+    thread = await _thread(api, token_for(me, "sdr"))
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "search_drive", "input": {"query": "SOC 2"}}, stop="tool_use"),
+        _stream({"type": "text", "text": "Yes: SOC 2 Type II ([Security answers 2026](https://drive.google.com/file/d/1))."}),
+    ]
+
+    await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Are we SOC 2?"}, headers=bearer(token_for(me, "sdr")))
+
+    result = claude.requests[1]["body"]["messages"][-1]["content"][0]["content"]
+    assert asked == [("SOC 2", me)] and "Security answers 2026" in result and "SOC 2 Type II" in result

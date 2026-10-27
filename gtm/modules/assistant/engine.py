@@ -1,0 +1,147 @@
+"""One turn with Zippy: send the conversation to Claude, run the tools it asks for, stream it all to the panel.
+
+The conversation is append-only: every message exchanged with the model,
+thinking and tool calls included, is stored and replayed unchanged, so prompt
+caching keeps earlier turns cheap and thinking stays valid. Today's date, the
+person and the page they're on go in a system message after their question,
+which keeps the long system prompt and the tool list byte-identical (cached).
+"""
+from __future__ import annotations
+
+import time
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Any
+
+import anthropic
+
+from gtm.modules.assistant.toolkit import Tool, ToolContext, run
+
+# Models that take operator notes as {"role": "system"} messages mid-conversation.
+SYSTEM_NOTES = {"claude-opus-5-5", "claude-opus-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5", "claude-fable-5-1"}
+# Models that can retry a declined request on Anthropic's recommended substitute, server-side.
+DEFAULT_FALLBACK = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-1"}
+EFFORT = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-sonnet-4-6", "claude-opus-4-8", "claude-fable-5-1"}
+MAX_STEPS = 8  # model calls per turn
+MAX_TOKENS = 8192  # an answer plus its thinking; Zippy's answers are short
+
+
+@dataclass
+class TurnResult:
+    added: list[dict[str, Any]] = field(default_factory=list)  # messages to store, in order
+    text: str = ""
+    steps: list[str] = field(default_factory=list)
+    cost: Decimal = Decimal(0)
+    status: str = "ok"  # ok, error, refused, truncated, stopped
+    error: str | None = None
+
+
+Log = Callable[..., Decimal]
+
+
+def request(model: str, effort: str, system: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
+    params: dict[str, Any] = {
+        "model": model,
+        "max_tokens": MAX_TOKENS,
+        "system": system,
+        "tools": tools,
+        "thinking": {"type": "adaptive"},
+        # Caches the conversation up to its last block, so the next call (and the next turn) reads it at a tenth of the price.
+        "cache_control": {"type": "ephemeral"},
+    }
+    if model in EFFORT:
+        params["output_config"] = {"effort": effort}
+    if model in DEFAULT_FALLBACK:
+        params["betas"] = ["server-side-fallback-2026-07-01"]
+        params["fallbacks"] = "default"
+    return params
+
+
+def opening(model: str, question: str, note: str) -> list[dict[str, Any]]:
+    """The person's message, then the facts about them and their page as an operator note."""
+    if model in SYSTEM_NOTES:
+        return [{"role": "user", "content": question}, {"role": "system", "content": note}]
+    return [{"role": "user", "content": [{"type": "text", "text": f"<context>\n{note}\n</context>"}, {"type": "text", "text": question}]}]
+
+
+async def run_turn(
+    client: anthropic.AsyncAnthropic,
+    params: dict[str, Any],
+    history: list[dict[str, Any]],
+    opener: list[dict[str, Any]],
+    tools: dict[str, Tool],
+    ctx: ToolContext,
+    log: Log,
+    result: TurnResult,
+) -> AsyncIterator[dict[str, Any]]:
+    """Yields events for the panel and fills ``result`` with what to store."""
+    messages = [*history]
+
+    def add(message: dict[str, Any]) -> None:
+        messages.append(message)
+        result.added.append(message)
+
+    for message in opener:
+        add(message)
+    bad_json = 0
+    for _step in range(MAX_STEPS):
+        started = time.monotonic()
+        try:
+            async with client.beta.messages.stream(messages=messages, **params) as stream:
+                async for event in stream:
+                    if event.type == "text":
+                        result.text += event.text
+                        yield {"type": "text", "delta": event.text}
+                    elif event.type == "content_block_start" and getattr(event.content_block, "type", "") == "tool_use":
+                        tool = tools.get(event.content_block.name)
+                        yield {"type": "thinking", "label": tool.doing if tool else "Working"}
+                response = await stream.get_final_message()
+        except ValueError:
+            # The SDK couldn't parse a streamed tool input at all: re-issue the call, twice at most.
+            bad_json += 1
+            if bad_json > 2:
+                result.status, result.error = "error", "Zippy's answer came back garbled. Try again."
+                break
+            continue
+        except anthropic.APIError as error:
+            result.cost += log(usage=None, latency_ms=int((time.monotonic() - started) * 1000), outcome="error", error=str(error)[:500])
+            result.status = "error"
+            result.error = _explain(error)
+            break
+        result.cost += log(usage=response.usage, latency_ms=int((time.monotonic() - started) * 1000), outcome=response.stop_reason or "end_turn")
+        add({"role": "assistant", "content": [block.to_dict(mode="json") for block in response.content]})
+        if response.stop_reason == "refusal":
+            result.status = "refused"
+            break
+        uses = [block for block in response.content if block.type == "tool_use"]
+        if not uses:
+            if response.stop_reason == "max_tokens":
+                result.status = "truncated"
+            break
+        if response.stop_reason == "max_tokens":
+            # A tool input cut off mid-way parses as a valid but partial object: never run it.
+            result.status = "truncated"
+            break
+        results = []
+        for use in uses:
+            shown = len(ctx.cards)
+            text, is_error, label = await run(tools, use.name, use.input, ctx)
+            result.steps.append(label)
+            yield {"type": "step", "label": label, "error": is_error}
+            for card in ctx.cards[shown:]:
+                yield {"type": "card", "card": card}
+            results.append({"type": "tool_result", "tool_use_id": use.id, "content": text, **({"is_error": True} if is_error else {})})
+        add({"role": "user", "content": results})
+    else:
+        result.status = "stopped"
+
+
+def _explain(error: anthropic.APIError) -> str:
+    if isinstance(error, anthropic.RateLimitError):
+        return "Zippy is busy right now. Try again in a minute."
+    if isinstance(error, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+        return "Zippy's Claude key isn't working. An admin needs to check it."
+    if isinstance(error, anthropic.APIConnectionError):
+        return "Couldn't reach Claude. Check the connection and try again."
+    return "Zippy hit a problem answering. Try again."

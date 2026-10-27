@@ -6,8 +6,8 @@ import MobileNav from "./MobileNav";
 // Lazy — the search modal (debounced multi-entity search) only mounts on first open.
 const GlobalSearchModal = lazy(() => import("./GlobalSearchModal"));
 import { NotificationBell } from "./NotificationBell";
-import { ZippyLauncher } from "../zippy/ZippyLauncher";
-import { ZippyProvider } from "../zippy/ZippyContext";
+import { ZippyOverlay } from "@/features/zippy/ZippyPanel";
+import { ZippyProvider } from "@/features/zippy/ZippyProvider";
 import { useAuth } from "../../lib/AuthContext";
 import { getCachedUsers } from "../../lib/cachedFetch";
 import type { User as UserRecord } from "../../types";
@@ -112,7 +112,7 @@ function Layout() {
       {/* The slot lets index.css lift the launcher's default corner above the
           mobile bottom nav, where it covered the last tab and list rows. */}
       <div className="zippy-launcher-slot">
-        <ZippyLauncher />
+        <ZippyOverlay />
       </div>
       <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((value) => !value)} />
       <main className="crm-main">

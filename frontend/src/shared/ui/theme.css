@@ -44,6 +44,11 @@
   --ui-info: #2f5fe0;
   --ui-info-soft: #edf2fe;
   --ui-ring: rgb(47 95 224 / 0.35);
+  /* The beacon.li logo: a near-black tile and a leaf-green square. Zippy wears it. */
+  --ui-brand: #9ace3d;
+  --ui-brand-soft: #f1f9e2;
+  --ui-brand-strong: #4c7a12;
+  --ui-brand-tile: #151514;
 
   --ui-tag-gray-bg: #f0efec;
   --ui-tag-gray-fg: #55544e;
@@ -98,6 +103,10 @@
   --ui-info: #6d93f2;
   --ui-info-soft: #1a2440;
   --ui-ring: rgb(109 147 242 / 0.45);
+  --ui-brand: #9ace3d;
+  --ui-brand-soft: #1c2612;
+  --ui-brand-strong: #b4e06a;
+  --ui-brand-tile: #0b0b0a;
 
   --ui-tag-gray-bg: #2a2a27;
   --ui-tag-gray-fg: #c9c8c2;
@@ -160,6 +169,10 @@
   --color-info: var(--ui-info);
   --color-info-soft: var(--ui-info-soft);
   --color-ring: var(--ui-ring);
+  --color-brand: var(--ui-brand);
+  --color-brand-soft: var(--ui-brand-soft);
+  --color-brand-strong: var(--ui-brand-strong);
+  --color-brand-tile: var(--ui-brand-tile);
 
   --color-tag-gray-bg: var(--ui-tag-gray-bg);
   --color-tag-gray-fg: var(--ui-tag-gray-fg);

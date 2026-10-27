@@ -55,6 +55,7 @@ from app.api.v1.endpoints import (
     webhooks,
     workspace,
     zippy,
+    zippy_documents,
 )
 
 router = APIRouter()
@@ -101,4 +102,5 @@ router.include_router(notifications.router)
 router.include_router(workspace.router)
 router.include_router(knowledge.router)
 router.include_router(zippy.router)
+router.include_router(zippy_documents.router)
 router.include_router(marketing.router)
