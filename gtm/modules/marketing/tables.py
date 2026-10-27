@@ -1,0 +1,23 @@
+"""The tables marketing reads; accounts, prospects, deals and the activity log write them."""
+from __future__ import annotations
+
+from sqlalchemy import Boolean, Numeric, String, column, table
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
+
+companies = table(
+    "companies",
+    column("id", UUID), column("name", String), column("lead_origin", String), column("marketing_channel", String),
+    column("marketing_added_at"), column("created_at"), column("deleted_at"), column("sdr_id", UUID),
+    column("assigned_to_id", UUID), column("events", ARRAY(String)),
+)  # fmt: skip
+contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("lead_origin", String), column("marketing_added_at"), column("created_at"))
+deals = table(
+    "deals",
+    column("id", UUID), column("company_id", UUID), column("name", String), column("value", Numeric), column("currency_code", String),
+    column("close_date_est"), column("meeting_booked_with", String), column("pipeline_type", String),
+    column("is_marketing_lead", Boolean), column("assigned_to_id", UUID), column("deleted_at"),
+)  # fmt: skip
+activities = table("activities", column("type", String), column("contact_id", UUID), column("deal_id", UUID), column("created_at"))
+milestones = table("company_stage_milestones", column("company_id", UUID), column("deal_id", UUID), column("milestone_key", String), column("first_reached_at"))
+# One row per AE/SDR assignment of a marketing account (app/services/marketing_assignment_tracking.py).
+reminders = table("marketing_assignment_reminders", column("company_id", UUID), column("assigned_at"), column("status", String))

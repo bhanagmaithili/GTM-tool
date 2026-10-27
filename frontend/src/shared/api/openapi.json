@@ -2791,6 +2791,67 @@
         "title": "ChannelCount",
         "type": "object"
       },
+      "ChannelRow": {
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "assigned": {
+            "title": "Assigned",
+            "type": "integer"
+          },
+          "closed_won": {
+            "title": "Closed Won",
+            "type": "integer"
+          },
+          "demo_done": {
+            "title": "Demo Done",
+            "type": "integer"
+          },
+          "demo_scheduled": {
+            "title": "Demo Scheduled",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "to_demo_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Demo Pct"
+          },
+          "touched": {
+            "title": "Touched",
+            "type": "integer"
+          },
+          "value": {
+            "description": "As stored: a source key, \"events:<name>\", \"other:<text>\", or \"\" when unspecified.",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "added",
+          "assigned",
+          "touched",
+          "demo_scheduled",
+          "demo_done",
+          "closed_won",
+          "to_demo_pct"
+        ],
+        "title": "ChannelRow",
+        "type": "object"
+      },
       "CommitteeMember": {
         "properties": {
           "id": {
@@ -3189,6 +3250,25 @@
           "upcoming_week"
         ],
         "title": "DayCounts",
+        "type": "object"
+      },
+      "DealAccount": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DealAccount",
         "type": "object"
       },
       "DealAttention": {
@@ -5074,6 +5154,61 @@
         "title": "FunnelBucket",
         "type": "object"
       },
+      "FunnelStep": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "added",
+              "assigned",
+              "touched",
+              "demo_scheduled",
+              "demo_done",
+              "closed_won"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "pct_of_added": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct Of Added"
+          },
+          "pct_of_previous": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct Of Previous"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "pct_of_previous",
+          "pct_of_added"
+        ],
+        "title": "FunnelStep",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5339,6 +5474,299 @@
           "count"
         ],
         "title": "ManualEmail",
+        "type": "object"
+      },
+      "MarketingAccount": {
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "channel_label": {
+            "title": "Channel Label",
+            "type": "string"
+          },
+          "demo_done": {
+            "title": "Demo Done",
+            "type": "boolean"
+          },
+          "demo_scheduled": {
+            "title": "Demo Scheduled",
+            "type": "boolean"
+          },
+          "first_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Touch At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nudged": {
+            "description": "The 24-hour no-activity reminder went out for it.",
+            "title": "Nudged",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pickup": {
+            "enum": [
+              "unassigned",
+              "waiting",
+              "overdue",
+              "picked_up"
+            ],
+            "title": "Pickup",
+            "type": "string"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "won": {
+            "title": "Won",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "channel",
+          "channel_label",
+          "added_at",
+          "sdr",
+          "owner",
+          "assigned_at",
+          "first_touch_at",
+          "pickup",
+          "nudged",
+          "demo_scheduled",
+          "demo_done",
+          "won"
+        ],
+        "title": "MarketingAccount",
+        "type": "object"
+      },
+      "MarketingDeal": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DealAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "meeting_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Date"
+          },
+          "meeting_with": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting With"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reached_at": {
+            "format": "date-time",
+            "title": "Reached At",
+            "type": "string"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "account",
+          "owner",
+          "sdr",
+          "reached_at",
+          "meeting_date",
+          "meeting_with",
+          "value",
+          "currency",
+          "events"
+        ],
+        "title": "MarketingDeal",
+        "type": "object"
+      },
+      "MarketingSummary": {
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelRow"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "funnel": {
+            "items": {
+              "$ref": "#/components/schemas/FunnelStep"
+            },
+            "title": "Funnel",
+            "type": "array"
+          },
+          "hours_to_first_touch": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Median hours from being added to the first call, email, LinkedIn touch or meeting.",
+            "title": "Hours To First Touch"
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/PickupCounts"
+          },
+          "pickup_window_hours": {
+            "title": "Pickup Window Hours",
+            "type": "integer"
+          },
+          "pipeline": {
+            "description": "Marketing deals reaching each stage for the first time in the range.",
+            "items": {
+              "$ref": "#/components/schemas/StageTile"
+            },
+            "title": "Pipeline",
+            "type": "array"
+          },
+          "prospects_added": {
+            "title": "Prospects Added",
+            "type": "integer"
+          },
+          "won_value": {
+            "title": "Won Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "days",
+          "funnel",
+          "prospects_added",
+          "hours_to_first_touch",
+          "pickup",
+          "pickup_window_hours",
+          "pipeline",
+          "won_value",
+          "channels"
+        ],
+        "title": "MarketingSummary",
         "type": "object"
       },
       "MeRead": {
@@ -7401,6 +7829,31 @@
         "title": "PicklistOption",
         "type": "object"
       },
+      "PickupCounts": {
+        "properties": {
+          "overdue": {
+            "description": "Assigned longer ago than the pickup window and still untouched.",
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "unassigned": {
+            "title": "Unassigned",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Assigned within the pickup window; nobody has touched them yet.",
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unassigned",
+          "waiting",
+          "overdue"
+        ],
+        "title": "PickupCounts",
+        "type": "object"
+      },
       "PipelineSummary": {
         "properties": {
           "buckets": {
@@ -9347,6 +9800,29 @@
           "stall_days"
         ],
         "title": "StageOption",
+        "type": "object"
+      },
+      "StageTile": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count"
+        ],
+        "title": "StageTile",
         "type": "object"
       },
       "StageVisit": {
@@ -12883,6 +13359,230 @@
         "summary": "Get Deal History",
         "tags": [
           "deals"
+        ]
+      }
+    },
+    "/api/v2/marketing/accounts": {
+      "get": {
+        "operationId": "list_marketing_accounts",
+        "parameters": [
+          {
+            "description": "Leads added (or stages reached) in the last N days; 0 means all time.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Leads added (or stages reached) in the last N days; 0 means all time.",
+              "maximum": 3650,
+              "minimum": 0,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reached",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "added",
+                    "assigned",
+                    "touched",
+                    "demo_scheduled",
+                    "demo_done",
+                    "closed_won"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reached"
+            }
+          },
+          {
+            "description": "Still missing this step: the pickup and demo queues, oldest first.",
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "touched",
+                    "demo_scheduled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Still missing this step: the pickup and demo queues, oldest first.",
+              "title": "Missing"
+            }
+          },
+          {
+            "description": "A stored channel value; \"\" for unspecified.",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A stored channel value; \"\" for unspecified.",
+              "title": "Channel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MarketingAccount"
+                  },
+                  "title": "Response List Marketing Accounts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Marketing Accounts",
+        "tags": [
+          "marketing"
+        ]
+      }
+    },
+    "/api/v2/marketing/deals": {
+      "get": {
+        "description": "The marketing deals behind one pipeline tile.",
+        "operationId": "list_marketing_deals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "milestone",
+            "required": true,
+            "schema": {
+              "title": "Milestone",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Leads added (or stages reached) in the last N days; 0 means all time.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Leads added (or stages reached) in the last N days; 0 means all time.",
+              "maximum": 3650,
+              "minimum": 0,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MarketingDeal"
+                  },
+                  "title": "Response List Marketing Deals",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Marketing Deals",
+        "tags": [
+          "marketing"
+        ]
+      }
+    },
+    "/api/v2/marketing/summary": {
+      "get": {
+        "description": "The cohort funnel, hand-off, speed to first touch, channels and the pipeline marketing sourced.",
+        "operationId": "get_marketing_summary",
+        "parameters": [
+          {
+            "description": "Leads added (or stages reached) in the last N days; 0 means all time.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Leads added (or stages reached) in the last N days; 0 means all time.",
+              "maximum": 3650,
+              "minimum": 0,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Marketing Summary",
+        "tags": [
+          "marketing"
         ]
       }
     },

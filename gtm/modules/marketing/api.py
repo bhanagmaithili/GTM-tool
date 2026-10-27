@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Query
+
+from gtm.modules.marketing import service
+from gtm.modules.marketing.schemas import MarketingAccount, MarketingDeal, MarketingSummary, Step
+from gtm.modules.marketing.vocabulary import PIPELINE_STAGES
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Unprocessable
+
+router = APIRouter(prefix="/marketing", tags=["marketing"])
+
+Days = Annotated[int, Query(ge=0, le=3650, description="Leads added (or stages reached) in the last N days; 0 means all time.")]
+
+
+@router.get("/summary", response_model=MarketingSummary)
+async def get_marketing_summary(session: DbSession, _actor: CurrentActor, days: Days = 30) -> MarketingSummary:
+    """The cohort funnel, hand-off, speed to first touch, channels and the pipeline marketing sourced."""
+    return await service.summary(session, days)
+
+
+@router.get("/accounts", response_model=list[MarketingAccount])
+async def list_marketing_accounts(
+    session: DbSession,
+    _actor: CurrentActor,
+    days: Days = 30,
+    reached: Step | None = None,
+    missing: Annotated[Literal["touched", "demo_scheduled"] | None, Query(description="Still missing this step: the pickup and demo queues, oldest first.")] = None,
+    channel: Annotated[str | None, Query(description='A stored channel value; "" for unspecified.')] = None,
+) -> list[MarketingAccount]:
+    return await service.accounts(session, days, reached=reached, missing=missing, channel=channel)
+
+
+@router.get("/deals", response_model=list[MarketingDeal])
+async def list_marketing_deals(session: DbSession, _actor: CurrentActor, milestone: str, days: Days = 30) -> list[MarketingDeal]:
+    """The marketing deals behind one pipeline tile."""
+    if milestone not in {key for key, _ in PIPELINE_STAGES}:
+        raise Unprocessable("Unknown stage.")
+    return await service.pipeline_deals(session, days, milestone)

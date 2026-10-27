@@ -91,7 +91,7 @@ export const NAV: NavGroup[] = [
 export const MORE_PAGES: NavItem[] = [{ label: "Tasks", icon: ListChecks, to: "/tasks" }];
 
 /** Paths whose pages are rebuilt: they lay themselves out instead of sitting in the classic content frame. */
-const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences", "/my-day", "/tasks", "/meetings"];
+const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences", "/my-day", "/tasks", "/meetings", "/marketing-inbound"];
 
 export function isRebuiltPath(pathname: string): boolean {
   return REBUILT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

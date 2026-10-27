@@ -118,7 +118,7 @@ export function AccountsPage() {
           <>
             {state.origin === "marketing" ? (
               <Button asChild size="sm" variant="ghost">
-                <Link to="/marketing-inbound/overall">
+                <Link to="/marketing-inbound">
                   <BarChart3 /> Marketing performance
                 </Link>
               </Button>

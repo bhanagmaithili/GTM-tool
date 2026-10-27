@@ -1,8 +1,8 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
-import { Download, FileUp, PhoneCall, Plus, UserSearch, UsersRound } from "lucide-react";
+import { BarChart3, Download, FileUp, PhoneCall, Plus, UserSearch, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import type { ColumnLayout } from "@/shared/lib/columns";
 import type { ListProspectsSort, ProspectListItem } from "@/shared/api/generated/model";
@@ -153,6 +153,13 @@ export function ProspectsPage() {
             {calls ? (
               <Button size="sm" disabled={!block.first} onClick={() => block.first && block.open(block.first.id, block.first.phone)} title="Call down this page, one prospect after another">
                 <PhoneCall /> <span className="max-sm:hidden">Start calling</span>
+              </Button>
+            ) : null}
+            {marketing ? (
+              <Button asChild size="sm" variant="ghost">
+                <Link to="/marketing-inbound">
+                  <BarChart3 /> <span className="max-sm:hidden">Marketing performance</span>
+                </Link>
               </Button>
             ) : null}
             <Button size="sm" loading={exporting} disabled={!total} onClick={() => void exportAll()}>

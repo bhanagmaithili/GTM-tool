@@ -15,8 +15,6 @@ const AircallPhonePanel = lazy(() => import("./components/AircallPhone"));
 
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
-const MarketingInbound = lazy(() => import("./pages/MarketingInbound"));
-const MarketingFunnel = lazy(() => import("./pages/MarketingFunnel"));
 const SalesAnalytics = lazy(() => import("./pages/SalesAnalytics"));
 const TeamManagement = lazy(() => import("./pages/TeamManagement"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
@@ -33,6 +31,7 @@ const ProspectRecordPage = lazy(() => import("@/features/prospects/ProspectRecor
 const DealsPage = lazy(() => import("@/features/deals/DealsPage"));
 const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
 const SequencesPage = lazy(() => import("@/features/outreach/SequencesPage"));
+const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
 const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
 const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
 const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage"));
@@ -156,13 +155,11 @@ export default function App() {
                   <Route path="contacts" element={<ProspectsRedirect />} />
                   <Route path="prospecting" element={<ProspectsRedirect />} />
                   <Route path="sequences" element={<SequencesPage />} />
-                  <Route path="marketing-inbound" element={<MarketingInbound />}>
-                    <Route index element={<Navigate to="overall" replace />} />
-                    <Route path="accounts" element={<AccountsRedirect origin="marketing" />} />
-                    <Route path="prospects" element={<ProspectsRedirect origin="marketing" />} />
-                    <Route path="overall" element={<MarketingFunnel />} />
-                    <Route path="funnel" element={<Navigate to="../overall" replace />} />
-                  </Route>
+                  <Route path="marketing-inbound" element={<MarketingPage />} />
+                  <Route path="marketing-inbound/overall" element={<Navigate to="/marketing-inbound" replace />} />
+                  <Route path="marketing-inbound/funnel" element={<Navigate to="/marketing-inbound" replace />} />
+                  <Route path="marketing-inbound/accounts" element={<AccountsRedirect origin="marketing" />} />
+                  <Route path="marketing-inbound/prospects" element={<ProspectsRedirect origin="marketing" />} />
                   <Route path="contacts/:id" element={<ProspectRedirect />} />
                   <Route path="meetings" element={<MeetingsPage />} />
                   <Route path="meetings/manage" element={<MeetingsRedirect />} />

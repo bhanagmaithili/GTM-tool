@@ -1,0 +1,152 @@
+"""Marketing Inbound's numbers: the cohort funnel, hand-off, channels, and the pipeline marketing sourced."""
+from __future__ import annotations
+
+import statistics
+import uuid
+from collections import defaultdict
+
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.marketing import cohort
+from gtm.modules.marketing.cohort import Lead
+from gtm.modules.marketing.schemas import ChannelRow, DealAccount, FunnelStep, MarketingAccount, MarketingDeal, MarketingSummary, PickupCounts, StageTile
+from gtm.modules.marketing.tables import companies, deals, milestones
+from gtm.modules.marketing.vocabulary import PICKUP_WINDOW, PIPELINE_STAGES, STEPS
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
+
+MAX_ROWS = 500
+
+# Whether a lead reached each funnel step.
+REACHED = {
+    "added": lambda lead: True,
+    "assigned": lambda lead: lead.assigned,
+    "touched": lambda lead: lead.first_touch_at is not None,
+    "demo_scheduled": lambda lead: lead.demo_scheduled,
+    "demo_done": lambda lead: lead.demo_done,
+    "closed_won": lambda lead: lead.won,
+}
+
+
+def _pct(count: int, of: int) -> float | None:
+    return round(100.0 * count / of, 1) if of else None
+
+
+def _counts(group: list[Lead]) -> dict[str, int]:
+    return {key: sum(1 for lead in group if REACHED[key](lead)) for key, _ in STEPS}
+
+
+def _channel_row(value: str, label: str, group: list[Lead]) -> ChannelRow:
+    counts = _counts(group)
+    return ChannelRow(value=value, label=label, **counts, to_demo_pct=_pct(counts["demo_scheduled"], counts["added"]))
+
+
+def _pipeline_stmt(days: int, keys: list[str]):
+    m, d, c = milestones, deals, companies
+    stmt = (
+        select(m.c.milestone_key, m.c.first_reached_at, d.c.id, d.c.name, d.c.value, d.c.currency_code, d.c.close_date_est,
+               d.c.meeting_booked_with, d.c.assigned_to_id, c.c.id.label("account_id"), c.c.name.label("account_name"),
+               c.c.events, c.c.sdr_id)
+        .select_from(m.join(d, m.c.deal_id == d.c.id).outerjoin(c, d.c.company_id == c.c.id))
+        .where(m.c.milestone_key.in_(keys), d.c.pipeline_type == "deal", d.c.deleted_at.is_(None),
+               or_(d.c.is_marketing_lead.is_(True), c.c.lead_origin == "marketing"))
+    )  # fmt: skip
+    if (cutoff := cohort.since(days)) is not None:
+        stmt = stmt.where(m.c.first_reached_at >= cutoff)
+    return stmt
+
+
+async def summary(session: AsyncSession, days: int) -> MarketingSummary:
+    leads = await cohort.leads(session, days)
+    now = utc_now_naive()
+    totals = _counts(leads)
+    funnel: list[FunnelStep] = []
+    for index, (key, label) in enumerate(STEPS):
+        previous = totals[STEPS[index - 1][0]] if index else None
+        funnel.append(
+            FunnelStep(
+                key=key, label=label, count=totals[key], pct_of_previous=_pct(totals[key], previous) if previous is not None else None,
+                pct_of_added=_pct(totals[key], totals["added"]) if index else None,
+            )  # fmt: skip
+        )
+    states = [lead.pickup(now) for lead in leads]
+    waits = [(lead.first_touch_at - lead.added_at).total_seconds() / 3600 for lead in leads if lead.first_touch_at]
+
+    label = await cohort.channel_labels(session)
+    by_channel: dict[str, list[Lead]] = defaultdict(list)
+    for lead in leads:
+        by_channel[lead.channel].append(lead)
+    channels = sorted((_channel_row(value, label(value), group) for value, group in by_channel.items()), key=lambda row: (-row.added, row.label.lower()))
+
+    stage_rows = (await session.execute(_pipeline_counts(days))).all()
+    counts = {key: int(count) for key, count, _ in stage_rows}
+    won_value = sum(float(value or 0) for key, _, value in stage_rows if key == "closed_won")
+    return MarketingSummary(
+        days=days,
+        funnel=funnel,
+        prospects_added=await cohort.prospects_added(session, days),
+        hours_to_first_touch=round(statistics.median(waits), 1) if waits else None,
+        pickup=PickupCounts(unassigned=states.count("unassigned"), waiting=states.count("waiting"), overdue=states.count("overdue")),
+        pickup_window_hours=int(PICKUP_WINDOW.total_seconds() // 3600),
+        pipeline=[StageTile(key=key, label=name, count=counts.get(key, 0)) for key, name in PIPELINE_STAGES],
+        won_value=round(won_value, 2),
+        channels=channels,
+    )
+
+
+def _pipeline_counts(days: int):
+    sub = _pipeline_stmt(days, [key for key, _ in PIPELINE_STAGES]).subquery()
+    return select(sub.c.milestone_key, func.count(), func.sum(case((sub.c.milestone_key == "closed_won", sub.c.value), else_=0))).group_by(
+        sub.c.milestone_key
+    )
+
+
+async def _people(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid.UUID, PersonRef]:
+    wanted = {i for i in ids if i}
+    if not wanted:
+        return {}
+    return {user.id: PersonRef(id=user.id, name=user.name) for user in await session.scalars(select(UserRecord).where(UserRecord.id.in_(wanted)))}
+
+
+async def accounts(session: AsyncSession, days: int, *, reached: str | None, missing: str | None, channel: str | None) -> list[MarketingAccount]:
+    """The leads behind a funnel step or channel, or the ones still missing a step (the pickup and demo queues)."""
+    leads = await cohort.leads(session, days)
+    if reached:
+        leads = [lead for lead in leads if REACHED[reached](lead)]
+    if missing:
+        leads = [lead for lead in leads if not REACHED[missing](lead)]
+    if channel is not None:
+        leads = [lead for lead in leads if lead.channel == channel.strip()]
+    # Queues read oldest first, so whoever has waited longest is on top; drill-downs newest first.
+    leads = leads[:MAX_ROWS] if missing else list(reversed(leads))[:MAX_ROWS]
+    now = utc_now_naive()
+    label = await cohort.channel_labels(session)
+    people = await _people(session, {lead.sdr_id for lead in leads} | {lead.owner_id for lead in leads})
+    return [
+        MarketingAccount(
+            id=lead.id, name=lead.name, channel=lead.channel, channel_label=label(lead.channel), added_at=lead.added_at,
+            sdr=people.get(lead.sdr_id) if lead.sdr_id else None, owner=people.get(lead.owner_id) if lead.owner_id else None,
+            assigned_at=lead.assigned_at, first_touch_at=lead.first_touch_at, pickup=lead.pickup(now), nudged=lead.nudged,
+            demo_scheduled=lead.demo_scheduled, demo_done=lead.demo_done, won=lead.won,
+        )  # fmt: skip
+        for lead in leads
+    ]
+
+
+async def pipeline_deals(session: AsyncSession, days: int, milestone: str) -> list[MarketingDeal]:
+    """The marketing deals behind one pipeline tile, latest first."""
+    rows = (await session.execute(_pipeline_stmt(days, [milestone]).order_by(milestones.c.first_reached_at.desc()).limit(MAX_ROWS))).all()
+    people = await _people(session, {row.assigned_to_id for row in rows} | {row.sdr_id for row in rows})
+    return [
+        MarketingDeal(
+            id=row.id, name=row.name or "Untitled deal",
+            account=DealAccount(id=row.account_id, name=row.account_name) if row.account_id else None,
+            owner=people.get(row.assigned_to_id) if row.assigned_to_id else None, sdr=people.get(row.sdr_id) if row.sdr_id else None,
+            reached_at=row.first_reached_at, meeting_date=row.close_date_est, meeting_with=row.meeting_booked_with,
+            value=float(row.value) if row.value is not None else None, currency=(row.currency_code or "USD").upper(),
+            events=[str(e) for e in row.events or []],
+        )  # fmt: skip
+        for row in rows
+    ]
