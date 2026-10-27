@@ -13,10 +13,10 @@ import { useMe } from "@/shared/session/me";
 // dialer. Keeping it out of the main bundle speeds up boot for everyone else.
 const AircallPhonePanel = lazy(() => import("./components/AircallPhone"));
 
-const Login = lazy(() => import("./pages/Login"));
-const AuthCallback = lazy(() => import("./pages/AuthCallback"));
+const Login = lazy(() => import("@/features/auth/LoginPage"));
+const AuthCallback = lazy(() => import("@/features/auth/AuthCallbackPage"));
 const DataRoomPage = lazy(() => import("@/features/dataroom/DataRoomPage"));
-const Dial = lazy(() => import("./pages/Dial"));
+const Dial = lazy(() => import("@/features/dial/DialPage"));
 // Rebuilt modules (src/features), loaded on demand.
 const AppShell = lazy(() => import("@/app/shell/AppShell"));
 const AccountsPage = lazy(() => import("@/features/accounts/AccountsPage"));

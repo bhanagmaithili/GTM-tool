@@ -5,6 +5,6 @@
  * under src/app allowed to import classic code (see eslint.config.js); each
  * export goes away when its module is rebuilt.
  */
-export { useAuth } from "@/lib/AuthContext";
+export { AuthProvider, useAuth } from "@/lib/AuthContext";
 export { getCachedUsers } from "@/lib/cachedFetch";
 export { useBoardStream } from "@/hooks/useBoardStream";
