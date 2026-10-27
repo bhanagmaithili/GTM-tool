@@ -1,0 +1,46 @@
+"""Composition root: wires every gtm module under /api/v2."""
+from __future__ import annotations
+
+from fastapi import APIRouter, FastAPI
+from fastapi.routing import APIRoute
+
+from gtm.modules.me.api import router as me_router
+from gtm.platform import errors
+from gtm.platform.errors import API_PREFIX
+
+MODULE_ROUTERS: tuple[APIRouter, ...] = (me_router,)
+
+
+def operation_id(route: APIRoute) -> str:
+    # Route function names become the generated client's hook names
+    # (get_me -> useGetMe), so they must be unique across modules.
+    return route.name
+
+
+def build_router() -> APIRouter:
+    router = APIRouter(prefix=API_PREFIX, generate_unique_id_function=operation_id)
+    for module_router in MODULE_ROUTERS:
+        router.include_router(module_router)
+    return router
+
+
+def mount(app: FastAPI) -> None:
+    """Serve the gtm routes from an existing app (the legacy app, during the migration)."""
+    if getattr(app.state, "gtm_mounted", False):
+        return
+    errors.install(app)
+    app.include_router(build_router())
+    app.state.gtm_mounted = True
+
+
+def create_app() -> FastAPI:
+    """An app with only the gtm routes, for tests and the OpenAPI contract."""
+    app = FastAPI(
+        title="Beacon GTM API",
+        version="2",
+        openapi_url=f"{API_PREFIX}/openapi.json",
+        docs_url=None,
+        redoc_url=None,
+    )
+    mount(app)
+    return app

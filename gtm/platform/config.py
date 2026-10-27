@@ -1,0 +1,30 @@
+"""Typed settings for gtm. Reads the same environment variables as the legacy app."""
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(extra="ignore", case_sensitive=False)
+
+    environment: str = "development"
+    # No defaults: a missing database URL or signing secret must stop the app
+    # from starting rather than silently fall back to a guessable value.
+    database_url: str
+    jwt_secret: str
+    jwt_algorithm: str = "HS256"
+
+    db_echo: bool = False
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

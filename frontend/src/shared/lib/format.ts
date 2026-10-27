@@ -1,0 +1,64 @@
+/** Shared formatting. Feature code formats dates, numbers and money only through these. */
+
+const EMPTY = "—";
+
+export function formatDate(value: string | Date | null | undefined): string {
+  if (!value) return EMPTY;
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return EMPTY;
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function formatDateTime(value: string | Date | null | undefined): string {
+  if (!value) return EMPTY;
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return EMPTY;
+  return date.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+const RELATIVE_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 365 * 24 * 3600],
+  ["month", 30 * 24 * 3600],
+  ["week", 7 * 24 * 3600],
+  ["day", 24 * 3600],
+  ["hour", 3600],
+  ["minute", 60],
+];
+
+export function formatRelative(value: string | Date | null | undefined, now: Date = new Date()): string {
+  if (!value) return EMPTY;
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return EMPTY;
+  const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
+  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  for (const [unit, size] of RELATIVE_STEPS) {
+    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+  }
+  return "just now";
+}
+
+export function formatNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined) return EMPTY;
+  return new Intl.NumberFormat().format(value);
+}
+
+export function formatMoney(value: number | string | null | undefined, currency = "USD"): string {
+  if (value === null || value === undefined || value === "") return EMPTY;
+  const amount = typeof value === "string" ? Number(value) : value;
+  if (Number.isNaN(amount)) return EMPTY;
+  return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+}
+
+/** "not_interested" → "Not interested". For enum values the API hasn't labelled. */
+export function humanize(value: string | null | undefined): string {
+  if (!value) return EMPTY;
+  const words = value.replace(/[_-]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** "Jordan Blake" → "JB". */
+export function initials(name: string | null | undefined): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}

@@ -1,0 +1,87 @@
+/**
+ * The HTTP client behind every generated /api/v2 hook (see orval.config.ts).
+ *
+ * It adds the API base URL, the session token and a W3C `traceparent`, and
+ * turns RFC 9457 problem responses into `ApiError`. A 401 fires the same
+ * window event as the legacy client, so the app shows its "sign in again"
+ * prompt instead of losing typed work.
+ */
+
+const BASE = import.meta.env.VITE_API_URL ?? "";
+// The legacy session token. Cookie sessions replace it later (PLAN §4.8).
+const TOKEN_KEY = "beacon_token";
+const SESSION_EXPIRED_EVENT = "beacon:session-expired";
+
+export interface FieldError {
+  loc: (string | number)[];
+  msg: string;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly title: string;
+  readonly detail?: string;
+  readonly fieldErrors: FieldError[];
+
+  constructor(status: number, title: string, detail?: string, fieldErrors: FieldError[] = []) {
+    super(detail || title);
+    this.name = "ApiError";
+    this.status = status;
+    this.title = title;
+    this.detail = detail;
+    this.fieldErrors = fieldErrors;
+  }
+
+  static fromBody(status: number, body: unknown): ApiError {
+    if (body && typeof body === "object") {
+      const problem = body as { title?: unknown; detail?: unknown; errors?: unknown };
+      const title = typeof problem.title === "string" ? problem.title : `Request failed (${status})`;
+      const detail = typeof problem.detail === "string" ? problem.detail : undefined;
+      const errors = Array.isArray(problem.errors) ? (problem.errors as FieldError[]) : [];
+      return new ApiError(status, title, detail, errors);
+    }
+    return new ApiError(status, `Request failed (${status})`, typeof body === "string" ? body : undefined);
+  }
+}
+
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof ApiError;
+}
+
+function readToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function randomHex(bytes: number): string {
+  const values = crypto.getRandomValues(new Uint8Array(bytes));
+  return Array.from(values, (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+export function traceparent(): string {
+  return `00-${randomHex(16)}-${randomHex(8)}-01`;
+}
+
+export async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  const token = readToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  headers.set("traceparent", traceparent());
+  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(`${BASE}${url}`, { ...options, headers });
+  if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  if (response.status === 204) return undefined as T;
+
+  const isJson = (response.headers.get("content-type") ?? "").includes("json");
+  const body: unknown = isJson ? await response.json() : await response.text();
+  if (!response.ok) throw ApiError.fromBody(response.status, body);
+  return body as T;
+}
+
+export default apiFetch;

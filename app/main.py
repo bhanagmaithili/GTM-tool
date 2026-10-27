@@ -13,6 +13,7 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
 from app.core.request_context import get_request_id, request_id_var
 from app.services.realtime import broadcaster
+from gtm.app import mount as mount_gtm
 
 # Configure app-wide logging. Without this, the root logger sits at WARNING and
 # every `logger.info(...)` in the codebase — including the Zippy per-iteration
@@ -179,6 +180,10 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 # All API endpoints live under /api/v1. A future v2 can be mounted alongside it
 # without changing the existing route modules.
 app.include_router(v1_router, prefix="/api/v1")
+
+# The rewrite (docs/rewrite/PLAN.md) serves its rebuilt modules under /api/v2
+# from this same process until the legacy routes are retired module by module.
+mount_gtm(app)
 
 # ── Prometheus /metrics ───────────────────────────────────────────────────────
 # Expose request metrics for scraping when enabled. Behind a defensive import so

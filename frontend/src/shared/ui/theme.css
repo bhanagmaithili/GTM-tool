@@ -1,0 +1,84 @@
+/*
+ * Design tokens for the rebuilt UI, aligned with Beacon Studio (cullinan
+ * apps/studio/app/globals.css): Outfit, indigo accent, raised/overlay surfaces.
+ * New components use only these utilities (bg-surface, text-fg-muted, …);
+ * raw hex values and inline styles are lint errors in src/app, src/shared and
+ * src/features. Dark mode switches the variables under `.dark`.
+ */
+
+:root {
+  --gtm-surface: #ffffff;
+  --gtm-surface-raised: #f8f9fa;
+  --gtm-surface-overlay: #f1f3f5;
+  --gtm-border: #e5e7eb;
+  --gtm-border-subtle: #eef0f3;
+  --gtm-fg: #111827;
+  --gtm-fg-muted: #6b7280;
+  --gtm-fg-subtle: #9ca3af;
+  --gtm-accent: #6366f1;
+  --gtm-accent-hover: #4f46e5;
+  --gtm-accent-soft: #eef2ff;
+  --gtm-accent-fg: #ffffff;
+  --gtm-success: #15803d;
+  --gtm-success-soft: #dcfce7;
+  --gtm-warning: #b45309;
+  --gtm-warning-soft: #fef3c7;
+  --gtm-danger: #dc2626;
+  --gtm-danger-soft: #fee2e2;
+  --gtm-info: #1d4ed8;
+  --gtm-info-soft: #dbeafe;
+  --gtm-ring: #a5b4fc;
+}
+
+.dark {
+  --gtm-surface: #0f1117;
+  --gtm-surface-raised: #161b22;
+  --gtm-surface-overlay: #1e2530;
+  --gtm-border: #2d3748;
+  --gtm-border-subtle: #273044;
+  --gtm-fg: #f9fafb;
+  --gtm-fg-muted: #9ca3af;
+  --gtm-fg-subtle: #6b7280;
+  --gtm-accent: #818cf8;
+  --gtm-accent-hover: #6366f1;
+  --gtm-accent-soft: #1e1b4b;
+  --gtm-accent-fg: #0f1117;
+  --gtm-success: #4ade80;
+  --gtm-success-soft: #14532d;
+  --gtm-warning: #fbbf24;
+  --gtm-warning-soft: #451a03;
+  --gtm-danger: #f87171;
+  --gtm-danger-soft: #450a0a;
+  --gtm-info: #60a5fa;
+  --gtm-info-soft: #172554;
+  --gtm-ring: #4f46e5;
+}
+
+@theme inline {
+  --font-ui: "Outfit", ui-sans-serif, system-ui, sans-serif;
+
+  --color-surface: var(--gtm-surface);
+  --color-surface-raised: var(--gtm-surface-raised);
+  --color-surface-overlay: var(--gtm-surface-overlay);
+  --color-line: var(--gtm-border);
+  --color-line-subtle: var(--gtm-border-subtle);
+  --color-fg: var(--gtm-fg);
+  --color-fg-muted: var(--gtm-fg-muted);
+  --color-fg-subtle: var(--gtm-fg-subtle);
+  --color-accent: var(--gtm-accent);
+  --color-accent-hover: var(--gtm-accent-hover);
+  --color-accent-soft: var(--gtm-accent-soft);
+  --color-accent-fg: var(--gtm-accent-fg);
+  --color-success: var(--gtm-success);
+  --color-success-soft: var(--gtm-success-soft);
+  --color-warning: var(--gtm-warning);
+  --color-warning-soft: var(--gtm-warning-soft);
+  --color-danger: var(--gtm-danger);
+  --color-danger-soft: var(--gtm-danger-soft);
+  --color-info: var(--gtm-info);
+  --color-info-soft: var(--gtm-info-soft);
+  --color-ring: var(--gtm-ring);
+
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+  --shadow-pop: 0 4px 16px -2px rgb(0 0 0 / 0.12), 0 2px 6px -2px rgb(0 0 0 / 0.08);
+}

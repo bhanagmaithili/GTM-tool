@@ -1,0 +1,123 @@
+"""Fixtures for gtm tests: a real, migrated Postgres, and one rolled-back transaction per test.
+
+Point ``GTM_TEST_DATABASE_URL`` at a server the tests may create databases on,
+for example ``postgresql+asyncpg://beacon:beacon_dev@localhost:5432/postgres``.
+Each test session creates a throwaway database, migrates it to head with the
+real Alembic chain and drops it at the end. Without the variable, DB-backed
+tests are skipped and the rest of the suite still runs.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+
+import httpx
+import psycopg2
+import pytest
+import pytest_asyncio
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# gtm settings come from the environment; give tests a signing secret when the
+# runner doesn't provide one. Tokens are minted with whatever value is in effect.
+os.environ.setdefault("JWT_SECRET", "gtm-test-signing-secret")
+
+
+def _admin_dsn(server_url: str, database: str | None = None) -> str:
+    url = make_url(server_url).set(drivername="postgresql")
+    if database:
+        url = url.set(database=database)
+    return url.render_as_string(hide_password=False)
+
+
+def _drop_database(server_url: str, name: str) -> None:
+    conn = psycopg2.connect(_admin_dsn(server_url))
+    conn.autocommit = True
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    finally:
+        conn.close()
+
+
+@pytest.fixture(scope="session")
+def gtm_database_url() -> Iterator[str]:
+    server_url = os.environ.get("GTM_TEST_DATABASE_URL")
+    if not server_url:
+        pytest.skip("Set GTM_TEST_DATABASE_URL to run the DB-backed gtm tests")
+
+    name = f"gtm_test_{uuid.uuid4().hex[:10]}"
+    conn = psycopg2.connect(_admin_dsn(server_url))
+    conn.autocommit = True
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f'CREATE DATABASE "{name}"')
+    finally:
+        conn.close()
+
+    base = make_url(server_url).set(database=name)
+    async_url = base.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
+    sync_url = base.set(drivername="postgresql").render_as_string(hide_password=False)
+    migrate = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=REPO_ROOT,
+        env={**os.environ, "SYNC_DATABASE_URL": sync_url, "DATABASE_URL": async_url},
+        capture_output=True,
+        text=True,
+    )
+    if migrate.returncode != 0:
+        _drop_database(server_url, name)
+        pytest.fail(f"alembic upgrade head failed:\n{migrate.stderr[-4000:]}")
+
+    os.environ.setdefault("DATABASE_URL", async_url)
+    try:
+        yield async_url
+    finally:
+        _drop_database(server_url, name)
+
+
+@pytest_asyncio.fixture
+async def db_session(gtm_database_url: str) -> AsyncIterator[AsyncSession]:
+    """A session inside a transaction that is rolled back after the test.
+
+    Code under test may commit: with ``create_savepoint`` a commit only
+    releases a savepoint inside the outer transaction.
+    """
+    engine = create_async_engine(gtm_database_url, poolclass=NullPool)
+    async with engine.connect() as conn:
+        outer = await conn.begin()
+        session = AsyncSession(bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint")
+        try:
+            yield session
+        finally:
+            await session.close()
+            await outer.rollback()
+    await engine.dispose()
+
+
+@pytest.fixture
+def gtm_app(db_session: AsyncSession):
+    from gtm.app import create_app
+    from gtm.platform.db import get_session
+
+    app = create_app()
+
+    async def _session() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
+    app.dependency_overrides[get_session] = _session
+    return app
+
+
+@pytest_asyncio.fixture
+async def api(gtm_app) -> AsyncIterator[httpx.AsyncClient]:
+    transport = httpx.ASGITransport(app=gtm_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client

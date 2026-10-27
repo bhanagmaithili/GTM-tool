@@ -5,6 +5,7 @@ import ProtectedRoute from "./components/layout/ProtectedRoute";
 import Layout from "./components/layout/Layout";
 import { ToastProvider } from "./lib/ToastContext";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { AppProviders } from "@/app/providers";
 
 // Lazy — the aircall-everywhere SDK is heavy and only ~a few reps enable the
 // dialer. Keeping it out of the main bundle speeds up boot for everyone else.
@@ -104,6 +105,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
+        <AppProviders>
         <AuthProvider>
           <ToastProvider>
             <ScrollToTop />
@@ -162,6 +164,7 @@ export default function App() {
             </Suspense>
           </ToastProvider>
         </AuthProvider>
+        </AppProviders>
       </BrowserRouter>
     </ErrorBoundary>
   );

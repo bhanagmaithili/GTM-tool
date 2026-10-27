@@ -15,7 +15,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 export default tseslint.config(
   {
     // Generated / vendored output should never be linted.
-    ignores: ["dist", "node_modules", "scripts", "*.timestamp-*.mjs"],
+    ignores: ["dist", "node_modules", "scripts", "*.timestamp-*.mjs", "src/shared/api/generated/**"],
   },
   {
     files: ["**/*.{ts,tsx}"],
@@ -64,6 +64,43 @@ export default tseslint.config(
       "react-refresh/only-export-components": [
         "warn",
         { allowConstantExport: true },
+      ],
+    },
+  },
+
+  {
+    // Rebuilt code (docs/rewrite/PLAN.md §4.10) starts at zero warnings: these
+    // rules are errors here, while legacy folders keep the ratchet above until
+    // they are deleted.
+    files: ["src/app/**/*.{ts,tsx}", "src/shared/**/*.{ts,tsx}", "src/features/**/*.{ts,tsx}"],
+    ignores: ["src/shared/api/generated/**"],
+    rules: {
+      "react-hooks/exhaustive-deps": "error",
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+      "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: "Use design-system components and Tailwind tokens instead of inline styles.",
+        },
+        {
+          selector: "Literal[value=/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$|\\[#[0-9a-fA-F]{3,8}\\]/]",
+          message: "Use a design token (bg-accent, text-fg-muted, …) instead of a hex colour.",
+        },
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { group: ["../../*"], message: "Import from outside this folder with '@/…'." },
+            {
+              group: ["@/pages/*", "@/components/*", "@/lib/*", "@/hooks/*", "@/types", "@/types/*"],
+              message: "Rebuilt code must not import legacy modules.",
+            },
+          ],
+        },
       ],
     },
   },
