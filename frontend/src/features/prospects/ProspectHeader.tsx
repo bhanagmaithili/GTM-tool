@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Copy, Flag, Linkedin, Mail, MoreHorizontal, Phone, RefreshCw, UserSearch } from "lucide-react";
+import { ArrowLeft, ChevronRight, Copy, Flag, Handshake, Linkedin, Mail, MessageCircle, MoreHorizontal, Phone, RefreshCw, Trash2, UserSearch } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/model";
@@ -8,6 +8,7 @@ import { isApiError } from "@/shared/api/http";
 import { humanize } from "@/shared/lib/format";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast, Tooltip } from "@/shared/ui";
+import type { TouchChannel } from "@/features/outreach/LogTouchDialog";
 import { LocalTime, OptionTag } from "./ProspectCells";
 import { gmailCompose, safeLinkedIn, telHref } from "./links";
 
@@ -15,16 +16,22 @@ interface Props {
   prospect: ProspectDetail;
   options: ProspectOptions | undefined;
   canEdit: boolean;
+  canCall: boolean;
   canFindPeople: boolean;
   back: { to: string; label: string };
   accountHref: string | null;
   now: Date;
   onChangeStatus: () => void;
   onFindPeople: () => void;
+  onCall: () => void;
+  onTouch: (channel: TouchChannel) => void;
+  /** AEs, SDRs and admins: convert to a deal, and delete. */
+  onConvert?: () => void;
+  onDelete?: () => void;
 }
 
 /** Who they are, where they stand, and one click to call, email or message them. */
-export function ProspectHeader({ prospect: p, options, canEdit, canFindPeople, back, accountHref, now, onChangeStatus, onFindPeople }: Props) {
+export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFindPeople, back, accountHref, now, onChangeStatus, onFindPeople, onCall, onTouch, onConvert, onDelete }: Props) {
   const queryClient = useQueryClient();
   const enrich = useEnrichProspect({
     mutation: {
@@ -102,7 +109,11 @@ export function ProspectHeader({ prospect: p, options, canEdit, canFindPeople, b
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {p.phone ? (
+          {p.phone && canCall ? (
+            <Button variant="primary" size="sm" onClick={onCall}>
+              <Phone /> Call
+            </Button>
+          ) : p.phone ? (
             <Button asChild variant="primary" size="sm">
               <a href={telHref(p.phone)}>
                 <Phone /> Call
@@ -136,6 +147,20 @@ export function ProspectHeader({ prospect: p, options, canEdit, canFindPeople, b
             </MenuTrigger>
             <MenuContent>
               {canEdit ? (
+                <>
+                  <MenuItem onSelect={() => onTouch("email")}>
+                    <Mail /> Log an email
+                  </MenuItem>
+                  <MenuItem disabled={!linkedin} onSelect={() => onTouch("linkedin")}>
+                    <Linkedin /> Log a LinkedIn touch
+                  </MenuItem>
+                  <MenuItem disabled={!p.phone} onSelect={() => onTouch("whatsapp")}>
+                    <MessageCircle /> Log a WhatsApp message
+                  </MenuItem>
+                  <MenuSeparator />
+                </>
+              ) : null}
+              {canEdit ? (
                 <MenuItem disabled={enrich.isPending} onSelect={() => enrich.mutate({ prospectId: p.id })}>
                   <RefreshCw /> Enrich now
                 </MenuItem>
@@ -146,9 +171,22 @@ export function ProspectHeader({ prospect: p, options, canEdit, canFindPeople, b
                 </MenuItem>
               ) : null}
               {canEdit || (canFindPeople && p.account) ? <MenuSeparator /> : null}
+              {onConvert ? (
+                <MenuItem onSelect={onConvert}>
+                  <Handshake /> Convert to deal
+                </MenuItem>
+              ) : null}
               <MenuItem onSelect={() => void navigator.clipboard.writeText(window.location.href.split("?")[0]).then(() => toast.success("Link copied"))}>
                 <Copy /> Copy link
               </MenuItem>
+              {onDelete ? (
+                <>
+                  <MenuSeparator />
+                  <MenuItem onSelect={onDelete} className="text-danger">
+                    <Trash2 /> Delete prospect
+                  </MenuItem>
+                </>
+              ) : null}
             </MenuContent>
           </Menu>
         </div>

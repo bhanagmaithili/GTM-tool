@@ -19,6 +19,8 @@ export interface ColumnContext {
   /** Router state for the record link, so its back link returns here. */
   linkState: object;
   now: Date;
+  /** Opens the call screen; absent for people who can't log calls. */
+  onCall?: (prospect: ProspectListItem) => void;
 }
 
 /** Every column a person can show, in the default order. Ids that sort match the sort keys. */
@@ -108,7 +110,16 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       id: "phone",
       header: "Phone",
       cell: ({ row: { original: p } }) =>
-        p.phone ? (
+        p.phone && ctx.onCall ? (
+          <button
+            type="button"
+            onClick={() => ctx.onCall?.(p)}
+            title={`Call ${p.name || "them"}`}
+            className="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 whitespace-nowrap text-fg hover:border-fg-subtle hover:bg-surface-overlay"
+          >
+            <Phone aria-hidden className="size-3.5 text-success" /> {p.phone}
+          </button>
+        ) : p.phone ? (
           <a href={telHref(p.phone)} className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg hover:underline">
             <Phone aria-hidden className="size-3.5 text-fg-subtle" /> {p.phone}
           </a>

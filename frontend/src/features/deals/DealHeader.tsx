@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRightLeft, Check, ChevronRight, Copy, MoreHorizontal, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Check, ChevronRight, Copy, MoreHorizontal, PhoneCall, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { DealDetail, DealOptions } from "@/shared/api/generated/model";
@@ -7,6 +7,7 @@ import { money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tag, toast, Tooltip, type TagColor } from "@/shared/ui";
 import type { SaveDeal } from "./useDealPatch";
+import { ZippyMenu } from "./ZippyMenu";
 
 const FORECAST: Record<string, { label: string; color: TagColor; hint: string }> = {
   commit: { label: "Commit", color: "green", hint: "All eight MEDDPICC dimensions are confirmed with fresh evidence" },
@@ -23,10 +24,11 @@ interface Props {
   save: SaveDeal;
   onMove: (stage: string) => void;
   onDelete: () => void;
+  onLogCall: () => void;
 }
 
 /** What the deal is worth, where it stands, and the move to make next. */
-export function DealHeader({ deal, options, canEdit, isAdmin, back, save, onMove, onDelete }: Props) {
+export function DealHeader({ deal, options, canEdit, isAdmin, back, save, onMove, onDelete, onLogCall }: Props) {
   const stage = options?.stages.find((s) => s.id === deal.stage);
   const forecast = FORECAST[deal.forecast_category];
   return (
@@ -85,7 +87,13 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, save, onMove
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit ? <ZippyMenu deal={deal} options={options} /> : null}
+          {canEdit ? (
+            <Button size="sm" onClick={onLogCall}>
+              <PhoneCall /> Log a call
+            </Button>
+          ) : null}
           {canEdit ? (
             <Menu>
               <MenuTrigger asChild>

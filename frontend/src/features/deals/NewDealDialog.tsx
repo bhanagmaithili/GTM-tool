@@ -21,23 +21,27 @@ interface Props {
   me: MeRead | undefined;
   stage?: string;
   account?: PickedAccount;
+  /** Fields to start from, e.g. a converted prospect's name and owners. */
+  initial?: Partial<DealForm>;
+  /** After the deal exists: e.g. link the prospect it came from. Replaces the default toast. */
+  onCreated?: (dealId: string, name: string) => void;
 }
 
 /** A new deal with what the team needs from day one: owners, the meeting that created it, and where it came from. */
-export function NewDealDialog({ open, onOpenChange, options, team, me, stage, account }: Props) {
+export function NewDealDialog({ open, onOpenChange, options, team, me, stage, account, initial, onCreated }: Props) {
   const navigate = useNavigate();
   const refresh = useRefreshDeals();
-  const [form, setForm] = useState<DealForm>(() => emptyDealForm(me, stage, account));
+  const [form, setForm] = useState<DealForm>(() => ({ ...emptyDealForm(me, stage, account), ...initial }));
   const [tried, setTried] = useState(false);
   const [duplicate, setDuplicate] = useState<DuplicateDeal | null>(null);
 
   useEffect(() => {
     if (open) {
-      setForm(emptyDealForm(me, stage ?? options?.stages.find((s) => s.group === "active")?.id, account));
+      setForm({ ...emptyDealForm(me, stage ?? options?.stages.find((s) => s.group === "active")?.id, account), ...initial });
       setTried(false);
       setDuplicate(null);
     }
-  }, [account, me, open, options, stage]);
+  }, [account, initial, me, open, options, stage]);
 
   const stageLabel = options?.stages.find((s) => s.id === form.stage)?.label ?? "";
   const missing = missingFields(form, stageLabel);
@@ -66,7 +70,8 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
     onSuccess: (created) => {
       refresh();
       onOpenChange(false);
-      toast.success(`${form.name.trim()} created`, { action: { label: "Open", onClick: () => navigate(`/deals/${created.id}`) } });
+      if (onCreated) onCreated(created.id, form.name.trim());
+      else toast.success(`${form.name.trim()} created`, { action: { label: "Open", onClick: () => navigate(`/deals/${created.id}`) } });
     },
     onError: (error) => {
       const existing = isApiError(error) && error.status === 409 ? (error.body as { existing_deal?: DuplicateDeal } | undefined)?.existing_deal : undefined;

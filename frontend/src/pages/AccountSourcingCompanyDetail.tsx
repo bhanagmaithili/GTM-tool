@@ -115,8 +115,8 @@ const RTP_ENG_STYLE: Record<string, { bg: string; color: string; border: string 
 const RTP_NEUTRAL = { bg: "#f4f7fb", color: "#55657a", border: "#d9e1ec" };
 
 // Product-line categorization (multi-select), Company.use_case. Same list as
-// USE_CASE_OPTIONS in Pipeline.tsx / DealDetailDrawer.tsx — kept in sync
-// manually since each lives in a separate page/component.
+// the deals' use_case picklist (gtm/modules/deals/vocabulary.py) — kept in
+// sync manually until this page is retired.
 const USE_CASE_OPTIONS = [
   "Implementation Automation",
   "Support and Hypercare Automation",

@@ -122,10 +122,11 @@ def _gate(*fields: str) -> dict[str, bool]:
 
 
 # Behaviour per stage id. Flags: shows_close_date, requires_close_reason,
-# asks_close_reason, requires_use_case, gate_<meddpicc dimension>.
+# asks_close_reason, requires_use_case, gate_<meddpicc dimension>, and
+# starts_converted_prospects (where "Convert to deal" on a prospect begins).
 STAGE_RULES = register(ENTITY, "stage_rules", [
     O(value="qualified_lead", label="Qualified Lead",
-      flags={"shows_close_date": True, "requires_use_case": True, **_gate("identify_pain", "competition")}),
+      flags={"shows_close_date": True, "requires_use_case": True, "starts_converted_prospects": True, **_gate("identify_pain", "competition")}),
     O(value="poc_agreed", label="POC Agreed", flags={"shows_close_date": True, **_gate("metrics", "champion")}),
     O(value="poc_wip", label="POC WIP", flags={"shows_close_date": True, **_gate("economic_buyer", "decision_criteria")}),
     O(value="poc_done", label="POC Done", flags={"shows_close_date": True, **_gate("decision_process")}),
@@ -135,4 +136,27 @@ STAGE_RULES = register(ENTITY, "stage_rules", [
     O(value="closed_won", label="Closed Won", flags={"shows_close_date": True, "asks_close_reason": True}),
     O(value="closed_lost", label="Closed Lost", flags={"shows_close_date": True, "requires_close_reason": True}),
     O(value="churned", label="Churned", flags={"shows_close_date": True}),
+])  # fmt: skip
+
+# Email starters on the deal page. The label names the template; the hint is
+# its text: the first line is the subject. {account} and {ae} are filled in.
+EMAIL_TEMPLATES = register(ENTITY, "email_template", [
+    O(value="follow_up", label="Follow-up",
+      hint="Following up on {account}\n\nHi,\n\nFollowing up on our conversation around {account}. The next best step from our side is:\n\n\nDoes this still work for you?\n\nBest,\n{ae}"),
+    O(value="recap", label="Recap",
+      hint="Recap and next steps: {account}\n\nHi,\n\nQuick recap from our discussion:\n\n- Current priority:\n- Beacon fit:\n- Agreed next step:\n\nPlease confirm if I captured this correctly.\n\nBest,\n{ae}"),
+    O(value="pricing", label="Pricing",
+      hint="Pricing next steps for {account}\n\nHi,\n\nSharing the pricing and next-step context for {account}.\n\nRecommended next step:\n\nOpen questions:\n\nBest,\n{ae}"),
+])  # fmt: skip
+
+# "Create with Zippy" on a deal: the label is the menu item, the hint the
+# request handed to Zippy. {account}, {stage}, {ae} and {value} are filled in.
+ZIPPY_DOCUMENTS = register(ENTITY, "zippy_document", [
+    O(value="proposal", label="Business proposal",
+      hint="Create a business proposal for {account}. Deal stage: {stage}. AE: {ae}. Deal value: {value}."),
+    O(value="nda", label="NDA (India jurisdiction)", hint="Draft an NDA for {account}, India jurisdiction. AE: {ae}."),
+    O(value="roi", label="ROI analysis", hint="Generate an ROI analysis for {account}. AE: {ae}."),
+    O(value="poc_kickoff", label="PoC kickoff", hint="Create a PoC Kickoff document for {account}. AE: {ae}."),
+    O(value="poc_demo", label="PoC demo deck", hint="Create a PoC Demo PPT for {account}. AE: {ae}."),
+    O(value="mom", label="Minutes of meeting", hint="Create a MOM for {account}. AE: {ae}."),
 ])  # fmt: skip

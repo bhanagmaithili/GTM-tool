@@ -1,6 +1,7 @@
 """Small builders for gtm tests. They insert rows with SQL so tests don't depend on legacy models."""
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -139,10 +140,23 @@ async def link_stakeholder(session: AsyncSession, deal_id: uuid.UUID, contact_id
 
 
 async def add_activity(session: AsyncSession, **columns: Any) -> uuid.UUID:
-    """An activity row (call, email, linkedin, stage_change, ...)."""
+    """An activity row (call, email, linkedin, stage_change, ...); metadata as a dict."""
     activity_id = uuid.uuid4()
-    values = {"id": activity_id, "created_at": utc_now_naive(), **columns}
+    values = {"id": activity_id, "created_at": utc_now_naive(), **{k: json.dumps(v) if k == "metadata" else v for k, v in columns.items()}}
     names = ", ".join(values)
     params = ", ".join(f":{key}" for key in values)
     await session.execute(text(f"INSERT INTO activities ({names}) VALUES ({params})"), values)
     return activity_id
+
+
+async def insert_row(session: AsyncSession, table: str, **columns: Any) -> uuid.UUID:
+    """A row in any table by name, for fixtures the modules only read (JSON values as dicts)."""
+    values = {"id": uuid.uuid4(), **{k: json.dumps(v) if isinstance(v, dict | list) and k in JSON_COLUMNS else v for k, v in columns.items()}}
+    names = ", ".join(f'"{key}"' for key in values)
+    params = ", ".join(f":{key}" for key in values)
+    await session.execute(text(f"INSERT INTO {table} ({names}) VALUES ({params})"), values)
+    return values["id"]
+
+
+# Columns stored as JSON, which a raw insert must send as text.
+JSON_COLUMNS = frozenset({"metadata", "variants", "talking_points", "enrichment_data", "generation_context"})

@@ -1,8 +1,8 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
-import { Download, UserSearch, UsersRound } from "lucide-react";
+import { Download, FileUp, PhoneCall, Plus, UserSearch, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import type { ColumnLayout } from "@/shared/lib/columns";
 import type { ListProspectsSort, ProspectListItem } from "@/shared/api/generated/model";
@@ -14,9 +14,14 @@ import { formatNumber } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
 import { useFlag, useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
-import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, SortMenu, toast } from "@/shared/ui";
-import { canAssignProspect, canEditProspect, canFindPeople, isRep } from "./access";
+import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, Segmented, SortMenu, toast } from "@/shared/ui";
+import { CallScreen } from "@/features/calls/CallScreen";
+import { useCallBlock } from "@/features/calls/useCallBlock";
+import { canAssignProspect, canEditProspect, canFindPeople, canLogCall, isRep } from "./access";
+import { AddProspectDialog } from "./AddProspectDialog";
 import { prospectsCsv } from "./exportCsv";
+import { ProspectBoard } from "./ProspectBoard";
+import { UploadProspectsDialog } from "./UploadProspectsDialog";
 import { FindPeopleSheet } from "./FindPeopleSheet";
 import { PROSPECT_COLUMNS, prospectColumns } from "./prospectColumns";
 import { ProspectBulkBar } from "./ProspectBulkBar";
@@ -57,9 +62,28 @@ export function ProspectsPage() {
   const total = prospects.data?.total ?? 0;
   const selection = useProspectSelection(prospects.data?.items, total, filters);
   const [layout, setLayout] = usePreference<ColumnLayout | null>("prospects.columns", null);
+  const [view, setView] = usePreference<"table" | "board">("prospects.view", "table");
   const [statusFor, setStatusFor] = useState<ProspectListItem | null>(null);
   const [finding, setFinding] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [uploading, setUploading] = useState(false);
+  const adding = params.get("new") === "prospect";
+  const setAdding = (open: boolean) =>
+    setParams((current) => {
+      const copy = new URLSearchParams(current);
+      if (open) copy.set("new", "prospect");
+      else copy.delete("new");
+      return copy;
+    });
+  // Marketing Inbound leads are added and uploaded by admins (the classic rule).
+  const marketing = state.origin === "marketing" ? ("marketing" as const) : undefined;
+  const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  const canAdd = Boolean(me && !me.impersonated_by) && (!marketing || isAdmin);
+  const canUpload = canAdd && Boolean(me && (marketing ? isAdmin : me.capabilities.includes("prospect_migration")));
+  const block = useCallBlock(prospects.data?.items, options?.statuses);
+  const openCall = block.open;
+  const calls = Boolean(me && canLogCall(me, { owner: null, sdr: null }));
 
   const resolved = useMemo(() => resolveColumns(PROSPECT_COLUMNS, layout), [layout]);
   const columns = useMemo(
@@ -74,10 +98,11 @@ export function ProspectsPage() {
           accountHref: (id) => (accountsV2 ? `/accounts/${id}` : `/account-sourcing/${id}`),
           linkState: { from: location.search },
           now,
+          onCall: calls ? (p) => openCall(p.id, p.phone) : undefined,
         }),
         resolved,
       ),
-    [accountsV2, location.search, me, now, options, resolved, team],
+    [accountsV2, calls, location.search, me, now, openCall, options, resolved, team],
   );
 
   const exportAll = async () => {
@@ -117,9 +142,33 @@ export function ProspectsPage() {
         meta={prospects.data ? formatNumber(total) : undefined}
         actions={
           <>
+            <Segmented
+              label="View"
+              options={[
+                { value: "table", label: "Table" },
+                { value: "board", label: "Board" },
+              ]}
+              value={view}
+              onChange={setView}
+            />
+            {calls ? (
+              <Button size="sm" disabled={!block.first} onClick={() => block.first && block.open(block.first.id, block.first.phone)} title="Call down this page, one prospect after another">
+                <PhoneCall /> <span className="max-sm:hidden">Start calling</span>
+              </Button>
+            ) : null}
             <Button size="sm" loading={exporting} disabled={!total} onClick={() => void exportAll()}>
               <Download /> <span className="max-sm:hidden">Export</span>
             </Button>
+            {canUpload ? (
+              <Button size="sm" onClick={() => setUploading(true)}>
+                <FileUp /> <span className="max-sm:hidden">Upload</span>
+              </Button>
+            ) : null}
+            {canAdd ? (
+              <Button size="sm" onClick={() => setAdding(true)}>
+                <Plus /> <span className="max-sm:hidden">Add</span>
+              </Button>
+            ) : null}
             {canFindPeople(me) ? (
               <Button variant="primary" size="sm" onClick={() => setFinding(true)}>
                 <UserSearch /> Find people
@@ -148,28 +197,35 @@ export function ProspectsPage() {
           </button>
         </div>
       ) : null}
-      <DataTable
-        className="flex-1"
-        columns={columns}
-        rows={prospects.data?.items}
-        getRowId={(prospect) => prospect.id}
-        isLoading={prospects.isLoading || !me}
-        error={prospects.error}
-        onRetry={() => void prospects.refetch()}
-        sorting={sortingFor(state.sort)}
-        onSortingChange={([first]) => {
-          if (first && SORT_FOR_COLUMN[first.id]) update({ sort: SORT_FOR_COLUMN[first.id](first.desc) });
-        }}
-        onRowClick={(prospect) => navigate(`/prospects/${prospect.id}`, { state: { from: location.search } })}
-        selection={selection.tableSelection}
-        empty={empty}
-      />
+      {view === "board" ? (
+        <ProspectBoard rows={prospects.data?.items} options={options} now={now} linkState={{ from: location.search }} onCall={calls ? (p) => openCall(p.id, p.phone) : undefined} />
+      ) : (
+        <DataTable
+          className="flex-1"
+          columns={columns}
+          rows={prospects.data?.items}
+          getRowId={(prospect) => prospect.id}
+          isLoading={prospects.isLoading || !me}
+          error={prospects.error}
+          onRetry={() => void prospects.refetch()}
+          sorting={sortingFor(state.sort)}
+          onSortingChange={([first]) => {
+            if (first && SORT_FOR_COLUMN[first.id]) update({ sort: SORT_FOR_COLUMN[first.id](first.desc) });
+          }}
+          onRowClick={(prospect) => navigate(`/prospects/${prospect.id}`, { state: { from: location.search } })}
+          selection={selection.tableSelection}
+          empty={empty}
+        />
+      )}
       <Pagination total={total} limit={PAGE_SIZE} offset={state.page * PAGE_SIZE} onOffsetChange={(offset) => update({ page: Math.floor(offset / PAGE_SIZE) })} />
       <ProspectBulkBar selection={selection} options={options} team={team} me={me} />
       {statusFor ? (
         <ProspectStatusDialog prospect={statusFor} options={options?.statuses} open onOpenChange={(open) => !open && setStatusFor(null)} />
       ) : null}
       {finding ? <FindPeopleSheet open onOpenChange={setFinding} /> : null}
+      <CallScreen target={block.target} onClose={block.close} next={block.next} onAdvance={block.advance} />
+      {adding && canAdd ? <AddProspectDialog origin={marketing} onClose={() => setAdding(false)} /> : null}
+      {uploading ? <UploadProspectsDialog origin={marketing} isAdmin={isAdmin} onClose={() => setUploading(false)} /> : null}
     </Page>
   );
 }

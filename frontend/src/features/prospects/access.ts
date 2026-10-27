@@ -22,3 +22,8 @@ export function canAssignProspect(me: MeRead | undefined, prospect: Owned): bool
 export function canFindPeople(me: MeRead | undefined): boolean {
   return Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me)));
 }
+
+/** Calling is team work: any AE, SDR or admin logs calls on any prospect; others only on their own. */
+export function canLogCall(me: MeRead | undefined, prospect: Owned): boolean {
+  return Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me))) || canEditProspect(me, prospect);
+}

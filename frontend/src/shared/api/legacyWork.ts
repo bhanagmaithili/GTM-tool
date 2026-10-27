@@ -1,0 +1,89 @@
+/**
+ * Bridge to the classic /api/v1 writes behind tasks, deal documents and email replies.
+ *
+ * Tasks keep the classic assignment and reminder rules; documents are stored
+ * by the classic server (or linked from Drive); replies go out through the
+ * rep's own connected Gmail. Each function goes when its write moves to
+ * /api/v2 (docs/rewrite/PLAN.md §7.2).
+ */
+import { apiBlob, apiFetch } from "./http";
+
+export interface TaskWrite {
+  entity_type: "contact" | "deal" | "company";
+  entity_id: string;
+  title: string;
+  description?: string;
+  priority?: "low" | "medium" | "high";
+  due_at?: string;
+  assigned_to_id?: string;
+}
+
+export function createTask(task: TaskWrite) {
+  return apiFetch<{ id: string }>("/api/v1/tasks/", { method: "POST", body: JSON.stringify(task) });
+}
+
+/** Done, dismissed, or back to open. Completing a sequence step's task here does not log its touch. */
+export function setTaskStatus(taskId: string, status: "open" | "completed" | "dismissed") {
+  return apiFetch<unknown>(`/api/v1/tasks/${taskId}`, { method: "PATCH", body: JSON.stringify({ status }) });
+}
+
+export function deleteTask(taskId: string) {
+  return apiFetch<void>(`/api/v1/tasks/${taskId}`, { method: "DELETE" });
+}
+
+/** Stored with the deal; 20 MB at most. */
+export function uploadDealDocument(dealId: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return apiFetch<{ id: string }>(`/api/v1/deals/${dealId}/documents`, { method: "POST", body: form });
+}
+
+/** Links a Drive file by reference: nothing is copied, and Drive's own sharing applies. */
+export function linkDriveDocument(dealId: string, driveFileId: string, filename: string, webViewLink: string) {
+  return apiFetch<{ id: string }>(`/api/v1/deals/${dealId}/documents/drive`, {
+    method: "POST",
+    body: JSON.stringify({ drive_file_id: driveFileId, filename, web_view_link: webViewLink }),
+  });
+}
+
+export function deleteDealDocument(dealId: string, documentId: string) {
+  return apiFetch<void>(`/api/v1/deals/${dealId}/documents/${documentId}`, { method: "DELETE" });
+}
+
+/** The stored file, fetched with the session so it can be previewed or saved. */
+export function downloadDealDocument(dealId: string, documentId: string): Promise<Blob> {
+  return apiBlob(`/api/v1/deals/${dealId}/documents/${documentId}/download`);
+}
+
+export interface GmailStatus {
+  connected: boolean;
+  has_send_scope?: boolean;
+  email?: string | null;
+}
+
+/** Whether your Gmail is connected and allowed to send (no tokens leave the server). */
+export function gmailStatus() {
+  return apiFetch<GmailStatus>("/api/v1/personal-email-sync/status");
+}
+
+/** Google's consent page for connecting (or re-granting) your Gmail. */
+export function gmailConnectUrl() {
+  return apiFetch<{ url: string }>("/api/v1/personal-email-sync/connect");
+}
+
+export interface EmailSend {
+  to: string;
+  cc?: string;
+  subject: string;
+  body: string;
+  deal_id?: string;
+  contact_id?: string;
+  thread_id?: string;
+  in_reply_to?: string;
+  references?: string;
+}
+
+/** Sends from your own Gmail, in the thread when replying, and logs it on the deal. */
+export function sendEmail(email: EmailSend) {
+  return apiFetch<unknown>("/api/v1/personal-email-sync/send", { method: "POST", body: JSON.stringify(email) });
+}

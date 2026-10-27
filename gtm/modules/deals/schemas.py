@@ -116,6 +116,8 @@ class DealOptions(BaseModel):
     meeting_from: list[PicklistOption]
     meddpicc_levels: list[PicklistOption]
     meddpicc_dimensions: list[PicklistOption]
+    email_templates: list[PicklistOption] = Field(description="Email starters: the hint's first line is the subject; {account} and {ae} are filled in.")
+    zippy_documents: list[PicklistOption] = Field(description="Create with Zippy: the hint is the request; {account}, {stage}, {ae}, {value} are filled in.")
     tags: list[str]
     events: list[str]
 

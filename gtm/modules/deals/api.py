@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from gtm.modules.deals import board, options, record
+from gtm.modules.deals import board, files, options, record
 from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions
 from gtm.platform.auth import CurrentActor
@@ -81,3 +81,14 @@ async def get_deal(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor)
 async def get_deal_history(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[HistoryEntry]:
     """Who changed what: field edits from any writer, stage moves with their close reasons, MEDDPICC."""
     return await record.get_history(session, deal_id)
+
+
+@router.get("/{deal_id}/emails", response_model=list[files.EmailThread])
+async def list_deal_emails(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[files.EmailThread]:
+    """Threads from reps' connected inboxes mapped to this deal (by CC alias or contact), newest first."""
+    return await files.email_threads(session, deal_id)
+
+
+@router.get("/{deal_id}/documents", response_model=list[files.DealDocument])
+async def list_deal_documents(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[files.DealDocument]:
+    return await files.documents(session, deal_id)

@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # The team's shared mailbox (GMAIL_SHARED_INBOX): its domain counts as ours
     # when telling a rep's email from a buyer's.
     gmail_shared_inbox: str = ""
+    # Zippy's mailbox (ZIPPY_INBOX). Reps CC zippy+<account alias>@… so an email
+    # from their own mailbox is logged against the account.
+    zippy_inbox: str = "zippy@beacon.li"
     db_pool_size: int = 5
     db_max_overflow: int = 10
 

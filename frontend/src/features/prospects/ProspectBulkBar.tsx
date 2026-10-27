@@ -10,6 +10,7 @@ import { formatNumber } from "@/shared/lib/format";
 import type { Selection } from "@/shared/lib/useRowSelection";
 import { Button, Dialog, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
 import { prospectsCsv } from "./exportCsv";
+import { ProspectBulkMore } from "./ProspectBulkMore";
 import { useRefreshProspects } from "./useRefreshProspects";
 
 type Busy = null | "enrich" | "ae" | "sdr" | "claim" | "export";
@@ -136,6 +137,7 @@ export function ProspectBulkBar({ selection, options, team, me }: Props) {
       <Button size="sm" loading={busy === "export"} onClick={() => void exportRows()}>
         <Download /> Export
       </Button>
+      <ProspectBulkMore selection={selection} options={options} me={me} />
       <Button size="icon" variant="ghost" aria-label="Clear selection" onClick={selection.clear}>
         <X />
       </Button>

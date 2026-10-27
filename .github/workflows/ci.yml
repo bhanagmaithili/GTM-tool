@@ -66,11 +66,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Ratchet: 0 errors and no more warnings than today (227 on
-      # 2026-10-26, mostly unused variables). Lower the number as they are
-      # cleaned up; never raise it.
+      # Ratchet: 0 errors and no more warnings than today (165 on
+      # 2026-10-27, after the classic prospect and deal pages went; mostly
+      # unused variables). Lower the number as they are cleaned up; never raise it.
       - name: Lint
-        run: npm run lint -- --max-warnings 227
+        run: npm run lint -- --max-warnings 165
 
       - name: Typecheck
         run: npx tsc --noEmit

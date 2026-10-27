@@ -87,4 +87,16 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
   return body as T;
 }
 
+/** A file download (a PDF, an image) with the session attached, as a Blob. */
+export async function apiBlob(url: string): Promise<Blob> {
+  const headers = new Headers();
+  const token = readToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  headers.set("traceparent", traceparent());
+  const response = await fetch(`${BASE}${url}`, { headers });
+  if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  if (!response.ok) throw ApiError.fromBody(response.status, await response.text());
+  return response.blob();
+}
+
 export default apiFetch;

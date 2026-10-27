@@ -18,7 +18,7 @@ STATUSES = register(ENTITY, "status", [
     O(value="meeting_done", label="Meeting Done", color="teal", flags={"updates_account": True}),
     O(value="in_pipeline", label="In Pipeline", color="green"),
     O(value="not_the_right_prospect", label="Not the Right Prospect", color="red", flags={"requires_reason": True}),
-    O(value="dnd", label="DND", color="red", hint="Do not disturb", flags={"requires_reason": True}),
+    O(value="dnd", label="DND", color="red", hint="Do not disturb", flags={"requires_reason": True, "no_calls": True}),
     O(value="reach_out_later", label="Reach Out Later", color="amber", flags={"requires_reason": True}),
     O(value="not_interested", label="Not interested"),
 ])  # fmt: skip
@@ -35,34 +35,58 @@ SEQUENCE_STATUSES = register(ENTITY, "sequence_status", [
     O(value="ready", label="Ready", color="blue"),
     O(value="queued_instantly", label="Queued — Instantly", color="amber"),
     O(value="sent", label="Sent", color="amber"),
+    O(value="interested", label="Interested", color="blue"),
     O(value="replied", label="Replied", color="green"),
     O(value="meeting_booked", label="Meeting Booked", color="purple"),
+    O(value="meeting_completed", label="Meeting Done", color="teal"),
+    O(value="not_interested", label="Not Interested", color="red"),
+    O(value="unsubscribed", label="Unsubscribed", color="red"),
+    O(value="bounced", label="Bounced", color="red"),
+    O(value="completed", label="Sequence Done"),
+    O(value="closed", label="Closed"),
 ])  # fmt: skip
 
 # Colours follow the call progress dots: green booked, blue warm, red closed, amber attempted.
+# Flags drive the call screen, so a workspace can regroup or re-rule outcomes without code:
+#   positive / negative / no_contact  which group the picker shows it in (none of them: "Follow-up");
+#   spoke / callback                  the call outcome it suggests (neither: "No answer");
+#   follow_up                         a follow-up date is required, and a reminder is created;
+#   books_meeting                     a meeting was booked on the call;
+#   status_<value>                    the prospect status it sets (a booked meeting is never downgraded,
+#                                     and Not interested or DND only move to a booked meeting).
 CALL_OUTCOMES = register(ENTITY, "call_disposition", [
-    O(value="demo_scheduled_booked", label="Demo Scheduled/Booked", color="green", flags={"positive": True}),
-    O(value="meeting_confirmed", label="Meeting Confirmed", color="green", flags={"positive": True}),
-    O(value="interested_follow_up_required", label="Interested/Follow-up Required", color="blue", flags={"follow_up": True}),
-    O(value="call_back_later_rescheduled", label="Call Back Later/Rescheduled", color="blue", flags={"follow_up": True}),
-    O(value="referral", label="Referral", color="amber"),
-    O(value="no_answer_busy_signal", label="No Answer/Busy Signal", color="amber"),
-    O(value="hang_up", label="Hung-up", color="amber"),
-    O(value="redirected_other_icp", label="Redirected to other ICP", color="amber"),
-    O(value="gatekeeper_connected_to_admin", label="Gatekeeper (connected to admin, not lead)", color="red"),
-    O(value="connected_not_interested", label="Connected - Not Interested", color="red"),
-    O(value="contact_poor_fit", label="Contact Poor Fit", color="red"),
-    O(value="invalid_number_wrong_number", label="Invalid Number/Wrong Number", color="red"),
-    O(value="do_not_contact_dnc", label="Do Not Contact/DNC", color="red"),
+    O(value="demo_scheduled_booked", label="Demo Scheduled/Booked", color="green", hint="They agreed to a demo; the deal suggestion follows",
+      flags={"status_meeting_booked": True, "positive": True, "spoke": True, "books_meeting": True}),
+    O(value="interested_follow_up_required", label="Interested/Follow-up Required", color="blue", hint="Warm, but needs another touch",
+      flags={"status_in_progress": True, "positive": True, "spoke": True, "follow_up": True}),
+    O(value="meeting_confirmed", label="Meeting Confirmed", color="green", hint="They confirmed a meeting that was already booked",
+      flags={"status_meeting_booked": True, "positive": True, "spoke": True, "books_meeting": True}),
+    O(value="call_back_later_rescheduled", label="Call Back Later/Rescheduled", color="blue", hint="They asked you to call at another time",
+      flags={"status_reach_out_later": True, "callback": True, "follow_up": True}),
+    O(value="gatekeeper_connected_to_admin", label="Gatekeeper (connected to admin, not lead)", color="red",
+      hint="You reached an assistant or admin, not the prospect", flags={"status_reach_out_later": True, "spoke": True}),
+    O(value="referral", label="Referral", color="amber", hint="They pointed you to someone else", flags={"status_in_progress": True, "spoke": True}),
+    O(value="redirected_other_icp", label="Redirected to other ICP", color="amber", hint="Wrong person, but they named the right one",
+      flags={"status_not_the_right_prospect": True, "spoke": True}),
+    O(value="connected_not_interested", label="Connected - Not Interested", color="red", hint="Outreach stops for this prospect",
+      flags={"status_not_interested": True, "negative": True, "spoke": True}),
+    O(value="contact_poor_fit", label="Contact Poor Fit", color="red", hint="Not the right person for us; outreach stops",
+      flags={"status_not_the_right_prospect": True, "negative": True, "spoke": True}),
+    O(value="do_not_contact_dnc", label="Do Not Contact/DNC", color="red", hint="Blocks all outreach to this person",
+      flags={"status_dnd": True, "negative": True, "spoke": True}),
+    O(value="no_answer_busy_signal", label="No Answer/Busy Signal", color="amber", hint="Nobody picked up", flags={"status_reach_out_later": True, "no_contact": True}),
+    O(value="invalid_number_wrong_number", label="Invalid Number/Wrong Number", color="red", hint="Fix the number before calling again",
+      flags={"status_dnd": True, "no_contact": True}),
+    O(value="hang_up", label="Hung-up", color="amber", hint="They hung up before you could talk", flags={"no_contact": True}),
 ])  # fmt: skip
 
 LINKEDIN_STATUSES = register(ENTITY, "linkedin_status", [
-    O(value="sent", label="Sent", color="amber"),
-    O(value="inmail", label="In mail", color="amber"),
-    O(value="accepted", label="Accepted", color="blue"),
-    O(value="follow_up", label="Follow-up", color="blue"),
-    O(value="meeting_booked", label="Meeting booked", color="green"),
-    O(value="meeting_rejected", label="Meeting rejected", color="red"),
+    O(value="sent", label="Sent", color="amber", hint="You sent a connection request"),
+    O(value="inmail", label="In mail", color="amber", hint="You sent a paid InMail; no connection needed"),
+    O(value="accepted", label="Accepted", color="blue", hint="They accepted your request; ready to message"),
+    O(value="follow_up", label="Follow-up", color="blue", hint="Conversation in flight; you followed up"),
+    O(value="meeting_booked", label="Meeting booked", color="green", hint="A meeting is on the calendar from this thread"),
+    O(value="meeting_rejected", label="Meeting rejected", color="red", hint="They declined a meeting; treat it as a hard no"),
 ])  # fmt: skip
 
 # Filter tokens for "no value", shared with the legacy filters.

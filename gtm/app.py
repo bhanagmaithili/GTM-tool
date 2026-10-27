@@ -5,11 +5,14 @@ from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
 from gtm.modules.accounts.api import router as accounts_router
+from gtm.modules.calls.api import router as calls_router
 from gtm.modules.deals.api import router as deals_router
 from gtm.modules.me.api import router as me_router
+from gtm.modules.outreach.api import router as outreach_router
 from gtm.modules.prospecting.api import router as prospecting_router
 from gtm.modules.prospecting.people_api import router as people_router
 from gtm.modules.prospects.api import router as prospects_router
+from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.team.api import router as team_router
 from gtm.modules.timeline.api import router as timeline_router
 from gtm.platform import errors
@@ -22,6 +25,9 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     prospects_router,
     deals_router,
     timeline_router,
+    calls_router,
+    outreach_router,
+    tasks_router,
     prospecting_router,
     people_router,
 )

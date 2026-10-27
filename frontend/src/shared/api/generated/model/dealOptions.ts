@@ -10,6 +10,8 @@ import type { StageOption } from './stageOption';
 
 export interface DealOptions {
   close_reasons: PicklistOption[];
+  /** Email starters: the hint's first line is the subject; {account} and {ae} are filled in. */
+  email_templates: PicklistOption[];
   events: string[];
   funnel: DealOptionsFunnel;
   geographies: PicklistOption[];
@@ -26,4 +28,6 @@ export interface DealOptions {
   tags: string[];
   use_cases: PicklistOption[];
   visible_cards: string[];
+  /** Create with Zippy: the hint is the request; {account}, {stage}, {ae}, {value} are filled in. */
+  zippy_documents: PicklistOption[];
 }

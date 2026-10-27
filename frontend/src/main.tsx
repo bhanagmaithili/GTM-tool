@@ -4,7 +4,7 @@ import App from "./App";
 import "./index.css";
 import { installChunkRecovery } from "./lib/chunkRecovery";
 
-// Every deploy ships lazy-loaded chunks (DealDetailDrawer, Pipeline, etc.)
+// Every deploy ships lazy-loaded chunks (each page, the Zippy panel, etc.)
 // under a NEW content hash, and the old hashed files stop existing on the
 // server — nothing keeps them around. A tab left open across a deploy still
 // has the OLD hash in memory, so the first time it dynamic-imports a chunk

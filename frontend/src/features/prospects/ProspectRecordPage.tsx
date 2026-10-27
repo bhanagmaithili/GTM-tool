@@ -7,8 +7,15 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { useNow } from "@/shared/lib/useNow";
 import { useFlag, useMe } from "@/shared/session/me";
-import { Button, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
-import { canAssignProspect, canEditProspect, canFindPeople } from "./access";
+import { Button, Dialog, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
+import { CallHistory } from "@/features/calls/CallHistory";
+import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
+import { LogTouchDialog, type TouchChannel } from "@/features/outreach/LogTouchDialog";
+import { OutreachTab } from "@/features/outreach/OutreachTab";
+import { RecordTasks } from "@/features/tasks/RecordTasks";
+import { canAssignProspect, canEditProspect, canFindPeople, canLogCall, isRep } from "./access";
+import { ConvertToDeal } from "./ConvertToDeal";
+import { useProspectActions } from "./useProspectActions";
 import { FindPeopleSheet } from "./FindPeopleSheet";
 import { ProspectActivity } from "./ProspectActivity";
 import { ProspectDetailsPanel } from "./ProspectDetailsPanel";
@@ -18,7 +25,7 @@ import { ProspectOverview } from "./ProspectOverview";
 import { ProspectStatusDialog } from "./ProspectStatusDialog";
 import { useProspectPatch } from "./useProspectPatch";
 
-const TABS = ["overview", "activity", "history"] as const;
+const TABS = ["overview", "activity", "calls", "outreach", "tasks", "history"] as const;
 
 interface Back {
   to: string;
@@ -52,7 +59,14 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
   const [params, setParams] = useSearchParams();
   const [changingStatus, setChangingStatus] = useState(false);
   const [finding, setFinding] = useState(false);
+  const [call, setCall] = useState<CallTarget | null>(null);
+  const [touch, setTouch] = useState<{ channel: TouchChannel; taskId?: string; initial?: string } | null>(null);
+  const [converting, setConverting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const save = useProspectPatch(prospect);
+  const canCall = canLogCall(me, prospect);
+  const canAct = Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me)));
+  const actions = useProspectActions(prospect, { onNewDeal: () => setConverting(true), back: back.to });
 
   const canEdit = canEditProspect(me, prospect);
   const accountHref = prospect.account ? (accountsV2 ? `/accounts/${prospect.account.id}` : `/account-sourcing/${prospect.account.id}`) : null;
@@ -79,8 +93,13 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
         back={back}
         accountHref={accountHref}
         now={now}
+        canCall={canCall}
         onChangeStatus={() => setChangingStatus(true)}
         onFindPeople={() => setFinding(true)}
+        onCall={() => setCall({ prospectId: prospect.id, dialOnOpen: true })}
+        onTouch={(channel) => setTouch({ channel })}
+        onConvert={canAct ? () => void actions.convert() : undefined}
+        onDelete={canAct ? () => setDeleting(true) : undefined}
       />
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 px-4 md:px-6">
@@ -88,6 +107,9 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
             <TabsList className="-mx-4 flex-wrap px-4 md:-mx-6 md:px-6">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="calls">Calls</TabsTrigger>
+              <TabsTrigger value="outreach">Outreach</TabsTrigger>
+              <TabsTrigger value="tasks">Tasks</TabsTrigger>
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
             <TabsContent value="overview">
@@ -95,6 +117,29 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
             </TabsContent>
             <TabsContent value="activity" className="py-5">
               <ProspectActivity prospectId={prospect.id} canComment={canEdit} />
+            </TabsContent>
+            <TabsContent value="calls" className="py-5">
+              <CallHistory
+                prospectId={prospect.id}
+                action={
+                  canCall ? (
+                    <Button size="sm" variant="primary" onClick={() => setCall({ prospectId: prospect.id, dialOnOpen: false })}>
+                      Log a call
+                    </Button>
+                  ) : null
+                }
+              />
+            </TabsContent>
+            <TabsContent value="outreach" className="py-5">
+              <OutreachTab
+                prospect={prospect}
+                now={now}
+                onCallStep={(taskId) => setCall({ prospectId: prospect.id, cadenceTaskId: taskId, dialOnOpen: true })}
+                onTouchStep={(channel, taskId, initial) => setTouch({ channel, taskId, initial })}
+              />
+            </TabsContent>
+            <TabsContent value="tasks" className="py-5">
+              <RecordTasks entityType="contact" entityId={prospect.id} team={team} meId={me?.id} canEdit={canEdit || canCall} />
             </TabsContent>
             <TabsContent value="history" className="py-3">
               <ProspectHistory prospectId={prospect.id} options={options} />
@@ -114,6 +159,32 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
         </aside>
       </div>
       {canEdit ? <ProspectStatusDialog prospect={prospect} options={options?.statuses} open={changingStatus} onOpenChange={setChangingStatus} /> : null}
+      <CallScreen target={call} onClose={() => setCall(null)} />
+      <LogTouchDialog
+        key={touch ? `${touch.channel}:${touch.taskId ?? ""}` : "none"}
+        channel={touch?.channel ?? null}
+        prospect={prospect}
+        cadenceTaskId={touch?.taskId}
+        initial={touch?.initial}
+        onClose={() => setTouch(null)}
+      />
+      {converting ? <ConvertToDeal prospect={prospect} me={me} team={team} onClose={() => setConverting(false)} onCreated={actions.created} /> : null}
+      <Dialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={`Delete ${prospect.name || "this prospect"}?`}
+        description="Their deals and activity history stay. Their sequence enrollments, tasks, reminders, deal stakeholder links and call recordings are deleted. This can't be undone."
+        footer={
+          <>
+            <Button onClick={() => setDeleting(false)}>Cancel</Button>
+            <Button variant="danger" onClick={() => void actions.remove()}>
+              Delete prospect
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </Dialog>
       {finding && prospect.account ? (
         <FindPeopleSheet open onOpenChange={setFinding} account={{ id: prospect.account.id, name: prospect.account.name }} />
       ) : null}

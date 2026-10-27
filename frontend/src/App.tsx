@@ -7,6 +7,7 @@ import { ToastProvider } from "./lib/ToastContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { AppProviders } from "@/app/providers";
 import { PilotGate } from "@/app/PilotGate";
+import { PipelineRedirect, ProspectRedirect, ProspectsRedirect } from "@/app/redirects";
 import { useMe } from "@/shared/session/me";
 
 // Lazy — the aircall-everywhere SDK is heavy and only ~a few reps enable the
@@ -15,22 +16,17 @@ const AircallPhonePanel = lazy(() => import("./components/AircallPhone"));
 
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
-const Pipeline = lazy(() => import("./pages/Pipeline"));
 const ImportPage = lazy(() => import("./pages/Import"));
 const Companies = lazy(() => import("./pages/Companies"));
 const CompanyDetail = lazy(() => import("./pages/CompanyDetail"));
-const Contacts = lazy(() => import("./pages/Contacts"));
-const Sequences = lazy(() => import("./pages/Sequences"));
 const MarketingInbound = lazy(() => import("./pages/MarketingInbound"));
 const MarketingFunnel = lazy(() => import("./pages/MarketingFunnel"));
-const ContactDetail = lazy(() => import("./pages/ContactDetail"));
 const Meetings = lazy(() => import("./pages/Meetings"));
 const MeetingDetail = lazy(() => import("./pages/MeetingDetail"));
 const SalesAnalytics = lazy(() => import("./pages/SalesAnalytics"));
 const PreMeetingAssistance = lazy(() => import("./pages/PreMeetingAssistance"));
 const AccountSourcing = lazy(() => import("./pages/AccountSourcing"));
 const AccountSourcingCompanyDetail = lazy(() => import("./pages/AccountSourcingCompanyDetail"));
-const AccountSourcingContactDetail = lazy(() => import("./pages/AccountSourcingContactDetail"));
 const TeamManagement = lazy(() => import("./pages/TeamManagement"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
 const TasksPage = lazy(() => import("./pages/Tasks"));
@@ -45,6 +41,7 @@ const ProspectsPage = lazy(() => import("@/features/prospects/ProspectsPage"));
 const ProspectRecordPage = lazy(() => import("@/features/prospects/ProspectRecordPage"));
 const DealsPage = lazy(() => import("@/features/deals/DealsPage"));
 const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
+const SequencesPage = lazy(() => import("@/features/outreach/SequencesPage"));
 
 function PageSkeleton() {
   return (
@@ -146,36 +143,36 @@ export default function App() {
                 }
               >
                 <Route element={<RouteErrorBoundary />}>
-                  <Route index element={<Navigate to="/pipeline" replace />} />
-                  <Route path="pipeline" element={<Pipeline />} />
+                  <Route index element={<Navigate to="/deals" replace />} />
+                  <Route path="pipeline" element={<PipelineRedirect />} />
                   <Route path="import" element={<ImportPage />} />
                   <Route path="companies" element={<Companies />} />
                   <Route path="account-sourcing" element={<AccountSourcing />} />
                   <Route path="account-sourcing/:id" element={<AccountSourcingCompanyDetail />} />
-                  <Route path="account-sourcing/contacts/:id" element={<AccountSourcingContactDetail />} />
+                  <Route path="account-sourcing/contacts/:id" element={<ProspectRedirect />} />
                   <Route path="companies/:id" element={<CompanyDetail />} />
                   <Route path="accounts" element={<PilotGate flag="accounts_v2" fallback={() => "/account-sourcing"}><AccountsPage /></PilotGate>} />
                   <Route path="accounts/find" element={<PilotGate flag="accounts_v2" fallback={() => "/account-sourcing"}><FindCompaniesPage /></PilotGate>} />
                   <Route path="accounts/:id" element={<PilotGate flag="accounts_v2" fallback={({ id }) => `/account-sourcing/${id}`}><AccountRecordPage /></PilotGate>} />
-                  <Route path="prospects" element={<PilotGate flag="prospects_v2" fallback={() => "/prospecting"}><ProspectsPage /></PilotGate>} />
-                  <Route path="prospects/:id" element={<PilotGate flag="prospects_v2" fallback={({ id }) => `/account-sourcing/contacts/${id}`}><ProspectRecordPage /></PilotGate>} />
-                  <Route path="contacts" element={<Contacts />} />
-                  <Route path="prospecting" element={<Contacts />} />
-                  <Route path="sequences" element={<Sequences />} />
+                  <Route path="prospects" element={<ProspectsPage />} />
+                  <Route path="prospects/:id" element={<ProspectRecordPage />} />
+                  <Route path="contacts" element={<ProspectsRedirect />} />
+                  <Route path="prospecting" element={<ProspectsRedirect />} />
+                  <Route path="sequences" element={<SequencesPage />} />
                   <Route path="marketing-inbound" element={<MarketingInbound />}>
                     <Route index element={<Navigate to="accounts" replace />} />
                     <Route path="accounts" element={<AccountSourcing />} />
-                    <Route path="prospects" element={<Contacts />} />
+                    <Route path="prospects" element={<ProspectsRedirect origin="marketing" />} />
                     <Route path="overall" element={<MarketingFunnel />} />
                     <Route path="funnel" element={<Navigate to="../overall" replace />} />
                   </Route>
-                  <Route path="contacts/:id" element={<ContactDetail />} />
+                  <Route path="contacts/:id" element={<ProspectRedirect />} />
                   <Route path="meetings" element={<PreMeetingAssistance />} />
                   <Route path="meetings/manage" element={<Meetings />} />
                   <Route path="pre-meeting-assistance" element={<PreMeetingAssistance />} />
                   <Route path="meetings/:id" element={<MeetingDetail />} />
-                  <Route path="deals" element={<PilotGate flag="deals_v2" fallback={() => "/pipeline"}><DealsPage /></PilotGate>} />
-                  <Route path="deals/:id" element={<PilotGate flag="deals_v2" fallback={({ id }) => `/pipeline?deal=${id}`}><DealRecordPage /></PilotGate>} />
+                  <Route path="deals" element={<DealsPage />} />
+                  <Route path="deals/:id" element={<DealRecordPage />} />
                   <Route path="sales-analytics" element={<SalesAnalytics />} />
                   <Route path="sales-analytics/:tab" element={<SalesAnalytics />} />
                   <Route path="tasks" element={<TasksPage />} />

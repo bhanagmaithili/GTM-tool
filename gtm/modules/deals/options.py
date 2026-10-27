@@ -16,6 +16,7 @@ _LISTS = {
     "sources": "source", "marketing_sources": "marketing_source", "close_reasons": "close_reason",
     "use_cases": "use_case", "meeting_with": "meeting_booked_with", "meeting_from": "meeting_booked_from",
     "meddpicc_levels": "meddpicc_level", "meddpicc_dimensions": "meddpicc_dimension",
+    "email_templates": "email_template", "zippy_documents": "zippy_document",
 }  # fmt: skip
 
 

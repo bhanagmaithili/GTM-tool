@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ArrowRight, BriefcaseBusiness, Loader2, X } from "lucide-react";
 import { dealsApi } from "../../lib/api";
 import { getCachedUsers } from "../../lib/cachedFetch";
@@ -6,8 +7,6 @@ import { formatCurrencyAmount } from "../../lib/currencies";
 import { formatDateOnly } from "../../lib/utils";
 import type { Company, Deal, DealStageSetting, User } from "../../types";
 import "./account-opportunities.css";
-
-const DealDetailDrawer = lazy(() => import("./DealDetailDrawer"));
 
 interface Props {
   company: Company;
@@ -22,8 +21,7 @@ export default function AccountOpportunitiesModal({ company, stages, onClose }: 
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [openingId, setOpeningId] = useState<string | null>(null);
-  const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
+  const navigate = useNavigate();
 
   const load = useCallback(async () => {
     const requestId = ++requestRef.current;
@@ -52,59 +50,19 @@ export default function AccountOpportunitiesModal({ company, stages, onClose }: 
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!selectedDeal) dialog?.showModal();
+    dialog?.showModal();
     return () => dialog?.close();
-  }, [selectedDeal?.id]);
+  }, []);
 
-  const openDeal = async (dealId: string) => {
-    const requestId = ++requestRef.current;
-    setOpeningId(dealId);
-    setError("");
-    try {
-      const [deal, team] = await Promise.all([dealsApi.get(dealId), getCachedUsers()]);
-      if (requestRef.current !== requestId) return;
-      setUsers(team);
-      setSelectedDeal(deal);
-    } catch (err) {
-      if (requestRef.current === requestId) {
-        setError(err instanceof Error ? err.message : "Could not open this opportunity. Please try again.");
-      }
-    } finally {
-      if (requestRef.current === requestId) setOpeningId(null);
-    }
+  // The deal opens on its own page (the rebuilt deal record).
+  const openDeal = (dealId: string) => {
+    onClose();
+    navigate(`/deals/${dealId}`);
   };
 
   // The paginated list includes assignment IDs but does not join user names.
   const assigneeName = (id?: string | null, name?: string | null) =>
     name || users.find((user) => user.id === id)?.name || (id ? "Assigned user unavailable" : "Unassigned");
-
-  if (selectedDeal) {
-    return (
-      <div className="account-opportunities-detail">
-        <Suspense fallback={<div className="account-opportunities-loading" role="status">Loading deal details…</div>}>
-          <DealDetailDrawer
-            key={selectedDeal.id}
-            deal={selectedDeal}
-            companies={[company]}
-            users={users}
-            stages={stages}
-            onClose={() => setSelectedDeal(null)}
-            onDealUpdated={(updated) => {
-              // A save that lands after the drawer closed must not reopen it.
-              setSelectedDeal((current) => (current?.id === updated.id ? updated : current));
-              setDeals((rows) => updated.company_id === company.id
-                ? rows.map((row) => row.id === updated.id ? updated : row)
-                : rows.filter((row) => row.id !== updated.id));
-            }}
-            onDealDeleted={(dealId) => {
-              setDeals((rows) => rows.filter((row) => row.id !== dealId));
-              setSelectedDeal(null);
-            }}
-          />
-        </Suspense>
-      </div>
-    );
-  }
 
   return (
     <dialog
@@ -125,7 +83,7 @@ export default function AccountOpportunitiesModal({ company, stages, onClose }: 
         {error && (
           <div role="alert" className="account-opportunities-error">
             <p>{error}</p>
-            <button type="button" className="account-opportunity-open" disabled={loading || openingId !== null} onClick={() => { void load(); }}>Try again</button>
+            <button type="button" className="account-opportunity-open" disabled={loading} onClick={() => { void load(); }}>Try again</button>
           </div>
         )}
         {loading ? (
@@ -147,9 +105,9 @@ export default function AccountOpportunitiesModal({ company, stages, onClose }: 
                   <div><dt>Close date</dt><dd>{formatDateOnly(deal.close_date || deal.close_date_est)}</dd></div>
                 </dl>
                 {deal.next_step && <p className="account-opportunity-next-step"><strong>Next step:</strong> {deal.next_step}</p>}
-                <button type="button" className="account-opportunity-open" disabled={openingId !== null} onClick={() => { void openDeal(deal.id); }}>
-                  {openingId === deal.id ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
-                  {openingId === deal.id ? "Opening…" : "View full deal"}
+                <button type="button" className="account-opportunity-open" onClick={() => openDeal(deal.id)}>
+                  <ArrowRight size={15} />
+                  View full deal
                   <span className="sr-only">: {deal.name}</span>
                 </button>
               </article>

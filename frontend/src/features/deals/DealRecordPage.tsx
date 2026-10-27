@@ -10,7 +10,12 @@ import { deleteDeal } from "@/shared/api/legacy";
 import { useNow } from "@/shared/lib/useNow";
 import { useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, toast } from "@/shared/ui";
+import { CallHistory } from "@/features/calls/CallHistory";
+import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
+import { RecordTasks } from "@/features/tasks/RecordTasks";
 import { DealActivity } from "./DealActivity";
+import { DealDocuments } from "./DealDocuments";
+import { DealEmails } from "./DealEmails";
 import { DealDetailsPanel } from "./DealDetailsPanel";
 import { DealHeader } from "./DealHeader";
 import { DealHistory } from "./DealHistory";
@@ -20,7 +25,7 @@ import { StageMoveDialog } from "./StageMoveDialog";
 import { useDealPatch } from "./useDealPatch";
 import { useRefreshDeals } from "./useRefreshDeals";
 
-const TABS = ["overview", "meddpicc", "activity", "history"] as const;
+const TABS = ["overview", "meddpicc", "activity", "calls", "emails", "tasks", "documents", "history"] as const;
 type Tab = (typeof TABS)[number];
 const FIVE_MINUTES = 5 * 60_000;
 
@@ -54,6 +59,7 @@ function DealRecord({ deal, options, team, me, back }: RecordProps) {
   const [params, setParams] = useSearchParams();
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [call, setCall] = useState<CallTarget | null>(null);
   const save = useDealPatch(deal.id);
   // The whole team works the whole pipeline; view-as is read-only.
   const canEdit = Boolean(me && !me.impersonated_by);
@@ -68,6 +74,10 @@ function DealRecord({ deal, options, team, me, back }: RecordProps) {
     onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't delete the deal"),
   });
 
+  const logCall: CallTarget = {
+    prospectId: null,
+    deal: { id: deal.id, name: deal.name, nextStep: deal.next_step, stakeholders: deal.stakeholders.map(({ id, name, title }) => ({ id, name, title })) },
+  };
   const tabParam = params.get("tab");
   const tab: Tab = TABS.includes(tabParam as Tab) ? (tabParam as Tab) : "overview";
   const openTab = (next: string) =>
@@ -83,7 +93,17 @@ function DealRecord({ deal, options, team, me, back }: RecordProps) {
 
   return (
     <Page>
-      <DealHeader deal={deal} options={options} canEdit={canEdit} isAdmin={isAdmin} back={back} save={save} onMove={setMoveTo} onDelete={() => setDeleting(true)} />
+      <DealHeader
+        deal={deal}
+        options={options}
+        canEdit={canEdit}
+        isAdmin={isAdmin}
+        back={back}
+        save={save}
+        onMove={setMoveTo}
+        onDelete={() => setDeleting(true)}
+        onLogCall={() => setCall(logCall)}
+      />
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 px-4 md:px-6">
           <Tabs value={tab} onValueChange={openTab}>
@@ -93,6 +113,10 @@ function DealRecord({ deal, options, team, me, back }: RecordProps) {
                 MEDDPICC <span className="text-fg-subtle tabular-nums">{deal.meddpicc.score === null ? "" : `${deal.meddpicc.score}%`}</span>
               </TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="calls">Calls</TabsTrigger>
+              <TabsTrigger value="emails">Emails</TabsTrigger>
+              <TabsTrigger value="tasks">Tasks</TabsTrigger>
+              <TabsTrigger value="documents">Documents</TabsTrigger>
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
             <TabsContent value="overview">
@@ -104,6 +128,27 @@ function DealRecord({ deal, options, team, me, back }: RecordProps) {
             <TabsContent value="activity" className="py-5">
               <DealActivity dealId={deal.id} canComment={canEdit} />
             </TabsContent>
+            <TabsContent value="calls" className="py-5">
+              <CallHistory
+                dealId={deal.id}
+                action={
+                  canEdit ? (
+                    <Button size="sm" variant="primary" onClick={() => setCall(logCall)}>
+                      Log a call
+                    </Button>
+                  ) : null
+                }
+              />
+            </TabsContent>
+            <TabsContent value="emails" className="py-5">
+              <DealEmails deal={deal} options={options} />
+            </TabsContent>
+            <TabsContent value="tasks" className="py-5">
+              <RecordTasks entityType="deal" entityId={deal.id} team={team} meId={me?.id} canEdit={canEdit} />
+            </TabsContent>
+            <TabsContent value="documents" className="py-5">
+              <DealDocuments dealId={deal.id} canEdit={canEdit} />
+            </TabsContent>
             <TabsContent value="history" className="py-3">
               <DealHistory dealId={deal.id} options={options} />
             </TabsContent>
@@ -114,6 +159,7 @@ function DealRecord({ deal, options, team, me, back }: RecordProps) {
         </aside>
       </div>
       <StageMoveDialog move={moveTo ? { deal, to: moveTo } : null} options={options} onClose={() => setMoveTo(null)} />
+      <CallScreen target={call} onClose={() => setCall(null)} />
       <Dialog
         open={deleting}
         onOpenChange={setDeleting}

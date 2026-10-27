@@ -1172,6 +1172,283 @@
         "title": "AddPeopleResult",
         "type": "object"
       },
+      "AiSequence": {
+        "description": "The per-prospect AI sequence that launches as its own Instantly campaign.",
+        "properties": {
+          "generated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instantly_campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instantly Campaign Id"
+          },
+          "instantly_campaign_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instantly Campaign Status"
+          },
+          "launched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launched At"
+          },
+          "linkedin_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Message"
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona"
+          },
+          "status": {
+            "description": "draft, approved, launched, paused or completed",
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AiStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "persona",
+          "generated_at",
+          "launched_at",
+          "instantly_campaign_id",
+          "instantly_campaign_status",
+          "linkedin_message",
+          "steps"
+        ],
+        "title": "AiSequence",
+        "type": "object"
+      },
+      "AiStep": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "delay_unit": {
+            "title": "Delay Unit",
+            "type": "string"
+          },
+          "delay_value": {
+            "title": "Delay Value",
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for a legacy three-email draft with no step rows.",
+            "title": "Id"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "channel",
+          "subject",
+          "body",
+          "delay_value",
+          "delay_unit",
+          "status"
+        ],
+        "title": "AiStep",
+        "type": "object"
+      },
+      "BriefEmail": {
+        "properties": {
+          "clicked": {
+            "title": "Clicked",
+            "type": "boolean"
+          },
+          "opened": {
+            "title": "Opened",
+            "type": "boolean"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snippet"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "sent_at",
+          "snippet",
+          "opened",
+          "clicked"
+        ],
+        "title": "BriefEmail",
+        "type": "object"
+      },
+      "BriefSignal": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "summary",
+          "url",
+          "at"
+        ],
+        "title": "BriefSignal",
+        "type": "object"
+      },
       "BulkEnrichRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1238,6 +1515,451 @@
           "prospect_ids"
         ],
         "title": "BulkProspectEnrichRequest",
+        "type": "object"
+      },
+      "CallBrief": {
+        "description": "What to know before dialling, assembled from the CRM alone so it's instant.",
+        "properties": {
+          "employees": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employees"
+          },
+          "first_email_snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Email Snippet"
+          },
+          "first_email_subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Email Subject"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "last_email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefEmail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linkedin_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI LinkedIn message drafted for this prospect, to copy.",
+            "title": "Linkedin Message"
+          },
+          "objections": {
+            "items": {
+              "$ref": "#/components/schemas/Objection"
+            },
+            "title": "Objections",
+            "type": "array"
+          },
+          "outreach_lane": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outreach Lane"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/BriefSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "talking_points": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Talking Points",
+            "type": "array"
+          },
+          "talking_points_generic": {
+            "description": "The prospect has no talking points of their own; these are the persona's.",
+            "title": "Talking Points Generic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "industry",
+          "employees",
+          "outreach_lane",
+          "last_email",
+          "signals",
+          "talking_points",
+          "talking_points_generic",
+          "objections",
+          "linkedin_message",
+          "first_email_subject",
+          "first_email_snippet"
+        ],
+        "title": "CallBrief",
+        "type": "object"
+      },
+      "CallEntry": {
+        "description": "One logged call, by hand or from Aircall.",
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who made the call when it isn't a teammate record (an Aircall user).",
+            "title": "Actor Name"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disposition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disposition"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "follow_up_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "prospect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recording": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recording"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Aircall's recording, when the call came from Aircall.",
+            "title": "Recording Url"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "actor_name",
+          "prospect",
+          "deal",
+          "outcome",
+          "disposition",
+          "notes",
+          "summary",
+          "follow_up_at",
+          "duration_seconds",
+          "source",
+          "recording_url",
+          "recording"
+        ],
+        "title": "CallEntry",
+        "type": "object"
+      },
+      "CallLog": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CallEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/CallStats"
+          },
+          "unlinked_recordings": {
+            "description": "Recordings no logged call points to, e.g. recorded but never saved.",
+            "items": {
+              "$ref": "#/components/schemas/Recording"
+            },
+            "title": "Unlinked Recordings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "unlinked_recordings",
+          "stats"
+        ],
+        "title": "CallLog",
+        "type": "object"
+      },
+      "CallOptions": {
+        "description": "Everything the call screen and the touch loggers offer, as the workspace configured it.",
+        "properties": {
+          "dispositions": {
+            "description": "Flags: positive, negative, no_contact, spoke, callback, follow_up, books_meeting.",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Dispositions",
+            "type": "array"
+          },
+          "email_outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Email Outcomes",
+            "type": "array"
+          },
+          "linkedin_outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Linkedin Outcomes",
+            "type": "array"
+          },
+          "next_steps": {
+            "description": "A deal's suggested next step per disposition (value = the disposition).",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Next Steps",
+            "type": "array"
+          },
+          "note_chips": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Note Chips",
+            "type": "array"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "whatsapp_outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Whatsapp Outcomes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcomes",
+          "dispositions",
+          "note_chips",
+          "next_steps",
+          "linkedin_outcomes",
+          "email_outcomes",
+          "whatsapp_outcomes"
+        ],
+        "title": "CallOptions",
+        "type": "object"
+      },
+      "CallRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CallRef",
+        "type": "object"
+      },
+      "CallStats": {
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "connected",
+          "last_at"
+        ],
+        "title": "CallStats",
         "type": "object"
       },
       "CompanyCandidateRead": {
@@ -2334,6 +3056,80 @@
         "title": "DealDetail",
         "type": "object"
       },
+      "DealDocument": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
+          "drive_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set for a Drive file linked by reference; open it in Drive.",
+            "title": "Drive Link"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "uploaded_by",
+          "at",
+          "drive_link"
+        ],
+        "title": "DealDocument",
+        "type": "object"
+      },
       "DealOptions": {
         "properties": {
           "close_reasons": {
@@ -2341,6 +3137,14 @@
               "$ref": "#/components/schemas/PicklistOption"
             },
             "title": "Close Reasons",
+            "type": "array"
+          },
+          "email_templates": {
+            "description": "Email starters: the hint's first line is the subject; {account} and {ae} are filled in.",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Email Templates",
             "type": "array"
           },
           "events": {
@@ -2457,6 +3261,14 @@
             },
             "title": "Visible Cards",
             "type": "array"
+          },
+          "zippy_documents": {
+            "description": "Create with Zippy: the hint is the request; {account}, {stage}, {ae}, {value} are filled in.",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Zippy Documents",
+            "type": "array"
           }
         },
         "required": [
@@ -2475,10 +3287,252 @@
           "meeting_from",
           "meddpicc_levels",
           "meddpicc_dimensions",
+          "email_templates",
+          "zippy_documents",
           "tags",
           "events"
         ],
         "title": "DealOptions",
+        "type": "object"
+      },
+      "EmailMessage": {
+        "properties": {
+          "ai_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Summary"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "cc_addrs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cc Addrs"
+          },
+          "from_addr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Addr"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the AI read into it, e.g. a stage move the buyer agreed to.",
+            "title": "Intent"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The RFC Message-ID, for threading a reply.",
+            "title": "Message Id"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "to_addrs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Addrs"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "subject",
+          "from_addr",
+          "to_addrs",
+          "cc_addrs",
+          "preview",
+          "ai_summary",
+          "intent",
+          "at"
+        ],
+        "title": "EmailMessage",
+        "type": "object"
+      },
+      "EmailThread": {
+        "properties": {
+          "latest_at": {
+            "format": "date-time",
+            "title": "Latest At",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/EmailMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "synced_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose mailbox it came from.",
+            "title": "Synced By"
+          },
+          "thread_id": {
+            "description": "Gmail's thread id when known, for replying in the same thread.",
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thread_id",
+          "subject",
+          "synced_by",
+          "latest_at",
+          "messages"
+        ],
+        "title": "EmailThread",
+        "type": "object"
+      },
+      "Engagement": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connected_calls": {
+            "title": "Connected Calls",
+            "type": "integer"
+          },
+          "email_opens": {
+            "title": "Email Opens",
+            "type": "integer"
+          },
+          "emails_sent": {
+            "title": "Emails Sent",
+            "type": "integer"
+          },
+          "last_opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Opened At"
+          },
+          "last_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Touch At"
+          },
+          "linkedin_touches": {
+            "title": "Linkedin Touches",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "whatsapp_touches": {
+            "title": "Whatsapp Touches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "emails_sent",
+          "email_opens",
+          "last_opened_at",
+          "replies",
+          "calls",
+          "connected_calls",
+          "linkedin_touches",
+          "whatsapp_touches",
+          "last_touch_at"
+        ],
+        "title": "Engagement",
         "type": "object"
       },
       "EngagementSignal": {
@@ -2611,6 +3665,188 @@
           "finished_at"
         ],
         "title": "EnrichmentRunRead",
+        "type": "object"
+      },
+      "Enrollment": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "current_step": {
+            "title": "Current Step",
+            "type": "integer"
+          },
+          "enrolled_at": {
+            "format": "date-time",
+            "title": "Enrolled At",
+            "type": "string"
+          },
+          "enrolled_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "sequence": {
+            "$ref": "#/components/schemas/SequenceRef"
+          },
+          "status": {
+            "description": "active, completed, removed (taken out) or stopped (a terminal outcome)",
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "total_steps": {
+            "title": "Total Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "sequence",
+          "status",
+          "current_step",
+          "total_steps",
+          "enrolled_at",
+          "completed_at",
+          "enrolled_by",
+          "steps"
+        ],
+        "title": "Enrollment",
+        "type": "object"
+      },
+      "EnrollmentStep": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "delay_minutes": {
+            "title": "Delay Minutes",
+            "type": "integer"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "linkedin_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Category"
+          },
+          "number": {
+            "description": "1-based, as reps count steps.",
+            "title": "Number",
+            "type": "integer"
+          },
+          "send_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Via"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "due",
+              "overdue",
+              "upcoming",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "type",
+          "linkedin_category",
+          "send_via",
+          "delay_minutes",
+          "state",
+          "task_id",
+          "due_at",
+          "completed_at",
+          "assignee"
+        ],
+        "title": "EnrollmentStep",
         "type": "object"
       },
       "FieldSource": {
@@ -2750,6 +3986,44 @@
           "kind"
         ],
         "title": "HistoryEntry",
+        "type": "object"
+      },
+      "ManualEmail": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "status",
+          "last_at",
+          "count"
+        ],
+        "title": "ManualEmail",
         "type": "object"
       },
       "MeRead": {
@@ -2988,6 +4262,24 @@
           "ai_confidence"
         ],
         "title": "MeddpiccDimension",
+        "type": "object"
+      },
+      "Objection": {
+        "properties": {
+          "objection": {
+            "title": "Objection",
+            "type": "string"
+          },
+          "response": {
+            "title": "Response",
+            "type": "string"
+          }
+        },
+        "required": [
+          "objection",
+          "response"
+        ],
+        "title": "Objection",
         "type": "object"
       },
       "Option": {
@@ -4178,6 +5470,92 @@
         "title": "ProspectOptions",
         "type": "object"
       },
+      "ProspectOutreach": {
+        "properties": {
+          "account_cc_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "CC this on an email from your own mailbox and Zippy logs it on the account.",
+            "title": "Account Cc Address"
+          },
+          "ai_sequence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiSequence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_edit": {
+            "description": "Owner, SDR or admin: may enroll, launch or change the AI sequence.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "engagement": {
+            "$ref": "#/components/schemas/Engagement"
+          },
+          "enrollment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Enrollment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The active enrollment, or the latest one."
+          },
+          "manual_email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManualEmail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "past_enrollments": {
+            "items": {
+              "$ref": "#/components/schemas/Enrollment"
+            },
+            "title": "Past Enrollments",
+            "type": "array"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this prospect must not get more outreach (DNC, booked, \u2026), if any.",
+            "title": "Stop Reason"
+          }
+        },
+        "required": [
+          "enrollment",
+          "past_enrollments",
+          "ai_sequence",
+          "engagement",
+          "manual_email",
+          "stop_reason",
+          "can_edit",
+          "account_cc_address"
+        ],
+        "title": "ProspectOutreach",
+        "type": "object"
+      },
       "ProspectPatch": {
         "additionalProperties": false,
         "description": "Fields edited in place on the prospect page. Status and owners have their own actions.",
@@ -4371,6 +5749,497 @@
           "name"
         ],
         "title": "RecordRef",
+        "type": "object"
+      },
+      "RecordTask": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Added by a person, a sequence step, or raised by the CRM.",
+            "enum": [
+              "manual",
+              "sequence",
+              "system"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "status": {
+            "description": "open, completed or dismissed",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "status",
+          "priority",
+          "kind",
+          "due_at",
+          "completed_at",
+          "created_at",
+          "assignee",
+          "created_by"
+        ],
+        "title": "RecordTask",
+        "type": "object"
+      },
+      "Recording": {
+        "description": "A call recorded in the browser: transcribed by Whisper, then classified by Claude.",
+        "properties": {
+          "ai_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Confidence"
+          },
+          "ai_disposition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Disposition"
+          },
+          "ai_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Summary"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Id"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mine": {
+            "description": "You recorded it, so you may correct the transcript or delete it.",
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "status": {
+            "description": "uploaded, transcribing, classifying, ready or failed",
+            "title": "Status",
+            "type": "string"
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "created_by",
+          "prospect_id",
+          "deal_id",
+          "duration_seconds",
+          "transcript",
+          "ai_disposition",
+          "ai_confidence",
+          "ai_summary",
+          "failure_reason",
+          "mine"
+        ],
+        "title": "Recording",
+        "type": "object"
+      },
+      "SequenceDetail": {
+        "properties": {
+          "active_enrollments": {
+            "title": "Active Enrollments",
+            "type": "integer"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "channels": {
+            "description": "Each step's channel, in order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "step_count": {
+            "title": "Step Count",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SequenceStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "total_enrollments": {
+            "title": "Total Enrollments",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shared",
+          "owner",
+          "step_count",
+          "channels",
+          "active_enrollments",
+          "total_enrollments",
+          "can_edit",
+          "updated_at",
+          "steps"
+        ],
+        "title": "SequenceDetail",
+        "type": "object"
+      },
+      "SequenceRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SequenceRef",
+        "type": "object"
+      },
+      "SequenceStep": {
+        "properties": {
+          "delay_minutes": {
+            "description": "Minutes after the previous step is done (after enrolling, for step 1).",
+            "title": "Delay Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instantly_campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instantly Campaign Id"
+          },
+          "linkedin_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LinkedIn steps: dm, follow_up or inmail.",
+            "title": "Linkedin Category"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "send_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email steps: personal (the rep sends it) or instantly.",
+            "title": "Send Via"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order",
+          "type",
+          "delay_minutes",
+          "send_via",
+          "instantly_campaign_id",
+          "linkedin_category"
+        ],
+        "title": "SequenceStep",
+        "type": "object"
+      },
+      "SequenceSummary": {
+        "properties": {
+          "active_enrollments": {
+            "title": "Active Enrollments",
+            "type": "integer"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "channels": {
+            "description": "Each step's channel, in order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "step_count": {
+            "title": "Step Count",
+            "type": "integer"
+          },
+          "total_enrollments": {
+            "title": "Total Enrollments",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shared",
+          "owner",
+          "step_count",
+          "channels",
+          "active_enrollments",
+          "total_enrollments",
+          "can_edit",
+          "updated_at"
+        ],
+        "title": "SequenceSummary",
         "type": "object"
       },
       "SourceInfo": {
@@ -5369,6 +7238,196 @@
         ]
       }
     },
+    "/api/v2/calls": {
+      "get": {
+        "description": "Logged calls newest first, each with its recording, plus recordings no call points to.",
+        "operationId": "list_calls",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "prospect_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prospect Id"
+            }
+          },
+          {
+            "description": "A deal's calls include those logged on its stakeholders.",
+            "in": "query",
+            "name": "deal_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A deal's calls include those logged on its stakeholders.",
+              "title": "Deal Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallLog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Calls",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v2/calls/brief/{prospect_id}": {
+      "get": {
+        "operationId": "get_call_brief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallBrief"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Call Brief",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v2/calls/options": {
+      "get": {
+        "operationId": "get_call_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Call Options",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v2/calls/recordings/{recording_id}": {
+      "get": {
+        "description": "Poll this while the recording is transcribed and classified.",
+        "operationId": "get_call_recording",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recording_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Recording Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recording"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Call Recording",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
     "/api/v2/deals": {
       "get": {
         "description": "Every live deal matching the filters, with the board's signals and the funnel summary.\n\nThe whole team sees the whole pipeline; filtering happens here so the board,\ntable, counts and exports always agree.",
@@ -5784,6 +7843,101 @@
         ]
       }
     },
+    "/api/v2/deals/{deal_id}/documents": {
+      "get": {
+        "operationId": "list_deal_documents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DealDocument"
+                  },
+                  "title": "Response List Deal Documents",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Deal Documents",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/emails": {
+      "get": {
+        "description": "Threads from reps' connected inboxes mapped to this deal (by CC alias or contact), newest first.",
+        "operationId": "list_deal_emails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmailThread"
+                  },
+                  "title": "Response List Deal Emails",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Deal Emails",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
     "/api/v2/deals/{deal_id}/history": {
       "get": {
         "description": "Who changed what: field edits from any writer, stage moves with their close reasons, MEDDPICC.",
@@ -5949,6 +8103,50 @@
         "summary": "Set My Preference",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v2/outreach/prospects/{prospect_id}": {
+      "get": {
+        "description": "Where the prospect's outreach stands: enrollment and step tasks, the AI sequence, engagement and the stop rule.",
+        "operationId": "get_prospect_outreach",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectOutreach"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Outreach",
+        "tags": [
+          "outreach"
         ]
       }
     },
@@ -7271,6 +9469,150 @@
         "summary": "Get Prospect History",
         "tags": [
           "prospects"
+        ]
+      }
+    },
+    "/api/v2/sequences": {
+      "get": {
+        "description": "Your sequences and the team's shared ones, most recently changed first.",
+        "operationId": "list_sequences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SequenceSummary"
+                  },
+                  "title": "Response List Sequences",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sequences",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}": {
+      "get": {
+        "operationId": "get_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sequence",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/tasks": {
+      "get": {
+        "operationId": "list_record_tasks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "entity_type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "contact",
+                "deal",
+                "company"
+              ],
+              "title": "Entity Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many closed tasks to include, newest first.",
+            "in": "query",
+            "name": "closed",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "How many closed tasks to include, newest first.",
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Closed",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordTask"
+                  },
+                  "title": "Response List Record Tasks",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Record Tasks",
+        "tags": [
+          "tasks"
         ]
       }
     },
