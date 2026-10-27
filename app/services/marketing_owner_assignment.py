@@ -12,8 +12,6 @@ from types import SimpleNamespace
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import select
-
 from app.models.company import Company
 from app.models.contact import Contact
 from app.repositories.contact import ContactRepository

@@ -1467,7 +1467,7 @@ export default function AccountSourcing() {
       // superseded non-silent request left loading=true behind.
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [activeFilters, page, sortParams]);
+  }, [activeFilters, isMarketingInbound, page, sortParams]);
 
   // Pull live Recotap signals + (re)seed mock data, then reload so the funnel
   // and rows reflect the new data.
