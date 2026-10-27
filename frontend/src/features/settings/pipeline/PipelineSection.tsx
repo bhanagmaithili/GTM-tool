@@ -9,6 +9,8 @@ import { Button, ErrorState, Skeleton, SortableList, Tag, toast } from "@/shared
 import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
+import { SopCheck } from "./SopCheck";
+import { missingSopStages, withSopStages } from "./sopStages";
 import { StageRow, type StageDraft } from "./StageRow";
 
 const drafts = (data: PipelineRead | undefined): StageDraft[] | undefined => data?.stages.map((stage) => ({ ...stage, key: stage.id }));
@@ -52,6 +54,11 @@ export function PipelineSection({ canEdit }: SectionProps) {
       built_in: false,
     };
     setDraft(at < 0 ? [...stages, fresh] : [...stages.slice(0, at), fresh, ...stages.slice(at)]);
+  };
+  const missing = missingSopStages(stages);
+  const addSop = () => {
+    setDraft(withSopStages(stages, missing, () => `new-${(counter.current += 1)}`));
+    toast.success(missing.length === 1 ? "Stage added" : `${missing.length} stages added`, { description: "Review them, then save the pipeline." });
   };
   const onSave = async () => {
     const body: StageWrite[] = stages.map(({ id, label, group, color, funnel, stall_days, probability, rules }) => ({
@@ -110,6 +117,7 @@ export function PipelineSection({ canEdit }: SectionProps) {
           ) : null}
         </div>
       </SettingsCard>
+      {canEdit ? <SopCheck missing={missing} onAdd={addSop} /> : null}
       <SettingsCard title="What each setting does">
         <div className="grid gap-3 px-4 py-3 sm:grid-cols-2">
           {USES.map((use) => (
