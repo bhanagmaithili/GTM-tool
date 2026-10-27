@@ -1059,8 +1059,9 @@ export const angelMappingApi = {
 };
 
 export const assignmentsApi = {
-  assignCompany: (companyId: string, userId: string | null, role: "ae" | "sdr" = "ae") =>
-    request<Company>(`/api/v1/assignments/company/${companyId}`, {
+  /** `scope: "marketing"` assigns the MARKETING AE/SDR of a shared account. */
+  assignCompany: (companyId: string, userId: string | null, role: "ae" | "sdr" = "ae", scope?: "marketing") =>
+    request<Company>(`/api/v1/assignments/company/${companyId}${scope === "marketing" ? "?origin=marketing" : ""}`, {
       method: "PATCH",
       body: JSON.stringify({ user_id: userId, role }),
     }),

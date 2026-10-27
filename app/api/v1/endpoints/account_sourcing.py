@@ -33,7 +33,8 @@ from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.core.geo import COUNTRY_TO_CONTINENT, OTHER
 from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
-from app.services.marketing_origin import current_channel_labels, is_complete_channel, normalize_channel
+from app.services.marketing_origin import current_channel_labels, current_channel_options, is_complete_channel, normalize_channel
+from app.services.marketing_share import marketing_account_clause, marketing_ae_id_expr, marketing_sdr_id_expr
 from app.models.angel import AngelInvestor, AngelMapping
 from app.models.company import Company, CompanyRead, CompanySourcingSummary, CompanyUpdate, INACTIVE_ACCOUNT_STATUSES
 from app.models.contact import Contact, ContactRead, ContactUpdate
@@ -340,7 +341,9 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
     stmt = _apply_text_multi_filter(stmt, Company.recommended_outreach_lane, filters.recommended_outreach_lane)
     # Lead-origin gate: Marketing Inbound accounts live only on that page.
     if filters.origin == "marketing":
-        stmt = stmt.where(Company.lead_origin == "marketing")
+        # Marketing-only accounts AND shared accounts (regular accounts that
+        # also have a marketing prospect).
+        stmt = stmt.where(marketing_account_clause())
     elif filters.origin != "all":
         stmt = stmt.where(or_(Company.lead_origin.is_(None), Company.lead_origin != "marketing"))
     if filters.event:
@@ -371,6 +374,13 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
     if filters.batch_id:
         stmt = stmt.where(Company.sourcing_batch_id == filters.batch_id)
 
+    # In Marketing Inbound the owner filters look at the MARKETING owners
+    # (the normal AE/SDR for marketing-only accounts, the separate marketing
+    # pair for shared accounts); everywhere else at the sourcing owners.
+    marketing_scope = filters.origin == "marketing"
+    ae_col = marketing_ae_id_expr() if marketing_scope else Company.assigned_to_id
+    sdr_col = marketing_sdr_id_expr() if marketing_scope else Company.sdr_id
+
     if filters.owner_id:
         # Mirror the contacts repository: a "__unassigned__" sentinel means
         # "no owner" (both ownership slots null), OR-ed in alongside any real
@@ -381,9 +391,9 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
         ]
         owner_clauses = []
         if owner_uuids:
-            owner_clauses.append(or_(Company.assigned_to_id.in_(owner_uuids), Company.sdr_id.in_(owner_uuids)))
+            owner_clauses.append(or_(ae_col.in_(owner_uuids), sdr_col.in_(owner_uuids)))
         if owner_unassigned:
-            owner_clauses.append(and_(Company.assigned_to_id.is_(None), Company.sdr_id.is_(None)))
+            owner_clauses.append(and_(ae_col.is_(None), sdr_col.is_(None)))
         if owner_clauses:
             stmt = stmt.where(or_(*owner_clauses) if len(owner_clauses) > 1 else owner_clauses[0])
 
@@ -397,9 +407,9 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
         ]
         ae_clauses = []
         if ae_uuids:
-            ae_clauses.append(Company.assigned_to_id.in_(ae_uuids))
+            ae_clauses.append(ae_col.in_(ae_uuids))
         if ae_unassigned:
-            ae_clauses.append(Company.assigned_to_id.is_(None))
+            ae_clauses.append(ae_col.is_(None))
         if ae_clauses:
             stmt = stmt.where(or_(*ae_clauses) if len(ae_clauses) > 1 else ae_clauses[0])
 
@@ -411,9 +421,9 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
         ]
         sdr_clauses = []
         if sdr_uuids:
-            sdr_clauses.append(Company.sdr_id.in_(sdr_uuids))
+            sdr_clauses.append(sdr_col.in_(sdr_uuids))
         if sdr_unassigned:
-            sdr_clauses.append(Company.sdr_id.is_(None))
+            sdr_clauses.append(sdr_col.is_(None))
         if sdr_clauses:
             stmt = stmt.where(or_(*sdr_clauses) if len(sdr_clauses) > 1 else sdr_clauses[0])
 
@@ -1880,7 +1890,7 @@ async def create_manual_company(
     marketing_mode = origin == "marketing"
     if marketing_mode and not (payload.marketing_channel or "").strip():
         raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound accounts.")
-    if marketing_mode and not is_complete_channel(payload.marketing_channel):
+    if marketing_mode and not is_complete_channel(payload.marketing_channel, await current_channel_options(session)):
         raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
     name = _clean_company_name(payload.name or "")
     if not name:
@@ -3132,9 +3142,12 @@ async def export_sourced_contacts(
         .join(Company, Contact.company_id == Company.id)
         .where(Company.sourcing_batch_id.isnot(None))
         .where(
-            Company.lead_origin == "marketing"
+            or_(Company.lead_origin == "marketing", Contact.lead_origin == "marketing")
             if origin == "marketing"
-            else or_(Company.lead_origin.is_(None), Company.lead_origin != "marketing")
+            else and_(
+                or_(Company.lead_origin.is_(None), Company.lead_origin != "marketing"),
+                or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"),
+            )
         )
         .order_by(Company.created_at.desc(), Contact.created_at.desc())
     )

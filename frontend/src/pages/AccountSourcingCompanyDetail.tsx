@@ -2221,9 +2221,11 @@ export default function AccountSourcingCompanyDetail() {
               )}
 
               <div style={{ ...cardStyle, padding: "12px 14px", display: "grid", gap: 10 }}>
-                <div style={{ color: colors.faint, fontSize: 11, fontWeight: 800, letterSpacing: 0.4 }}>ACCOUNT TEAM</div>
+                <div style={{ color: colors.faint, fontSize: 11, fontWeight: 800, letterSpacing: 0.4 }}>
+                  {company.lead_origin !== "marketing" && company.marketing_shared_at ? "SOURCING TEAM" : "ACCOUNT TEAM"}
+                </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-                  <div style={{ display: "grid", gap: 6 }}>
+                  <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
                     <div style={{ color: colors.faint, fontSize: 11, fontWeight: 700, letterSpacing: 0.35 }}>ACCOUNT AE</div>
                     <AssignDropdown
                       entityType="company"
@@ -2235,7 +2237,7 @@ export default function AccountSourcingCompanyDetail() {
                       label="Assign AE" readOnly={!canEditRecord(user, company)}
                     />
                   </div>
-                  <div style={{ display: "grid", gap: 6 }}>
+                  <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
                     <div style={{ color: colors.faint, fontSize: 11, fontWeight: 700, letterSpacing: 0.35 }}>ACCOUNT SDR</div>
                     <AssignDropdown
                       entityType="company"
@@ -2252,6 +2254,43 @@ export default function AccountSourcingCompanyDetail() {
                   Account-level AE and SDR show up as the default team on prospects, and individual stakeholders can still be adjusted later.
                 </div>
               </div>
+
+              {company.lead_origin !== "marketing" && company.marketing_shared_at ? (
+                <div style={{ ...cardStyle, padding: "12px 14px", display: "grid", gap: 10, borderColor: "#c7d2fe", background: "#fafaff" }}>
+                  <div style={{ color: "#4338ca", fontSize: 11, fontWeight: 800, letterSpacing: 0.4 }}>MARKETING TEAM</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+                    <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+                      <div style={{ color: colors.faint, fontSize: 11, fontWeight: 700, letterSpacing: 0.35 }}>MARKETING AE</div>
+                      <AssignDropdown
+                        entityType="company"
+                        entityId={company.id}
+                        currentAssignedId={company.marketing_ae_id}
+                        currentAssignedName={company.marketing_ae_name || company.marketing_ae_email}
+                        onAssigned={() => load()}
+                        role="ae"
+                        scope="marketing"
+                        label="Assign AE" readOnly={!canEditRecord(user, company)}
+                      />
+                    </div>
+                    <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
+                      <div style={{ color: colors.faint, fontSize: 11, fontWeight: 700, letterSpacing: 0.35 }}>MARKETING SDR</div>
+                      <AssignDropdown
+                        entityType="company"
+                        entityId={company.id}
+                        currentAssignedId={company.marketing_sdr_id}
+                        currentAssignedName={company.marketing_sdr_name || company.marketing_sdr_email}
+                        onAssigned={() => load()}
+                        role="sdr"
+                        scope="marketing"
+                        label="Assign SDR" readOnly={!canEditRecord(user, company)}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ color: colors.sub, fontSize: 12.5, lineHeight: 1.55 }}>
+                    This account is in both Account Sourcing and Marketing Inbound. The marketing AE and SDR work its marketing prospects; the sourcing team above is unchanged.
+                  </div>
+                </div>
+              ) : null}
 
               {!canEditRecord(user, company) && <p style={{ fontSize: 12, color: colors.sub }}>View only — edits are limited to the assigned AE/SDR and admins.</p>}
               <OpportunityDetailsPanel company={company} onSaved={load} />

@@ -213,7 +213,7 @@ export default function MarketingFunnelView() {
                   <tbody>
                     {data.aging.map((row) => (
                       <tr key={row.id}>
-                        <td style={{ ...td, fontWeight: 700 }}><Link to={`/account-sourcing/${row.id}`} style={{ color: "#175089", textDecoration: "none" }}>{row.name}</Link></td>
+                        <td style={{ ...td, fontWeight: 700 }}><Link to={`/account-sourcing/${row.id}`} style={{ color: "#175089", textDecoration: "none" }}>{row.name}</Link>{row.shared ? <span title="Also in Account Sourcing" style={{ marginLeft: 6, background: "#eef2ff", color: "#4338ca", border: "1px solid #c7d2fe", borderRadius: 999, padding: "1px 7px", fontSize: 10.5, fontWeight: 800 }}>In Account Sourcing</span> : null}</td>
                         <td style={td}>{row.channel || "—"}</td>
                         <td style={td}>{fmtDate(row.added_at)}</td>
                         <td style={{ ...td, color: row.days_waiting >= 14 ? "#b45309" : INK, fontWeight: 700 }}>{row.days_waiting}d</td>
@@ -292,7 +292,7 @@ export default function MarketingFunnelView() {
                   <tbody>
                     {drillRows.map((row) => (
                       <tr key={row.id}>
-                        <td style={{ ...td, fontWeight: 700 }}><Link to={`/account-sourcing/${row.id}`} style={{ color: "#175089", textDecoration: "none" }}>{row.name}</Link></td>
+                        <td style={{ ...td, fontWeight: 700 }}><Link to={`/account-sourcing/${row.id}`} style={{ color: "#175089", textDecoration: "none" }}>{row.name}</Link>{row.shared ? <span title="Also in Account Sourcing" style={{ marginLeft: 6, background: "#eef2ff", color: "#4338ca", border: "1px solid #c7d2fe", borderRadius: 999, padding: "1px 7px", fontSize: 10.5, fontWeight: 800 }}>In Account Sourcing</span> : null}</td>
                         <td style={td}>{row.channel || "—"}</td>
                         <td style={td}>{fmtDate(row.added_at)}</td>
                         <td style={td}>{[row.sdr_name, row.ae_name].filter(Boolean).join(" / ") || <span style={{ color: FAINT }}>Unassigned</span>}</td>

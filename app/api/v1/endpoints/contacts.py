@@ -32,7 +32,7 @@ from app.services.account_sourcing import (
 from app.services.contact_tracking import apply_contact_tracking, to_contact_read
 from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
-from app.services.marketing_origin import current_channel_labels, is_complete_channel, normalize_channel
+from app.services.marketing_origin import current_channel_labels, current_channel_options, is_complete_channel, normalize_channel
 from app.services.disposition_effects import (
     apply_call_disposition_effects,
     apply_linkedin_status_effects,
@@ -496,14 +496,23 @@ async def create_contact(
             raise HTTPException(status_code=422, detail="First name and last name are required for Marketing Inbound prospects.")
         if not (payload.marketing_channel or "").strip():
             raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound prospects.")
-        if not is_complete_channel(payload.marketing_channel):
+        if not is_complete_channel(payload.marketing_channel, await current_channel_options(session)):
             raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
         if not payload.company_id:
             raise HTTPException(status_code=422, detail="Company is required for Marketing Inbound prospects.")
+    owning_company = None
     if marketing_mode and payload.company_id:
         owning_company = await session.get(Company, payload.company_id)
-        if owning_company is None or owning_company.lead_origin != "marketing":
-            raise HTTPException(status_code=409, detail="Marketing Inbound prospects can only be added to marketing accounts.")
+        if owning_company is None:
+            raise HTTPException(status_code=404, detail="Company not found")
+        if owning_company.deleted_at is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="This account is deleted. Restore it from the trash first, or pick another account.",
+            )
+        # A regular Account Sourcing account is fine: only the prospect becomes a
+        # marketing prospect, and the account is shared into Marketing Inbound
+        # (it stays in Account Sourcing too, with its own marketing AE/SDR).
     # No hygiene gate on manual adds — when a rep explicitly types a prospect
     # into the form, that's intent. We still need *something* to identify the
     # row, so we only reject truly empty submissions.
@@ -527,6 +536,21 @@ async def create_contact(
             raise HTTPException(status_code=409, detail="A contact with this email already exists.")
 
     contact = Contact(**payload.model_dump(exclude={"additional_notes"}))
+    # Explicit owners only count when an admin picked them.
+    if not _user.is_admin:
+        contact.assigned_to_id = None
+        contact.sdr_id = None
+    else:
+        if contact.sdr_id:
+            _sdr = await session.get(User, contact.sdr_id)
+            if _sdr is None:
+                raise HTTPException(status_code=404, detail="SDR not found")
+            contact.sdr_name = _sdr.name
+        if contact.assigned_to_id:
+            _ae = await session.get(User, contact.assigned_to_id)
+            if _ae is None:
+                raise HTTPException(status_code=404, detail="AE not found")
+            contact.assigned_rep_email = _ae.email
     additional_notes = (payload.additional_notes or "").strip() if marketing_mode else ""
     if marketing_mode:
         contact.lead_origin = "marketing"
@@ -540,6 +564,7 @@ async def create_contact(
     # reps who own the account (e.g. a BillTrust prospect -> BillTrust's SDR + AE).
     # Only fills a slot the caller didn't explicitly set; the creator-fallback
     # below still covers any slot the company itself leaves empty.
+    company = None
     if contact.company_id and (not contact.sdr_id or not contact.assigned_to_id):
         company = (
             await session.execute(
@@ -551,12 +576,22 @@ async def create_contact(
         if company is None:
             raise HTTPException(status_code=404, detail="Company not found")
         if company:
-            if not contact.sdr_id and company.sdr_id:
-                contact.sdr_id = company.sdr_id
-                contact.sdr_name = company.sdr_name
-            if not contact.assigned_to_id and company.assigned_to_id:
-                contact.assigned_to_id = company.assigned_to_id
-                contact.assigned_rep_email = company.assigned_rep_email
+            if marketing_mode and company.lead_origin != "marketing":
+                # Shared account: a marketing prospect inherits the account's
+                # MARKETING owners, never the sourcing pair.
+                if not contact.sdr_id and company.marketing_sdr_id:
+                    contact.sdr_id = company.marketing_sdr_id
+                    contact.sdr_name = company.marketing_sdr_name
+                if not contact.assigned_to_id and company.marketing_ae_id:
+                    contact.assigned_to_id = company.marketing_ae_id
+                    contact.assigned_rep_email = company.marketing_ae_email
+            else:
+                if not contact.sdr_id and company.sdr_id:
+                    contact.sdr_id = company.sdr_id
+                    contact.sdr_name = company.sdr_name
+                if not contact.assigned_to_id and company.assigned_to_id:
+                    contact.assigned_to_id = company.assigned_to_id
+                    contact.assigned_rep_email = company.assigned_rep_email
 
     # Auto-assign to the creator (unless already set) so a rep who manually
     # adds a prospect actually sees it in their scoped list. Admins creating
@@ -594,7 +629,7 @@ async def create_contact(
     # the plan once the sequence has started.
     company_for_tz = None
     if contact.company_id:
-        company_for_tz = company
+        company_for_tz = company or await session.get(Company, contact.company_id)
         if company_for_tz:
             ws_schedule = await load_workspace_sequence_schedule(session)
             refresh_contact_sequence_plan(contact, company_for_tz, workspace_schedule=ws_schedule)
@@ -613,6 +648,12 @@ async def create_contact(
         )
 
     saved = await ContactRepository(session).save(contact)
+    if marketing_mode and owning_company is not None:
+        from app.services.marketing_share import mark_company_shared
+
+        if mark_company_shared(owning_company, saved.marketing_channel):
+            session.add(owning_company)
+            await session.commit()
     if additional_notes:
         # Also a comment, so it shows in the Comments column of the prospect table.
         from app.models.activity import Activity as _Activity

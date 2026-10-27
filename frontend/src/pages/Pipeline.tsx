@@ -656,7 +656,8 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
   const handleCreate = async (confirmDuplicate = false) => {
     setDuplicateWarning(null);
     // Every channel needs its second choice (event / campaign / description).
-    const needsMarketingCustom = form.is_marketing_lead && !!form.marketing_source;
+    const sourceHasOptions = (channelOptions.find((o) => o.value === form.marketing_source)?.items?.length ?? 0) > 0;
+    const needsMarketingCustom = form.is_marketing_lead && !!form.marketing_source && (form.marketing_source === "events" || form.marketing_source === "other" || sourceHasOptions);
     const nextValidationErrors = {
       name: !form.name.trim(),
       company_id: !form.company_id,
@@ -922,7 +923,7 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
                           setForm((current) => ({ ...current, marketing_custom: next }));
                           if (validationErrors.marketing_custom && next.trim()) setValidationErrors((current) => ({ ...current, marketing_custom: false }));
                         }}
-                        style={{ ...modalInputStyle, background: form.marketing_custom.trim() ? "#fff" : "#fffbf5", border: validationErrors.marketing_custom || !form.marketing_custom.trim() ? "1.5px solid #fbbf24" : "1px solid #dbe6f2", color: form.marketing_custom.trim() ? "#1f2d3d" : "#92400e" }}
+                        style={{ ...modalInputStyle, ...(channelOptions.find((o) => o.value === form.marketing_source)?.items?.length ? { background: form.marketing_custom.trim() ? "#fff" : "#fffbf5", border: validationErrors.marketing_custom || !form.marketing_custom.trim() ? "1.5px solid #fbbf24" : "1px solid #dbe6f2", color: form.marketing_custom.trim() ? "#1f2d3d" : "#92400e" } : { background: "#fff" }) }}
                       />
                     </div>
                   )}

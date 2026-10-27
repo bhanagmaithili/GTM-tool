@@ -28,6 +28,12 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlmodel import select
 
+from app.services.marketing_owner_assignment import (
+    apply_marketing_owner,
+    current_marketing_owner_id,
+    marketing_owner_label,
+    uses_marketing_pair,
+)
 from app.services.record_access import can_edit_record, authorize_company_edit, authorize_account_assignment
 from app.services.contact_access import authorize_contact_edit
 from app.core.dependencies import AdminUser, CurrentUser, DBSession
@@ -145,12 +151,18 @@ async def _apply_company_assignment(
     *,
     is_sdr: bool,
     current_assigned_id,
+    marketing_scope: bool = False,
 ):
     """Apply one company assignment with the FULL shared semantics: set/clear
     the slot and cascade to the account's prospects (SDR handoff reset
     included, via sync_company_*_assignment_to_contacts). Both the id-based
     bulk endpoint and the filter-wide endpoint run every company through here
     so the two can never drift. Returns the CascadeResult."""
+    if marketing_scope and uses_marketing_pair("marketing", company):
+        # Shared account assigned from Marketing Inbound: write the MARKETING pair.
+        return await apply_marketing_owner(
+            session, company, user, is_sdr=is_sdr, previous_id=current_marketing_owner_id(company, is_sdr=is_sdr)
+        )
     if user:
         if is_sdr:
             company.sdr_id = user.id
@@ -254,6 +266,7 @@ async def assign_company(
     session: DBSession,
     actor: CurrentUser,
     background_tasks: BackgroundTasks,
+    origin: Optional[str] = Query(default=None, description="'marketing' = assign the MARKETING owners of a shared account."),
 ):
     """Admins assign or unassign account owners; shared viewing grants no assignment rights."""
     authorize_account_assignment(actor)
@@ -271,6 +284,8 @@ async def assign_company(
 
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"
+    if uses_marketing_pair(origin, company):
+        return await _assign_shared_marketing_owner(session, company, body, actor, background_tasks, is_sdr=is_sdr)
     current_assigned_id = company.sdr_id if is_sdr else company.assigned_to_id
     previous_name = (
         company.sdr_name or company.sdr_email
@@ -462,6 +477,57 @@ async def assign_contact(
     return contact
 
 
+async def _assign_shared_marketing_owner(session, company, body, actor, background_tasks, *, is_sdr: bool):
+    """Single-account assignment of the MARKETING AE/SDR of a shared account."""
+    user = None
+    if body.user_id:
+        user = (await session.execute(select(User).where(User.id == body.user_id))).scalar_one_or_none()
+        if not user:
+            raise NotFoundError("User not found")
+        _validate_assignment_user(user, role="sdr" if is_sdr else "ae")
+    previous_id = current_marketing_owner_id(company, is_sdr=is_sdr)
+    previous_name = marketing_owner_label(company, is_sdr=is_sdr)
+    cascade = await apply_marketing_owner(session, company, user, is_sdr=is_sdr, previous_id=previous_id)
+    next_name = marketing_owner_label(company, is_sdr=is_sdr)
+    kept_note = (
+        f" ({len(cascade.kept_divergent)} marketing prospect(s) kept their individual "
+        f"{'SDR' if is_sdr else 'AE'})"
+        if cascade.kept_divergent
+        else ""
+    )
+    append_company_activity_log(
+        company,
+        action="marketing_assignment_updated",
+        actor_name=actor.name,
+        actor_email=actor.email,
+        message=f"Marketing {'SDR' if is_sdr else 'AE'} updated from {previous_name or 'Unassigned'} to {next_name or 'Unassigned'}{kept_note}",
+        metadata={
+            "role": "sdr" if is_sdr else "ae",
+            "scope": "marketing",
+            "before": previous_name,
+            "after": next_name,
+            "prospects_moved": len(cascade.moved),
+            "prospects_kept_divergent": len(cascade.kept_divergent),
+        },
+    )
+    await session.commit()
+    await session.refresh(company)
+    if user and user.email:
+        from app.services.account_assignment_notify import notify_account_assigned
+
+        background_tasks.add_task(
+            notify_account_assigned,
+            account_name=company.name,
+            role_label=f"Marketing {'SDR' if is_sdr else 'AE'}",
+            assignee_name=user.name or user.email,
+            assignee_email=user.email,
+            assigned_by_name=actor.name or actor.email,
+            assigned_at=company.updated_at,
+            is_new_account=False,
+        )
+    return company
+
+
 # ── Bulk assignment ──────────────────────────────────────────────────────────
 
 
@@ -471,6 +537,7 @@ async def bulk_assign_companies(
     session: DBSession,
     actor: CurrentUser,
     background_tasks: BackgroundTasks,
+    origin: Optional[str] = Query(default=None, description="'marketing' = assign the MARKETING owners of shared accounts."),
 ):
     """Admins assign or unassign account owners; shared viewing grants no assignment rights."""
     authorize_account_assignment(actor)
@@ -500,7 +567,8 @@ async def bulk_assign_companies(
             continue
         current_assigned_id = company.sdr_id if is_sdr else company.assigned_to_id
         cascade = await _apply_company_assignment(
-            session, company, user, is_sdr=is_sdr, current_assigned_id=current_assigned_id
+            session, company, user, is_sdr=is_sdr, current_assigned_id=current_assigned_id,
+            marketing_scope=origin == "marketing",
         )
         prospects_kept_divergent += len(cascade.kept_divergent)
         updated += 1
@@ -783,7 +851,8 @@ async def bulk_assign_companies_by_filter(
             continue
         current_assigned_id = company.sdr_id if is_sdr else company.assigned_to_id
         cascade = await _apply_company_assignment(
-            session, company, user, is_sdr=is_sdr, current_assigned_id=current_assigned_id
+            session, company, user, is_sdr=is_sdr, current_assigned_id=current_assigned_id,
+            marketing_scope=filters.origin == "marketing",
         )
         prospects_kept_divergent += len(cascade.kept_divergent)
         updated += 1

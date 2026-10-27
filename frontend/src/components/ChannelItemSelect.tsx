@@ -103,7 +103,7 @@ export default function ChannelItemSelect({
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
       <select value={value} onChange={(e) => onChange(e.target.value)} style={{ flex: 1, minWidth: 0, ...style }}>
-        <option value="">{list.length ? "Select an option" : "No options yet — use the pencil to add one"}</option>
+        <option value="">{list.length ? "Select an option" : "No options yet (optional) — use the pencil to add one"}</option>
         {list.map((name) => <option key={name} value={name}>{name}</option>)}
       </select>
       <button

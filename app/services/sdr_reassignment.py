@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import NamedTuple
 from uuid import UUID
 
+from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -118,6 +119,20 @@ def status_within_assignment(
     return last_activity_at >= watermark
 
 
+def _cascade_contacts_stmt(company: Company):
+    """Contacts an account-level (sourcing) AE/SDR change may cascade to.
+
+    A SHARED account (a regular account that also has marketing prospects) keeps
+    its marketing prospects out of the sourcing cascade: they follow the account's
+    separate marketing owners instead. Marketing-only accounts cascade to all
+    their prospects, which are all marketing.
+    """
+    stmt = unscoped_for_background_job(Contact, "sdr reassignment system work").where(Contact.company_id == company.id)
+    if company.lead_origin != "marketing":
+        stmt = stmt.where(or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"))
+    return stmt
+
+
 async def sync_company_sdr_assignment_to_contacts(
     session: AsyncSession,
     company: Company,
@@ -137,7 +152,7 @@ async def sync_company_sdr_assignment_to_contacts(
         company.sdr_assigned_at = datetime.utcnow()
 
     contacts = (
-        await session.execute(unscoped_for_background_job(Contact, "sdr reassignment system work").where(Contact.company_id == company.id))
+        await session.execute(_cascade_contacts_stmt(company))
     ).scalars().all()
     moved: list[Contact] = []
     kept_divergent: list[Contact] = []
@@ -168,7 +183,7 @@ async def sync_company_ae_assignment_to_contacts(
     outreach progress — the cadence belongs to the SDR motion.
     """
     contacts = (
-        await session.execute(unscoped_for_background_job(Contact, "sdr reassignment system work").where(Contact.company_id == company.id))
+        await session.execute(_cascade_contacts_stmt(company))
     ).scalars().all()
     moved: list[Contact] = []
     kept_divergent: list[Contact] = []
