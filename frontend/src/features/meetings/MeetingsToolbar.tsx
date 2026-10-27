@@ -1,0 +1,78 @@
+import { ListFilter } from "lucide-react";
+import { useState } from "react";
+
+import type { MeetingOptions, TeamMember } from "@/shared/api/generated/model";
+import { filterOptions } from "@/shared/lib/picklists";
+import { useSearchDraft } from "@/shared/lib/useSearchDraft";
+import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
+import type { InternalFilter, MeetingListState, PrepFilter } from "./useMeetingListState";
+
+const PREP = [
+  { value: "", label: "Any prep" },
+  { value: "ready", label: "Brief or intel ready" },
+  { value: "missing", label: "No prep yet" },
+  { value: "review", label: "No account or deal" },
+];
+const INTERNAL = [
+  { value: "exclude", label: "Client meetings" },
+  { value: "include", label: "Client and internal" },
+  { value: "only", label: "Internal only" },
+];
+const SOURCES = [
+  { value: "google_calendar", label: "Google Calendar" },
+  { value: "tldv", label: "tl;dv" },
+  { value: "fireflies", label: "Fireflies" },
+  { value: "manual", label: "Added by hand" },
+];
+
+interface Props {
+  state: MeetingListState;
+  update: (patch: Partial<MeetingListState>) => void;
+  reset: () => void;
+  hasFilters: boolean;
+  options: MeetingOptions | undefined;
+  team: TeamMember[] | undefined;
+}
+
+/** Whose meetings, search, and the filters reps reach for; the rest one click away. */
+export function MeetingsToolbar({ state, update, reset, hasFilters, options, team }: Props) {
+  const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
+  const hidden = state.source.length + (state.internal === "exclude" ? 0 : 1);
+  const [more, setMore] = useState(hidden > 0);
+  const levels = [...filterOptions(options?.call_levels), { value: "none", label: "Not set" }];
+  const people = [{ value: "", label: "Everyone" }, { value: "unassigned", label: "Unassigned" }, ...(team ?? []).map((member) => ({ value: member.id, label: member.name }))];
+
+  return (
+    <Toolbar className="gap-y-2">
+      <Segmented
+        label="Whose meetings"
+        options={[
+          { value: "mine", label: "My meetings" },
+          { value: "team", label: "Team" },
+        ]}
+        value={state.scope}
+        onChange={(scope) => update({ scope })}
+      />
+      <SearchInput value={search} onChange={onSearch} placeholder="Search title, account or attendee…" className="w-full sm:w-64" aria-label="Search meetings" />
+      {state.scope === "team" ? <SelectChip label="Rep" options={people} value={state.rep} onChange={(rep) => update({ rep })} /> : null}
+      <MultiSelect label="Type" options={filterOptions(options?.types)} value={state.type} onChange={(type) => update({ type })} />
+      <MultiSelect label="Call level" options={levels} value={state.level} onChange={(level) => update({ level })} />
+      <SelectChip label="Prep" options={PREP} value={state.prep} onChange={(prep) => update({ prep: prep as PrepFilter })} />
+      {more ? (
+        <>
+          <SelectChip label="Meetings" options={INTERNAL} value={state.internal} onChange={(internal) => update({ internal: internal as InternalFilter })} />
+          <MultiSelect label="Source" options={SOURCES} value={state.source} onChange={(source) => update({ source })} />
+        </>
+      ) : (
+        <Button size="sm" variant="ghost" onClick={() => setMore(true)}>
+          <ListFilter /> More filters
+        </Button>
+      )}
+      {hasFilters ? (
+        <Button size="sm" variant="ghost" onClick={reset}>
+          Clear filters
+        </Button>
+      ) : null}
+    </Toolbar>
+  );
+}

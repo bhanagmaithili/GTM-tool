@@ -59,7 +59,7 @@ _SVP_PLUS = re.compile(
     r"|sr\.?\s+vice\s?president"
     r"|president"                       # standalone only — see _normalize_title
     r"|chief"                           # Chief X Officer, incl. Chief of Staff
-    r"|ceo|cto|coo|cfo|cio|cpo|cro|cmo|cdo|ciso|cxo"
+    r"|ceo|cto|coo|cfo|cio|cpo|cro|cmo|cdo|ciso|cxo|chro|cco|cso|cao"
     r"|founder|co-?founder|owner"
     r"|managing\s+partner"
     r")\b",

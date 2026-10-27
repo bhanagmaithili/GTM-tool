@@ -30,6 +30,8 @@ export function Panel({ title, count, children, tone, className }: PanelProps) {
   );
 }
 
+// So the meeting page's back link returns here.
+const FROM_MY_DAY = { backTo: "/my-day", backLabel: "My day" };
 const time = (at: string) =>
   new Date(at).toLocaleTimeString(undefined, {
     hour: "numeric",
@@ -50,7 +52,7 @@ export function MeetingsToday({ meetings, now }: { meetings: Meeting[]; now: Dat
               {m.call_level ? <Tag color="purple">{m.call_level}</Tag> : null}
               {m.meeting_type ? <Tag>{humanize(m.meeting_type)}</Tag> : null}
             </div>
-            <Link to={`/meetings/${m.id}`} className="mt-1 block font-medium text-fg hover:underline">
+            <Link to={`/meetings/${m.id}`} state={FROM_MY_DAY} className="mt-1 block font-medium text-fg hover:underline">
               {m.title}
             </Link>
             <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-fg-muted">
@@ -74,8 +76,8 @@ export function MeetingsToday({ meetings, now }: { meetings: Meeting[]; now: Dat
                 </Button>
               ) : null}
               <Button asChild size="sm">
-                <Link to={`/meetings/${m.id}`}>
-                  <FileText /> {m.has_brief ? "Read the brief" : past ? "Log the outcome" : "Prep"}
+                <Link to={`/meetings/${m.id}${past ? "?tab=outcome" : ""}`} state={FROM_MY_DAY}>
+                  <FileText /> {past ? "Log the outcome" : m.has_brief ? "Read the brief" : "Prep"}
                 </Link>
               </Button>
             </div>

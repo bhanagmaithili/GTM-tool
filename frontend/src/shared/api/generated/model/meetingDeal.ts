@@ -4,6 +4,10 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { Ref } from './ref';
+import type { MeetingDealStage } from './meetingDealStage';
 
-export type MeetingDeal = Ref | null;
+export interface MeetingDeal {
+  id: string;
+  name: string;
+  stage: MeetingDealStage;
+}

@@ -142,3 +142,22 @@ async def test_admins_can_open_a_teammates_day_and_reps_cannot(api, db_session):
     assert (await _my_day(api, rep, person=other)).status_code == 403
     response = await _my_day(api, admin, "admin", person=rep)
     assert response.status_code == 200 and response.json()["person"]["id"] == str(rep)
+
+
+async def test_meetings_that_ended_without_an_outcome_are_asked_about_for_three_days(api, db_session):
+    me = await make_user(db_session, role="ae")
+    now = utc_now_naive()
+
+    async def meeting(title, **columns):
+        values = {"manually_linked": False, "owner_user_id": me, "status": "scheduled", **columns}
+        return await insert_row(db_session, "meetings", title=title, **values)
+
+    ended = await meeting("Ended this morning", scheduled_at=now - timedelta(hours=3))
+    await meeting("Still going", scheduled_at=now - timedelta(minutes=20))
+    await meeting("Held", scheduled_at=now - timedelta(hours=5), status="completed")
+    await meeting("Last week", scheduled_at=now - timedelta(days=5))
+    await meeting("Internal sync", scheduled_at=now - timedelta(hours=4), is_internal=True)
+
+    body = (await _my_day(api, me, "ae")).json()
+
+    assert [m["id"] for m in body["to_close"]] == [str(ended)]

@@ -37,6 +37,8 @@ class TestSeniorityMatching:
             "President",
             "Founder & CEO",
             "Sr. Vice President, Operations",
+            "CHRO",
+            "CCO, Customer Success",
         ],
     )
     def test_svp_and_above(self, title):

@@ -1,0 +1,157 @@
+"""Meetings: the list (upcoming, needing an outcome, past), one meeting with its prep and outcome, and the picklists.
+
+Reads only. Creating, editing, linking, outcomes, call levels, intel, briefs,
+stories and scoring write through the classic /api/v1/meetings endpoints,
+which own the calendar locks, the deal-contact linking and the AI pipelines.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import timedelta
+from typing import Literal
+
+from fastapi import APIRouter, Query
+from sqlalchemy import Text, cast, func, or_, select
+
+from gtm.modules.meetings import repo, vocabulary
+from gtm.modules.meetings.levels import suggest_level
+from gtm.modules.meetings.repo import companies, meetings
+from gtm.modules.meetings.schemas import (
+    MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, PastMeeting,
+)  # fmt: skip
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import BadRequest, NotFound
+from gtm.platform.picklists import options
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/meetings", tags=["meetings"])
+
+SOON = timedelta(hours=24)
+PREVIOUS = 5
+
+
+@router.get("/options", response_model=MeetingOptions)
+async def get_meeting_options(session: DbSession, actor: CurrentActor) -> MeetingOptions:
+    e = vocabulary.ENTITY
+    return MeetingOptions(
+        types=await options(session, e, "type"), outcomes=await options(session, e, "outcome"),
+        call_levels=await options(session, e, "call_level"), zippy_documents=await options(session, e, "zippy_document"),
+    )  # fmt: skip
+
+
+@router.get("", response_model=MeetingList)
+async def list_meetings(
+    session: DbSession,
+    actor: CurrentActor,
+    view: MeetingView = "upcoming",
+    scope: Literal["mine", "team"] = "mine",
+    rep: str | None = Query(None, description='A teammate\'s id, or "unassigned".'),
+    q: str | None = Query(None, max_length=200, description="Title, account, or an attendee's name or email."),
+    meeting_type: list[str] = Query([], alias="type"),
+    level: list[str] = Query([], description='L1, L2, L3 or "none".'),
+    prep: Literal["ready", "missing", "review"] | None = Query(None, description="review: no account or no deal."),
+    source: list[str] = Query([], description="google_calendar, tldv, fireflies or manual."),
+    internal: Literal["exclude", "only", "include"] = "exclude",
+    limit: int = Query(25, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+) -> MeetingList:
+    """Upcoming soonest first; the rest newest first. Mine is what's on my calendar or my deals and accounts."""
+    now = utc_now_naive()
+    m = meetings
+    scoped = [repo.mine(actor.user_id)] if scope == "mine" else []
+    if internal == "exclude":
+        scoped.append(m.c.is_internal.is_not(True))
+    elif internal == "only":
+        scoped.append(m.c.is_internal.is_(True))
+    filters = list(scoped)
+    if rep == "unassigned":
+        filters.append(repo.rep_column().is_(None))
+    elif rep:
+        try:
+            filters.append(repo.rep_column() == uuid.UUID(rep))
+        except ValueError as error:
+            raise BadRequest('rep must be a teammate\'s id or "unassigned"') from error
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        filters.append(or_(m.c.title.ilike(like), companies.c.name.ilike(like), cast(m.c.attendees, Text).ilike(like)))
+    if meeting_type:
+        filters.append(m.c.meeting_type.in_(meeting_type))
+    if level:
+        named = [value for value in level if value != "none"]
+        filters.append(or_(m.c.call_level.in_(named), m.c.call_level.is_(None)) if "none" in level else m.c.call_level.in_(named))
+    if prep == "ready":
+        filters.append(repo.has_prep())
+    elif prep == "missing":
+        filters.append(~repo.has_prep())
+    elif prep == "review":
+        filters.append(repo.needs_review())
+    if source:
+        filters.append(func.coalesce(m.c.external_source, "manual").in_(source))
+
+    counted = (
+        await session.execute(
+            repo.base_query()
+            .with_only_columns(*(func.count().filter(repo.view_filter(v, now)) for v in ("upcoming", "needs_outcome", "past")))
+            .where(*filters)
+        )
+    ).one()
+    counts = MeetingCounts(upcoming=counted[0], needs_outcome=counted[1], past=counted[2])
+    order = m.c.scheduled_at.asc().nulls_last() if view == "upcoming" else m.c.scheduled_at.desc().nulls_last()
+    rows = (await session.execute(repo.base_query().where(*filters, repo.view_filter(view, now)).order_by(order, m.c.id).limit(limit).offset(offset))).all()
+    upcoming = repo.base_query().where(*scoped, repo.view_filter("upcoming", now), m.c.scheduled_at.is_not(None))
+    next_row = (await session.execute(upcoming.order_by(m.c.scheduled_at).limit(1))).first()
+    review_soon = await session.scalar(
+        repo.base_query().with_only_columns(func.count()).where(*scoped, repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON, repo.needs_review())
+    )
+    items = await repo.to_items(session, [*rows, *([next_row] if next_row else [])])
+    return MeetingList(
+        items=items[: len(rows)], total=getattr(counts, view), counts=counts,
+        next=items[len(rows)] if next_row else None, review_soon=review_soon or 0,
+    )  # fmt: skip
+
+
+@router.get("/{meeting_id}", response_model=MeetingDetail)
+async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MeetingDetail:
+    """Everything the meeting page shows: who's in the room, the prep, the outcome and the earlier meetings."""
+    row = (await session.execute(repo.base_query().where(meetings.c.id == meeting_id))).first()
+    if row is None:
+        raise NotFound("That meeting doesn't exist, or it was deleted.")
+    internal = await repo.internal_domains(session)
+    attendees = repo.attendees_of(row, internal, await repo.prospect_lookup(session, [row]))
+    ids = {row.deal_ae_id, row.account_ae_id, row.owner_user_id, row.deal_sdr_id, row.account_sdr_id, row.call_level_set_by_id, row.synced_by_user_id}
+    names = await repo.people_names(session, ids)
+    item = repo.to_item(row, attendees, names)
+    theirs = [{"name": a.name, "email": a.email, "title": a.title} for a in attendees if not a.internal]
+
+    anchor = meetings.c.company_id == row.company_id if row.company_id else meetings.c.deal_id == row.deal_id if row.deal_id else None
+    earlier = []
+    if anchor is not None:
+        query = select(meetings).where(anchor, meetings.c.id != row.id).order_by(meetings.c.scheduled_at.desc().nulls_last()).limit(PREVIOUS)
+        earlier = (await session.execute(query)).all()
+    raw = row.research_data if isinstance(row.research_data, dict) else {}
+    recording = raw.get("tldv") if isinstance(raw.get("tldv"), dict) else None
+    return MeetingDetail(
+        **item.model_dump(),
+        attendees=attendees,
+        level=MeetingLevel(
+            source=row.call_level_source, set_by=repo.person(names, row.call_level_set_by_id), set_at=row.call_level_set_at,
+            suggestion=suggest_level(theirs),
+        ),
+        brief=row.pre_brief or None, story=row.demo_strategy or None, research=repo.intel_of(row), recording=recording,
+        recording_page=(row.meeting_url or None) if item.source == "tldv" else None,
+        account_research=await repo.account_research(session, row.company_id),
+        outcome=MeetingOutcome(
+            notes=row.raw_notes or None, summary=row.ai_summary or None, minutes=row.mom_draft or None, score=row.meeting_score,
+            went_right=row.what_went_right or None, went_wrong=row.what_went_wrong or None, next_steps=row.next_steps or None,
+        ),
+        manually_linked=bool(row.manually_linked),
+        added_by=repo.person(names, row.synced_by_user_id), added_at=row.synced_at or row.created_at,
+        previous=[
+            PastMeeting(
+                id=p.id, title=p.title or "Untitled meeting", scheduled_at=p.scheduled_at, status=p.status or "scheduled",
+                type=p.meeting_type, summary=((p.ai_summary or p.next_steps or "").strip()[:280] or None),
+            )
+            for p in earlier
+        ],
+    )  # fmt: skip

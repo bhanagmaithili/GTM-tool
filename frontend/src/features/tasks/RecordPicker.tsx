@@ -27,22 +27,37 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+type RecordType = PickedRecord["type"];
+const ALL: RecordType[] = ["contact", "deal", "company"];
+const NOUNS: Record<RecordType, string> = { contact: "prospects", deal: "deals", company: "accounts" };
+
 interface Props {
   value: PickedRecord | null;
   onChange: (record: PickedRecord) => void;
   invalid?: boolean;
+  /** Which kinds of record to offer (all three by default). */
+  types?: RecordType[];
+  /** Only this account's deals, listed before anything is typed. */
+  accountId?: string | null;
+  placeholder?: string;
 }
 
-/** Pick what a task is about: any prospect, deal or account, by name. */
-export function RecordPicker({ value, onChange, invalid }: Props) {
+/** Pick a record by name: any prospect, deal or account, or just the kinds asked for. */
+export function RecordPicker({ value, onChange, invalid, types = ALL, accountId, placeholder = "A prospect, deal or account" }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 200);
   const enabled = open && term.length >= 2;
-  const options = { query: { enabled, placeholderData: keepPreviousData } };
-  const prospects = useListProspects({ q: term, origin: "all", limit: 5 }, options);
-  const deals = useListDeals({ q: term }, options);
-  const accounts = useListAccounts({ q: term, limit: 5 }, options);
+  const options = (type: RecordType) => ({ query: { enabled: enabled && types.includes(type), placeholderData: keepPreviousData } });
+  const prospects = useListProspects({ q: term, origin: "all", limit: 5 }, options("contact"));
+  // An account's deals show straight away: there are only a few.
+  const accountDeals = Boolean(accountId) && types.includes("deal");
+  const deals = useListDeals(
+    { ...(term ? { q: term } : {}), ...(accountId ? { account_id: accountId } : {}) },
+    { query: { enabled: open && types.includes("deal") && (term.length >= 2 || accountDeals), placeholderData: keepPreviousData } },
+  );
+  const accounts = useListAccounts({ q: term, limit: 5 }, options("company"));
+  const showDeals = (enabled || accountDeals) && types.includes("deal");
 
   const pick = (record: PickedRecord) => {
     onChange(record);
@@ -74,26 +89,29 @@ export function RecordPicker({ value, onChange, invalid }: Props) {
           )}
         >
           {Icon ? <Icon aria-hidden className="size-3.5 text-fg-subtle" /> : null}
-          <span className={cn("min-w-0 flex-1 truncate", !value && "text-fg-subtle")}>{value?.name ?? "A prospect, deal or account"}</span>
+          <span className={cn("min-w-0 flex-1 truncate", !value && "text-fg-subtle")}>{value?.name ?? placeholder}</span>
           <ChevronDown aria-hidden className="size-3.5 text-fg-subtle" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(26rem,calc(100vw-2rem))] p-2">
-        <SearchInput autoFocus value={query} onChange={setQuery} placeholder="Search prospects, deals, accounts…" aria-label="Search records" />
+        <SearchInput autoFocus value={query} onChange={setQuery} placeholder={`Search ${types.map((type) => NOUNS[type]).join(", ")}…`} aria-label="Search records" />
         <ul className="mt-1 max-h-72 overflow-y-auto">
-          {term.length < 2 ? <li className="px-2 py-3 text-center text-sm text-fg-muted">Type two letters or more</li> : null}
-          {enabled && prospects.data?.items.length ? (
+          {term.length < 2 && !accountDeals ? <li className="px-2 py-3 text-center text-sm text-fg-muted">Type two letters or more</li> : null}
+          {enabled && types.includes("contact") && prospects.data?.items.length ? (
             <Group title="Prospects">
               {prospects.data.items.map((p) => row({ type: "contact", id: p.id, name: p.name || "Unnamed", subtitle: p.account?.name ?? p.title }))}
             </Group>
           ) : null}
-          {enabled && deals.data?.items.length ? (
-            <Group title="Deals">{deals.data.items.slice(0, 5).map((d) => row({ type: "deal", id: d.id, name: d.name, subtitle: d.account?.name }))}</Group>
+          {showDeals && deals.data?.items.length ? (
+            <Group title={accountId ? "This account's deals" : "Deals"}>
+              {deals.data.items.slice(0, accountId ? 10 : 5).map((d) => row({ type: "deal", id: d.id, name: d.name, subtitle: accountId ? d.stage : d.account?.name }))}
+            </Group>
           ) : null}
-          {enabled && accounts.data?.items.length ? (
+          {showDeals && accountDeals && deals.data && !deals.data.items.length && term.length < 2 ? <li className="px-2 py-3 text-center text-sm text-fg-muted">This account has no deals yet</li> : null}
+          {enabled && types.includes("company") && accounts.data?.items.length ? (
             <Group title="Accounts">{accounts.data.items.map((a) => row({ type: "company", id: a.id, name: a.name, subtitle: a.domain }))}</Group>
           ) : null}
-          {enabled && prospects.data && deals.data && accounts.data && !prospects.data.items.length && !deals.data.items.length && !accounts.data.items.length ? (
+          {enabled && [prospects, deals, accounts].every((list, index) => !types.includes(ALL[index]) || (list.data && !list.data.items.length)) ? (
             <li className="px-2 py-3 text-center text-sm text-fg-muted">Nothing matches</li>
           ) : null}
         </ul>

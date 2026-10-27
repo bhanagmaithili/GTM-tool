@@ -111,6 +111,7 @@ async def get_my_day(
         followups=followups,
         tasks=await repo.to_items(session, actor, task_rows),
         meetings=meetings,
+        to_close=await sources.to_close(session, me, day),
         deals=await _deals(session, me, tz, day.now),
         new_leads=await sources.new_leads(session, me, day),
         replies=await sources.replies(session, me, day),

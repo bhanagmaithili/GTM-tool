@@ -4326,6 +4326,51 @@
         "title": "HistoryEntry",
         "type": "object"
       },
+      "LevelSuggestion": {
+        "description": "What the attendee list implies, and how much of it could be seen.",
+        "properties": {
+          "confidence": {
+            "enum": [
+              "high",
+              "low"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "external_count": {
+            "title": "External Count",
+            "type": "integer"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "titles_known": {
+            "title": "Titles Known",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "confidence",
+          "rationale",
+          "external_count",
+          "titles_known"
+        ],
+        "title": "LevelSuggestion",
+        "type": "object"
+      },
       "ManualEmail": {
         "properties": {
           "count": {
@@ -4702,6 +4747,980 @@
         "title": "Meeting",
         "type": "object"
       },
+      "MeetingAccount": {
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "domain"
+        ],
+        "title": "MeetingAccount",
+        "type": "object"
+      },
+      "MeetingAttendee": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "internal": {
+            "title": "Internal",
+            "type": "boolean"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "organizer": {
+            "title": "Organizer",
+            "type": "boolean"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "exec",
+                  "vp",
+                  "director"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the invite, else from the matching prospect.",
+            "title": "Title"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "title",
+          "internal",
+          "organizer",
+          "seniority",
+          "prospect_id",
+          "linkedin_url"
+        ],
+        "title": "MeetingAttendee",
+        "type": "object"
+      },
+      "MeetingCounts": {
+        "properties": {
+          "needs_outcome": {
+            "title": "Needs Outcome",
+            "type": "integer"
+          },
+          "past": {
+            "title": "Past",
+            "type": "integer"
+          },
+          "upcoming": {
+            "title": "Upcoming",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "upcoming",
+          "needs_outcome",
+          "past"
+        ],
+        "title": "MeetingCounts",
+        "type": "object"
+      },
+      "MeetingDeal": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage"
+        ],
+        "title": "MeetingDeal",
+        "type": "object"
+      },
+      "MeetingDetail": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account_research": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's cached research: ICP analysis, intent, Hunter, competitors, news.",
+            "title": "Account Research"
+          },
+          "added_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added At"
+          },
+          "added_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attendees": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingAttendee"
+            },
+            "title": "Attendees",
+            "type": "array"
+          },
+          "attendees_preview": {
+            "description": "Up to four people from their side.",
+            "items": {
+              "$ref": "#/components/schemas/MeetingAttendee"
+            },
+            "title": "Attendees Preview",
+            "type": "array"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief"
+          },
+          "call_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Level"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingDeal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external_count": {
+            "title": "External Count",
+            "type": "integer"
+          },
+          "has_recording": {
+            "title": "Has Recording",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "internal": {
+            "title": "Internal",
+            "type": "boolean"
+          },
+          "join_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Join Url"
+          },
+          "level": {
+            "$ref": "#/components/schemas/MeetingLevel"
+          },
+          "manually_linked": {
+            "title": "Manually Linked",
+            "type": "boolean"
+          },
+          "needs_review": {
+            "description": "A client meeting with no account or no deal.",
+            "title": "Needs Review",
+            "type": "boolean"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/MeetingOutcome"
+          },
+          "prep": {
+            "$ref": "#/components/schemas/MeetingPrep"
+          },
+          "previous": {
+            "description": "Earlier meetings with the same account (or deal), newest first.",
+            "items": {
+              "$ref": "#/components/schemas/PastMeeting"
+            },
+            "title": "Previous",
+            "type": "array"
+          },
+          "recording": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What tl;dv captured: transcript, highlights, action items, risks, a follow-up draft.",
+            "title": "Recording"
+          },
+          "recording_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recording's page on tl;dv.",
+            "title": "Recording Page"
+          },
+          "rep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deal's AE, else the account's, else whoever's calendar it's on."
+          },
+          "research": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last web-intel run, as the legacy research pipeline stored it.",
+            "title": "Research"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "google_calendar, tldv, fireflies or manual.",
+            "title": "Source"
+          },
+          "status": {
+            "description": "\"scheduled\" until an outcome is logged; then an outcome value.",
+            "title": "Status",
+            "type": "string"
+          },
+          "story": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "top_seniority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "exec",
+                  "vp",
+                  "director"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most senior person from their side.",
+            "title": "Top Seniority"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "scheduled_at",
+          "status",
+          "type",
+          "call_level",
+          "internal",
+          "account",
+          "deal",
+          "rep",
+          "sdr",
+          "attendees_preview",
+          "external_count",
+          "top_seniority",
+          "prep",
+          "needs_review",
+          "join_url",
+          "source",
+          "score",
+          "has_recording",
+          "attendees",
+          "level",
+          "brief",
+          "story",
+          "research",
+          "recording",
+          "recording_page",
+          "account_research",
+          "outcome",
+          "manually_linked",
+          "added_by",
+          "added_at",
+          "previous"
+        ],
+        "title": "MeetingDetail",
+        "type": "object"
+      },
+      "MeetingLevel": {
+        "properties": {
+          "set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"manual\" once an AE picks it; a re-sync never overrides that.",
+            "title": "Source"
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/LevelSuggestion"
+          }
+        },
+        "required": [
+          "source",
+          "set_by",
+          "set_at",
+          "suggestion"
+        ],
+        "title": "MeetingLevel",
+        "type": "object"
+      },
+      "MeetingList": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/MeetingCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingListItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your next meeting (or the one happening now)."
+          },
+          "review_soon": {
+            "description": "Client meetings in the next 24 hours missing an account or deal.",
+            "title": "Review Soon",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "counts",
+          "next",
+          "review_soon"
+        ],
+        "title": "MeetingList",
+        "type": "object"
+      },
+      "MeetingListItem": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attendees_preview": {
+            "description": "Up to four people from their side.",
+            "items": {
+              "$ref": "#/components/schemas/MeetingAttendee"
+            },
+            "title": "Attendees Preview",
+            "type": "array"
+          },
+          "call_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Level"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingDeal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external_count": {
+            "title": "External Count",
+            "type": "integer"
+          },
+          "has_recording": {
+            "title": "Has Recording",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "internal": {
+            "title": "Internal",
+            "type": "boolean"
+          },
+          "join_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Join Url"
+          },
+          "needs_review": {
+            "description": "A client meeting with no account or no deal.",
+            "title": "Needs Review",
+            "type": "boolean"
+          },
+          "prep": {
+            "$ref": "#/components/schemas/MeetingPrep"
+          },
+          "rep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deal's AE, else the account's, else whoever's calendar it's on."
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "google_calendar, tldv, fireflies or manual.",
+            "title": "Source"
+          },
+          "status": {
+            "description": "\"scheduled\" until an outcome is logged; then an outcome value.",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "top_seniority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "exec",
+                  "vp",
+                  "director"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most senior person from their side.",
+            "title": "Top Seniority"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "scheduled_at",
+          "status",
+          "type",
+          "call_level",
+          "internal",
+          "account",
+          "deal",
+          "rep",
+          "sdr",
+          "attendees_preview",
+          "external_count",
+          "top_seniority",
+          "prep",
+          "needs_review",
+          "join_url",
+          "source",
+          "score",
+          "has_recording"
+        ],
+        "title": "MeetingListItem",
+        "type": "object"
+      },
+      "MeetingOptions": {
+        "properties": {
+          "call_levels": {
+            "description": "Hint lines: who it's for, then \"Run it as:\" and \"Next:\".",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Call Levels",
+            "type": "array"
+          },
+          "outcomes": {
+            "description": "Flags: held (it happened), closed (off the upcoming list).",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Types",
+            "type": "array"
+          },
+          "zippy_documents": {
+            "description": "Create with Zippy: {account}, {date}, {type}, {attendees} are filled in.",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Zippy Documents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "types",
+          "outcomes",
+          "call_levels",
+          "zippy_documents"
+        ],
+        "title": "MeetingOptions",
+        "type": "object"
+      },
+      "MeetingOutcome": {
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "next_steps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Steps"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "went_right": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Went Right"
+          },
+          "went_wrong": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Went Wrong"
+          }
+        },
+        "required": [
+          "notes",
+          "summary",
+          "minutes",
+          "score",
+          "went_right",
+          "went_wrong",
+          "next_steps"
+        ],
+        "title": "MeetingOutcome",
+        "type": "object"
+      },
+      "MeetingPrep": {
+        "properties": {
+          "brief": {
+            "description": "An AI brief was written (pre_brief).",
+            "title": "Brief",
+            "type": "boolean"
+          },
+          "intel": {
+            "description": "Web intel has been run (research_data).",
+            "title": "Intel",
+            "type": "boolean"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the pre-meeting email went to the rep.",
+            "title": "Sent At"
+          },
+          "story": {
+            "description": "A demo story exists (demo_strategy).",
+            "title": "Story",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "brief",
+          "intel",
+          "story",
+          "sent_at"
+        ],
+        "title": "MeetingPrep",
+        "type": "object"
+      },
       "MyDay": {
         "description": "Everything that's yours to do today, in one place, in your time zone.",
         "properties": {
@@ -4768,6 +5787,14 @@
             },
             "title": "Tasks",
             "type": "array"
+          },
+          "to_close": {
+            "description": "Your meetings from the last three days with no outcome logged.",
+            "items": {
+              "$ref": "#/components/schemas/Meeting"
+            },
+            "title": "To Close",
+            "type": "array"
           }
         },
         "required": [
@@ -4776,6 +5803,7 @@
           "followups",
           "tasks",
           "meetings",
+          "to_close",
           "deals",
           "new_leads",
           "replies",
@@ -4928,6 +5956,67 @@
           "offset"
         ],
         "title": "Page[ProspectListItem]",
+        "type": "object"
+      },
+      "PastMeeting": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "scheduled_at",
+          "status",
+          "type",
+          "summary"
+        ],
+        "title": "PastMeeting",
         "type": "object"
       },
       "PeopleSearchRequest": {
@@ -9345,6 +10434,275 @@
         "summary": "Set My Preference",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v2/meetings": {
+      "get": {
+        "description": "Upcoming soonest first; the rest newest first. Mine is what's on my calendar or my deals and accounts.",
+        "operationId": "list_meetings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "upcoming",
+              "enum": [
+                "upcoming",
+                "needs_outcome",
+                "past"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "mine",
+              "enum": [
+                "mine",
+                "team"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A teammate's id, or \"unassigned\".",
+            "in": "query",
+            "name": "rep",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A teammate's id, or \"unassigned\".",
+              "title": "Rep"
+            }
+          },
+          {
+            "description": "Title, account, or an attendee's name or email.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Title, account, or an attendee's name or email.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Type",
+              "type": "array"
+            }
+          },
+          {
+            "description": "L1, L2, L3 or \"none\".",
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "L1, L2, L3 or \"none\".",
+              "items": {
+                "type": "string"
+              },
+              "title": "Level",
+              "type": "array"
+            }
+          },
+          {
+            "description": "review: no account or no deal.",
+            "in": "query",
+            "name": "prep",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ready",
+                    "missing",
+                    "review"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "review: no account or no deal.",
+              "title": "Prep"
+            }
+          },
+          {
+            "description": "google_calendar, tldv, fireflies or manual.",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "google_calendar, tldv, fireflies or manual.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Source",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "internal",
+            "required": false,
+            "schema": {
+              "default": "exclude",
+              "enum": [
+                "exclude",
+                "only",
+                "include"
+              ],
+              "title": "Internal",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Meetings",
+        "tags": [
+          "meetings"
+        ]
+      }
+    },
+    "/api/v2/meetings/options": {
+      "get": {
+        "operationId": "get_meeting_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Meeting Options",
+        "tags": [
+          "meetings"
+        ]
+      }
+    },
+    "/api/v2/meetings/{meeting_id}": {
+      "get": {
+        "description": "Everything the meeting page shows: who's in the room, the prep, the outcome and the earlier meetings.",
+        "operationId": "get_meeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Meeting",
+        "tags": [
+          "meetings"
         ]
       }
     },

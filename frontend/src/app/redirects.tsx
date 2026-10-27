@@ -28,3 +28,9 @@ export function ProspectRedirect() {
   const { id = "" } = useParams();
   return <Navigate to={`/prospects/${id}`} replace />;
 }
+
+/** /meetings/manage and /pre-meeting-assistance: the meetings list (keeping the quick-create "New meeting"). */
+export function MeetingsRedirect() {
+  const params = new URLSearchParams(useLocation().search);
+  return <Navigate to={params.get("new") === "meeting" ? "/meetings?new=meeting" : "/meetings"} replace />;
+}

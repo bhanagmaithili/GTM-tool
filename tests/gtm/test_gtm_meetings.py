@@ -1,0 +1,140 @@
+"""Meetings: upcoming, needing an outcome and past; filters; one meeting with who's in the room, prep and outcome."""
+from __future__ import annotations
+
+import json
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import text
+
+from gtm.modules.meetings.levels import seniority, suggest_level
+from gtm.platform.types import utc_now_naive
+from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
+
+
+async def _meeting(session, title, **columns):
+    now = utc_now_naive()
+    values = {"status": "scheduled", "meeting_type": "discovery", "manually_linked": False, "is_internal": False, "created_at": now, "updated_at": now, **columns}
+    for key in ("attendees", "research_data"):
+        if key in values and not isinstance(values[key], str):
+            values[key] = json.dumps(values[key])
+    return await insert_row(session, "meetings", title=title, **values)
+
+
+async def _list(api, user, role="ae", **params):
+    query = "&".join(f"{k}={v}" for k, v in params.items())
+    return (await api.get(f"/api/v2/meetings?{query}", headers=bearer(token_for(user, role)))).json()
+
+
+async def test_meetings_split_into_upcoming_needing_an_outcome_and_past(api, db_session):
+    me, other = await make_user(db_session, role="ae"), await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Split Co", assigned_to_id=me)
+    deal = await make_deal(db_session, account, assigned_to_id=me)
+    now = utc_now_naive()
+    mine = {"company_id": account, "deal_id": deal, "owner_user_id": other}
+    later = await _meeting(db_session, "Demo next week", scheduled_at=now + timedelta(days=2), **mine)
+    live = await _meeting(db_session, "Happening now", scheduled_at=now - timedelta(minutes=30), **mine)
+    ended = await _meeting(db_session, "This morning", scheduled_at=now - timedelta(hours=3), **mine)
+    old = await _meeting(db_session, "A month ago", scheduled_at=now - timedelta(days=30), **mine)
+    held = await _meeting(db_session, "Held", scheduled_at=now - timedelta(days=2), status="completed", **mine)
+    called_off = await _meeting(db_session, "Called off", scheduled_at=now + timedelta(days=1), status="cancelled", **mine)
+    theirs = await _meeting(db_session, "Someone else's", scheduled_at=now + timedelta(days=1), owner_user_id=other)
+    internal = await _meeting(db_session, "Team sync", scheduled_at=now + timedelta(days=1), owner_user_id=me, is_internal=True)
+
+    upcoming = await _list(api, me)
+    assert [m["id"] for m in upcoming["items"]] == [str(live), str(later)]
+    assert upcoming["counts"] == {"upcoming": 2, "needs_outcome": 1, "past": 4} and upcoming["next"]["id"] == str(live)
+    assert [m["id"] for m in (await _list(api, me, view="needs_outcome"))["items"]] == [str(ended)]
+    assert [m["id"] for m in (await _list(api, me, view="past"))["items"]] == [str(called_off), str(ended), str(held), str(old)]
+    assert str(theirs) in {m["id"] for m in (await _list(api, me, scope="team"))["items"]}
+    assert str(theirs) not in {m["id"] for m in upcoming["items"]}
+    assert [m["id"] for m in (await _list(api, me, internal="only"))["items"]] == [str(internal)]
+    item = upcoming["items"][1]
+    assert item["rep"]["id"] == str(me) and item["account"]["name"] == "Split Co" and item["deal"]["stage"] == "demo_done"
+
+
+async def test_filters_search_types_levels_prep_and_the_24_hour_review(api, db_session):
+    me = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Filter Co", assigned_to_id=me)
+    deal = await make_deal(db_session, account, assigned_to_id=me)
+    soon = utc_now_naive() + timedelta(hours=5)
+    briefed = await _meeting(db_session, "Briefed demo", scheduled_at=soon, company_id=account, deal_id=deal, meeting_type="demo", call_level="L2", pre_brief="Ready.")
+    unlinked = await _meeting(db_session, "No deal yet", scheduled_at=soon, company_id=account, owner_user_id=me,
+                              attendees=[{"name": "Ana", "email": "ana@buyer.example"}])  # fmt: skip
+
+    async def ids(**params):
+        return [m["id"] for m in (await _list(api, me, **params))["items"]]
+
+    assert await ids(q="buyer.example") == [str(unlinked)]
+    assert await ids(type="demo") == [str(briefed)]
+    assert await ids(level="none") == [str(unlinked)]
+    assert await ids(prep="ready") == [str(briefed)] and await ids(prep="missing") == [str(unlinked)]
+    assert await ids(prep="review") == [str(unlinked)]
+    body = await _list(api, me)
+    assert body["review_soon"] == 1
+    assert {m["id"]: m["needs_review"] for m in body["items"]} == {str(briefed): False, str(unlinked): True}
+    assert (await api.get("/api/v2/meetings?rep=nobody", headers=bearer(token_for(me, "ae")))).status_code == 400
+
+
+async def test_a_meeting_shows_who_is_in_the_room_its_prep_its_outcome_and_the_earlier_ones(api, db_session):
+    me = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Room Co")
+    known = await make_prospect(db_session, account, first_name="Kim", last_name="Ray", title="VP Professional Services", email="kim@room.example")
+    now = utc_now_naive()
+    earlier = await _meeting(db_session, "Intro", scheduled_at=now - timedelta(days=10), status="completed", company_id=account, ai_summary="Agreed to a demo.")
+    meeting = await _meeting(
+        db_session, "Room demo", scheduled_at=now - timedelta(hours=2), company_id=account, external_source="tldv",
+        meeting_url="https://tldv.io/app/meetings/abc", raw_notes="They want a PoC.", meeting_score=80, next_steps="Send the scope.",
+        attendees=[
+            {"name": "Rep", "email": "rep@beacon.li", "role": "organizer"},
+            {"name": "Kim Ray", "email": "KIM@room.example", "contact_id": str(known)},
+            {"name": "Sam Lee", "email": "sam@room.example", "title": "SVP Delivery"},
+        ],
+        research_data={"tldv": {"action_items": [{"text": "Send the scope"}], "follow_up_email_draft": "Hi Kim"}},
+    )  # fmt: skip
+    await db_session.execute(
+        text("UPDATE companies SET enrichment_cache = :cache WHERE id = :id"),
+        {"cache": json.dumps({"icp_analysis": {"data": {"beacon_angle": "Capacity"}, "analyzed_at": "2026-10-01"}}), "id": account},
+    )
+
+    d = (await api.get(f"/api/v2/meetings/{meeting}", headers=bearer(token_for(me, "ae")))).json()
+
+    assert [(a["name"], a["internal"], a["seniority"]) for a in d["attendees"]] == [("Kim Ray", False, "vp"), ("Sam Lee", False, "exec"), ("Rep", True, None)]
+    assert d["attendees"][0]["prospect_id"] == str(known) and d["attendees"][0]["title"] == "VP Professional Services"
+    assert d["top_seniority"] == "exec" and d["external_count"] == 2
+    assert d["level"]["suggestion"]["level"] == "L3" and d["level"]["suggestion"]["confidence"] == "high"
+    assert d["research"] is None and d["prep"]["intel"] is False and d["recording"]["follow_up_email_draft"] == "Hi Kim"
+    assert d["join_url"] is None and d["recording_page"] == "https://tldv.io/app/meetings/abc" and d["has_recording"] is True
+    assert d["outcome"]["notes"] == "They want a PoC." and d["outcome"]["score"] == 80 and d["outcome"]["next_steps"] == "Send the scope."
+    assert [(p["id"], p["summary"]) for p in d["previous"]] == [(str(earlier), "Agreed to a demo.")]
+    assert d["account_research"] == {"icp_analysis": {"beacon_angle": "Capacity"}}
+    missing = await api.get(f"/api/v2/meetings/{account}", headers=bearer(token_for(me, "ae")))
+    assert missing.status_code == 404
+
+
+async def test_options_carry_the_outcome_flags_and_the_sop_guidance(api, db_session):
+    me = await make_user(db_session, role="sdr")
+    options = (await api.get("/api/v2/meetings/options", headers=bearer(token_for(me, "sdr")))).json()
+    held = [o["value"] for o in options["outcomes"] if o["flags"].get("held")]
+    assert held == ["completed"] and {o["value"] for o in options["outcomes"]} == {"completed", "no_show", "rescheduled", "cancelled"}
+    assert all("Next:" in level["hint"] for level in options["call_levels"])
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("Senior Vice President, Delivery", "exec"), ("CHRO", "exec"), ("Founder & CEO", "exec"), ("VP, Implementation", "vp"),
+        ("Vice President, Delivery", "vp"), ("Head of Professional Services", "vp"), ("AVP, Global Services", "director"),
+        ("Senior Director, PMO", "director"), ("Program Manager", None), (None, None),
+    ],
+)  # fmt: skip
+def test_seniority_reads_titles_like_the_sop(title, expected):
+    assert seniority(title) == expected
+
+
+def test_the_suggested_level_puts_seniority_before_group_size():
+    assert suggest_level([{"name": "Ana", "title": "SVP Delivery"}]).level == "L3"
+    group = suggest_level([{"name": "A", "title": "Director"}, {"name": "B"}])
+    assert (group.level, group.confidence) == ("L2", "low")
+    assert suggest_level([{"name": "C", "title": "VP Implementation"}]).model_dump()["confidence"] == "high"
+    assert suggest_level([]).level is None

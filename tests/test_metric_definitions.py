@@ -41,6 +41,11 @@ class MeetingHappenedTests(unittest.TestCase):
         m = FakeMeeting(scheduled_at=datetime.utcnow() - timedelta(days=1), status="cancelled")
         self.assertFalse(meeting_happened(m))
 
+    def test_no_show_and_rescheduled_never_happened(self) -> None:
+        for status in ("no_show", "rescheduled"):
+            m = FakeMeeting(scheduled_at=datetime.utcnow() - timedelta(days=1), status=status)
+            self.assertFalse(meeting_happened(m), status)
+
     def test_past_non_cancelled_is_inferred_done(self) -> None:
         # Reps rarely flip statuses by hand — a past, non-cancelled meeting
         # counts. This inference is what the dashboard always used; the

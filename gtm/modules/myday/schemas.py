@@ -128,6 +128,7 @@ class MyDay(BaseModel):
     followups: list[FollowUp]
     tasks: list[TaskItem] = Field(description="Tasks and sequence steps due today or overdue by up to a week.")
     meetings: list[Meeting]
+    to_close: list[Meeting] = Field(description="Your meetings from the last three days with no outcome logged.")
     deals: list[DealAttention]
     new_leads: list[NewLead]
     replies: list[Reply]

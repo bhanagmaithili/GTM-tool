@@ -531,6 +531,9 @@ MEETING_DEDUP_TOLERANCE_SECONDS = 5 * 60
 # shared inference in `meeting_happened` also treats a past, non-cancelled
 # meeting as done, matching what the dashboard has always shown.
 HELD_MEETING_STATUSES = frozenset({"held", "completed", "done"})
+# Outcomes a rep logs that say it did NOT happen (the rebuilt Meetings page sets
+# no_show and rescheduled alongside cancelled).
+NOT_HELD_MEETING_STATUSES = frozenset({"cancelled", "no_show", "rescheduled"})
 
 
 def meeting_happened(row, now: Optional[datetime] = None) -> bool:
@@ -544,7 +547,7 @@ def meeting_happened(row, now: Optional[datetime] = None) -> bool:
     status = str(getattr(row, "status", "") or "").strip().lower()
     if status in HELD_MEETING_STATUSES:
         return True
-    if status == "cancelled":
+    if status in NOT_HELD_MEETING_STATUSES:
         return False
     scheduled_at = getattr(row, "scheduled_at", None)
     now = now or datetime.utcnow()

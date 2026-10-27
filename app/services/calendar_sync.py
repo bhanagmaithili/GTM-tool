@@ -404,9 +404,10 @@ async def sync_calendar_events(
                     changed = True
                 if existing.title != event.title[:200]:
                     existing.title = event.title[:200]
-                    changed = True
-                if existing.meeting_type != meeting_type:
-                    existing.meeting_type = meeting_type
+                    # The type is read from the title, so it's re-read only when the
+                    # title changes: a type the rep set by hand survives every sync.
+                    if existing.meeting_type != meeting_type:
+                        existing.meeting_type = meeting_type
                     changed = True
                 # Don't stomp ownership: a calendar event with N Beacon
                 # attendees is upserted by N user syncs. First non-NULL owner

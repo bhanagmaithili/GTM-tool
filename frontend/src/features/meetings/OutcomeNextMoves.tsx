@@ -1,0 +1,112 @@
+import { ArrowRightLeft, ListPlus, Mail } from "lucide-react";
+import { useState } from "react";
+
+import { StageMoveDialog } from "@/features/deals/StageMoveDialog";
+import { useDealPatch } from "@/features/deals/useDealPatch";
+import { NewTaskDialog } from "@/features/tasks/NewTaskDialog";
+import { useGetDeal, useGetDealOptions } from "@/shared/api/generated/deals/deals";
+import type { MeetingDetail, TeamMember } from "@/shared/api/generated/model";
+import { Button, Input, Select } from "@/shared/ui";
+import { Block } from "./BriefSections";
+import { gmailDraft, theirEmails } from "./followUp";
+
+interface Props {
+  meeting: MeetingDetail;
+  held: boolean;
+  missed: boolean;
+  canEdit: boolean;
+  team: TeamMember[] | undefined;
+  meId: string | undefined;
+}
+
+// After a held first meeting the deal usually moves from Demo Scheduled to Demo Done: that's the demos-done count.
+const SUGGESTED_NEXT: Record<string, string> = { demo_scheduled: "demo_done", meeting_scheduled: "demo_done" };
+
+/** What to do now: move the deal and set its next step when it was held; win them back when it wasn't. */
+export function OutcomeNextMoves({ meeting: m, held, missed, canEdit, team, meId }: Props) {
+  const deal = useGetDeal(m.deal?.id ?? "", { query: { enabled: Boolean(m.deal) } });
+  const { data: options } = useGetDealOptions({ query: { staleTime: 5 * 60_000 } });
+  const save = useDealPatch(m.deal?.id ?? "");
+  const [moveTo, setMoveTo] = useState<string | null>(null);
+  const [step, setStep] = useState("");
+  const [task, setTask] = useState<string | null>(null);
+  const d = deal.data;
+  const suggested = d ? SUGGESTED_NEXT[d.stage] : undefined;
+  const to = theirEmails(m.attendees);
+  const record = m.deal ? { type: "deal" as const, id: m.deal.id, name: m.deal.name } : m.account ? { type: "company" as const, id: m.account.id, name: m.account.name } : undefined;
+  if (!canEdit || (!held && !missed)) return null;
+
+  return (
+    <Block title="Next moves">
+      <div className="flex flex-col gap-3 rounded-lg border border-line p-3 text-sm">
+        {held && d ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-fg-muted">The deal is in</span>
+              <span className="font-medium text-fg">{options?.stages.find((s) => s.id === d.stage)?.label ?? d.stage}</span>
+              {suggested ? (
+                <Button size="sm" variant="primary" onClick={() => setMoveTo(suggested)}>
+                  <ArrowRightLeft /> Move to {options?.stages.find((s) => s.id === suggested)?.label ?? suggested}
+                </Button>
+              ) : null}
+              <Select aria-label="Move the deal to" value="" onChange={(e) => e.target.value && setMoveTo(e.target.value)} className="h-7 w-auto">
+                <option value="">{suggested ? "Another stage…" : "Move the deal…"}</option>
+                {(options?.stages ?? [])
+                  .filter((s) => s.id !== d.stage)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+              </Select>
+            </div>
+            <form
+              className="flex flex-wrap items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (step.trim()) void save({ next_step: step.trim() }).then(() => setStep(""));
+              }}
+            >
+              <span className="text-fg-muted">Next step: {d.next_step || "none yet"}</span>
+              <Input value={step} onChange={(e) => setStep(e.target.value)} placeholder="What happens next, and when?" aria-label="The deal's next step" className="h-7 min-w-48 flex-1" />
+              {!step && m.outcome.next_steps ? (
+                <Button type="button" size="sm" variant="ghost" onClick={() => setStep((m.outcome.next_steps ?? "").split("\n")[0].slice(0, 240))}>
+                  Use the debrief's
+                </Button>
+              ) : null}
+              <Button type="submit" size="sm" disabled={!step.trim()}>
+                Set next step
+              </Button>
+            </form>
+          </>
+        ) : null}
+        {held && !m.deal ? <p className="text-fg-muted">Link the deal to move it on and set its next step from here.</p> : null}
+        {missed ? <p className="text-fg">They didn't make it. Find another time while it's fresh.</p> : null}
+        <div className="flex flex-wrap gap-2">
+          {to.length ? (
+            <Button asChild size="sm">
+              <a
+                href={gmailDraft(
+                  missed
+                    ? { to, subject: `New time for ${m.title}?`, body: "Hi,\n\nSorry we missed each other today. Would one of these times work instead?\n\n- \n- \n\nThanks," }
+                    : { to, subject: `Thank you: ${m.title}`, body: m.outcome.minutes ?? "" },
+                )}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Mail /> {missed ? "Email them a new time" : m.outcome.minutes ? "Email the recap" : "Email a thank-you"}
+              </a>
+            </Button>
+          ) : null}
+          {record ? (
+            <Button size="sm" onClick={() => setTask(missed ? `Reschedule ${m.title}` : `Follow up on ${m.title}`)}>
+              <ListPlus /> {missed ? "Task to reschedule" : "Add a follow-up task"}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      {d ? <StageMoveDialog move={moveTo ? { deal: d, to: moveTo } : null} options={options} onClose={() => setMoveTo(null)} /> : null}
+      {task && record ? <NewTaskDialog team={team} meId={meId} record={record} initialTitle={task} onClose={() => setTask(null)} /> : null}
+    </Block>
+  );
+}

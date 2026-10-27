@@ -16,12 +16,14 @@ interface Props {
   /** Opened from a record: the task is about it. */
   record?: PickedRecord;
   morningHour?: number;
+  /** A suggested title the rep can change. */
+  initialTitle?: string;
 }
 
 /** A to-do for you or a teammate, on a prospect, deal or account, due when it should happen. */
-export function NewTaskDialog({ onClose, team, meId, record: fixed, morningHour = 9 }: Props) {
+export function NewTaskDialog({ onClose, team, meId, record: fixed, morningHour = 9, initialTitle = "" }: Props) {
   const refresh = useRefreshTasks();
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle);
   const [record, setRecord] = useState<PickedRecord | null>(fixed ?? null);
   const [due, setDue] = useState(() => toLocalInput(snoozeTo("tomorrow", new Date(), morningHour)));
   const [priority, setPriority] = useState<"low" | "medium" | "high">("medium");

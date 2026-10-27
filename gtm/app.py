@@ -8,6 +8,7 @@ from gtm.modules.accounts.api import router as accounts_router
 from gtm.modules.calls.api import router as calls_router
 from gtm.modules.deals.api import router as deals_router
 from gtm.modules.me.api import router as me_router
+from gtm.modules.meetings.api import router as meetings_router
 from gtm.modules.myday.api import router as myday_router
 from gtm.modules.outreach.api import router as outreach_router
 from gtm.modules.prospecting.api import router as prospecting_router
@@ -30,6 +31,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     outreach_router,
     tasks_router,
     myday_router,
+    meetings_router,
     prospecting_router,
     people_router,
 )

@@ -19,6 +19,7 @@ import { Button, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, toast
 import { mergeDay } from "./dayItems";
 import { CatchUpNote, MeetingsToday, Panel, Suggestions } from "./DayPanels";
 import { DoNow } from "./DoNow";
+import { MeetingsToClose } from "./MeetingsToClose";
 import { MyNumbers } from "./MyNumbers";
 import { DealsNeedingYou, NewLeads, Replies } from "./WorkLists";
 
@@ -177,6 +178,11 @@ export function MyDayPage() {
             <Panel title="Today's meetings" count={d.meetings.length} className="order-1">
               <MeetingsToday meetings={d.meetings} now={now} />
             </Panel>
+            {d.to_close.length ? (
+              <Panel title="Log what happened" count={d.to_close.length} className="order-1">
+                <MeetingsToClose meetings={d.to_close} now={now} canAct={canAct} />
+              </Panel>
+            ) : null}
             {d.suggestions.length ? (
               <Panel title="Waiting for your decision" count={d.suggestions.length} className="order-3">
                 <Suggestions items={d.suggestions} now={now} personId={isMe ? undefined : d.person.id} />

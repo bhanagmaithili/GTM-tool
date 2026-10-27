@@ -7,7 +7,7 @@ import { ToastProvider } from "./lib/ToastContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { AppProviders } from "@/app/providers";
 import { PilotGate } from "@/app/PilotGate";
-import { PipelineRedirect, ProspectRedirect, ProspectsRedirect } from "@/app/redirects";
+import { MeetingsRedirect, PipelineRedirect, ProspectRedirect, ProspectsRedirect } from "@/app/redirects";
 import { useMe } from "@/shared/session/me";
 
 // Lazy — the aircall-everywhere SDK is heavy and only ~a few reps enable the
@@ -21,10 +21,7 @@ const Companies = lazy(() => import("./pages/Companies"));
 const CompanyDetail = lazy(() => import("./pages/CompanyDetail"));
 const MarketingInbound = lazy(() => import("./pages/MarketingInbound"));
 const MarketingFunnel = lazy(() => import("./pages/MarketingFunnel"));
-const Meetings = lazy(() => import("./pages/Meetings"));
-const MeetingDetail = lazy(() => import("./pages/MeetingDetail"));
 const SalesAnalytics = lazy(() => import("./pages/SalesAnalytics"));
-const PreMeetingAssistance = lazy(() => import("./pages/PreMeetingAssistance"));
 const AccountSourcing = lazy(() => import("./pages/AccountSourcing"));
 const AccountSourcingCompanyDetail = lazy(() => import("./pages/AccountSourcingCompanyDetail"));
 const TeamManagement = lazy(() => import("./pages/TeamManagement"));
@@ -43,6 +40,8 @@ const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
 const SequencesPage = lazy(() => import("@/features/outreach/SequencesPage"));
 const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
 const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
+const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage"));
+const MeetingRecordPage = lazy(() => import("@/features/meetings/MeetingRecordPage"));
 
 function PageSkeleton() {
   return (
@@ -169,10 +168,10 @@ export default function App() {
                     <Route path="funnel" element={<Navigate to="../overall" replace />} />
                   </Route>
                   <Route path="contacts/:id" element={<ProspectRedirect />} />
-                  <Route path="meetings" element={<PreMeetingAssistance />} />
-                  <Route path="meetings/manage" element={<Meetings />} />
-                  <Route path="pre-meeting-assistance" element={<PreMeetingAssistance />} />
-                  <Route path="meetings/:id" element={<MeetingDetail />} />
+                  <Route path="meetings" element={<MeetingsPage />} />
+                  <Route path="meetings/manage" element={<MeetingsRedirect />} />
+                  <Route path="pre-meeting-assistance" element={<MeetingsRedirect />} />
+                  <Route path="meetings/:id" element={<MeetingRecordPage />} />
                   <Route path="deals" element={<DealsPage />} />
                   <Route path="deals/:id" element={<DealRecordPage />} />
                   <Route path="sales-analytics" element={<SalesAnalytics />} />

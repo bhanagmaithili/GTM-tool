@@ -30,7 +30,7 @@ _meetings = table(
     "meetings",
     column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
     column("status", String), column("meeting_type", String), column("call_level", String), column("meeting_url", Text),
-    column("pre_brief", Text), column("owner_user_id", UUID), column("is_internal", Boolean),
+    column("pre_brief", Text), column("owner_user_id", UUID), column("is_internal", Boolean), column("external_source", String),
 )  # fmt: skip
 _activities = table(
     "activities",
@@ -51,10 +51,15 @@ _notifications = table(
 # A follow-up on someone who's said no, booked or bounced isn't work.
 DONE_SEQUENCE_STATUSES = ("not_interested", "meeting_booked", "bounced", "unsubscribed", "do_not_contact")
 SUGGESTION_TYPES = ("meeting_booked_suggest_deal",)
+# Outcomes that take a meeting off today's list.
+NOT_HAPPENING = ("cancelled", "no_show", "rescheduled")
 LEAD_WINDOW = timedelta(days=7)
 REPLY_WINDOW = timedelta(days=3)
 SUGGESTION_WINDOW = timedelta(days=14)
 LIST_CAP = 100
+# A meeting counts as over an hour after it starts; its outcome is asked for over the next three days.
+ENDED = timedelta(hours=1)
+CLOSE_WINDOW = timedelta(days=3)
 
 
 def owned_by(me: uuid.UUID):
@@ -115,29 +120,42 @@ def my_deal_ids(me: uuid.UUID):
     return select(_deals.c.id).where(_deals.c.deleted_at.is_(None), or_(_deals.c.assigned_to_id == me, _deals.c.sdr_id == me))
 
 
+def _meeting_rows(*where):
+    m = _meetings
+    return (
+        select(m, companies.c.name.label("account_name"), _deals.c.name.label("deal_name"))
+        .outerjoin(companies, companies.c.id == m.c.company_id)
+        .outerjoin(_deals, _deals.c.id == m.c.deal_id)
+        .where(m.c.is_internal.is_not(True), *where)
+    )
+
+
+def _to_meeting(r: Any) -> Meeting:
+    return Meeting(
+        id=r.id, title=r.title or "Meeting", at=r.scheduled_at, status=r.status, meeting_type=r.meeting_type, call_level=r.call_level,
+        account=Ref(id=r.company_id, name=r.account_name) if r.company_id and r.account_name else None,
+        deal=Ref(id=r.deal_id, name=r.deal_name) if r.deal_id and r.deal_name else None,
+        # tl;dv keeps its recording page in meeting_url, not a link to join.
+        url=None if r.external_source == "tldv" else r.meeting_url, has_brief=bool((r.pre_brief or "").strip()),
+    )  # fmt: skip
+
+
+def _mine(me: uuid.UUID):
+    return or_(_meetings.c.owner_user_id == me, _meetings.c.deal_id.in_(my_deal_ids(me)))
+
+
 async def meetings(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Meeting]:
     m = _meetings
-    rows = (
-        await session.execute(
-            select(m, companies.c.name.label("account_name"), _deals.c.name.label("deal_name"))
-            .outerjoin(companies, companies.c.id == m.c.company_id)
-            .outerjoin(_deals, _deals.c.id == m.c.deal_id)
-            .where(
-                m.c.scheduled_at >= day.start, m.c.scheduled_at < day.end, m.c.is_internal.is_not(True),
-                func.coalesce(m.c.status, "") != "cancelled", or_(m.c.owner_user_id == me, m.c.deal_id.in_(my_deal_ids(me))),
-            )  # fmt: skip
-            .order_by(m.c.scheduled_at)
-        )
-    ).all()
-    return [
-        Meeting(
-            id=r.id, title=r.title or "Meeting", at=r.scheduled_at, status=r.status, meeting_type=r.meeting_type, call_level=r.call_level,
-            account=Ref(id=r.company_id, name=r.account_name) if r.company_id and r.account_name else None,
-            deal=Ref(id=r.deal_id, name=r.deal_name) if r.deal_id and r.deal_name else None,
-            url=r.meeting_url, has_brief=bool((r.pre_brief or "").strip()),
-        )  # fmt: skip
-        for r in rows
-    ]
+    query = _meeting_rows(m.c.scheduled_at >= day.start, m.c.scheduled_at < day.end, func.coalesce(m.c.status, "").not_in(NOT_HAPPENING), _mine(me))
+    return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at))).all()]
+
+
+async def to_close(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Meeting]:
+    """Your meetings from the last few days that ended with nothing logged: say what happened while it's fresh."""
+    m = _meetings
+    window = (m.c.scheduled_at >= day.now - CLOSE_WINDOW, m.c.scheduled_at < day.now - ENDED)
+    query = _meeting_rows(*window, func.coalesce(m.c.status, "scheduled") == "scheduled", _mine(me))
+    return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at.desc()).limit(10))).all()]
 
 
 async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[NewLead]:

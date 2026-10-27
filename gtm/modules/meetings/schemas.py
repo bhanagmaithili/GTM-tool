@@ -1,0 +1,129 @@
+from __future__ import annotations
+
+import uuid
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from gtm.modules.meetings.levels import LevelSuggestion, Seniority
+from gtm.platform.picklists import PicklistOption
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import UtcDatetime
+
+MeetingView = Literal["upcoming", "needs_outcome", "past"]
+
+
+class MeetingAccount(BaseModel):
+    id: uuid.UUID
+    name: str
+    domain: str | None
+
+
+class MeetingDeal(BaseModel):
+    id: uuid.UUID
+    name: str
+    stage: str | None
+
+
+class MeetingAttendee(BaseModel):
+    name: str | None
+    email: str | None
+    title: str | None = Field(description="From the invite, else from the matching prospect.")
+    internal: bool
+    organizer: bool
+    seniority: Seniority | None
+    prospect_id: uuid.UUID | None
+    linkedin_url: str | None
+
+
+class MeetingPrep(BaseModel):
+    brief: bool = Field(description="An AI brief was written (pre_brief).")
+    intel: bool = Field(description="Web intel has been run (research_data).")
+    story: bool = Field(description="A demo story exists (demo_strategy).")
+    sent_at: UtcDatetime | None = Field(description="When the pre-meeting email went to the rep.")
+
+
+class MeetingListItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    scheduled_at: UtcDatetime | None
+    status: str = Field(description='"scheduled" until an outcome is logged; then an outcome value.')
+    type: str | None
+    call_level: str | None
+    internal: bool
+    account: MeetingAccount | None
+    deal: MeetingDeal | None
+    rep: PersonRef | None = Field(description="The deal's AE, else the account's, else whoever's calendar it's on.")
+    sdr: PersonRef | None
+    attendees_preview: list[MeetingAttendee] = Field(description="Up to four people from their side.")
+    external_count: int
+    top_seniority: Seniority | None = Field(description="The most senior person from their side.")
+    prep: MeetingPrep
+    needs_review: bool = Field(description="A client meeting with no account or no deal.")
+    join_url: str | None
+    source: str | None = Field(description="google_calendar, tldv, fireflies or manual.")
+    score: int | None
+    has_recording: bool
+
+
+class MeetingCounts(BaseModel):
+    upcoming: int
+    needs_outcome: int
+    past: int
+
+
+class MeetingList(BaseModel):
+    items: list[MeetingListItem]
+    total: int
+    counts: MeetingCounts
+    next: MeetingListItem | None = Field(description="Your next meeting (or the one happening now).")
+    review_soon: int = Field(description="Client meetings in the next 24 hours missing an account or deal.")
+
+
+class PastMeeting(BaseModel):
+    id: uuid.UUID
+    title: str
+    scheduled_at: UtcDatetime | None
+    status: str
+    type: str | None
+    summary: str | None
+
+
+class MeetingOutcome(BaseModel):
+    notes: str | None
+    summary: str | None
+    minutes: str | None
+    score: int | None
+    went_right: str | None
+    went_wrong: str | None
+    next_steps: str | None
+
+
+class MeetingLevel(BaseModel):
+    source: str | None = Field(description='"manual" once an AE picks it; a re-sync never overrides that.')
+    set_by: PersonRef | None
+    set_at: UtcDatetime | None
+    suggestion: LevelSuggestion
+
+
+class MeetingDetail(MeetingListItem):
+    attendees: list[MeetingAttendee]
+    level: MeetingLevel
+    brief: str | None
+    story: str | None
+    research: dict[str, Any] | None = Field(description="The last web-intel run, as the legacy research pipeline stored it.")
+    recording: dict[str, Any] | None = Field(description="What tl;dv captured: transcript, highlights, action items, risks, a follow-up draft.")
+    recording_page: str | None = Field(description="The recording's page on tl;dv.")
+    account_research: dict[str, Any] | None = Field(description="The account's cached research: ICP analysis, intent, Hunter, competitors, news.")
+    outcome: MeetingOutcome
+    manually_linked: bool
+    added_by: PersonRef | None
+    added_at: UtcDatetime | None
+    previous: list[PastMeeting] = Field(description="Earlier meetings with the same account (or deal), newest first.")
+
+
+class MeetingOptions(BaseModel):
+    types: list[PicklistOption]
+    outcomes: list[PicklistOption] = Field(description="Flags: held (it happened), closed (off the upcoming list).")
+    call_levels: list[PicklistOption] = Field(description='Hint lines: who it\'s for, then "Run it as:" and "Next:".')
+    zippy_documents: list[PicklistOption] = Field(description="Create with Zippy: {account}, {date}, {type}, {attendees} are filled in.")

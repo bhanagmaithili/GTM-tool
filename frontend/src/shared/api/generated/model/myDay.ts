@@ -31,4 +31,6 @@ export interface MyDay {
   suggestions: Suggestion[];
   /** Tasks and sequence steps due today or overdue by up to a week. */
   tasks: TaskItem[];
+  /** Your meetings from the last three days with no outcome logged. */
+  to_close: Meeting[];
 }

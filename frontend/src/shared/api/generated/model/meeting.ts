@@ -4,18 +4,18 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { MeetingAccount } from './meetingAccount';
+import type { MeetingAccountProperty } from './meetingAccountProperty';
 import type { MeetingCallLevel } from './meetingCallLevel';
-import type { MeetingDeal } from './meetingDeal';
+import type { MeetingDealProperty } from './meetingDealProperty';
 import type { MeetingMeetingType } from './meetingMeetingType';
 import type { MeetingStatus } from './meetingStatus';
 import type { MeetingUrl } from './meetingUrl';
 
 export interface Meeting {
-  account: MeetingAccount;
+  account: MeetingAccountProperty;
   at: string;
   call_level: MeetingCallLevel;
-  deal: MeetingDeal;
+  deal: MeetingDealProperty;
   has_brief: boolean;
   id: string;
   meeting_type: MeetingMeetingType;
