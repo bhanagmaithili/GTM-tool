@@ -14,7 +14,11 @@ import PagedCards from "../components/PagedCards";
 import type { Activity, Company, Contact, CrmImportResponse, Deal, DealStageSetting, PipelineSummarySettings, RolePermissionsSettings, User } from "../types";
 import { avatarColor, formatCurrency, formatDate, formatDateOnly, getInitials, parseDateOnly } from "../lib/utils";
 import { formatCurrencyAmount } from "../lib/currencies";
-import { EVENT_OPTIONS, MARKETING_LEAD_SOURCES, MARKETING_SOURCE_LABELS, parseMarketingSource, serializeMarketingSource } from "../lib/dealSources";
+import { EventListEditButton } from "../components/EventListEditor";
+import { useEventOptions } from "../lib/useEventOptions";
+import { parseMarketingSource, serializeMarketingSource } from "../lib/dealSources";
+import { ChannelListEditButton } from "../components/ChannelListEditor";
+import { useChannelOptions } from "../lib/useChannelOptions";
 // Split out of the board chunk: neither renders until the user asks for it
 // (a card click, a view-mode switch), but statically imported they made
 // Pipeline the largest route in the app at 643 KB — on the page reps sit on
@@ -629,6 +633,8 @@ function FunnelSettingsModal({
 }
 
 export function CreateDealModal({ defaultStage, companies, users, stages, onClose, onCreated, initialCompanyId, initialName, initialAssignedToId }: { defaultStage: string; companies: Company[]; users: User[]; stages: StageMeta[]; onClose: () => void; onCreated: (deal: Deal) => void; initialCompanyId?: string; initialName?: string; initialAssignedToId?: string }) {
+  const { options: channelOptions } = useChannelOptions();
+  const sharedEventOptions = useEventOptions();
   const [form, setForm] = useState(() => ({ name: initialName || "", company_id: initialCompanyId || "", value: "", currency_code: "USD", stage: defaultStage, close_date_est: "", priority_tag: "", assigned_to_id: initialAssignedToId || "", sdr_id: "", geography: "", tags: "", source: "", meeting_booked_with: "", meeting_booked_from: "", is_marketing_lead: false, marketing_source: "", marketing_custom: "" }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -900,10 +906,11 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
                     }}
                   >
                     <option value="">Select marketing source (required)</option>
-                    {MARKETING_LEAD_SOURCES.map((s) => (
+                    {channelOptions.map((s) => (
                       <option key={s.value} value={s.value}>{s.label}</option>
                     ))}
                   </select>
+                  <ChannelListEditButton label />
                   {form.marketing_source === "events" && (
                     <select
                       style={{ ...modalInputStyle, marginTop: 6, background: form.marketing_custom.trim() ? "#fff" : "#fffbf5", border: validationErrors.marketing_custom || !form.marketing_custom.trim() ? "1.5px solid #fbbf24" : "1px solid #dbe6f2", color: form.marketing_custom.trim() ? "#1f2d3d" : "#92400e" }}
@@ -915,11 +922,12 @@ export function CreateDealModal({ defaultStage, companies, users, stages, onClos
                       }}
                     >
                       <option value="">Select event (required)</option>
-                      {EVENT_OPTIONS.map((eventName) => (
+                      {sharedEventOptions.map((eventName) => (
                         <option key={eventName} value={eventName}>{eventName}</option>
                       ))}
                     </select>
                   )}
+                  {form.marketing_source === "events" && <EventListEditButton label />}
                   {form.marketing_source === "other" && (
                     <input
                       style={{ ...modalInputStyle, marginTop: 6, background: form.marketing_custom.trim() ? "#fff" : "#fffbf5", border: validationErrors.marketing_custom || !form.marketing_custom.trim() ? "1.5px solid #fbbf24" : "1px solid #dbe6f2", color: form.marketing_custom.trim() ? "#1f2d3d" : "#92400e" }}
@@ -1744,6 +1752,8 @@ export default function Pipeline() {
   // marketing lead, otherwise a channel value (google_ads, events, ...).
   const [marketingFilters, setMarketingFilters] = useState<string[]>([]);
   const [eventFilters, setEventFilters] = useState<string[]>([]);
+  const sharedEventOptions = useEventOptions();
+  const { options: channelOptions, labelFor: channelLabelFor } = useChannelOptions();
   const [priorityFilters, setPriorityFilters] = useState<string[]>([]);
   const [commitFilter, setCommitFilter] = useState<string[]>([]);
   const [stalledOnly, setStalledOnly] = useState(false);
@@ -2372,11 +2382,11 @@ export default function Pipeline() {
   const sourceOptions = Array.from(new Set([...KNOWN_SOURCES, ...dealSources])).map((value) => ({ value, label: sourceLabel(value) }));
   const marketingOptions = [
     { value: "__any__", label: "All marketing leads" },
-    ...MARKETING_LEAD_SOURCES.map((m) => ({ value: m.value, label: m.label })),
+    ...channelOptions.map((m) => ({ value: m.value, label: m.label })),
     { value: "__none__", label: "Not a marketing lead" },
   ];
   const eventOptions = Array.from(new Set([
-    ...EVENT_OPTIONS,
+    ...sharedEventOptions,
     ...allDeals.map((d) => parseMarketingSource(d.marketing_source)).filter((m) => m.base === "events" && m.custom.trim()).map((m) => m.custom.trim()),
   ])).map((value) => ({ value, label: value }));
   const showEventFilter = marketingFilters.includes("events") || marketingFilters.includes("__any__") || eventFilters.length > 0;
@@ -2417,7 +2427,7 @@ export default function Pipeline() {
       "Next Step": deal.next_step || "",
       "Source": deal.source || "",
       "Marketing Lead": deal.is_marketing_lead ? "Yes" : "No",
-      "Marketing Source": marketing.base ? (MARKETING_SOURCE_LABELS[marketing.base] ?? marketing.base) + (marketing.custom ? `: ${marketing.custom}` : "") : "",
+      "Marketing Source": marketing.base ? channelLabelFor(marketing.base) + (marketing.custom ? `: ${marketing.custom}` : "") : "",
       "Deal ID": deal.id,
       "Company ID": deal.company_id || "",
     };

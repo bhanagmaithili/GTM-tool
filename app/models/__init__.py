@@ -38,6 +38,7 @@ from app.models.notification import Notification, NotificationRead, NOTIFICATION
 from app.models.job_health import JobHealth
 from app.models.push_subscription import PushSubscription, PushSubscriptionRead
 from app.models.recotap import RecotapAccount, RecotapAccountRead, RecotapDealPush
+from app.models.marketing_assignment_reminder import MarketingAssignmentReminder
 from app.models.task import (
     Task, TaskCreate, TaskRead, TaskUpdate,
     TaskComment, TaskCommentCreate, TaskCommentRead,
@@ -83,3 +84,6 @@ __all__ = [
     "PushSubscription", "PushSubscriptionRead",
     "RecotapAccount", "RecotapAccountRead", "RecotapDealPush",
 ]
+
+# Registers the before_flush hook that queues marketing-assignment reminders.
+import app.services.marketing_assignment_tracking  # noqa: E402,F401

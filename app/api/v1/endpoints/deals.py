@@ -341,6 +341,20 @@ async def create_deal(payload: DealCreate, session: DBSession, _user: CurrentUse
     if data["stage"] not in valid:
         raise ValidationError(f"Invalid stage for {data['pipeline_type']}. Must be one of: {sorted(valid)}")
 
+    # A deal created for a Marketing Inbound account is a marketing lead: flag
+    # it (and derive its marketing source from the account's channel) so the
+    # funnel and MQL reporting pick it up without the rep ticking the box.
+    from app.models.company import Company as _Company
+    from app.services.marketing_origin import current_channel_labels, deal_marketing_source
+
+    _company = await session.get(_Company, data["company_id"])
+    if _company is not None and _company.lead_origin == "marketing":
+        data["is_marketing_lead"] = True
+        if not (data.get("marketing_source") or "").strip():
+            data["marketing_source"] = deal_marketing_source(
+                _company.marketing_channel, _company.events, await current_channel_labels(session)
+            )
+
     data["stage_entered_at"] = datetime.utcnow()
     # Seed next_step_updated_at iff the create payload actually carries a
     # next_step note (so the card shows a real date on first render).

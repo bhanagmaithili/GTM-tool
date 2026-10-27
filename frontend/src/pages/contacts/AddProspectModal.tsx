@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
 import { contactsApi } from "../../lib/api";
+import { marketingApi } from "../../lib/api/marketing";
 import { useToast } from "../../lib/ToastContext";
 import SearchableCompanySelect from "../../components/SearchableCompanySelect";
+import MarketingChannelSelect from "../../components/MarketingChannelSelect";
 import type { Contact } from "../../types";
 import {
   EMPTY_ADD_PROSPECT_FORM,
@@ -21,12 +24,21 @@ export default function AddProspectModal({
   onCreated,
 }: AddProspectModalProps) {
   const toast = useToast();
+  const isMarketing = useLocation().pathname.startsWith("/marketing-inbound");
   const [form, setForm] = useState<AddProspectFormState>(EMPTY_ADD_PROSPECT_FORM);
   const [additionalPhones, setAdditionalPhones] = useState<{ number: string; label?: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Marketing Inbound only: the prospect's account isn't in the CRM yet.
+  const [newAccount, setNewAccount] = useState(false);
+  const [accountName, setAccountName] = useState("");
+  const [website, setWebsite] = useState("");
 
   if (!open) return null;
+
+  // With "Add it now" the account is created together with the prospect, so a
+  // picked company isn't needed — the new account's name and website are.
+  const submitBlocked = saving || (isMarketing && newAccount ? !accountName.trim() || !website.trim() : !form.company_id);
 
   const updateField = (field: keyof AddProspectFormState, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -46,6 +58,9 @@ export default function AddProspectModal({
 
   const reset = () => {
     setForm(EMPTY_ADD_PROSPECT_FORM);
+    setNewAccount(false);
+    setAccountName("");
+    setWebsite("");
     setAdditionalPhones([]);
     setError("");
     setSaving(false);
@@ -58,11 +73,24 @@ export default function AddProspectModal({
   };
 
   const handleSubmit = async () => {
-    if (!form.first_name.trim() && !form.last_name.trim()) {
+    if (isMarketing) {
+      if (!form.first_name.trim() || !form.last_name.trim()) {
+        setError("First name and last name are required");
+        return;
+      }
+      if (!form.marketing_channel.trim() || form.marketing_channel.trim() === "events:" || form.marketing_channel.trim() === "other:") {
+        setError("Choose a channel (and the event, if the channel is Events)");
+        return;
+      }
+    } else if (!form.first_name.trim() && !form.last_name.trim()) {
       setError("First or last name is required");
       return;
     }
-    if (!form.company_id) {
+    const creatingAccount = isMarketing && newAccount;
+    if (creatingAccount) {
+      if (!accountName.trim()) { setError("Enter the account name."); return; }
+      if (!website.trim() || !website.includes(".")) { setError("Enter the account's website (for example acme.com)."); return; }
+    } else if (!form.company_id) {
       setError("Please map this prospect to a company before adding.");
       return;
     }
@@ -74,6 +102,26 @@ export default function AddProspectModal({
         .map((p) => ({ number: p.number.trim(), label: (p.label || "").trim() }))
         .filter((p) => p.number)
         .map((p) => (p.label ? { number: p.number, label: p.label } : { number: p.number }));
+      if (creatingAccount) {
+        await marketingApi.addProspectWithAccount({
+          account_name: accountName.trim(),
+          website: website.trim(),
+          marketing_channel: form.marketing_channel.trim() || undefined,
+          first_name: form.first_name.trim() || undefined,
+          last_name: form.last_name.trim() || undefined,
+          email: form.email.trim() || undefined,
+          phone: form.phone.trim() || undefined,
+          title: form.title.trim() || undefined,
+          linkedin_url: form.linkedin_url.trim() || undefined,
+          additional_phones: cleanedAdditionalPhones.length ? cleanedAdditionalPhones : undefined,
+          additional_notes: form.additional_notes.trim() || undefined,
+        });
+        toast.success(`${accountName.trim()} was added to Marketing Inbound and enrichment has started. The prospect is added to it.`, "Account and prospect created");
+        reset();
+        onClose();
+        onCreated();
+        return;
+      }
       const created = await contactsApi.create({
         first_name: form.first_name.trim() || undefined,
         last_name: form.last_name.trim() || undefined,
@@ -83,9 +131,11 @@ export default function AddProspectModal({
         company_id: form.company_id || undefined,
         linkedin_url: form.linkedin_url.trim() || undefined,
         additional_phones: cleanedAdditionalPhones.length ? cleanedAdditionalPhones : undefined,
+        ...(isMarketing && form.marketing_channel.trim() ? { marketing_channel: form.marketing_channel.trim() } : {}),
+        ...(isMarketing && form.additional_notes.trim() ? { additional_notes: form.additional_notes.trim() } : {}),
       } as Partial<Contact>);
       const displayName = `${form.first_name.trim()} ${form.last_name.trim()}`.trim() || form.email.trim() || "Prospect";
-      toast.success(`${displayName} added to Prospecting.`, "Prospect created");
+      toast.success(`${displayName} added to ${isMarketing ? "Marketing Inbound" : "Prospecting"}.`, "Prospect created");
       reset();
       onClose();
       onCreated();
@@ -102,7 +152,7 @@ export default function AddProspectModal({
     <>
       <div style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.25)", zIndex: 40 }} onClick={handleClose} />
       <div data-mobile-modal style={{ position: "fixed", inset: 0, zIndex: 50, display: "grid", placeItems: "center", padding: 16 }}>
-        <div data-mobile-modal-panel style={{ width: "100%", maxWidth: 480, borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28 }}>
+        <div data-mobile-modal-panel style={{ width: "100%", maxWidth: 480, maxHeight: "calc(100vh - 32px)", overflowY: "auto", overscrollBehavior: "contain", borderRadius: 20, background: "#fff", boxShadow: "0 20px 60px rgba(0,0,0,0.15)", padding: 28 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
             <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1d2b3c" }}>Add Prospect</h3>
             <button type="button" onClick={handleClose} style={{ background: "none", border: "none", cursor: saving ? "default" : "pointer", color: "#7f8fa5", fontSize: 18 }}>
@@ -113,14 +163,20 @@ export default function AddProspectModal({
           <div style={{ display: "grid", gap: 14 }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>First Name</label>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>First Name{isMarketing ? <span style={{ color: "#dc2626" }}> *</span> : null}</label>
                 <input value={form.first_name} onChange={(e) => updateField("first_name", e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 12px", fontSize: 13 }} placeholder="Jane" />
               </div>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Last Name</label>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Last Name{isMarketing ? <span style={{ color: "#dc2626" }}> *</span> : null}</label>
                 <input value={form.last_name} onChange={(e) => updateField("last_name", e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 12px", fontSize: 13 }} placeholder="Smith" />
               </div>
             </div>
+            {isMarketing && (
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Channel <span style={{ color: "#dc2626" }}>*</span></label>
+                <MarketingChannelSelect value={form.marketing_channel} onChange={(value) => updateField("marketing_channel", value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 12px", fontSize: 13, background: "#fff" }} />
+              </div>
+            )}
             <div>
               <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Email</label>
               <input value={form.email} onChange={(e) => updateField("email", e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 12px", fontSize: 13 }} placeholder="jane@company.com" type="email" />
@@ -170,25 +226,69 @@ export default function AddProspectModal({
               <input value={form.title} onChange={(e) => updateField("title", e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 12px", fontSize: 13 }} placeholder="VP Engineering" />
             </div>
             <div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Company</label>
-              <SearchableCompanySelect
-                value={form.company_id}
-                onChange={(companyId) => updateField("company_id", companyId ?? "")}
-                placeholder="Search company..."
-                allowNone={false}
-              />
-              <div style={{ marginTop: 6, fontSize: 12, color: "#7f8fa5" }}>
-                A prospect must be mapped to an existing company.
-              </div>
+              <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Company{isMarketing ? <span style={{ color: "#dc2626" }}> *</span> : null}</label>
+              {isMarketing && newAccount ? (
+                <div style={{ display: "grid", gap: 10, border: "1px solid #cfe89a", background: "#f6fbea", borderRadius: 12, padding: "12px 14px" }}>
+                  <div>
+                    <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>New account name <span style={{ color: "#dc2626" }}>*</span></label>
+                    <input value={accountName} onChange={(e) => setAccountName(e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 12px", fontSize: 13, background: "#fff" }} placeholder="Acme Inc" />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Website <span style={{ color: "#dc2626" }}>*</span></label>
+                    <input value={website} onChange={(e) => setWebsite(e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 12px", fontSize: 13, background: "#fff" }} placeholder="acme.com" />
+                  </div>
+                  <div style={{ fontSize: 12, color: "#4d7c0f" }}>
+                    The account is created in Marketing Inbound and enriched automatically, and this prospect is added to it.
+                  </div>
+                  <button type="button" onClick={() => setNewAccount(false)} style={{ alignSelf: "flex-start", border: 0, background: "transparent", color: "#175089", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0 }}>
+                    Pick an existing company instead
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <SearchableCompanySelect
+                    value={form.company_id}
+                    onChange={(companyId) => updateField("company_id", companyId ?? "")}
+                    placeholder="Search company..."
+                    allowNone={false}
+                  />
+                  <div style={{ marginTop: 6, fontSize: 12, color: "#7f8fa5" }}>
+                    A prospect must be mapped to an existing company.
+                    {isMarketing ? (
+                      <>
+                        {" "}
+                        <button type="button" onClick={() => setNewAccount(true)} style={{ border: 0, background: "transparent", color: "#175089", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0 }}>
+                          Account not in the CRM? Add it now
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                </>
+              )}
             </div>
             <div>
               <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>LinkedIn URL</label>
               <input value={form.linkedin_url} onChange={(e) => updateField("linkedin_url", e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 12px", fontSize: 13 }} placeholder="https://linkedin.com/in/..." />
             </div>
+            {isMarketing && (
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Additional Notes</label>
+                <textarea
+                  value={form.additional_notes}
+                  onChange={(e) => updateField("additional_notes", e.target.value)}
+                  rows={3}
+                  placeholder="Anything useful about this person — where you met, what they asked about, context for the SDR…"
+                  style={{ width: "100%", boxSizing: "border-box", border: "1px solid #d9e1ec", borderRadius: 10, padding: "9px 12px", fontSize: 13, lineHeight: 1.5, resize: "vertical", fontFamily: "inherit" }}
+                />
+                <div style={{ marginTop: 6, fontSize: 12, color: "#7f8fa5" }}>
+                  Saved as the first note on the prospect&apos;s page and shown in the Comments column of the table.
+                </div>
+              </div>
+            )}
           </div>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20 }}>
             <button type="button" onClick={handleClose} disabled={saving} style={{ height: 38, padding: "0 16px", borderRadius: 10, border: "1px solid #d9e1ec", background: "#fff", color: "#5e738b", fontSize: 13, fontWeight: 700, cursor: saving ? "default" : "pointer" }}>Cancel</button>
-            <button type="button" disabled={saving || !form.company_id} onClick={() => void handleSubmit()} style={{ height: 38, padding: "0 16px", borderRadius: 10, border: "none", background: saving || !form.company_id ? "#9eb6d2" : "#175089", color: "#fff", fontSize: 13, fontWeight: 700, cursor: saving || !form.company_id ? "default" : "pointer" }}>
+            <button type="button" disabled={submitBlocked} onClick={() => void handleSubmit()} style={{ height: 38, padding: "0 16px", borderRadius: 10, border: "none", background: submitBlocked ? "#9eb6d2" : "#175089", color: "#fff", fontSize: 13, fontWeight: 700, cursor: submitBlocked ? "default" : "pointer" }}>
               {saving ? "Creating..." : "Add Prospect"}
             </button>
           </div>

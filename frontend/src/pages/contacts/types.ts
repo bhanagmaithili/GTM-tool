@@ -40,6 +40,10 @@ export type AddProspectFormState = {
   title: string;
   company_id: string;
   linkedin_url: string;
+  /** Marketing Inbound only: channel the lead came from. */
+  marketing_channel: string;
+  /** Marketing Inbound only: free-text context about the person. */
+  additional_notes: string;
 };
 
 export const EMPTY_ADD_PROSPECT_FORM: AddProspectFormState = {
@@ -50,4 +54,6 @@ export const EMPTY_ADD_PROSPECT_FORM: AddProspectFormState = {
   title: "",
   company_id: "",
   linkedin_url: "",
+  marketing_channel: "",
+  additional_notes: "",
 };

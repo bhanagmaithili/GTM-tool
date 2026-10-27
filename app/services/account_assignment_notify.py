@@ -37,10 +37,12 @@ def _dedupe_emails(emails: list[str | None]) -> list[str]:
     return out
 
 
-async def _send_to_recipients(subject: str, plain_body: str, html_body: str, recipients: list[str], *, log_ref: str) -> None:
+async def _send_to_recipients(subject: str, plain_body: str, html_body: str, recipients: list[str], *, log_ref: str) -> bool:
     """The shared Gmail send loop — one send per recipient (send_gmail_email
     takes a single `to` address), threading the refreshed token through each
     call and recording the last error, exactly like the stage-change alert.
+    Returns True when at least one recipient was actually sent to (callers that
+    need to retry later use this; the existing fire-and-forget callers ignore it).
     """
     from app.clients.gmail_sender import send_gmail_email
     from app.database import AsyncSessionLocal
@@ -56,13 +58,13 @@ async def _send_to_recipients(subject: str, plain_body: str, html_body: str, rec
                 or not settings_row.report_sender_token_data
             ):
                 logger.warning("account-assignment email: report sender Gmail not connected — skipping %s", log_ref)
-                return
+                return False
             if settings_row.report_sender_email.lower() != settings_row.report_sender_connected_email.lower():
                 logger.warning(
                     "account-assignment email: configured sender %s does not match connected Gmail %s — skipping %s",
                     settings_row.report_sender_email, settings_row.report_sender_connected_email, log_ref,
                 )
-                return
+                return False
 
             token_data = settings_row.report_sender_token_data
             failures: list[str] = []
@@ -88,8 +90,10 @@ async def _send_to_recipients(subject: str, plain_body: str, html_body: str, rec
             settings_row.report_sender_last_error = " | ".join(failures)[:500] if failures else None
             session.add(settings_row)
             await session.commit()
+            return len(failures) < len(recipients)
         except Exception:
             logger.exception("account-assignment email background task failed for %s", log_ref)
+            return False
 
 
 def _table_row(label: str, value: str) -> str:

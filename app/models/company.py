@@ -112,6 +112,13 @@ class Company(CompanyBase, table=True):
     account_status: Optional[str] = Field(default=None, index=True)
     # Why the account was last moved to Not a Fit / Reach Out Later / DND.
     account_status_reason: Optional[str] = Field(default=None, sa_column=Column(Text))
+    # Marketing Inbound: "marketing" accounts live only on that page (hidden
+    # from Account Sourcing / Prospecting lists). marketing_channel = the
+    # channel they came from (Google Ads, Webinar, Events, ...).
+    lead_origin: Optional[str] = Field(default=None, index=True)
+    marketing_channel: Optional[str] = None
+    marketing_added_at: Optional[datetime] = None
+    marketing_moved_at: Optional[datetime] = None
     # Free-text quick notes SDRs keep on the account ("Outbound Summary"),
     # surfaced under the status control on the detail page.
     outbound_summary: Optional[str] = Field(default=None, sa_column=Column(Text))
@@ -251,6 +258,8 @@ class CompanyRead(CompanyBase):
     disposition: Optional[str] = None
     account_status: Optional[str] = None
     account_status_reason: Optional[str] = None
+    lead_origin: Optional[str] = None
+    marketing_channel: Optional[str] = None
     outbound_summary: Optional[str] = None
     use_case: list[str] = []
     rep_feedback: Optional[str] = None

@@ -2,7 +2,9 @@ import { canEditRecord } from "../lib/recordAccess";
 import "./account-sourcing-refresh.css";
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { scopedFilterKey } from "../lib/filterStorage";
+import MarketingChannelSelect from "../components/MarketingChannelSelect";
 import { useAuth } from "../lib/AuthContext";
 import {
   AlertCircle,
@@ -1193,7 +1195,7 @@ export default function AccountSourcing() {
     const hasAny = FILTER_KEYS.some((k) => searchParams.has(k));
     if (hasAny) return searchParams;
     try {
-      const saved = localStorage.getItem("crm.accountSourcing.filters");
+      const saved = localStorage.getItem(scopedFilterKey("crm.accountSourcing.filters"));
       if (saved) return new URLSearchParams(saved);
     } catch {
       /* ignore */
@@ -1302,7 +1304,8 @@ export default function AccountSourcing() {
   const [pendingBatchApproval, setPendingBatchApproval] = useState<SourcingBatch | null>(null);
   const [confirmingBatchId, setConfirmingBatchId] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [createForm, setCreateForm] = useState({ companiesText: "", assignedToId: "", sdrId: "" });
+  const [createForm, setCreateForm] = useState({ companiesText: "", assignedToId: "", sdrId: "", marketingChannel: "" });
+  const isMarketingInbound = useLocation().pathname.startsWith("/marketing-inbound");
   const [creatingCompany, setCreatingCompany] = useState(false);
   const [createError, setCreateError] = useState("");
   const [bulkEnriching, setBulkEnriching] = useState(false);
@@ -1328,7 +1331,7 @@ export default function AccountSourcing() {
   useEffect(() => {
     if (searchParams.get("new") !== "company") return;
     const requestedName = (searchParams.get("name") || "").trim();
-    setCreateForm({ companiesText: requestedName, assignedToId: "", sdrId: "" });
+    setCreateForm({ companiesText: requestedName, assignedToId: "", sdrId: "", marketingChannel: "" });
     setCreateError("");
     setShowCreateModal(true);
     setSearchParams((prev) => {
@@ -1417,6 +1420,8 @@ export default function AccountSourcing() {
       setCompanies(companyPage.items);
       setCompanyTotal(companyPage.total);
       setCompanyPages(companyPage.pages);
+      // A saved/bookmarked page past the end (e.g. after the list shrank) snaps back to the last page instead of showing an empty list.
+      setPage((current) => (current > Math.max(companyPage.pages, 1) ? Math.max(companyPage.pages, 1) : current));
       setSummary(companySummary);
       setBatches(b);
       setJourneySummary(rtpSummary);
@@ -1486,7 +1491,7 @@ export default function AccountSourcing() {
       // Persist the same params to localStorage so a bare-path return (left-nav
       // / detail back button) can rehydrate them via initParams. URL still wins.
       try {
-        localStorage.setItem("crm.accountSourcing.filters", next.toString());
+        localStorage.setItem(scopedFilterKey("crm.accountSourcing.filters"), next.toString());
       } catch {
         /* ignore */
       }
@@ -1719,8 +1724,8 @@ export default function AccountSourcing() {
 
   const downloadTemplate = useCallback(() => {
     const template = [
-      ["Company Name", "Domain", "Industry", "AE", "SDR", "Classification", "Contact", "Title", "Email", "LinkedIn URL", "Event"],
-      ["BlackLine", "blackline.com", "Finance automation", "rakesh@beacon.li", "mahesh@beacon.li", "target", "Jane Smith", "Director of Professional Services", "jane@blackline.com", "https://linkedin.com/in/janesmith", "\"CS Summit, London\""],
+      [...["Company Name", "Domain", "Industry", "AE", "SDR", "Classification", "Contact", "Title", "Email", "LinkedIn URL", "Event"], ...(isMarketingInbound ? ["Channel"] : [])],
+      [...["BlackLine", "blackline.com", "Finance automation", "rakesh@beacon.li", "mahesh@beacon.li", "target", "Jane Smith", "Director of Professional Services", "jane@blackline.com", "https://linkedin.com/in/janesmith", "\"CS Summit, London\""], ...(isMarketingInbound ? ["Google Ads"] : [])],
     ]
       .map((row) => row.join(","))
       .join("\n");
@@ -1731,7 +1736,7 @@ export default function AccountSourcing() {
     anchor.download = "beacon-account-sourcing-template.csv";
     anchor.click();
     URL.revokeObjectURL(url);
-  }, []);
+  }, [isMarketingInbound]);
 
   const handleBatchUploaded = useCallback((batch: SourcingBatch) => {
     setSuccessModal({
@@ -1770,6 +1775,13 @@ export default function AccountSourcing() {
       setCreateError("Add at least one company name.");
       return;
     }
+    if (isMarketingInbound) {
+      const channel = createForm.marketingChannel.trim();
+      if (!channel || channel === "events:" || channel === "other:") {
+        setCreateError("Choose a channel (and the event, if the channel is Events).");
+        return;
+      }
+    }
     setCreatingCompany(true);
     setCreateError("");
     try {
@@ -1780,11 +1792,12 @@ export default function AccountSourcing() {
           domain: entry.domain,
           assigned_to_id: createForm.assignedToId || undefined,
           sdr_id: createForm.sdrId || undefined,
+          marketing_channel: isMarketingInbound && createForm.marketingChannel.trim() ? createForm.marketingChannel.trim() : undefined,
         });
         createdBatches.push(batch);
       }
       setShowCreateModal(false);
-      setCreateForm({ companiesText: "", assignedToId: "", sdrId: "" });
+      setCreateForm({ companiesText: "", assignedToId: "", sdrId: "", marketingChannel: "" });
       setSuccessModal({
         title: entries.length === 1 ? "Account added" : "Accounts added",
         message:
@@ -1802,7 +1815,7 @@ export default function AccountSourcing() {
     } finally {
       setCreatingCompany(false);
     }
-  }, [createForm.companiesText, createForm.assignedToId, createForm.sdrId, load]);
+  }, [createForm.companiesText, createForm.assignedToId, createForm.sdrId, createForm.marketingChannel, isMarketingInbound, load]);
 
   // Import-status card, rendered in one of two slots: above the table while the
   // import actively needs attention (running / awaiting review), below the
@@ -3631,6 +3644,16 @@ export default function AccountSourcing() {
                   lineHeight: 1.6,
                 }}
               />
+              {isMarketingInbound && (
+                <div style={{ display: "grid", gap: 6 }}>
+                  <span style={{ color: colors.faint, fontSize: 11, fontWeight: 800, letterSpacing: 0.4 }}>CHANNEL <span style={{ color: "#dc2626" }}>*</span></span>
+                  <MarketingChannelSelect
+                    value={createForm.marketingChannel}
+                    onChange={(value) => setCreateForm((current) => ({ ...current, marketingChannel: value }))}
+                    style={{ border: `1px solid ${colors.border}`, borderRadius: 10, padding: "9px 10px", fontSize: 13, color: colors.text, background: "#fff" }}
+                  />
+                </div>
+              )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <label style={{ display: "grid", gap: 6 }}>
                   <span style={{ color: colors.faint, fontSize: 11, fontWeight: 800, letterSpacing: 0.4 }}>ASSIGN AE (OPTIONAL)</span>

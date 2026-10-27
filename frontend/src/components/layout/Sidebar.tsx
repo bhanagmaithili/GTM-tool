@@ -13,6 +13,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Repeat,
+  Megaphone,
 } from "lucide-react";
 import { tasksApi } from "../../lib/api";
 import { getCachedRolePermissions } from "../../lib/cachedFetch";
@@ -30,6 +31,7 @@ const NAV_GROUPS = [
       { to: "/account-sourcing", label: "Account Sourcing", description: "Import, score, and prioritize target accounts.", icon: Building2 },
       { to: "/prospecting", label: "Prospecting", description: "Activate personas, ownership, and outreach readiness.", icon: UserSearch },
       { to: "/sequences", label: "Sequences", description: "Build outreach cadences and enroll contacts.", icon: Repeat },
+      { to: "/marketing-inbound", label: "Marketing Inbound", description: "Marketing-sourced accounts and prospects, worked end to end.", icon: Megaphone },
     ],
   },
   {
@@ -158,7 +160,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         {NAV_GROUPS.map((group) => (
           <div className="crm-nav-group" key={group.label}>
             <p className="crm-nav-section-label">{group.label}</p>
-            {group.items.map((item) => {
+            {group.items.filter((item) => !(item.to === "/marketing-inbound" && user?.role === "marketing")).map((item) => {
               const Icon = item.icon;
               const isTasksItem = item.to === "/tasks";
               const showBadge = isTasksItem && openTaskCount > 0;

@@ -22,9 +22,8 @@ POD_DEFINITIONS: dict[str, dict[str, Any]] = {
             {"name": "Jacob", "email": "jacob@beacon.li", "aliases": ["jacob"]},
             {"name": "Pravalika Jamalpur", "email": "pravalika@beacon.li", "aliases": ["pravalika"]},
             {"name": "Mahesh Pothula", "email": "mahesh@beacon.li", "aliases": ["mahesh"]},
-            {"name": "Pulkit Anand", "email": "pulkit@beacon.li", "aliases": ["pulkit"]},
         ],
-        "ae_emails": ["pravalika@beacon.li", "mahesh@beacon.li", "pulkit@beacon.li"],
+        "ae_emails": ["pravalika@beacon.li", "mahesh@beacon.li"],
     },
     "india": {
         "key": "india",
@@ -34,7 +33,6 @@ POD_DEFINITIONS: dict[str, dict[str, Any]] = {
             {"name": "Yashveer Singh", "email": "yash@beacon.li", "aliases": ["yashveer", "yash"]},
             {"name": "Bhavya Mukkera", "email": "bhavya@beacon.li", "aliases": ["bhavya"]},
             {"name": "Sandeep Sinha", "email": "sandeep@beacon.li", "aliases": ["sandeep"]},
-            {"name": "Sipra Sonali Palta", "email": "sipra@beacon.li", "aliases": ["sipra"]},
         ],
         "ae_emails": ["yash@beacon.li", "bhavya@beacon.li", "sandeep@beacon.li"],
     },

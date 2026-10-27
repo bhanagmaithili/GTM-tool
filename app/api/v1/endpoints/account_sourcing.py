@@ -31,7 +31,9 @@ from sqlmodel import select
 from app.services.record_access import authorize_account_owner_update, authorize_company_edit
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.core.geo import COUNTRY_TO_CONTINENT, OTHER
+from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
+from app.services.marketing_origin import current_channel_labels, normalize_channel
 from app.models.angel import AngelInvestor, AngelMapping
 from app.models.company import Company, CompanyRead, CompanySourcingSummary, CompanyUpdate, INACTIVE_ACCOUNT_STATUSES
 from app.models.contact import Contact, ContactRead, ContactUpdate
@@ -99,6 +101,8 @@ class ManualCompanyCreate(BaseModel):
     # already admin-only, so no separate permission gate is needed.
     assigned_to_id: UUID | None = None
     sdr_id: UUID | None = None
+    # Marketing Inbound: the channel this account came from (Google Ads, ...).
+    marketing_channel: str | None = None
 
 
 class BatchConfirmPayload(BaseModel):
@@ -219,6 +223,7 @@ class CompanySourcingFilters:
     sdr_id: str | None = Query(default=None, description="One or more user UUIDs (comma-separated). Matches sdr_id only. Use '__unassigned__' for accounts with no SDR.")
     journey_stage: str | None = Query(default=None, description="Recotap journey stage(s), comma-separated. Use 'not_scored' for accounts with no Recotap journey stage.")
     event: str | None = Query(default=None, description="One or more event tags separated by '||' (event names contain commas). Use '__empty__' for accounts with no event.")
+    origin: str | None = Query(default=None, description="Lead origin: 'marketing' = only Marketing Inbound accounts, 'all' = no origin filter. Default leaves marketing accounts out.")
     headquarters_continent: str | None = Query(default=None, description="One or more continents (comma-separated): asia, africa, europe, australia, north_america, south_america, other. Derived from the free-text `headquarters` field via app.core.geo. Use '__empty__' for accounts with no headquarters set.")
     batch_id: UUID | None = Query(default=None, description="Only accounts attached to this sourcing batch (import).")
     prospects_min: int | None = Query(default=None, ge=0, description="Inclusive lower bound on the count of contacts (prospects) per account.")
@@ -333,6 +338,11 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
         if status_clauses:
             stmt = stmt.where(or_(*status_clauses))
     stmt = _apply_text_multi_filter(stmt, Company.recommended_outreach_lane, filters.recommended_outreach_lane)
+    # Lead-origin gate: Marketing Inbound accounts live only on that page.
+    if filters.origin == "marketing":
+        stmt = stmt.where(Company.lead_origin == "marketing")
+    elif filters.origin != "all":
+        stmt = stmt.where(or_(Company.lead_origin.is_(None), Company.lead_origin != "marketing"))
     if filters.event:
         event_tokens = [t.strip() for t in str(filters.event).split("||") if t.strip()]
         event_clauses = []
@@ -1008,6 +1018,13 @@ async def _process_uploaded_rows(
     admin_payload: dict[str, str],
 ) -> None:
     batch_id = batch.id
+    marketing_mode = (batch.meta or {}).get("origin") == "marketing"
+    marketing_event_names = await current_event_names(session) if marketing_mode else []
+    marketing_channel_labels = await current_channel_labels(session) if marketing_mode else {}
+    existing_in_crm: list[str] = []
+    # Marketing Inbound uploads: what was newly added, for the alert email.
+    mkt_new_accounts: list[dict] = []
+    mkt_new_prospects: list[dict] = []
     repo = CompanyRepository(session)
     created, attached_existing, skipped, failed = 0, 0, 0, 0
     errors: list[dict[str, str]] = []
@@ -1158,6 +1175,11 @@ async def _process_uploaded_rows(
                 # (they are different businesses, not duplicates).
                 company = await repo.get_by_normalized_name(name, incoming_domain=real_domain)
 
+            if company and marketing_mode and company.lead_origin != "marketing":
+                # Already a regular CRM account: not pulled into Marketing Inbound.
+                existing_in_crm.append(company.name)
+                skipped += 1
+                continue
             if company:
                 already_in_batch = company.sourcing_batch_id == batch_id
                 # A re-upload whose sheet names a different SDR is a
@@ -1197,6 +1219,11 @@ async def _process_uploaded_rows(
                     sourcing_batch_id=batch_id,
                     created_by_id=UUID(admin_payload["id"]) if admin_payload.get("id") else None,
                     created_by_name=admin_payload.get("name"),
+                    **(
+                        {"lead_origin": "marketing", "marketing_channel": normalize_channel(_find(row, "marketing_channel"), marketing_event_names, marketing_channel_labels), "marketing_added_at": datetime.utcnow()}
+                        if marketing_mode
+                        else {}
+                    ),
                 )
                 append_company_activity_log(
                     company,
@@ -1215,6 +1242,12 @@ async def _process_uploaded_rows(
                 await backfill_orphans_for_company(session, company)
                 await session.commit()
                 created += 1
+                if marketing_mode:
+                    mkt_new_accounts.append({
+                        "name": company.name,
+                        "website": None if (company.domain or "").endswith(".unknown") else company.domain,
+                        "channel": company.marketing_channel,
+                    })
 
             if row_events:
                 merged_company_events = merge_events(company.events, row_events)
@@ -1242,6 +1275,23 @@ async def _process_uploaded_rows(
                 await session.commit()
 
             contact_fields = row_to_contact_fields(row, fields)
+            if marketing_mode and contact_fields and contact_fields.get("email"):
+                clash = (
+                    await session.execute(
+                        ContactRepository.unscoped_for_background_job(
+                            "marketing upload must not take over a regular CRM prospect"
+                        )
+                        .where(func.lower(Contact.email) == str(contact_fields["email"]).lower())
+                        .limit(1)
+                    )
+                ).scalars().first()
+                if clash and clash.lead_origin != "marketing" and clash.company_id != company.id:
+                    contact_fields = None
+            if marketing_mode and contact_fields:
+                contact_fields["lead_origin"] = "marketing"
+                channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names, marketing_channel_labels)
+                if channel:
+                    contact_fields["marketing_channel"] = channel
             if contact_fields:
                 if ae_user:
                     contact_fields["assigned_to_id"] = ae_user["id"]
@@ -1310,6 +1360,14 @@ async def _process_uploaded_rows(
                     refresh_contact_sequence_plan(contact, company)
                     session.add(contact)
                     resolved_contact = contact
+                    if marketing_mode:
+                        mkt_new_prospects.append({
+                            "name": f"{contact.first_name or ''} {contact.last_name or ''}".strip() or (contact.email or "Prospect"),
+                            "title": contact.title,
+                            "email": contact.email,
+                            "account": company.name,
+                            "channel": contact.marketing_channel or company.marketing_channel,
+                        })
                 if row_events:
                     resolved_contact.events = merge_events(resolved_contact.events, row_events)
                     session.add(resolved_contact)
@@ -1345,6 +1403,20 @@ async def _process_uploaded_rows(
     if not final_batch:
         return
     final_batch.status = "awaiting_confirmation" if bool((final_batch.meta or {}).get("requires_confirmation")) else "pending"
+    if marketing_mode and (mkt_new_accounts or mkt_new_prospects):
+        from app.services.marketing_notify import notify_marketing_leads_added
+
+        await notify_marketing_leads_added(
+            added_by=admin_payload.get("name") or admin_payload.get("email") or "Admin",
+            source=f"Upload: {batch.filename}",
+            accounts=mkt_new_accounts,
+            prospects=mkt_new_prospects,
+        )
+    if existing_in_crm:
+        # Marketing upload: accounts already in the regular CRM were left alone.
+        final_meta = dict(final_batch.meta or {})
+        final_meta["existing_in_crm"] = existing_in_crm[:200]
+        final_batch.meta = final_meta
     session.add(final_batch)
     await session.commit()
     await _update_batch_progress("import_completed", "Import complete, preparing enrichment")
@@ -1535,6 +1607,7 @@ async def _build_competitive_landscape(
 async def upload_csv(
     admin: AdminUser,
     file: UploadFile = File(...),
+    origin: str | None = Query(default=None, description="'marketing' = Marketing Inbound upload."),
     session: DBSession = None,
 ):
     """
@@ -1565,6 +1638,7 @@ async def upload_csv(
         created_by_name=admin.name,
         created_by_email=admin.email,
         meta={
+            "origin": "marketing" if origin == "marketing" else None,
             "upload_mode": "file",
             "verdict_summary": verdict_summary,
             "requires_confirmation": verdict_summary["requires_confirmation"],
@@ -1799,8 +1873,13 @@ async def create_manual_company(
     payload: ManualCompanyCreate,
     current_user: AdminUser,
     background_tasks: BackgroundTasks,
+    origin: str | None = Query(default=None, description="'marketing' = Marketing Inbound account."),
+    skip_notify: bool = Query(default=False, include_in_schema=False),
     session: DBSession = None,
 ):
+    marketing_mode = origin == "marketing"
+    if marketing_mode and not (payload.marketing_channel or "").strip():
+        raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound accounts.")
     name = _clean_company_name(payload.name or "")
     if not name:
         raise HTTPException(status_code=400, detail="Company name is required")
@@ -1820,6 +1899,7 @@ async def create_manual_company(
         created_by_name=current_user.name,
         created_by_email=current_user.email,
         meta={
+            "origin": "marketing" if marketing_mode else None,
             "upload_mode": "manual_entry",
             "verdict_summary": {
                 "target": 0,
@@ -1864,6 +1944,11 @@ async def create_manual_company(
             normalized_domain, incoming_domain=normalized_domain
         )
 
+    if existing and marketing_mode and existing.lead_origin != "marketing":
+        # A regular CRM account is never pulled into Marketing Inbound.
+        await session.delete(batch)
+        await session.commit()
+        raise HTTPException(status_code=409, detail=f"{existing.name} is already in the CRM (Account Sourcing), so it was not added to Marketing Inbound.")
     if existing:
         company = merge_company_from_upload(existing, fields)
         company.sourcing_batch_id = batch.id
@@ -1924,6 +2009,15 @@ async def create_manual_company(
             message=f"Manually created by {current_user.name}",
             metadata={"batch_id": str(batch.id)},
         )
+    if marketing_mode:
+        if company.lead_origin not in (None, "marketing"):
+            await session.delete(batch)
+            await session.commit()
+            raise HTTPException(status_code=409, detail=f"{company.name} is already in the CRM (Account Sourcing), so it was not added to Marketing Inbound.")
+        company.lead_origin = "marketing"
+        company.marketing_added_at = company.marketing_added_at or datetime.utcnow()
+        if (payload.marketing_channel or "").strip():
+            company.marketing_channel = payload.marketing_channel.strip()
     company = refresh_company_prospecting_fields(company)
     company.icp_score, company.icp_tier = score_company(company)
 
@@ -2015,6 +2109,19 @@ async def create_manual_company(
     session.add(batch)
     await session.commit()
     await session.refresh(batch)
+    if marketing_mode and not skip_notify:
+        from app.services.marketing_notify import notify_marketing_leads_added
+
+        background_tasks.add_task(
+            notify_marketing_leads_added,
+            added_by=current_user.name or current_user.email,
+            source="Add Accounts form",
+            accounts=[{
+                "name": company.name,
+                "website": None if (company.domain or "").endswith(".unknown") else company.domain,
+                "channel": company.marketing_channel,
+            }],
+        )
     await _queue_batch_enrichment(session, batch)
     await session.refresh(batch)
     return await _build_batch_read(session, batch)
@@ -3015,12 +3122,18 @@ async def export_sourced_contacts(
     assigned_rep_email: str | None = Query(default=None),
     batch_id: UUID | None = Query(default=None),
     contact_ids: str | None = Query(default=None, description="Comma-separated contact UUIDs to export (selected rows only)"),
+    origin: str | None = Query(default=None, description="'marketing' = only Marketing Inbound contacts; default leaves them out."),
 ):
     stmt = (
         (await ContactRepository.visible_to(session, current_user))
         .add_columns(Company)
         .join(Company, Contact.company_id == Company.id)
         .where(Company.sourcing_batch_id.isnot(None))
+        .where(
+            Company.lead_origin == "marketing"
+            if origin == "marketing"
+            else or_(Company.lead_origin.is_(None), Company.lead_origin != "marketing")
+        )
         .order_by(Company.created_at.desc(), Contact.created_at.desc())
     )
     selected_ids = _parse_uuid_list(contact_ids)
@@ -3495,11 +3608,18 @@ async def push_to_instantly(
 # ── Batches List ───────────────────────────────────────────────────────────────
 
 @router.get("/batches", response_model=list[SourcingBatchRead])
-async def list_batches(_user: CurrentUser, session: DBSession = None, page: Pagination = None):
+async def list_batches(
+    _user: CurrentUser,
+    session: DBSession = None,
+    page: Pagination = None,
+    origin: str | None = Query(default=None, description="'marketing' = only Marketing Inbound imports; default leaves them out."),
+):
     """List all sourcing batches."""
+    marketing_batch = SourcingBatch.meta["origin"].astext == "marketing"
     result = (
         await session.execute(
         select(SourcingBatch)
+        .where(marketing_batch if origin == "marketing" else ~func.coalesce(marketing_batch, False))
         .offset(page.skip)
         .limit(page.limit)
         .order_by(SourcingBatch.created_at.desc())

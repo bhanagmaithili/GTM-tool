@@ -92,7 +92,29 @@ function readErrorDetail(detail: unknown, fallback: string): string {
   return fallback;
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+// Marketing Inbound reuses the Prospecting and Account Sourcing screens. While
+// the user is anywhere under /marketing-inbound, the list/summary/export/bulk
+// endpoints those screens call are scoped to marketing leads with origin=marketing
+// (the server leaves marketing leads out of every other request).
+const MARKETING_SCOPED_PATHS = [
+  /^\/api\/v1\/contacts\/?(\?|$)/,
+  /^\/api\/v1\/contacts\/(stats|board|export\.csv)(\?|$)/,
+  /^\/api\/v1\/account-sourcing\/(companies|summary|export|export-contacts)(\?|$)/,
+  // Writes that create Marketing Inbound leads, and the filter-wide assign tools.
+  /^\/api\/v1\/account-sourcing\/(upload|companies\/manual|batches)(\?|$)/,
+  /^\/api\/v1\/contacts\/import-csv(\?|$)/,
+  /^\/api\/v1\/assignments\/(contacts|companies)\/by-filter(\?|$)/,
+];
+
+function withLeadOrigin(path: string): string {
+  if (typeof window === "undefined" || !window.location.pathname.startsWith("/marketing-inbound")) return path;
+  if (!MARKETING_SCOPED_PATHS.some((re) => re.test(path))) return path;
+  if (/[?&]origin=/.test(path)) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}origin=marketing`;
+}
+
+async function request<T>(rawPath: string, options?: RequestInit): Promise<T> {
+  const path = withLeadOrigin(rawPath);
   // A multipart body must keep the browser-generated Content-Type, which
   // carries the boundary. Forcing application/json here made the server see no
   // file at all ("Field required"), which is why every upload call site until
@@ -130,4 +152,4 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return normalizeUtcDateStrings(payload) as T;
 }
 
-export { BASE, getAuthHeaders, normalizeUtcDateStrings, request, requestAllPages, requestList, requestPaginated };
+export { BASE, getAuthHeaders, normalizeUtcDateStrings, request, requestAllPages, requestList, requestPaginated, withLeadOrigin };

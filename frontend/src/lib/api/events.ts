@@ -19,3 +19,28 @@ export const eventsApi = {
       }),
     }),
 };
+
+export type EventOptionsSaved = { options: string[]; renamed_records: number };
+
+export type ChannelOption = { value: string; label: string };
+
+/** The shared, editable marketing channel list (deal "Marketing lead" + Marketing Inbound forms). */
+export const channelOptionsApi = {
+  list: () => request<{ options: ChannelOption[] }>("/api/v1/events/channels"),
+  /** Existing channels keep their `value`; a new channel omits it. */
+  save: (options: { value?: string; label: string }[]) =>
+    request<{ options: ChannelOption[] }>("/api/v1/events/channels", {
+      method: "PUT",
+      body: JSON.stringify({ options }),
+    }),
+};
+
+/** The shared, editable event list behind every "pick an event" dropdown. */
+export const eventOptionsApi = {
+  list: () => request<{ options: string[] }>("/api/v1/events/options"),
+  save: (options: string[], renames: { from_name: string; to_name: string }[]) =>
+    request<EventOptionsSaved>("/api/v1/events/options", {
+      method: "PUT",
+      body: JSON.stringify({ options, renames }),
+    }),
+};
