@@ -29,6 +29,7 @@ import OutreachDrawer from "../components/outreach/OutreachDrawer";
 import AssignDropdown from "../components/AssignDropdown";
 import TaskCenterModal from "../components/tasks/TaskCenterModal";
 import ProvenanceBar from "../components/ProvenanceBar";
+import ProspectActivityModal from "../components/ProspectActivityModal";
 import LogLinkedInDialog from "../components/LogLinkedInDialog";
 import AddToSequenceButton from "../components/AddToSequenceButton";
 import EventTagEditor from "../components/EventTagEditor";
@@ -90,6 +91,7 @@ function AccountSourcingContactDetailPage() {
   const [companyEnriching, setCompanyEnriching] = useState(false);
   const [convertingDeal, setConvertingDeal] = useState(false);
   const [commsLog, setCommsLog] = useState<Activity[]>([]);
+  const [showProspectActivity, setShowProspectActivity] = useState(false);
   const [showTasksModal, setShowTasksModal] = useState(false);
   const [showEngagementTimeline, setShowEngagementTimeline] = useState(false);
   const [noteInput, setNoteInput] = useState("");
@@ -607,6 +609,13 @@ function AccountSourcingContactDetailPage() {
                     <Building2 size={13} /> {company.name}
                   </Link>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={() => setShowProspectActivity(true)}
+                  style={{ border: `1px solid ${colors.border}`, background: "#ffffff", color: colors.text, borderRadius: 10, padding: "5px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
+                >
+                  <MessageSquare size={13} /> Prospect Activity
+                </button>
               </div>
 
               <div className="prospect-detail-title-row" style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -1695,6 +1704,14 @@ value={editingLinkedIn ? (
         />
       ) : null}
       </div>
+      {showProspectActivity && (
+        <ProspectActivityModal
+          contactId={contact.id}
+          contactName={fullName}
+          canAddNote={canEditRecord(user, contact)}
+          onClose={() => setShowProspectActivity(false)}
+        />
+      )}
     </>
   );
 }

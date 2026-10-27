@@ -89,6 +89,10 @@ async def get_current_user(
             raise UnauthorizedError("This view-as session has ended. Sign in again.")
         request.state.impersonated_by = impersonator.id
 
+    # Who a prospect change is attributed to in the prospect activity log.
+    from app.services.contact_audit import set_audit_actor, via_from_path
+
+    set_audit_actor(user, via_from_path(request.method, request.url.path))
     return user
 
 

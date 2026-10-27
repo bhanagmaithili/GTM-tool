@@ -95,6 +95,8 @@ async def test_bulk_prospect_delete_commits_once_and_counts(monkeypatch):
 
     session = MagicMock()
     session.commit = AsyncMock()
+    # The activity-log lookup of the prospects being deleted.
+    session.execute = AsyncMock(return_value=MagicMock(all=lambda: []))
     purge = AsyncMock(return_value={"contacts_deleted": 3})
     monkeypatch.setattr(record_purge, "purge_contacts", purge)
 

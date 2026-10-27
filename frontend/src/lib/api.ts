@@ -1,5 +1,5 @@
-export { buildContactQuery, companiesApi, contactsApi, dealsApi, activitiesApi, callRecordingsApi, notificationsApi, meetingsApi, battlecardsApi, crmImportsApi, timelineApi } from "./api/crm";
-export type { LifecycleStepState, LifecycleStatus, LifecycleStep, LifecycleIssue, LifecycleEvent, SequenceLifecycle, LifecycleSummary, PreCallBrief, TimelineEvent, ContactEngagementStats } from "./api/crm";
+export { buildContactQuery, companiesApi, contactsApi, dealsApi, activitiesApi, callRecordingsApi, notificationsApi, meetingsApi, battlecardsApi, crmImportsApi, timelineApi, prospectAuditApi } from "./api/crm";
+export type { LifecycleStepState, LifecycleStatus, LifecycleStep, LifecycleIssue, LifecycleEvent, SequenceLifecycle, LifecycleSummary, PreCallBrief, TimelineEvent, ProspectAuditEntry, ContactEngagementStats } from "./api/crm";
 export { outreachApi, enrichmentApi, prospectingApi, signalsApi, intelligenceApi, sendApi, customDemoApi, accountSourcingApi } from "./api/prospecting";
 export type { ProspectingBatch, DemoStatus, CustomDemo, SceneIn, DemoBriefIn } from "./api/prospecting";
 export { tasksApi, analyticsApi, performanceApi, settingsApi, authApi, assignmentsApi, executionTrackerApi, globalSearchApi, resourcesApi, dataRoomApi, angelMappingApi, workspaceApi } from "./api/workspace";

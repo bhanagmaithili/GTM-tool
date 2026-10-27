@@ -639,6 +639,31 @@ export const activitiesApi = {
     }),
 };
 
+export interface ProspectAuditEntry {
+  id: string;
+  contact_id: string;
+  contact_name: string | null;
+  actor_id: string | null;
+  actor_name: string | null;
+  action: "added" | "edited" | "assigned" | "status" | "tags" | "marketing" | "deleted" | "note" | string;
+  summary: string;
+  changes: Array<{ field: string; label: string; from: unknown; to: unknown }> | null;
+  via: string | null;
+  created_at: string;
+}
+
+export const prospectAuditApi = {
+  list: async (contactId: string, limit = 200) => {
+    const res = await request<{ items: ProspectAuditEntry[] }>(`/api/v1/contacts/${contactId}/audit-log?limit=${limit}`);
+    return res.items ?? [];
+  },
+  addNote: (contactId: string, note: string) =>
+    request<ProspectAuditEntry>(`/api/v1/contacts/${contactId}/audit-log`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+};
+
 export interface TimelineEvent {
   id: string;
   kind: string;

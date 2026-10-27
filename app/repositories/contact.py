@@ -1430,6 +1430,20 @@ class ContactRepository(BaseRepository[Contact]):
         chunk_size = 500
         for start in range(0, len(unique_ids), chunk_size):
             chunk = unique_ids[start:start + chunk_size]
+            # The prospect activity log outlives the prospect: record who deleted it.
+            from sqlalchemy import insert
+            from app.models.contact_audit import ContactAuditLog
+            from app.services.contact_audit import deleted_rows
+
+            existing = (
+                await self.session.execute(
+                    select(Contact.id, Contact.first_name, Contact.last_name, Contact.company_id).where(
+                        Contact.id.in_(chunk)
+                    )
+                )
+            ).all()
+            if existing:
+                await self.session.execute(insert(ContactAuditLog.__table__), deleted_rows([tuple(r) for r in existing]))
             stats = await purge_contacts(self.session, chunk, keep_activity_history=True)
             deleted_total += stats["contacts_deleted"]
 

@@ -18,6 +18,7 @@ import LogLinkedInDialog from "../components/LogLinkedInDialog";
 import AddToSequenceButton from "../components/AddToSequenceButton";
 import EventTagEditor from "../components/EventTagEditor";
 import UnifiedTimeline from "../components/UnifiedTimeline";
+import ProspectActivityModal from "../components/ProspectActivityModal";
 import SafeLink from "../components/SafeLink";
 import { SkeletonList } from "../components/ui/Skeleton";
 
@@ -33,6 +34,7 @@ function ContactDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [contact, setContact] = useState<Contact | null>(null);
+  const [showProspectActivity, setShowProspectActivity] = useState(false);
   const [company, setCompany] = useState<Company | null>(null);
   const [sequence, setSequence] = useState<OutreachSequence | null>(null);
   const [brief, setBrief] = useState<string | null>(null);
@@ -164,6 +166,9 @@ function ContactDetailPage() {
           <button className="crm-button soft" onClick={() => navigate(-1)}>
             <ArrowLeft size={14} />
             Back
+          </button>
+          <button className="crm-button soft" onClick={() => setShowProspectActivity(true)}>
+            Prospect Activity
           </button>
         </div>
 
@@ -406,6 +411,14 @@ function ContactDetailPage() {
       </div>
 
       <OutreachDrawer contact={drawerOpen ? contact : null} onClose={() => setDrawerOpen(false)} />
+      {showProspectActivity && contact && (
+        <ProspectActivityModal
+          contactId={contact.id}
+          contactName={`${contact.first_name} ${contact.last_name}`.trim()}
+          canAddNote={canEditRecord(user, contact)}
+          onClose={() => setShowProspectActivity(false)}
+        />
+      )}
       {id && (
         <LogLinkedInDialog
           contactId={id}

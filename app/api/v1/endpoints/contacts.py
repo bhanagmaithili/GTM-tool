@@ -14,6 +14,7 @@ from app.services.record_access import can_edit_record, authorize_prospect_delet
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
 from app.core.exceptions import NotFoundError
 from app.models.company import Company
+from app.models.contact_audit import ContactAuditNoteCreate
 from app.models.contact import Contact, ContactBoardCard, ContactCreate, ContactRead, ContactUpdate
 from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository, get_or_create_contact_by_email
@@ -803,6 +804,58 @@ async def delete_contact(contact_id: UUID, session: DBSession, _user: CurrentUse
     repo = ContactRepository(session)
     await get_visible_contact(session, _user, contact_id)
     await repo.delete_with_cascade(contact_id)
+
+
+@router.get("/{contact_id}/audit-log")
+async def get_contact_audit_log(
+    contact_id: UUID,
+    session: DBSession,
+    _user: CurrentUser,
+    limit: int = Query(default=200, ge=1, le=500),
+):
+    """Prospect activity log: who added/changed this prospect and when, newest first."""
+    from app.models.contact_audit import ContactAuditLog, ContactAuditLogRead
+
+    await get_visible_contact(session, _user, contact_id)
+    rows = (
+        await session.execute(
+            select(ContactAuditLog)
+            .where(ContactAuditLog.contact_id == contact_id)
+            .order_by(ContactAuditLog.created_at.desc())
+            .limit(limit)
+        )
+    ).scalars().all()
+    return {"items": [ContactAuditLogRead.model_validate(r, from_attributes=True) for r in rows]}
+
+
+@router.post("/{contact_id}/audit-log", status_code=201)
+async def add_contact_audit_note(
+    contact_id: UUID,
+    payload: ContactAuditNoteCreate,
+    session: DBSession,
+    _user: CurrentUser,
+):
+    """Add a free-text note to the prospect activity log (anyone who can see the prospect)."""
+    from app.models.contact_audit import ContactAuditLog, ContactAuditLogRead
+
+    contact = await get_visible_contact(session, _user, contact_id)
+    note = (payload.note or "").strip()
+    if not note:
+        raise HTTPException(status_code=422, detail="Write a note first.")
+    row = ContactAuditLog(
+        contact_id=contact.id,
+        contact_name=" ".join(x for x in [contact.first_name, contact.last_name] if x) or None,
+        company_id=contact.company_id,
+        actor_id=_user.id,
+        actor_name=_user.name,
+        action="note",
+        summary=note[:2000],
+        via="app",
+    )
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return ContactAuditLogRead.model_validate(row, from_attributes=True)
 
 
 @router.get("/{contact_id}/timeline")
