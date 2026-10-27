@@ -52,8 +52,15 @@ The image did not contain `tests/`, `docs/`, `scripts/` or the Helm charts,
 so any changes those builds had there are not recoverable. One existing test
 (`test_pod_rosters.py`) was updated for the roster change.
 
+On 2026-10-27 `main` received the original source of that work (5776066) and
+a newer change on top (d0a5160). The original was a later version than the
+image copy, so the capture branch was merged with `main` taking `main`'s side,
+and that merge was merged here.
+
 Migrations 147–151 come from the capture; prod and staging already have them.
-This branch adds no migrations of its own.
+Migration 152 (`workspace_settings.channel_options`, a nullable JSON column)
+comes from `main` and is not on prod or staging yet. The next deploy of this
+branch runs it. This branch adds no migrations of its own.
 
 ## What users will notice
 
@@ -86,6 +93,13 @@ This branch adds no migrations of its own.
   persona). A blank or null first name is now a 422 instead of a 500. The
   Snapshot column no longer slides sideways and clips its labels when a long
   email doesn't fit; long values truncate with "…" (full text on hover).
+- Marketing Inbound (from `main`, 2026-10-27, not yet on prod):
+  - Every channel except Events and Other gets an editable second dropdown.
+    It is required on the marketing Add Prospect and Add accounts forms and
+    on the deal form.
+  - The "Overall Performance" tab is now "Report"; old links redirect.
+  - The admin "Import from event tags" tool is removed. Records it moved keep
+    their `marketing_moved_at` stamp.
 
 ## Settings and environment
 
