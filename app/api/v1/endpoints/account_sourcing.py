@@ -35,6 +35,7 @@ from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
 from app.services.marketing_origin import current_channel_labels, current_channel_options, is_complete_channel, normalize_channel
 from app.services.marketing_share import marketing_account_clause, marketing_ae_id_expr, marketing_sdr_id_expr
+from app.services.marketing_visibility import not_marketing_only_account
 from app.models.angel import AngelInvestor, AngelMapping
 from app.models.company import Company, CompanyRead, CompanySourcingSummary, CompanyUpdate, INACTIVE_ACCOUNT_STATUSES
 from app.models.contact import Contact, ContactRead, ContactUpdate
@@ -347,7 +348,9 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
         # also have a marketing prospect).
         stmt = stmt.where(marketing_account_clause())
     elif filters.origin != "all":
-        stmt = stmt.where(or_(Company.lead_origin.is_(None), Company.lead_origin != "marketing"))
+        # A marketing account an SDR has already worked also shows here (see
+        # app/services/marketing_visibility.py).
+        stmt = stmt.where(not_marketing_only_account())
     if filters.event:
         event_tokens = [t.strip() for t in str(filters.event).split("||") if t.strip()]
         event_clauses = []
@@ -3217,10 +3220,7 @@ async def export_sourced_contacts(
         .where(
             or_(Company.lead_origin == "marketing", Contact.lead_origin == "marketing")
             if origin == "marketing"
-            else and_(
-                or_(Company.lead_origin.is_(None), Company.lead_origin != "marketing"),
-                or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"),
-            )
+            else not_marketing_only_account()
         )
         .order_by(Company.created_at.desc(), Contact.created_at.desc())
     )

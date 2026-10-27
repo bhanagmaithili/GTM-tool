@@ -21,6 +21,7 @@ from app.models.contact import Contact, ContactRead
 from app.models.user import User
 from app.repositories.base import BaseRepository
 from app.services.contact_tracking import apply_contact_tracking
+from app.services.marketing_visibility import company_has_sdr_involvement
 
 
 async def get_or_create_contact_by_email(
@@ -487,7 +488,16 @@ class ContactRepository(BaseRepository[Contact]):
                 Contact.lead_origin == "marketing",
                 Company.lead_origin == "marketing",
             )
-            origin_gate = is_marketing if origin == "marketing" else ~func.coalesce(is_marketing, False)
+            # Default lists leave marketing leads out, except those on a marketing account
+            # an SDR has already worked: that account shows in both views.
+            origin_gate = (
+                is_marketing
+                if origin == "marketing"
+                else or_(
+                    ~func.coalesce(is_marketing, False),
+                    and_(Company.lead_origin == "marketing", company_has_sdr_involvement()),
+                )
+            )
             base_stmt = base_stmt.where(origin_gate)
             count_stmt = count_stmt.where(origin_gate)
 
