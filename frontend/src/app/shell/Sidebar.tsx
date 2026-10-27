@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/cn";
 import { useCan, useMe } from "@/shared/session/me";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
+import { BeaconWordmark } from "./BeaconWordmark";
 import { useZippy } from "./legacy";
 import { NAV, hrefFor, isActive } from "./nav";
 import { Notifications } from "./Notifications";
@@ -70,8 +71,8 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   return (
     <div data-ui="" className={cn("flex h-full flex-col bg-sidebar font-ui text-sm text-fg", collapsed ? "w-14" : "w-60", className)}>
       <div className={cn("flex h-12 shrink-0 items-center gap-2 px-3", collapsed && "justify-center px-0")}>
-        <img src="/beacon-logo.jpg" alt="" className="size-6 shrink-0 rounded-md" />
-        {collapsed ? null : <span className="min-w-0 flex-1 truncate font-semibold tracking-tight">Beacon</span>}
+        {/* Collapsed, only the square mark fits. */}
+        {collapsed ? <img src="/beacon-logo.jpg" alt="beacon.li" className="size-6 shrink-0 rounded-md" /> : <BeaconWordmark className="flex-1 px-1" />}
         {collapsed ? null : <Notifications />}
         {onToggleCollapsed && !collapsed ? (
           <Tooltip content="Collapse sidebar" side="bottom">

@@ -6,6 +6,7 @@ import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { cn } from "@/shared/lib/cn";
 import { useTheme } from "@/shared/session/theme";
 import { Button } from "@/shared/ui";
+import { BeaconWordmark } from "./BeaconWordmark";
 import { CommandPalette } from "./CommandPalette";
 import { ZippyLauncher, ZippyProvider } from "./legacy";
 import { isRebuiltPath } from "./nav";
@@ -86,8 +87,7 @@ export default function AppShell() {
             <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setDrawerOpen(true)}>
               <MenuIcon />
             </Button>
-            <img src="/beacon-logo.jpg" alt="" className="size-6 rounded-md" />
-            <span className="flex-1 truncate text-sm font-semibold text-fg">Beacon</span>
+            <BeaconWordmark className="flex-1 px-1" />
             <Button variant="ghost" size="icon" aria-label="Search" onClick={openSearch}>
               <Search />
             </Button>
