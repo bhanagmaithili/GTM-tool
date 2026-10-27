@@ -14,6 +14,7 @@ from gtm.modules.accounts.engagement import account_engagement
 from gtm.modules.accounts.export import MAX_ROWS, export_csv
 from gtm.modules.accounts.facets import CONTINENT_LABELS, VERDICT_LABELS
 from gtm.modules.accounts.intent import account_signals
+from gtm.modules.accounts.research import AccountResearch, account_research
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.repo import AccountFilters
 from gtm.modules.accounts.schemas import (
@@ -196,6 +197,12 @@ async def get_account_signals(account_id: uuid.UUID, session: DbSession, _actor:
 async def get_account_brief(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountBrief | None:
     """The AI-written account brief the team shares, or null until someone writes one."""
     return await account_brief(session, account_id)
+
+
+@router.get("/{account_id}/research", response_model=AccountResearch | None)
+async def get_account_research(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountResearch | None:
+    """The AI research's playbook: opener, approach, next steps, implementation cycle, competitors; null until researched."""
+    return await account_research(session, account_id)
 
 
 @router.get("/{account_id}/ai-outreach", response_model=AccountAiOutreach)

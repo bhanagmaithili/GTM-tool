@@ -8,6 +8,7 @@ import type { AccountListItemAccountStatus } from './accountListItemAccountStatu
 import type { AccountListItemDisposition } from './accountListItemDisposition';
 import type { AccountListItemEmployeeCount } from './accountListItemEmployeeCount';
 import type { AccountListItemEnrichedAt } from './accountListItemEnrichedAt';
+import type { AccountListItemFundingStage } from './accountListItemFundingStage';
 import type { AccountListItemHeadquarters } from './accountListItemHeadquarters';
 import type { AccountListItemIcpScore } from './accountListItemIcpScore';
 import type { AccountListItemIcpTier } from './accountListItemIcpTier';
@@ -31,6 +32,7 @@ export interface AccountListItem {
   employee_count: AccountListItemEmployeeCount;
   enriched_at: AccountListItemEnrichedAt;
   events: string[];
+  funding_stage: AccountListItemFundingStage;
   headquarters: AccountListItemHeadquarters;
   icp_score: AccountListItemIcpScore;
   icp_tier: AccountListItemIcpTier;

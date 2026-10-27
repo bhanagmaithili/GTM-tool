@@ -2,6 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Link } from "react-router-dom";
 
 import type { AccountListItem, AccountOptions, TeamMember } from "@/shared/api/generated/model";
+import type { ColumnOption } from "@/shared/lib/columns";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { OwnerCell, StatusCell } from "./AccountCells";
@@ -17,8 +18,26 @@ export interface ColumnContext {
   from: string;
 }
 
-const muted = (value: string | null | undefined) =>
-  value ? <span className="block max-w-44 truncate text-fg-muted">{value}</span> : <span className="text-fg-subtle">—</span>;
+/** Every column a person can show, in the default order. Ids that sort match the sort keys. */
+export const ACCOUNT_COLUMNS: ColumnOption[] = [
+  { id: "name_asc", label: "Account", locked: true },
+  { id: "icp_desc", label: "ICP fit" },
+  { id: "intent", label: "Intent" },
+  { id: "status", label: "Status" },
+  { id: "ae", label: "AE" },
+  { id: "sdr", label: "SDR" },
+  { id: "prospects", label: "Prospects" },
+  { id: "touched", label: "Last touch" },
+  { id: "disposition", label: "Disposition" },
+  { id: "signals", label: "Signals" },
+  { id: "industry", label: "Industry" },
+  { id: "employees", label: "Employees" },
+  { id: "funding", label: "Funding", defaultHidden: true },
+  { id: "hq", label: "Headquarters" },
+  { id: "recent", label: "Added" },
+];
+
+const muted = (value: string | null | undefined) => (value ? <span className="block max-w-44 truncate text-fg-muted">{value}</span> : <span className="text-fg-subtle">—</span>);
 
 export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, unknown>[] {
   return [
@@ -32,9 +51,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
           <Avatar name={a.name} shape="square" />
           <span className="min-w-0">
             <span className="block truncate font-medium text-fg hover:underline">{a.name}</span>
-            <span className="block truncate text-xs text-fg-subtle">
-              {a.domain_unresolved ? <span className="text-warning">No real domain yet</span> : a.domain}
-            </span>
+            <span className="block truncate text-xs text-fg-subtle">{a.domain_unresolved ? <span className="text-warning">No real domain yet</span> : a.domain}</span>
           </span>
         </Link>
       ),
@@ -75,9 +92,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
     {
       id: "status",
       header: "Status",
-      cell: ({ row: { original: a } }) => (
-        <StatusCell status={a.account_status} options={ctx.options} onEdit={ctx.canEdit(a) ? () => ctx.onStatus(a) : undefined} />
-      ),
+      cell: ({ row: { original: a } }) => <StatusCell status={a.account_status} options={ctx.options} onEdit={ctx.canEdit(a) ? () => ctx.onStatus(a) : undefined} />,
     },
     {
       id: "ae",
@@ -95,8 +110,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       id: "prospects",
       header: "Prospects",
       meta: { className: "text-right tabular-nums" },
-      cell: ({ row: { original: a } }) =>
-        a.prospect_count ? formatNumber(a.prospect_count) : <span className="text-fg-subtle">0</span>,
+      cell: ({ row: { original: a } }) => (a.prospect_count ? formatNumber(a.prospect_count) : <span className="text-fg-subtle">0</span>),
     },
     {
       id: "touched",
@@ -113,21 +127,13 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       id: "disposition",
       header: "Disposition",
       cell: ({ row: { original: a } }) =>
-        a.disposition ? (
-          <Tag color={dispositionColor(a.disposition)}>{labelFor(ctx.options?.dispositions, a.disposition)}</Tag>
-        ) : (
-          <span className="text-fg-subtle">—</span>
-        ),
+        a.disposition ? <Tag color={dispositionColor(a.disposition)}>{labelFor(ctx.options?.dispositions, a.disposition)}</Tag> : <span className="text-fg-subtle">—</span>,
     },
     {
       id: "signals",
       header: "Signals",
       cell: ({ row: { original: a } }) => {
-        const tags = [
-          ...(a.lead_origin === "marketing" ? ["Marketing"] : []),
-          ...(a.priority_tag ? [a.priority_tag] : []),
-          ...a.events,
-        ];
+        const tags = [...(a.lead_origin === "marketing" ? ["Marketing"] : []), ...(a.priority_tag ? [a.priority_tag] : []), ...a.events];
         if (!tags.length) return <span className="text-fg-subtle">—</span>;
         const shown = tags.slice(0, 2);
         return (
@@ -145,6 +151,14 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       },
     },
     { id: "industry", header: "Industry", cell: ({ row: { original: a } }) => muted(a.industry) },
+    {
+      id: "employees",
+      header: "Employees",
+      meta: { className: "text-right tabular-nums" },
+      cell: ({ row: { original: a } }) =>
+        a.employee_count === null ? <span className="text-fg-subtle">—</span> : <span className="text-fg-muted">{formatNumber(a.employee_count)}</span>,
+    },
+    { id: "funding", header: "Funding", cell: ({ row: { original: a } }) => muted(a.funding_stage) },
     { id: "hq", header: "Headquarters", cell: ({ row: { original: a } }) => muted(a.headquarters) },
     {
       id: "recent",

@@ -542,6 +542,7 @@
           "industry",
           "headquarters",
           "employee_count",
+          "funding_stage",
           "icp_score",
           "icp_tier",
           "account_status",
@@ -563,7 +564,6 @@
           "additional_domains",
           "vertical",
           "region",
-          "funding_stage",
           "ownership_stage",
           "description",
           "tech_stack",
@@ -769,6 +769,17 @@
             "title": "Events",
             "type": "array"
           },
+          "funding_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding Stage"
+          },
           "headquarters": {
             "anyOf": [
               {
@@ -946,6 +957,7 @@
           "industry",
           "headquarters",
           "employee_count",
+          "funding_stage",
           "icp_score",
           "icp_tier",
           "account_status",
@@ -1365,6 +1377,190 @@
           "status"
         ],
         "title": "AccountRef",
+        "type": "object"
+      },
+      "AccountResearch": {
+        "properties": {
+          "analyzed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyzed At"
+          },
+          "approach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who to contact first, what to say, which channels.",
+            "title": "Approach"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
+          "competitors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Competitors",
+            "type": "array"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "core_focus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Core Focus"
+          },
+          "fit_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The research's ICP fit, 0-10.",
+            "title": "Fit Score"
+          },
+          "fit_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Why"
+          },
+          "implementation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImplementationCycle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "intent_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The research's read of intent, 0-10.",
+            "title": "Intent Score"
+          },
+          "intent_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Why"
+          },
+          "next_steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Next Steps",
+            "type": "array"
+          },
+          "opener": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A first line for outreach.",
+            "title": "Opener"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          }
+        },
+        "required": [
+          "analyzed_at",
+          "confidence",
+          "classification",
+          "overview",
+          "category",
+          "core_focus",
+          "fit_score",
+          "fit_why",
+          "intent_score",
+          "intent_why",
+          "opener",
+          "approach",
+          "next_steps",
+          "competitors",
+          "implementation"
+        ],
+        "title": "AccountResearch",
         "type": "object"
       },
       "AccountSignals": {
@@ -4946,6 +5142,72 @@
           "kind"
         ],
         "title": "HistoryEntry",
+        "type": "object"
+      },
+      "ImplementationCycle": {
+        "properties": {
+          "drivers": {
+            "description": "What makes their implementations long: data migration, compliance, \u2026",
+            "items": {
+              "type": "string"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "enterprise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enterprise"
+          },
+          "midmarket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Midmarket"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "reviews": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What G2, Capterra or Reddit reviews say about implementing their product.",
+            "title": "Reviews"
+          }
+        },
+        "required": [
+          "enterprise",
+          "midmarket",
+          "minimum",
+          "drivers",
+          "reviews"
+        ],
+        "title": "ImplementationCycle",
         "type": "object"
       },
       "JourneyCount": {
@@ -11775,6 +12037,58 @@
           }
         },
         "summary": "Update Account Opportunity",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/{account_id}/research": {
+      "get": {
+        "description": "The AI research's playbook: opener, approach, next steps, implementation cycle, competitors; null until researched.",
+        "operationId": "get_account_research",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AccountResearch"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Account Research"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Account Research",
         "tags": [
           "accounts"
         ]

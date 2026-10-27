@@ -146,3 +146,35 @@ async def test_opportunity_details_parse_by_kind_and_guard_the_version(api, db_s
     assert (await api.patch(path, json={"version": version, "values": {"opp_stage": "POC"}}, headers=bearer(stranger))).status_code == 403
     history = (await api.get(f"/api/v2/accounts/{account}/history", headers=bearer(token))).json()
     assert any("opp_amount" in (entry["changes"] or {}) for entry in history)
+
+
+async def test_the_research_playbook_reads_what_the_ai_research_left(api, db_session):
+    token = token_for(await make_user(db_session))
+    account = await make_account(db_session, name="Playbook Co", funding_stage="Series C")
+    path = f"/api/v2/accounts/{account}/research"
+    assert (await api.get(path, headers=bearer(token))).json() is None
+    analysis = {
+        "analyzed_at": "2026-10-20T10:00:00Z",
+        "data": {
+            "classification": "Target", "confidence": "high", "icp_fit_score": 8, "icp_why": "Runs 9-month HRIS rollouts.",
+            "intent_score": "11", "intent_why": "None observed",
+            "conversation_starter": "Saw you're hiring 12 implementation consultants.",
+            "recommended_outreach_strategy": "Start with the VP Professional Services on LinkedIn.",
+            "next_steps": "1. Call Dana Ortiz 2. Send the onboarding case study 3. Book a discovery call",
+            "competitive_landscape": ["Workday", {"name": "Rippling"}, "N/A"],
+            "implementation_cycle": {"enterprise": "6-18 months", "midmarket": None, "minimum": "3 months", "key_drivers": ["data migration", "compliance"], "review_signals": "none observed"},
+        },
+    }  # fmt: skip
+    await _set_json(db_session, account, "enrichment_cache", {"icp_analysis": analysis})
+
+    body = (await api.get(path, headers=bearer(token))).json()
+
+    assert (body["opener"], body["approach"]) == ("Saw you're hiring 12 implementation consultants.", "Start with the VP Professional Services on LinkedIn.")
+    assert body["next_steps"] == ["Call Dana Ortiz", "Send the onboarding case study", "Book a discovery call"]
+    assert body["competitors"] == ["Workday", "Rippling"]
+    assert body["implementation"] == {"enterprise": "6-18 months", "midmarket": None, "minimum": "3 months", "drivers": ["data migration", "compliance"], "reviews": None}
+    # Out-of-range scores and "None observed" placeholders read as nothing.
+    assert (body["fit_score"], body["intent_score"], body["intent_why"], body["classification"]) == (8.0, None, None, "Target")
+    assert body["analyzed_at"].startswith("2026-10-20T10:00:00")
+    item = (await api.get("/api/v2/accounts", params={"q": "Playbook"}, headers=bearer(token))).json()["items"][0]
+    assert item["funding_stage"] == "Series C"

@@ -35,6 +35,7 @@ import type {
   AccountSummary,
   ExportAccountsParams,
   GetAccountBrief200,
+  GetAccountResearch200,
   GetAccountSummaryParams,
   HTTPValidationError,
   HistoryEntry,
@@ -1217,6 +1218,107 @@ export const useUpdateAccountOpportunity = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The AI research's playbook: opener, approach, next steps, implementation cycle, competitors; null until researched.
+ * @summary Get Account Research
+ */
+export const getGetAccountResearchUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/research`
+}
+
+export const getAccountResearch = async (accountId: string, options?: RequestInit): Promise<GetAccountResearch200> => {
+  
+  return apiFetch<GetAccountResearch200>(getGetAccountResearchUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAccountResearchQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/research`
+    ] as const;
+    }
+
+    
+export const getGetAccountResearchQueryOptions = <TData = Awaited<ReturnType<typeof getAccountResearch>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountResearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountResearchQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountResearch>>> = ({ signal }) => getAccountResearch(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountResearch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountResearchQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountResearch>>>
+export type GetAccountResearchQueryError = HTTPValidationError
+
+
+export function useGetAccountResearch<TData = Awaited<ReturnType<typeof getAccountResearch>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountResearch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountResearch>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountResearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountResearch<TData = Awaited<ReturnType<typeof getAccountResearch>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountResearch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountResearch>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountResearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountResearch<TData = Awaited<ReturnType<typeof getAccountResearch>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountResearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Account Research
+ */
+
+export function useGetAccountResearch<TData = Awaited<ReturnType<typeof getAccountResearch>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountResearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountResearchQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Recotap intent, news, the research's buying signals and warm intros.
  * @summary Get Account Signals
  */

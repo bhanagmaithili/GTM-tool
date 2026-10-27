@@ -5,6 +5,7 @@ import type { AccountDetail, AccountOptions, AccountPatch } from "@/shared/api/g
 import { cn } from "@/shared/lib/cn";
 import { formatNumber, formatRelative, humanize } from "@/shared/lib/format";
 import { Button, EmptyState, InlineEdit, Tag } from "@/shared/ui";
+import { AccountResearch } from "./AccountResearch";
 import { AccountSignals } from "./AccountSignals";
 import { BuyingCommittee } from "./BuyingCommittee";
 import { labelFor, statusColor } from "./labels";
@@ -94,6 +95,7 @@ export function AccountOverview({ account, options, canEdit, canWriteBrief, save
       ) : null}
 
       <SalesBrief account={{ id: account.id, name: account.name }} canWrite={canWriteBrief} />
+      <AccountResearch account={{ id: account.id, name: account.name }} canAct={canWriteBrief} onResearch={canEdit ? onResearch : undefined} researching={researching} />
       <BuyingCommittee account={{ id: account.id, name: account.name }} openTab={openTab} />
       <AccountSignals account={{ id: account.id, name: account.name }} />
 

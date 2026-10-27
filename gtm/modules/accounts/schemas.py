@@ -19,6 +19,7 @@ class AccountListItem(BaseModel):
     industry: str | None
     headquarters: str | None
     employee_count: int | None
+    funding_stage: str | None
     icp_score: int | None
     icp_tier: str | None
     account_status: str | None
@@ -65,7 +66,6 @@ class AccountDetail(AccountListItem):
     additional_domains: list[str]
     vertical: str | None
     region: str | None
-    funding_stage: str | None
     ownership_stage: str | None
     description: str | None
     tech_stack: list[str]

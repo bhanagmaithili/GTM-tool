@@ -7,12 +7,14 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useGetAccountOptions, useGetAccountSummary, useListAccounts } from "@/shared/api/generated/accounts/accounts";
 import type { AccountListItem, ListAccountsSort } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { pickColumns, resolveColumns, type ColumnLayout } from "@/shared/lib/columns";
 import { formatNumber } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
-import { Button, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, SortMenu, toast } from "@/shared/ui";
+import { usePreference } from "@/shared/session/preferences";
+import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, SortMenu, toast } from "@/shared/ui";
 import { AccountBulkBar } from "./AccountBulkBar";
 import { AccountsActions } from "./AccountsActions";
-import { accountColumns } from "./accountColumns";
+import { ACCOUNT_COLUMNS, accountColumns } from "./accountColumns";
 import { AccountStats } from "./AccountStats";
 import { AccountsToolbar } from "./AccountsToolbar";
 import { downloadAccountsCsv } from "./exportAccounts";
@@ -56,19 +58,25 @@ export function AccountsPage() {
   const [statusFor, setStatusFor] = useState<AccountListItem | null>(null);
   const [exporting, setExporting] = useState(false);
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  // Each person's own columns and order; new columns show up by their default.
+  const [layout, setLayout] = usePreference<ColumnLayout | null>("accounts.columns", null);
+  const resolved = useMemo(() => resolveColumns(ACCOUNT_COLUMNS, layout), [layout]);
 
   const columns = useMemo(
     () =>
-      accountColumns({
-        options,
-        team,
-        isAdmin,
-        // Same rule as the server: the account's AE or SDR, or an admin; view-as is read-only.
-        canEdit: (a) => Boolean(me && !me.impersonated_by && (me.is_admin || a.owner?.id === me.id || a.sdr?.id === me.id)),
-        onStatus: setStatusFor,
-        from: location.search,
-      }),
-    [isAdmin, location.search, me, options, team],
+      pickColumns(
+        accountColumns({
+          options,
+          team,
+          isAdmin,
+          // Same rule as the server: the account's AE or SDR, or an admin; view-as is read-only.
+          canEdit: (a) => Boolean(me && !me.impersonated_by && (me.is_admin || a.owner?.id === me.id || a.sdr?.id === me.id)),
+          onStatus: setStatusFor,
+          from: location.search,
+        }),
+        resolved,
+      ),
+    [isAdmin, location.search, me, options, resolved, team],
   );
   const sortedBy = COLUMN_FOR_SORT[state.sort];
   const sorting: SortingState = sortedBy ? [sortedBy] : [];
@@ -119,13 +127,27 @@ export function AccountsPage() {
               <Download /> Export
             </Button>
             {isAdmin ? (
-              <AccountsActions team={team} origin={state.origin === "marketing" ? "marketing" : undefined} onViewImport={(batch) => update({ batch, mine: false, origin: "all" })} />
+              <AccountsActions
+                team={team}
+                origin={state.origin === "marketing" ? "marketing" : undefined}
+                onViewImport={(batch) => update({ batch, mine: false, origin: "all" })}
+              />
             ) : null}
           </>
         }
       />
       <AccountsToolbar state={state} update={update} reset={reset} hasFilters={hasFilters} options={options} team={team} />
-      <AccountStats summary={summary.data} state={state} update={update} actions={<SortMenu options={ACCOUNT_SORTS} value={state.sort} onChange={(sort) => update({ sort })} />} />
+      <AccountStats
+        summary={summary.data}
+        state={state}
+        update={update}
+        actions={
+          <div className="flex items-center gap-1">
+            <ColumnChooser columns={resolved} onChange={setLayout} />
+            <SortMenu options={ACCOUNT_SORTS} value={state.sort} onChange={(sort) => update({ sort })} />
+          </div>
+        }
+      />
       {selection.canSelectAll || selection.isAll ? (
         <div className="border-b border-line bg-selected px-4 py-1.5 text-center text-sm text-fg md:px-6">
           {selection.isAll ? `All ${formatNumber(total)} matching accounts are selected. ` : `All ${accounts.data?.items.length} on this page are selected. `}
@@ -152,9 +174,7 @@ export function AccountsPage() {
       />
       <Pagination total={total} limit={PAGE_SIZE} offset={state.page * PAGE_SIZE} onOffsetChange={(offset) => update({ page: Math.floor(offset / PAGE_SIZE) })} />
       <AccountBulkBar selection={selection} options={options} team={team} isAdmin={isAdmin} exportParams={{ ...filters, sort: state.sort }} />
-      {statusFor ? (
-        <StatusDialog account={statusFor} options={options} open onOpenChange={(open) => !open && setStatusFor(null)} />
-      ) : null}
+      {statusFor ? <StatusDialog account={statusFor} options={options} open onOpenChange={(open) => !open && setStatusFor(null)} /> : null}
     </Page>
   );
 }

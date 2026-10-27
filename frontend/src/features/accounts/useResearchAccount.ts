@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { getGetAccountSignalsQueryKey } from "@/shared/api/generated/accounts/accounts";
+import { getGetAccountResearchQueryKey, getGetAccountSignalsQueryKey } from "@/shared/api/generated/accounts/accounts";
 import { isApiError } from "@/shared/api/http";
 import { researchAccount } from "@/shared/api/legacyAccounts";
 import { toast } from "@/shared/ui";
@@ -20,7 +20,7 @@ export function useResearchAccount(accountId: string) {
       for (const delay of RESEARCH_CHECKS) {
         window.setTimeout(() => {
           refresh(accountId);
-          void queryClient.invalidateQueries({ queryKey: getGetAccountSignalsQueryKey(accountId) });
+          for (const key of [getGetAccountSignalsQueryKey(accountId), getGetAccountResearchQueryKey(accountId)]) void queryClient.invalidateQueries({ queryKey: key });
         }, delay);
       }
     },
