@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { GetAccountSummaryIntentItem } from './getAccountSummaryIntentItem';
+import type { GetAccountSummaryHqItem } from './getAccountSummaryHqItem';
+import type { GetAccountSummaryVerdictItem } from './getAccountSummaryVerdictItem';
 
 export type GetAccountSummaryParams = {
 q?: string | null;
@@ -22,4 +24,16 @@ enriched?: boolean | null;
 intent?: GetAccountSummaryIntentItem[];
 journey?: string[];
 touched?: 'never' | 'quiet' | 'recent' | null;
+/**
+ * Headquarters continent; other = a country we don't recognise, __empty__ = no headquarters.
+ */
+hq?: GetAccountSummaryHqItem[];
+prospects_min?: number | null;
+prospects_max?: number | null;
+/**
+ * The research's verdict, else the imported file's.
+ */
+verdict?: GetAccountSummaryVerdictItem[];
+researched?: boolean | null;
+domain_unresolved?: boolean | null;
 };

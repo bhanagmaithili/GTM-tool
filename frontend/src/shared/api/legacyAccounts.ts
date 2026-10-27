@@ -2,11 +2,12 @@
  * Bridge to the classic /api/v1 account endpoints the rebuilt Accounts pages
  * still need: imports (upload, progress, the TAL review), adding accounts by
  * hand, domains and merges, the data-health queue, Recotap, events, notes,
- * research, Instantly, deletes and bulk owner changes from a file. Imports are
+ * research, the AI sales brief, Instantly, deletes and bulk owner changes from a file. Imports are
  * listed here too, because the classic server works out their progress, ETA
  * and verdict counts. Each function goes when its endpoint moves to /api/v2
  * (docs/rewrite/PLAN.md §7.2).
  */
+import type { AccountBrief } from "./generated/model";
 import { apiBlob, apiFetch } from "./http";
 
 type Origin = "marketing" | undefined;
@@ -150,6 +151,11 @@ export interface CampaignLaunch {
 }
 
 /** One Instantly campaign for every prospect on the account with a drafted sequence; the emails start sending. */
+/** Writes the sales brief with AI (one Claude call) and keeps it on the account, so the team reads it without paying again. */
+export function writeAccountBrief(accountId: string) {
+  return apiFetch<AccountBrief>(`/api/v1/intelligence/${accountId}/brief`, { method: "POST" });
+}
+
 export function launchAccountCampaign(accountId: string, sendingAccount: string, campaignName?: string) {
   return apiFetch<CampaignLaunch>(`/api/v1/outreach/launch-company/${accountId}`, {
     method: "POST",

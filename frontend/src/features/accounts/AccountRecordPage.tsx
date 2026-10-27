@@ -18,6 +18,7 @@ import { AccountDialogs, type AccountDialog } from "./AccountDialogs";
 import { AccountHeader } from "./AccountHeader";
 import { AccountHistory } from "./AccountHistory";
 import { AccountNoteBox } from "./AccountNoteBox";
+import { AccountOpportunity } from "./AccountOpportunity";
 import { AccountOverview } from "./AccountOverview";
 import { AccountProspects } from "./AccountProspects";
 import { AccountTimeline } from "./AccountTimeline";
@@ -96,6 +97,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
                 account={account}
                 options={options}
                 canEdit={canEdit}
+                canWriteBrief={Boolean(me && !me.impersonated_by)}
                 save={save}
                 openTab={openTab}
                 onResearch={() => research.mutate()}
@@ -107,10 +109,11 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
               <AccountTimeline accountId={account.id} />
             </TabsContent>
             <TabsContent value="prospects" className="py-5">
-              <AccountProspects account={{ id: account.id, name: account.name }} />
+              <AccountProspects account={{ id: account.id, name: account.name }} onDraftEmails={canEdit ? () => setDialog("draft") : undefined} />
             </TabsContent>
-            <TabsContent value="deals" className="py-5">
+            <TabsContent value="deals" className="flex flex-col gap-5 py-5">
               <AccountDeals account={{ id: account.id, name: account.name }} />
+              <AccountOpportunity account={{ id: account.id, version: account.version }} canEdit={canEdit} />
             </TabsContent>
             <TabsContent value="tasks" className="py-5">
               <RecordTasks entityType="company" entityId={account.id} name={account.name} team={team} meId={me?.id} canEdit={Boolean(me && !me.impersonated_by)} />
@@ -130,7 +133,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
           <StatusDialog account={account} options={options} open={changingStatus} onOpenChange={setChangingStatus} />
         </>
       ) : null}
-      {dialog ? <AccountDialogs account={{ id: account.id, name: account.name }} dialog={dialog} onClose={() => setDialog(null)} /> : null}
+      {dialog ? <AccountDialogs account={{ id: account.id, name: account.name }} dialog={dialog} onClose={() => setDialog(null)} onSwitch={setDialog} /> : null}
     </Page>
   );
 }

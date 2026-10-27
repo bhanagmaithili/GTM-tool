@@ -1,8 +1,10 @@
+import json
 from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import text as sql_text
 from sqlmodel import select
 
 from app.config import settings
@@ -39,6 +41,39 @@ async def get_account_brief(company_id: UUID, session: DBSession, current_user: 
     if "error" in result:
         raise NotFoundError(result["error"])
     return result
+
+
+@router.post("/intelligence/{company_id}/brief")
+async def write_account_brief(company_id: UUID, session: DBSession, current_user: CurrentUser):
+    """Write the account brief with AI (one Claude call) and keep it on the account.
+
+    The whole team reads the kept brief (GET /api/v2/accounts/{id}/brief)
+    instead of paying for a new one on every visit. It is merged into
+    enrichment_cache in one statement, so a research task writing the cache
+    at the same moment keeps its own keys.
+    """
+    result = await generate_account_brief(company_id, session)
+    if "error" in result:
+        raise NotFoundError(result["error"])
+    text_value = str(result.get("brief") or "").strip()
+    if not text_value:
+        raise HTTPException(status_code=503, detail="The AI writer isn't available right now, so no brief was written.")
+    entry = {
+        "text": text_value,
+        "generated_at": datetime.utcnow().isoformat() + "Z",
+        "generated_by_id": str(current_user.id),
+        "generated_by": current_user.name,
+    }
+    await session.execute(
+        sql_text(
+            "UPDATE companies SET enrichment_cache = "
+            "(CASE WHEN jsonb_typeof(enrichment_cache) = 'object' THEN enrichment_cache ELSE '{}'::jsonb END) "
+            "|| jsonb_build_object('account_brief', CAST(:entry AS jsonb)) WHERE id = :id"
+        ),
+        {"entry": json.dumps(entry), "id": company_id},
+    )
+    await session.commit()
+    return {"text": entry["text"], "generated_at": entry["generated_at"], "generated_by": entry["generated_by"]}
 
 
 @router.post("/outreach/send/{sequence_id}")

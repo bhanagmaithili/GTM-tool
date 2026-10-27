@@ -56,6 +56,9 @@ class AccountSummary(BaseModel):
     intent_warm: int
     journey: list[JourneyCount]
     never_touched: int
+    researched: int = Field(description="The AI research has run on them.")
+    target: int = Field(description="Verdict Target: the research's, else the imported file's.")
+    watch: int = Field(description="Verdict Watch.")
 
 
 class AccountDetail(AccountListItem):
@@ -130,6 +133,9 @@ class AccountOptions(BaseModel):
     events: list[str]
     journey_stages: list[str]
     quiet_after_days: int = Field(description="An account nobody has touched for this long has gone quiet.")
+    continents: list[Option] = Field(description="Headquarters continents the list filters by, plus Other for unrecognised countries.")
+    verdicts: list[Option]
+    opportunity_fields: list[Option] = Field(description="Labels for the opportunity details' fields, as History shows them.")
 
 
 class CommitteeMember(BaseModel):

@@ -11,6 +11,11 @@ const LABELLED: Partial<Record<string, "tiers" | "dispositions" | "lanes">> = {
   recommended_outreach_lane: "lanes",
 };
 
+/** A field's name as people know it: the opportunity panel's own labels, else the column name in words. */
+function fieldName(field: string, options: AccountOptions | undefined): string {
+  return options?.opportunity_fields.find((option) => option.value === field)?.label ?? humanize(field);
+}
+
 function show(field: string, value: unknown, options: AccountOptions | undefined): string {
   if (value === null || value === undefined || value === "") return "empty";
   if (Array.isArray(value)) return value.length ? value.join(", ") : "empty";
@@ -28,7 +33,7 @@ function Entry({ entry, options }: { entry: HistoryEntry; options: AccountOption
   else if (entry.kind === "status") {
     const change = changes.account_status as { from?: string; to?: string } | undefined;
     summary = `${who} moved it to ${labelFor(options?.statuses, change?.to) ?? "no status"}`;
-  } else summary = `${who} changed ${Object.keys(changes).map(humanize).join(", ").toLowerCase()}`;
+  } else summary = `${who} changed ${Object.keys(changes).map((field) => fieldName(field, options)).join(", ").toLowerCase()}`;
 
   return (
     <li className="py-3">
@@ -40,7 +45,7 @@ function Entry({ entry, options }: { entry: HistoryEntry; options: AccountOption
         <ul className="mt-1 space-y-0.5 text-xs text-fg-muted">
           {Object.entries(changes).map(([field, change]) => (
             <li key={field}>
-              <span className="font-medium text-fg">{humanize(field)}</span>: {show(field, change.from, options)} →{" "}
+              <span className="font-medium text-fg">{fieldName(field, options)}</span>: {show(field, change.from, options)} →{" "}
               {show(field, change.to, options)}
             </li>
           ))}

@@ -7,12 +7,17 @@
 import type { Option } from './option';
 
 export interface AccountOptions {
+  /** Headquarters continents the list filters by, plus Other for unrecognised countries. */
+  continents: Option[];
   dispositions: Option[];
   events: string[];
   journey_stages: string[];
   lanes: Option[];
+  /** Labels for the opportunity details' fields, as History shows them. */
+  opportunity_fields: Option[];
   /** An account nobody has touched for this long has gone quiet. */
   quiet_after_days: number;
   statuses: Option[];
   tiers: Option[];
+  verdicts: Option[];
 }

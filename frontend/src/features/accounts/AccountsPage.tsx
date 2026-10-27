@@ -7,7 +7,6 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useGetAccountOptions, useGetAccountSummary, useListAccounts } from "@/shared/api/generated/accounts/accounts";
 import type { AccountListItem, ListAccountsSort } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
-import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, SortMenu, toast } from "@/shared/ui";
@@ -16,10 +15,10 @@ import { AccountsActions } from "./AccountsActions";
 import { accountColumns } from "./accountColumns";
 import { AccountStats } from "./AccountStats";
 import { AccountsToolbar } from "./AccountsToolbar";
-import { accountsCsv } from "./exportCsv";
+import { downloadAccountsCsv } from "./exportAccounts";
 import { StatusDialog } from "./StatusDialog";
 import { ACCOUNT_SORTS, PAGE_SIZE, useAccountListState } from "./useAccountListState";
-import { fetchMatching, useAccountSelection } from "./useAccountSelection";
+import { useAccountSelection } from "./useAccountSelection";
 
 const SORT_FOR_COLUMN: Record<string, (desc: boolean) => ListAccountsSort> = {
   name_asc: (desc) => (desc ? "name_desc" : "name_asc"),
@@ -77,8 +76,7 @@ export function AccountsPage() {
   const exportAll = async () => {
     setExporting(true);
     try {
-      const rows = await fetchMatching(filters);
-      downloadCsv(datedFilename("accounts"), accountsCsv(rows, options));
+      await downloadAccountsCsv({ ...filters, sort: state.sort });
     } catch {
       toast.error("Couldn't export the list. Try again in a moment.");
     } finally {
@@ -153,7 +151,7 @@ export function AccountsPage() {
         empty={empty}
       />
       <Pagination total={total} limit={PAGE_SIZE} offset={state.page * PAGE_SIZE} onOffsetChange={(offset) => update({ page: Math.floor(offset / PAGE_SIZE) })} />
-      <AccountBulkBar selection={selection} options={options} team={team} isAdmin={isAdmin} />
+      <AccountBulkBar selection={selection} options={options} team={team} isAdmin={isAdmin} exportParams={{ ...filters, sort: state.sort }} />
       {statusFor ? (
         <StatusDialog account={statusFor} options={options} open onOpenChange={(open) => !open && setStatusFor(null)} />
       ) : null}

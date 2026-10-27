@@ -17,6 +17,8 @@ interface Stat {
   isActive: (state: AccountListState) => boolean;
   apply: Partial<AccountListState>;
   clear: Partial<AccountListState>;
+  /** Data-quality counts only show up when there's something to fix. */
+  hideWhenZero?: boolean;
 }
 
 const STATS: Stat[] = [
@@ -64,6 +66,44 @@ const STATS: Stat[] = [
     isActive: (s) => s.touched === "never",
     apply: { touched: "never" },
     clear: { touched: "" },
+  },
+  {
+    key: "researched",
+    label: "Researched",
+    hint: "The AI research has run: thesis, why now and buying signals are filled in",
+    dot: "bg-tag-purple-fg",
+    isActive: (s) => s.researched === "true",
+    apply: { researched: "true" },
+    clear: { researched: "" },
+  },
+  {
+    key: "target",
+    label: "Target",
+    hint: "Verdict Target: the AI research's, or the one in the imported file",
+    dot: "bg-tag-green-fg",
+    isActive: (s) => s.verdict.join() === "target",
+    apply: { verdict: ["target"] },
+    clear: { verdict: [] },
+  },
+  {
+    key: "watch",
+    label: "Watch",
+    hint: "Verdict Watch: not a target yet, worth keeping an eye on",
+    dot: "bg-tag-amber-fg",
+    isActive: (s) => s.verdict.join() === "watch",
+    apply: { verdict: ["watch"] },
+    clear: { verdict: [] },
+    hideWhenZero: true,
+  },
+  {
+    key: "unresolved_domains",
+    label: "No real domain",
+    hint: "Still on a placeholder domain: add the real website so enrichment and prospect matching work",
+    dot: "bg-tag-red-fg",
+    isActive: (s) => s.unresolved === "true",
+    apply: { unresolved: "true" },
+    clear: { unresolved: "" },
+    hideWhenZero: true,
   },
   {
     key: "unenriched",
@@ -134,6 +174,7 @@ export function AccountStats({ summary, state, update, actions }: Props) {
         {STATS.map((stat) => {
           const active = stat.isActive(state);
           const value = summary?.[stat.key];
+          if (stat.hideWhenZero && !active && !value) return null;
           return (
             <Tooltip key={stat.key} content={stat.hint}>
               <button

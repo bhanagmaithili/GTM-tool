@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.accounts import repo
+from gtm.modules.accounts import repo, summary
 from gtm.modules.accounts.zippy import ensure_alias
 from gtm.modules.accounts.icp import Firmographics, score
 from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
@@ -138,7 +138,7 @@ async def list_accounts(
 
 
 async def summarize(session: AsyncSession, filters: AccountFilters) -> AccountSummary:
-    return AccountSummary(**await repo.summarize(session, filters))
+    return AccountSummary(**await summary.summarize(session, filters))
 
 
 async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDetail:

@@ -14,8 +14,14 @@ export interface AccountSummary {
   journey: JourneyCount[];
   never_touched: number;
   prospects: number;
+  /** The AI research has run on them. */
+  researched: number;
+  /** Verdict Target: the research's, else the imported file's. */
+  target: number;
   total: number;
   unenriched: number;
   unresolved_domains: number;
   warm: number;
+  /** Verdict Watch. */
+  watch: number;
 }

@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from gtm.modules.accounts import service
+from gtm.modules.accounts import opportunity, service
+from gtm.modules.accounts.briefing import AccountAiOutreach, AccountBrief, account_brief, ai_outreach
 from gtm.modules.accounts.engagement import account_engagement
+from gtm.modules.accounts.export import MAX_ROWS, export_csv
+from gtm.modules.accounts.facets import CONTINENT_LABELS, VERDICT_LABELS
 from gtm.modules.accounts.intent import account_signals
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.repo import AccountFilters
@@ -36,6 +41,7 @@ from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
 from gtm.platform.pagination import Page, Paging
+from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 
@@ -67,6 +73,15 @@ def account_filters(
     intent: Annotated[list[Literal["hot", "warm", "cold", "__empty__"]], Query()] = [],
     journey: Annotated[list[str], Query()] = [],
     touched: Literal["never", "quiet", "recent"] | None = None,
+    hq: Annotated[
+        list[Literal["asia", "africa", "europe", "australia", "north_america", "south_america", "other", "__empty__"]],
+        Query(description="Headquarters continent; other = a country we don't recognise, __empty__ = no headquarters."),
+    ] = [],
+    prospects_min: Annotated[int | None, Query(ge=0)] = None,
+    prospects_max: Annotated[int | None, Query(ge=0)] = None,
+    verdict: Annotated[list[Literal["target", "watch", "exclude", "__empty__"]], Query(description="The research's verdict, else the imported file's.")] = [],
+    researched: bool | None = None,
+    domain_unresolved: bool | None = None,
 ) -> AccountFilters:
     return AccountFilters(
         q=q,
@@ -84,6 +99,12 @@ def account_filters(
         intent=tuple(intent),
         journey=tuple(journey),
         touched=touched,
+        continents=tuple(hq),
+        prospects_min=prospects_min,
+        prospects_max=prospects_max,
+        verdicts=tuple(verdict),
+        researched=researched,
+        domain_unresolved=domain_unresolved,
     )
 
 
@@ -119,7 +140,24 @@ async def get_account_options(session: DbSession, _actor: CurrentActor) -> Accou
         events=sorted(events, key=str.lower),
         journey_stages=list(JOURNEY_STAGES),
         quiet_after_days=QUIET_AFTER.days,
+        continents=[Option(value=v, label=label) for v, label in CONTINENT_LABELS.items()],
+        verdicts=[Option(value=v, label=label) for v, label in VERDICT_LABELS.items()],
+        opportunity_fields=[Option(value=v, label=label) for v, label in opportunity.LABELS.items()],
     )
+
+
+class AccountExport(BaseModel):
+    ids: list[uuid.UUID] = Field(default=[], max_length=MAX_ROWS, description="Only these accounts (the picked rows); empty exports the whole filtered list.")
+
+
+@router.post("/export", response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}})
+async def export_accounts(session: DbSession, filters: Filters, body: AccountExport, sort: AccountSort = "recent") -> Response:
+    """The filtered list as CSV, in list order, with each imported account's own file columns at the end."""
+    if body.ids:
+        filters = replace(filters, ids=tuple(body.ids))
+    content = await export_csv(session, filters, sort)
+    name = f"accounts-{utc_now_naive():%Y-%m-%d}.csv"
+    return Response(content="\ufeff" + content, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/{account_id}", response_model=AccountDetail)
@@ -152,3 +190,31 @@ async def get_account_engagement(account_id: uuid.UUID, session: DbSession, _act
 async def get_account_signals(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountSignals:
     """Recotap intent, news, the research's buying signals and warm intros."""
     return await account_signals(session, account_id)
+
+
+@router.get("/{account_id}/brief", response_model=AccountBrief | None)
+async def get_account_brief(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountBrief | None:
+    """The AI-written account brief the team shares, or null until someone writes one."""
+    return await account_brief(session, account_id)
+
+
+@router.get("/{account_id}/ai-outreach", response_model=AccountAiOutreach)
+async def get_account_ai_outreach(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountAiOutreach:
+    """Who still needs an AI email draft, and how many drafts are ready to launch."""
+    return await ai_outreach(session, account_id)
+
+
+@router.get("/{account_id}/opportunity", response_model=opportunity.AccountOpportunity)
+async def get_account_opportunity(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> opportunity.AccountOpportunity:
+    """The deal facts and MEDDPICC notes kept on the account itself."""
+    return await opportunity.get_opportunity(session, account_id)
+
+
+@router.patch("/{account_id}/opportunity", response_model=opportunity.AccountOpportunity)
+async def update_account_opportunity(
+    account_id: uuid.UUID,
+    patch: opportunity.OpportunityPatch,
+    session: DbSession,
+    actor: Annotated[Actor, Depends(editable_account)],
+) -> opportunity.AccountOpportunity:
+    return await opportunity.update_opportunity(session, actor, account_id, patch)

@@ -8,6 +8,7 @@ import { Button, EmptyState, InlineEdit, Tag } from "@/shared/ui";
 import { AccountSignals } from "./AccountSignals";
 import { BuyingCommittee } from "./BuyingCommittee";
 import { labelFor, statusColor } from "./labels";
+import { SalesBrief } from "./SalesBrief";
 
 type BriefField = "account_thesis" | "why_now" | "beacon_angle" | "outbound_summary" | "rep_feedback" | "description";
 
@@ -43,6 +44,8 @@ interface Props {
   account: AccountDetail;
   options: AccountOptions | undefined;
   canEdit: boolean;
+  /** Anyone on the team (not view-as) may have AI write the sales brief. */
+  canWriteBrief: boolean;
   save: (field: Exclude<keyof AccountPatch, "version">, value: string | null) => Promise<unknown>;
   openTab: (tab: string) => void;
   /** Research the account with AI (free of provider credits); offered while the brief is empty. */
@@ -51,7 +54,7 @@ interface Props {
 }
 
 /** At a glance, who's in the deal and why now, then the account brief, every part of it editable in place. */
-export function AccountOverview({ account, options, canEdit, save, openTab, onResearch, researching }: Props) {
+export function AccountOverview({ account, options, canEdit, canWriteBrief, save, openTab, onResearch, researching }: Props) {
   const visible = BRIEF.filter(({ field }) => canEdit || account[field]?.trim());
   const reason = account.account_status_reason?.trim();
   const score = account.icp_score;
@@ -90,6 +93,7 @@ export function AccountOverview({ account, options, canEdit, save, openTab, onRe
         </div>
       ) : null}
 
+      <SalesBrief account={{ id: account.id, name: account.name }} canWrite={canWriteBrief} />
       <BuyingCommittee account={{ id: account.id, name: account.name }} openTab={openTab} />
       <AccountSignals account={{ id: account.id, name: account.name }} />
 

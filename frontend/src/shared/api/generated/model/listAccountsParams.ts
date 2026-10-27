@@ -6,6 +6,8 @@
  */
 import type { ListAccountsSort } from './listAccountsSort';
 import type { ListAccountsIntentItem } from './listAccountsIntentItem';
+import type { ListAccountsHqItem } from './listAccountsHqItem';
+import type { ListAccountsVerdictItem } from './listAccountsVerdictItem';
 
 export type ListAccountsParams = {
 sort?: ListAccountsSort;
@@ -24,6 +26,18 @@ enriched?: boolean | null;
 intent?: ListAccountsIntentItem[];
 journey?: string[];
 touched?: 'never' | 'quiet' | 'recent' | null;
+/**
+ * Headquarters continent; other = a country we don't recognise, __empty__ = no headquarters.
+ */
+hq?: ListAccountsHqItem[];
+prospects_min?: number | null;
+prospects_max?: number | null;
+/**
+ * The research's verdict, else the imported file's.
+ */
+verdict?: ListAccountsVerdictItem[];
+researched?: boolean | null;
+domain_unresolved?: boolean | null;
 /**
  * @minimum 1
  * @maximum 200

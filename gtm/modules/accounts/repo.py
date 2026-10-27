@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import NamedTuple
 
@@ -12,19 +12,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.engagement import last_touch_subquery
+from gtm.modules.accounts.facets import apply_facets
 from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.schemas import AccountSort
 from gtm.modules.accounts.vocabulary import (
     EMPTY,
-    ENGAGED_DISPOSITIONS,
     INACTIVE_STATUSES,
     INTENT_HOT,
     INTENT_WARM,
     JOURNEY_STAGES,
     QUIET_AFTER,
     UNASSIGNED,
-    UNRESOLVED_DOMAIN_SUFFIX,
     UNSET_STATUS,
 )
 from gtm.platform.identity import UserRecord
@@ -55,6 +54,16 @@ class AccountFilters:
     journey: tuple[str, ...] = ()
     # Team touches: "never", "quiet" (none for QUIET_AFTER) or "recent".
     touched: str | None = None
+    # Headquarters continents (geo.py keys, "other", or EMPTY for no headquarters).
+    continents: tuple[str, ...] = ()
+    prospects_min: int | None = None
+    prospects_max: int | None = None
+    # The research's verdict, else the imported file's: target, watch, exclude, or EMPTY.
+    verdicts: tuple[str, ...] = ()
+    # True: the AI research has run on the account; False: not yet.
+    researched: bool | None = None
+    # True: still on a placeholder domain; False: a real one.
+    domain_unresolved: bool | None = None
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
 
 
@@ -184,7 +193,7 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         last, cutoff = last_touch_subquery(a.id), utc_now_naive() - QUIET_AFTER
         touched = {"never": last.is_(None), "quiet": last < cutoff, "recent": last >= cutoff}
         stmt = stmt.where(touched.get(filters.touched, false()))
-    return stmt
+    return apply_facets(stmt, filters)
 
 
 def apply_sort(stmt: Select, sort: AccountSort) -> Select:
@@ -230,50 +239,6 @@ async def signals_for(session: AsyncSession, account_id: uuid.UUID) -> tuple[int
     """One account's intent score, journey stage and last touch, as the list shows them."""
     row = (await session.execute(select(intent_score_subquery(account_id), journey_subquery(account_id), last_touch_subquery(account_id)))).one()
     return row[0], row[1], row[2]
-
-
-async def summarize(session: AsyncSession, filters: AccountFilters) -> dict[str, int]:
-    filtered = apply_filters(visible_accounts(), filters).order_by(None).subquery()
-    accounts = aliased(AccountRecord, filtered)
-    counts = (
-        await session.execute(
-            select(
-                func.count(),
-                func.count().filter(accounts.icp_tier == "hot"),
-                func.count().filter(accounts.icp_tier == "warm"),
-                func.count().filter(func.lower(accounts.disposition).in_(ENGAGED_DISPOSITIONS)),
-                func.count().filter(accounts.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX)),
-                func.count().filter(accounts.enriched_at.is_(None)),
-            ).select_from(accounts)
-        )
-    ).one()
-    prospects = await session.scalar(
-        select(func.count())
-        .select_from(_contacts)
-        .where(_contacts.c.company_id.in_(select(filtered.c.id)))
-    )
-    keys = ("total", "hot", "warm", "engaged", "unresolved_domains", "unenriched")
-    return {**dict(zip(keys, (int(c or 0) for c in counts))), "prospects": int(prospects or 0), **await _recotap_counts(session, filters)}
-
-
-async def _recotap_counts(session: AsyncSession, filters: AccountFilters) -> dict:
-    """Intent, journey and never-touched counts; each leaves out its own filter, so its chips show where a click would go."""
-    by_intent = apply_filters(visible_accounts(), replace(filters, intent=())).order_by(None).subquery()
-    score = intent_score_subquery(by_intent.c.id)
-    hot, warm = (
-        await session.execute(select(func.count().filter(score >= INTENT_HOT), func.count().filter(and_(score >= INTENT_WARM, score < INTENT_HOT))).select_from(by_intent))
-    ).one()
-    by_touch = apply_filters(visible_accounts(), replace(filters, touched=None)).order_by(None).subquery()
-    never = await session.scalar(select(func.count()).select_from(by_touch).where(last_touch_subquery(by_touch.c.id).is_(None)))
-    by_stage = apply_filters(visible_accounts(), replace(filters, journey=())).order_by(None).subquery()
-    stage = journey_subquery(by_stage.c.id).label("stage")
-    staged = dict((await session.execute(select(stage, func.count()).select_from(by_stage).group_by(stage))).all())
-    return {
-        "intent_hot": int(hot or 0),
-        "intent_warm": int(warm or 0),
-        "journey": [{"stage": name, "count": int(staged.get(name) or 0)} for name in JOURNEY_STAGES],
-        "never_touched": int(never or 0),
-    }
 
 
 async def get_with_people(

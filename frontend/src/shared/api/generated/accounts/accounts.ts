@@ -24,16 +24,22 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountAiOutreach,
   AccountDetail,
   AccountEngagement,
+  AccountExport,
+  AccountOpportunity,
   AccountOptions,
   AccountPatch,
   AccountSignals,
   AccountSummary,
+  ExportAccountsParams,
+  GetAccountBrief200,
   GetAccountSummaryParams,
   HTTPValidationError,
   HistoryEntry,
   ListAccountsParams,
+  OpportunityPatch,
   PageAccountListItem
 } from '.././model';
 
@@ -51,7 +57,7 @@ export const getListAccountsUrl = (params?: ListAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","intent","journey"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","intent","journey","hq","verdict"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -160,6 +166,94 @@ export function useListAccounts<TData = Awaited<ReturnType<typeof listAccounts>>
 
 
 /**
+ * The filtered list as CSV, in list order, with each imported account's own file columns at the end.
+ * @summary Export Accounts
+ */
+export const getExportAccountsUrl = (params?: ExportAccountsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","intent","journey","hq","verdict"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/accounts/export?${stringifiedParams}` : `/api/v2/accounts/export`
+}
+
+export const exportAccounts = async (accountExport: AccountExport,
+    params?: ExportAccountsParams, options?: RequestInit): Promise<string> => {
+  
+  return apiFetch<string>(getExportAccountsUrl(params),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      accountExport,)
+  }
+);}
+
+
+
+
+export const getExportAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportAccounts>>, TError,{data: AccountExport;params?: ExportAccountsParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exportAccounts>>, TError,{data: AccountExport;params?: ExportAccountsParams}, TContext> => {
+
+const mutationKey = ['exportAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportAccounts>>, {data: AccountExport;params?: ExportAccountsParams}> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  exportAccounts(data,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof exportAccounts>>>
+    export type ExportAccountsMutationBody = AccountExport
+    export type ExportAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Export Accounts
+ */
+export const useExportAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportAccounts>>, TError,{data: AccountExport;params?: ExportAccountsParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exportAccounts>>,
+        TError,
+        {data: AccountExport;params?: ExportAccountsParams},
+        TContext
+      > => {
+
+      const mutationOptions = getExportAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Account Options
  */
 export const getGetAccountOptionsUrl = () => {
@@ -266,7 +360,7 @@ export const getGetAccountSummaryUrl = (params?: GetAccountSummaryParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","intent","journey"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","intent","journey","hq","verdict"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -547,6 +641,208 @@ export const useUpdateAccount = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Who still needs an AI email draft, and how many drafts are ready to launch.
+ * @summary Get Account Ai Outreach
+ */
+export const getGetAccountAiOutreachUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/ai-outreach`
+}
+
+export const getAccountAiOutreach = async (accountId: string, options?: RequestInit): Promise<AccountAiOutreach> => {
+  
+  return apiFetch<AccountAiOutreach>(getGetAccountAiOutreachUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAccountAiOutreachQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/ai-outreach`
+    ] as const;
+    }
+
+    
+export const getGetAccountAiOutreachQueryOptions = <TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountAiOutreachQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountAiOutreach>>> = ({ signal }) => getAccountAiOutreach(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountAiOutreachQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountAiOutreach>>>
+export type GetAccountAiOutreachQueryError = HTTPValidationError
+
+
+export function useGetAccountAiOutreach<TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountAiOutreach>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountAiOutreach>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountAiOutreach<TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountAiOutreach>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountAiOutreach>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountAiOutreach<TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Account Ai Outreach
+ */
+
+export function useGetAccountAiOutreach<TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountAiOutreachQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The AI-written account brief the team shares, or null until someone writes one.
+ * @summary Get Account Brief
+ */
+export const getGetAccountBriefUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/brief`
+}
+
+export const getAccountBrief = async (accountId: string, options?: RequestInit): Promise<GetAccountBrief200> => {
+  
+  return apiFetch<GetAccountBrief200>(getGetAccountBriefUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAccountBriefQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/brief`
+    ] as const;
+    }
+
+    
+export const getGetAccountBriefQueryOptions = <TData = Awaited<ReturnType<typeof getAccountBrief>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountBrief>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountBriefQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountBrief>>> = ({ signal }) => getAccountBrief(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountBrief>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountBriefQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountBrief>>>
+export type GetAccountBriefQueryError = HTTPValidationError
+
+
+export function useGetAccountBrief<TData = Awaited<ReturnType<typeof getAccountBrief>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountBrief>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountBrief>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountBrief>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountBrief<TData = Awaited<ReturnType<typeof getAccountBrief>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountBrief>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountBrief>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountBrief>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountBrief<TData = Awaited<ReturnType<typeof getAccountBrief>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountBrief>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Account Brief
+ */
+
+export function useGetAccountBrief<TData = Awaited<ReturnType<typeof getAccountBrief>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountBrief>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountBriefQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * The buying committee, who on the team knows the account, and how recently it was worked.
  * @summary Get Account Engagement
  */
@@ -748,6 +1044,179 @@ export function useGetAccountHistory<TData = Awaited<ReturnType<typeof getAccoun
 
 
 /**
+ * The deal facts and MEDDPICC notes kept on the account itself.
+ * @summary Get Account Opportunity
+ */
+export const getGetAccountOpportunityUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/opportunity`
+}
+
+export const getAccountOpportunity = async (accountId: string, options?: RequestInit): Promise<AccountOpportunity> => {
+  
+  return apiFetch<AccountOpportunity>(getGetAccountOpportunityUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAccountOpportunityQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/opportunity`
+    ] as const;
+    }
+
+    
+export const getGetAccountOpportunityQueryOptions = <TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountOpportunityQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountOpportunity>>> = ({ signal }) => getAccountOpportunity(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountOpportunityQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountOpportunity>>>
+export type GetAccountOpportunityQueryError = HTTPValidationError
+
+
+export function useGetAccountOpportunity<TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountOpportunity>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountOpportunity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountOpportunity<TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountOpportunity>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountOpportunity>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountOpportunity<TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Account Opportunity
+ */
+
+export function useGetAccountOpportunity<TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountOpportunityQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Update Account Opportunity
+ */
+export const getUpdateAccountOpportunityUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/opportunity`
+}
+
+export const updateAccountOpportunity = async (accountId: string,
+    opportunityPatch: OpportunityPatch, options?: RequestInit): Promise<AccountOpportunity> => {
+  
+  return apiFetch<AccountOpportunity>(getUpdateAccountOpportunityUrl(accountId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      opportunityPatch,)
+  }
+);}
+
+
+
+
+export const getUpdateAccountOpportunityMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccountOpportunity>>, TError,{accountId: string;data: OpportunityPatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAccountOpportunity>>, TError,{accountId: string;data: OpportunityPatch}, TContext> => {
+
+const mutationKey = ['updateAccountOpportunity'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAccountOpportunity>>, {accountId: string;data: OpportunityPatch}> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  updateAccountOpportunity(accountId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAccountOpportunityMutationResult = NonNullable<Awaited<ReturnType<typeof updateAccountOpportunity>>>
+    export type UpdateAccountOpportunityMutationBody = OpportunityPatch
+    export type UpdateAccountOpportunityMutationError = HTTPValidationError
+
+    /**
+ * @summary Update Account Opportunity
+ */
+export const useUpdateAccountOpportunity = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccountOpportunity>>, TError,{accountId: string;data: OpportunityPatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAccountOpportunity>>,
+        TError,
+        {accountId: string;data: OpportunityPatch},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateAccountOpportunityMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Recotap intent, news, the research's buying signals and warm intros.
  * @summary Get Account Signals
  */

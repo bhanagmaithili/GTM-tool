@@ -1,17 +1,16 @@
 import { BrainCircuit, CalendarPlus, Download, RefreshCw, UserRoundPlus, X } from "lucide-react";
 import { useState } from "react";
 
-import type { AccountOptions, TeamMember } from "@/shared/api/generated/model";
+import type { AccountOptions, ExportAccountsParams, TeamMember } from "@/shared/api/generated/model";
 import { enrichAccounts } from "@/shared/api/generated/prospecting/prospecting";
 import { isApiError } from "@/shared/api/http";
 import { assignAccounts } from "@/shared/api/legacy";
 import { researchAccount, tagAccounts } from "@/shared/api/legacyAccounts";
-import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { eachLimited } from "@/shared/lib/eachLimited";
 import { formatNumber } from "@/shared/lib/format";
 import { Button, Dialog, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
 import { EventPicker } from "./EventPicker";
-import { accountsCsv } from "./exportCsv";
+import { downloadAccountsCsv } from "./exportAccounts";
 import type { useAccountSelection } from "./useAccountSelection";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
@@ -33,10 +32,12 @@ interface Props {
   options: AccountOptions | undefined;
   team: TeamMember[] | undefined;
   isAdmin: boolean;
+  /** The list's filters and sort, for exporting "all matching". */
+  exportParams: ExportAccountsParams;
 }
 
 /** Actions on the selected accounts, or on every account matching the filters. */
-export function AccountBulkBar({ selection, options, team, isAdmin }: Props) {
+export function AccountBulkBar({ selection, options, team, isAdmin, exportParams }: Props) {
   const refresh = useRefreshAccounts();
   const [busy, setBusy] = useState<Busy>(null);
   const [confirming, setConfirming] = useState<Confirm>(null);
@@ -102,8 +103,8 @@ export function AccountBulkBar({ selection, options, team, isAdmin }: Props) {
 
   const exportRows = () =>
     run("export", async () => {
-      const rows = await selection.resolve();
-      downloadCsv(datedFilename("accounts"), accountsCsv(rows, options));
+      const ids = selection.isAll ? [] : (await selection.resolve()).map((row) => row.id);
+      await downloadAccountsCsv(exportParams, ids);
     });
 
   const label = selection.isAll ? `All ${formatNumber(selection.count)}` : formatNumber(selection.count);

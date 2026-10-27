@@ -17,7 +17,7 @@ interface InlineEditProps {
   value: string | number | null | undefined;
   /** How the value shows when not editing; defaults to the value itself. */
   display?: ReactNode;
-  kind?: "text" | "number" | "textarea" | "select";
+  kind?: "text" | "number" | "date" | "textarea" | "select";
   options?: Option[];
   /** For selects: the label of the empty choice. */
   emptyLabel?: string;
@@ -133,7 +133,7 @@ export function InlineEdit({ label, value, display, kind = "text", options = [],
         <Input
           autoFocus
           aria-label={label}
-          type={kind === "number" ? "number" : "text"}
+          type={kind === "number" || kind === "date" ? kind : "text"}
           min={kind === "number" ? 0 : undefined}
           defaultValue={current}
           readOnly={saving}
