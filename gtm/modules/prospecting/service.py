@@ -175,6 +175,7 @@ def run_read(run: EnrichmentRun) -> EnrichmentRunRead:
     return EnrichmentRunRead(
         id=run.id,
         account_id=run.account_id,
+        prospect_id=run.prospect_id,
         status=run.status,
         source=run.source,
         fields_updated=list(run.fields_updated or []),

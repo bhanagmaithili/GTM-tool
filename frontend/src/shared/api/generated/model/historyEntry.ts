@@ -9,6 +9,9 @@ import type { HistoryEntryChanges } from './historyEntryChanges';
 import type { HistoryEntryKind } from './historyEntryKind';
 import type { HistoryEntryReason } from './historyEntryReason';
 
+/**
+ * One change to a record: who, when, and each field's before and after.
+ */
 export interface HistoryEntry {
   actor: HistoryEntryActor;
   changes?: HistoryEntryChanges;

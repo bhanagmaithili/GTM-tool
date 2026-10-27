@@ -7,7 +7,9 @@ import { isApiError } from "@/shared/api/http";
 import { notifications, type AppNotification } from "@/shared/api/legacy";
 import { cn } from "@/shared/lib/cn";
 import { formatRelative } from "@/shared/lib/format";
+import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, Popover, PopoverContent, PopoverTrigger, Skeleton, toast, Tooltip } from "@/shared/ui";
+import { preferRebuilt } from "./nav";
 
 const COUNT_KEY = ["shell", "notifications", "unread"];
 const LIST_KEY = ["shell", "notifications", "list"];
@@ -30,6 +32,7 @@ function targetOf(notification: AppNotification): string | null {
 export function Notifications({ className }: { className?: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { data: me } = useMe();
   const [open, setOpen] = useState(false);
   const count = useQuery({
     queryKey: COUNT_KEY,
@@ -108,7 +111,7 @@ export function Notifications({ className }: { className?: string }) {
                         if (!target) return;
                         if (!n.read_at) markRead.mutate(n.id);
                         setOpen(false);
-                        navigate(target);
+                        navigate(preferRebuilt(target, me?.flags ?? []));
                       }}
                       onKeyDown={(event) => {
                         if (target && (event.key === "Enter" || event.key === " ")) {

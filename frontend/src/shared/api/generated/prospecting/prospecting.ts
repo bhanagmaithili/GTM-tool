@@ -26,12 +26,17 @@ import type {
 import type {
   AddCompaniesRequest,
   AddCompaniesResult,
+  AddPeopleRequest,
+  AddPeopleResult,
   BulkEnrichRequest,
   BulkEnrichResult,
+  BulkProspectEnrichRequest,
   CompanySearchRequest,
   CompanySearchResult,
   EnrichmentRunRead,
   HTTPValidationError,
+  PeopleSearchRequest,
+  PeopleSearchResult,
   SourceInfo
 } from '.././model';
 
@@ -527,6 +532,393 @@ export function useGetEnrichmentRun<TData = Awaited<ReturnType<typeof getEnrichm
 
 
 /**
+ * Add found people as prospects on the account, with their work email and LinkedIn.
+ * @summary Add People
+ */
+export const getAddPeopleUrl = () => {
+
+
+  
+
+  return `/api/v2/prospecting/people`
+}
+
+export const addPeople = async (addPeopleRequest: AddPeopleRequest, options?: RequestInit): Promise<AddPeopleResult> => {
+  
+  return apiFetch<AddPeopleResult>(getAddPeopleUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      addPeopleRequest,)
+  }
+);}
+
+
+
+
+export const getAddPeopleMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPeople>>, TError,{data: AddPeopleRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addPeople>>, TError,{data: AddPeopleRequest}, TContext> => {
+
+const mutationKey = ['addPeople'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addPeople>>, {data: AddPeopleRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addPeople(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddPeopleMutationResult = NonNullable<Awaited<ReturnType<typeof addPeople>>>
+    export type AddPeopleMutationBody = AddPeopleRequest
+    export type AddPeopleMutationError = HTTPValidationError
+
+    /**
+ * @summary Add People
+ */
+export const useAddPeople = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPeople>>, TError,{data: AddPeopleRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addPeople>>,
+        TError,
+        {data: AddPeopleRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getAddPeopleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * People at an account, by title, seniority and location. Free: names stay masked until added.
+ * @summary Search People
+ */
+export const getSearchPeopleUrl = () => {
+
+
+  
+
+  return `/api/v2/prospecting/people/search`
+}
+
+export const searchPeople = async (peopleSearchRequest: PeopleSearchRequest, options?: RequestInit): Promise<PeopleSearchResult> => {
+  
+  return apiFetch<PeopleSearchResult>(getSearchPeopleUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      peopleSearchRequest,)
+  }
+);}
+
+
+
+
+export const getSearchPeopleMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchPeople>>, TError,{data: PeopleSearchRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof searchPeople>>, TError,{data: PeopleSearchRequest}, TContext> => {
+
+const mutationKey = ['searchPeople'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof searchPeople>>, {data: PeopleSearchRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  searchPeople(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SearchPeopleMutationResult = NonNullable<Awaited<ReturnType<typeof searchPeople>>>
+    export type SearchPeopleMutationBody = PeopleSearchRequest
+    export type SearchPeopleMutationError = HTTPValidationError
+
+    /**
+ * @summary Search People
+ */
+export const useSearchPeople = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof searchPeople>>, TError,{data: PeopleSearchRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof searchPeople>>,
+        TError,
+        {data: PeopleSearchRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getSearchPeopleMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Enrich a selection: every prospect you may edit that isn't already enriching.
+ * @summary Enrich Prospects
+ */
+export const getEnrichProspectsUrl = () => {
+
+
+  
+
+  return `/api/v2/prospecting/prospect-enrichment-runs`
+}
+
+export const enrichProspects = async (bulkProspectEnrichRequest: BulkProspectEnrichRequest, options?: RequestInit): Promise<BulkEnrichResult> => {
+  
+  return apiFetch<BulkEnrichResult>(getEnrichProspectsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      bulkProspectEnrichRequest,)
+  }
+);}
+
+
+
+
+export const getEnrichProspectsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrichProspects>>, TError,{data: BulkProspectEnrichRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrichProspects>>, TError,{data: BulkProspectEnrichRequest}, TContext> => {
+
+const mutationKey = ['enrichProspects'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrichProspects>>, {data: BulkProspectEnrichRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  enrichProspects(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrichProspectsMutationResult = NonNullable<Awaited<ReturnType<typeof enrichProspects>>>
+    export type EnrichProspectsMutationBody = BulkProspectEnrichRequest
+    export type EnrichProspectsMutationError = HTTPValidationError
+
+    /**
+ * @summary Enrich Prospects
+ */
+export const useEnrichProspects = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrichProspects>>, TError,{data: BulkProspectEnrichRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof enrichProspects>>,
+        TError,
+        {data: BulkProspectEnrichRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getEnrichProspectsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary List Prospect Enrichment Runs
+ */
+export const getListProspectEnrichmentRunsUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/prospecting/prospects/${prospectId}/enrichment-runs`
+}
+
+export const listProspectEnrichmentRuns = async (prospectId: string, options?: RequestInit): Promise<EnrichmentRunRead[]> => {
+  
+  return apiFetch<EnrichmentRunRead[]>(getListProspectEnrichmentRunsUrl(prospectId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListProspectEnrichmentRunsQueryKey = (prospectId?: string,) => {
+    return [
+    `/api/v2/prospecting/prospects/${prospectId}/enrichment-runs`
+    ] as const;
+    }
+
+    
+export const getListProspectEnrichmentRunsQueryOptions = <TData = Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError = HTTPValidationError>(prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProspectEnrichmentRunsQueryKey(prospectId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProspectEnrichmentRuns>>> = ({ signal }) => listProspectEnrichmentRuns(prospectId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProspectEnrichmentRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listProspectEnrichmentRuns>>>
+export type ListProspectEnrichmentRunsQueryError = HTTPValidationError
+
+
+export function useListProspectEnrichmentRuns<TData = Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError = HTTPValidationError>(
+ prospectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProspectEnrichmentRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listProspectEnrichmentRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListProspectEnrichmentRuns<TData = Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProspectEnrichmentRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listProspectEnrichmentRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListProspectEnrichmentRuns<TData = Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Prospect Enrichment Runs
+ */
+
+export function useListProspectEnrichmentRuns<TData = Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspectEnrichmentRuns>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListProspectEnrichmentRunsQueryOptions(prospectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Find the prospect's work email, phone, title and LinkedIn; manual edits are never overwritten.
+ * @summary Enrich Prospect
+ */
+export const getEnrichProspectUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/prospecting/prospects/${prospectId}/enrichment-runs`
+}
+
+export const enrichProspect = async (prospectId: string, options?: RequestInit): Promise<EnrichmentRunRead> => {
+  
+  return apiFetch<EnrichmentRunRead>(getEnrichProspectUrl(prospectId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getEnrichProspectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrichProspect>>, TError,{prospectId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrichProspect>>, TError,{prospectId: string}, TContext> => {
+
+const mutationKey = ['enrichProspect'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrichProspect>>, {prospectId: string}> = (props) => {
+          const {prospectId} = props ?? {};
+
+          return  enrichProspect(prospectId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrichProspectMutationResult = NonNullable<Awaited<ReturnType<typeof enrichProspect>>>
+    
+    export type EnrichProspectMutationError = HTTPValidationError
+
+    /**
+ * @summary Enrich Prospect
+ */
+export const useEnrichProspect = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrichProspect>>, TError,{prospectId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof enrichProspect>>,
+        TError,
+        {prospectId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getEnrichProspectMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Prospecting Source
  */
 export const getGetProspectingSourceUrl = () => {

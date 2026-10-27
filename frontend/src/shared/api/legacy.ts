@@ -8,10 +8,11 @@
  */
 import { apiFetch } from "./http";
 
-export function setAccountStatus(accountId: string, status: string | null, reason: string | null) {
+/** Leave the reason out (undefined) to keep the one the account has. */
+export function setAccountStatus(accountId: string, status: string | null, reason?: string | null) {
   return apiFetch<unknown>(`/api/v1/account-sourcing/companies/${accountId}`, {
     method: "PUT",
-    body: JSON.stringify({ account_status: status, account_status_reason: reason }),
+    body: JSON.stringify({ account_status: status, ...(reason === undefined ? {} : { account_status_reason: reason }) }),
   });
 }
 
@@ -27,6 +28,48 @@ export function assignAccounts(accountIds: string[], role: "ae" | "sdr", userId:
   return apiFetch<unknown>("/api/v1/assignments/bulk-companies", {
     method: "PATCH",
     body: JSON.stringify({ ids: accountIds, role, user_id: userId }),
+  });
+}
+
+/**
+ * A prospect's status. The legacy write path also links a booked meeting to
+ * its deal, records disposition history and resets outreach on hand-off.
+ */
+export function setProspectStatus(prospectId: string, status: string | null, reason: string | null) {
+  return apiFetch<unknown>(`/api/v1/account-sourcing/contacts/${prospectId}`, {
+    method: "PUT",
+    body: JSON.stringify({ account_status: status, account_status_reason: reason }),
+  });
+}
+
+/** A new SDR starts the prospect's outreach from zero, as on an account hand-off. */
+export function assignProspect(prospectId: string, role: "ae" | "sdr", userId: string | null) {
+  return apiFetch<unknown>(`/api/v1/assignments/contact/${prospectId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ role, user_id: userId }),
+  });
+}
+
+export interface BulkAssignResult {
+  updated: number;
+  skipped: number;
+  /** Accounts whose empty owner slot now follows these prospects. */
+  companies_backfilled: number;
+}
+
+/** Admins reassign anyone; reps may only claim open slots for themselves or release their own. */
+export function assignProspects(prospectIds: string[], role: "ae" | "sdr", userId: string | null) {
+  return apiFetch<BulkAssignResult>("/api/v1/assignments/bulk-contacts", {
+    method: "PATCH",
+    body: JSON.stringify({ ids: prospectIds, role, user_id: userId }),
+  });
+}
+
+/** A comment on the prospect's timeline; it also nudges a cold account to In progress. */
+export function addProspectComment(prospectId: string, body: string) {
+  return apiFetch<unknown>("/api/v1/activities/", {
+    method: "POST",
+    body: JSON.stringify({ type: "comment", source: "manual", content: body, contact_id: prospectId }),
   });
 }
 

@@ -16,7 +16,6 @@ from gtm.modules.accounts.schemas import (
     AccountPatch,
     AccountSort,
     AccountSummary,
-    HistoryEntry,
     Option,
 )
 from gtm.modules.accounts.vocabulary import (
@@ -26,6 +25,7 @@ from gtm.modules.accounts.vocabulary import (
     TIER_LABELS,
     UNASSIGNED,
 )
+from gtm.platform.schemas import HistoryEntry
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable

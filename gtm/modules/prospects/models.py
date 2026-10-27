@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
 
 
 class ProspectRecord(Base):
+    """A person at an account (the legacy ``contacts`` table); only the columns this module uses."""
+
     __tablename__ = "contacts"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -17,17 +21,48 @@ class ProspectRecord(Base):
     first_name: Mapped[str] = mapped_column(String)
     last_name: Mapped[str] = mapped_column(String)
     email: Mapped[str | None] = mapped_column(String)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     phone: Mapped[str | None] = mapped_column(String)
+    additional_phones: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     title: Mapped[str | None] = mapped_column(String)
     seniority: Mapped[str | None] = mapped_column(String)
     linkedin_url: Mapped[str | None] = mapped_column(String)
     persona: Mapped[str | None] = mapped_column(String)
+    timezone: Mapped[str | None] = mapped_column(String)
+    events: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    assigned_rep_email: Mapped[str | None] = mapped_column(String)
     sdr_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    sdr_name: Mapped[str | None] = mapped_column(String)
+    sdr_assigned_at: Mapped[datetime | None] = mapped_column(DateTime)
+
     account_status: Mapped[str | None] = mapped_column(String)
+    account_status_reason: Mapped[str | None] = mapped_column(Text)
     sequence_status: Mapped[str | None] = mapped_column(String)
+    instantly_status: Mapped[str | None] = mapped_column(String)
+    outreach_lane: Mapped[str | None] = mapped_column(String)
     call_disposition: Mapped[str | None] = mapped_column(String)
     call_last_at: Mapped[datetime | None] = mapped_column(DateTime)
+    linkedin_status: Mapped[str | None] = mapped_column(String)
     linkedin_last_at: Mapped[datetime | None] = mapped_column(DateTime)
+    email_open_count: Mapped[int] = mapped_column(Integer, default=0)
+    email_click_count: Mapped[int] = mapped_column(Integer, default=0)
     email_last_opened_at: Mapped[datetime | None] = mapped_column(DateTime)
+    next_followup_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    conversation_starter: Mapped[str | None] = mapped_column(Text)
+    personalization_notes: Mapped[str | None] = mapped_column(Text)
+    talking_points: Mapped[Any] = mapped_column(JSONB)
+
+    lead_origin: Mapped[str | None] = mapped_column(String)
+    marketing_channel: Mapped[str | None] = mapped_column(String)
+    enrichment_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    enriched_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+
+    @property
+    def name(self) -> str:
+        return f"{self.first_name or ''} {self.last_name or ''}".strip()

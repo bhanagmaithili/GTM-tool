@@ -18,6 +18,15 @@ describe("shell navigation", () => {
     expect(preferRebuilt(`/account-sourcing/contacts/${ID}`, ["accounts_v2"])).toBe(`/account-sourcing/contacts/${ID}`);
   });
 
+  it("sends Prospects and prospect links to the rebuilt pages only on their pilot", () => {
+    expect(hrefFor(prospects, [])).toBe("/prospecting");
+    expect(hrefFor(prospects, ["prospects_v2"])).toBe("/prospects");
+    expect(preferRebuilt(`/contacts/${ID}`, ["prospects_v2"])).toBe(`/prospects/${ID}`);
+    expect(preferRebuilt(`/account-sourcing/contacts/${ID}`, ["prospects_v2", "accounts_v2"])).toBe(`/prospects/${ID}`);
+    expect(preferRebuilt(`/contacts/${ID}`, ["accounts_v2"])).toBe(`/contacts/${ID}`);
+    expect(isActive(prospects, `/prospects/${ID}`, ["prospects_v2"])).toBe(true);
+  });
+
   it("highlights Prospects, not Accounts, on a prospect record", () => {
     expect(isActive(prospects, `/account-sourcing/contacts/${ID}`, [])).toBe(true);
     expect(isActive(accounts, `/account-sourcing/contacts/${ID}`, [])).toBe(false);
@@ -26,6 +35,8 @@ describe("shell navigation", () => {
 
   it("lets only rebuilt pages lay themselves out", () => {
     expect(isRebuiltPath("/accounts/find")).toBe(true);
+    expect(isRebuiltPath(`/prospects/${ID}`)).toBe(true);
+    expect(isRebuiltPath("/prospecting")).toBe(false);
     expect(isRebuiltPath("/account-sourcing")).toBe(false);
   });
 });

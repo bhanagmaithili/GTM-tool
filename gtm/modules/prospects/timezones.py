@@ -1,0 +1,192 @@
+"""
+Contact timezone inference.
+
+Pure-Python, deterministic, offline. Given a Contact + its Company, returns
+an IANA timezone string like "Europe/London" or None when we can't make a
+confident call.
+
+Strategy, in priority order:
+  1. Explicit prospect location from the source data.
+  2. Phone country code:
+       +44 → Europe/London
+       +91 → Asia/Kolkata
+       +61 → Australia/Sydney
+       ... full map below
+  3. NANP phone (+1) area code lookup — splits US/Canada into the 4 US
+     mainland zones plus Hawaii, Alaska, Atlantic, and Eastern Canadian
+     zones. Area-code range source: NANPA, 2025 snapshot.
+  4. Company headquarters / region string when no prospect-level signal is
+     available.
+  5. Country-level phone defaults for ambiguous multi-zone ranges when the
+     number cannot be narrowed further.
+
+Returns None if we have nothing usable. Callers should treat None as
+"leave the column null; the rep will fill it manually if needed".
+
+The tables live in timezone_data.py; legacy app/services/timezone_infer.py
+is the original, and tests/gtm/test_gtm_prospects_rules.py keeps the two in step.
+"""
+from __future__ import annotations
+
+import re
+from typing import Optional
+
+import phonenumbers
+from phonenumbers import timezone as phone_timezone
+
+from gtm.modules.prospects.timezone_data import (
+    COUNTRY_CODE_TO_ZONE,
+    MULTI_ZONE_COUNTRIES,
+    PREFERRED_IANA_ZONE,
+    NANP_AREA_CODE_ZONE,
+    NANP_DEFAULT,
+    HQ_KEYWORD_TO_ZONE,
+    LOCATION_COUNTRY_TO_ZONE,
+    US_STATE_CODE_TO_ZONE,
+)
+
+
+def _normalize_phone(phone: Optional[str]) -> str:
+    if not phone:
+        return ""
+    # Keep + and digits; strip spaces, dashes, parentheses.
+    return re.sub(r"[^\d+]", "", phone.strip())
+
+
+def _match_country_code(digits: str) -> Optional[str]:
+    """Longest-prefix match against COUNTRY_CODE_TO_ZONE / multi-zone set.
+
+    Returns the full code string like "+44" or None. Tries 4-char prefix
+    first (e.g. "+598"), then 3, then 2 — longer codes win to avoid "+5"
+    matching "+598"."""
+    if not digits.startswith("+"):
+        return None
+    # Try longest first. Codes in our tables range 2-4 chars including "+".
+    for length in (4, 3, 2):
+        prefix = digits[:length]
+        if prefix in COUNTRY_CODE_TO_ZONE or prefix in MULTI_ZONE_COUNTRIES:
+            return prefix
+    return None
+
+
+def _infer_from_nanp(digits: str) -> str:
+    """Given a digits-only +1 number, extract the 3-digit area code and
+    look up the zone. Returns NANP_DEFAULT if the area code isn't in our
+    table."""
+    # Strip the +1 prefix, grab next 3 digits.
+    rest = digits.removeprefix("+1").removeprefix("1")
+    area = rest[:3]
+    return NANP_AREA_CODE_ZONE.get(area, NANP_DEFAULT)
+
+
+def _infer_from_region_text(text: str) -> Optional[str]:
+    """Scan keywords in company HQ / region strings. Case-insensitive."""
+    if not text:
+        return None
+    lowered = f" {text.lower()} "  # pad so " uk " keyword works
+    for needle, zone in HQ_KEYWORD_TO_ZONE:
+        if needle in lowered:
+            return zone
+    return None
+
+
+def infer_timezone_from_phone(phone: Optional[str]) -> Optional[str]:
+    """Return the strongest phone-derived IANA timezone, if available.
+
+    libphonenumber handles NANP area codes and country metadata more reliably
+    than a hand-maintained table. Mobile ranges can legitimately map to
+    several zones (for example UK Crown dependencies or all of Australia), so
+    those fall back to the conservative country defaults below.
+    """
+    digits = _normalize_phone(phone)
+    if not digits.startswith("+"):
+        return None
+
+    # Store the country's own canonical zone for single-zone calling codes.
+    # libphonenumber sometimes returns an offset-equivalent representative
+    # locality (for example America/Chicago for Nicaragua), which is useful
+    # for call timing but misleading in prospect data and filters.
+    code = _match_country_code(digits)
+    if code and code not in MULTI_ZONE_COUNTRIES:
+        return COUNTRY_CODE_TO_ZONE[code]
+
+    try:
+        parsed = phonenumbers.parse(digits, None)
+        if phonenumbers.is_possible_number(parsed):
+            zones = tuple(
+                PREFERRED_IANA_ZONE.get(zone, zone)
+                for zone in phone_timezone.time_zones_for_number(parsed)
+                if zone and zone != "Etc/Unknown"
+            )
+            if len(zones) == 1:
+                return zones[0]
+    except phonenumbers.NumberParseException:
+        pass
+
+    if code == "+1":
+        return _infer_from_nanp(digits)
+    if code == "+61":
+        return "Australia/Sydney"
+    if code == "+55":
+        return "America/Sao_Paulo"
+    if code == "+7":
+        return "Europe/Moscow"
+    return None
+
+
+def infer_timezone_from_location(location: Optional[str]) -> Optional[str]:
+    """Return a zone from an explicit prospect location string."""
+    if not location:
+        return None
+
+    normalized = f" {re.sub(r'[^a-z0-9]+', ' ', location.lower()).strip()} "
+    country_zones = {
+        zone
+        for country, zone in LOCATION_COUNTRY_TO_ZONE
+        if f" {country} " in normalized
+    }
+    if len(country_zones) > 1:
+        return None
+
+    comma_parts = [part.strip().upper() for part in location.split(",")]
+    for part in comma_parts:
+        if part in US_STATE_CODE_TO_ZONE:
+            return US_STATE_CODE_TO_ZONE[part]
+    return _infer_from_region_text(location)
+
+
+def infer_timezone(
+    *,
+    phone: Optional[str],
+    contact_location: Optional[str] = None,
+    company_hq: Optional[str] = None,
+    company_region: Optional[str] = None,
+    company_name: Optional[str] = None,
+) -> Optional[str]:
+    """Return an IANA timezone string, or None if we can't make a call.
+
+    Priority:
+      1. Explicit prospect location
+      2. Phone metadata → exact area/country timezone when available
+      3. Ambiguous mobile ranges → conservative country default
+      4. No usable phone → company region text fallback
+      5. None (caller should leave the DB column null)
+    """
+    location_zone = infer_timezone_from_location(contact_location)
+    if location_zone:
+        return location_zone
+
+    # Phone country/area code is per-prospect evidence. It must win over a
+    # global company's headquarters; that fallback previously mislabeled
+    # Australian and European employees as US prospects.
+    phone_zone = infer_timezone_from_phone(phone)
+    if phone_zone:
+        return phone_zone
+
+    # Company fallback when no per-prospect evidence is available.
+    for text in (company_hq, company_region, company_name):
+        zone = _infer_from_region_text(text or "")
+        if zone:
+            return zone
+
+    return None

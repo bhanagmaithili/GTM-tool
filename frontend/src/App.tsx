@@ -42,6 +42,8 @@ const AppShell = lazy(() => import("@/app/shell/AppShell"));
 const AccountsPage = lazy(() => import("@/features/accounts/AccountsPage"));
 const AccountRecordPage = lazy(() => import("@/features/accounts/AccountRecordPage"));
 const FindCompaniesPage = lazy(() => import("@/features/prospecting/FindCompaniesPage"));
+const ProspectsPage = lazy(() => import("@/features/prospects/ProspectsPage"));
+const ProspectRecordPage = lazy(() => import("@/features/prospects/ProspectRecordPage"));
 
 function PageSkeleton() {
   return (
@@ -154,6 +156,8 @@ export default function App() {
                   <Route path="accounts" element={<PilotGate flag="accounts_v2" fallback={() => "/account-sourcing"}><AccountsPage /></PilotGate>} />
                   <Route path="accounts/find" element={<PilotGate flag="accounts_v2" fallback={() => "/account-sourcing"}><FindCompaniesPage /></PilotGate>} />
                   <Route path="accounts/:id" element={<PilotGate flag="accounts_v2" fallback={({ id }) => `/account-sourcing/${id}`}><AccountRecordPage /></PilotGate>} />
+                  <Route path="prospects" element={<PilotGate flag="prospects_v2" fallback={() => "/prospecting"}><ProspectsPage /></PilotGate>} />
+                  <Route path="prospects/:id" element={<PilotGate flag="prospects_v2" fallback={({ id }) => `/account-sourcing/contacts/${id}`}><ProspectRecordPage /></PilotGate>} />
                   <Route path="contacts" element={<Contacts />} />
                   <Route path="prospecting" element={<Contacts />} />
                   <Route path="sequences" element={<Sequences />} />

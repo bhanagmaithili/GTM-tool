@@ -1,6 +1,9 @@
 """Account vocabularies: the same values and labels the legacy pages use."""
 from __future__ import annotations
 
+from gtm.platform.picklists import PicklistOption as O
+from gtm.platform.picklists import register
+
 STATUS_LABELS: dict[str, str] = {
     "cold": "Cold",
     "in_progress": "In Progress",
@@ -43,3 +46,17 @@ UNSET_STATUS = "unset"
 
 # Imported accounts whose website couldn't be resolved get a placeholder domain.
 UNRESOLVED_DOMAIN_SUFFIX = ".unknown"
+
+# The account status picklist (labels and colours the workspace may change).
+# "parks" and "requires_reason" mirror the sets above, which the legacy app
+# enforces too, so they stay fixed until account status writes move to v2.
+STATUSES = register("account", "status", [
+    O(value="cold", label="Cold"),
+    O(value="in_progress", label="In Progress", color="blue"),
+    O(value="meeting_booked", label="Meeting Booked", color="purple"),
+    O(value="meeting_done", label="Meeting Done", color="teal"),
+    O(value="in_pipeline", label="In Pipeline", color="green"),
+    O(value="not_a_fit", label="Not a Fit", color="red", flags={"parks": True, "requires_reason": True}),
+    O(value="dnd", label="DND", color="red", flags={"parks": True, "requires_reason": True}),
+    O(value="reach_out_later", label="Reach Out Later", color="amber", flags={"requires_reason": True}),
+])  # fmt: skip

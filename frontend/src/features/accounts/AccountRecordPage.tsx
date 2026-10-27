@@ -81,9 +81,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
               <AccountTimeline accountId={account.id} />
             </TabsContent>
             <TabsContent value="prospects" className="py-5">
-              <div className="overflow-hidden rounded-lg border border-line">
-                <AccountProspects accountId={account.id} />
-              </div>
+              <AccountProspects account={{ id: account.id, name: account.name }} />
             </TabsContent>
             <TabsContent value="history" className="py-3">
               <AccountHistory accountId={account.id} options={options} />

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import jwt
-from sqlalchemy import text
+from sqlalchemy import func, insert, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.platform.config import get_settings
@@ -82,13 +82,27 @@ async def make_account(
     return account_id
 
 
-async def make_prospect(session: AsyncSession, account_id: uuid.UUID, *, first_name: str = "Pat", last_name: str = "Lee") -> uuid.UUID:
+async def make_prospect(
+    session: AsyncSession,
+    account_id: uuid.UUID | None,
+    *,
+    first_name: str = "Pat",
+    last_name: str = "Lee",
+    **columns: Any,
+) -> uuid.UUID:
+    """A prospect (contact row); any column can be set, JSON and arrays included."""
+    from gtm.modules.prospects.models import ProspectRecord
+
     prospect_id = uuid.uuid4()
-    await session.execute(
-        text(
-            "INSERT INTO contacts (id, company_id, first_name, last_name, email, created_at, updated_at) "
-            "VALUES (:id, :company_id, :first, :last, :email, now(), now())"
-        ),
-        {"id": prospect_id, "company_id": account_id, "first": first_name, "last": last_name, "email": f"{prospect_id.hex[:8]}@acme.example"},
-    )
+    values = {
+        "id": prospect_id,
+        "company_id": account_id,
+        "first_name": first_name,
+        "last_name": last_name,
+        "email": f"{prospect_id.hex[:8]}@acme.example",
+        "created_at": func.now(),
+        "updated_at": func.now(),
+        **columns,
+    }
+    await session.execute(insert(ProspectRecord).values(**values))
     return prospect_id

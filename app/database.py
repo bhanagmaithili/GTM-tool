@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from sqlalchemy import TypeDecorator, event
+from sqlalchemy import TypeDecorator, event, text
 from sqlalchemy.dialects.postgresql import JSON, JSONB
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -122,3 +122,30 @@ def _sanitize_on_flush(sess, flush_context, instances):
 # Register on the base Session class so it fires for both sync sessions and the
 # sync Session that AsyncSession delegates to under the hood.
 event.listen(Session, "before_flush", _sanitize_on_flush)
+
+
+# Session.info key holding the signed-in user's id, set by get_current_user.
+AUDIT_ACTOR = "audit_actor_id"
+_SET_AUDIT_ACTOR = text("SELECT set_config('gtm.actor_id', :actor, true)")
+
+
+def _name_audit_actor(sess, transaction, connection):
+    """Tell the audit trigger (alembic 152) who is writing.
+
+    set_config(..., true) lasts one transaction, so it is re-applied each time
+    a signed-in request's session begins one; record history then names the
+    person for edits made in the classic app too.
+    """
+    actor = sess.info.get(AUDIT_ACTOR)
+    if actor and connection.dialect.name == "postgresql":
+        connection.execute(_SET_AUDIT_ACTOR, {"actor": actor})
+
+
+event.listen(Session, "after_begin", _name_audit_actor)
+
+
+async def bind_audit_actor(session: AsyncSession, user_id) -> None:
+    """Attribute this session's writes to the user, including in the transaction already open."""
+    session.info[AUDIT_ACTOR] = str(user_id)
+    if session.in_transaction() and session.get_bind().dialect.name == "postgresql":
+        await session.execute(_SET_AUDIT_ACTOR, {"actor": str(user_id)})

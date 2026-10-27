@@ -47,7 +47,6 @@ export interface NavItem {
   rebuilt?: { to: string; flag: string };
   /** Other paths that belong to this item, so it stays highlighted on its records. */
   also?: string[];
-  hiddenForRoles?: string[];
   badge?: "tasks";
 }
 
@@ -74,15 +73,20 @@ export const NAV: NavGroup[] = [
         rebuilt: { to: "/accounts", flag: "accounts_v2" },
         also: ["/companies", "/import", "/accounts"],
       },
-      { label: "Prospects", icon: Users, to: "/prospecting", also: ["/contacts", "/account-sourcing/contacts"] },
+      {
+        label: "Prospects",
+        icon: Users,
+        to: "/prospecting",
+        rebuilt: { to: "/prospects", flag: "prospects_v2" },
+        also: ["/contacts", "/account-sourcing/contacts", "/prospects"],
+      },
     ],
   },
   {
     label: "Engage",
     items: [
       { label: "Sequences", icon: Repeat, to: "/sequences" },
-      // Same rule as the classic sidebar: the marketing role doesn't get this entry.
-      { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound", hiddenForRoles: ["marketing"] },
+      { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound" },
     ],
   },
   {
@@ -95,7 +99,7 @@ export const NAV: NavGroup[] = [
 ];
 
 /** Paths whose pages are rebuilt: they lay themselves out instead of sitting in the classic content frame. */
-const REBUILT_PREFIXES = ["/accounts"];
+const REBUILT_PREFIXES = ["/accounts", "/prospects"];
 
 export function isRebuiltPath(pathname: string): boolean {
   return REBUILT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -114,6 +118,10 @@ export function isActive(item: NavItem, pathname: string, flags: readonly string
 
 /** Send links into rebuilt pages when the user is on their pilot. */
 export function preferRebuilt(link: string, flags: readonly string[]): string {
+  if (flags.includes("prospects_v2")) {
+    const match = /^\/(?:account-sourcing\/contacts|contacts)\/([0-9a-f-]{36})(?:[?#].*)?$/i.exec(link);
+    if (match) return `/prospects/${match[1]}`;
+  }
   if (flags.includes("accounts_v2")) {
     const match = /^\/(?:account-sourcing|companies)\/([0-9a-f-]{36})(?:[?#].*)?$/i.exec(link);
     if (match) return `/accounts/${match[1]}`;

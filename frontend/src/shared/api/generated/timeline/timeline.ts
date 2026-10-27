@@ -21,6 +21,7 @@ import type {
 
 import type {
   GetAccountTimelineParams,
+  GetProspectTimelineParams,
   HTTPValidationError,
   TimelinePage
 } from '.././model';
@@ -33,6 +34,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * Everything on the account: its prospects' and deals' activities, and its meetings.
  * @summary Get Account Timeline
  */
 export const getGetAccountTimelineUrl = (accountId: string,
@@ -136,6 +138,122 @@ export function useGetAccountTimeline<TData = Awaited<ReturnType<typeof getAccou
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAccountTimelineQueryOptions(accountId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The prospect's calls, emails, LinkedIn touches, notes and status changes.
+ * @summary Get Prospect Timeline
+ */
+export const getGetProspectTimelineUrl = (prospectId: string,
+    params?: GetProspectTimelineParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/timeline/prospects/${prospectId}?${stringifiedParams}` : `/api/v2/timeline/prospects/${prospectId}`
+}
+
+export const getProspectTimeline = async (prospectId: string,
+    params?: GetProspectTimelineParams, options?: RequestInit): Promise<TimelinePage> => {
+  
+  return apiFetch<TimelinePage>(getGetProspectTimelineUrl(prospectId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectTimelineQueryKey = (prospectId?: string,
+    params?: GetProspectTimelineParams,) => {
+    return [
+    `/api/v2/timeline/prospects/${prospectId}`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetProspectTimelineQueryOptions = <TData = Awaited<ReturnType<typeof getProspectTimeline>>, TError = HTTPValidationError>(prospectId: string,
+    params?: GetProspectTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectTimelineQueryKey(prospectId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectTimeline>>> = ({ signal }) => getProspectTimeline(prospectId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectTimeline>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectTimelineQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectTimeline>>>
+export type GetProspectTimelineQueryError = HTTPValidationError
+
+
+export function useGetProspectTimeline<TData = Awaited<ReturnType<typeof getProspectTimeline>>, TError = HTTPValidationError>(
+ prospectId: string,
+    params: undefined |  GetProspectTimelineParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectTimeline>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectTimeline<TData = Awaited<ReturnType<typeof getProspectTimeline>>, TError = HTTPValidationError>(
+ prospectId: string,
+    params?: GetProspectTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectTimeline>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectTimeline<TData = Awaited<ReturnType<typeof getProspectTimeline>>, TError = HTTPValidationError>(
+ prospectId: string,
+    params?: GetProspectTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect Timeline
+ */
+
+export function useGetProspectTimeline<TData = Awaited<ReturnType<typeof getProspectTimeline>>, TError = HTTPValidationError>(
+ prospectId: string,
+    params?: GetProspectTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectTimelineQueryOptions(prospectId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

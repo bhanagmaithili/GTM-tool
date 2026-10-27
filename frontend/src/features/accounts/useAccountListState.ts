@@ -18,6 +18,16 @@ export interface AccountListState extends Record<ListField, string[]> {
 
 export const DEFAULT_SORT: ListAccountsSort = "recent";
 
+export const ACCOUNT_SORTS: { value: ListAccountsSort; label: string }[] = [
+  { value: "recent", label: "Newest first" },
+  { value: "updated", label: "Recently updated" },
+  { value: "icp_desc", label: "Best ICP fit first" },
+  { value: "name_asc", label: "Name A → Z" },
+  { value: "name_desc", label: "Name Z → A" },
+  { value: "unenriched_first", label: "Not enriched first" },
+  { value: "enriched_first", label: "Enriched first" },
+];
+
 function parse(params: URLSearchParams, defaultMine: boolean): AccountListState {
   const lists = Object.fromEntries(LIST_FIELDS.map((field) => [field, params.getAll(field)])) as Record<ListField, string[]>;
   const origin = params.get("origin");

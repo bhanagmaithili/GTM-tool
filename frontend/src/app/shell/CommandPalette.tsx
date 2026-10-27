@@ -30,7 +30,7 @@ import {
   Kbd,
   Spinner,
 } from "@/shared/ui";
-import { useAuth, useZippy } from "./legacy";
+import { useZippy } from "./legacy";
 import { NAV, createActionsFor, hrefFor, preferRebuilt } from "./nav";
 
 function iconFor(kind: string): LucideIcon {
@@ -52,7 +52,6 @@ function matches(label: string, query: string) {
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const navigate = useNavigate();
   const { data: me } = useMe();
-  const { user } = useAuth();
   const zippy = useZippy();
   const [theme, setTheme] = useTheme();
   const [query, setQuery] = useState("");
@@ -76,9 +75,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   };
 
   const q = query.trim();
-  const pages = NAV.flatMap((group) => group.items)
-    .filter((item) => !item.hiddenForRoles?.includes(user?.role ?? ""))
-    .filter((item) => matches(item.label, q));
+  const pages = NAV.flatMap((group) => group.items).filter((item) => matches(item.label, q));
   const creates = createActionsFor(Boolean(me?.is_admin), flags).filter((action) => matches(`New ${action.label}`, q));
   const sections = term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];
 

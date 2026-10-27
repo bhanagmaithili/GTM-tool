@@ -79,10 +79,65 @@ class BulkEnrichResult(BaseModel):
 
 class EnrichmentRunRead(BaseModel):
     id: uuid.UUID
-    account_id: uuid.UUID
+    account_id: uuid.UUID | None
+    prospect_id: uuid.UUID | None = None
     status: str
     source: str
     fields_updated: list[str]
     error: str | None
     created_at: datetime
     finished_at: datetime | None
+
+
+Seniority = Literal["owner", "founder", "c_suite", "partner", "vp", "head", "director", "manager", "senior", "entry", "intern"]
+
+
+class PeopleSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    account_id: uuid.UUID = Field(description="Search the people at this account's domains.")
+    titles: list[str] = Field(default_factory=list, max_length=20)
+    seniorities: list[Seniority] = Field(default_factory=list)
+    locations: list[str] = Field(default_factory=list, max_length=20)
+    keywords: str | None = Field(default=None, max_length=120)
+    page: int = Field(default=1, ge=1, le=500)
+    per_page: int = Field(default=25, ge=1, le=100)
+
+
+class PersonCandidateRead(BaseModel):
+    source_id: str
+    first_name: str
+    last_name: str = Field(description="Masked by the provider until the person is added.")
+    title: str | None
+    organization: str | None
+    has_email: bool
+    has_phone: bool
+    prospect_id: uuid.UUID | None = Field(description="Set when this person is already a prospect.")
+
+
+class PeopleSearchResult(BaseModel):
+    source: SourceInfo
+    items: list[PersonCandidateRead]
+    total: int
+    page: int
+    per_page: int
+
+
+class AddPeopleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    account_id: uuid.UUID
+    source_ids: list[str] = Field(min_length=1, max_length=50)
+
+
+class AddPeopleResult(BaseModel):
+    created: int
+    skipped: int = Field(description="Already prospects, or missing a name.")
+    not_found: int = Field(description="The provider couldn't reveal them.")
+    prospect_ids: list[uuid.UUID]
+
+
+class BulkProspectEnrichRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prospect_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)

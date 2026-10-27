@@ -1,8 +1,11 @@
-"""Apollo.io REST client: organization search and organization enrichment.
+"""Apollo.io REST client: organizations and people.
 
-Docs: https://docs.apollo.io/reference/organization-search and
-https://docs.apollo.io/reference/organization-enrichment. Search costs one
-credit per page, so callers dedupe and page deliberately.
+Docs: https://docs.apollo.io/reference/organization-search,
+/organization-enrichment, /people-api-search, /people-enrichment and
+/bulk-people-enrichment. Organization search costs a credit per page; people
+search is free but returns only a first name and a masked last name, so
+revealing someone (people/match, bulk_match) costs a credit each. Phone
+numbers only arrive later by webhook, so they aren't requested here.
 """
 from __future__ import annotations
 
@@ -41,9 +44,11 @@ class ApolloClient:
     async def __aexit__(self, *_: object) -> None:
         await self._client.aclose()
 
-    async def _send(self, method: str, path: str, params: list[tuple[str, str]]) -> dict[str, Any]:
+    async def _send(
+        self, method: str, path: str, params: list[tuple[str, str]], body: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         try:
-            response = await self._client.request(method, path, params=params)
+            response = await self._client.request(method, path, params=params, json=body)
         except httpx.HTTPError as exc:
             raise ApolloError(502, "Couldn't reach Apollo. Try again shortly.") from exc
         if response.status_code >= 400:
@@ -72,3 +77,45 @@ class ApolloClient:
         body = await self._send("GET", "/organizations/enrich", [("domain", domain)])
         organization = body.get("organization")
         return organization if isinstance(organization, dict) else None
+
+    async def search_people(
+        self,
+        *,
+        domains: tuple[str, ...] = (),
+        titles: tuple[str, ...] = (),
+        seniorities: tuple[str, ...] = (),
+        locations: tuple[str, ...] = (),
+        keywords: str | None = None,
+        page: int = 1,
+        per_page: int = 25,
+    ) -> dict[str, Any]:
+        params: list[tuple[str, str]] = [("page", str(page)), ("per_page", str(per_page))]
+        params += [("q_organization_domains_list[]", d) for d in domains]
+        params += [("person_titles[]", t) for t in titles]
+        params += [("person_seniorities[]", s) for s in seniorities]
+        params += [("person_locations[]", loc) for loc in locations]
+        if titles:
+            params.append(("include_similar_titles", "true"))
+        if keywords:
+            params.append(("q_keywords", keywords))
+        return await self._send("POST", "/mixed_people/api_search", params)
+
+    async def reveal_people(self, person_ids: list[str]) -> list[dict[str, Any]]:
+        """Full records for people found by search, up to 10 per call; misses are left out."""
+        body = await self._send("POST", "/people/bulk_match", [], {"details": [{"id": pid} for pid in person_ids]})
+        return [match for match in body.get("matches") or [] if isinstance(match, dict)]
+
+    async def match_person(
+        self,
+        *,
+        first_name: str,
+        last_name: str,
+        domain: str | None = None,
+        email: str | None = None,
+        linkedin_url: str | None = None,
+    ) -> dict[str, Any] | None:
+        params = [("first_name", first_name), ("last_name", last_name)]
+        params += [(key, value) for key, value in (("domain", domain), ("email", email), ("linkedin_url", linkedin_url)) if value]
+        body = await self._send("POST", "/people/match", params)
+        person = body.get("person")
+        return person if isinstance(person, dict) else None

@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ProspectListItemAccountStatus = string | null;
+export type ProspectDetailPersona = string | null;

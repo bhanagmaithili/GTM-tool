@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 # Re-export the session dependency so routes only need this module
-from app.database import get_session
+from app.database import bind_audit_actor, get_session
 from app.models.user import User
 from app.services.auth import decode_access_token
 from app.core.exceptions import UnauthorizedError, ForbiddenError
@@ -88,6 +88,11 @@ async def get_current_user(
         if not impersonator or not impersonator.is_active or not impersonator.is_admin:
             raise UnauthorizedError("This view-as session has ended. Sign in again.")
         request.state.impersonated_by = impersonator.id
+
+    # Record history (the audit trigger) names whoever made each edit. Tests
+    # that stub the session with a mock skip it.
+    if isinstance(session, AsyncSession):
+        await bind_audit_actor(session, user.id)
 
     return user
 

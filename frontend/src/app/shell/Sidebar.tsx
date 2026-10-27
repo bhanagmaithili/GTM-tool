@@ -8,7 +8,7 @@ import { cn } from "@/shared/lib/cn";
 import { useCan, useMe } from "@/shared/session/me";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
-import { useAuth, useZippy } from "./legacy";
+import { useZippy } from "./legacy";
 import { NAV, hrefFor, isActive } from "./nav";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
@@ -63,7 +63,6 @@ interface SidebarProps {
 export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, onNavigate, className }: SidebarProps) {
   const { pathname } = useLocation();
   const flags = useMe().data?.flags ?? [];
-  const { user } = useAuth();
   const zippy = useZippy();
   const canManageTeam = useCan("manage_team");
   const tasks = useQuery({
@@ -125,9 +124,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
           <div key={group.label ?? index} className={cn(index > 0 && "mt-4")}>
             {group.label && !collapsed ? <p className="mb-1 px-2 text-2xs font-medium text-fg-subtle">{group.label}</p> : null}
             <div className="flex flex-col gap-px">
-              {group.items
-                .filter((item) => !item.hiddenForRoles?.includes(user?.role ?? ""))
-                .map((item) => (
+              {group.items.map((item) => (
                   <Row
                     key={item.to}
                     icon={item.icon}

@@ -1,0 +1,182 @@
+import { keepPreviousData } from "@tanstack/react-query";
+import type { SortingState } from "@tanstack/react-table";
+import { Download, ExternalLink, UserSearch, UsersRound } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+
+import type { ColumnLayout } from "@/shared/lib/columns";
+import type { ListProspectsSort, ProspectListItem } from "@/shared/api/generated/model";
+import { useGetProspectOptions, useGetProspectSummary, useListProspects } from "@/shared/api/generated/prospects/prospects";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { pickColumns, resolveColumns } from "@/shared/lib/columns";
+import { datedFilename, downloadCsv } from "@/shared/lib/csv";
+import { formatNumber } from "@/shared/lib/format";
+import { useNow } from "@/shared/lib/useNow";
+import { useFlag, useMe } from "@/shared/session/me";
+import { usePreference } from "@/shared/session/preferences";
+import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, SortMenu, toast } from "@/shared/ui";
+import { canAssignProspect, canEditProspect, canFindPeople, isRep } from "./access";
+import { prospectsCsv } from "./exportCsv";
+import { FindPeopleSheet } from "./FindPeopleSheet";
+import { PROSPECT_COLUMNS, prospectColumns } from "./prospectColumns";
+import { ProspectBulkBar } from "./ProspectBulkBar";
+import { ProspectStats } from "./ProspectStats";
+import { ProspectStatusDialog } from "./ProspectStatusDialog";
+import { ProspectsToolbar } from "./ProspectsToolbar";
+import { fetchMatching, useProspectSelection } from "./useProspectSelection";
+import { PAGE_SIZE, PROSPECT_SORTS, useProspectListState } from "./useProspectListState";
+
+const SORT_FOR_COLUMN: Record<string, (desc: boolean) => ListProspectsSort> = {
+  name_asc: (desc) => (desc ? "name_desc" : "name_asc"),
+  company_asc: (desc) => (desc ? "company_desc" : "company_asc"),
+  followup: () => "followup",
+  touched: () => "touched",
+  recent: () => "recent",
+};
+
+function sortingFor(sort: ListProspectsSort): SortingState {
+  if (sort === "name_desc") return [{ id: "name_asc", desc: true }];
+  if (sort === "company_desc") return [{ id: "company_asc", desc: true }];
+  return [{ id: sort, desc: sort === "touched" || sort === "recent" }];
+}
+
+const FIVE_MINUTES = 5 * 60_000;
+
+export function ProspectsPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const now = useNow();
+  const { data: me } = useMe();
+  const accountsV2 = useFlag("accounts_v2");
+  const { state, update, reset, query, filters, hasFilters } = useProspectListState({ defaultMine: isRep(me) });
+  const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
+  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
+  // Wait for /me so reps don't load everyone's prospects before switching to theirs.
+  const prospects = useListProspects(query, { query: { enabled: Boolean(me), placeholderData: keepPreviousData } });
+  const summary = useGetProspectSummary(filters, { query: { enabled: Boolean(me), placeholderData: keepPreviousData } });
+  const total = prospects.data?.total ?? 0;
+  const selection = useProspectSelection(prospects.data?.items, total, filters);
+  const [layout, setLayout] = usePreference<ColumnLayout | null>("prospects.columns", null);
+  const [statusFor, setStatusFor] = useState<ProspectListItem | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const resolved = useMemo(() => resolveColumns(PROSPECT_COLUMNS, layout), [layout]);
+  const columns = useMemo(
+    () =>
+      pickColumns(
+        prospectColumns({
+          options,
+          team,
+          canEdit: (p) => canEditProspect(me, p),
+          canAssign: (p) => canAssignProspect(me, p),
+          onStatus: setStatusFor,
+          accountHref: (id) => (accountsV2 ? `/accounts/${id}` : `/account-sourcing/${id}`),
+          linkState: { from: location.search },
+          now,
+        }),
+        resolved,
+      ),
+    [accountsV2, location.search, me, now, options, resolved, team],
+  );
+
+  const exportAll = async () => {
+    setExporting(true);
+    try {
+      const rows = await fetchMatching(filters);
+      downloadCsv(datedFilename("prospects"), prospectsCsv(rows, options));
+      toast.success(`Exported ${formatNumber(rows.length)} prospects`);
+    } catch {
+      toast.error("Couldn't export the list. Try again in a moment.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const empty = hasFilters ? (
+    <EmptyState title="No prospects match these filters" description="Try removing a filter." action={<Button onClick={reset}>Clear filters</Button>} />
+  ) : state.mine ? (
+    <EmptyState
+      title="No prospects are assigned to you yet"
+      description="When you're a prospect's AE or SDR, they show up here. Claim prospects from the full list."
+      action={<Button onClick={() => update({ mine: false })}>Show all prospects</Button>}
+    />
+  ) : (
+    <EmptyState title="No prospects yet" description="Find people at your accounts and add them as prospects." />
+  );
+
+  return (
+    <Page className="h-full">
+      <PageHeader
+        icon={
+          <IconMark>
+            <UsersRound />
+          </IconMark>
+        }
+        title="Prospects"
+        meta={prospects.data ? formatNumber(total) : undefined}
+        actions={
+          <>
+            <Button asChild variant="ghost" size="sm" className="max-sm:hidden">
+              <Link to="/prospecting">
+                <ExternalLink /> Classic view
+              </Link>
+            </Button>
+            <Button size="sm" loading={exporting} disabled={!total} onClick={() => void exportAll()}>
+              <Download /> <span className="max-sm:hidden">Export</span>
+            </Button>
+            {canFindPeople(me) ? (
+              <Button variant="primary" size="sm" onClick={() => setFinding(true)}>
+                <UserSearch /> Find people
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <ProspectsToolbar state={state} update={update} reset={reset} hasFilters={hasFilters} options={options} team={team} />
+      <ProspectStats
+        summary={summary.data}
+        state={state}
+        update={update}
+        actions={
+          <>
+            <ColumnChooser columns={resolved} onChange={setLayout} />
+            <SortMenu options={PROSPECT_SORTS} value={state.sort} onChange={(sort) => update({ sort })} />
+          </>
+        }
+      />
+      {selection.canSelectAll || selection.isAll ? (
+        <div className="border-b border-line bg-selected px-4 py-1.5 text-center text-sm text-fg md:px-6">
+          {selection.isAll ? `All ${formatNumber(total)} matching prospects are selected. ` : `All ${prospects.data?.items.length} on this page are selected. `}
+          <button type="button" className="font-medium text-accent hover:underline" onClick={selection.isAll ? selection.clear : selection.selectAll}>
+            {selection.isAll ? "Clear selection" : `Select all ${formatNumber(total)} matching prospects`}
+          </button>
+        </div>
+      ) : null}
+      <DataTable
+        className="flex-1"
+        columns={columns}
+        rows={prospects.data?.items}
+        getRowId={(prospect) => prospect.id}
+        isLoading={prospects.isLoading || !me}
+        error={prospects.error}
+        onRetry={() => void prospects.refetch()}
+        sorting={sortingFor(state.sort)}
+        onSortingChange={([first]) => {
+          if (first && SORT_FOR_COLUMN[first.id]) update({ sort: SORT_FOR_COLUMN[first.id](first.desc) });
+        }}
+        onRowClick={(prospect) => navigate(`/prospects/${prospect.id}`, { state: { from: location.search } })}
+        selection={selection.tableSelection}
+        empty={empty}
+      />
+      <Pagination total={total} limit={PAGE_SIZE} offset={state.page * PAGE_SIZE} onOffsetChange={(offset) => update({ page: Math.floor(offset / PAGE_SIZE) })} />
+      <ProspectBulkBar selection={selection} options={options} team={team} me={me} />
+      {statusFor ? (
+        <ProspectStatusDialog prospect={statusFor} options={options?.statuses} open onOpenChange={(open) => !open && setStatusFor(null)} />
+      ) : null}
+      {finding ? <FindPeopleSheet open onOpenChange={setFinding} /> : null}
+    </Page>
+  );
+}
+
+export default ProspectsPage;

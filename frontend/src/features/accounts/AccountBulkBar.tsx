@@ -5,10 +5,10 @@ import type { AccountOptions, TeamMember } from "@/shared/api/generated/model";
 import { enrichAccounts } from "@/shared/api/generated/prospecting/prospecting";
 import { isApiError } from "@/shared/api/http";
 import { assignAccounts } from "@/shared/api/legacy";
+import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, Dialog, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
-import { accountsCsv, downloadCsv } from "./exportCsv";
-import { PersonPicker } from "./PersonPicker";
+import { Button, Dialog, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
+import { accountsCsv } from "./exportCsv";
 import type { useAccountSelection } from "./useAccountSelection";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
@@ -77,7 +77,7 @@ export function AccountBulkBar({ selection, options, team, isAdmin }: Props) {
   const exportRows = () =>
     run("export", async () => {
       const rows = await selection.resolve();
-      downloadCsv(`accounts-${new Date().toISOString().slice(0, 10)}.csv`, accountsCsv(rows, options));
+      downloadCsv(datedFilename("accounts"), accountsCsv(rows, options));
     });
 
   const label = selection.isAll ? `All ${formatNumber(selection.count)}` : formatNumber(selection.count);
@@ -103,7 +103,8 @@ export function AccountBulkBar({ selection, options, team, isAdmin }: Props) {
               </PopoverTrigger>
               <PopoverContent side="top" className="w-60">
                 <PersonPicker
-                  team={team}
+                  people={team}
+                  preferRole={role}
                   onPick={(userId) => {
                     setPicking(null);
                     void assign(role, userId);

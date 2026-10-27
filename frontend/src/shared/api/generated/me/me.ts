@@ -5,22 +5,29 @@
  * OpenAPI spec version: 2
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
-  MeRead
+  HTTPValidationError,
+  MeRead,
+  Preference,
+  PreferenceWrite
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -130,3 +137,177 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = unk
 
 
 
+/**
+ * @summary Get My Preference
+ */
+export const getGetMyPreferenceUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/me/preferences/${key}`
+}
+
+export const getMyPreference = async (key: string, options?: RequestInit): Promise<Preference> => {
+  
+  return apiFetch<Preference>(getGetMyPreferenceUrl(key),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMyPreferenceQueryKey = (key?: string,) => {
+    return [
+    `/api/v2/me/preferences/${key}`
+    ] as const;
+    }
+
+    
+export const getGetMyPreferenceQueryOptions = <TData = Awaited<ReturnType<typeof getMyPreference>>, TError = HTTPValidationError>(key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreference>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyPreferenceQueryKey(key);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyPreference>>> = ({ signal }) => getMyPreference(key, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(key), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyPreference>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyPreferenceQueryResult = NonNullable<Awaited<ReturnType<typeof getMyPreference>>>
+export type GetMyPreferenceQueryError = HTTPValidationError
+
+
+export function useGetMyPreference<TData = Awaited<ReturnType<typeof getMyPreference>>, TError = HTTPValidationError>(
+ key: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreference>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyPreference>>,
+          TError,
+          Awaited<ReturnType<typeof getMyPreference>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyPreference<TData = Awaited<ReturnType<typeof getMyPreference>>, TError = HTTPValidationError>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreference>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyPreference>>,
+          TError,
+          Awaited<ReturnType<typeof getMyPreference>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyPreference<TData = Awaited<ReturnType<typeof getMyPreference>>, TError = HTTPValidationError>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreference>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get My Preference
+ */
+
+export function useGetMyPreference<TData = Awaited<ReturnType<typeof getMyPreference>>, TError = HTTPValidationError>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPreference>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyPreferenceQueryOptions(key,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Save how you like a screen set up (columns, views); it follows you to any device.
+ * @summary Set My Preference
+ */
+export const getSetMyPreferenceUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/me/preferences/${key}`
+}
+
+export const setMyPreference = async (key: string,
+    preferenceWrite: PreferenceWrite, options?: RequestInit): Promise<Preference> => {
+  
+  return apiFetch<Preference>(getSetMyPreferenceUrl(key),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      preferenceWrite,)
+  }
+);}
+
+
+
+
+export const getSetMyPreferenceMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyPreference>>, TError,{key: string;data: PreferenceWrite}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMyPreference>>, TError,{key: string;data: PreferenceWrite}, TContext> => {
+
+const mutationKey = ['setMyPreference'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMyPreference>>, {key: string;data: PreferenceWrite}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  setMyPreference(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMyPreferenceMutationResult = NonNullable<Awaited<ReturnType<typeof setMyPreference>>>
+    export type SetMyPreferenceMutationBody = PreferenceWrite
+    export type SetMyPreferenceMutationError = HTTPValidationError
+
+    /**
+ * @summary Set My Preference
+ */
+export const useSetMyPreference = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyPreference>>, TError,{key: string;data: PreferenceWrite}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setMyPreference>>,
+        TError,
+        {key: string;data: PreferenceWrite},
+        TContext
+      > => {
+
+      const mutationOptions = getSetMyPreferenceMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

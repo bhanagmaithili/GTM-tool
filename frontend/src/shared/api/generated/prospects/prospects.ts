@@ -5,24 +5,34 @@
  * OpenAPI spec version: 2
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  GetProspectSummaryParams,
   HTTPValidationError,
+  HistoryEntry,
   ListProspectsParams,
-  PageProspectListItem
+  PageProspectListItem,
+  ProspectDetail,
+  ProspectOptions,
+  ProspectPatch,
+  ProspectSummary
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -33,13 +43,22 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * Everyone on the team sees every prospect; automated noise and parked accounts' prospects are left out.
  * @summary List Prospects
  */
-export const getListProspectsUrl = (params: ListProspectsParams,) => {
+export const getListProspectsUrl = (params?: ListProspectsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    
+    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","sequence","call","linkedin","email","event"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : value.toString())
     }
@@ -50,7 +69,7 @@ export const getListProspectsUrl = (params: ListProspectsParams,) => {
   return stringifiedParams.length > 0 ? `/api/v2/prospects?${stringifiedParams}` : `/api/v2/prospects`
 }
 
-export const listProspects = async (params: ListProspectsParams, options?: RequestInit): Promise<PageProspectListItem> => {
+export const listProspects = async (params?: ListProspectsParams, options?: RequestInit): Promise<PageProspectListItem> => {
   
   return apiFetch<PageProspectListItem>(getListProspectsUrl(params),
   {      
@@ -72,7 +91,7 @@ export const getListProspectsQueryKey = (params?: ListProspectsParams,) => {
     }
 
     
-export const getListProspectsQueryOptions = <TData = Awaited<ReturnType<typeof listProspects>>, TError = HTTPValidationError>(params: ListProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListProspectsQueryOptions = <TData = Awaited<ReturnType<typeof listProspects>>, TError = HTTPValidationError>(params?: ListProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -95,7 +114,7 @@ export type ListProspectsQueryError = HTTPValidationError
 
 
 export function useListProspects<TData = Awaited<ReturnType<typeof listProspects>>, TError = HTTPValidationError>(
- params: ListProspectsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>> & Pick<
+ params: undefined |  ListProspectsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listProspects>>,
           TError,
@@ -105,7 +124,7 @@ export function useListProspects<TData = Awaited<ReturnType<typeof listProspects
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListProspects<TData = Awaited<ReturnType<typeof listProspects>>, TError = HTTPValidationError>(
- params: ListProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>> & Pick<
+ params?: ListProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listProspects>>,
           TError,
@@ -115,7 +134,7 @@ export function useListProspects<TData = Awaited<ReturnType<typeof listProspects
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListProspects<TData = Awaited<ReturnType<typeof listProspects>>, TError = HTTPValidationError>(
- params: ListProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: ListProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -123,11 +142,498 @@ export function useListProspects<TData = Awaited<ReturnType<typeof listProspects
  */
 
 export function useListProspects<TData = Awaited<ReturnType<typeof listProspects>>, TError = HTTPValidationError>(
- params: ListProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: ListProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProspects>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListProspectsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Get Prospect Options
+ */
+export const getGetProspectOptionsUrl = () => {
+
+
+  
+
+  return `/api/v2/prospects/options`
+}
+
+export const getProspectOptions = async ( options?: RequestInit): Promise<ProspectOptions> => {
+  
+  return apiFetch<ProspectOptions>(getGetProspectOptionsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectOptionsQueryKey = () => {
+    return [
+    `/api/v2/prospects/options`
+    ] as const;
+    }
+
+    
+export const getGetProspectOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getProspectOptions>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectOptionsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectOptions>>> = ({ signal }) => getProspectOptions({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectOptions>>>
+export type GetProspectOptionsQueryError = unknown
+
+
+export function useGetProspectOptions<TData = Awaited<ReturnType<typeof getProspectOptions>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectOptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectOptions<TData = Awaited<ReturnType<typeof getProspectOptions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectOptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectOptions<TData = Awaited<ReturnType<typeof getProspectOptions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect Options
+ */
+
+export function useGetProspectOptions<TData = Awaited<ReturnType<typeof getProspectOptions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Get Prospect Summary
+ */
+export const getGetProspectSummaryUrl = (params?: GetProspectSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","sequence","call","linkedin","email","event"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/prospects/summary?${stringifiedParams}` : `/api/v2/prospects/summary`
+}
+
+export const getProspectSummary = async (params?: GetProspectSummaryParams, options?: RequestInit): Promise<ProspectSummary> => {
+  
+  return apiFetch<ProspectSummary>(getGetProspectSummaryUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectSummaryQueryKey = (params?: GetProspectSummaryParams,) => {
+    return [
+    `/api/v2/prospects/summary`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetProspectSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getProspectSummary>>, TError = HTTPValidationError>(params?: GetProspectSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectSummaryQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectSummary>>> = ({ signal }) => getProspectSummary(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectSummary>>>
+export type GetProspectSummaryQueryError = HTTPValidationError
+
+
+export function useGetProspectSummary<TData = Awaited<ReturnType<typeof getProspectSummary>>, TError = HTTPValidationError>(
+ params: undefined |  GetProspectSummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectSummary<TData = Awaited<ReturnType<typeof getProspectSummary>>, TError = HTTPValidationError>(
+ params?: GetProspectSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectSummary<TData = Awaited<ReturnType<typeof getProspectSummary>>, TError = HTTPValidationError>(
+ params?: GetProspectSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect Summary
+ */
+
+export function useGetProspectSummary<TData = Awaited<ReturnType<typeof getProspectSummary>>, TError = HTTPValidationError>(
+ params?: GetProspectSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectSummaryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Get Prospect
+ */
+export const getGetProspectUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/${prospectId}`
+}
+
+export const getProspect = async (prospectId: string, options?: RequestInit): Promise<ProspectDetail> => {
+  
+  return apiFetch<ProspectDetail>(getGetProspectUrl(prospectId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectQueryKey = (prospectId?: string,) => {
+    return [
+    `/api/v2/prospects/${prospectId}`
+    ] as const;
+    }
+
+    
+export const getGetProspectQueryOptions = <TData = Awaited<ReturnType<typeof getProspect>>, TError = HTTPValidationError>(prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspect>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectQueryKey(prospectId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspect>>> = ({ signal }) => getProspect(prospectId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspect>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectQueryResult = NonNullable<Awaited<ReturnType<typeof getProspect>>>
+export type GetProspectQueryError = HTTPValidationError
+
+
+export function useGetProspect<TData = Awaited<ReturnType<typeof getProspect>>, TError = HTTPValidationError>(
+ prospectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspect>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspect>>,
+          TError,
+          Awaited<ReturnType<typeof getProspect>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspect<TData = Awaited<ReturnType<typeof getProspect>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspect>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspect>>,
+          TError,
+          Awaited<ReturnType<typeof getProspect>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspect<TData = Awaited<ReturnType<typeof getProspect>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspect>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect
+ */
+
+export function useGetProspect<TData = Awaited<ReturnType<typeof getProspect>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspect>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectQueryOptions(prospectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Update Prospect
+ */
+export const getUpdateProspectUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/${prospectId}`
+}
+
+export const updateProspect = async (prospectId: string,
+    prospectPatch: ProspectPatch, options?: RequestInit): Promise<ProspectDetail> => {
+  
+  return apiFetch<ProspectDetail>(getUpdateProspectUrl(prospectId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      prospectPatch,)
+  }
+);}
+
+
+
+
+export const getUpdateProspectMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProspect>>, TError,{prospectId: string;data: ProspectPatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProspect>>, TError,{prospectId: string;data: ProspectPatch}, TContext> => {
+
+const mutationKey = ['updateProspect'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProspect>>, {prospectId: string;data: ProspectPatch}> = (props) => {
+          const {prospectId,data} = props ?? {};
+
+          return  updateProspect(prospectId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProspectMutationResult = NonNullable<Awaited<ReturnType<typeof updateProspect>>>
+    export type UpdateProspectMutationBody = ProspectPatch
+    export type UpdateProspectMutationError = HTTPValidationError
+
+    /**
+ * @summary Update Prospect
+ */
+export const useUpdateProspect = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProspect>>, TError,{prospectId: string;data: ProspectPatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateProspect>>,
+        TError,
+        {prospectId: string;data: ProspectPatch},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateProspectMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Prospect History
+ */
+export const getGetProspectHistoryUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/${prospectId}/history`
+}
+
+export const getProspectHistory = async (prospectId: string, options?: RequestInit): Promise<HistoryEntry[]> => {
+  
+  return apiFetch<HistoryEntry[]>(getGetProspectHistoryUrl(prospectId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectHistoryQueryKey = (prospectId?: string,) => {
+    return [
+    `/api/v2/prospects/${prospectId}/history`
+    ] as const;
+    }
+
+    
+export const getGetProspectHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getProspectHistory>>, TError = HTTPValidationError>(prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectHistoryQueryKey(prospectId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectHistory>>> = ({ signal }) => getProspectHistory(prospectId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectHistory>>>
+export type GetProspectHistoryQueryError = HTTPValidationError
+
+
+export function useGetProspectHistory<TData = Awaited<ReturnType<typeof getProspectHistory>>, TError = HTTPValidationError>(
+ prospectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectHistory<TData = Awaited<ReturnType<typeof getProspectHistory>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectHistory<TData = Awaited<ReturnType<typeof getProspectHistory>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect History
+ */
+
+export function useGetProspectHistory<TData = Awaited<ReturnType<typeof getProspectHistory>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectHistoryQueryOptions(prospectId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

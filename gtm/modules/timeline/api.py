@@ -90,10 +90,8 @@ def _activity_title(row: Any) -> str:
     return kind.capitalize()
 
 
-def _activities_query(account_id: uuid.UUID) -> Select:
+def _activities_query(scope) -> Select:
     a, user = _activities, aliased(UserRecord)
-    contact_ids = select(_contacts.c.id).where(_contacts.c.company_id == account_id)
-    deal_ids = select(_deals.c.id).where(_deals.c.company_id == account_id, _deals.c.deleted_at.is_(None))
     return (
         select(
             a,
@@ -106,28 +104,20 @@ def _activities_query(account_id: uuid.UUID) -> Select:
         .outerjoin(user, user.id == a.c.created_by_id)
         .outerjoin(_contacts, _contacts.c.id == a.c.contact_id)
         .outerjoin(_deals, _deals.c.id == a.c.deal_id)
-        .where(or_(a.c.contact_id.in_(contact_ids), a.c.deal_id.in_(deal_ids)))
+        .where(scope)
     )
 
 
-@router.get("/accounts/{account_id}", response_model=TimelinePage)
-async def get_account_timeline(
-    account_id: uuid.UUID,
-    session: DbSession,
-    _actor: CurrentActor,
-    cursor: str | None = None,
-    limit: int = Query(30, ge=1, le=100),
-) -> TimelinePage:
+async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int) -> TimelinePage:
+    """Merge activities (and meetings) newest first, cursor-paged on (time, id)."""
     before = _decode(cursor) if cursor else None
-    acts = _activities_query(account_id)
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
-    meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.company_id == account_id)
     if before:
         at, key = before
         acts = acts.where(tuple_(_activities.c.created_at, func.cast(_activities.c.id, String)) < (at, key))
-        meets = meets.where(tuple_(meetings_at, func.cast(_meetings.c.id, String)) < (at, key))
+        if meets is not None:
+            meets = meets.where(tuple_(meetings_at, func.cast(_meetings.c.id, String)) < (at, key))
     acts = acts.order_by(_activities.c.created_at.desc(), _activities.c.id.desc()).limit(limit + 1)
-    meets = meets.order_by(meetings_at.desc(), _meetings.c.id.desc()).limit(limit + 1)
 
     events: list[tuple[datetime, str, TimelineEvent]] = []
     for row in (await session.execute(acts)).all():
@@ -146,20 +136,51 @@ async def get_account_timeline(
                 "call_outcome": row.call_outcome, "recording_url": row.recording_url, "email_from": row.email_from,
             }.items() if v is not None},
         )))  # fmt: skip
-    for row in (await session.execute(meets)).all():
-        events.append((row.at, str(row.id), TimelineEvent(
-            id=f"meeting:{row.id}",
-            kind="meeting",
-            occurred_at=row.at,
-            title=row.title or "Meeting",
-            body=_preview(row.ai_summary),
-            actor=None,
-            prospect=None,
-            deal=None,
-            details={k: v for k, v in {"status": row.status, "meeting_type": row.meeting_type}.items() if v},
-        )))  # fmt: skip
+    if meets is not None:
+        meets = meets.order_by(meetings_at.desc(), _meetings.c.id.desc()).limit(limit + 1)
+        for row in (await session.execute(meets)).all():
+            events.append((row.at, str(row.id), TimelineEvent(
+                id=f"meeting:{row.id}",
+                kind="meeting",
+                occurred_at=row.at,
+                title=row.title or "Meeting",
+                body=_preview(row.ai_summary),
+                actor=None,
+                prospect=None,
+                deal=None,
+                details={k: v for k, v in {"status": row.status, "meeting_type": row.meeting_type}.items() if v},
+            )))  # fmt: skip
 
     events.sort(key=lambda item: (item[0], item[1]), reverse=True)
     page, more = events[:limit], len(events) > limit
     next_cursor = _encode(page[-1][0], page[-1][1]) if more and page else None
     return TimelinePage(items=[event for _, _, event in page], next_cursor=next_cursor)
+
+
+@router.get("/accounts/{account_id}", response_model=TimelinePage)
+async def get_account_timeline(
+    account_id: uuid.UUID,
+    session: DbSession,
+    _actor: CurrentActor,
+    cursor: str | None = None,
+    limit: int = Query(30, ge=1, le=100),
+) -> TimelinePage:
+    """Everything on the account: its prospects' and deals' activities, and its meetings."""
+    contact_ids = select(_contacts.c.id).where(_contacts.c.company_id == account_id)
+    deal_ids = select(_deals.c.id).where(_deals.c.company_id == account_id, _deals.c.deleted_at.is_(None))
+    acts = _activities_query(or_(_activities.c.contact_id.in_(contact_ids), _activities.c.deal_id.in_(deal_ids)))
+    meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
+    meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.company_id == account_id)
+    return await _page(session, acts, meets, cursor, limit)
+
+
+@router.get("/prospects/{prospect_id}", response_model=TimelinePage)
+async def get_prospect_timeline(
+    prospect_id: uuid.UUID,
+    session: DbSession,
+    _actor: CurrentActor,
+    cursor: str | None = None,
+    limit: int = Query(30, ge=1, le=100),
+) -> TimelinePage:
+    """The prospect's calls, emails, LinkedIn touches, notes and status changes."""
+    return await _page(session, _activities_query(_activities.c.contact_id == prospect_id), None, cursor, limit)

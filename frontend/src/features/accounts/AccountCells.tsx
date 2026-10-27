@@ -4,9 +4,8 @@ import { useState } from "react";
 import type { AccountOptions, PersonRef, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { assignAccount } from "@/shared/api/legacy";
-import { Person, Popover, PopoverContent, PopoverTrigger, Tag, toast } from "@/shared/ui";
+import { Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, toast } from "@/shared/ui";
 import { labelFor, statusColor } from "./labels";
-import { PersonPicker } from "./PersonPicker";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
 interface OwnerCellProps {
@@ -50,7 +49,8 @@ export function OwnerCell({ accountId, role, person, team, canAssign, compact = 
       </PopoverTrigger>
       <PopoverContent className="w-60">
         <PersonPicker
-          team={team}
+          people={team}
+          preferRole={role}
           currentId={person?.id}
           onPick={(userId) => {
             setOpen(false);

@@ -1,20 +1,8 @@
-import { ArrowUpDown, Check } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-
-import type { AccountOptions, ListAccountsSort, TeamMember } from "@/shared/api/generated/model";
-import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
+import type { AccountOptions, TeamMember } from "@/shared/api/generated/model";
+import { useSearchDraft } from "@/shared/lib/useSearchDraft";
+import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
 import { coloured, dispositionColor, laneColor, statusColor, tierColor } from "./labels";
 import type { AccountListState } from "./useAccountListState";
-
-const SORTS: { value: ListAccountsSort; label: string }[] = [
-  { value: "recent", label: "Newest first" },
-  { value: "updated", label: "Recently updated" },
-  { value: "icp_desc", label: "Best ICP fit first" },
-  { value: "name_asc", label: "Name A → Z" },
-  { value: "name_desc", label: "Name Z → A" },
-  { value: "unenriched_first", label: "Not enriched first" },
-  { value: "enriched_first", label: "Enriched first" },
-];
 
 const SOURCES = [
   { value: "", label: "Sales" },
@@ -31,48 +19,9 @@ interface Props {
   team: TeamMember[] | undefined;
 }
 
-/** How the list is ordered; it sits on the counts line, right-aligned. */
-export function SortMenu({ value, onChange }: { value: ListAccountsSort; onChange: (sort: ListAccountsSort) => void }) {
-  const label = SORTS.find((sort) => sort.value === value)?.label ?? "Sort";
-  return (
-    <Menu>
-      <MenuTrigger asChild>
-        <Button variant="ghost" size="sm">
-          <ArrowUpDown /> {label}
-        </Button>
-      </MenuTrigger>
-      <MenuContent>
-        <MenuLabel>Sort by</MenuLabel>
-        {SORTS.map((sort) => (
-          <MenuItem key={sort.value} onSelect={() => onChange(sort.value)}>
-            <Check className={sort.value === value ? "" : "invisible"} />
-            {sort.label}
-          </MenuItem>
-        ))}
-      </MenuContent>
-    </Menu>
-  );
-}
-
 /** Scope, search and filters: always visible, so reps never hunt for them. */
 export function AccountsToolbar({ state, update, reset, hasFilters, options, team }: Props) {
-  const [search, setSearch] = useState(state.q);
-  const latestUpdate = useRef(update);
-  const timer = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    latestUpdate.current = update;
-  }, [update]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  // Follow the URL when it changes elsewhere (back button, Clear), without
-  // trimming what's being typed.
-  useEffect(() => setSearch((current) => (current.trim() === state.q ? current : state.q)), [state.q]);
-
-  const onSearch = (value: string) => {
-    setSearch(value);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => latestUpdate.current({ q: value.trim() }), 250);
-  };
+  const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
 
   const people = [{ value: "__unassigned__", label: "Unassigned" }, ...(team ?? []).map((member) => ({ value: member.id, label: member.name }))];
 

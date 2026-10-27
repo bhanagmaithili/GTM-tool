@@ -4,33 +4,50 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { ProspectListItemAccountStatus } from './prospectListItemAccountStatus';
+import type { ProspectListItemAccount } from './prospectListItemAccount';
 import type { ProspectListItemCallDisposition } from './prospectListItemCallDisposition';
 import type { ProspectListItemEmail } from './prospectListItemEmail';
 import type { ProspectListItemLastTouchAt } from './prospectListItemLastTouchAt';
+import type { ProspectListItemLeadOrigin } from './prospectListItemLeadOrigin';
+import type { ProspectListItemLinkedinStatus } from './prospectListItemLinkedinStatus';
 import type { ProspectListItemLinkedinUrl } from './prospectListItemLinkedinUrl';
+import type { ProspectListItemNextFollowupAt } from './prospectListItemNextFollowupAt';
 import type { ProspectListItemOwner } from './prospectListItemOwner';
 import type { ProspectListItemPersona } from './prospectListItemPersona';
 import type { ProspectListItemPhone } from './prospectListItemPhone';
 import type { ProspectListItemSdr } from './prospectListItemSdr';
 import type { ProspectListItemSeniority } from './prospectListItemSeniority';
 import type { ProspectListItemSequenceStatus } from './prospectListItemSequenceStatus';
+import type { ProspectListItemStatus } from './prospectListItemStatus';
+import type { ProspectListItemTimezone } from './prospectListItemTimezone';
 import type { ProspectListItemTitle } from './prospectListItemTitle';
 
 export interface ProspectListItem {
-  account_status: ProspectListItemAccountStatus;
+  account: ProspectListItemAccount;
   call_disposition: ProspectListItemCallDisposition;
+  /** Calls since the current SDR took the prospect. */
+  calls: number;
   created_at: string;
+  /** The email's domain isn't one of the account's: check the mapping. */
+  domain_mismatch: boolean;
   email: ProspectListItemEmail;
+  email_opens: number;
+  email_verified: boolean;
+  events: string[];
   id: string;
   last_touch_at: ProspectListItemLastTouchAt;
+  lead_origin: ProspectListItemLeadOrigin;
+  linkedin_status: ProspectListItemLinkedinStatus;
   linkedin_url: ProspectListItemLinkedinUrl;
   name: string;
+  next_followup_at: ProspectListItemNextFollowupAt;
   owner: ProspectListItemOwner;
   persona: ProspectListItemPersona;
   phone: ProspectListItemPhone;
   sdr: ProspectListItemSdr;
   seniority: ProspectListItemSeniority;
   sequence_status: ProspectListItemSequenceStatus;
+  status: ProspectListItemStatus;
+  timezone: ProspectListItemTimezone;
   title: ProspectListItemTitle;
 }

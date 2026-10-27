@@ -4,9 +4,34 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ListProspectsSort } from './listProspectsSort';
 
 export type ListProspectsParams = {
-account_id: string;
+sort?: ListProspectsSort;
+q?: string | null;
+mine?: boolean;
+owner?: string[];
+ae?: string[];
+sdr?: string[];
+status?: string[];
+account_status?: string[];
+persona?: string[];
+sequence?: string[];
+call?: string[];
+linkedin?: string[];
+email?: string[];
+event?: string[];
+account_id?: string | null;
+origin?: 'marketing' | 'all' | null;
+followup?: 'today' | 'overdue' | 'week' | null;
+calls?: 'never' | '3plus' | null;
+meetings_booked?: boolean;
+emails_opened?: boolean;
+/**
+ * Your time zone, for 'today' and 'overdue'.
+ * @maxLength 64
+ */
+tz?: string;
 /**
  * @minimum 1
  * @maximum 200

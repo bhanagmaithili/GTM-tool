@@ -1,22 +1,30 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 
-import type { TeamMember } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
-import { Avatar } from "@/shared/ui";
+import { Avatar } from "./avatar";
+
+export interface Pickable {
+  id: string;
+  name: string;
+  role?: string;
+}
 
 interface Props {
-  team: TeamMember[] | undefined;
+  people: Pickable[] | undefined;
   currentId?: string | null;
   onPick: (userId: string | null) => void;
   allowUnassigned?: boolean;
+  /** List people with this role first, e.g. SDRs when filling an SDR slot. */
+  preferRole?: string;
 }
 
 /** A searchable list of teammates, for popovers that assign an owner. */
-export function PersonPicker({ team, currentId, onPick, allowUnassigned = true }: Props) {
+export function PersonPicker({ people, currentId, onPick, allowUnassigned = true, preferRole }: Props) {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
-  const people = (team ?? []).filter((member) => !needle || member.name.toLowerCase().includes(needle));
+  const matches = (people ?? []).filter((person) => !needle || person.name.toLowerCase().includes(needle));
+  const ordered = preferRole ? [...matches].sort((a, b) => Number(b.role === preferRole) - Number(a.role === preferRole)) : matches;
   const row = "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-fg hover:bg-surface-overlay";
   return (
     <div className="flex flex-col">
@@ -36,14 +44,15 @@ export function PersonPicker({ team, currentId, onPick, allowUnassigned = true }
             <Check className={cn("size-3.5", currentId ? "invisible" : "")} />
           </button>
         ) : null}
-        {people.map((member) => (
-          <button key={member.id} type="button" className={row} onClick={() => onPick(member.id)}>
-            <Avatar name={member.name} />
-            <span className="min-w-0 flex-1 truncate">{member.name}</span>
-            <Check className={cn("size-3.5", member.id === currentId ? "" : "invisible")} />
+        {ordered.map((person) => (
+          <button key={person.id} type="button" className={row} onClick={() => onPick(person.id)}>
+            <Avatar name={person.name} />
+            <span className="min-w-0 flex-1 truncate">{person.name}</span>
+            {person.role ? <span className="text-2xs text-fg-subtle uppercase">{person.role}</span> : null}
+            <Check className={cn("size-3.5", person.id === currentId ? "" : "invisible")} />
           </button>
         ))}
-        {people.length === 0 ? <p className="px-2 py-1.5 text-sm text-fg-muted">No one matches</p> : null}
+        {ordered.length === 0 ? <p className="px-2 py-1.5 text-sm text-fg-muted">No one matches</p> : null}
       </div>
     </div>
   );

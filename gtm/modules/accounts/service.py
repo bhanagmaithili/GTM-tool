@@ -19,12 +19,11 @@ from gtm.modules.accounts.schemas import (
     AccountPatch,
     AccountSort,
     AccountSummary,
-    FieldSource,
-    HistoryEntry,
     PersonRef,
 )
 from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, UNRESOLVED_DOMAIN_SUFFIX
 from gtm.platform.audit import bind_actor, history as audit_history
+from gtm.platform.schemas import FieldSource, HistoryEntry
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord

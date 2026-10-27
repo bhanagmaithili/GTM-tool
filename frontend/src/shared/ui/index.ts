@@ -1,6 +1,7 @@
 // The design system for rebuilt pages. Feature code imports UI only from here.
 export { Avatar, Person } from "./avatar";
 export { Button, type ButtonProps } from "./button";
+export { ColumnChooser } from "./column-chooser";
 export {
   CommandDialog,
   CommandEmpty,
@@ -17,7 +18,10 @@ export { Field, Input, SearchInput, Select, Textarea } from "./form";
 export { InlineEdit } from "./inline-edit";
 export { Card, CardBody, CardHeader, IconMark, KeyValue, Page, PageHeader, Toolbar } from "./layout";
 export { MultiSelect, SelectChip, type MultiSelectOption } from "./multi-select";
+export { PersonPicker, type Pickable } from "./person-picker";
 export { Segmented } from "./segmented";
+export { SortMenu } from "./sort-menu";
+export { SourceNote } from "./source-note";
 export {
   Dialog,
   Menu,

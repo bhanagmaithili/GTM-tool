@@ -273,6 +273,12 @@ If leadership wants evidence first, a time-boxed 1–2 week Twenty spike would s
    - no inline styles or raw colours in new UI code.
 6. **Open in-team access is a product rule, not an accident.** It's implemented explicitly in one access-policy module and pinned by tests, so nobody "fixes" it by accident (§4.8).
 7. **Nothing leaves the building from non-prod.** One outbound gate for email, Chat, Instantly, Aircall and push.
+8. **Configurable without engineering, assistive by default** (owner request, 2026-10-27). Reps and sales ops shape the CRM themselves, so engineering isn't the bottleneck, but nobody has to set anything up to start:
+   - **Zero-config defaults** that match how the team works today, so a new rep is productive on day one.
+   - **Personal settings** each person keeps for themselves: table columns and order, saved views. Stored server-side per user (`user_preferences`), so they follow the rep to any device.
+   - **Team vocabularies** admins (later, permitted roles) edit in Settings: statuses, personas, dispositions and other picklists, with labels, colours, order and **behaviour flags** (`requires_reason`, `parks`, `updates_account`, …). Code asks for behaviour through a flag, never a hard-coded value (`gtm/platform/picklists.py`).
+   - **Assistance, not chores:** enrichment, persona, time zone and owner inheritance fill fields so reps don't type them.
+   - **Automation rules** (N2, §6.3) that reps and sales ops build themselves. Every module emits the events those rules need from its first release, so rules can be added later without touching module code.
 
 ### 4.2 Backend: a modular monolith
 
@@ -724,7 +730,7 @@ Rules:
 | # | Feature | Value | Effort | When |
 |---|---|---|---|---|
 | N1 | **Marketing lead intake**, from marketing's 2026-10-21 asks (detailed below the table) | Removes the manual sheet and CSV work; warm leads stop going cold | 4–6 ew | Phase 4 (marketing module) |
-| N2 | **Automation rules**:<br>• Triggers: record created or changed (with before/after filters), stage change, disposition, time-based, inbound event.<br>• Actions: create task, notify, assign, update field, start or stop a sequence, post to Chat, call a webhook.<br>• Safeguards: kill switch, recursion limit, auto-disable after repeated failures, dry run, run log | Sales ops can change routine follow-ups without a deploy. Many hard-coded "effects" become visible rules | ~4 ew | After M3 |
+| N2 | **Automation rules** (owner request, 2026-10-27: "AEs and SDRs can build, automate and configure"):<br>• Triggers: record created or changed (with before/after filters), stage change, disposition, time-based, inbound event.<br>• Actions: create task, notify, assign, update field, start or stop a sequence, post to Chat, call a webhook.<br>• Personal rules (a rep's own records) and team rules (admins, sales ops), started from ready-made templates such as "no touch in 7 days → task".<br>• Safeguards: kill switch, recursion limit, auto-disable after repeated failures, dry run, run log | Reps and sales ops change routine follow-ups without a deploy. Many hard-coded "effects" become visible rules | ~4 ew | Events and picklists now; the rule builder after M3 |
 | N3 | **Outbound webhooks + scoped API keys + published OpenAPI** | Studio workflows, Zapier/Make and scripts can react to CRM events and write back safely | ~2 ew | Phases 1–2 (platform) |
 | N4 | **Email templates and snippets** with merge fields, personal and shared (not found in today's code) | Faster, more consistent manual emails and replies | 1–2 ew | Phase 3 |
 | N5 | **One transparent score** for accounts and prospects: ICP fit + intent (RB2B, RecoTap) + engagement, with a "why" | Orders My day and the call queue by who is most likely to convert | 2–3 ew | Phase 4 |

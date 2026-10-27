@@ -4,16 +4,19 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EnrichmentRunReadAccountId } from './enrichmentRunReadAccountId';
 import type { EnrichmentRunReadError } from './enrichmentRunReadError';
 import type { EnrichmentRunReadFinishedAt } from './enrichmentRunReadFinishedAt';
+import type { EnrichmentRunReadProspectId } from './enrichmentRunReadProspectId';
 
 export interface EnrichmentRunRead {
-  account_id: string;
+  account_id: EnrichmentRunReadAccountId;
   created_at: string;
   error: EnrichmentRunReadError;
   fields_updated: string[];
   finished_at: EnrichmentRunReadFinishedAt;
   id: string;
+  prospect_id?: EnrichmentRunReadProspectId;
   source: string;
   status: string;
 }

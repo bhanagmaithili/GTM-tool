@@ -954,6 +954,43 @@
         "title": "AccountPatch",
         "type": "object"
       },
+      "AccountRef": {
+        "properties": {
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's status; parked accounts take their prospects out of the queue.",
+            "title": "Status"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "domain",
+          "status"
+        ],
+        "title": "AccountRef",
+        "type": "object"
+      },
       "AccountSummary": {
         "properties": {
           "engaged": {
@@ -1057,6 +1094,65 @@
         "title": "AddCompaniesResult",
         "type": "object"
       },
+      "AddPeopleRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Source Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_id",
+          "source_ids"
+        ],
+        "title": "AddPeopleRequest",
+        "type": "object"
+      },
+      "AddPeopleResult": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "not_found": {
+            "description": "The provider couldn't reveal them.",
+            "title": "Not Found",
+            "type": "integer"
+          },
+          "prospect_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Prospect Ids",
+            "type": "array"
+          },
+          "skipped": {
+            "description": "Already prospects, or missing a name.",
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "skipped",
+          "not_found",
+          "prospect_ids"
+        ],
+        "title": "AddPeopleResult",
+        "type": "object"
+      },
       "BulkEnrichRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1103,6 +1199,26 @@
           "run_ids"
         ],
         "title": "BulkEnrichResult",
+        "type": "object"
+      },
+      "BulkProspectEnrichRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "prospect_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Prospect Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prospect_ids"
+        ],
+        "title": "BulkProspectEnrichRequest",
         "type": "object"
       },
       "CompanyCandidateRead": {
@@ -1344,9 +1460,16 @@
       "EnrichmentRunRead": {
         "properties": {
           "account_id": {
-            "format": "uuid",
-            "title": "Account Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
           },
           "created_at": {
             "format": "date-time",
@@ -1387,6 +1510,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
           },
           "source": {
             "title": "Source",
@@ -1451,6 +1586,7 @@
         "type": "object"
       },
       "HistoryEntry": {
+        "description": "One change to a record: who, when, and each field's before and after.",
         "properties": {
           "actor": {
             "anyOf": [
@@ -1649,6 +1785,191 @@
         "title": "Page[ProspectListItem]",
         "type": "object"
       },
+      "PeopleSearchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Search the people at this account's domains.",
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keywords"
+          },
+          "locations": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Locations",
+            "type": "array"
+          },
+          "page": {
+            "default": 1,
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "default": 25,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "seniorities": {
+            "items": {
+              "enum": [
+                "owner",
+                "founder",
+                "c_suite",
+                "partner",
+                "vp",
+                "head",
+                "director",
+                "manager",
+                "senior",
+                "entry",
+                "intern"
+              ],
+              "type": "string"
+            },
+            "title": "Seniorities",
+            "type": "array"
+          },
+          "titles": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Titles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "title": "PeopleSearchRequest",
+        "type": "object"
+      },
+      "PeopleSearchResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonCandidateRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "title": "Per Page",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceInfo"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "items",
+          "total",
+          "page",
+          "per_page"
+        ],
+        "title": "PeopleSearchResult",
+        "type": "object"
+      },
+      "PersonCandidateRead": {
+        "properties": {
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "has_email": {
+            "title": "Has Email",
+            "type": "boolean"
+          },
+          "has_phone": {
+            "title": "Has Phone",
+            "type": "boolean"
+          },
+          "last_name": {
+            "description": "Masked by the provider until the person is added.",
+            "title": "Last Name",
+            "type": "string"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when this person is already a prospect.",
+            "title": "Prospect Id"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "source_id",
+          "first_name",
+          "last_name",
+          "title",
+          "organization",
+          "has_email",
+          "has_phone",
+          "prospect_id"
+        ],
+        "title": "PersonCandidateRead",
+        "type": "object"
+      },
       "PersonRef": {
         "description": "A teammate as shown next to a record: an id to link and a name to show.",
         "properties": {
@@ -1669,9 +1990,9 @@
         "title": "PersonRef",
         "type": "object"
       },
-      "ProspectListItem": {
+      "PhoneNumber": {
         "properties": {
-          "account_status": {
+          "label": {
             "anyOf": [
               {
                 "type": "string"
@@ -1680,7 +2001,118 @@
                 "type": "null"
               }
             ],
-            "title": "Account Status"
+            "title": "Label"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "PhoneNumber",
+        "type": "object"
+      },
+      "PicklistOption": {
+        "properties": {
+          "color": {
+            "default": "gray",
+            "enum": [
+              "gray",
+              "blue",
+              "green",
+              "amber",
+              "red",
+              "purple",
+              "pink",
+              "teal",
+              "orange"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "flags": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Flags",
+            "type": "object"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "PicklistOption",
+        "type": "object"
+      },
+      "Preference": {
+        "description": "One of your saved preferences; value is null until you've set it.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "Preference",
+        "type": "object"
+      },
+      "PreferenceWrite": {
+        "properties": {
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "PreferenceWrite",
+        "type": "object"
+      },
+      "ProspectDetail": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "additional_phones": {
+            "items": {
+              "$ref": "#/components/schemas/PhoneNumber"
+            },
+            "title": "Additional Phones",
+            "type": "array"
           },
           "call_disposition": {
             "anyOf": [
@@ -1693,10 +2125,31 @@
             ],
             "title": "Call Disposition"
           },
+          "calls": {
+            "description": "Calls since the current SDR took the prospect.",
+            "title": "Calls",
+            "type": "integer"
+          },
+          "conversation_starter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Starter"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "domain_mismatch": {
+            "description": "The email's domain isn't one of the account's: check the mapping.",
+            "title": "Domain Mismatch",
+            "type": "boolean"
           },
           "email": {
             "anyOf": [
@@ -1708,6 +2161,400 @@
               }
             ],
             "title": "Email"
+          },
+          "email_opens": {
+            "title": "Email Opens",
+            "type": "integer"
+          },
+          "email_verified": {
+            "title": "Email Verified",
+            "type": "boolean"
+          },
+          "enriched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enriched At"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instantly_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instantly Status"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "last_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Touch At"
+          },
+          "lead_origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Origin"
+          },
+          "linkedin_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Status"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "marketing_channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marketing Channel"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_followup_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Followup At"
+          },
+          "notes": {
+            "description": "Notes kept on the classic prospect page, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ProspectNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "outreach_lane": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outreach Lane"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona"
+          },
+          "personalization_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personalization Notes"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "provenance": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldSource"
+            },
+            "title": "Provenance",
+            "type": "object"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "sequence_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Status"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason"
+          },
+          "talking_points": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Talking Points",
+            "type": "array"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "email",
+          "email_verified",
+          "phone",
+          "linkedin_url",
+          "persona",
+          "seniority",
+          "timezone",
+          "status",
+          "sequence_status",
+          "call_disposition",
+          "linkedin_status",
+          "account",
+          "owner",
+          "sdr",
+          "calls",
+          "email_opens",
+          "events",
+          "lead_origin",
+          "domain_mismatch",
+          "last_touch_at",
+          "next_followup_at",
+          "created_at",
+          "first_name",
+          "last_name",
+          "additional_phones",
+          "status_reason",
+          "instantly_status",
+          "outreach_lane",
+          "marketing_channel",
+          "enriched_at",
+          "updated_at",
+          "provenance",
+          "conversation_starter",
+          "personalization_notes",
+          "talking_points",
+          "notes",
+          "version"
+        ],
+        "title": "ProspectDetail",
+        "type": "object"
+      },
+      "ProspectListItem": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "call_disposition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Disposition"
+          },
+          "calls": {
+            "description": "Calls since the current SDR took the prospect.",
+            "title": "Calls",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "domain_mismatch": {
+            "description": "The email's domain isn't one of the account's: check the mapping.",
+            "title": "Domain Mismatch",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_opens": {
+            "title": "Email Opens",
+            "type": "integer"
+          },
+          "email_verified": {
+            "title": "Email Verified",
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -1726,6 +2573,28 @@
             ],
             "title": "Last Touch At"
           },
+          "lead_origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Origin"
+          },
+          "linkedin_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Status"
+          },
           "linkedin_url": {
             "anyOf": [
               {
@@ -1740,6 +2609,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "next_followup_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Followup At"
           },
           "owner": {
             "anyOf": [
@@ -1805,6 +2686,28 @@
             ],
             "title": "Sequence Status"
           },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
           "title": {
             "anyOf": [
               {
@@ -1822,19 +2725,307 @@
           "name",
           "title",
           "email",
+          "email_verified",
           "phone",
           "linkedin_url",
           "persona",
           "seniority",
-          "account_status",
+          "timezone",
+          "status",
           "sequence_status",
           "call_disposition",
+          "linkedin_status",
+          "account",
           "owner",
           "sdr",
+          "calls",
+          "email_opens",
+          "events",
+          "lead_origin",
+          "domain_mismatch",
           "last_touch_at",
+          "next_followup_at",
           "created_at"
         ],
         "title": "ProspectListItem",
+        "type": "object"
+      },
+      "ProspectNote": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "author",
+          "at"
+        ],
+        "title": "ProspectNote",
+        "type": "object"
+      },
+      "ProspectOptions": {
+        "properties": {
+          "account_statuses": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Account Statuses",
+            "type": "array"
+          },
+          "call_outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Call Outcomes",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "linkedin_statuses": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Linkedin Statuses",
+            "type": "array"
+          },
+          "personas": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Personas",
+            "type": "array"
+          },
+          "sequence_statuses": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Sequence Statuses",
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Statuses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "statuses",
+          "personas",
+          "sequence_statuses",
+          "call_outcomes",
+          "linkedin_statuses",
+          "account_statuses",
+          "events"
+        ],
+        "title": "ProspectOptions",
+        "type": "object"
+      },
+      "ProspectPatch": {
+        "additionalProperties": false,
+        "description": "Fields edited in place on the prospect page. Status and owners have their own actions.",
+        "properties": {
+          "additional_phones": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PhoneNumber"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Additional Phones"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "version": {
+            "description": "The version the edit was based on; a mismatch answers 409.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ProspectPatch",
+        "type": "object"
+      },
+      "ProspectSummary": {
+        "description": "Counts over every prospect matching the filters, not just one page.",
+        "properties": {
+          "called_3_plus": {
+            "title": "Called 3 Plus",
+            "type": "integer"
+          },
+          "emails_opened": {
+            "title": "Emails Opened",
+            "type": "integer"
+          },
+          "followups_today": {
+            "title": "Followups Today",
+            "type": "integer"
+          },
+          "meetings_booked": {
+            "title": "Meetings Booked",
+            "type": "integer"
+          },
+          "missing_email": {
+            "title": "Missing Email",
+            "type": "integer"
+          },
+          "never_called": {
+            "title": "Never Called",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "followups_today",
+          "overdue",
+          "never_called",
+          "called_3_plus",
+          "meetings_booked",
+          "emails_opened",
+          "missing_email"
+        ],
+        "title": "ProspectSummary",
         "type": "object"
       },
       "RecordRef": {
@@ -2690,6 +3881,105 @@
         ]
       }
     },
+    "/api/v2/me/preferences/{key}": {
+      "get": {
+        "operationId": "get_my_preference",
+        "parameters": [
+          {
+            "description": "Namespaced by screen, e.g. \"prospects.list\".",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "Namespaced by screen, e.g. \"prospects.list\".",
+              "pattern": "^[a-z][a-z0-9_.-]{1,99}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preference"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get My Preference",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "description": "Save how you like a screen set up (columns, views); it follows you to any device.",
+        "operationId": "set_my_preference",
+        "parameters": [
+          {
+            "description": "Namespaced by screen, e.g. \"prospects.list\".",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "Namespaced by screen, e.g. \"prospects.list\".",
+              "pattern": "^[a-z][a-z0-9_.-]{1,99}$",
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenceWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preference"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set My Preference",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v2/prospecting/accounts/{account_id}/enrichment-runs": {
       "get": {
         "operationId": "list_enrichment_runs",
@@ -2945,6 +4235,221 @@
         ]
       }
     },
+    "/api/v2/prospecting/people": {
+      "post": {
+        "description": "Add found people as prospects on the account, with their work email and LinkedIn.",
+        "operationId": "add_people",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPeopleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddPeopleResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add People",
+        "tags": [
+          "prospecting"
+        ]
+      }
+    },
+    "/api/v2/prospecting/people/search": {
+      "post": {
+        "description": "People at an account, by title, seniority and location. Free: names stay masked until added.",
+        "operationId": "search_people",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeopleSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleSearchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search People",
+        "tags": [
+          "prospecting"
+        ]
+      }
+    },
+    "/api/v2/prospecting/prospect-enrichment-runs": {
+      "post": {
+        "description": "Enrich a selection: every prospect you may edit that isn't already enriching.",
+        "operationId": "enrich_prospects",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkProspectEnrichRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkEnrichResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enrich Prospects",
+        "tags": [
+          "prospecting"
+        ]
+      }
+    },
+    "/api/v2/prospecting/prospects/{prospect_id}/enrichment-runs": {
+      "get": {
+        "operationId": "list_prospect_enrichment_runs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EnrichmentRunRead"
+                  },
+                  "title": "Response List Prospect Enrichment Runs",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Prospect Enrichment Runs",
+        "tags": [
+          "prospecting"
+        ]
+      },
+      "post": {
+        "description": "Find the prospect's work email, phone, title and LinkedIn; manual edits are never overwritten.",
+        "operationId": "enrich_prospect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrichmentRunRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enrich Prospect",
+        "tags": [
+          "prospecting"
+        ]
+      }
+    },
     "/api/v2/prospecting/source": {
       "get": {
         "operationId": "get_prospecting_source",
@@ -2968,15 +4473,305 @@
     },
     "/api/v2/prospects": {
       "get": {
+        "description": "Everyone on the team sees every prospect; automated noise and parked accounts' prospects are left out.",
         "operationId": "list_prospects",
         "parameters": [
           {
             "in": "query",
-            "name": "account_id",
-            "required": true,
+            "name": "sort",
+            "required": false,
             "schema": {
-              "format": "uuid",
-              "title": "Account Id",
+              "default": "recent",
+              "enum": [
+                "recent",
+                "name_asc",
+                "name_desc",
+                "company_asc",
+                "company_desc",
+                "touched",
+                "followup"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Owner",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ae",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Ae",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sdr",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sdr",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Account Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Persona",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sequence",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sequence",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "call",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Call",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "linkedin",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Linkedin",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Email",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Event",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "marketing",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "followup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "today",
+                    "overdue",
+                    "week"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Followup"
+            }
+          },
+          {
+            "in": "query",
+            "name": "calls",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "never",
+                    "3plus"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Calls"
+            }
+          },
+          {
+            "in": "query",
+            "name": "meetings_booked",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Meetings Booked",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "emails_opened",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Emails Opened",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Your time zone, for 'today' and 'overdue'.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone, for 'today' and 'overdue'.",
+              "maxLength": 64,
+              "title": "Tz",
               "type": "string"
             }
           },
@@ -3032,6 +4827,481 @@
         ]
       }
     },
+    "/api/v2/prospects/options": {
+      "get": {
+        "operationId": "get_prospect_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Prospect Options",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/summary": {
+      "get": {
+        "operationId": "get_prospect_summary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Owner",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ae",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Ae",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sdr",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sdr",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Account Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Persona",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sequence",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sequence",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "call",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Call",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "linkedin",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Linkedin",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Email",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Event",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "marketing",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "followup",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "today",
+                    "overdue",
+                    "week"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Followup"
+            }
+          },
+          {
+            "in": "query",
+            "name": "calls",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "never",
+                    "3plus"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Calls"
+            }
+          },
+          {
+            "in": "query",
+            "name": "meetings_booked",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Meetings Booked",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "emails_opened",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Emails Opened",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Your time zone, for 'today' and 'overdue'.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone, for 'today' and 'overdue'.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Summary",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/{prospect_id}": {
+      "get": {
+        "operationId": "get_prospect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect",
+        "tags": [
+          "prospects"
+        ]
+      },
+      "patch": {
+        "operationId": "update_prospect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProspectPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Prospect",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/{prospect_id}/history": {
+      "get": {
+        "operationId": "get_prospect_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryEntry"
+                  },
+                  "title": "Response Get Prospect History",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect History",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
     "/api/v2/team/members": {
       "get": {
         "operationId": "list_team_members",
@@ -3059,6 +5329,7 @@
     },
     "/api/v2/timeline/accounts/{account_id}": {
       "get": {
+        "description": "Everything on the account: its prospects' and deals' activities, and its meetings.",
         "operationId": "get_account_timeline",
         "parameters": [
           {
@@ -3123,6 +5394,78 @@
           }
         },
         "summary": "Get Account Timeline",
+        "tags": [
+          "timeline"
+        ]
+      }
+    },
+    "/api/v2/timeline/prospects/{prospect_id}": {
+      "get": {
+        "description": "The prospect's calls, emails, LinkedIn touches, notes and status changes.",
+        "operationId": "get_prospect_timeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelinePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Timeline",
         "tags": [
           "timeline"
         ]

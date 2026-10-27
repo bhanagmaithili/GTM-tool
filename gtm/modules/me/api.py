@@ -1,11 +1,18 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+import json
+from typing import Annotated
 
-from gtm.modules.me.schemas import MeRead
+from fastapi import APIRouter, Path
+
+from gtm.modules.me.schemas import MeRead, Preference, PreferenceWrite
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
+from gtm.platform.errors import Unprocessable
 from gtm.platform.flags import enabled_flags
+from gtm.platform.preferences import KEY_PATTERN, MAX_BYTES, get_preference, set_preference
+
+PreferenceKey = Annotated[str, Path(pattern=KEY_PATTERN, description='Namespaced by screen, e.g. "prospects.list".')]
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -22,3 +29,17 @@ async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
         capabilities=sorted(actor.capabilities),
         flags=await enabled_flags(session, actor),
     )
+
+
+@router.get("/preferences/{key}", response_model=Preference)
+async def get_my_preference(key: PreferenceKey, actor: CurrentActor, session: DbSession) -> Preference:
+    return Preference(key=key, value=await get_preference(session, actor.user_id, key))
+
+
+@router.put("/preferences/{key}", response_model=Preference)
+async def set_my_preference(key: PreferenceKey, body: PreferenceWrite, actor: CurrentActor, session: DbSession) -> Preference:
+    """Save how you like a screen set up (columns, views); it follows you to any device."""
+    if len(json.dumps(body.value)) > MAX_BYTES:
+        raise Unprocessable("That preference is too large to save.")
+    await set_preference(session, actor.user_id, key, body.value)
+    return Preference(key=key, value=body.value)

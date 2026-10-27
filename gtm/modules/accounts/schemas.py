@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from gtm.platform.schemas import PersonRef
+from gtm.platform.schemas import FieldSource, PersonRef
 from gtm.platform.types import UtcDatetime
 
 AccountSort = Literal["recent", "icp_desc", "name_asc", "name_desc", "enriched_first", "unenriched_first", "updated"]
@@ -43,13 +43,6 @@ class AccountSummary(BaseModel):
     unresolved_domains: int
     unenriched: int
     prospects: int
-
-
-class FieldSource(BaseModel):
-    """Where a field's current value came from, and when it was set."""
-
-    source: str = Field(description='"manual", "import", or a data provider such as "apollo"')
-    at: UtcDatetime | None = None
 
 
 class AccountDetail(AccountListItem):
@@ -108,14 +101,6 @@ class AccountPatch(BaseModel):
     recommended_outreach_lane: str | None = None
     priority_tag: str | None = None
     use_case: list[str] | None = None
-
-
-class HistoryEntry(BaseModel):
-    occurred_at: UtcDatetime
-    actor: PersonRef | None
-    kind: Literal["created", "changed", "deleted", "status"]
-    changes: dict[str, dict[str, object]] = {}
-    reason: str | None = None
 
 
 class Option(BaseModel):

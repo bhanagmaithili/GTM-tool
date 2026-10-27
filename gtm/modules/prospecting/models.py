@@ -14,7 +14,9 @@ class EnrichmentRun(Base):
     __tablename__ = "enrichment_runs"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id"))
+    # One of the two is set: an account run, or a prospect run.
+    account_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id"))
+    prospect_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id"))
     status: Mapped[str] = mapped_column(String, default="queued")
     source: Mapped[str] = mapped_column(String)
     requested_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))

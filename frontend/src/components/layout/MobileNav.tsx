@@ -2,7 +2,6 @@ import { memo, useId, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Building2, CalendarDays, ChartColumnBig, CheckSquare, Database, KanbanSquare, Megaphone, MoreHorizontal, Radar, Repeat, Search, Settings, Sparkles, X } from "lucide-react";
 import { useDialog } from "../../hooks/useDialog";
-import { useAuth } from "../../lib/AuthContext";
 import { useMe } from "@/shared/session/me";
 import { useZippy } from "../zippy/ZippyContext";
 
@@ -67,13 +66,9 @@ const sheetRowStyle = (isActive: boolean): React.CSSProperties => ({
 function MoreSheet({ onClose, onSearch }: { onClose: () => void; onSearch?: () => void }) {
   const titleId = useId();
   const dialogRef = useDialog<HTMLDivElement>(onClose);
-  const { user } = useAuth();
   const flags = useMe().data?.flags ?? [];
-  // Same rules as the desktop sidebar: the marketing role doesn't get Marketing
-  // Inbound, and pilot entries show only to users their flag is on for.
-  const items = MORE.filter(
-    (item) => !(item.to === "/marketing-inbound" && user?.role === "marketing") && (!item.flag || flags.includes(item.flag)),
-  );
+  // Same rule as the desktop sidebar: pilot entries show only to users their flag is on for.
+  const items = MORE.filter((item) => !item.flag || flags.includes(item.flag));
   return (
     <>
       <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.35)", zIndex: 210 }} />

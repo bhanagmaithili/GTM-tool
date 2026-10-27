@@ -7,16 +7,17 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useGetAccountOptions, useGetAccountSummary, useListAccounts } from "@/shared/api/generated/accounts/accounts";
 import type { AccountListItem, ListAccountsSort } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
-import { Button, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, toast } from "@/shared/ui";
+import { Button, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, SortMenu, toast } from "@/shared/ui";
 import { AccountBulkBar } from "./AccountBulkBar";
 import { accountColumns } from "./accountColumns";
 import { AccountStats } from "./AccountStats";
-import { AccountsToolbar, SortMenu } from "./AccountsToolbar";
-import { accountsCsv, downloadCsv } from "./exportCsv";
+import { AccountsToolbar } from "./AccountsToolbar";
+import { accountsCsv } from "./exportCsv";
 import { StatusDialog } from "./StatusDialog";
-import { PAGE_SIZE, useAccountListState } from "./useAccountListState";
+import { ACCOUNT_SORTS, PAGE_SIZE, useAccountListState } from "./useAccountListState";
 import { fetchMatching, useAccountSelection } from "./useAccountSelection";
 
 const SORT_FOR_COLUMN: Record<string, (desc: boolean) => ListAccountsSort> = {
@@ -64,7 +65,7 @@ export function AccountsPage() {
     setExporting(true);
     try {
       const rows = await fetchMatching(filters);
-      downloadCsv(`accounts-${new Date().toISOString().slice(0, 10)}.csv`, accountsCsv(rows, options));
+      downloadCsv(datedFilename("accounts"), accountsCsv(rows, options));
     } catch {
       toast.error("Couldn't export the list. Try again in a moment.");
     } finally {
@@ -115,7 +116,7 @@ export function AccountsPage() {
         }
       />
       <AccountsToolbar state={state} update={update} reset={reset} hasFilters={hasFilters} options={options} team={team} />
-      <AccountStats summary={summary.data} state={state} update={update} actions={<SortMenu value={state.sort} onChange={(sort) => update({ sort })} />} />
+      <AccountStats summary={summary.data} state={state} update={update} actions={<SortMenu options={ACCOUNT_SORTS} value={state.sort} onChange={(sort) => update({ sort })} />} />
       {selection.canSelectAll || selection.isAll ? (
         <div className="border-b border-line bg-selected px-4 py-1.5 text-center text-sm text-fg md:px-6">
           {selection.isAll ? `All ${formatNumber(total)} matching accounts are selected. ` : `All ${accounts.data?.items.length} on this page are selected. `}
