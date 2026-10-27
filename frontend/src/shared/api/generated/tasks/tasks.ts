@@ -20,11 +20,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  GetTaskCountParams,
   GetTaskQueueParams,
   HTTPValidationError,
   ListRecordTasksParams,
-  TaskCount,
   TaskDetail,
   TaskItem,
   TaskQueue
@@ -134,113 +132,6 @@ export function useListRecordTasks<TData = Awaited<ReturnType<typeof listRecordT
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListRecordTasksQueryOptions(params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
-
-
-
-
-/**
- * @summary Get Task Count
- */
-export const getGetTaskCountUrl = (params?: GetTaskCountParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString())
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/v2/tasks/count?${stringifiedParams}` : `/api/v2/tasks/count`
-}
-
-export const getTaskCount = async (params?: GetTaskCountParams, options?: RequestInit): Promise<TaskCount> => {
-  
-  return apiFetch<TaskCount>(getGetTaskCountUrl(params),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-
-
-export const getGetTaskCountQueryKey = (params?: GetTaskCountParams,) => {
-    return [
-    `/api/v2/tasks/count`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getGetTaskCountQueryOptions = <TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(params?: GetTaskCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetTaskCountQueryKey(params);
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskCount>>> = ({ signal }) => getTaskCount(params, { signal, ...requestOptions });
-
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetTaskCountQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskCount>>>
-export type GetTaskCountQueryError = HTTPValidationError
-
-
-export function useGetTaskCount<TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(
- params: undefined |  GetTaskCountParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getTaskCount>>,
-          TError,
-          Awaited<ReturnType<typeof getTaskCount>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetTaskCount<TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(
- params?: GetTaskCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getTaskCount>>,
-          TError,
-          Awaited<ReturnType<typeof getTaskCount>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetTaskCount<TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(
- params?: GetTaskCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Task Count
- */
-
-export function useGetTaskCount<TData = Awaited<ReturnType<typeof getTaskCount>>, TError = HTTPValidationError>(
- params?: GetTaskCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskCount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetTaskCountQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

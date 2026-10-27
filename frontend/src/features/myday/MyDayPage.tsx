@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { PhoneCall, Plus, Sun } from "lucide-react";
+import { ListChecks, PhoneCall, Plus, Sun } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -8,7 +8,7 @@ import { TaskDetailSheet } from "@/features/tasks/TaskDetailSheet";
 import { TaskWork } from "@/features/tasks/TaskWork";
 import { useTaskActions } from "@/features/tasks/useTaskActions";
 import { useTaskWork } from "@/features/tasks/useTaskWork";
-import { getGetMyDayQueryKey, useGetMyDay } from "@/shared/api/generated/my-day/my-day";
+import { getGetMyDayCountQueryKey, getGetMyDayQueryKey, useGetMyDay } from "@/shared/api/generated/my-day/my-day";
 import type { Callable } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { setFollowUp } from "@/shared/api/legacyWork";
@@ -70,13 +70,18 @@ export function MyDayPage() {
   const current = queue.findIndex((entry) => entry.prospectId === work.call?.prospectId);
   const following = current >= 0 ? queue[current + 1] : undefined;
   const callPerson = (person: Callable) => dial({ prospectId: person.id, name: person.name, phone: person.phone }, []);
+  // The full list: yours, or the teammate's whose day this is.
+  const tasksHref = isMe ? "/tasks" : `/tasks?scope=team&assignee=${person}`;
+  const refreshDay = () => {
+    for (const key of [getGetMyDayQueryKey(), getGetMyDayCountQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
+  };
 
   const moveFollowUp = async (prospectId: string, name: string, at: Date | null, previous: string) => {
     try {
       await setFollowUp(prospectId, at ? at.toISOString() : null);
-      void queryClient.invalidateQueries({ queryKey: getGetMyDayQueryKey() });
+      refreshDay();
       toast.success(at ? `Follow-up with ${name} moved` : `Follow-up with ${name} cleared`, {
-        action: { label: "Undo", onClick: () => void setFollowUp(prospectId, previous).then(() => queryClient.invalidateQueries({ queryKey: getGetMyDayQueryKey() })) },
+        action: { label: "Undo", onClick: () => void setFollowUp(prospectId, previous).then(refreshDay) },
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The follow-up didn't move");
@@ -107,14 +112,19 @@ export function MyDayPage() {
                 ))}
               </Select>
             ) : null}
-            {canAct && dials.length ? (
-              <Button size="sm" variant="primary" onClick={() => dial(dials[0], dials)}>
-                <PhoneCall /> Start calling ({dials.length})
-              </Button>
-            ) : null}
+            <Button asChild size="sm">
+              <Link to={tasksHref}>
+                <ListChecks /> All tasks
+              </Link>
+            </Button>
             {canAct ? (
               <Button size="sm" onClick={() => setNewTask(true)}>
                 <Plus /> New task
+              </Button>
+            ) : null}
+            {canAct && dials.length ? (
+              <Button size="sm" variant="primary" onClick={() => dial(dials[0], dials)}>
+                <PhoneCall /> Start calling ({dials.length})
               </Button>
             ) : null}
           </>
@@ -175,7 +185,7 @@ export function MyDayPage() {
             <Panel title="Later this week" className="order-3">
               <p className="text-sm text-fg-muted">
                 {d.counts.upcoming_week ? `${d.counts.upcoming_week} more tasks and follow-ups are due before Sunday.` : "Nothing else is scheduled this week."}{" "}
-                <Link to="/tasks" className="text-accent hover:underline">
+                <Link to={tasksHref} className="text-accent hover:underline">
                   All tasks
                 </Link>
               </p>

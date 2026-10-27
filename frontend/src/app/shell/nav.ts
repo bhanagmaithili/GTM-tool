@@ -48,7 +48,8 @@ export interface NavItem {
   rebuilt?: { to: string; flag: string };
   /** Other paths that belong to this item, so it stays highlighted on its records. */
   also?: string[];
-  badge?: "tasks";
+  /** "due": what My day's "Do now" lists. */
+  badge?: "due";
 }
 
 export interface NavGroup {
@@ -59,9 +60,9 @@ export interface NavGroup {
 export const NAV: NavGroup[] = [
   {
     items: [
-      { label: "My day", icon: Sun, to: "/my-day" },
+      // Tasks opens from My day ("All tasks"), so My day stays lit there.
+      { label: "My day", icon: Sun, to: "/my-day", also: ["/tasks"], badge: "due" },
       { label: "Pipeline", icon: KanbanSquare, to: "/deals", also: ["/pipeline"] },
-      { label: "Tasks", icon: ListChecks, to: "/tasks", badge: "tasks" },
       { label: "Meetings", icon: CalendarDays, to: "/meetings", also: ["/pre-meeting-assistance"] },
     ],
   },
@@ -93,6 +94,9 @@ export const NAV: NavGroup[] = [
     ],
   },
 ];
+
+/** Pages off the sidebar, opened from inside another page; search's "Go to" still offers them. */
+export const MORE_PAGES: NavItem[] = [{ label: "Tasks", icon: ListChecks, to: "/tasks" }];
 
 /** Paths whose pages are rebuilt: they lay themselves out instead of sitting in the classic content frame. */
 const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences", "/my-day", "/tasks"];

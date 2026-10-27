@@ -106,6 +106,12 @@ class DayCounts(BaseModel):
     upcoming_week: int = Field(description="Tasks, steps and follow-ups due later this week.")
 
 
+class DueCount(BaseModel):
+    """The badge on My day: how many items "Do now" lists."""
+
+    due_now: int
+
+
 class CatchUp(BaseModel):
     """Work overdue by more than a week: kept out of today's list so it doesn't bury it, but not dropped."""
 

@@ -58,6 +58,9 @@ async def test_todays_follow_ups_and_tasks_are_listed_and_week_old_ones_wait_for
     assert [t["title"] for t in body["tasks"]] == ["Two days late", "Tonight"]
     assert (body["catch_up"]["tasks"], body["catch_up"]["followups"], _naive(body["catch_up"]["oldest"])) == (1, 1, old_due)
     assert (body["counts"]["overdue"], body["counts"]["due_today"]) == (3, 1)
+    # The sidebar badge counts what "Do now" lists.
+    badge = (await api.get("/api/v2/my-day/count?tz=UTC", headers=bearer(token_for(me, "sdr")))).json()
+    assert badge == {"due_now": 4} == {"due_now": len(body["followups"]) + len(body["tasks"])}
 
 
 async def test_todays_meetings_are_the_external_ones_i_own_or_that_are_on_my_deals(api, db_session):

@@ -1,4 +1,4 @@
-"""Tasks: a record's list, your queue (yours, what you handed over, the team's), the badge count and one task with its notes."""
+"""Tasks: a record's list, your queue (yours, what you handed over, the team's) and one task with its notes."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -62,7 +62,7 @@ async def test_the_queue_is_mine_what_i_handed_over_or_the_teams_with_counts_by_
     assert [item["title"] for item in (await queue("scope=mine&status=done"))["items"]] == ["Finished"]
 
 
-async def test_the_badge_counts_whats_due_by_tonight_and_the_kind_filter_splits_steps_from_tasks(api, db_session):
+async def test_the_kind_filter_splits_sequence_steps_from_tasks(api, db_session):
     me = await make_user(db_session, role="sdr")
     prospect = await make_prospect(db_session, None, first_name="Bo")
     now = utc_now_naive()
@@ -74,7 +74,6 @@ async def test_the_badge_counts_whats_due_by_tonight_and_the_kind_filter_splits_
     await _task(db_session, "Auto-generated", task_type="system", due_at=now - timedelta(hours=1), **about)
     token = bearer(token_for(me, "sdr"))
 
-    assert (await api.get("/api/v2/tasks/count?tz=UTC", headers=token)).json() == {"open": 2, "due_now": 1}
     steps_only = (await api.get("/api/v2/tasks/queue?tz=UTC&kind=sequence", headers=token)).json()["items"]
     assert [item["id"] for item in steps_only] == [str(step)] and steps_only[0]["kind"] == "sequence"
     assert {k: steps_only[0]["step"][k] for k in ("sequence_name", "number", "total", "type")} == {"sequence_name": "Outbound", "number": 2, "total": 2, "type": "call"}

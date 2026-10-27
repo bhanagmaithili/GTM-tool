@@ -93,10 +93,3 @@ class QueueCounts(BaseModel):
 class TaskQueue(BaseModel):
     items: list[TaskItem]
     counts: QueueCounts
-
-
-class TaskCount(BaseModel):
-    """For the sidebar badge: what's yours to do now."""
-
-    open: int
-    due_now: int = Field(description="Overdue plus due today.")

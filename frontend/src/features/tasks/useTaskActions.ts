@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import { getGetMyDayQueryKey } from "@/shared/api/generated/my-day/my-day";
-import { getGetTaskCountQueryKey, getGetTaskQueryKey, getGetTaskQueueQueryKey, getListRecordTasksQueryKey } from "@/shared/api/generated/tasks/tasks";
+import { getGetMyDayCountQueryKey, getGetMyDayQueryKey } from "@/shared/api/generated/my-day/my-day";
+import { getGetTaskQueryKey, getGetTaskQueueQueryKey, getListRecordTasksQueryKey } from "@/shared/api/generated/tasks/tasks";
 import { acceptTask, addTaskComment, deleteTask, setTaskStatus, updateTask, type TaskChange } from "@/shared/api/legacyWork";
 import { toast } from "@/shared/ui";
 
@@ -11,7 +11,7 @@ export function useRefreshTasks() {
   const queryClient = useQueryClient();
   return useCallback(
     (taskId?: string) => {
-      for (const key of [getGetTaskQueueQueryKey(), getGetTaskCountQueryKey(), getListRecordTasksQueryKey(), getGetMyDayQueryKey(), ["shell", "open-tasks"]]) {
+      for (const key of [getGetTaskQueueQueryKey(), getListRecordTasksQueryKey(), getGetMyDayQueryKey(), getGetMyDayCountQueryKey()]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }
       if (taskId) void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(taskId) });

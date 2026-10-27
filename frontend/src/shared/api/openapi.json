@@ -3587,6 +3587,20 @@
         "title": "DealOptions",
         "type": "object"
       },
+      "DueCount": {
+        "description": "The badge on My day: how many items \"Do now\" lists.",
+        "properties": {
+          "due_now": {
+            "title": "Due Now",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "due_now"
+        ],
+        "title": "DueCount",
+        "type": "object"
+      },
       "EmailMessage": {
         "properties": {
           "ai_summary": {
@@ -7082,26 +7096,6 @@
         "title": "TaskComment",
         "type": "object"
       },
-      "TaskCount": {
-        "description": "For the sidebar badge: what's yours to do now.",
-        "properties": {
-          "due_now": {
-            "description": "Overdue plus due today.",
-            "title": "Due Now",
-            "type": "integer"
-          },
-          "open": {
-            "title": "Open",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "open",
-          "due_now"
-        ],
-        "title": "TaskCount",
-        "type": "object"
-      },
       "TaskDetail": {
         "properties": {
           "assignee": {
@@ -9419,6 +9413,51 @@
         ]
       }
     },
+    "/api/v2/my-day/count": {
+      "get": {
+        "description": "The sidebar badge: callbacks, sequence steps and tasks due by tonight, as \"Do now\" lists them.",
+        "operationId": "get_my_day_count",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get My Day Count",
+        "tags": [
+          "my day"
+        ]
+      }
+    },
     "/api/v2/outreach/prospects/{prospect_id}": {
       "get": {
         "description": "Where the prospect's outreach stands: enrollment and step tasks, the AI sequence, engagement and the stop rule.",
@@ -10925,52 +10964,6 @@
           }
         },
         "summary": "List Record Tasks",
-        "tags": [
-          "tasks"
-        ]
-      }
-    },
-    "/api/v2/tasks/count": {
-      "get": {
-        "operationId": "get_task_count",
-        "parameters": [
-          {
-            "description": "Your time zone: 'today' and 'overdue' follow your clock.",
-            "in": "query",
-            "name": "tz",
-            "required": false,
-            "schema": {
-              "default": "UTC",
-              "description": "Your time zone: 'today' and 'overdue' follow your clock.",
-              "maxLength": 64,
-              "title": "Tz",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaskCount"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Task Count",
         "tags": [
           "tasks"
         ]

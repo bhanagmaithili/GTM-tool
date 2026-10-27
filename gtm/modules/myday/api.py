@@ -16,7 +16,7 @@ from gtm.modules.deals.board import board
 from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.schemas import DealCard
 from gtm.modules.myday import sources
-from gtm.modules.myday.schemas import CatchUp, DayCounts, DealAttention, MyDay, Ref
+from gtm.modules.myday.schemas import CatchUp, DayCounts, DealAttention, DueCount, MyDay, Ref
 from gtm.modules.tasks import repo
 from gtm.modules.tasks.repo import OPEN, tasks
 from gtm.platform.auth import CurrentActor
@@ -70,6 +70,17 @@ async def _deals(session, me: uuid.UUID, tz: str, now) -> list[DealAttention]:
     ]
 
 
+@router.get("/count", response_model=DueCount)
+async def get_my_day_count(session: DbSession, actor: CurrentActor, tz: str = Query("UTC", max_length=64)) -> DueCount:
+    """The sidebar badge: callbacks, sequence steps and tasks due by tonight, as "Do now" lists them."""
+    day = local_day(tz)
+    since = day.start - CATCH_UP_AFTER
+    tasks_due = await session.scalar(
+        select(func.count()).where(repo.listed(), tasks.c.assigned_to_id == actor.user_id, tasks.c.status == OPEN, tasks.c.due_at >= since, tasks.c.due_at < day.end)
+    )
+    return DueCount(due_now=(tasks_due or 0) + await sources.followups_between(session, actor.user_id, since, day.end))
+
+
 @router.get("", response_model=MyDay)
 async def get_my_day(
     session: DbSession,
@@ -109,7 +120,7 @@ async def get_my_day(
             overdue=sum(1 for at in due if at < day.now),
             due_today=sum(1 for at in due if at >= day.now),
             meetings=len(meetings),
-            upcoming_week=(later_tasks or 0) + await sources.followups_later(session, me, day),
+            upcoming_week=(later_tasks or 0) + await sources.followups_between(session, me, day.end, day.week_end),
         ),
     )
 

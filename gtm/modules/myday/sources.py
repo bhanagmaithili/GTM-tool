@@ -106,8 +106,8 @@ async def followups_before(session: AsyncSession, me: uuid.UUID, since: datetime
     return int(count or 0), oldest
 
 
-async def followups_later(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> int:
-    window = (contacts.c.next_followup_at >= day.end) & (contacts.c.next_followup_at < day.week_end)
+async def followups_between(session: AsyncSession, me: uuid.UUID, start: datetime, end: datetime) -> int:
+    window = (contacts.c.next_followup_at >= start) & (contacts.c.next_followup_at < end)
     return await session.scalar(select(func.count()).select_from(contacts).where(owned_by(me), window, *workable())) or 0
 
 

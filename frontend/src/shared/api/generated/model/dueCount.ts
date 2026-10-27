@@ -6,10 +6,8 @@
  */
 
 /**
- * For the sidebar badge: what's yours to do now.
+ * The badge on My day: how many items "Do now" lists.
  */
-export interface TaskCount {
-  /** Overdue plus due today. */
+export interface DueCount {
   due_now: number;
-  open: number;
 }

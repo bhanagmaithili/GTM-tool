@@ -5,9 +5,8 @@
  * OpenAPI spec version: 2
  */
 
-export type GetTaskCountParams = {
+export type GetMyDayCountParams = {
 /**
- * Your time zone: 'today' and 'overdue' follow your clock.
  * @maxLength 64
  */
 tz?: string;

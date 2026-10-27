@@ -1,9 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
-import { getTaskCount } from "@/shared/api/generated/tasks/tasks";
+import { useGetMyDayCount } from "@/shared/api/generated/my-day/my-day";
 import { cn } from "@/shared/lib/cn";
 import { useCan, useMe } from "@/shared/session/me";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
@@ -65,14 +64,8 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   const flags = useMe().data?.flags ?? [];
   const zippy = useZippy();
   const canManageTeam = useCan("manage_team");
-  const tasks = useQuery({
-    queryKey: ["shell", "open-tasks"],
-    // What's yours to do now (overdue or due today), not every open task: a number worth acting on.
-    queryFn: ({ signal }) => getTaskCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { signal }),
-    refetchInterval: 60_000,
-    refetchOnWindowFocus: true,
-    staleTime: 30_000,
-  });
+  // What "Do now" lists (due by tonight, up to a week late), not every open task: a number worth acting on.
+  const due = useGetMyDayCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000, refetchOnWindowFocus: true, staleTime: 30_000 } });
 
   return (
     <div data-ui="" className={cn("flex h-full flex-col bg-sidebar font-ui text-sm text-fg", collapsed ? "w-14" : "w-60", className)}>
@@ -133,7 +126,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
                     collapsed={collapsed}
                     to={hrefFor(item, flags)}
                     active={isActive(item, pathname, flags)}
-                    count={item.badge === "tasks" ? tasks.data?.due_now : undefined}
+                    count={item.badge === "due" ? due.data?.due_now : undefined}
                     onClick={onNavigate}
                   />
                 ))}

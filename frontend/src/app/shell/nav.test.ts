@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { NAV, hrefFor, isActive, isRebuiltPath, preferRebuilt } from "./nav";
+import { MORE_PAGES, NAV, hrefFor, isActive, isRebuiltPath, preferRebuilt } from "./nav";
 
 const accounts = NAV.flatMap((group) => group.items).find((item) => item.label === "Accounts")!;
 const prospects = NAV.flatMap((group) => group.items).find((item) => item.label === "Prospects")!;
 const pipeline = NAV.flatMap((group) => group.items).find((item) => item.label === "Pipeline")!;
+const myDay = NAV.flatMap((group) => group.items).find((item) => item.label === "My day")!;
 const ID = "7942d8bb-e078-4490-87dd-a3c2c8438b2e";
 
 describe("shell navigation", () => {
@@ -43,6 +44,15 @@ describe("shell navigation", () => {
     expect(isActive(prospects, `/account-sourcing/contacts/${ID}`, [])).toBe(true);
     expect(isActive(accounts, `/account-sourcing/contacts/${ID}`, [])).toBe(false);
     expect(isActive(accounts, `/accounts/${ID}`, ["accounts_v2"])).toBe(true);
+  });
+
+  it("opens Tasks from My day: My day carries the due badge and stays lit on Tasks, which search still finds", () => {
+    expect(NAV[0].items[0]).toBe(myDay);
+    expect(myDay.badge).toBe("due");
+    expect(isActive(myDay, "/tasks", [])).toBe(true);
+    expect(NAV.flatMap((group) => group.items).some((item) => item.to === "/tasks")).toBe(false);
+    expect(MORE_PAGES.map((item) => item.to)).toContain("/tasks");
+    expect(isRebuiltPath("/tasks")).toBe(true);
   });
 
   it("lets only rebuilt pages lay themselves out", () => {

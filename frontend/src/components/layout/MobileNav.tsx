@@ -1,11 +1,11 @@
 import { memo, useId, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Building2, CalendarDays, ChartColumnBig, CheckSquare, Database, KanbanSquare, Megaphone, MoreHorizontal, Radar, Repeat, Search, Settings, Sparkles, Sun, X } from "lucide-react";
+import { Building2, CalendarDays, ChartColumnBig, Database, KanbanSquare, Megaphone, MoreHorizontal, Radar, Repeat, Search, Settings, Sparkles, Sun, X } from "lucide-react";
 import { useDialog } from "../../hooks/useDialog";
 import { useMe } from "@/shared/session/me";
 import { useZippy } from "../zippy/ZippyContext";
 
-// Five everyday destinations stay one tap away; everything else lives in the
+// Four everyday destinations stay one tap away; everything else lives in the
 // "More" sheet. Eight tabs used to be squeezed into a 375px bar, pushing Data
 // Room and Search off-screen with nothing to show they were there.
 const PRIMARY = [
@@ -13,7 +13,6 @@ const PRIMARY = [
   { to: "/pipeline", label: "Pipeline", icon: KanbanSquare },
   { to: "/prospecting", label: "Prospects", icon: Radar },
   { to: "/meetings", label: "Meetings", icon: CalendarDays },
-  { to: "/tasks", label: "Tasks", icon: CheckSquare },
 ];
 
 // The desktop sidebar is hidden on phones, so this is the only way to these.
@@ -148,8 +147,9 @@ function MobileNav({ onSearch }: { onSearch?: () => void }) {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === "/pipeline" || item.to === "/tasks"}
-                style={({ isActive }) => itemStyle(isActive || (item.to === "/prospecting" && pathname.startsWith("/contacts")))}
+                end={item.to === "/pipeline"}
+                // Tasks opens from My day, so My day stays lit there.
+                style={({ isActive }) => itemStyle(isActive || (item.to === "/prospecting" && pathname.startsWith("/contacts")) || (item.to === "/my-day" && pathname.startsWith("/tasks")))}
               >
                 <Icon size={20} />
                 <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.2 }}>{item.label}</span>

@@ -1,4 +1,4 @@
-"""Tasks: your queue (and the team's), a task with its comments, a record's tasks, and the badge count.
+"""Tasks: your queue (and the team's), a task with its comments, and a record's tasks.
 
 Reads only. Creating, completing, rescheduling, reassigning, commenting and
 deleting write through the classic /api/v1/tasks endpoints, which own the
@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 
 from gtm.modules.tasks import repo
 from gtm.modules.tasks.repo import DONE, OPEN, tasks
-from gtm.modules.tasks.schemas import EntityType, QueueCounts, TaskCount, TaskDetail, TaskItem, TaskKind, TaskQueue
+from gtm.modules.tasks.schemas import EntityType, QueueCounts, TaskDetail, TaskItem, TaskKind, TaskQueue
 from gtm.platform.auth import CurrentActor
 from gtm.platform.clock import local_day
 from gtm.platform.db import DbSession
@@ -106,14 +106,6 @@ async def get_task_queue(
         )
     rows = (await session.execute(stmt)).all()
     return TaskQueue(items=await repo.to_items(session, actor, rows), counts=counts)
-
-
-@router.get("/count", response_model=TaskCount)
-async def get_task_count(session: DbSession, actor: CurrentActor, tz: str = TimeZone) -> TaskCount:
-    day = local_day(tz)
-    mine = (repo.listed(), tasks.c.assigned_to_id == actor.user_id, tasks.c.status == OPEN)
-    row = (await session.execute(select(func.count(), func.count().filter(tasks.c.due_at < day.end)).where(*mine))).one()
-    return TaskCount(open=row[0], due_now=row[1])
 
 
 @router.get("/{task_id}", response_model=TaskDetail)

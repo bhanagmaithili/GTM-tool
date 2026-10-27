@@ -20,6 +20,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DueCount,
+  GetMyDayCountParams,
   GetMyDayParams,
   HTTPValidationError,
   MyDay
@@ -128,6 +130,114 @@ export function useGetMyDay<TData = Awaited<ReturnType<typeof getMyDay>>, TError
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMyDayQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The sidebar badge: callbacks, sequence steps and tasks due by tonight, as "Do now" lists them.
+ * @summary Get My Day Count
+ */
+export const getGetMyDayCountUrl = (params?: GetMyDayCountParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/my-day/count?${stringifiedParams}` : `/api/v2/my-day/count`
+}
+
+export const getMyDayCount = async (params?: GetMyDayCountParams, options?: RequestInit): Promise<DueCount> => {
+  
+  return apiFetch<DueCount>(getGetMyDayCountUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMyDayCountQueryKey = (params?: GetMyDayCountParams,) => {
+    return [
+    `/api/v2/my-day/count`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetMyDayCountQueryOptions = <TData = Awaited<ReturnType<typeof getMyDayCount>>, TError = HTTPValidationError>(params?: GetMyDayCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyDayCount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyDayCountQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyDayCount>>> = ({ signal }) => getMyDayCount(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyDayCount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyDayCountQueryResult = NonNullable<Awaited<ReturnType<typeof getMyDayCount>>>
+export type GetMyDayCountQueryError = HTTPValidationError
+
+
+export function useGetMyDayCount<TData = Awaited<ReturnType<typeof getMyDayCount>>, TError = HTTPValidationError>(
+ params: undefined |  GetMyDayCountParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyDayCount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyDayCount>>,
+          TError,
+          Awaited<ReturnType<typeof getMyDayCount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyDayCount<TData = Awaited<ReturnType<typeof getMyDayCount>>, TError = HTTPValidationError>(
+ params?: GetMyDayCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyDayCount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyDayCount>>,
+          TError,
+          Awaited<ReturnType<typeof getMyDayCount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyDayCount<TData = Awaited<ReturnType<typeof getMyDayCount>>, TError = HTTPValidationError>(
+ params?: GetMyDayCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyDayCount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get My Day Count
+ */
+
+export function useGetMyDayCount<TData = Awaited<ReturnType<typeof getMyDayCount>>, TError = HTTPValidationError>(
+ params?: GetMyDayCountParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyDayCount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyDayCountQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

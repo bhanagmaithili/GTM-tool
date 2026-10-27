@@ -1,12 +1,11 @@
 import { memo, useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   CalendarDays,
   ChartColumnBig,
   KanbanSquare,
   UserSearch,
   Building2,
-  ListChecks,
   Database,
   Settings,
   Users,
@@ -17,9 +16,9 @@ import {
   Sparkles,
   Sun,
 } from "lucide-react";
-import { tasksApi } from "../../lib/api";
 import { getCachedRolePermissions } from "../../lib/cachedFetch";
 import { useAuth } from "../../lib/AuthContext";
+import { useGetMyDayCount } from "@/shared/api/generated/my-day/my-day";
 import { useMe } from "@/shared/session/me";
 
 // Navigation is grouped so the rail reads as a focused command center rather
@@ -45,13 +44,12 @@ const NAV_GROUPS = [
     items: [
       { to: "/sales-analytics", label: "Sales Analytics", description: "See pipeline quality, activity, and forecast health.", icon: ChartColumnBig },
       { to: "/meetings", label: "Meetings", description: "Prep upcoming calls, review past meetings, and generate account intel.", icon: CalendarDays },
-      { to: "/tasks", label: "Tasks", description: "Work your queue of manual follow-ups across deals, prospects, and accounts.", icon: ListChecks },
       { to: "/data-room", label: "Data Room", description: "Open the shared HTML data room.", icon: Database },
     ],
   },
 ];
 
-// Open-task count badge — kept on-theme in the beacon green.
+// Due-now count badge (what My day's "Do now" lists) — kept on-theme in the beacon green.
 function TaskBadge({ count, collapsed }: { count: number; collapsed: boolean }) {
   const text = count > 99 ? "99+" : String(count);
   if (collapsed) {
@@ -89,7 +87,9 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   const { isAdmin, user } = useAuth();
   const flags = useMe().data?.flags ?? [];
   const [canManageTeam, setCanManageTeam] = useState(isAdmin);
-  const [openTaskCount, setOpenTaskCount] = useState(0);
+  const { pathname } = useLocation();
+  const due = useGetMyDayCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { enabled: Boolean(user), refetchInterval: 60_000, refetchOnWindowFocus: true, staleTime: 30_000 } });
+  const dueNow = due.data?.due_now ?? 0;
 
   useEffect(() => {
     if (isAdmin) {
@@ -118,32 +118,6 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
     };
   }, [isAdmin, user]);
 
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    const fetchCount = () => {
-      tasksApi.countOpen().then((res) => {
-        if (!cancelled) setOpenTaskCount(res.open);
-      }).catch(() => {});
-    };
-    fetchCount();
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "hidden") return;
-      fetchCount();
-    }, 60_000);
-    // Hidden ticks are skipped, so catch the badge up the moment the tab
-    // regains visibility (same pattern as NotificationBell).
-    const onVisible = () => {
-      if (document.visibilityState === "visible") fetchCount();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [user]);
-
   return (
     <aside className={`crm-sidebar ${collapsed ? "collapsed" : ""}`}>
       <div className="crm-brand">
@@ -169,21 +143,22 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
             <p className="crm-nav-section-label">{group.label}</p>
             {group.items.filter((item) => !item.flag || flags.includes(item.flag)).map((item) => {
               const Icon = item.icon;
-              const isTasksItem = item.to === "/tasks";
-              const showBadge = isTasksItem && openTaskCount > 0;
+              // Tasks opens from My day, so My day carries the badge and stays lit on /tasks.
+              const isMyDay = item.to === "/my-day";
+              const showBadge = isMyDay && dueNow > 0;
               return (
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  className={({ isActive }) => `crm-nav-link ${isActive ? "active" : ""}`}
+                  className={({ isActive }) => `crm-nav-link ${isActive || (isMyDay && pathname.startsWith("/tasks")) ? "active" : ""}`}
                   title={collapsed ? item.label : item.description}
                 >
                   <span className="crm-nav-icon" style={{ position: "relative" }}>
                     <Icon size={16} />
-                    {showBadge && collapsed && <TaskBadge count={openTaskCount} collapsed />}
+                    {showBadge && collapsed && <TaskBadge count={dueNow} collapsed />}
                   </span>
                   <span className="crm-nav-link-label">{item.label}</span>
-                  {showBadge && !collapsed && <TaskBadge count={openTaskCount} collapsed={false} />}
+                  {showBadge && !collapsed && <TaskBadge count={dueNow} collapsed={false} />}
                 </NavLink>
               );
             })}
