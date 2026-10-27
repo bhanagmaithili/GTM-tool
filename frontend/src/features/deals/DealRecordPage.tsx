@@ -12,6 +12,7 @@ import { useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, toast } from "@/shared/ui";
 import { CallHistory } from "@/features/calls/CallHistory";
 import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
+import { StageContent } from "@/features/dataroom/StageContent";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
 import { DealActivity } from "./DealActivity";
 import { DealDocuments } from "./DealDocuments";
@@ -147,6 +148,7 @@ function DealRecord({ deal, options, team, me, back }: RecordProps) {
               <RecordTasks entityType="deal" entityId={deal.id} name={deal.name} team={team} meId={me?.id} canEdit={canEdit} />
             </TabsContent>
             <TabsContent value="documents" className="py-5">
+              <StageContent stage={deal.stage} />
               <DealDocuments dealId={deal.id} canEdit={canEdit} />
             </TabsContent>
             <TabsContent value="history" className="py-3">

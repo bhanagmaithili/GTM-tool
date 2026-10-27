@@ -10,6 +10,7 @@ from gtm.modules.analytics.api import router as analytics_router
 from gtm.modules.assistant.api import router as assistant_router
 from gtm.modules.calls.api import router as calls_router
 from gtm.modules.deals.api import router as deals_router
+from gtm.modules.library.api import router as library_router
 from gtm.modules.marketing.api import router as marketing_router
 from gtm.modules.me.api import router as me_router
 from gtm.modules.meetings.api import router as meetings_router
@@ -42,6 +43,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     analytics_router,
     admin_router,
     assistant_router,
+    library_router,
 )
 
 

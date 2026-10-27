@@ -266,3 +266,23 @@ async def test_zippy_searches_drive_knowledge_scoped_to_the_person(api, db_sessi
 
     result = claude.requests[1]["body"]["messages"][-1]["content"][0]["content"]
     assert asked == [("SOC 2", me)] and "Security answers 2026" in result and "SOC 2 Type II" in result
+
+
+async def test_zippy_links_shareable_data_room_content_for_a_stage(api, db_session, claude):
+    me = await make_user(db_session, role="ae")
+    rep = token_for(me, "ae")
+    for title, category, internal in (("POC success criteria", "decks", False), ("Beacon vs Rocketlane battlecard", "documentation", True)):
+        await api.post("/api/v2/library/items", json={"title": title, "url": "https://docs.google.com/document/d/1Collateral1/edit", "category": category,
+                                                      "stages": ["poc_wip"], "internal": internal}, headers=bearer(rep))  # fmt: skip
+    thread = await _thread(api, rep)
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "search_library", "input": {"stage": "POC WIP", "for_customer": True}}, stop="tool_use"),
+        _stream({"type": "text", "text": "Send them the POC success criteria."}),
+    ]
+
+    await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "What can I send for the POC?"}, headers=bearer(rep))
+
+    # The stage is found by its name, and internal items stay out of anything meant for a customer.
+    result = claude.requests[1]["body"]["messages"][-1]["content"][0]
+    assert "is_error" not in result and "POC success criteria" in result["content"] and "battlecard" not in result["content"]
+    assert any(tool["name"] == "search_library" for tool in claude.requests[0]["body"]["tools"])

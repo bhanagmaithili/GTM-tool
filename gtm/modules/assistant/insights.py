@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from gtm.modules.analytics import api as analytics
 from gtm.modules.assistant import lookup
 from gtm.modules.assistant.toolkit import Tool, ToolContext
+from gtm.modules.library import service as library
 from gtm.modules.marketing import api as marketing
 from gtm.modules.myday import api as myday
 from gtm.modules.tasks import api as tasks
@@ -108,6 +109,21 @@ async def search_drive(ctx: ToolContext, p: KnowledgeParams) -> Any:
     return {"results": [{"file": h.file, "url": h.url, "text": h.text, "score": h.score} for h in hits] or "Nothing relevant in the Drive folders."}
 
 
+class LibraryParams(BaseModel):
+    query: str | None = Field(None, max_length=200, description="Words to match in titles, descriptions and tags: a competitor, a topic, a persona.")
+    stage: str | None = Field(None, max_length=60, description="A pipeline stage, by name or id: content meant for deals at that stage.")
+    for_customer: bool = Field(False, description="True when the content goes to a customer: leaves internal items out.")
+    limit: int = Field(8, ge=1, le=20)
+
+
+async def search_library(ctx: ToolContext, p: LibraryParams) -> Any:
+    stage = (await lookup.stages(ctx.session, [p.stage]) or [None])[0] if p.stage else None
+    items = await library.search(ctx.session, query=p.query, stage=stage, for_customer=p.for_customer, limit=p.limit)
+    labels = {option.value: option.label for option in await library.categories(ctx.session)}
+    return {"items": [{"title": i.title, "url": i.url, "kind": i.kind, "category": labels.get(i.category, i.category), "description": i.description,
+                       "internal": i.internal, "tags": i.tags} for i in items] or "Nothing in the Data room matches."}  # fmt: skip
+
+
 TOOLS = [
     Tool("my_day", "Someone's day: tasks due and overdue, today's meetings, follow-ups, replies, new leads and deals needing attention. "
          "Use for 'what should I do today' and planning.", DayParams, my_day, "Looking at the day", lambda p: "Looked at the day"),
@@ -126,4 +142,8 @@ TOOLS = [
     Tool("search_drive", "Search the team's Google Drive knowledge (the workspace folder and the person's own): decks, battlecards, "
          "security answers, case studies, pricing guides. Use for product, competitor and collateral questions; link the file you used.",
          KnowledgeParams, search_drive, "Searching Drive", lambda p: f"Searched Drive for “{p.query}”"),
+    Tool("search_library", "The team's Data room: decks, case studies, battlecards, guides, demo videos and call recordings, filed by deal stage. "
+         "Use it to link the right collateral, by its url, in an email, a prep or an answer. Items marked internal never go to a customer: "
+         "set for_customer when drafting to one.", LibraryParams, search_library, "Searching the Data room",
+         lambda p: f"Searched the Data room for “{p.query}”" if p.query else "Searched the Data room"),
 ]

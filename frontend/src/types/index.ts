@@ -867,19 +867,6 @@ export interface Battlecard {
   updated_at: string;
 }
 
-export type DataRoomCategory = "documentation" | "decks" | "videos" | "demo_recordings" | "post_poc_collaterals";
-
-export interface DataRoomItem {
-  id: string;
-  category: DataRoomCategory;
-  title: string;
-  embed_url: string;
-  thumbnail_url?: string | null;
-  created_by_id?: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
 // Bulk account reassignment from an uploaded CSV/XLSX.
 // `status` mirrors the backend's RowStatus: "ok" is the only one that writes.
 export type AssignmentUploadRowStatus =

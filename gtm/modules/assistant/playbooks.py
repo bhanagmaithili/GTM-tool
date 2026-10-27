@@ -52,7 +52,8 @@ PLAYBOOKS = [
              "date, next step, stakeholders) and how to get each. Offer tasks as cards.", "deal"),
     Playbook("deal_follow_up", "Draft a follow-up", "Draft a follow-up email for this deal.",
              "Use get_deal and its latest meeting or email thread. Write a short follow-up to the right stakeholders that recaps what was "
-             "agreed and asks for the next step, as a propose_email card.", "deal"),
+             "agreed and asks for the next step, as a propose_email card. If search_library (for_customer, the deal's stage) has a piece that "
+             "helps the next step, link one.", "deal"),
     Playbook("deal_from_meeting", "Update from the last meeting", "Update this deal from the last meeting.",
              "Use get_deal, then get_meeting on its most recent held meeting. Propose, as cards: the meeting's outcome and next steps, the "
              "deal's next step with a date, MEDDPICC evidence the meeting gave (quote it briefly), tasks for commitments made, and a "
@@ -60,7 +61,8 @@ PLAYBOOKS = [
     # Meeting page.
     Playbook("meeting_prep", "Prep me", "Prep me for this meeting.",
              "Use get_meeting, then the account or deal. Give: who's coming and their roles, what they care about, where the deal stands, "
-             "what happened last time, three questions to ask, and how to run it for its level. Keep it to one screen.", "meeting"),
+             "what happened last time, three questions to ask, and how to run it for its level. Link the Data room's deck or battlecard for "
+             "it if search_library has one. Keep it to one screen.", "meeting"),
     Playbook("meeting_debrief", "Log it and update the deal", "Log this meeting and update the deal.",
              "Use get_meeting (with what tl;dv captured) and its deal. Propose, as cards: the outcome, notes and next steps; the deal's next "
              "step and MEDDPICC evidence; tasks for commitments; a follow-up email. Say what you couldn't find.", "meeting", deep=True),

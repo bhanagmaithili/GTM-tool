@@ -15,7 +15,7 @@ const AircallPhonePanel = lazy(() => import("./components/AircallPhone"));
 
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
-const DataRoomPage = lazy(() => import("./pages/DataRoom"));
+const DataRoomPage = lazy(() => import("@/features/dataroom/DataRoomPage"));
 const Dial = lazy(() => import("./pages/Dial"));
 // Rebuilt modules (src/features), loaded on demand.
 const AppShell = lazy(() => import("@/app/shell/AppShell"));

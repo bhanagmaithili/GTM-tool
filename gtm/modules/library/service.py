@@ -1,0 +1,151 @@
+"""The Data room: reading the library, adding and editing items, and counting what gets used.
+
+Open to everyone on the team, as the classic Data room was: anyone signed in adds, edits and
+removes items, and the person who added one is recorded.
+"""
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+
+from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.deals import stages as deal_stages
+from gtm.modules.library import links
+from gtm.modules.library.models import LibraryItemRecord
+from gtm.modules.library.schemas import ItemCreate, ItemFields, Library, LibraryItem, LinkInfo, LibraryStage
+from gtm.modules.library.vocabulary import ENTITY
+from gtm.platform import picklists
+from gtm.platform.auth import Actor
+from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.identity import UserRecord
+from gtm.platform.picklists import PicklistOption
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
+
+MAX_ITEMS = 1000
+Item = LibraryItemRecord
+
+
+def view(item: Item, people: dict[uuid.UUID, str]) -> LibraryItem:
+    link = links.inspect(item.url)
+    creator = PersonRef(id=item.created_by_id, name=people[item.created_by_id]) if item.created_by_id in people else None
+    return LibraryItem(
+        id=item.id, title=item.title, url=item.url, preview_url=link.preview_url, kind=link.kind,
+        thumbnail_url=item.thumbnail_url or link.thumbnail_url, category=item.category, description=item.description,
+        stages=list(item.stages or []), tags=list(item.tags or []), internal=item.internal, pinned=item.pinned, uses=item.uses,
+        last_used_at=item.last_used_at, created_by=creator, created_at=item.created_at, updated_at=item.updated_at,
+    )  # fmt: skip
+
+
+async def people(session: AsyncSession, items: Sequence[Item]) -> dict[uuid.UUID, str]:
+    ids = {item.created_by_id for item in items if item.created_by_id}
+    if not ids:
+        return {}
+    return {row.id: row.name for row in await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))}
+
+
+async def categories(session: AsyncSession) -> list[PicklistOption]:
+    return await picklists.options(session, ENTITY, "category")
+
+
+async def library(session: AsyncSession) -> Library:
+    items = (await session.scalars(select(Item).order_by(Item.created_at, Item.id).limit(MAX_ITEMS))).all()
+    pipeline = await deal_stages.load(session)
+    names = await people(session, items)
+    return Library(
+        items=[view(item, names) for item in items], categories=await categories(session),
+        stages=[LibraryStage(id=stage.id, label=stage.label, group=stage.group) for stage in pipeline.stages],
+    )  # fmt: skip
+
+
+async def _checked(session: AsyncSession, category: str | None, stages: list[str] | None, current: str | None = None) -> list[PicklistOption]:
+    options = await categories(session)
+    if category is not None and category != current and category not in {option.value for option in options}:
+        raise Unprocessable("Pick one of the Data room's categories.")
+    if stages:
+        known = {stage.id for stage in (await deal_stages.load(session)).stages}
+        if unknown := [stage for stage in stages if stage not in known]:
+            raise Unprocessable(f"{', '.join(unknown)} isn't a stage in the pipeline.")
+    return options
+
+
+async def create(session: AsyncSession, actor: Actor, body: ItemCreate) -> LibraryItem:
+    options = await _checked(session, body.category, body.stages)
+    internal = body.internal if body.internal is not None else body.category in picklists.with_flag(options, "internal")
+    now = utc_now_naive()
+    item = Item(
+        id=uuid.uuid4(), category=body.category, title=body.title, url=body.url, thumbnail_url=body.thumbnail_url,
+        description=body.description or None, stages=list(dict.fromkeys(body.stages or [])), tags=body.tags or [], internal=internal,
+        pinned=bool(body.pinned), uses=0, created_by_id=actor.user_id, created_at=now, updated_at=now,
+    )  # fmt: skip
+    session.add(item)
+    await session.commit()
+    return view(item, {actor.user_id: actor.name})
+
+
+async def _item(session: AsyncSession, item_id: uuid.UUID) -> Item:
+    item = await session.get(Item, item_id)
+    if item is None:
+        raise NotFound("That item isn't in the Data room any more.")
+    return item
+
+
+async def edit(session: AsyncSession, item_id: uuid.UUID, body: ItemFields) -> LibraryItem:
+    item = await _item(session, item_id)
+    sent = body.model_fields_set
+    await _checked(session, body.category if "category" in sent else None, body.stages if "stages" in sent else None, item.category)
+    for field in ("title", "url", "category", "internal", "pinned"):
+        if field in sent and getattr(body, field) is not None:
+            setattr(item, field, getattr(body, field))
+    if "description" in sent:
+        item.description = body.description or None
+    if "thumbnail_url" in sent:
+        item.thumbnail_url = body.thumbnail_url
+    if "stages" in sent:
+        item.stages = list(dict.fromkeys(body.stages or []))
+    if "tags" in sent:
+        item.tags = body.tags or []
+    item.updated_at = utc_now_naive()
+    await session.commit()
+    return view(item, await people(session, [item]))
+
+
+async def remove(session: AsyncSession, item_id: uuid.UUID) -> None:
+    if not (await session.execute(delete(Item).where(Item.id == item_id))).rowcount:
+        raise NotFound("That item isn't in the Data room any more.")
+    await session.commit()
+
+
+async def used(session: AsyncSession, item_id: uuid.UUID) -> None:
+    """Opened or copied: counts toward Most used, and doesn't change when it was last edited."""
+    if not (await session.execute(update(Item).where(Item.id == item_id).values(uses=Item.uses + 1, last_used_at=func.now()))).rowcount:
+        raise NotFound("That item isn't in the Data room any more.")
+    await session.commit()
+
+
+async def inspect(session: AsyncSession, url: str) -> LinkInfo:
+    link = links.inspect(url)
+    known = {option.value for option in await categories(session)}
+    return LinkInfo(kind=link.kind, preview_url=link.preview_url, thumbnail_url=link.thumbnail_url, category=link.category if link.category in known else None)
+
+
+def _like(word: str) -> str:
+    return "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+async def search(session: AsyncSession, *, query: str | None, stage: str | None, for_customer: bool, limit: int) -> list[LibraryItem]:
+    """Items matching every word (title, description, tags or category), pinned and most used first."""
+    statement = select(Item)
+    if for_customer:
+        statement = statement.where(Item.internal.is_(False))
+    if stage:
+        statement = statement.where(Item.stages.any(stage))
+    for word in (query or "").split()[:6]:
+        like = _like(word)
+        statement = statement.where(or_(Item.title.ilike(like, escape="\\"), Item.description.ilike(like, escape="\\"),
+                                        func.array_to_string(Item.tags, " ").ilike(like, escape="\\"), Item.category.ilike(like, escape="\\")))  # fmt: skip
+    items = (await session.scalars(statement.order_by(Item.pinned.desc(), Item.uses.desc(), Item.created_at.desc()).limit(limit))).all()
+    names = await people(session, items)
+    return [view(item, names) for item in items]
