@@ -226,14 +226,16 @@ async def propose_meeting_update(ctx: ToolContext, p: MeetingParams) -> dict[str
 
 
 class DocumentParams(BaseModel):
-    kind: Literal["mom", "nda", "doc"] = Field(
-        description="mom: minutes of a held meeting, written from its transcript and notes into Beacon's MOM template. nda: Beacon's NDA "
-        "template. doc: any other document (proposal, PoC kickoff plan, ROI summary, recap, deck outline) from the full text you write."
+    kind: Literal["mom", "nda", "proposal", "roi", "poc_kickoff", "poc_deck", "doc"] = Field(
+        description="Beacon's templates: mom (minutes of a held meeting, from its transcript and notes), nda, proposal (business "
+        "proposal), roi (ROI analysis from the client's survey answers), poc_kickoff and poc_deck (PoC demo deck). proposal, roi, "
+        "poc_kickoff and poc_deck are filled from the deal's emails and latest meeting on the server: pass the deal_id. doc: any "
+        "other document, from the full text you write."
     )
     title: str | None = Field(None, max_length=200, description="doc: the document's title.")
     markdown: str | None = Field(None, max_length=20000, description="doc: the whole document in Markdown (headings, bullets, tables).")
-    meeting_id: uuid.UUID | None = Field(None, description="mom: the meeting.")
-    deal_id: uuid.UUID | None = Field(None, description="The deal to file the document on, if any.")
+    meeting_id: uuid.UUID | None = Field(None, description="mom: the meeting. Templates: a meeting other than the deal's latest.")
+    deal_id: uuid.UUID | None = Field(None, description="The deal the document is for and filed on.")
     client_name: str | None = Field(None, max_length=200)
     format_type: Literal["long", "short"] = Field("long", description="mom: full minutes or the highlights.")
     jurisdiction: Literal["india", "us", "singapore"] | None = Field(None, description="nda: which template.")
@@ -242,6 +244,21 @@ class DocumentParams(BaseModel):
     mutual: bool | None = None
     purpose: str | None = Field(None, max_length=1000)
     term_years: int | None = Field(None, ge=1, le=20)
+    variant: Literal["main", "lite"] = Field("main", description="proposal: the full proposal, or the 7-section lite one.")
+    use_cases: list[str] = Field(default_factory=list, max_length=12, description="proposal: the use cases, in the client's words.")
+    platform: str | None = Field(None, max_length=120, description="proposal: the system they implement for their clients (e.g. Workday).")
+    client_description: str | None = Field(None, max_length=2000, description="proposal: who the client is, in a sentence or two.")
+    annual_platform_fee: str | None = Field(None, max_length=60, description="proposal: pricing only as agreed with the client; leave out if not.")
+    per_client_fee: str | None = Field(None, max_length=60)
+    implementations_per_year: str | None = Field(None, max_length=60)
+    extra_context: str | None = Field(None, max_length=8000, description="poc_kickoff, poc_deck: scope, success criteria, owners and dates you found.")
+    roi_answers: dict[str, str] = Field(default_factory=dict, description="roi: the client's survey answers, keyed q1_reason, "
+        "q2_impls_per_year, q3_team_size, q4_ftes_per_impl, q5_duration_range, q6_inception_weeks, q7_solutioning_weeks, q8_config_weeks, "
+        "q9_data_migration_weeks, q10_testing_weeks, q11_cutover_weeks, q12_fte_cost_usd, q13_ramp_up, q14_new_headcount.")  # fmt: skip
+
+
+TEMPLATES = {"proposal": "business proposal", "roi": "ROI analysis", "poc_kickoff": "PoC kickoff", "poc_deck": "PoC demo deck"}
+FILE = {"roi": "A Google Sheet", "poc_deck": "Google Slides"}
 
 
 async def propose_document(ctx: ToolContext, p: DocumentParams) -> dict[str, Any]:
@@ -257,12 +274,23 @@ async def propose_document(ctx: ToolContext, p: DocumentParams) -> dict[str, Any
             raise BadRequest("Ask which NDA they need: India, US or Singapore.")
         title = f"NDA ({p.jurisdiction.title()}): {p.receiving_party or p.client_name or 'counterparty'}"
         lines = ["Beacon's NDA template", "Uses Claude: about $0.05–0.15"]
+    elif p.kind in TEMPLATES:
+        label = TEMPLATES[p.kind]
+        if deal is None:
+            raise BadRequest(f"A {label} is filled from a deal: find the deal (find_records or list_deals) and pass its deal_id.")
+        if p.kind == "roi" and not any(answer.strip() for answer in p.roi_answers.values()):
+            raise BadRequest("An ROI analysis needs the client's survey answers: look for their ROI form reply with get_timeline, or ask for it.")
+        client = p.client_name or (deal.account.name if deal.account else deal.name)
+        title = f"{label[0].upper()}{label[1:]}: {client}"
+        lines = [f"Beacon's {label} template, filled from the deal's emails and latest meeting", "Uses Claude: about $0.05–0.25"]
+        if p.kind == "proposal":
+            lines.insert(1, "The 7-section lite version" if p.variant == "lite" else "The full version")
     else:
         if not (p.title and p.markdown):
             raise BadRequest("Write the document: a title and its full text in markdown.")
         title, lines = p.title, [line.strip("# ").strip() for line in p.markdown.splitlines() if line.strip()][:3] + ["From Zippy's draft: no extra AI cost"]
     payload = p.model_dump(mode="json", exclude_none=True) | ({"deal_name": deal.name} if deal else {})
-    lines.insert(0, "A Google Doc in your Drive folder" + (f", filed on {deal.name}" if deal else ""))
+    lines.insert(0, FILE.get(p.kind, "A Google Doc") + " in your Drive folder" + (f", filed on {deal.name}" if deal else ""))
     if deal:
         ctx.ref("deal", deal.id, deal.name)
     return await _card(ctx, "document", title, lines, payload)
@@ -282,7 +310,8 @@ TOOLS = [
          "Drafting a prospect update", lambda p: "Proposed a prospect update", writes=True),
     Tool("propose_meeting_update", "Propose a meeting's outcome, notes and next steps (after it happened).", MeetingParams, propose_meeting_update,
          "Drafting a meeting log", lambda p: "Proposed a meeting log", writes=True),
-    Tool("propose_document", "Propose a document the person creates in Google Drive with one click: minutes of a meeting, an NDA, or any "
-         "other document you write in full (proposal, PoC kickoff plan, ROI summary, recap). Gather the facts with your tools first.",
+    Tool("propose_document", "Propose a document the person creates in Google Drive with one click, from Beacon's templates (minutes, "
+         "NDA, business proposal, ROI analysis, PoC kickoff, PoC demo deck) or any other document you write in full. Gather the facts "
+         "with your tools first.",
          DocumentParams, propose_document, "Drafting a document", lambda p: "Drafted a document", writes=True),
 ]

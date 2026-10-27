@@ -286,3 +286,26 @@ async def test_zippy_links_shareable_data_room_content_for_a_stage(api, db_sessi
     result = claude.requests[1]["body"]["messages"][-1]["content"][0]
     assert "is_error" not in result and "POC success criteria" in result["content"] and "battlecard" not in result["content"]
     assert any(tool["name"] == "search_library" for tool in claude.requests[0]["body"]["tools"])
+
+
+async def test_zippy_proposes_beacons_templates_filled_from_the_deal(api, db_session, claude):
+    rep = token_for(await make_user(db_session, role="ae"), "ae")
+    deal = await make_deal(db_session, await make_account(db_session, name="Northwind"), name="Northwind – Beacon")
+    thread = await _thread(api, rep)
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "propose_document", "input": {"kind": "proposal", "deal_id": str(deal), "variant": "lite"}},
+                {"type": "tool_use", "id": "toolu_2", "name": "propose_document", "input": {"kind": "roi", "deal_id": str(deal)}}, stop="tool_use"),  # fmt: skip
+        _stream({"type": "text", "text": "The proposal is ready to create; the ROI needs their survey answers."}),
+    ]
+
+    events = _events((await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Proposal and ROI for Northwind"}, headers=bearer(rep))).text)
+
+    card = next(e["card"] for e in events if e["type"] == "card")
+    assert card["title"] == "Business proposal: Northwind" and card["lines"][:3] == [
+        "A Google Doc in your Drive folder, filed on Northwind – Beacon",
+        "Beacon's business proposal template, filled from the deal's emails and latest meeting",
+        "The 7-section lite version",
+    ]
+    assert "Uses Claude" in card["lines"][-1] and card["payload"]["kind"] == "proposal" and card["payload"]["deal_id"] == str(deal)
+    roi = claude.requests[1]["body"]["messages"][-1]["content"][1]
+    assert roi["is_error"] is True and "survey answers" in roi["content"]

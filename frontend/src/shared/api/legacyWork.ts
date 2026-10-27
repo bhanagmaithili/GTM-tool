@@ -127,7 +127,7 @@ export interface CreatedDocument {
   summary: string;
 }
 
-/** A document Zippy drafted, created in your Drive folder: minutes (mom), an NDA (nda) or any other doc (doc). */
+/** A document Zippy drafted, created in your Drive folder: one of Beacon's templates (mom, nda, proposal, roi, poc_kickoff, poc_deck) or any other doc (doc). */
 export function createZippyDocument(request: Record<string, unknown>) {
   return apiFetch<CreatedDocument>("/api/v1/zippy/documents/create", { method: "POST", body: JSON.stringify(request) });
 }
