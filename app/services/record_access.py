@@ -7,7 +7,11 @@ def can_edit_record(user, record) -> bool:
         return True
     user_id = getattr(user, "id", None)
     return user_id is not None and user_id in (
-        getattr(record, "assigned_to_id", None), getattr(record, "sdr_id", None),
+        getattr(record, "assigned_to_id", None),
+        getattr(record, "sdr_id", None),
+        # A shared account's marketing owners can work it too (companies only).
+        getattr(record, "marketing_ae_id", None),
+        getattr(record, "marketing_sdr_id", None),
     )
 
 
@@ -31,6 +35,8 @@ def authorize_prospect_delete(user) -> None:
 ACCOUNT_OWNER_FIELDS = frozenset({
     "assigned_to_id", "assigned_rep", "assigned_rep_email", "assigned_rep_name",
     "sdr_id", "sdr_email", "sdr_name", "sdr_assigned_at",
+    "marketing_ae_id", "marketing_ae_name", "marketing_ae_email",
+    "marketing_sdr_id", "marketing_sdr_name", "marketing_sdr_email",
 })
 
 

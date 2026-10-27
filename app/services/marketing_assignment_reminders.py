@@ -29,6 +29,7 @@ from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository
 from app.services.account_assignment_notify import _send_to_recipients, _table_row
 from app.services.marketing_origin import channel_label, current_channel_labels
+from app.services.marketing_share import is_shared_account
 from app.services.notifications import create_notification
 
 logger = logging.getLogger(__name__)
@@ -116,16 +117,15 @@ def build_reminder_email(
 
 async def _rep_acted(session, company: Company, user: User, since: datetime) -> bool:
     """Has the assigned rep done anything on this account since the assignment?"""
-    contact_ids = [
-        r[0]
-        for r in (
-            await session.execute(
-                ContactRepository.unscoped_for_background_job("reminder: does the account have rep activity")
-                .with_only_columns(Contact.id)
-                .where(Contact.company_id == company.id)
-            )
-        ).all()
-    ]
+    contact_stmt = (
+        ContactRepository.unscoped_for_background_job("reminder: does the account have rep activity")
+        .with_only_columns(Contact.id)
+        .where(Contact.company_id == company.id)
+    )
+    if is_shared_account(company):
+        # Shared account: only the marketing prospects count as the marketing rep's work.
+        contact_stmt = contact_stmt.where(Contact.lead_origin == "marketing")
+    contact_ids = [r[0] for r in (await session.execute(contact_stmt)).all()]
     deal_ids = [
         r[0]
         for r in (await session.execute(select(Deal.id).where(Deal.company_id == company.id, Deal.deleted_at.is_(None)))).all()
@@ -218,10 +218,14 @@ async def send_due_marketing_assignment_reminders() -> dict[str, int]:
             if company is None or user is None or company.deleted_at is not None:
                 cancel(row, "missing")
                 continue
-            if company.lead_origin != "marketing":
+            shared = is_shared_account(company)
+            if company.lead_origin != "marketing" and not shared:
                 cancel(row, "not_marketing")
                 continue
-            current_owner = company.assigned_to_id if row.role == "ae" else company.sdr_id
+            if shared:
+                current_owner = company.marketing_ae_id if row.role == "ae" else company.marketing_sdr_id
+            else:
+                current_owner = company.assigned_to_id if row.role == "ae" else company.sdr_id
             if current_owner != row.user_id:
                 cancel(row, "reassigned")
                 continue
@@ -232,17 +236,15 @@ async def send_due_marketing_assignment_reminders() -> dict[str, int]:
                 cancel(row, "activity")
                 continue
 
-            people = (
-                await session.execute(
-                    ContactRepository.unscoped_for_background_job("marketing assignment reminder prospects")
-                    .where(Contact.company_id == company.id)
-                    .order_by(Contact.created_at)
-                    .limit(MAX_PROSPECTS_LISTED)
-                )
-            ).scalars().all()
-            total = (
-                await session.execute(select(func.count(Contact.id)).where(Contact.company_id == company.id))
-            ).scalar_one()
+            people_stmt = ContactRepository.unscoped_for_background_job(
+                "marketing assignment reminder prospects"
+            ).where(Contact.company_id == company.id)
+            total_stmt = select(func.count(Contact.id)).where(Contact.company_id == company.id)
+            if shared:
+                people_stmt = people_stmt.where(Contact.lead_origin == "marketing")
+                total_stmt = total_stmt.where(Contact.lead_origin == "marketing")
+            people = (await session.execute(people_stmt.order_by(Contact.created_at).limit(MAX_PROSPECTS_LISTED))).scalars().all()
+            total = (await session.execute(total_stmt)).scalar_one()
             url = f"{settings.FRONTEND_URL.rstrip('/')}/account-sourcing/{company.id}"
             subject, plain, html_body = build_reminder_email(
                 account=company.name,

@@ -4,7 +4,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "re
 import type { CSSProperties } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { scopedFilterKey } from "../lib/filterStorage";
-import { isCompleteMarketingChannel } from "../lib/dealSources";
+import { isChannelComplete, useChannelOptions } from "../lib/useChannelOptions";
 import MarketingChannelSelect from "../components/MarketingChannelSelect";
 import { useAuth } from "../lib/AuthContext";
 import {
@@ -189,6 +189,28 @@ const MENU_ITEM_STYLE: CSSProperties = {
   cursor: "pointer",
   textAlign: "left",
 };
+
+// In Marketing Inbound a SHARED account (a regular Account Sourcing account that
+// also has a marketing prospect) shows its MARKETING AE/SDR in the owner chips
+// instead of its sourcing pair. Marketing-only accounts already use the normal pair.
+function isSharedAccount(company: Company): boolean {
+  return company.lead_origin !== "marketing" && Boolean(company.marketing_shared_at);
+}
+
+function withMarketingOwners(company: Company): Company {
+  if (!isSharedAccount(company)) return company;
+  return {
+    ...company,
+    assigned_to_id: company.marketing_ae_id ?? null,
+    assigned_to_name: company.marketing_ae_name ?? null,
+    assigned_rep: company.marketing_ae_name ?? null,
+    assigned_rep_name: company.marketing_ae_name ?? null,
+    assigned_rep_email: company.marketing_ae_email ?? null,
+    sdr_id: company.marketing_sdr_id ?? null,
+    sdr_name: company.marketing_sdr_name ?? null,
+    sdr_email: company.marketing_sdr_email ?? null,
+  } as Company;
+}
 
 function UploadPanel({ onUploaded }: { onUploaded: (batch: SourcingBatch) => void }) {
   const toast = useToast();
@@ -466,6 +488,7 @@ function CompanyCard({
   selected?: boolean;
   onToggleSelect?: (companyId: string) => void;
 }) {
+  const inMarketingView = useLocation().pathname.startsWith("/marketing-inbound");
   const { user } = useAuth();
   const nav = useNavigate();
 
@@ -517,7 +540,17 @@ function CompanyCard({
       <div className="as-col-account" style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
         <CompanyAvatar name={company.name} />
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
-          <div style={{ color: colors.text, fontWeight: 800, fontSize: 13.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{company.name}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+            <span style={{ color: colors.text, fontWeight: 800, fontSize: 13.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{company.name}</span>
+            {inMarketingView && isSharedAccount(company) ? (
+              <span
+                title="This account is also in Account Sourcing, with its own sourcing AE and SDR. The owners shown here are the marketing AE and SDR."
+                style={{ background: "#eef2ff", color: "#4338ca", border: "1px solid #c7d2fe", borderRadius: 999, padding: "1px 7px", fontSize: 10.5, fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}
+              >
+                In Account Sourcing
+              </span>
+            ) : null}
+          </div>
           <div style={{ color: colors.faint, fontSize: 11.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>
             {domainText}{company.industry ? ` · ${company.industry}` : ""}
           </div>
@@ -1309,6 +1342,7 @@ export default function AccountSourcing() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createForm, setCreateForm] = useState({ companiesText: "", assignedToId: "", sdrId: "", marketingChannel: "" });
   const isMarketingInbound = useLocation().pathname.startsWith("/marketing-inbound");
+  const { options: channelOptions } = useChannelOptions();
   const [creatingCompany, setCreatingCompany] = useState(false);
   const [createError, setCreateError] = useState("");
   const [bulkEnriching, setBulkEnriching] = useState(false);
@@ -1420,7 +1454,7 @@ export default function AccountSourcing() {
       ]);
       // A newer request superseded this one — drop the stale response.
       if (seq !== loadSeqRef.current) return;
-      setCompanies(companyPage.items);
+      setCompanies(isMarketingInbound ? companyPage.items.map(withMarketingOwners) : companyPage.items);
       setCompanyTotal(companyPage.total);
       setCompanyPages(companyPage.pages);
       // A saved/bookmarked page past the end (e.g. after the list shrank) snaps back to the last page instead of showing an empty list.
@@ -1760,7 +1794,7 @@ export default function AccountSourcing() {
       return;
     }
     if (isMarketingInbound) {
-      if (!isCompleteMarketingChannel(createForm.marketingChannel)) {
+      if (!isChannelComplete(createForm.marketingChannel, channelOptions)) {
         setCreateError("Choose a channel and its option (for example the event or campaign).");
         return;
       }
@@ -1798,7 +1832,7 @@ export default function AccountSourcing() {
     } finally {
       setCreatingCompany(false);
     }
-  }, [createForm.companiesText, createForm.assignedToId, createForm.sdrId, createForm.marketingChannel, isMarketingInbound, load]);
+  }, [createForm.companiesText, createForm.assignedToId, createForm.sdrId, createForm.marketingChannel, channelOptions, isMarketingInbound, load]);
 
   // Import-status card, rendered in one of two slots: above the table while the
   // import actively needs attention (running / awaiting review), below the

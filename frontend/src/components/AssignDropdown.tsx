@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { UserPlus } from "lucide-react";
 import { assignmentsApi } from "../lib/api";
 import { getCachedUsers } from "../lib/cachedFetch";
@@ -25,6 +26,8 @@ interface Props {
   compact?: boolean;
   role?: "ae" | "sdr";
   label?: string;
+  /** "marketing" assigns the MARKETING owner of a shared account. */
+  scope?: "marketing";
 }
 
 export default function AssignDropdown({
@@ -37,11 +40,18 @@ export default function AssignDropdown({
   compact = false,
   role = "ae",
   label,
+  scope,
 }: Props) {
   const { isAdmin, user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  // Open the menu to the left of the button when it would run off the right edge
+  // of the screen (owner chips sit in the right-hand column of the lists).
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  // The menu is drawn in a portal above the page (fixed position), so list rows
+  // below the chip can't paint over it and no parent can clip it.
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; left?: number; right?: number }>({});
 
   // AE/SDR slots are ownership labels, not a hard role gate — any active team
   // member can hold either. So admins (e.g. Shahruk) appear in both pickers, and
@@ -72,7 +82,7 @@ export default function AssignDropdown({
     setLoading(true);
     try {
       if (entityType === "company") {
-        await assignmentsApi.assignCompany(entityId, userId, role);
+        await assignmentsApi.assignCompany(entityId, userId, role, scope);
       } else {
         await assignmentsApi.assignContact(entityId, userId, role);
       }
@@ -121,10 +131,23 @@ export default function AssignDropdown({
     // The button itself keeps whiteSpace: nowrap so the name never wraps, and
     // overflow: hidden + textOverflow ellipsis shows a truncated chip with a
     // tooltip on hover so the full name stays discoverable.
-    <div style={{ position: "relative", display: "inline-block", maxWidth: "100%" }}>
+    <div ref={wrapRef} style={{ position: "relative", display: "inline-block", maxWidth: "100%", minWidth: 0 }}>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open && wrapRef.current) {
+            const rect = wrapRef.current.getBoundingClientRect();
+            const pos: { top?: number; bottom?: number; left?: number; right?: number } = {};
+            // Horizontal: toward the side with room.
+            if (rect.left + 216 > window.innerWidth - 8) pos.right = Math.max(8, window.innerWidth - rect.right);
+            else pos.left = rect.left;
+            // Vertical: below the chip, or above it when there isn't room.
+            if (rect.bottom + 272 > window.innerHeight && rect.top > 272) pos.bottom = window.innerHeight - rect.top + 4;
+            else pos.top = rect.bottom + 4;
+            setMenuPos(pos);
+          }
+          setOpen((v) => !v);
+        }}
         disabled={loading}
         title={currentAssignedName || (label ?? "Assign")}
         style={{
@@ -151,13 +174,17 @@ export default function AssignDropdown({
         </span>
       </button>
 
-      {open && (
+      {open && createPortal(
+        <>
+        <div
+          onClick={() => setOpen(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 2000, background: "transparent" }}
+        />
         <div
           className="beacon-pop"
           style={{
-            position: "absolute",
-            top: "calc(100% + 4px)",
-            left: 0,
+            position: "fixed",
+            ...menuPos,
             background: "#ffffff",
             border: "1px solid #d9e1ec",
             borderRadius: "10px",
@@ -165,7 +192,7 @@ export default function AssignDropdown({
             minWidth: "200px",
             maxHeight: "260px",
             overflowY: "auto",
-            zIndex: 50,
+            zIndex: 2001,
             padding: "4px",
           }}
         >
@@ -265,6 +292,8 @@ export default function AssignDropdown({
             </button>
           ))}
         </div>
+        </>,
+        document.body
       )}
     </div>
   );

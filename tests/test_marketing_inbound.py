@@ -164,8 +164,9 @@ def test_assignment_tracking_only_records_marketing_accounts(monkeypatch):
     from app.services.marketing_assignment_tracking import assignment_changes
 
     class FakeCompany:  # shape the hook reads; a new account counts every set owner
-        def __init__(self, origin, ae=None, sdr=None):
+        def __init__(self, origin, ae=None, sdr=None, shared_at=None, m_ae=None, m_sdr=None):
             self.lead_origin, self.assigned_to_id, self.sdr_id = origin, ae, sdr
+            self.marketing_shared_at, self.marketing_ae_id, self.marketing_sdr_id = shared_at, m_ae, m_sdr
 
     import app.services.marketing_assignment_tracking as tracking
 
@@ -175,6 +176,11 @@ def test_assignment_tracking_only_records_marketing_accounts(monkeypatch):
     assert assignment_changes(FakeCompany("marketing", ae=ae, sdr=sdr), is_new=True) == [("ae", ae), ("sdr", sdr)]
     assert assignment_changes(FakeCompany(None, ae=ae, sdr=sdr), is_new=True) == []
     assert assignment_changes(FakeCompany("marketing"), is_new=True) == []
+    # Shared account (regular, but with a marketing prospect): only the MARKETING pair counts.
+    from datetime import datetime
+
+    shared = FakeCompany(None, ae=ae, sdr=sdr, shared_at=datetime(2026, 10, 28), m_ae=None, m_sdr=sdr)
+    assert assignment_changes(shared, is_new=True) == [("sdr", sdr)]
 
 
 def test_channel_keys_and_labels_for_custom_channels():
@@ -189,3 +195,63 @@ def test_channel_keys_and_labels_for_custom_channels():
     assert channel_label("some_removed_channel", labels) == "Some Removed Channel"  # hidden/unknown keys stay readable
     assert normalize_channel("podcast", labels=labels) == "podcast"
     assert normalize_channel("Google Ads (Paid)", labels=labels) == "google_ads"
+
+
+def test_shared_account_marketing_owners_are_separate():
+    from datetime import datetime
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from app.services.marketing_share import is_shared_account, marketing_owner_ids, marketing_owner_names, mark_company_shared
+
+    src_ae, src_sdr, m_ae, m_sdr = uuid4(), uuid4(), uuid4(), uuid4()
+    marketing_only = SimpleNamespace(lead_origin="marketing", marketing_shared_at=None, assigned_to_id=src_ae, sdr_id=src_sdr,
+                                     assigned_rep_name="Ae One", assigned_rep=None, sdr_name="Sdr One",
+                                     marketing_ae_id=None, marketing_sdr_id=None, marketing_ae_name=None, marketing_sdr_name=None)
+    shared = SimpleNamespace(lead_origin=None, marketing_shared_at=datetime(2026, 10, 28), assigned_to_id=src_ae, sdr_id=src_sdr,
+                             assigned_rep_name="Sourcing Ae", assigned_rep=None, sdr_name="Sourcing Sdr",
+                             marketing_ae_id=m_ae, marketing_sdr_id=m_sdr, marketing_ae_name="Mkt Ae", marketing_sdr_name="Mkt Sdr")
+    # Marketing-only: the normal pair IS the marketing pair. Shared: the separate pair.
+    assert marketing_owner_ids(marketing_only) == (src_ae, src_sdr)
+    assert marketing_owner_ids(shared) == (m_ae, m_sdr)
+    assert marketing_owner_names(shared) == ("Mkt Ae", "Mkt Sdr")
+    assert is_shared_account(shared) and not is_shared_account(marketing_only)
+
+    regular = SimpleNamespace(lead_origin=None, marketing_shared_at=None, marketing_added_at=None, marketing_channel=None)
+    assert mark_company_shared(regular, "events:CS Summit") is True
+    assert regular.marketing_shared_at is not None and regular.marketing_channel == "events:CS Summit"
+    assert mark_company_shared(regular, "google_ads") is False  # already shared; channel kept
+    assert regular.marketing_channel == "events:CS Summit"
+    assert mark_company_shared(marketing_only, "x") is False  # marketing-only accounts aren't "shared"
+
+
+def test_marketing_owners_can_edit_a_shared_account():
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from app.services.record_access import can_edit_record
+
+    marketing_rep, stranger = uuid4(), uuid4()
+    company = SimpleNamespace(assigned_to_id=uuid4(), sdr_id=uuid4(), marketing_ae_id=None, marketing_sdr_id=marketing_rep)
+    assert can_edit_record(SimpleNamespace(id=marketing_rep, role="sdr", is_admin=False), company)
+    assert not can_edit_record(SimpleNamespace(id=stranger, role="sdr", is_admin=False), company)
+
+
+def test_channel_option_only_required_when_the_channel_has_options():
+    from app.services.marketing_origin import is_complete_channel
+
+    opts = [
+        {"value": "reddit_ads", "label": "Reddit Ads", "items": []},          # no options yet
+        {"value": "linkedin_ads", "label": "LinkedIn Ads", "items": ["Q4 Lead Gen"]},
+        {"value": "events", "label": "Events"},
+        {"value": "other", "label": "Other"},
+    ]
+    assert is_complete_channel("reddit_ads", opts) is True                    # nothing to choose -> channel alone is enough
+    assert is_complete_channel("linkedin_ads", opts) is False                 # has options -> must pick one
+    assert is_complete_channel("linkedin_ads:Q4 Lead Gen", opts) is True
+    assert is_complete_channel("events", opts) is False                       # Events always needs the event
+    assert is_complete_channel("events:CS Summit", opts) is True
+    assert is_complete_channel("other", opts) is False
+    assert is_complete_channel("", opts) is False
+    assert is_complete_channel("unknown_channel", opts) is False
+    assert is_complete_channel("reddit_ads") is False                         # no option list given -> strict

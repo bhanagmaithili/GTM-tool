@@ -4174,12 +4174,13 @@ export default function Contacts() {
                                   <td
                                     key={column.key}
                                     onClick={(e) => { e.stopPropagation(); openComments(c); }}
-                                    style={{ cursor: "pointer", maxWidth: 220 }}
+                                    // Wide enough to read the comment in the table without opening it.
+                                    style={{ cursor: "pointer", minWidth: 320, width: 360, maxWidth: 440 }}
                                     title={c.latest_comment || "Add a comment"}
                                   >
                                     {c.latest_comment ? (
                                       <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                                        <span style={{ fontSize: 12.5, color: "#33485f", lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                                        <span style={{ fontSize: 12.5, color: "#33485f", lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere", whiteSpace: "normal" }}>
                                           {c.latest_comment}
                                         </span>
                                         {(c.comment_count ?? 0) > 1 && (

@@ -29,7 +29,14 @@ from app.models.sourcing_batch import SourcingBatch
 from app.models.user import User
 from app.repositories.contact import ContactRepository
 from app.repositories.company import CompanyRepository
-from app.services.marketing_origin import channel_label, current_channel_labels, is_complete_channel
+from app.services.marketing_origin import channel_label, current_channel_labels, current_channel_options, is_complete_channel
+from app.services.marketing_share import (
+    marketing_account_clause,
+    marketing_ae_id_expr,
+    marketing_owner_names,
+    marketing_sdr_id_expr,
+    is_shared_account,
+)
 
 router = APIRouter(prefix="/marketing", tags=["marketing"])
 
@@ -77,6 +84,8 @@ class AgingRow(BaseModel):
     days_waiting: int
     sdr_name: Optional[str] = None
     ae_name: Optional[str] = None
+    # A regular Account Sourcing account that also has marketing prospects.
+    shared: bool = False
 
 
 class MarketingFunnelResponse(BaseModel):
@@ -94,6 +103,7 @@ class FunnelAccountRow(BaseModel):
     added_at: str
     sdr_name: Optional[str] = None
     ae_name: Optional[str] = None
+    shared: bool = False
 
 
 def _added_at():
@@ -101,7 +111,8 @@ def _added_at():
 
 
 def _window(days: int):
-    clauses = [Company.lead_origin == "marketing", Company.deleted_at.is_(None)]
+    # Marketing-only accounts AND shared accounts (regular accounts that also have marketing prospects).
+    clauses = [marketing_account_clause(), Company.deleted_at.is_(None)]
     if days > 0:
         clauses.append(_added_at() >= datetime.utcnow() - timedelta(days=days))
     return clauses
@@ -119,7 +130,8 @@ def _step_clause(step: str):
     if step == "added":
         return None
     if step == "assigned":
-        return or_(Company.sdr_id.is_not(None), Company.assigned_to_id.is_not(None))
+        # The MARKETING owners: the normal AE/SDR for marketing-only accounts, the separate pair for shared ones.
+        return or_(marketing_sdr_id_expr().is_not(None), marketing_ae_id_expr().is_not(None))
     return Company.id.in_(_reached_subq(MILESTONE_FOR_STEP[step]))
 
 
@@ -210,8 +222,9 @@ async def marketing_funnel(
             channel=channel_label(company.marketing_channel, labels) if company.marketing_channel else None,
             added_at=added.isoformat(),
             days_waiting=max((now - added).days, 0),
-            sdr_name=company.sdr_name,
-            ae_name=company.assigned_rep_name or company.assigned_rep,
+            sdr_name=marketing_owner_names(company)[1],
+            ae_name=marketing_owner_names(company)[0],
+            shared=is_shared_account(company),
         )
         for company, added in (await session.execute(aging_stmt)).all()
     ]
@@ -247,8 +260,9 @@ async def marketing_funnel_accounts(
             name=company.name,
             channel=channel_label(company.marketing_channel, labels) if company.marketing_channel else None,
             added_at=added.isoformat(),
-            sdr_name=company.sdr_name,
-            ae_name=company.assigned_rep_name or company.assigned_rep,
+            sdr_name=marketing_owner_names(company)[1],
+            ae_name=marketing_owner_names(company)[0],
+            shared=is_shared_account(company),
         )
         for company, added in (await session.execute(stmt)).all()
     ]
@@ -398,6 +412,8 @@ class ProspectWithAccountPayload(BaseModel):
     linkedin_url: Optional[str] = None
     additional_phones: Optional[Any] = None
     additional_notes: Optional[str] = None
+    assigned_to_id: Optional[UUID] = None
+    sdr_id: Optional[UUID] = None
 
 
 @router.post("/prospects/with-account", response_model=ContactRead, status_code=201)
@@ -428,7 +444,7 @@ async def add_prospect_with_new_account(
         raise HTTPException(status_code=422, detail="First name and last name are required.")
     if not (payload.marketing_channel or "").strip():
         raise HTTPException(status_code=422, detail="Channel is required.")
-    if not is_complete_channel(payload.marketing_channel):
+    if not is_complete_channel(payload.marketing_channel, await current_channel_options(session)):
         raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
     email = (payload.email or "").strip()
     if email:
@@ -463,6 +479,8 @@ async def add_prospect_with_new_account(
             company_id=UUID(str(company_id)),
             marketing_channel=payload.marketing_channel,
             additional_notes=payload.additional_notes,
+            assigned_to_id=payload.assigned_to_id,
+            sdr_id=payload.sdr_id,
         ),
         session,
         admin,

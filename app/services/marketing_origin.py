@@ -133,14 +133,26 @@ def deal_marketing_source(
     return f"other:{text}" if text else "other:Marketing"
 
 
-def is_complete_channel(value: Optional[str]) -> bool:
-    """A new marketing lead needs a channel AND its option ("events:<event>",
-    "other:<text>", "<channel key>:<option>")."""
+def is_complete_channel(value: Optional[str], options: Optional[Sequence[Mapping]] = None) -> bool:
+    """Is a new marketing lead's channel filled in enough?
+
+    It needs its option too ("events:<event>", "other:<text>", "<channel key>:<option>")
+    — EXCEPT a channel that has no options defined yet: picking the channel alone is
+    enough there (Events and Other always need their second choice).
+    """
     text = (value or "").strip()
-    if ":" not in text:
+    if not text:
         return False
     key, _, item = text.partition(":")
-    return bool(key.strip() and item.strip())
+    key, item = key.strip(), item.strip()
+    if not key:
+        return False
+    if item:
+        return True
+    if ":" in text or options is None or key in FIXED_CHANNEL_KEYS:
+        return False
+    entry = next((o for o in options if o.get("value") == key), None)
+    return entry is not None and not (entry.get("items") or [])
 
 
 async def current_channel_options(session) -> list[dict]:

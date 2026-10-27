@@ -26,6 +26,22 @@ function load(): Promise<void> {
   return inflight;
 }
 
+/** Is a marketing channel filled in enough? Its option is required, except for a
+ *  channel that has no options yet (then the channel alone is enough). Events and
+ *  Other always need their second choice. */
+export function isChannelComplete(value: string | null | undefined, options: ChannelOption[]): boolean {
+  const text = (value || "").trim();
+  if (!text) return false;
+  const sep = text.indexOf(":");
+  const key = sep > 0 ? text.slice(0, sep) : text;
+  const item = sep > 0 ? text.slice(sep + 1).trim() : "";
+  if (!key) return false;
+  if (item) return true;
+  if (sep > 0 || key === "events" || key === "other") return false;
+  const entry = options.find((o) => o.value === key);
+  return !!entry && (entry.items?.length ?? 0) === 0;
+}
+
 export function setSharedChannelOptions(options: ChannelOption[]) {
   publish(options);
 }

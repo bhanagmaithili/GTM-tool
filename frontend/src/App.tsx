@@ -143,6 +143,7 @@ export default function App() {
                     <Route path="prospects" element={<Contacts />} />
                     <Route path="report" element={<MarketingFunnel />} />
                     {/* Older names for this tab keep working for bookmarks. */}
+                    <Route path="record" element={<Navigate to="../report" replace />} />
                     <Route path="overall" element={<Navigate to="../report" replace />} />
                     <Route path="funnel" element={<Navigate to="../report" replace />} />
                   </Route>

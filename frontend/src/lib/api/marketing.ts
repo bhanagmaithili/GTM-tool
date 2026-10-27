@@ -28,6 +28,8 @@ export type MarketingAgingRow = {
   days_waiting: number;
   sdr_name: string | null;
   ae_name: string | null;
+  /** A regular Account Sourcing account that also has marketing prospects. */
+  shared?: boolean;
 };
 
 export type MarketingFunnel = {
@@ -45,6 +47,8 @@ export type MarketingFunnelAccount = {
   added_at: string;
   sdr_name: string | null;
   ae_name: string | null;
+  /** A regular Account Sourcing account that also has marketing prospects. */
+  shared?: boolean;
 };
 
 export type MarketingOverallTile = { key: string; label: string; count: number };
@@ -74,6 +78,8 @@ export type ProspectWithAccountInput = {
   linkedin_url?: string;
   additional_phones?: { number: string; label?: string }[];
   additional_notes?: string;
+  assigned_to_id?: string;
+  sdr_id?: string;
 };
 
 export const marketingApi = {

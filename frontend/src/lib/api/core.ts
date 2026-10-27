@@ -115,6 +115,7 @@ const MARKETING_SCOPED_PATHS = [
   /^\/api\/v1\/account-sourcing\/(upload|companies\/manual|batches)(\?|$)/,
   /^\/api\/v1\/contacts\/import-csv(\?|$)/,
   /^\/api\/v1\/assignments\/(contacts|companies)\/by-filter(\?|$)/,
+  /^\/api\/v1\/assignments\/(company\/[^/?]+|bulk-companies)(\?|$)/,
 ];
 
 function withLeadOrigin(path: string): string {

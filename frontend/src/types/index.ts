@@ -35,6 +35,15 @@ export type Company = Omit<
   // Marketing Inbound: "marketing" accounts live only on that page.
   lead_origin?: string | null;
   marketing_channel?: string | null;
+  // Shared account: a regular Account Sourcing account that also has a marketing
+  // prospect. It keeps its sourcing AE/SDR and has its own marketing AE/SDR.
+  marketing_shared_at?: string | null;
+  marketing_ae_id?: string | null;
+  marketing_ae_name?: string | null;
+  marketing_ae_email?: string | null;
+  marketing_sdr_id?: string | null;
+  marketing_sdr_name?: string | null;
+  marketing_sdr_email?: string | null;
 };
 
 export interface RecotapSignals {

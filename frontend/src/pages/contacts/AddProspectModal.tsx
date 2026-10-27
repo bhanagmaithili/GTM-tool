@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
-import { contactsApi } from "../../lib/api";
+import { companiesApi, contactsApi } from "../../lib/api";
+import { getCachedUsers } from "../../lib/cachedFetch";
+import type { User } from "../../types";
 import { marketingApi } from "../../lib/api/marketing";
-import { isCompleteMarketingChannel } from "../../lib/dealSources";
+import { isChannelComplete, useChannelOptions } from "../../lib/useChannelOptions";
 import { useToast } from "../../lib/ToastContext";
 import SearchableCompanySelect from "../../components/SearchableCompanySelect";
 import MarketingChannelSelect from "../../components/MarketingChannelSelect";
@@ -26,10 +28,27 @@ export default function AddProspectModal({
 }: AddProspectModalProps) {
   const toast = useToast();
   const isMarketing = useLocation().pathname.startsWith("/marketing-inbound");
+  const { options: channelOptions } = useChannelOptions();
   const [form, setForm] = useState<AddProspectFormState>(EMPTY_ADD_PROSPECT_FORM);
   const [additionalPhones, setAdditionalPhones] = useState<{ number: string; label?: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Marketing Inbound only: optional marketing AE/SDR for this prospect, and whether the
+  // picked company is a regular Account Sourcing account (it then becomes a shared account).
+  const [teamUsers, setTeamUsers] = useState<User[]>([]);
+  const [aeId, setAeId] = useState("");
+  const [sdrId, setSdrId] = useState("");
+  const [pickedIsRegular, setPickedIsRegular] = useState(false);
+  useEffect(() => {
+    if (!isMarketing || !open) return;
+    getCachedUsers().then((u) => setTeamUsers(u.filter((x) => ["ae", "sdr", "admin", "agency"].includes((x.role || "").toLowerCase())))).catch(() => {});
+  }, [isMarketing, open]);
+  useEffect(() => {
+    if (!isMarketing || !form.company_id) { setPickedIsRegular(false); return; }
+    let cancelled = false;
+    companiesApi.get(form.company_id).then((c) => { if (!cancelled) setPickedIsRegular(c.lead_origin !== "marketing"); }).catch(() => { if (!cancelled) setPickedIsRegular(false); });
+    return () => { cancelled = true; };
+  }, [isMarketing, form.company_id]);
   // Marketing Inbound only: the prospect's account isn't in the CRM yet.
   const [newAccount, setNewAccount] = useState(false);
   const [accountName, setAccountName] = useState("");
@@ -62,6 +81,8 @@ export default function AddProspectModal({
     setNewAccount(false);
     setAccountName("");
     setWebsite("");
+    setAeId("");
+    setSdrId("");
     setAdditionalPhones([]);
     setError("");
     setSaving(false);
@@ -79,7 +100,7 @@ export default function AddProspectModal({
         setError("First name and last name are required");
         return;
       }
-      if (!isCompleteMarketingChannel(form.marketing_channel)) {
+      if (!isChannelComplete(form.marketing_channel, channelOptions)) {
         setError("Choose a channel and its option (for example the event or campaign)");
         return;
       }
@@ -116,6 +137,8 @@ export default function AddProspectModal({
           linkedin_url: form.linkedin_url.trim() || undefined,
           additional_phones: cleanedAdditionalPhones.length ? cleanedAdditionalPhones : undefined,
           additional_notes: form.additional_notes.trim() || undefined,
+          assigned_to_id: aeId || undefined,
+          sdr_id: sdrId || undefined,
         });
         toast.success(`${accountName.trim()} was added to Marketing Inbound and enrichment has started. The prospect is added to it.`, "Account and prospect created");
         reset();
@@ -134,6 +157,8 @@ export default function AddProspectModal({
         additional_phones: cleanedAdditionalPhones.length ? cleanedAdditionalPhones : undefined,
         ...(isMarketing && form.marketing_channel.trim() ? { marketing_channel: form.marketing_channel.trim() } : {}),
         ...(isMarketing && form.additional_notes.trim() ? { additional_notes: form.additional_notes.trim() } : {}),
+        ...(isMarketing && aeId ? { assigned_to_id: aeId } : {}),
+        ...(isMarketing && sdrId ? { sdr_id: sdrId } : {}),
       } as Partial<Contact>);
       const displayName = `${form.first_name.trim()} ${form.last_name.trim()}`.trim() || form.email.trim() || "Prospect";
       toast.success(`${displayName} added to ${isMarketing ? "Marketing Inbound" : "Prospecting"}.`, "Prospect created");
@@ -267,6 +292,29 @@ export default function AddProspectModal({
                 </>
               )}
             </div>
+            {isMarketing && pickedIsRegular && !newAccount && (
+              <div style={{ fontSize: 12, lineHeight: 1.5, color: "#3b3a8a", background: "#eef2ff", border: "1px solid #c7d2fe", borderRadius: 10, padding: "8px 12px" }}>
+                This account is in Account Sourcing. Only this prospect is added to Marketing Inbound. The account also shows in Marketing Inbound with its own marketing AE and SDR, and keeps its sourcing team.
+              </div>
+            )}
+            {isMarketing && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Marketing AE</label>
+                  <select value={aeId} onChange={(e) => setAeId(e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 10px", fontSize: 13, background: "#fff" }}>
+                    <option value="">Account default</option>
+                    {teamUsers.map((u) => <option key={u.id} value={u.id}>{u.name || u.email}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>Marketing SDR</label>
+                  <select value={sdrId} onChange={(e) => setSdrId(e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 10px", fontSize: 13, background: "#fff" }}>
+                    <option value="">Account default</option>
+                    {teamUsers.map((u) => <option key={u.id} value={u.id}>{u.name || u.email}</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
             <div>
               <label style={{ fontSize: 12, fontWeight: 700, color: "#5e738b", marginBottom: 6, display: "block" }}>LinkedIn URL</label>
               <input value={form.linkedin_url} onChange={(e) => updateField("linkedin_url", e.target.value)} style={{ width: "100%", height: 38, border: "1px solid #d9e1ec", borderRadius: 10, padding: "0 12px", fontSize: 13 }} placeholder="https://linkedin.com/in/..." />
