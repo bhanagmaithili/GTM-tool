@@ -58,9 +58,14 @@ image copy, so the capture branch was merged with `main` taking `main`'s side,
 and that merge was merged here.
 
 Migrations 147–151 come from the capture; prod and staging already have them.
-Migration 152 (`workspace_settings.channel_options`, a nullable JSON column)
-comes from `main` and is not on prod or staging yet. The next deploy of this
-branch runs it. This branch adds no migrations of its own.
+Two more come from `main` and are not on prod or staging yet; the next deploy
+of this branch runs them. Both only add nullable columns:
+
+- 152 adds `workspace_settings.channel_options` (JSON).
+- 153 adds a marketing AE/SDR pair and `marketing_shared_at` to `companies`,
+  with three indexes.
+
+This branch adds no migrations of its own.
 
 ## What users will notice
 
@@ -94,9 +99,12 @@ branch runs it. This branch adds no migrations of its own.
   Snapshot column no longer slides sideways and clips its labels when a long
   email doesn't fit; long values truncate with "…" (full text on hover).
 - Marketing Inbound (from `main`, 2026-10-27, not yet on prod):
-  - Every channel except Events and Other gets an editable second dropdown.
-    It is required on the marketing Add Prospect and Add accounts forms and
-    on the deal form.
+  - Every channel gets an editable second dropdown. It is required on the
+    marketing Add Prospect and Add accounts forms and on the deal form, but
+    only when the channel has options. Events and Other always need theirs.
+  - Adding a marketing prospect to a regular account marks only the prospect
+    as marketing. The account stays in Account Sourcing, also shows in
+    Marketing Inbound, and gets its own marketing AE/SDR.
   - The "Overall Performance" tab is now "Report"; old links redirect.
   - The admin "Import from event tags" tool is removed. Records it moved keep
     their `marketing_moved_at` stamp.
