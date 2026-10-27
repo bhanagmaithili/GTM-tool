@@ -31,6 +31,7 @@ TOOLS = {tool.name: tool for tool in [*READS, *INSIGHTS, *WRITES]}
 # Declared once, in a fixed order, so the cached prefix never changes.
 DECLARED = [declare(tool) for tool in TOOLS.values()]
 PROBLEM = "Zippy hit a problem answering. Try again."
+HARDER = {"low": "medium", "medium": "high", "high": "xhigh"}  # the effort a deep playbook runs at
 SAID = {"refused": "I can't help with that one.", "truncated": "That answer ran long and was cut off. Ask for a shorter version.",
         "stopped": "I stopped after several steps. Narrow the question and I'll pick it up."}  # fmt: skip
 
@@ -45,7 +46,7 @@ async def turn(
 ) -> AsyncIterator[bytes]:  # fmt: skip
     settings = get_settings()
     model = settings.zippy_model
-    effort = "medium" if playbook and playbook.deep else settings.zippy_effort
+    effort = HARDER.get(settings.zippy_effort, settings.zippy_effort) if playbook and playbook.deep else settings.zippy_effort
     feature = f"zippy.{playbook.key}" if playbook else "zippy"
     async with sessions() as session:
         thread = await service.owned(session, actor.user_id, thread_id, lock=True)

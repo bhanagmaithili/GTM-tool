@@ -93,6 +93,11 @@ async def run_turn(
                     if event.type == "text":
                         result.text += event.text
                         yield {"type": "text", "delta": event.text}
+                    elif event.type == "content_block_start" and getattr(event.content_block, "type", "") == "text" and result.text and not result.text.endswith("\n\n"):
+                        # Text written before a tool call and after it are separate paragraphs, not one run-on line.
+                        gap = "\n" if result.text.endswith("\n") else "\n\n"
+                        result.text += gap
+                        yield {"type": "text", "delta": gap}
                     elif event.type == "content_block_start" and getattr(event.content_block, "type", "") == "tool_use":
                         tool = tools.get(event.content_block.name)
                         yield {"type": "thinking", "label": tool.doing if tool else "Working"}

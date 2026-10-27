@@ -9,6 +9,7 @@ import httpx2
 import pytest
 from sqlalchemy import text
 
+from gtm.modules.assistant import engine
 from gtm.platform import ai
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 
@@ -84,8 +85,10 @@ async def test_zippy_reads_the_crm_streams_and_links_what_it_used(api, db_sessio
     done = events[-1]["message"]
     assert done["text"].startswith("[Acme – Beacon]") and f"/deals/{deal}" in done["records"] and done["steps"] == ["Read the deal"]
     first, second = claude.requests[0]["body"], claude.requests[1]["body"]
-    assert first["model"] == "claude-sonnet-5-5" and first["output_config"] == {"effort": "low"} and first["fallbacks"] == "default"
-    assert "server-side-fallback-2026-07-01" in claude.requests[0]["beta"] and first["cache_control"] == {"type": "ephemeral"}
+    # Haiku 5.5 at medium effort by default; it has no server-side fallback, so none is asked for (Sonnet and Opus still get one).
+    assert first["model"] == "claude-haiku-5-5" and first["output_config"] == {"effort": "medium"} and "fallbacks" not in first
+    assert "server-side-fallback" not in claude.requests[0]["beta"] and first["cache_control"] == {"type": "ephemeral"}
+    assert engine.request("claude-sonnet-5-5", "low", [], [])["fallbacks"] == "default"
     assert all(tool.get("eager_input_streaming") for tool in first["tools"]) and first["system"][-1]["cache_control"]["type"] == "ephemeral"
     assert first["messages"][0] == {"role": "user", "content": "Brief me on this deal."}
     assert first["messages"][1]["role"] == "system" and "Ada Lovelace" in first["messages"][1]["content"] and "Five lines at most" in first["messages"][1]["content"]
@@ -94,6 +97,25 @@ async def test_zippy_reads_the_crm_streams_and_links_what_it_used(api, db_sessio
     stored = (await db_session.execute(text("SELECT title FROM assistant_threads WHERE id = :t"), {"t": thread})).scalar()
     calls = (await db_session.execute(text("SELECT count(*), sum(cost_usd) FROM ai_calls WHERE feature = 'zippy.deal_brief'"))).one()
     assert stored == "Brief me on this deal." and calls[0] == 2 and calls[1] > 0
+
+
+async def test_an_account_without_a_zippy_id_reads_and_text_around_tools_stays_in_paragraphs(api, db_session, claude):
+    rep = token_for(await make_user(db_session, role="ae"), "ae")
+    account = await make_account(db_session, name="Globex", email_cc_alias=None)
+    thread = await _thread(api, rep)
+    claude.script = [
+        _stream({"type": "text", "text": "Checking Globex."}, {"type": "tool_use", "id": "toolu_1", "name": "get_account", "input": {"account_id": str(account)}}, stop="tool_use"),
+        _stream({"type": "text", "text": "Globex has no deals yet."}),
+    ]
+
+    response = await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "How is Globex doing?"}, headers=bearer(rep))
+
+    done = _events(response.text)[-1]["message"]
+    result = claude.requests[1]["body"]["messages"][-1]["content"][0]
+    # The account page's read creates the Zippy ID and commits; Zippy reads without writing, so the turn survives.
+    assert done["status"] == "ok" and "is_error" not in result and "Globex" in result["content"]
+    assert done["text"] == "Checking Globex.\n\nGlobex has no deals yet."
+    assert (await db_session.execute(text("SELECT email_cc_alias FROM companies WHERE id = :a"), {"a": account})).scalar() is None
 
 
 async def test_the_next_turn_replays_the_conversation_unchanged(api, db_session, claude):
@@ -160,13 +182,13 @@ async def test_spend_is_tracked_limited_and_shown_to_admins_only(api, db_session
     claude.script = [_stream({"type": "text", "text": "Hi."}, usage=(20000, 4000))]
     await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Hello"}, headers=bearer(rep))
 
-    saved = await api.put("/api/v2/assistant/settings", json={"monthly_limit_usd": 0.01, "company_context": "We sell X."}, headers=bearer(admin))
+    saved = await api.put("/api/v2/assistant/settings", json={"monthly_limit_usd": 0.001, "company_context": "We sell X."}, headers=bearer(admin))
     blocked = await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Again"}, headers=bearer(rep))
     report = (await api.get("/api/v2/assistant/usage", headers=bearer(admin))).json()
 
     assert saved.json()["company_context"] == "We sell X." and blocked.status_code == 429
     sam = next(p for p in report["by_person"] if p["user"]["name"] == "Sam Rep")
-    assert sam["answers"] == 1 and sam["calls"] == 1 and sam["cost_usd"] == pytest.approx(float(ai.cost("claude-sonnet-5-5", _Usage())), rel=1e-3)
+    assert sam["answers"] == 1 and sam["calls"] == 1 and sam["cost_usd"] == pytest.approx(float(ai.cost("claude-haiku-5-5", _Usage())), rel=1e-3)
     assert (await api.get("/api/v2/assistant/usage", headers=bearer(rep))).status_code == 403
 
 
@@ -190,6 +212,13 @@ async def test_conversations_are_private_and_zippy_says_when_it_is_not_set_up(ap
 
 def test_cost_uses_the_model_price():
     assert ai.cost("claude-sonnet-5-5", _Usage()) == Decimal("0.081")
+    # Haiku 5.5 bills a prompt over 100K tokens at five times its normal rates.
+    assert ai.cost("claude-haiku-5-5", _Usage()) == Decimal("0.00405")
+    assert ai.cost("claude-haiku-5-5", _LongUsage()) == Decimal("0.0485")
+
+
+class _LongUsage:
+    input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens = 90000, 1000, 20000, 0
 
 
 async def test_documents_are_proposed_with_their_cost_and_created_only_on_click(api, db_session, claude):

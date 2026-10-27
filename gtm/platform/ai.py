@@ -33,6 +33,8 @@ PRICES: dict[str, tuple[float, float, float, float]] = {
     "claude-sonnet-4-6": (3.0, 15.0, 0.30, 3.75),
     "claude-haiku-4-5": (1.0, 5.0, 0.10, 1.25),
 }
+# Models whose every rate goes up when a prompt (input, cache reads and writes) is longer than this: (tokens, multiplier).
+LONG_PROMPT: dict[str, tuple[int, int]] = {"claude-haiku-5-5": (100_000, 5)}
 
 
 def _price(model: str) -> tuple[float, float, float, float]:
@@ -86,6 +88,9 @@ def cost(model: str, usage: Any) -> Decimal:
     """What a call cost in USD, from its usage; unknown models are priced as the default model."""
     price = _price(model)
     tokens = _tokens(usage)
+    for known, (limit, factor) in LONG_PROMPT.items():
+        if (model == known or model.startswith(f"{known}-")) and tokens[0] + tokens[2] + tokens[3] > limit:
+            price = tuple(rate * factor for rate in price)
     total = sum(count * rate for count, rate in zip(tokens, price, strict=True))
     return Decimal(str(round(total / 1_000_000, 5)))
 

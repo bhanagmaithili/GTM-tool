@@ -9,7 +9,8 @@ import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
 import { AiSettingsCard } from "./AiSettingsCard";
 
-const usd = (value: number) => (value === 0 ? "$0" : value < 1 ? `$${value.toFixed(3)}` : `$${value.toFixed(2)}`);
+// A Zippy answer costs a fraction of a cent, so small amounts keep enough digits to tell apart.
+const usd = (value: number) => (value === 0 ? "$0" : value < 0.01 ? `$${value.toFixed(4)}` : value < 1 ? `$${value.toFixed(3)}` : `$${value.toFixed(2)}`);
 const feature = (key: string) => (key === "zippy" ? "Zippy · questions" : key.replace(/^zippy\./, "Zippy · ").replace(/_/g, " "));
 // The chart counts cents so its axis ticks land on round amounts.
 const cents = (value: number) => usd(value / 100);

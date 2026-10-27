@@ -152,7 +152,8 @@ class AccountParams(BaseModel):
 
 
 async def get_account(ctx: ToolContext, p: AccountParams) -> dict[str, Any]:
-    a = await accounts.get_account(ctx.session, p.account_id)
+    # Read only: the page's read would create the account's Zippy ID and commit, ending this tool's savepoint.
+    a = await accounts.get_account(ctx.session, p.account_id, create_alias=False)
     people = await prospects.list_prospects(ctx.session, ProspectFilters(account_id=p.account_id, origin="all"), "touched", PageParams(limit=15, offset=0))
     deals = await board.board(ctx.session, DealFilters(account_id=p.account_id), ctx.tz)
     events = await timeline.get_account_timeline(p.account_id, ctx.session, ctx.actor, cursor=None, limit=10)

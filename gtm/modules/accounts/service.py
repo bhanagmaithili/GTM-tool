@@ -142,8 +142,9 @@ async def summarize(session: AsyncSession, filters: AccountFilters) -> AccountSu
     return AccountSummary(**await summary.summarize(session, filters))
 
 
-async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDetail:
-    alias = await ensure_alias(session, account_id)
+async def get_account(session: AsyncSession, account_id: uuid.UUID, *, create_alias: bool = True) -> AccountDetail:
+    """The account page's read. ``create_alias=False`` reads without writing (creating the Zippy ID commits)."""
+    alias = await ensure_alias(session, account_id, create=create_alias)
     found = await repo.get_with_people(session, account_id)
     if found is None:
         raise NotFound("This account doesn't exist or was deleted.")

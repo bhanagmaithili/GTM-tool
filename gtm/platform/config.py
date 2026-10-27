@@ -37,10 +37,11 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     claude_api_key: str = ""
     # ZIPPY_MODEL and ZIPPY_EFFORT: the model Zippy runs on and how hard it thinks
-    # (low, medium, high). Sonnet at low effort answers CRM questions well at about
-    # half Opus's price; the heavier starters (meeting debriefs) use medium.
-    zippy_model: str = "claude-sonnet-5-5"
-    zippy_effort: str = "low"
+    # (low, medium, high). Measured live on 2026-10-27, Haiku 5.5 at medium matched
+    # Sonnet 5.5 at low on deals, day plans and follow-ups at about a sixteenth of the
+    # cost (≈ $0.003 an answer); the heavier starters (meeting debriefs) think one level harder.
+    zippy_model: str = "claude-haiku-5-5"
+    zippy_effort: str = "medium"
     # The Drive knowledge index the legacy app builds (Qdrant + OpenAI embeddings).
     qdrant_url: str = ""
     qdrant_api_key: str = ""

@@ -23,7 +23,7 @@ MODELS = {"claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude O
 
 
 def _money(value: Decimal | float | None) -> float:
-    return round(float(value or 0), 4)
+    return round(float(value or 0), 5)  # as stored: a Haiku call is a fraction of a cent
 
 
 def feature_label(key: str) -> str:
@@ -45,7 +45,9 @@ async def report(session: AsyncSession, days: int) -> UsageReport:
     cost, calls = func.coalesce(func.sum(AiCall.cost_usd), 0), func.count(AiCall.id)
     people_rows = (
         await session.execute(
-            select(AiCall.user_id, UserRecord.name, UserRecord.role, calls, func.coalesce(func.sum(AiCall.input_tokens), 0),
+            # Tokens in counts the whole prompt, cached parts included: nearly all of a Zippy prompt is read from the cache.
+            select(AiCall.user_id, UserRecord.name, UserRecord.role, calls,
+                   func.coalesce(func.sum(AiCall.input_tokens + AiCall.cache_read_tokens + AiCall.cache_write_tokens), 0),
                    func.coalesce(func.sum(AiCall.output_tokens), 0), cost, func.max(AiCall.created_at))
             .outerjoin(UserRecord, UserRecord.id == AiCall.user_id).where(in_window)
             .group_by(AiCall.user_id, UserRecord.name, UserRecord.role).order_by(cost.desc())
@@ -86,6 +88,6 @@ async def report(session: AsyncSession, days: int) -> UsageReport:
     total = sum((p.cost_usd for p in by_person), 0.0)
     month = await session.scalar(select(cost).where(AiCall.created_at >= func.date_trunc("month", func.now())))
     return UsageReport(
-        days=days, total_usd=round(total, 4), calls=sum(p.calls for p in by_person), people=len(by_person), month_usd=_money(month),
+        days=days, total_usd=round(total, 5), calls=sum(p.calls for p in by_person), people=len(by_person), month_usd=_money(month),
         by_person=by_person, by_feature=await lines(AiCall.feature, feature_label), by_model=await lines(AiCall.model, lambda key: MODELS.get(key, key)), by_day=by_day, recent=recent,
     )  # fmt: skip

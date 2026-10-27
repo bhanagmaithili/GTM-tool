@@ -11,7 +11,7 @@ import { History } from "./History";
 import { Welcome } from "./Welcome";
 import { ZippyMark } from "./ZippyMark";
 
-const money = (value: number) => `$${value < 10 ? value.toFixed(2) : value.toFixed(0)}`;
+const money = (value: number) => (value > 0 && value < 0.01 ? "under $0.01" : `$${value < 10 ? value.toFixed(2) : value.toFixed(0)}`);
 
 /** Zippy beside the work: docked on wide screens so the record stays in view, full screen on a phone. */
 export function ZippyPanel({ className }: { className?: string }) {

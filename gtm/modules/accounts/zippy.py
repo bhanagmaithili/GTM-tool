@@ -21,11 +21,11 @@ def slug(name: str | None) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (name or "").strip().lower()).strip("-") or "account"
 
 
-async def ensure_alias(session: AsyncSession, account_id: uuid.UUID) -> str | None:
-    """The account's Zippy ID, created if it has none; None when the account doesn't exist."""
+async def ensure_alias(session: AsyncSession, account_id: uuid.UUID, *, create: bool = True) -> str | None:
+    """The account's Zippy ID, created (and committed) if it has none unless ``create`` is off; None when the account doesn't exist."""
     c = _companies.c
     found = (await session.execute(select(c.name, c.email_cc_alias).where(c.id == account_id, c.deleted_at.is_(None)))).first()
-    if found is None or found.email_cc_alias:
+    if found is None or found.email_cc_alias or not create:
         return found.email_cc_alias if found else None
     base = candidate = slug(found.name)
     suffix = 2
