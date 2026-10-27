@@ -1,9 +1,10 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Building2, Megaphone, MoreHorizontal, Plus, Tags, Users } from "lucide-react";
+import { Building2, Inbox, Megaphone, MoreHorizontal, Plus, Tags, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { AddProspectDialog } from "@/features/prospects/AddProspectDialog";
+import { useGetLeadInbox } from "@/shared/api/generated/intake/intake";
 import { useGetMarketingSummary } from "@/shared/api/generated/marketing/marketing";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { useMe } from "@/shared/session/me";
@@ -31,6 +32,7 @@ export function MarketingPage() {
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const s = summary.data;
+  const waiting = useGetLeadInbox({ status: "pending", limit: 1 }, { query: { staleTime: 60_000 } }).data?.counts.pending ?? 0;
 
   return (
     <Page>
@@ -45,6 +47,11 @@ export function MarketingPage() {
         actions={
           <>
             <Segmented label="Range" options={RANGES.map(({ value, label }) => ({ value, label }))} value={range.value} onChange={setRange} />
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/marketing-inbound/inbox">
+                <Inbox /> Lead inbox {waiting ? <span className="rounded-full bg-brand-soft px-1.5 text-xs text-fg tabular-nums">{waiting}</span> : null}
+              </Link>
+            </Button>
             <Button asChild size="sm" variant="ghost">
               <Link to="/accounts?origin=marketing">
                 <Building2 /> Accounts
@@ -78,6 +85,13 @@ export function MarketingPage() {
         }
       />
       <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
+        {waiting ? (
+          <Link to="/marketing-inbound/inbox" className="flex items-center gap-2 rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-sm text-fg hover:border-brand">
+            <Inbox aria-hidden className="size-4 shrink-0" />
+            <span className="flex-1">{waiting === 1 ? "1 new lead is waiting in the inbox." : `${waiting} new leads are waiting in the inbox.`}</span>
+            <span className="font-medium">Review</span>
+          </Link>
+        ) : null}
         {summary.isLoading ? (
           Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-40" />)
         ) : summary.error || !s ? (

@@ -28,6 +28,7 @@ const ProspectRecordPage = lazy(() => import("@/features/prospects/ProspectRecor
 const DealsPage = lazy(() => import("@/features/deals/DealsPage"));
 const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
 const SequencesPage = lazy(() => import("@/features/outreach/SequencesPage"));
+const LeadInboxPage = lazy(() => import("@/features/intake/LeadInboxPage"));
 const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
@@ -155,6 +156,7 @@ export default function App() {
                   <Route path="prospecting" element={<ProspectsRedirect />} />
                   <Route path="sequences" element={<SequencesPage />} />
                   <Route path="marketing-inbound" element={<MarketingPage />} />
+                  <Route path="marketing-inbound/inbox" element={<LeadInboxPage />} />
                   <Route path="marketing-inbound/overall" element={<Navigate to="/marketing-inbound" replace />} />
                   <Route path="marketing-inbound/funnel" element={<Navigate to="/marketing-inbound" replace />} />
                   <Route path="marketing-inbound/accounts" element={<AccountsRedirect origin="marketing" />} />

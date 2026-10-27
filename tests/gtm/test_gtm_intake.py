@@ -1,0 +1,105 @@
+"""Inbound leads: senders post with a key, leads wait in the inbox matched to the CRM, and marketing decides."""
+from __future__ import annotations
+
+from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
+
+
+async def _key(api, admin: str, channel: str = "other:Website", name: str = "Website forms") -> dict:
+    made = await api.post("/api/v2/intake/keys", json={"name": name, "channel": channel}, headers=bearer(admin))
+    assert made.status_code == 201, made.text
+    return made.json()
+
+
+async def test_a_sender_posts_leads_with_its_key_and_retries_and_tests_are_kept_apart(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    key = (await _key(api, admin))["key"]
+    send = {"X-Beacon-Key": key}
+
+    one = await api.post("/api/v2/intake/leads", json={"name": "Ada Lovelace", "email": "Ada@Northwind.example", "company": "Northwind", "form": "Demo request",
+                                                        "external_id": "sub-1", "utm_campaign": "q4"}, headers=send)  # fmt: skip
+    again = await api.post("/api/v2/intake/leads", json={"email": "ada@northwind.example", "external_id": "sub-1"}, headers=send)
+    batch = await api.post("/api/v2/intake/leads", json={"leads": [
+        {"email": "ada@northwind.example", "external_id": "sub-2"},  # the same person, still waiting
+        {"email": "tester@beacon.li", "name": "QA Test"},  # the workspace's own domain
+        {"first_name": "Grace", "last_name": "Hopper", "company": "Harbor"},  # no email, but a name and a company
+        {"title": "CFO"},  # nothing to go on
+        {"email": "lin@gmail.com", "name": "Lin"},  # free mail is no company domain
+    ]}, headers=send)  # fmt: skip
+
+    assert (one.status_code, one.json()["pending"]) == (202, 1)
+    assert again.json()["duplicates"] == 1 and again.json()["pending"] == 0
+    assert {k: batch.json()[k] for k in ("received", "pending", "duplicates", "tests")} == {"received": 5, "pending": 2, "duplicates": 1, "tests": 1}
+    assert batch.json()["errors"] == [{"index": 3, "message": "A lead needs an email, or a name and a company."}]
+
+    inbox = (await api.get("/api/v2/intake/leads", headers=bearer(admin))).json()
+    ada = next(item for item in inbox["items"] if item["email"] == "ada@northwind.example")
+    lin = next(item for item in inbox["items"] if item["email"] == "lin@gmail.com")
+    assert (ada["first_name"], ada["last_name"], ada["domain"], ada["form"], ada["sender"]) == ("Ada", "Lovelace", "northwind.example", "Demo request", "Website forms")
+    assert ada["channel"] == "other:Website" and ada["channel_label"] == "Other · Website" and lin["domain"] is None
+    assert inbox["counts"] == {"pending": 3, "test": 1}
+
+
+async def test_without_a_working_key_nothing_gets_in(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    made = await _key(api, admin)
+
+    assert (await api.post("/api/v2/intake/leads", json={"email": "a@b.example"})).status_code == 401
+    assert (await api.post("/api/v2/intake/leads", json={"email": "a@b.example"}, headers={"X-Beacon-Key": "bk_wrong"})).status_code == 401
+    assert (await api.delete(f"/api/v2/intake/keys/{made['id']}", headers=bearer(admin))).status_code == 204
+    revoked = await api.post("/api/v2/intake/leads", json={"email": "a@b.example"}, headers={"Authorization": f"Bearer {made['key']}"})
+    assert revoked.status_code == 401 and "isn't valid" in revoked.text
+
+
+async def test_the_inbox_matches_leads_to_the_crm_and_marketing_decides(api, db_session):
+    owner = await make_user(db_session, role="ae", name="Jacob Owner")
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae = token_for(await make_user(db_session, role="ae"), "ae")
+    account = await make_account(db_session, name="Northwind", domain="northwind.example", assigned_to_id=owner)
+    prospect = await make_prospect(db_session, account, first_name="Kofi", last_name="Delgado", email="kofi@northwind.example")
+    key = (await _key(api, admin))["key"]
+    await api.post("/api/v2/intake/leads", json={"leads": [{"email": "kofi@northwind.example"}, {"email": "new@northwind.example", "name": "Nina New"}]},
+                   headers={"X-Beacon-Key": key})  # fmt: skip
+
+    items = {i["email"]: i for i in (await api.get("/api/v2/intake/leads", headers=bearer(ae))).json()["items"]}
+    assert items["kofi@northwind.example"]["prospect"]["id"] == str(prospect)
+    assert items["new@northwind.example"]["account"] == {"id": str(account), "name": "Northwind", "owner": "Jacob Owner", "marketing": False}
+
+    nina = items["new@northwind.example"]["id"]
+    refused = await api.post(f"/api/v2/intake/leads/{nina}/decision", json={"status": "rejected"}, headers=bearer(ae))
+    accepted = await api.post(f"/api/v2/intake/leads/{nina}/decision", json={"status": "accepted", "account_id": str(account), "prospect_id": str(prospect)},
+                              headers=bearer(admin))  # fmt: skip
+    kofi = items["kofi@northwind.example"]["id"]
+    await api.post(f"/api/v2/intake/leads/{kofi}/decision", json={"status": "duplicate", "reason": "Already a prospect"}, headers=bearer(admin))
+
+    assert refused.status_code == 403 and accepted.status_code == 204
+    done = (await api.get("/api/v2/intake/leads", params={"status": "all"}, headers=bearer(admin))).json()
+    statuses = {i["email"]: (i["status"], i["reason"], i["decided_by"] is not None) for i in done["items"]}
+    assert statuses == {"new@northwind.example": ("accepted", None, True), "kofi@northwind.example": ("duplicate", "Already a prospect", True)}
+    assert done["counts"] == {"accepted": 1, "duplicate": 1}
+
+
+async def test_an_event_list_is_imported_into_the_inbox_under_the_event(api, db_session):
+    importer = await make_user(db_session, role="marketing", name="Mia Marketing")
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    rows = [{"email": "cfo@harbor.example", "name": "Cara Fox", "company": "Harbor"}, {"email": "bad-address"}]
+
+    blocked = await api.post("/api/v2/intake/import", json={"form": "HR Tech Summit 2026", "rows": rows}, headers=bearer(token_for(importer, "marketing")))
+    result = await api.post("/api/v2/intake/import", json={"form": "HR Tech Summit 2026", "rows": rows}, headers=bearer(admin))
+
+    assert blocked.status_code == 403
+    assert result.json()["pending"] == 1 and result.json()["errors"] == [{"index": 1, "message": "bad-address isn't an email address."}]
+    lead = (await api.get("/api/v2/intake/leads", headers=bearer(admin))).json()["items"][0]
+    assert (lead["source"], lead["form"], lead["channel"], lead["channel_label"]) == ("import", "HR Tech Summit 2026", "events:HR Tech Summit 2026", "Events · HR Tech Summit 2026")
+
+
+async def test_keys_are_for_admins_shown_once_and_filed_under_a_real_source(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae = token_for(await make_user(db_session, role="ae"), "ae")
+
+    linkedin = await _key(api, admin, channel="LinkedIn Ads", name="LinkedIn Lead Gen")
+    wrong = await api.post("/api/v2/intake/keys", json={"name": "x", "channel": "Billboards"}, headers=bearer(admin))
+    listed = (await api.get("/api/v2/intake/keys", headers=bearer(admin))).json()
+
+    assert linkedin["channel"] == "linkedin_ads" and linkedin["key"].startswith("bk_") and linkedin["prefix"] == linkedin["key"][:10]
+    assert wrong.status_code == 422 and "key" not in listed[0] and listed[0]["channel_label"] == "LinkedIn Ads"
+    assert (await api.get("/api/v2/intake/keys", headers=bearer(ae))).status_code == 403

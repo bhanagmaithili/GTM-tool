@@ -1,0 +1,181 @@
+"""The lead inbox: leads from senders and uploaded lists, matched to the CRM, and what marketing does with each.
+
+Receiving never writes an account, prospect or deal. A person accepts a lead from the inbox, and the page
+adds it through the same checks as adding a prospect by hand; this records the outcome.
+"""
+from __future__ import annotations
+
+import re
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import JSON, Integer, column, func, or_, select, table
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord
+from gtm.modules.intake.schemas import Decision, ImportRequest, InboundLead, Inbox, IntakeError, IntakeResult, LeadIn, LeadMatch
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform import picklists
+from gtm.platform.auth import Actor
+from gtm.platform.errors import NotFound
+from gtm.platform.identity import UserRecord
+from gtm.platform.picklists import PicklistOption
+from gtm.platform.schemas import PersonRef
+
+Lead = InboundLeadRecord
+FREE_MAIL = frozenset({"gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com", "live.com", "icloud.com", "me.com", "aol.com",
+                       "proton.me", "protonmail.com", "yandex.com", "zoho.com", "gmx.com", "mail.com", "rediffmail.com"})  # fmt: skip
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+REPEAT_WINDOW = timedelta(days=30)  # the same person still waiting from within this is a duplicate
+_settings = table("workspace_settings", column("id", Integer), column("internal_domains", JSON))
+
+
+def host(value: str | None) -> str | None:
+    text = (value or "").strip().lower()
+    text = re.sub(r"^[a-z]+://", "", text).split("/")[0].split("?")[0].split(":")[0].removeprefix("www.")
+    return text if "." in text else None
+
+
+def clean(lead: LeadIn) -> dict[str, str | None] | str:
+    """The lead's fields, tidied; or why it can't be taken."""
+    tidy = {key: " ".join(value.split()) or None if isinstance(value, str) else None for key, value in lead.model_dump().items()}
+    email = (tidy["email"] or "").lower() or None
+    if email and not EMAIL.match(email):
+        return f"{email} isn't an email address."
+    first, last = tidy["first_name"], tidy["last_name"]
+    if not (first or last) and tidy["name"]:
+        first, _, rest = tidy["name"].partition(" ")
+        last = rest or None
+    domain = host(tidy["website"]) or (email.split("@")[1] if email and email.split("@")[1] not in FREE_MAIL else None)
+    if not email and not ((first or last) and (tidy["company"] or domain)):
+        return "A lead needs an email, or a name and a company."
+    return {"email": email, "first_name": first and first[:120], "last_name": last and last[:120], "company_name": tidy["company"],
+            "domain": domain and domain[:200], "title": tidy["title"], "phone": tidy["phone"], "country": tidy["country"],
+            "message": (lead.message or "").strip() or None}  # fmt: skip
+
+
+async def internal_domains(session: AsyncSession) -> set[str]:
+    stored = await session.scalar(select(_settings.c.internal_domains).where(_settings.c.id == 1))
+    found = {d for d in (host(str(item)) for item in stored or []) if d} if isinstance(stored, list) else set()
+    return found or {"beacon.li"}
+
+
+async def sources(session: AsyncSession) -> list[PicklistOption]:
+    """The marketing sources leads are filed under (Settings → Fields & options → Marketing sources)."""
+    return await picklists.options(session, "deal", "marketing_source")
+
+
+def serialize_channel(value: str | None, options: list[PicklistOption]) -> str | None:
+    """A channel as accounts and deals store it: a source's value, "events:<name>" or "other:<text>"; None when it isn't one."""
+    text = " ".join((value or "").split())
+    if text.startswith(("events:", "other:")) and text.split(":", 1)[1].strip():
+        return text
+    plain = {option.value for option in options if not option.flags.get("needs_detail") and not option.flags.get("needs_event")}
+    by_label = {option.label.lower(): option.value for option in options}
+    found = text if text in plain else by_label.get(text.lower())
+    return found if found in plain else None
+
+
+def channel_label(value: str | None, options: list[PicklistOption]) -> str | None:
+    if not value:
+        return None
+    kind, _, detail = value.partition(":")
+    labels = {option.value: option.label for option in options}
+    return f"{labels.get(kind, kind.title())} · {detail}" if detail else labels.get(value, value)
+
+
+async def receive(session: AsyncSession, leads: list[LeadIn], *, key: IntegrationKeyRecord | None = None, form: str | None = None,
+                  channel: str | None = None, imported_by: uuid.UUID | None = None) -> IntakeResult:  # fmt: skip
+    options, internal = await sources(session), await internal_domains(session)
+    since = datetime.now(UTC) - REPEAT_WINDOW
+    result = IntakeResult(received=len(leads), pending=0, duplicates=0, tests=0)
+    for index, lead in enumerate(leads):
+        fields = clean(lead)
+        if isinstance(fields, str):
+            result.errors.append(IntakeError(index=index, message=fields))
+            continue
+        if key and lead.external_id and await session.scalar(select(Lead.id).where(Lead.key_id == key.id, Lead.external_id == lead.external_id)):
+            result.duplicates += 1
+            continue
+        domain = fields["email"].split("@")[1] if fields["email"] else fields["domain"]
+        test = bool(domain) and any(domain == own or domain.endswith(f".{own}") for own in internal)
+        waiting = fields["email"] and await session.scalar(
+            select(Lead.id).where(func.lower(Lead.email) == fields["email"], Lead.status == "pending", Lead.received_at >= since)
+        )  # fmt: skip
+        if waiting and not test:
+            result.duplicates += 1
+            continue
+        record = Lead(
+            id=uuid.uuid4(), source="api" if key else "import", channel=serialize_channel(lead.channel, options) or channel or (key.channel if key else None),
+            form=" ".join((lead.form or "").split()) or form, external_id=lead.external_id if key else None, key_id=key.id if key else None,
+            imported_by_id=imported_by, status="test" if test else "pending", raw=lead.model_dump(mode="json", exclude_none=True), **fields,
+        )  # fmt: skip
+        session.add(record)
+        result.ids.append(record.id)
+        if test:
+            result.tests += 1
+        else:
+            result.pending += 1
+    await session.commit()
+    return result
+
+
+async def import_rows(session: AsyncSession, actor: Actor, body: ImportRequest) -> IntakeResult:
+    channel = serialize_channel(body.channel, await sources(session)) or f"events:{' '.join(body.form.split())}"
+    return await receive(session, body.rows, form=" ".join(body.form.split()), channel=channel, imported_by=actor.user_id)
+
+
+async def names(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    ids = {i for i in ids if i}
+    return {row.id: row.name for row in await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))} if ids else {}
+
+
+async def inbox(session: AsyncSession, status: str, q: str | None, limit: int, offset: int) -> Inbox:
+    match = []
+    for word in (q or "").split()[:5]:
+        like = f"%{word}%"
+        match.append(or_(Lead.email.ilike(like), Lead.first_name.ilike(like), Lead.last_name.ilike(like), Lead.company_name.ilike(like), Lead.form.ilike(like)))
+    counts = dict((await session.execute(select(Lead.status, func.count()).where(*match).group_by(Lead.status))).all())
+    statement = select(Lead).where(*match, *([Lead.status == status] if status != "all" else []))
+    rows = (await session.scalars(statement.order_by(Lead.received_at.desc()).limit(limit).offset(offset))).all()
+    emails = {r.email for r in rows if r.email}
+    domains = {r.domain for r in rows if r.domain}
+    prospects = (await session.execute(select(ProspectRecord.id, ProspectRecord.first_name, ProspectRecord.last_name, ProspectRecord.email).where(
+        or_(func.lower(ProspectRecord.email).in_(emails), ProspectRecord.id.in_({r.prospect_id for r in rows if r.prospect_id}))
+    ))).all() if emails or any(r.prospect_id for r in rows) else []  # fmt: skip
+    accounts = (await session.execute(select(AccountRecord.id, AccountRecord.name, AccountRecord.domain, AccountRecord.assigned_to_id, AccountRecord.lead_origin).where(
+        or_(AccountRecord.domain.in_(domains), AccountRecord.id.in_({r.account_id for r in rows if r.account_id})),
+        AccountRecord.deleted_at.is_(None), AccountRecord.merged_into_id.is_(None),
+    ))).all() if domains or any(r.account_id for r in rows) else []  # fmt: skip
+    keys = {k.id: k.name for k in (await session.scalars(select(IntegrationKeyRecord).where(IntegrationKeyRecord.id.in_({r.key_id for r in rows if r.key_id})))).all()}
+    people = await names(session, {r.decided_by_id for r in rows} | {r.imported_by_id for r in rows} | {a.assigned_to_id for a in accounts})
+    options = await sources(session)
+
+    def prospect_of(row: Lead) -> LeadMatch | None:
+        found = next((p for p in prospects if p.id == row.prospect_id or (not row.prospect_id and row.email and (p.email or "").lower() == row.email)), None)
+        return LeadMatch(id=found.id, name=" ".join(filter(None, [found.first_name, found.last_name])) or (found.email or "Prospect")) if found else None
+
+    def account_of(row: Lead) -> LeadMatch | None:
+        found = next((a for a in accounts if a.id == row.account_id or (not row.account_id and row.domain and a.domain == row.domain)), None)
+        return LeadMatch(id=found.id, name=found.name, owner=people.get(found.assigned_to_id), marketing=found.lead_origin == "marketing") if found else None
+
+    items = [InboundLead(
+        id=r.id, received_at=r.received_at, source=r.source, sender=keys.get(r.key_id) if r.key_id else people.get(r.imported_by_id), channel=r.channel,
+        channel_label=channel_label(r.channel, options), form=r.form, email=r.email, first_name=r.first_name, last_name=r.last_name,
+        company_name=r.company_name, domain=r.domain, title=r.title, phone=r.phone, country=r.country, message=r.message, status=r.status, reason=r.reason,
+        account=account_of(r), prospect=prospect_of(r), decided_at=r.decided_at,
+        decided_by=PersonRef(id=r.decided_by_id, name=people[r.decided_by_id]) if r.decided_by_id in people else None,
+    ) for r in rows]  # fmt: skip
+    return Inbox(items=items, total=counts.get(status, 0) if status != "all" else sum(counts.values()), counts=counts)
+
+
+async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: Decision) -> None:
+    lead = await session.get(Lead, lead_id)
+    if lead is None:
+        raise NotFound("That lead isn't in the inbox.")
+    lead.status, lead.reason = body.status, (body.reason or "").strip() or None
+    lead.account_id, lead.prospect_id = body.account_id or lead.account_id, body.prospect_id or lead.prospect_id
+    pending = body.status == "pending"
+    lead.decided_by_id, lead.decided_at = (None, None) if pending else (actor.user_id, datetime.now(UTC))
+    await session.commit()

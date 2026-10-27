@@ -16,7 +16,7 @@ export function toCsv(rows: Cell[][]): string {
 
 /** Save text as a CSV file; the BOM makes Excel read UTF-8 names correctly. */
 export function downloadCsv(filename: string, csv: string) {
-  downloadBlob(filename, new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" }));
+  downloadBlob(filename, new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
 }
 
 /** Save a file the server sent. */
@@ -32,4 +32,42 @@ export function downloadBlob(filename: string, blob: Blob) {
 /** "prospects-2026-10-26.csv" */
 export function datedFilename(name: string): string {
   return `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+}
+
+/**
+ * Rows of cells from a CSV file: quoted cells, doubled quotes, commas and line breaks inside quotes, CRLF or LF.
+ * The delimiter is read off the first line, so semicolon and tab files (Excel in Europe, some event tools) work too.
+ */
+export function parseCsv(text: string): string[][] {
+  const input = text.replace(/^\uFEFF/, "");
+  const end = input.search(/\r?\n/);
+  const firstLine = end < 0 ? input : input.slice(0, end);
+  const counts = [",", ";", "\t"].map((d) => [d, firstLine.split(d).length] as const);
+  const delimiter = counts.reduce((best, next) => (next[1] > best[1] ? next : best))[0];
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < input.length; i += 1) {
+    const char = input[i];
+    if (quoted) {
+      if (char !== '"') cell += char;
+      else if (input[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === delimiter) {
+      row.push(cell);
+      cell = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && input[i + 1] === "\n") i += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += char;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  return rows.filter((r) => r.some((value) => value.trim()));
 }
