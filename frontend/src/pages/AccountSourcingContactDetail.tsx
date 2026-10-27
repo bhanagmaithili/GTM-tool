@@ -609,13 +609,6 @@ function AccountSourcingContactDetailPage() {
                     <Building2 size={13} /> {company.name}
                   </Link>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => setShowProspectActivity(true)}
-                  style={{ border: `1px solid ${colors.border}`, background: "#ffffff", color: colors.text, borderRadius: 10, padding: "5px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
-                >
-                  <MessageSquare size={13} /> Prospect Activity
-                </button>
               </div>
 
               <div className="prospect-detail-title-row" style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -942,7 +935,7 @@ function AccountSourcingContactDetailPage() {
               </div>
             </div>
 
-            <div className="prospect-detail-actions-desktop" style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+            <div className="prospect-detail-actions-desktop" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, marginTop: 12 }}>
             <button
               type="button"
               onClick={() => setShowTasksModal(true)}
@@ -996,6 +989,14 @@ function AccountSourcingContactDetailPage() {
             >
               <MessageSquare size={14} />
               Engagement ({commsLog.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowProspectActivity(true)}
+              style={{ border: `1px solid ${colors.border}`, background: "#fff", color: colors.text, borderRadius: 10, minHeight: 36, padding: "7px 12px", display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+            >
+              <MessageSquare size={14} />
+              Prospect Activity
             </button>
           </div>
           </div>
