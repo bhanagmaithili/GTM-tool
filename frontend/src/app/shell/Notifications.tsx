@@ -56,7 +56,7 @@ export function Notifications({ className }: { className?: string }) {
       const accepted = list.data?.find((n) => n.id === id);
       if (accepted?.type === SUGGEST_DEAL && result.deal_id) {
         setOpen(false);
-        navigate(`/pipeline?deal=${result.deal_id}`);
+        navigate(preferRebuilt(`/pipeline?deal=${result.deal_id}`, me?.flags ?? []));
       }
     },
     onSettled: refresh,

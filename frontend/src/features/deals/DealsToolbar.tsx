@@ -1,0 +1,93 @@
+import { ListFilter } from "lucide-react";
+import { useState } from "react";
+
+import type { DealOptions, TeamMember } from "@/shared/api/generated/model";
+import { filterOptions } from "@/shared/lib/picklists";
+import { useSearchDraft } from "@/shared/lib/useSearchDraft";
+import { Button, MultiSelect, SearchInput, Segmented, Toolbar, type TagColor } from "@/shared/ui";
+import { secondaryCount, type DealListState } from "./useDealListState";
+
+const CLOSE = [
+  { value: "overdue", label: "Overdue" },
+  { value: "this_week", label: "This week" },
+  { value: "next_30", label: "Next 30 days" },
+  { value: "missing", label: "No date" },
+];
+const HAS = [
+  { value: "has", label: "Has one" },
+  { value: "missing", label: "Missing" },
+];
+const ACTIVITY = [
+  { value: "7d", label: "No touch in 7+ days" },
+  { value: "14d", label: "No touch in 14+ days" },
+  { value: "30d", label: "No touch in 30+ days" },
+  { value: "none", label: "Never touched" },
+];
+
+interface Props {
+  state: DealListState;
+  update: (patch: Partial<DealListState>) => void;
+  reset: () => void;
+  hasFilters: boolean;
+  options: DealOptions | undefined;
+  team: TeamMember[] | undefined;
+}
+
+/** Scope, search and the filters AEs reach for daily; the rest one click away. */
+export function DealsToolbar({ state, update, reset, hasFilters, options, team }: Props) {
+  const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
+  const hidden = secondaryCount(state);
+  const [more, setMore] = useState(hidden > 0);
+  const people = [{ value: "__unassigned__", label: "Unassigned" }, ...(team ?? []).map((member) => ({ value: member.id, label: member.name }))];
+  const stages = (options?.stages ?? []).map((stage) => ({ value: stage.id, label: stage.label, color: stage.color as TagColor }));
+  const marketing = [{ value: "__any__", label: "Any marketing lead" }, { value: "__none__", label: "Not a marketing lead" }, ...filterOptions(options?.marketing_sources)];
+  const showEvents = state.marketing.includes("events") || state.marketing.includes("__any__") || state.event.length > 0;
+
+  return (
+    <Toolbar className="gap-y-2">
+      <Segmented
+        label="Whose deals"
+        options={[
+          { value: "mine", label: "My deals" },
+          { value: "all", label: "All deals" },
+        ]}
+        value={state.mine ? "mine" : "all"}
+        onChange={(value) => update({ mine: value === "mine" })}
+      />
+      <SearchInput value={search} onChange={onSearch} placeholder="Search deal or account…" className="w-full sm:w-60" aria-label="Search deals" />
+      <MultiSelect label="Stage" options={stages} value={state.stage} onChange={(stage) => update({ stage })} />
+      <MultiSelect label="AE" options={people} value={state.owner} onChange={(owner) => update({ owner })} />
+      <MultiSelect label="Priority" options={filterOptions(options?.priorities)} value={state.priority} onChange={(priority) => update({ priority })} />
+      <MultiSelect label="Health" options={filterOptions(options?.healths)} value={state.health} onChange={(health) => update({ health })} />
+      <MultiSelect label="Date of meeting" options={CLOSE} value={state.close} onChange={(close) => update({ close })} />
+      {more ? (
+        <>
+          <MultiSelect label="SDR" options={people} value={state.sdr} onChange={(sdr) => update({ sdr })} />
+          <MultiSelect
+            label="Geography"
+            options={[...filterOptions(options?.geographies), { value: "unassigned", label: "Not set" }]}
+            value={state.geography}
+            onChange={(geography) => update({ geography })}
+          />
+          <MultiSelect label="Source" options={filterOptions(options?.sources)} value={state.source} onChange={(source) => update({ source })} />
+          <MultiSelect label="Marketing" options={marketing} value={state.marketing} onChange={(value) => update({ marketing: value, ...(value.length ? {} : { event: [] }) })} />
+          {showEvents ? (
+            <MultiSelect label="Event" options={(options?.events ?? []).map((event) => ({ value: event, label: event }))} value={state.event} onChange={(event) => update({ event })} />
+          ) : null}
+          <MultiSelect label="Tags" options={(options?.tags ?? []).map((tag) => ({ value: tag, label: tag }))} value={state.tag} onChange={(tag) => update({ tag })} />
+          <MultiSelect label="Next step" options={HAS} value={state.next_step} onChange={(next_step) => update({ next_step })} />
+          <MultiSelect label="Activity" options={ACTIVITY} value={state.activity} onChange={(activity) => update({ activity })} />
+          <MultiSelect label="Contacts" options={HAS} value={state.contacts} onChange={(contacts) => update({ contacts })} />
+        </>
+      ) : null}
+      <Button variant="ghost" size="sm" aria-expanded={more} onClick={() => setMore(!more)}>
+        <ListFilter /> {more ? "Fewer filters" : hidden ? `More filters · ${hidden}` : "More filters"}
+      </Button>
+      {hasFilters ? (
+        <Button variant="ghost" size="sm" onClick={reset}>
+          Clear
+        </Button>
+      ) : null}
+    </Toolbar>
+  );
+}

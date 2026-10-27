@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from gtm.platform.db import Base
+
+
+class DealRecord(Base):
+    """An opportunity (the legacy ``deals`` table); only the columns this module uses."""
+
+    __tablename__ = "deals"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    company_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id"))
+    name: Mapped[str] = mapped_column(String)
+    pipeline_type: Mapped[str] = mapped_column(String, default="deal")
+    stage: Mapped[str] = mapped_column(String)
+    value: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    currency_code: Mapped[str | None] = mapped_column(String(3), default="USD")
+    close_date_est: Mapped[date | None] = mapped_column(Date)
+    close_date: Mapped[date | None] = mapped_column(Date)
+    health: Mapped[str | None] = mapped_column(String, default="green")
+    health_score: Mapped[int | None] = mapped_column(Integer)
+    qualification: Mapped[Any] = mapped_column(JSONB)
+    days_in_stage: Mapped[int] = mapped_column(Integer, default=0)
+    stage_entered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_activity_at: Mapped[datetime | None] = mapped_column(DateTime)
+    stakeholder_count: Mapped[int] = mapped_column(Integer, default=0)
+    priority: Mapped[str] = mapped_column(String, default="normal")
+    priority_tag: Mapped[str | None] = mapped_column(String)
+    tags: Mapped[Any] = mapped_column(JSONB, default=list)
+    use_case: Mapped[Any] = mapped_column(JSONB, default=list)
+    description: Mapped[str | None] = mapped_column(Text)
+    qualification_reason: Mapped[str | None] = mapped_column(Text)
+    next_step: Mapped[str | None] = mapped_column(Text)
+    next_step_updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+    next_step_due_at: Mapped[datetime | None] = mapped_column(DateTime)
+    assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    sdr_id: Mapped[uuid.UUID | None]
+    geography: Mapped[str | None] = mapped_column(String)
+    source: Mapped[str | None] = mapped_column(String)
+    is_marketing_lead: Mapped[bool] = mapped_column(Boolean, default=False)
+    marketing_source: Mapped[str | None] = mapped_column(String)
+    commit_to_deal: Mapped[bool] = mapped_column(Boolean, default=False)
+    meeting_booked_with: Mapped[str | None] = mapped_column(String)
+    meeting_booked_from: Mapped[str | None] = mapped_column(String)
+    email_cc_alias: Mapped[str | None] = mapped_column(String)
+    external_source: Mapped[str | None] = mapped_column(String)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class DealContactRecord(Base):
+    """A stakeholder on a deal (``deal_contacts``)."""
+
+    __tablename__ = "deal_contacts"
+
+    deal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("deals.id"), primary_key=True)
+    contact_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contacts.id"), primary_key=True)
+    role: Mapped[str | None] = mapped_column(String)
+    added_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class StageHistoryRecord(Base):
+    """One stage move, written by the legacy move paths (``deal_stage_history``)."""
+
+    __tablename__ = "deal_stage_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    deal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("deals.id"))
+    from_stage: Mapped[str | None] = mapped_column(String)
+    to_stage: Mapped[str] = mapped_column(String)
+    changed_by_id: Mapped[uuid.UUID | None]
+    changed_at: Mapped[datetime] = mapped_column(DateTime)
+    reason: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str | None] = mapped_column(String)

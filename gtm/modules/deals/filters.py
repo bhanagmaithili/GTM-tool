@@ -1,0 +1,163 @@
+"""Board filters, with the classic Pipeline's exact rules (Pipeline.tsx filteredDealBoard).
+
+The classic page loaded every deal and filtered in the browser. Here the same
+rules run on the server, over a few hundred live deals, so the board, the
+table, the counts and every CSV export always describe the same deals.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import Any
+
+UNASSIGNED = "__unassigned__"
+ANY_MARKETING, NOT_MARKETING = "__any__", "__none__"
+STALE_DAYS = 14
+
+_AMERICA = {"us", "usa", "united states", "united states of america", "na", "north america", "america", "americas",
+            "latam", "latin america", "canada", "mexico"}  # fmt: skip
+
+
+def region(raw: str | None) -> str:
+    """Free-text geography as India, America or Rest of the World ("" when unset)."""
+    value = (raw or "").strip().lower()
+    if not value:
+        return ""
+    if value in _AMERICA:
+        return "America"
+    return "India" if value in {"india", "in"} else "Rest of the World"
+
+
+def marketing_parts(value: str | None) -> tuple[str, str]:
+    """ "events:SaaStr" → ("events", "SaaStr"); "google_ads" → ("google_ads", "")."""
+    if not value:
+        return "", ""
+    base, sep, detail = value.partition(":")
+    if sep and base in {"other", "events"}:
+        return base, detail
+    return value, ""
+
+
+@dataclass(frozen=True)
+class DealFilters:
+    q: str | None = None
+    mine_for: uuid.UUID | None = None
+    stages: tuple[str, ...] = ()
+    owners: tuple[str, ...] = ()
+    sdrs: tuple[str, ...] = ()
+    geographies: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+    marketing: tuple[str, ...] = ()
+    events: tuple[str, ...] = ()
+    priorities: tuple[str, ...] = ()
+    healths: tuple[str, ...] = ()
+    close: tuple[str, ...] = ()
+    close_month: str | None = None
+    next_step: tuple[str, ...] = ()
+    activity: tuple[str, ...] = ()
+    contacts: tuple[str, ...] = ()
+    committed: bool = False
+    needs_attention: bool = False
+    stalled: bool = False
+    account_id: uuid.UUID | None = None
+
+
+def _slot(values: tuple[str, ...], person: uuid.UUID | None) -> bool:
+    return (UNASSIGNED in values) if person is None else str(person) in values
+
+
+def _close_ok(card: Any, wanted: tuple[str, ...], today: date) -> bool:
+    if card.is_closed:
+        return False
+    if "missing" in wanted and card.close_date_est is None:
+        return True
+    if card.close_date_est is None:
+        return False
+    when = card.close_date_est
+    return (
+        ("overdue" in wanted and when < today)
+        or ("this_week" in wanted and today <= when <= today + timedelta(days=7))
+        or ("next_30" in wanted and today <= when <= today + timedelta(days=30))
+    )
+
+
+def matches(card: Any, f: DealFilters, today: date) -> bool:
+    """The filters that need only the deal row."""
+    if f.q and f.q.strip():
+        needle = f.q.strip().lower()
+        if needle not in card.name.lower() and needle not in (card.account_name or "").lower():
+            return False
+    if f.mine_for and f.mine_for not in (card.owner_id, card.sdr_id):
+        return False
+    if f.stages and card.stage not in f.stages:
+        return False
+    if f.owners and not _slot(f.owners, card.owner_id):
+        return False
+    if f.sdrs and not _slot(f.sdrs, card.sdr_id):
+        return False
+    if f.geographies:
+        geo = region(card.geography)
+        if not ((not geo and "unassigned" in f.geographies) or (geo and geo in f.geographies)):
+            return False
+    if f.tags and not set(card.tags) & set(f.tags):
+        return False
+    if f.sources and card.source not in f.sources:
+        return False
+    if f.marketing:
+        base = marketing_parts(card.marketing_source)[0]
+        if not (NOT_MARKETING in f.marketing if not base else ANY_MARKETING in f.marketing or base in f.marketing):
+            return False
+    if f.events:
+        base, detail = marketing_parts(card.marketing_source)
+        if base != "events" or detail.strip().lower() not in {event.lower() for event in f.events}:
+            return False
+    if f.priorities and card.priority not in f.priorities:
+        return False
+    if f.healths and (card.health or "unknown").lower() not in f.healths:
+        return False
+    if f.close and not _close_ok(card, f.close, today):
+        return False
+    if f.close_month and (card.close_date_est.isoformat()[:7] if card.close_date_est else "") != f.close_month:
+        return False
+    if f.next_step:
+        has = bool((card.next_step or "").strip())
+        if not (("has" in f.next_step and has) or ("missing" in f.next_step and not has)):
+            return False
+    if f.contacts and not (("has" in f.contacts and card.contact_count > 0) or ("missing" in f.contacts and card.contact_count == 0)):
+        return False
+    if f.committed and not card.commit:
+        return False
+    return not (f.stalled and not card.stalled)
+
+
+def last_touch(card: Any) -> datetime | None:
+    """As the classic board reads it: last activity, else the seller's, else the client's touch."""
+    return card.last_activity_at or (card.seller.at if card.seller else None) or (card.client.at if card.client else None)
+
+
+def needs_attention(card: Any, now: datetime) -> bool:
+    """An open deal with no next step, no contact, an overdue next step, or no touch in 14 days."""
+    if card.is_closed:
+        return False
+    if not (card.next_step or "").strip() or card.contact_count == 0:
+        return True
+    if card.next_step_due_at and card.next_step_due_at < now:
+        return True
+    touched = last_touch(card)
+    return touched is None or (now - touched).total_seconds() / 86_400 >= STALE_DAYS
+
+
+def matches_engagement(card: Any, f: DealFilters, now: datetime) -> bool:
+    """The filters that need the engagement signals."""
+    if f.activity:
+        touched = last_touch(card)
+        if touched is None:
+            if "none" not in f.activity:
+                return False
+        else:
+            days = (now - touched).total_seconds() / 86_400
+            if not any(days >= int(window.removesuffix("d")) for window in f.activity if window != "none"):
+                return False
+    return not (f.needs_attention and not needs_attention(card, now))

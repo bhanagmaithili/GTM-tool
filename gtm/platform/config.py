@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     # Prospecting providers. Without an Apollo key, non-production environments
     # use the labelled demo provider and production refuses prospecting calls.
     apollo_api_key: str | None = None
+    # The team's shared mailbox (GMAIL_SHARED_INBOX): its domain counts as ours
+    # when telling a rep's email from a buyer's.
+    gmail_shared_inbox: str = ""
     db_pool_size: int = 5
     db_max_overflow: int = 10
 

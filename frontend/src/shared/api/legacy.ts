@@ -73,6 +73,104 @@ export function addProspectComment(prospectId: string, body: string) {
   });
 }
 
+// Deal writes keep the classic side effects: stage history, milestones and the
+// stage alert email, field-change entries on the timeline, a default next-step
+// due date, stakeholder re-linking, and the live refresh of everyone's board.
+
+export interface DealWrite {
+  name?: string;
+  company_id?: string | null;
+  assigned_to_id?: string | null;
+  sdr_id?: string | null;
+  value?: number | null;
+  currency_code?: string | null;
+  close_date_est?: string | null;
+  close_date?: string | null;
+  health?: string | null;
+  geography?: string | null;
+  source?: string | null;
+  is_marketing_lead?: boolean;
+  marketing_source?: string | null;
+  priority_tag?: string | null;
+  commit_to_deal?: boolean;
+  meeting_booked_with?: string | null;
+  meeting_booked_from?: string | null;
+  use_case?: string[];
+  next_step?: string | null;
+  next_step_due_at?: string | null;
+  tags?: string[];
+  description?: string | null;
+  qualification_reason?: string | null;
+  /** Merged key by key on the server, so two people's MEDDPICC edits don't collide. */
+  qualification?: Record<string, unknown>;
+}
+
+export function updateDeal(dealId: string, patch: DealWrite) {
+  return apiFetch<unknown>(`/api/v1/deals/${dealId}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+/** Closed Lost requires a close reason; Closed Won takes one optionally. */
+export function moveDeal(dealId: string, stage: string, reason?: string | null, reasonDetail?: string | null) {
+  return apiFetch<unknown>(`/api/v1/deals/${dealId}/stage`, {
+    method: "PATCH",
+    body: JSON.stringify({ stage, reason: reason ?? null, reason_detail: reasonDetail ?? null }),
+  });
+}
+
+export interface BulkDealChange {
+  deal_ids: string[];
+  stage?: string;
+  reason?: string | null;
+  reason_detail?: string | null;
+  add_tags?: string[];
+  reassign?: boolean;
+  assigned_to_id?: string | null;
+}
+
+/** Up to 200 deals at a time; every move is checked first and the change is all-or-nothing. */
+export function updateDeals(change: BulkDealChange) {
+  return apiFetch<{ updated: number }>("/api/v1/deals/bulk-update", { method: "POST", body: JSON.stringify(change) });
+}
+
+export interface NewDeal extends DealWrite {
+  name: string;
+  company_id: string;
+  stage?: string;
+  /** Create even though the account already has a live deal with this name. */
+  confirm_duplicate?: boolean;
+}
+
+export interface DuplicateDeal {
+  id: string;
+  name: string;
+  stage: string;
+  created_at: string | null;
+}
+
+export function createDeal(deal: NewDeal) {
+  return apiFetch<{ id: string }>("/api/v1/deals/", { method: "POST", body: JSON.stringify(deal) });
+}
+
+/** Admins only: a soft delete, restorable from Settings → Trash. */
+export function deleteDeal(dealId: string) {
+  return apiFetch<unknown>(`/api/v1/deals/${dealId}`, { method: "DELETE" });
+}
+
+export function addDealComment(dealId: string, body: string) {
+  return apiFetch<unknown>(`/api/v1/deals/${dealId}/activities`, { method: "POST", body: JSON.stringify({ body }) });
+}
+
+export function linkDealContact(dealId: string, contactId: string, role?: string | null) {
+  return apiFetch<unknown>(`/api/v1/deals/${dealId}/contacts`, {
+    method: "POST",
+    body: JSON.stringify({ contact_id: contactId, role: role ?? null }),
+  });
+}
+
+export function unlinkDealContact(dealId: string, contactId: string) {
+  return apiFetch<unknown>(`/api/v1/deals/${dealId}/contacts/${contactId}`, { method: "DELETE" });
+}
+
 export interface SearchHit {
   id: string;
   kind: string;

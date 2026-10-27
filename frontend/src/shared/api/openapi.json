@@ -444,6 +444,25 @@
         "title": "AccountDetail",
         "type": "object"
       },
+      "AccountLink": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AccountLink",
+        "type": "object"
+      },
       "AccountListItem": {
         "properties": {
           "account_status": {
@@ -1457,6 +1476,1055 @@
         "title": "CompanyToAdd",
         "type": "object"
       },
+      "CurrencyTotal": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "total",
+          "count"
+        ],
+        "title": "CurrencyTotal",
+        "type": "object"
+      },
+      "DealBoard": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DealCard"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PipelineSummary"
+          }
+        },
+        "required": [
+          "items",
+          "summary"
+        ],
+        "title": "DealBoard",
+        "type": "object"
+      },
+      "DealCard": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementSignal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "close_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The real close date, set by hand.",
+            "title": "Close Date"
+          },
+          "close_date_est": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of meeting: drives analytics and the close-date filters.",
+            "title": "Close Date Est"
+          },
+          "commit": {
+            "title": "Commit",
+            "type": "boolean"
+          },
+          "contact_count": {
+            "title": "Contact Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_in_stage": {
+            "title": "Days In Stage",
+            "type": "integer"
+          },
+          "forecast_category": {
+            "enum": [
+              "commit",
+              "best_case",
+              "pipeline"
+            ],
+            "title": "Forecast Category",
+            "type": "string"
+          },
+          "geography": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geography"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health"
+          },
+          "health_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health Score"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_marketing_lead": {
+            "title": "Is Marketing Lead",
+            "type": "boolean"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "marketing_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marketing Source"
+          },
+          "meddpicc_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meddpicc Score"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "next_step_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step Due At"
+          },
+          "next_step_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step Updated At"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AE."
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "P0, P1 or P2.",
+            "title": "Priority"
+          },
+          "region": {
+            "description": "India, America or Rest of the World; empty when unset.",
+            "title": "Region",
+            "type": "string"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seller": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementSignal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stall_threshold_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stall Threshold Days"
+          },
+          "stalled": {
+            "description": "Longer in this stage than the workspace's threshold, in business days.",
+            "title": "Stalled",
+            "type": "boolean"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "use_case": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Use Case",
+            "type": "array"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "account",
+          "value",
+          "currency",
+          "owner",
+          "sdr",
+          "priority",
+          "health",
+          "health_score",
+          "close_date_est",
+          "close_date",
+          "days_in_stage",
+          "stalled",
+          "stall_threshold_days",
+          "next_step",
+          "next_step_updated_at",
+          "next_step_due_at",
+          "tags",
+          "contact_count",
+          "last_activity_at",
+          "seller",
+          "client",
+          "commit",
+          "meddpicc_score",
+          "forecast_category",
+          "source",
+          "geography",
+          "region",
+          "is_marketing_lead",
+          "marketing_source",
+          "use_case",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DealCard",
+        "type": "object"
+      },
+      "DealDetail": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementSignal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "close_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The real close date, set by hand.",
+            "title": "Close Date"
+          },
+          "close_date_est": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of meeting: drives analytics and the close-date filters.",
+            "title": "Close Date Est"
+          },
+          "close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason"
+          },
+          "close_reason_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Reason Detail"
+          },
+          "commit": {
+            "title": "Commit",
+            "type": "boolean"
+          },
+          "contact_count": {
+            "title": "Contact Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_in_stage": {
+            "title": "Days In Stage",
+            "type": "integer"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "email_cc_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "CC this on a thread and its emails land on the deal.",
+            "title": "Email Cc Address"
+          },
+          "email_cc_alias": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Cc Alias"
+          },
+          "external_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Source"
+          },
+          "forecast_category": {
+            "enum": [
+              "commit",
+              "best_case",
+              "pipeline"
+            ],
+            "title": "Forecast Category",
+            "type": "string"
+          },
+          "geography": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geography"
+          },
+          "health": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health"
+          },
+          "health_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health Score"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_marketing_lead": {
+            "title": "Is Marketing Lead",
+            "type": "boolean"
+          },
+          "journey": {
+            "items": {
+              "$ref": "#/components/schemas/StageVisit"
+            },
+            "title": "Journey",
+            "type": "array"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "marketing_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marketing Source"
+          },
+          "meddpicc": {
+            "$ref": "#/components/schemas/Meddpicc"
+          },
+          "meddpicc_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meddpicc Score"
+          },
+          "meeting_booked_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Booked From"
+          },
+          "meeting_booked_with": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Booked With"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "next_step_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step Due At"
+          },
+          "next_step_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step Updated At"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AE."
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "P0, P1 or P2.",
+            "title": "Priority"
+          },
+          "qualification_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualification Reason"
+          },
+          "region": {
+            "description": "India, America or Rest of the World; empty when unset.",
+            "title": "Region",
+            "type": "string"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seller": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementSignal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stakeholders": {
+            "items": {
+              "$ref": "#/components/schemas/Stakeholder"
+            },
+            "title": "Stakeholders",
+            "type": "array"
+          },
+          "stall_threshold_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stall Threshold Days"
+          },
+          "stalled": {
+            "description": "Longer in this stage than the workspace's threshold, in business days.",
+            "title": "Stalled",
+            "type": "boolean"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "use_case": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Use Case",
+            "type": "array"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "account",
+          "value",
+          "currency",
+          "owner",
+          "sdr",
+          "priority",
+          "health",
+          "health_score",
+          "close_date_est",
+          "close_date",
+          "days_in_stage",
+          "stalled",
+          "stall_threshold_days",
+          "next_step",
+          "next_step_updated_at",
+          "next_step_due_at",
+          "tags",
+          "contact_count",
+          "last_activity_at",
+          "seller",
+          "client",
+          "commit",
+          "meddpicc_score",
+          "forecast_category",
+          "source",
+          "geography",
+          "region",
+          "is_marketing_lead",
+          "marketing_source",
+          "use_case",
+          "created_at",
+          "updated_at",
+          "description",
+          "qualification_reason",
+          "meeting_booked_with",
+          "meeting_booked_from",
+          "email_cc_alias",
+          "email_cc_address",
+          "external_source",
+          "close_reason",
+          "close_reason_detail",
+          "meddpicc",
+          "stakeholders",
+          "journey"
+        ],
+        "title": "DealDetail",
+        "type": "object"
+      },
+      "DealOptions": {
+        "properties": {
+          "close_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Close Reasons",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "funnel": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Funnel",
+            "type": "object"
+          },
+          "geographies": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Geographies",
+            "type": "array"
+          },
+          "healths": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Healths",
+            "type": "array"
+          },
+          "marketing_sources": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Marketing Sources",
+            "type": "array"
+          },
+          "meddpicc_dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Meddpicc Dimensions",
+            "type": "array"
+          },
+          "meddpicc_levels": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Meddpicc Levels",
+            "type": "array"
+          },
+          "meeting_from": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Meeting From",
+            "type": "array"
+          },
+          "meeting_with": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Meeting With",
+            "type": "array"
+          },
+          "priorities": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Priorities",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "stage_rules": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Stage Rules",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageOption"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "use_cases": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Use Cases",
+            "type": "array"
+          },
+          "visible_cards": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Visible Cards",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages",
+          "funnel",
+          "visible_cards",
+          "stage_rules",
+          "priorities",
+          "healths",
+          "geographies",
+          "sources",
+          "marketing_sources",
+          "close_reasons",
+          "use_cases",
+          "meeting_with",
+          "meeting_from",
+          "meddpicc_levels",
+          "meddpicc_dimensions",
+          "tags",
+          "events"
+        ],
+        "title": "DealOptions",
+        "type": "object"
+      },
+      "EngagementSignal": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "description": "A snippet: the AI summary, the content or the subject.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "label": {
+            "description": "What happened, e.g. \"Email \u00b7 ana@acme.com\".",
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it matters, e.g. 'Client is engaging on pricing'.",
+            "title": "Reason"
+          },
+          "source_label": {
+            "title": "Source Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "label",
+          "source_label",
+          "detail",
+          "reason"
+        ],
+        "title": "EngagementSignal",
+        "type": "object"
+      },
       "EnrichmentRunRead": {
         "properties": {
           "account_id": {
@@ -1570,6 +2638,48 @@
           "source"
         ],
         "title": "FieldSource",
+        "type": "object"
+      },
+      "FunnelBucket": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "active",
+              "inactive",
+              "tofu",
+              "mofu",
+              "bofu",
+              "total"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "weighted": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CurrencyTotal"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Value \u00d7 stage probability, per currency; active and funnel buckets only.",
+            "title": "Weighted"
+          }
+        },
+        "required": [
+          "key",
+          "count",
+          "weighted"
+        ],
+        "title": "FunnelBucket",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1703,6 +2813,181 @@
           "flags"
         ],
         "title": "MeRead",
+        "type": "object"
+      },
+      "Meddpicc": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/MeddpiccDimension"
+            },
+            "title": "Dimensions",
+            "type": "array"
+          },
+          "forecast_category": {
+            "enum": [
+              "commit",
+              "best_case",
+              "pipeline"
+            ],
+            "title": "Forecast Category",
+            "type": "string"
+          },
+          "green": {
+            "title": "Green",
+            "type": "integer"
+          },
+          "red": {
+            "title": "Red",
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "yellow": {
+            "title": "Yellow",
+            "type": "integer"
+          },
+          "yellows": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Yellows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "score",
+          "forecast_category",
+          "green",
+          "yellow",
+          "red",
+          "blockers",
+          "yellows",
+          "dimensions"
+        ],
+        "title": "Meddpicc",
+        "type": "object"
+      },
+      "MeddpiccDimension": {
+        "properties": {
+          "ai_confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Confidence"
+          },
+          "ai_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Reason"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "flag": {
+            "enum": [
+              "green",
+              "yellow",
+              "red"
+            ],
+            "title": "Flag",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "level",
+          "flag",
+          "notes",
+          "summary",
+          "updated_at",
+          "contact_name",
+          "ai_reason",
+          "ai_confidence"
+        ],
+        "title": "MeddpiccDimension",
         "type": "object"
       },
       "Option": {
@@ -2064,6 +3349,47 @@
           "label"
         ],
         "title": "PicklistOption",
+        "type": "object"
+      },
+      "PipelineSummary": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/FunnelBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "committed": {
+            "title": "Committed",
+            "type": "integer"
+          },
+          "missing_close": {
+            "title": "Missing Close",
+            "type": "integer"
+          },
+          "needs_attention": {
+            "title": "Needs Attention",
+            "type": "integer"
+          },
+          "overdue_close": {
+            "title": "Overdue Close",
+            "type": "integer"
+          },
+          "stalled": {
+            "title": "Stalled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "buckets",
+          "needs_attention",
+          "stalled",
+          "overdue_close",
+          "missing_close",
+          "committed"
+        ],
+        "title": "PipelineSummary",
         "type": "object"
       },
       "Preference": {
@@ -3065,6 +4391,189 @@
         "title": "SourceInfo",
         "type": "object"
       },
+      "StageOption": {
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "group": {
+            "enum": [
+              "active",
+              "closed"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "probability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probability"
+          },
+          "stall_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stall Days"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "color",
+          "group",
+          "probability",
+          "stall_days"
+        ],
+        "title": "StageOption",
+        "type": "object"
+      },
+      "StageVisit": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entered_at": {
+            "format": "date-time",
+            "title": "Entered At",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "left_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "label",
+          "entered_at",
+          "left_at",
+          "by",
+          "reason"
+        ],
+        "title": "StageVisit",
+        "type": "object"
+      },
+      "Stakeholder": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "email",
+          "persona",
+          "role"
+        ],
+        "title": "Stakeholder",
+        "type": "object"
+      },
       "TeamMember": {
         "properties": {
           "email": {
@@ -3857,6 +5366,469 @@
         "summary": "Get Account History",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/v2/deals": {
+      "get": {
+        "description": "Every live deal matching the filters, with the board's signals and the funnel summary.\n\nThe whole team sees the whole pipeline; filtering happens here so the board,\ntable, counts and exports always agree.",
+        "operationId": "list_deals",
+        "parameters": [
+          {
+            "description": "Your time zone, for 'overdue' and 'this week'.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "description": "Your time zone, for 'overdue' and 'this week'.",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Deals where you're the AE or the SDR.",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Deals where you're the AE or the SDR.",
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Stage",
+              "type": "array"
+            }
+          },
+          {
+            "description": "AE user ids; __unassigned__ for none.",
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AE user ids; __unassigned__ for none.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Owner",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sdr",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Sdr",
+              "type": "array"
+            }
+          },
+          {
+            "description": "India, America, Rest of the World, or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "India, America, Rest of the World, or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Tag",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Source",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Channels; __any__ for every marketing lead, __none__ for none.",
+            "in": "query",
+            "name": "marketing",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Channels; __any__ for every marketing lead, __none__ for none.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Marketing",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Event",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Priority",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "health",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Health",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "close",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "overdue",
+                  "this_week",
+                  "next_30",
+                  "missing"
+                ],
+                "type": "string"
+              },
+              "title": "Close",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "close_month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{4}-\\d{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Close Month"
+            }
+          },
+          {
+            "in": "query",
+            "name": "next_step",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "has",
+                  "missing"
+                ],
+                "type": "string"
+              },
+              "title": "Next Step",
+              "type": "array"
+            }
+          },
+          {
+            "description": "No touch for 7+, 14+ or 30+ days, or none ever.",
+            "in": "query",
+            "name": "activity",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "No touch for 7+, 14+ or 30+ days, or none ever.",
+              "items": {
+                "enum": [
+                  "7d",
+                  "14d",
+                  "30d",
+                  "none"
+                ],
+                "type": "string"
+              },
+              "title": "Activity",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "contacts",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "enum": [
+                  "has",
+                  "missing"
+                ],
+                "type": "string"
+              },
+              "title": "Contacts",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "committed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Committed",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Open deals with no next step or contact, an overdue next step, or no touch in 14 days.",
+            "in": "query",
+            "name": "needs_attention",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Open deals with no next step or contact, an overdue next step, or no touch in 14 days.",
+              "title": "Needs Attention",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stalled",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Stalled",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Deals",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/options": {
+      "get": {
+        "operationId": "get_deal_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Deal Options",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}": {
+      "get": {
+        "operationId": "get_deal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/history": {
+      "get": {
+        "description": "Who changed what: field edits from any writer, stage moves with their close reasons, MEDDPICC.",
+        "operationId": "get_deal_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryEntry"
+                  },
+                  "title": "Response Get Deal History",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal History",
+        "tags": [
+          "deals"
         ]
       }
     },
@@ -5394,6 +7366,78 @@
           }
         },
         "summary": "Get Account Timeline",
+        "tags": [
+          "timeline"
+        ]
+      }
+    },
+    "/api/v2/timeline/deals/{deal_id}": {
+      "get": {
+        "description": "The deal's emails, notes and stage moves, its stakeholders' calls and touches, and its meetings.",
+        "operationId": "get_deal_timeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelinePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal Timeline",
         "tags": [
           "timeline"
         ]

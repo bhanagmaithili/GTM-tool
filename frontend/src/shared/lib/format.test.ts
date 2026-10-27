@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatMoney, formatNumber, formatRelative, humanize, initials } from "./format";
+import { formatDay, formatMoney, formatNumber, formatRelative, humanize, initials } from "./format";
 
 describe("format helpers", () => {
   it("shows a dash for missing values", () => {
@@ -29,5 +29,12 @@ describe("format helpers", () => {
     expect(initials("Jordan Blake")).toBe("JB");
     expect(initials("Cher")).toBe("C");
     expect(initials(null)).toBe("?");
+  });
+});
+
+describe("formatDay", () => {
+  it("keeps a date-only value on its calendar day in any time zone", () => {
+    expect(formatDay("2027-02-12")).toBe(new Date(2027, 1, 12).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }));
+    expect(formatDay(null)).toBe("—");
   });
 });

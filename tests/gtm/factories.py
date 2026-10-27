@@ -10,6 +10,7 @@ from sqlalchemy import func, insert, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.platform.config import get_settings
+from gtm.platform.types import utc_now_naive
 
 
 async def make_user(
@@ -106,3 +107,42 @@ async def make_prospect(
     }
     await session.execute(insert(ProspectRecord).values(**values))
     return prospect_id
+
+
+async def make_deal(session: AsyncSession, account_id: uuid.UUID | None, *, name: str = "Acme - Beacon", stage: str = "demo_done", **columns: Any) -> uuid.UUID:
+    """A deal; any column can be set (JSON included)."""
+    from gtm.modules.deals.models import DealRecord
+
+    deal_id = uuid.uuid4()
+    values = {
+        "id": deal_id,
+        "company_id": account_id,
+        "name": name,
+        "stage": stage,
+        "pipeline_type": "deal",
+        "email_cc_alias": f"deal-{deal_id.hex[:12]}",
+        "tags": [],
+        "use_case": [],
+        "created_at": func.now(),
+        "updated_at": func.now(),
+        **columns,
+    }
+    await session.execute(insert(DealRecord).values(**values))
+    return deal_id
+
+
+async def link_stakeholder(session: AsyncSession, deal_id: uuid.UUID, contact_id: uuid.UUID, role: str | None = None) -> None:
+    await session.execute(
+        text("INSERT INTO deal_contacts (deal_id, contact_id, role, added_at) VALUES (:d, :c, :r, now())"),
+        {"d": deal_id, "c": contact_id, "r": role},
+    )
+
+
+async def add_activity(session: AsyncSession, **columns: Any) -> uuid.UUID:
+    """An activity row (call, email, linkedin, stage_change, ...)."""
+    activity_id = uuid.uuid4()
+    values = {"id": activity_id, "created_at": utc_now_naive(), **columns}
+    names = ", ".join(values)
+    params = ", ".join(f":{key}" for key in values)
+    await session.execute(text(f"INSERT INTO activities ({names}) VALUES ({params})"), values)
+    return activity_id

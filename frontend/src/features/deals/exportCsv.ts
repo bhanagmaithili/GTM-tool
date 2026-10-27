@@ -1,0 +1,44 @@
+import type { DealCard, DealOptions } from "@/shared/api/generated/model";
+import { toCsv } from "@/shared/lib/csv";
+import { humanize } from "@/shared/lib/format";
+import { labelOf } from "@/shared/lib/picklists";
+
+/** The classic Pipeline export's columns, from the same filtered deals the board shows. */
+export function dealsCsv(rows: DealCard[], options: DealOptions | undefined): string {
+  const stage = (id: string) => options?.stages.find((s) => s.id === id)?.label ?? humanize(id);
+  const header = [
+    "Deal Name", "Company", "Stage", "Value", "Currency", "Owner", "SDR", "Geography", "Health", "Health Score", "Priority", "Commit",
+    "Date of Meeting", "Close Date", "Days In Stage", "Stalled", "Last Activity", "Contacts", "Tags", "Next Step", "Source",
+    "Marketing Lead", "Marketing Source", "Forecast", "MEDDPICC Score", "Deal ID", "Created",
+  ];
+  const lines = rows.map((d) => [
+    d.name,
+    d.account?.name,
+    stage(d.stage),
+    d.value,
+    d.currency,
+    d.owner?.name,
+    d.sdr?.name,
+    d.region || d.geography,
+    labelOf(options?.healths, d.health),
+    d.health_score,
+    d.priority,
+    d.commit ? "Yes" : "No",
+    d.close_date_est,
+    d.close_date,
+    d.days_in_stage,
+    d.stalled ? "Yes" : "No",
+    d.last_activity_at?.slice(0, 10),
+    d.contact_count,
+    d.tags.join("; "),
+    d.next_step,
+    labelOf(options?.sources, d.source),
+    d.is_marketing_lead ? "Yes" : "No",
+    d.marketing_source,
+    d.forecast_category.replace("_", " "),
+    d.meddpicc_score,
+    d.id,
+    d.created_at.slice(0, 10),
+  ]);
+  return toCsv([header, ...lines]);
+}

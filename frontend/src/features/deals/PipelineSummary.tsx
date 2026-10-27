@@ -1,0 +1,135 @@
+import type { ReactNode } from "react";
+
+import type { PipelineSummary as Summary } from "@/shared/api/generated/model";
+import { cn } from "@/shared/lib/cn";
+import { formatNumber } from "@/shared/lib/format";
+import { describeTotals } from "@/shared/lib/money";
+import { Skeleton, Tooltip } from "@/shared/ui";
+import type { DealListState } from "./useDealListState";
+
+const BUCKETS: Record<string, { label: string; hint: string }> = {
+  active: { label: "Active", hint: "Deals in the stages counted as active" },
+  inactive: { label: "Inactive", hint: "Won, lost, parked and nurture stages" },
+  tofu: { label: "ToFU", hint: "Top of the funnel" },
+  mofu: { label: "MoFU", hint: "Middle of the funnel" },
+  bofu: { label: "BoFU", hint: "Bottom of the funnel" },
+  total: { label: "Total", hint: "Every deal matching the filters" },
+};
+
+interface Toggle {
+  key: "needs_attention" | "stalled" | "overdue_close" | "missing_close" | "committed";
+  label: string;
+  hint: string;
+  dot: string;
+  isActive: (state: DealListState) => boolean;
+  apply: (state: DealListState) => Partial<DealListState>;
+  clear: (state: DealListState) => Partial<DealListState>;
+}
+
+const without = (values: string[], value: string) => values.filter((item) => item !== value);
+
+const TOGGLES: Toggle[] = [
+  {
+    key: "needs_attention",
+    label: "Needs attention",
+    hint: "Open deals with no next step or stakeholder, an overdue next step, or no touch in 14 days",
+    dot: "bg-tag-purple-fg",
+    isActive: (s) => s.needs_attention,
+    apply: () => ({ needs_attention: true }),
+    clear: () => ({ needs_attention: false }),
+  },
+  {
+    key: "stalled",
+    label: "Stalled",
+    hint: "Longer in their stage than the workspace's threshold (business days)",
+    dot: "bg-tag-amber-fg",
+    isActive: (s) => s.stalled,
+    apply: () => ({ stalled: true }),
+    clear: () => ({ stalled: false }),
+  },
+  {
+    key: "overdue_close",
+    label: "Date passed",
+    hint: "Open deals whose date of meeting is in the past",
+    dot: "bg-tag-red-fg",
+    isActive: (s) => s.close.includes("overdue"),
+    apply: (s) => ({ close: [...without(s.close, "overdue"), "overdue"] }),
+    clear: (s) => ({ close: without(s.close, "overdue") }),
+  },
+  {
+    key: "missing_close",
+    label: "No date",
+    hint: "Open deals with no date of meeting",
+    dot: "bg-tag-gray-fg",
+    isActive: (s) => s.close.includes("missing"),
+    apply: (s) => ({ close: [...without(s.close, "missing"), "missing"] }),
+    clear: (s) => ({ close: without(s.close, "missing") }),
+  },
+  {
+    key: "committed",
+    label: "Committed",
+    hint: "The AE has committed to closing them",
+    dot: "bg-tag-green-fg",
+    isActive: (s) => s.committed,
+    apply: () => ({ committed: true }),
+    clear: () => ({ committed: false }),
+  },
+];
+
+interface Props {
+  summary: Summary | undefined;
+  visibleCards: string[] | undefined;
+  state: DealListState;
+  update: (patch: Partial<DealListState>) => void;
+  actions?: ReactNode;
+}
+
+/** The funnel over the filtered deals (weighted by stage probability), then the hygiene counts that filter on click. */
+export function PipelineSummary({ summary, visibleCards, state, update, actions }: Props) {
+  const cards = summary?.buckets.filter((bucket) => !visibleCards || visibleCards.includes(bucket.key));
+  return (
+    <div className="flex flex-col border-b border-line">
+      <div className="flex gap-2 overflow-x-auto px-4 pt-3 pb-2.5 md:px-6">
+        {cards
+          ? cards.map((bucket) => {
+              const meta = BUCKETS[bucket.key];
+              const weighted = bucket.weighted?.length ? describeTotals(bucket.weighted) : null;
+              return (
+                <Tooltip key={bucket.key} content={weighted ? `${meta.hint}. Weighted by stage probability: ${weighted.title}` : meta.hint}>
+                  <div className="min-w-24 shrink-0 rounded-lg border border-line px-3 py-2">
+                    <div className="text-xs text-fg-muted">{meta.label}</div>
+                    <div className="text-lg font-semibold tracking-tight text-fg tabular-nums">{formatNumber(bucket.count)}</div>
+                    {weighted ? <div className="text-xs text-fg-subtle tabular-nums">wtd {weighted.text}</div> : <div className="text-xs text-transparent">–</div>}
+                  </div>
+                </Tooltip>
+              );
+            })
+          : Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-[4.25rem] w-24 shrink-0" />)}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5 px-3 pb-1.5 text-sm md:px-5">
+        {TOGGLES.map((toggle) => {
+          const active = toggle.isActive(state);
+          const value = summary?.[toggle.key];
+          return (
+            <Tooltip key={toggle.key} content={toggle.hint}>
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => update(active ? toggle.clear(state) : toggle.apply(state))}
+                className={cn(
+                  "inline-flex h-6 items-center gap-1.5 rounded-md px-2 whitespace-nowrap tabular-nums transition-colors",
+                  active ? "bg-ink text-ink-fg" : "text-fg-muted hover:bg-surface-overlay hover:text-fg",
+                )}
+              >
+                <span aria-hidden className={cn("size-1.5 rounded-full", active ? "bg-ink-fg" : toggle.dot)} />
+                {toggle.label}
+                <span className={cn("font-medium", !active && "text-fg")}>{value === undefined ? "–" : formatNumber(value)}</span>
+              </button>
+            </Tooltip>
+          );
+        })}
+        {actions ? <div className="ml-auto flex items-center gap-1">{actions}</div> : null}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,169 @@
+"""One deal in full: MEDDPICC with evidence, stakeholders, stage journey and history."""
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.deals import meddpicc
+from gtm.modules.deals.board import Card, attach_engagement, load_cards, to_card
+from gtm.modules.deals.models import DealContactRecord, StageHistoryRecord
+from gtm.modules.deals.schemas import DealDetail, Meddpicc, MeddpiccDimension, Stakeholder, StageVisit
+from gtm.modules.deals.stages import PipelineSettings
+from gtm.modules.deals.stages import load as load_settings
+from gtm.modules.deals.vocabulary import ENTITY, MEDDPICC_FIELDS
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform import picklists
+from gtm.platform.audit import history as audit_history
+from gtm.platform.config import get_settings
+from gtm.platform.errors import NotFound
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import HistoryEntry, PersonRef
+
+PERSON_FIELDS = ("assigned_to_id", "sdr_id")
+LEVELS = ("Not Started", "Identified", "Validated", "Confirmed")
+
+
+def _meddpicc(qualification: Any) -> Meddpicc:
+    matrix = meddpicc.flag_matrix(qualification)
+    levels, notes = meddpicc.levels(qualification), meddpicc.details(qualification)
+    data = qualification if isinstance(qualification, dict) else {}
+    ai = (data.get("meddpicc_ai") or {}).get("dimensions") if isinstance(data.get("meddpicc_ai"), dict) else {}
+    dimensions = []
+    for key in MEDDPICC_FIELDS:
+        detail, guess = notes.get(key) or {}, (ai or {}).get(key) if isinstance(ai, dict) else None
+        contact = detail.get("contact") if isinstance(detail.get("contact"), dict) else {}
+        dimensions.append(MeddpiccDimension(
+            key=key, label=meddpicc.LABELS[key], level=levels[key], flag=matrix["flags"][key],
+            notes=detail.get("notes") if isinstance(detail.get("notes"), str) else None,
+            summary=detail.get("summary") if isinstance(detail.get("summary"), str) else None,
+            updated_at=meddpicc.evidence_updated_at(detail),
+            contact_name=contact.get("name") if isinstance(contact.get("name"), str) else None,
+            ai_reason=guess.get("reason") if isinstance(guess, dict) else None,
+            ai_confidence=guess.get("confidence") if isinstance(guess, dict) else None,
+        ))  # fmt: skip
+    return Meddpicc(
+        score=meddpicc.score(qualification), forecast_category=matrix["forecast_category"], green=matrix["green"],
+        yellow=matrix["yellow"], red=matrix["red"], blockers=matrix["blockers"], yellows=matrix["yellows"],
+        dimensions=dimensions,
+    )  # fmt: skip
+
+
+async def _stakeholders(session: AsyncSession, deal_id: uuid.UUID) -> list[Stakeholder]:
+    rows = await session.execute(
+        select(DealContactRecord.role, ProspectRecord)
+        .join(ProspectRecord, ProspectRecord.id == DealContactRecord.contact_id)
+        .where(DealContactRecord.deal_id == deal_id)
+        .order_by(DealContactRecord.added_at.asc().nulls_last())
+    )
+    return [
+        Stakeholder(id=p.id, name=p.name or p.email or "Unnamed", title=p.title, email=p.email, persona=p.persona, role=role)
+        for role, p in rows.all()
+    ]
+
+
+async def _journey(session: AsyncSession, card: Card, settings: PipelineSettings) -> list[StageVisit]:
+    rows = (
+        await session.execute(
+            select(StageHistoryRecord, UserRecord)
+            .outerjoin(UserRecord, UserRecord.id == StageHistoryRecord.changed_by_id)
+            .where(StageHistoryRecord.deal_id == card.deal.id)
+            .order_by(StageHistoryRecord.changed_at.asc())
+        )
+    ).all()
+    if not rows:
+        entered = card.deal.stage_entered_at or card.deal.created_at
+        return [StageVisit(stage=card.deal.stage, label=settings.label(card.deal.stage), entered_at=entered, left_at=None, by=None, reason=None)]
+    visits = []
+    for index, (row, user) in enumerate(rows):
+        left = rows[index + 1][0].changed_at if index + 1 < len(rows) else None
+        visits.append(StageVisit(
+            stage=row.to_stage, label=settings.label(row.to_stage), entered_at=row.changed_at, left_at=left,
+            by=PersonRef(id=user.id, name=user.name) if user else None, reason=row.reason,
+        ))  # fmt: skip
+    return visits
+
+
+def cc_address(alias: str | None) -> str | None:
+    """The shared inbox's plus-address for a deal: sales+acme@beacon.li."""
+    inbox = get_settings().gmail_shared_inbox.strip()
+    if not alias or "@" not in inbox:
+        return None
+    local, _, domain = inbox.partition("@")
+    return f"{local}+{alias}@{domain}"
+
+
+async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
+    settings = await load_settings(session)
+    cards = await load_cards(session, settings, deal_id=deal_id)
+    if not cards:
+        raise NotFound("This deal doesn't exist or was deleted.")
+    card = cards[0]
+    await attach_engagement(session, [card])
+    d = card.deal
+    qualification = d.qualification if isinstance(d.qualification, dict) else {}
+    return DealDetail(
+        **to_card(card),
+        description=d.description, qualification_reason=d.qualification_reason,
+        meeting_booked_with=d.meeting_booked_with, meeting_booked_from=d.meeting_booked_from,
+        email_cc_alias=d.email_cc_alias, email_cc_address=cc_address(d.email_cc_alias), external_source=d.external_source,
+        close_reason=qualification.get("close_reason"), close_reason_detail=qualification.get("close_reason_detail"),
+        meddpicc=_meddpicc(qualification), stakeholders=await _stakeholders(session, d.id),
+        journey=await _journey(session, card, settings),
+    )  # fmt: skip
+
+
+def qualification_changes(before: Any, after: Any) -> dict[str, dict[str, object]]:
+    """A qualification JSON edit as readable changes: MEDDPICC levels, evidence, close reason."""
+    old, new = meddpicc.levels(before), meddpicc.levels(after)
+    old_notes, new_notes = meddpicc.details(before), meddpicc.details(after)
+    changes: dict[str, dict[str, object]] = {}
+    for key in MEDDPICC_FIELDS:
+        label = f"MEDDPICC {meddpicc.LABELS[key]}"
+        if old[key] != new[key]:
+            changes[label] = {"from": LEVELS[old[key]], "to": LEVELS[new[key]]}
+        if (old_notes.get(key) or {}).get("notes") != (new_notes.get(key) or {}).get("notes"):
+            changes[f"{label} evidence"] = {"from": (old_notes.get(key) or {}).get("notes"), "to": (new_notes.get(key) or {}).get("notes")}
+    for key in ("close_reason", "close_reason_detail"):
+        was = before.get(key) if isinstance(before, dict) else None
+        now = after.get(key) if isinstance(after, dict) else None
+        if was != now:
+            changes[key] = {"from": was, "to": now}
+    return changes
+
+
+async def get_history(session: AsyncSession, deal_id: uuid.UUID, *, limit: int = 50) -> list[HistoryEntry]:
+    rows = await audit_history(session, "deals", deal_id, limit=limit)
+    people = {row.actor_id for row in rows if row.actor_id}
+    for row in rows:
+        for field in PERSON_FIELDS:
+            for value in ((row.changes or {}).get(field) or {}).values():
+                if value:
+                    people.add(uuid.UUID(str(value)))
+    users = {u.id: u for u in await session.scalars(select(UserRecord).where(UserRecord.id.in_(people)))} if people else {}
+    name = lambda value: users[uuid.UUID(str(value))].name if value and uuid.UUID(str(value)) in users else None  # noqa: E731
+    reasons = {option.value: option.label for option in await picklists.options(session, ENTITY, "close_reason")}
+
+    entries = []
+    for row in rows:
+        actor = PersonRef(id=row.actor_id, name=users[row.actor_id].name) if row.actor_id in users else None
+        if row.action != "update":
+            entries.append(HistoryEntry(occurred_at=row.occurred_at, actor=actor, kind="created" if row.action == "insert" else "deleted"))
+            continue
+        changes = dict(row.changes or {})
+        if "qualification" in changes:
+            q = changes.pop("qualification") or {}
+            changes.update(qualification_changes(q.get("from"), q.get("to")))
+        for field in PERSON_FIELDS:
+            if field in changes:
+                changes[field] = {side: name(value) for side, value in changes[field].items()}
+        code = (changes.pop("close_reason", None) or {}).get("to")
+        detail = (changes.pop("close_reason_detail", None) or {}).get("to")
+        reason = " — ".join(str(part) for part in (reasons.get(str(code), code), detail) if part) or None
+        if "stage" in changes:
+            entries.append(HistoryEntry(occurred_at=row.occurred_at, actor=actor, kind="status", changes={"stage": changes.pop("stage")}, reason=reason))
+        if changes:
+            entries.append(HistoryEntry(occurred_at=row.occurred_at, actor=actor, kind="changed", changes=changes))
+    return entries

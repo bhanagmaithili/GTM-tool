@@ -58,7 +58,7 @@ export interface NavGroup {
 export const NAV: NavGroup[] = [
   {
     items: [
-      { label: "Pipeline", icon: KanbanSquare, to: "/pipeline", also: ["/deals"] },
+      { label: "Pipeline", icon: KanbanSquare, to: "/pipeline", rebuilt: { to: "/deals", flag: "deals_v2" }, also: ["/deals"] },
       { label: "Tasks", icon: ListChecks, to: "/tasks", badge: "tasks" },
       { label: "Meetings", icon: CalendarDays, to: "/meetings", also: ["/pre-meeting-assistance"] },
     ],
@@ -99,7 +99,7 @@ export const NAV: NavGroup[] = [
 ];
 
 /** Paths whose pages are rebuilt: they lay themselves out instead of sitting in the classic content frame. */
-const REBUILT_PREFIXES = ["/accounts", "/prospects"];
+const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals"];
 
 export function isRebuiltPath(pathname: string): boolean {
   return REBUILT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -118,6 +118,11 @@ export function isActive(item: NavItem, pathname: string, flags: readonly string
 
 /** Send links into rebuilt pages when the user is on their pilot. */
 export function preferRebuilt(link: string, flags: readonly string[]): string {
+  if (flags.includes("deals_v2")) {
+    const deal = /^\/(?:pipeline\?(?:.*&)?deal=|deals\/)([0-9a-f-]{36})(?:[&#].*)?$/i.exec(link);
+    if (deal) return `/deals/${deal[1]}`;
+    if (link === "/pipeline" || link.startsWith("/pipeline?")) return link.replace("/pipeline", "/deals");
+  }
   if (flags.includes("prospects_v2")) {
     const match = /^\/(?:account-sourcing\/contacts|contacts)\/([0-9a-f-]{36})(?:[?#].*)?$/i.exec(link);
     if (match) return `/prospects/${match[1]}`;

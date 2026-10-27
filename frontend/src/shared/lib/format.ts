@@ -9,6 +9,13 @@ export function formatDate(value: string | Date | null | undefined): string {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** A date with no time ("2027-02-12"), as that calendar day wherever the reader is. */
+export function formatDay(value: string | null | undefined): string {
+  const match = value ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+  if (!match) return formatDate(value);
+  return formatDate(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+}
+
 export function formatDateTime(value: string | Date | null | undefined): string {
   if (!value) return EMPTY;
   const date = typeof value === "string" ? new Date(value) : value;

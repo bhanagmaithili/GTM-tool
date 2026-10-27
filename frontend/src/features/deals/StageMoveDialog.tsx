@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useState } from "react";
+
+import type { DealOptions } from "@/shared/api/generated/model";
+import { useGetDeal } from "@/shared/api/generated/deals/deals";
+import { hasFlag, labelOf } from "@/shared/lib/picklists";
+import { Button, Dialog, Field, MultiSelect, Segmented, Select, Skeleton, Textarea } from "@/shared/ui";
+import { useMoveDeal, type GateNote } from "./useMoveDeal";
+
+export interface PendingMove {
+  deal: { id: string; name: string; stage: string; account: { id: string } | null; use_case: string[] };
+  to: string;
+}
+
+interface Props {
+  move: PendingMove | null;
+  options: DealOptions | undefined;
+  onClose: () => void;
+}
+
+/** What the rep picked, plus anything someone else added since the board loaded. */
+function mergeUseCases(picked: string[], current: string[], prefilled: string[]): string[] {
+  const seen = new Set(prefilled);
+  return [...new Set([...picked, ...current.filter((option) => !seen.has(option))])];
+}
+
+const gateKeys = (options: DealOptions | undefined, stage: string) =>
+  (options?.meddpicc_dimensions ?? []).map((d) => d.value).filter((key) => hasFlag(options?.stage_rules, stage, `gate_${key}`));
+
+/**
+ * Confirm a stage move, asking only what the target stage needs (per the
+ * workspace's stage rules): a close reason, MEDDPICC evidence, use cases.
+ */
+export function StageMoveDialog({ move, options, onClose }: Props) {
+  const to = move?.to ?? "";
+  const label = (id: string) => options?.stages.find((stage) => stage.id === id)?.label ?? id;
+  const needsReason = hasFlag(options?.stage_rules, to, "requires_close_reason");
+  const asksReason = needsReason || hasFlag(options?.stage_rules, to, "asks_close_reason");
+  const needsUseCase = hasFlag(options?.stage_rules, to, "requires_use_case");
+  const gates = useMemo(() => gateKeys(options, to), [options, to]);
+  const detail = useGetDeal(move?.deal.id ?? "", { query: { enabled: Boolean(move && gates.length) } });
+  const [reason, setReason] = useState("");
+  const [reasonDetail, setReasonDetail] = useState("");
+  const [useCases, setUseCases] = useState<string[]>([]);
+  const [notes, setNotes] = useState<Record<string, GateNote>>({});
+  const save = useMoveDeal();
+
+  useEffect(() => {
+    setReason("");
+    setReasonDetail("");
+    setUseCases(move?.deal.use_case ?? []);
+  }, [move]);
+  useEffect(() => {
+    const dims = new Map((detail.data?.meddpicc.dimensions ?? []).map((d) => [d.key, d]));
+    setNotes(Object.fromEntries(gates.map((key) => [key, { key, current: dims.get(key)?.level ?? 0, level: Math.max(1, dims.get(key)?.level ?? 1), notes: dims.get(key)?.notes ?? "" }])));
+  }, [detail.data, gates]);
+
+  if (!move) return null;
+  const blocked = (needsReason && !reason) || (needsUseCase && useCases.length === 0);
+  const confirm = () =>
+    save.mutate(
+      {
+        dealId: move.deal.id,
+        dealName: move.deal.name,
+        accountId: move.deal.account?.id ?? null,
+        to,
+        toLabel: label(to),
+        reason: asksReason ? reason || null : null,
+        reasonDetail: asksReason ? reasonDetail.trim() || null : null,
+        notes: Object.values(notes),
+        useCases: needsUseCase ? mergeUseCases(useCases, detail.data?.use_case ?? move.deal.use_case, move.deal.use_case) : undefined,
+      },
+      { onSuccess: onClose },
+    );
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && !save.isPending && onClose()}
+      title="Move this deal?"
+      description={`${move.deal.name}: ${label(move.deal.stage)} → ${label(to)}`}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={save.isPending}>
+            Cancel
+          </Button>
+          <Button variant="primary" loading={save.isPending} disabled={blocked} onClick={confirm}>
+            Yes, move it
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {asksReason ? (
+          <>
+            <Field label={needsReason ? "Close reason" : "Close reason (optional)"}>
+              <Select value={reason} onChange={(event) => setReason(event.target.value)}>
+                <option value="">{needsReason ? "Pick a reason" : "No reason"}</option>
+                {options?.close_reasons.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Detail" hint="Powers the win/loss rollup.">
+              <Textarea value={reasonDetail} onChange={(event) => setReasonDetail(event.target.value)} placeholder="What happened, in a sentence" />
+            </Field>
+          </>
+        ) : null}
+        {needsUseCase ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-fg">Use cases (at least one)</span>
+            <MultiSelect label="Use cases" options={(options?.use_cases ?? []).map((o) => ({ value: o.value, label: o.label }))} value={useCases} onChange={setUseCases} />
+            <span className="text-xs text-fg-muted">Also added to the account.</span>
+          </div>
+        ) : null}
+        {gates.length ? (
+          detail.isLoading ? (
+            <Skeleton className="h-32" />
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-fg-muted">What do we know for this stage? Optional, but it moves the forecast: levels only go up.</p>
+              {gates.map((key) => {
+                const note = notes[key];
+                if (!note) return null;
+                const hint = options?.meddpicc_dimensions.find((d) => d.value === key)?.hint ?? undefined;
+                return (
+                  <div key={key} className="flex flex-col gap-1.5 rounded-lg border border-line p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-fg">{labelOf(options?.meddpicc_dimensions, key)}</span>
+                      <Segmented
+                        label={`${labelOf(options?.meddpicc_dimensions, key)} level`}
+                        options={(options?.meddpicc_levels ?? []).filter((o) => o.value !== "0").map((o) => ({ value: o.value, label: o.label }))}
+                        value={String(note.level)}
+                        onChange={(value) => setNotes({ ...notes, [key]: { ...note, level: Number(value) } })}
+                      />
+                    </div>
+                    <Textarea aria-label={`${labelOf(options?.meddpicc_dimensions, key)} evidence`} placeholder={hint} value={note.notes} onChange={(event) => setNotes({ ...notes, [key]: { ...note, notes: event.target.value } })} />
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : null}
+        {!asksReason && !needsUseCase && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
+      </div>
+    </Dialog>
+  );
+}

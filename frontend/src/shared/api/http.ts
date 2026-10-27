@@ -22,14 +22,17 @@ export class ApiError extends Error {
   readonly title: string;
   readonly detail?: string;
   readonly fieldErrors: FieldError[];
+  /** The response body as sent, for endpoints that add context (a duplicate's id, say). */
+  readonly body?: unknown;
 
-  constructor(status: number, title: string, detail?: string, fieldErrors: FieldError[] = []) {
+  constructor(status: number, title: string, detail?: string, fieldErrors: FieldError[] = [], body?: unknown) {
     super(detail || title);
     this.name = "ApiError";
     this.status = status;
     this.title = title;
     this.detail = detail;
     this.fieldErrors = fieldErrors;
+    this.body = body;
   }
 
   static fromBody(status: number, body: unknown): ApiError {
@@ -38,7 +41,7 @@ export class ApiError extends Error {
       const title = typeof problem.title === "string" ? problem.title : `Request failed (${status})`;
       const detail = typeof problem.detail === "string" ? problem.detail : undefined;
       const errors = Array.isArray(problem.errors) ? (problem.errors as FieldError[]) : [];
-      return new ApiError(status, title, detail, errors);
+      return new ApiError(status, title, detail, errors, body);
     }
     return new ApiError(status, `Request failed (${status})`, typeof body === "string" ? body : undefined);
   }

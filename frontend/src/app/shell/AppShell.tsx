@@ -132,10 +132,8 @@ export default function AppShell() {
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ViewAsBanner />
-      {/* The slot keeps the classic launcher's placement rules from index.css. */}
-      <div className="zippy-launcher-slot">
-        <ZippyLauncher />
-      </div>
+      {/* Zippy opens from "Ask Zippy" in the sidebar (or ⌘J); no floating button over the work. */}
+      <ZippyLauncher floating={false} />
     </ZippyProvider>
   );
 }

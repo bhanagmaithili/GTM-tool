@@ -1,0 +1,205 @@
+"""The pipeline: every live deal with what the board needs, filtered and summarised."""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.deals import engagement, meddpicc
+from gtm.modules.deals.filters import DealFilters, matches, matches_engagement, needs_attention, region
+from gtm.modules.deals.models import DealContactRecord, DealRecord
+from gtm.modules.deals.schemas import (
+    AccountLink,
+    CurrencyTotal,
+    DealBoard,
+    DealCard,
+    EngagementSignal,
+    FunnelBucket,
+    PipelineSummary,
+)
+from gtm.modules.deals.stages import FUNNEL_KEYS, PipelineSettings
+from gtm.modules.deals.stages import load as load_settings
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
+
+WEIGHTED_BUCKETS = ("active", "tofu", "mofu", "bofu")
+
+
+def business_days_between(start: datetime | date, end: datetime | date) -> int:
+    """Mon-Fri dates in [start, end), the legacy ``business_days_between``."""
+    start_date = start.date() if isinstance(start, datetime) else start
+    end_date = end.date() if isinstance(end, datetime) else end
+    if end_date <= start_date:
+        return 0
+    weeks, remainder = divmod((end_date - start_date).days, 7)
+    return weeks * 5 + sum(1 for offset in range(remainder) if (start_date.weekday() + offset) % 7 < 5)
+
+
+def today_in(tz: str) -> date:
+    try:
+        zone = ZoneInfo(tz)
+    except (KeyError, ValueError):
+        zone = ZoneInfo("UTC")
+    return datetime.now(zone).date()
+
+
+@dataclass
+class Card:
+    """A deal row plus everything computed for it; filters read these attributes."""
+
+    deal: DealRecord
+    account_name: str | None
+    owner: PersonRef | None
+    sdr: PersonRef | None
+    contact_count: int
+    is_closed: bool
+    days_in_stage: int
+    stalled: bool
+    stall_threshold_days: int | None
+    seller: engagement.Engagement | None = None
+    client: engagement.Engagement | None = None
+    flags: dict[str, Any] = field(default_factory=dict)
+
+    def __getattr__(self, name: str) -> Any:
+        # Row attributes (stage, tags, next_step, ...) read straight through.
+        return getattr(self.deal, name)
+
+    @property
+    def owner_id(self) -> uuid.UUID | None:
+        return self.deal.assigned_to_id
+
+    @property
+    def priority(self) -> str | None:
+        return self.deal.priority_tag
+
+    @property
+    def commit(self) -> bool:
+        return bool(self.deal.commit_to_deal)
+
+    @property
+    def tags(self) -> list[str]:
+        return [str(tag) for tag in self.deal.tags or [] if tag]
+
+
+async def load_cards(session: AsyncSession, settings: PipelineSettings, *, account_id: uuid.UUID | None = None,
+                     deal_id: uuid.UUID | None = None) -> list[Card]:  # fmt: skip
+    owner, sdr = aliased(UserRecord), aliased(UserRecord)
+    contacts = (
+        select(DealContactRecord.deal_id, func.count().label("n")).group_by(DealContactRecord.deal_id).subquery()
+    )
+    stmt = (
+        select(DealRecord, AccountRecord.name, owner, sdr, func.coalesce(contacts.c.n, 0))
+        .outerjoin(AccountRecord, AccountRecord.id == DealRecord.company_id)
+        .outerjoin(owner, owner.id == DealRecord.assigned_to_id)
+        .outerjoin(sdr, sdr.id == DealRecord.sdr_id)
+        .outerjoin(contacts, contacts.c.deal_id == DealRecord.id)
+        .where(DealRecord.pipeline_type == "deal", DealRecord.deleted_at.is_(None))
+        .order_by(DealRecord.close_date_est.asc().nulls_last(), DealRecord.created_at.desc())
+    )
+    if account_id:
+        stmt = stmt.where(DealRecord.company_id == account_id)
+    if deal_id:
+        stmt = stmt.where(DealRecord.id == deal_id)
+    now = utc_now_naive()
+    closed = settings.closed_ids
+    cards = []
+    for deal, account_name, owner_user, sdr_user, count in (await session.execute(stmt)).all():
+        entered = deal.stage_entered_at or deal.created_at
+        threshold = settings.stall_threshold(deal.stage)
+        cards.append(Card(
+            deal=deal,
+            account_name=account_name,
+            owner=PersonRef(id=owner_user.id, name=owner_user.name) if owner_user else None,
+            sdr=PersonRef(id=sdr_user.id, name=sdr_user.name) if sdr_user else None,
+            contact_count=int(count or 0),
+            is_closed=deal.stage in closed,
+            days_in_stage=(now - entered).days if entered else 0,
+            stalled=bool(threshold is not None and entered and business_days_between(entered, now) > threshold),
+            stall_threshold_days=threshold,
+            flags=meddpicc.flag_matrix(deal.qualification, now=now),
+        ))  # fmt: skip
+    return cards
+
+
+async def attach_engagement(session: AsyncSession, cards: list[Card]) -> None:
+    signals = await engagement.load(session, [card.deal.id for card in cards])
+    for card in cards:
+        found = signals.get(card.deal.id)
+        if found:
+            card.seller, card.client = found.seller, found.client
+
+
+def _signal(found: engagement.Engagement | None) -> EngagementSignal | None:
+    if found is None:
+        return None
+    s = found.signal
+    return EngagementSignal(at=found.at, label=s["label"], source_label=s["source_label"], detail=s["detail"], reason=found.reason)
+
+
+def to_card(card: Card) -> dict[str, Any]:
+    d = card.deal
+    return {
+        "id": d.id, "name": d.name, "stage": d.stage,
+        "account": AccountLink(id=d.company_id, name=card.account_name) if d.company_id and card.account_name else None,
+        "value": float(d.value) if d.value is not None else None, "currency": (d.currency_code or "USD").upper(),
+        "owner": card.owner, "sdr": card.sdr, "priority": d.priority_tag, "health": d.health, "health_score": d.health_score,
+        "close_date_est": d.close_date_est, "close_date": d.close_date, "days_in_stage": card.days_in_stage,
+        "stalled": card.stalled, "stall_threshold_days": card.stall_threshold_days,
+        "next_step": d.next_step, "next_step_updated_at": d.next_step_updated_at, "next_step_due_at": d.next_step_due_at,
+        "tags": card.tags, "contact_count": card.contact_count, "last_activity_at": d.last_activity_at,
+        "seller": _signal(card.seller), "client": _signal(card.client), "commit": card.commit,
+        "meddpicc_score": meddpicc.score(d.qualification), "forecast_category": card.flags["forecast_category"],
+        "source": d.source, "geography": d.geography, "region": region(d.geography),
+        "is_marketing_lead": bool(d.is_marketing_lead), "marketing_source": d.marketing_source,
+        "use_case": [str(item) for item in d.use_case or [] if item], "created_at": d.created_at, "updated_at": d.updated_at,
+    }  # fmt: skip
+
+
+def totals(cards: list[Card], weight) -> list[CurrencyTotal]:
+    """Value × weight per currency (deals with no currency count as USD); the busiest currency first."""
+    by_code: dict[str, CurrencyTotal] = {}
+    for card in cards:
+        if card.deal.value is None:
+            continue
+        code = (card.deal.currency_code or "USD").upper()
+        entry = by_code.setdefault(code, CurrencyTotal(currency=code, total=0.0, count=0))
+        entry.total += float(card.deal.value) * weight(card)
+        entry.count += 1
+    return sorted(by_code.values(), key=lambda entry: (-entry.count, entry.currency))
+
+
+def summarize(cards: list[Card], settings: PipelineSettings, today: date, now: datetime) -> PipelineSummary:
+    buckets = []
+    for key in FUNNEL_KEYS:
+        stages = set(settings.funnel[key])
+        members = [card for card in cards if card.deal.stage in stages]
+        weighted = totals(members, lambda card: settings.probabilities.get(card.deal.stage, 0.0)) if key in WEIGHTED_BUCKETS else None
+        buckets.append(FunnelBucket(key=key, count=len(members), weighted=weighted))
+    buckets.append(FunnelBucket(key="total", count=len(cards), weighted=None))
+    open_cards = [card for card in cards if not card.is_closed]
+    return PipelineSummary(
+        buckets=buckets,
+        needs_attention=sum(1 for card in cards if needs_attention(card, now)),
+        stalled=sum(1 for card in cards if card.stalled),
+        overdue_close=sum(1 for card in open_cards if card.deal.close_date_est and card.deal.close_date_est < today),
+        missing_close=sum(1 for card in open_cards if not card.deal.close_date_est),
+        committed=sum(1 for card in cards if card.commit),
+    )
+
+
+async def board(session: AsyncSession, filters: DealFilters, tz: str) -> DealBoard:
+    settings = await load_settings(session)
+    today, now = today_in(tz), utc_now_naive()
+    cards = [card for card in await load_cards(session, settings, account_id=filters.account_id) if matches(card, filters, today)]
+    await attach_engagement(session, cards)
+    cards = [card for card in cards if matches_engagement(card, filters, now)]
+    return DealBoard(items=[DealCard(**to_card(card)) for card in cards], summary=summarize(cards, settings, today, now))
+

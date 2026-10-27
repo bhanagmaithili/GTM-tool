@@ -1,0 +1,138 @@
+"""Deal picklists: defaults the workspace can relabel, recolour, reorder and re-flag.
+
+Values match the legacy app, which still validates some of them on write
+(close reasons, stages). Stage behaviour lives in the ``stage_rules`` list,
+keyed by stage id, so a workspace can change which stages need a close
+reason, a use case or which MEDDPICC evidence, without a deploy.
+"""
+from __future__ import annotations
+
+from gtm.platform.picklists import PicklistOption as O
+from gtm.platform.picklists import register
+
+ENTITY = "deal"
+
+MEDDPICC_FIELDS = (
+    "metrics", "economic_buyer", "decision_criteria", "decision_process",
+    "paper_process", "identify_pain", "champion", "competition",
+)  # fmt: skip
+
+PRIORITIES = register(ENTITY, "priority", [
+    O(value="P0", label="P0", color="red", hint="Top priority"),
+    O(value="P1", label="P1", color="orange"),
+    O(value="P2", label="P2", color="green"),
+])  # fmt: skip
+
+HEALTH = register(ENTITY, "health", [
+    O(value="green", label="Green", color="green"),
+    O(value="yellow", label="Yellow", color="amber"),
+    O(value="red", label="Red", color="red"),
+])  # fmt: skip
+
+GEOGRAPHIES = register(ENTITY, "geography", [
+    O(value="India", label="India"),
+    O(value="America", label="America"),
+    O(value="Rest of the World", label="Rest of the World"),
+])  # fmt: skip
+
+SOURCES = register(ENTITY, "source", [
+    O(value="inbound", label="Inbound"),
+    O(value="outbound", label="Outbound"),
+    O(value="referral", label="Referral"),
+    O(value="partner", label="Partner"),
+    O(value="event", label="Event"),
+    O(value="cold_call", label="Cold Call"),
+    O(value="linkedin", label="LinkedIn"),
+])  # fmt: skip
+
+# "events" and "other" take a detail, stored as "events:<name>" / "other:<text>".
+MARKETING_SOURCES = register(ENTITY, "marketing_source", [
+    O(value="google_ads", label="Google Ads"),
+    O(value="meta_ads", label="Meta Ads"),
+    O(value="reddit_ads", label="Reddit Ads"),
+    O(value="chatgpt_ads", label="ChatGPT Ads"),
+    O(value="twitter_ads", label="Twitter Ads"),
+    O(value="bing_ads", label="Bing Ads"),
+    O(value="quora_ads", label="Quora Ads"),
+    O(value="g2_ads", label="G2 Ads"),
+    O(value="linkedin_ads", label="LinkedIn Ads"),
+    O(value="other", label="Other", flags={"needs_detail": True}),
+    O(value="events", label="Events", flags={"needs_event": True}),
+])  # fmt: skip
+
+CLOSE_REASONS = register(ENTITY, "close_reason", [
+    O(value="budget", label="Budget"),
+    O(value="timing", label="Timing"),
+    O(value="built_in_house", label="Built in-house"),
+    O(value="lost_to_competitor", label="Lost to competitor"),
+    O(value="no_response", label="No response"),
+    O(value="not_a_fit", label="Not a fit"),
+    O(value="pricing", label="Pricing"),
+    O(value="champion_left", label="Champion left"),
+    O(value="poc_failed", label="POC unsuccessful"),
+    O(value="terms_not_agreed", label="Terms not agreed"),
+    O(value="other", label="Other"),
+])  # fmt: skip
+
+USE_CASES = register(ENTITY, "use_case", [
+    O(value="Implementation Automation", label="Implementation Automation"),
+    O(value="Support and Hypercare Automation", label="Support and Hypercare Automation"),
+    O(value="Workflow Automation", label="Workflow Automation"),
+    O(value="Product Agent Studio", label="Product Agent Studio"),
+    O(value="Cross System Orchestration", label="Cross System Orchestration"),
+    O(value="Presales", label="Presales"),
+])  # fmt: skip
+
+MEETING_WITH = register(ENTITY, "meeting_booked_with", [
+    O(value="Director", label="Director"),
+    O(value="S. Director", label="S. Director"),
+    O(value="AVP", label="AVP"),
+    O(value="VP", label="VP"),
+    O(value="SVP", label="SVP"),
+    O(value="Head/Chief", label="Head / Chief"),
+])  # fmt: skip
+
+MEETING_FROM = register(ENTITY, "meeting_booked_from", [
+    O(value="Email", label="Email"),
+    O(value="Call", label="Call"),
+    O(value="LinkedIn", label="LinkedIn"),
+])  # fmt: skip
+
+MEDDPICC_LEVELS = register(ENTITY, "meddpicc_level", [
+    O(value="0", label="Not Started", color="gray"),
+    O(value="1", label="Identified", color="amber"),
+    O(value="2", label="Validated", color="blue"),
+    O(value="3", label="Confirmed", color="green"),
+])  # fmt: skip
+
+MEDDPICC_DIMENSIONS = register(ENTITY, "meddpicc_dimension", [
+    O(value="metrics", label="Metrics", hint="The quantifiable business outcomes Beacon can deliver."),
+    O(value="economic_buyer", label="Economic Buyer", hint="The person with discretionary budget who decides when the deal closes."),
+    O(value="decision_criteria", label="Decision Criteria", hint="The technical, economic and vendor factors they will judge us against."),
+    O(value="decision_process", label="Decision Process", hint="The process, timeline and people for the final decision."),
+    O(value="paper_process", label="Paper Process", hint="Legal, procurement and security steps to a signed contract."),
+    O(value="identify_pain", label="Identified Pain", hint="The acute business problem driving urgency for change."),
+    O(value="champion", label="Champion", hint="The internal advocate who sells on our behalf and shares intelligence."),
+    O(value="competition", label="Competition", hint="The alternatives: rival vendors, building in-house, or doing nothing."),
+])  # fmt: skip
+
+
+def _gate(*fields: str) -> dict[str, bool]:
+    return {f"gate_{field}": True for field in fields}
+
+
+# Behaviour per stage id. Flags: shows_close_date, requires_close_reason,
+# asks_close_reason, requires_use_case, gate_<meddpicc dimension>.
+STAGE_RULES = register(ENTITY, "stage_rules", [
+    O(value="qualified_lead", label="Qualified Lead",
+      flags={"shows_close_date": True, "requires_use_case": True, **_gate("identify_pain", "competition")}),
+    O(value="poc_agreed", label="POC Agreed", flags={"shows_close_date": True, **_gate("metrics", "champion")}),
+    O(value="poc_wip", label="POC WIP", flags={"shows_close_date": True, **_gate("economic_buyer", "decision_criteria")}),
+    O(value="poc_done", label="POC Done", flags={"shows_close_date": True, **_gate("decision_process")}),
+    O(value="commercial_negotiation", label="Commercial Negotiation",
+      flags={"shows_close_date": True, **_gate("paper_process")}),
+    O(value="msa_review", label="Workshop/MSA", flags={"shows_close_date": True}),
+    O(value="closed_won", label="Closed Won", flags={"shows_close_date": True, "asks_close_reason": True}),
+    O(value="closed_lost", label="Closed Lost", flags={"shows_close_date": True, "requires_close_reason": True}),
+    O(value="churned", label="Churned", flags={"shows_close_date": True}),
+])  # fmt: skip

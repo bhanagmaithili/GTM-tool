@@ -1,0 +1,131 @@
+import { ArrowLeft, ArrowRightLeft, Check, ChevronRight, Copy, MoreHorizontal, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+
+import type { DealDetail, DealOptions } from "@/shared/api/generated/model";
+import { humanize } from "@/shared/lib/format";
+import { money } from "@/shared/lib/money";
+import { colorOf, labelOf } from "@/shared/lib/picklists";
+import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tag, toast, Tooltip, type TagColor } from "@/shared/ui";
+import type { SaveDeal } from "./useDealPatch";
+
+const FORECAST: Record<string, { label: string; color: TagColor; hint: string }> = {
+  commit: { label: "Commit", color: "green", hint: "All eight MEDDPICC dimensions are confirmed with fresh evidence" },
+  best_case: { label: "Best case", color: "amber", hint: "Nothing missing, but some dimensions aren't confirmed in writing yet" },
+  pipeline: { label: "Pipeline", color: "gray", hint: "At least one MEDDPICC dimension hasn't been started" },
+};
+
+interface Props {
+  deal: DealDetail;
+  options: DealOptions | undefined;
+  canEdit: boolean;
+  isAdmin: boolean;
+  back: { to: string; label: string };
+  save: SaveDeal;
+  onMove: (stage: string) => void;
+  onDelete: () => void;
+}
+
+/** What the deal is worth, where it stands, and the move to make next. */
+export function DealHeader({ deal, options, canEdit, isAdmin, back, save, onMove, onDelete }: Props) {
+  const stage = options?.stages.find((s) => s.id === deal.stage);
+  const forecast = FORECAST[deal.forecast_category];
+  return (
+    <header className="border-b border-line px-4 pt-3 pb-4 md:px-6">
+      <nav aria-label="Breadcrumb" className="mb-3 flex min-w-0 items-center gap-1 text-sm text-fg-muted">
+        <Link to={back.to} className="inline-flex min-w-0 items-center gap-1 rounded hover:text-fg">
+          <ArrowLeft className="size-3.5 shrink-0" /> <span className="truncate">{back.label}</span>
+        </Link>
+        <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+        <span className="truncate text-fg">{deal.name}</span>
+      </nav>
+
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <div className="text-xl font-semibold tracking-tight text-fg">
+            <InlineEdit label="Deal name" value={deal.name} readOnly={!canEdit} onSave={(value) => (value ? save({ name: value }) : Promise.reject(new Error("A deal needs a name")))} className="text-xl" />
+          </div>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-fg-muted">
+            {deal.account ? (
+              <Link to={`/accounts/${deal.account.id}`} className="text-fg hover:underline">
+                {deal.account.name}
+              </Link>
+            ) : (
+              <span className="text-warning">No account linked</span>
+            )}
+            <span aria-hidden>·</span>
+            <span className="font-medium text-fg tabular-nums">{money(deal.value, deal.currency)}</span>
+            {deal.owner ? (
+              <>
+                <span aria-hidden>·</span>
+                <span>AE {deal.owner.name}</span>
+              </>
+            ) : null}
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <Tag color={(stage?.color as TagColor | undefined) ?? "gray"} dot>
+              {stage?.label ?? humanize(deal.stage)}
+            </Tag>
+            {deal.priority ? <Tag color={colorOf(options?.priorities, deal.priority)}>{deal.priority}</Tag> : null}
+            {deal.health ? (
+              <Tag color={colorOf(options?.healths, deal.health)} dot>
+                Health {labelOf(options?.healths, deal.health)}
+                {deal.health_score !== null ? ` · ${deal.health_score}` : ""}
+              </Tag>
+            ) : null}
+            {forecast ? (
+              <Tooltip content={forecast.hint}>
+                <span>
+                  <Tag color={forecast.color}>Forecast: {forecast.label}</Tag>
+                </span>
+              </Tooltip>
+            ) : null}
+            {deal.commit ? <Tag color="green">Committed</Tag> : null}
+            {deal.stalled ? <Tag color="amber">Stalled · {deal.days_in_stage}d in stage</Tag> : null}
+            {deal.is_marketing_lead ? <Tag color="green">Marketing lead</Tag> : null}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {canEdit ? (
+            <Menu>
+              <MenuTrigger asChild>
+                <Button size="sm" variant="primary">
+                  <ArrowRightLeft /> Move stage
+                </Button>
+              </MenuTrigger>
+              <MenuContent className="max-h-96 overflow-y-auto">
+                <MenuLabel>Move to</MenuLabel>
+                {options?.stages.map((option) => (
+                  <MenuItem key={option.id} disabled={option.id === deal.stage} onSelect={() => onMove(option.id)}>
+                    <Check className={option.id === deal.stage ? "" : "invisible"} />
+                    {option.label}
+                  </MenuItem>
+                ))}
+              </MenuContent>
+            </Menu>
+          ) : null}
+          <Menu>
+            <MenuTrigger asChild>
+              <Button size="icon" variant="secondary" aria-label="More actions">
+                <MoreHorizontal />
+              </Button>
+            </MenuTrigger>
+            <MenuContent>
+              <MenuItem onSelect={() => void navigator.clipboard.writeText(window.location.href.split("?")[0]).then(() => toast.success("Link copied"))}>
+                <Copy /> Copy link
+              </MenuItem>
+              {isAdmin ? (
+                <>
+                  <MenuSeparator />
+                  <MenuItem onSelect={onDelete} className="text-danger">
+                    <Trash2 /> Delete deal
+                  </MenuItem>
+                </>
+              ) : null}
+            </MenuContent>
+          </Menu>
+        </div>
+      </div>
+    </header>
+  );
+}

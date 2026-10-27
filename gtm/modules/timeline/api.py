@@ -38,6 +38,7 @@ _meetings = table(
 )  # fmt: skip
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name"), column("last_name"))
 _deals = table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("deleted_at"))
+_deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 
 
 class RecordRef(BaseModel):
@@ -184,3 +185,19 @@ async def get_prospect_timeline(
 ) -> TimelinePage:
     """The prospect's calls, emails, LinkedIn touches, notes and status changes."""
     return await _page(session, _activities_query(_activities.c.contact_id == prospect_id), None, cursor, limit)
+
+
+@router.get("/deals/{deal_id}", response_model=TimelinePage)
+async def get_deal_timeline(
+    deal_id: uuid.UUID,
+    session: DbSession,
+    _actor: CurrentActor,
+    cursor: str | None = None,
+    limit: int = Query(30, ge=1, le=100),
+) -> TimelinePage:
+    """The deal's emails, notes and stage moves, its stakeholders' calls and touches, and its meetings."""
+    stakeholders = select(_deal_contacts.c.contact_id).where(_deal_contacts.c.deal_id == deal_id)
+    acts = _activities_query(or_(_activities.c.deal_id == deal_id, _activities.c.contact_id.in_(stakeholders)))
+    meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
+    meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.deal_id == deal_id)
+    return await _page(session, acts, meets, cursor, limit)

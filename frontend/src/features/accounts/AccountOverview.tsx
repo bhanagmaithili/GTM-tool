@@ -67,7 +67,7 @@ export function AccountOverview({ account, options, canEdit, save, openTab }: Pr
         <Highlight label="Prospects" hint="People at this account" onClick={() => openTab("prospects")}>
           {formatNumber(account.prospect_count)}
         </Highlight>
-        <Highlight label="Deals" hint="Open and closed">
+        <Highlight label="Deals" hint="Open and closed" onClick={() => openTab("deals")}>
           {formatNumber(account.deal_count)}
         </Highlight>
         <Highlight label="Last enriched" hint={account.enriched_at ? "From a data provider" : "Not enriched yet"}>

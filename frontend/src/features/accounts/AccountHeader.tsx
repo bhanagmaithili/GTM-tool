@@ -123,11 +123,6 @@ export function AccountHeader({ account, options, canEdit, backTo, onChangeStatu
               >
                 <Copy /> Copy link
               </MenuItem>
-              <MenuItem asChild>
-                <Link to={`/account-sourcing/${account.id}`}>
-                  <ExternalLink /> Open classic view
-                </Link>
-              </MenuItem>
             </MenuContent>
           </Menu>
         </div>

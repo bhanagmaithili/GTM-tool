@@ -8,6 +8,7 @@ import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
+import { AccountDeals } from "./AccountDeals";
 import { AccountDetailsPanel } from "./AccountDetailsPanel";
 import { AccountHeader } from "./AccountHeader";
 import { AccountHistory } from "./AccountHistory";
@@ -18,7 +19,7 @@ import { EditAccountDialog } from "./EditAccountDialog";
 import { StatusDialog } from "./StatusDialog";
 import { useAccountPatch } from "./useAccountPatch";
 
-const TABS = ["overview", "activity", "prospects", "history"] as const;
+const TABS = ["overview", "activity", "prospects", "deals", "history"] as const;
 type Tab = (typeof TABS)[number];
 const FIVE_MINUTES = 5 * 60_000;
 
@@ -72,6 +73,9 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
               <TabsTrigger value="prospects">
                 Prospects <span className="text-fg-subtle tabular-nums">{formatNumber(account.prospect_count)}</span>
               </TabsTrigger>
+              <TabsTrigger value="deals">
+                Deals <span className="text-fg-subtle tabular-nums">{formatNumber(account.deal_count)}</span>
+              </TabsTrigger>
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
             <TabsContent value="overview">
@@ -82,6 +86,9 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
             </TabsContent>
             <TabsContent value="prospects" className="py-5">
               <AccountProspects account={{ id: account.id, name: account.name }} />
+            </TabsContent>
+            <TabsContent value="deals" className="py-5">
+              <AccountDeals account={{ id: account.id, name: account.name }} />
             </TabsContent>
             <TabsContent value="history" className="py-3">
               <AccountHistory accountId={account.id} options={options} />

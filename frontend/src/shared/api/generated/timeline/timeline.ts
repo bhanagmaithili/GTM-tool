@@ -21,6 +21,7 @@ import type {
 
 import type {
   GetAccountTimelineParams,
+  GetDealTimelineParams,
   GetProspectTimelineParams,
   HTTPValidationError,
   TimelinePage
@@ -138,6 +139,122 @@ export function useGetAccountTimeline<TData = Awaited<ReturnType<typeof getAccou
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAccountTimelineQueryOptions(accountId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The deal's emails, notes and stage moves, its stakeholders' calls and touches, and its meetings.
+ * @summary Get Deal Timeline
+ */
+export const getGetDealTimelineUrl = (dealId: string,
+    params?: GetDealTimelineParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/timeline/deals/${dealId}?${stringifiedParams}` : `/api/v2/timeline/deals/${dealId}`
+}
+
+export const getDealTimeline = async (dealId: string,
+    params?: GetDealTimelineParams, options?: RequestInit): Promise<TimelinePage> => {
+  
+  return apiFetch<TimelinePage>(getGetDealTimelineUrl(dealId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetDealTimelineQueryKey = (dealId?: string,
+    params?: GetDealTimelineParams,) => {
+    return [
+    `/api/v2/timeline/deals/${dealId}`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetDealTimelineQueryOptions = <TData = Awaited<ReturnType<typeof getDealTimeline>>, TError = HTTPValidationError>(dealId: string,
+    params?: GetDealTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDealTimelineQueryKey(dealId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDealTimeline>>> = ({ signal }) => getDealTimeline(dealId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(dealId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDealTimeline>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDealTimelineQueryResult = NonNullable<Awaited<ReturnType<typeof getDealTimeline>>>
+export type GetDealTimelineQueryError = HTTPValidationError
+
+
+export function useGetDealTimeline<TData = Awaited<ReturnType<typeof getDealTimeline>>, TError = HTTPValidationError>(
+ dealId: string,
+    params: undefined |  GetDealTimelineParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealTimeline>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getDealTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealTimeline<TData = Awaited<ReturnType<typeof getDealTimeline>>, TError = HTTPValidationError>(
+ dealId: string,
+    params?: GetDealTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealTimeline>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getDealTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealTimeline<TData = Awaited<ReturnType<typeof getDealTimeline>>, TError = HTTPValidationError>(
+ dealId: string,
+    params?: GetDealTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Deal Timeline
+ */
+
+export function useGetDealTimeline<TData = Awaited<ReturnType<typeof getDealTimeline>>, TError = HTTPValidationError>(
+ dealId: string,
+    params?: GetDealTimelineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDealTimelineQueryOptions(dealId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

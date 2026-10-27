@@ -92,7 +92,11 @@ function loadPos(): Pos | null {
   return null;
 }
 
-export function ZippyLauncher() {
+/**
+ * `floating={false}` keeps the panel and the ⌘J shortcut without the floating
+ * button: the rebuilt shell opens Zippy from "Ask Zippy" in its sidebar.
+ */
+export function ZippyLauncher({ floating = true }: { floating?: boolean } = {}) {
   const { open, setOpen } = useZippy();
   const btnRef = useRef<HTMLButtonElement>(null);
   const posRef = useRef<Pos | null>(loadPos());
@@ -229,30 +233,32 @@ export function ZippyLauncher() {
 
   return (
     <>
-      <button
-        ref={btnRef}
-        type="button"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        title="Ask Zippy (⌘J) · drag to move"
-        aria-label="Open Zippy"
-        className="group fixed z-40 flex cursor-grab touch-none select-none items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-violet-500 to-fuchsia-500 text-white shadow-lg shadow-violet-500/30 hover:shadow-violet-500/50 active:opacity-90"
-        style={{ width: BTN, height: BTN }}
-      >
-        <span aria-hidden="true" className="relative flex" style={{ width: 22, height: 22 }}>
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/30" />
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            className="relative"
-            xmlns="http://www.w3.org/2000/svg"
-            style={{ width: 22, height: 22 }}
-          >
-            <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor" />
-          </svg>
-        </span>
-      </button>
+      {floating ? (
+        <button
+          ref={btnRef}
+          type="button"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          title="Ask Zippy (⌘J) · drag to move"
+          aria-label="Open Zippy"
+          className="group fixed z-40 flex cursor-grab touch-none select-none items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-violet-500 to-fuchsia-500 text-white shadow-lg shadow-violet-500/30 hover:shadow-violet-500/50 active:opacity-90"
+          style={{ width: BTN, height: BTN }}
+        >
+          <span aria-hidden="true" className="relative flex" style={{ width: 22, height: 22 }}>
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/30" />
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              className="relative"
+              xmlns="http://www.w3.org/2000/svg"
+              style={{ width: 22, height: 22 }}
+            >
+              <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor" />
+            </svg>
+          </span>
+        </button>
+      ) : null}
 
       <ZippyPanel open={open} onClose={() => setOpen(false)} />
     </>

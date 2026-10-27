@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query
+
+from gtm.modules.deals import board, options, record
+from gtm.modules.deals.filters import DealFilters
+from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.schemas import HistoryEntry
+
+router = APIRouter(prefix="/deals", tags=["deals"])
+
+Many = Annotated[list[str], Query()]
+CloseWindow = Literal["overdue", "this_week", "next_30", "missing"]
+HasOrMissing = Literal["has", "missing"]
+Activity = Literal["7d", "14d", "30d", "none"]
+
+
+def deal_filters(
+    actor: CurrentActor,
+    q: str | None = None,
+    mine: Annotated[bool, Query(description="Deals where you're the AE or the SDR.")] = False,
+    stage: Many = [],
+    owner: Annotated[list[str], Query(description="AE user ids; __unassigned__ for none.")] = [],
+    sdr: Many = [],
+    geography: Annotated[list[str], Query(description="India, America, Rest of the World, or unassigned.")] = [],
+    tag: Many = [],
+    source: Many = [],
+    marketing: Annotated[list[str], Query(description="Channels; __any__ for every marketing lead, __none__ for none.")] = [],
+    event: Many = [],
+    priority: Many = [],
+    health: Many = [],
+    close: Annotated[list[CloseWindow], Query()] = [],
+    close_month: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$")] = None,
+    next_step: Annotated[list[HasOrMissing], Query()] = [],
+    activity: Annotated[list[Activity], Query(description="No touch for 7+, 14+ or 30+ days, or none ever.")] = [],
+    contacts: Annotated[list[HasOrMissing], Query()] = [],
+    committed: bool = False,
+    needs_attention: Annotated[bool, Query(description="Open deals with no next step or contact, an overdue next step, or no touch in 14 days.")] = False,
+    stalled: bool = False,
+    account_id: uuid.UUID | None = None,
+) -> DealFilters:
+    return DealFilters(
+        q=q, mine_for=actor.user_id if mine else None, stages=tuple(stage), owners=tuple(owner), sdrs=tuple(sdr),
+        geographies=tuple(geography), tags=tuple(tag), sources=tuple(source), marketing=tuple(marketing),
+        events=tuple(event), priorities=tuple(priority), healths=tuple(h.lower() for h in health), close=tuple(close),
+        close_month=close_month, next_step=tuple(next_step), activity=tuple(activity), contacts=tuple(contacts),
+        committed=committed, needs_attention=needs_attention, stalled=stalled, account_id=account_id,
+    )  # fmt: skip
+
+
+Filters = Annotated[DealFilters, Depends(deal_filters)]
+TimeZone = Annotated[str, Query(max_length=64, description="Your time zone, for 'overdue' and 'this week'.")]
+
+
+@router.get("", response_model=DealBoard)
+async def list_deals(session: DbSession, filters: Filters, tz: TimeZone = "UTC") -> DealBoard:
+    """Every live deal matching the filters, with the board's signals and the funnel summary.
+
+    The whole team sees the whole pipeline; filtering happens here so the board,
+    table, counts and exports always agree.
+    """
+    return await board.board(session, filters, tz)
+
+
+@router.get("/options", response_model=DealOptions)
+async def get_deal_options(session: DbSession, _actor: CurrentActor) -> DealOptions:
+    return await options.get_options(session)
+
+
+@router.get("/{deal_id}", response_model=DealDetail)
+async def get_deal(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> DealDetail:
+    return await record.get_deal(session, deal_id)
+
+
+@router.get("/{deal_id}/history", response_model=list[HistoryEntry])
+async def get_deal_history(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[HistoryEntry]:
+    """Who changed what: field edits from any writer, stage moves with their close reasons, MEDDPICC."""
+    return await record.get_history(session, deal_id)

@@ -24,7 +24,6 @@ const Sequences = lazy(() => import("./pages/Sequences"));
 const MarketingInbound = lazy(() => import("./pages/MarketingInbound"));
 const MarketingFunnel = lazy(() => import("./pages/MarketingFunnel"));
 const ContactDetail = lazy(() => import("./pages/ContactDetail"));
-const DealDetail = lazy(() => import("./pages/DealDetail"));
 const Meetings = lazy(() => import("./pages/Meetings"));
 const MeetingDetail = lazy(() => import("./pages/MeetingDetail"));
 const SalesAnalytics = lazy(() => import("./pages/SalesAnalytics"));
@@ -44,6 +43,8 @@ const AccountRecordPage = lazy(() => import("@/features/accounts/AccountRecordPa
 const FindCompaniesPage = lazy(() => import("@/features/prospecting/FindCompaniesPage"));
 const ProspectsPage = lazy(() => import("@/features/prospects/ProspectsPage"));
 const ProspectRecordPage = lazy(() => import("@/features/prospects/ProspectRecordPage"));
+const DealsPage = lazy(() => import("@/features/deals/DealsPage"));
+const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
 
 function PageSkeleton() {
   return (
@@ -173,7 +174,8 @@ export default function App() {
                   <Route path="meetings/manage" element={<Meetings />} />
                   <Route path="pre-meeting-assistance" element={<PreMeetingAssistance />} />
                   <Route path="meetings/:id" element={<MeetingDetail />} />
-                  <Route path="deals/:id" element={<DealDetail />} />
+                  <Route path="deals" element={<PilotGate flag="deals_v2" fallback={() => "/pipeline"}><DealsPage /></PilotGate>} />
+                  <Route path="deals/:id" element={<PilotGate flag="deals_v2" fallback={({ id }) => `/pipeline?deal=${id}`}><DealRecordPage /></PilotGate>} />
                   <Route path="sales-analytics" element={<SalesAnalytics />} />
                   <Route path="sales-analytics/:tab" element={<SalesAnalytics />} />
                   <Route path="tasks" element={<TasksPage />} />

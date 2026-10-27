@@ -1,0 +1,59 @@
+import type { PickedAccount } from "@/features/accounts/AccountPicker";
+import type { MeRead } from "@/shared/api/generated/model";
+
+export interface DealForm {
+  name: string;
+  account: PickedAccount | null;
+  stage: string;
+  priority: string;
+  ae: string;
+  sdr: string;
+  geography: string;
+  value: string;
+  currency: string;
+  meetingDate: string;
+  meetingWith: string;
+  meetingFrom: string;
+  marketing: boolean;
+  /** Stored as "<channel>", "events:<event>" or "other:<text>". */
+  marketingSource: string;
+}
+
+export function emptyDealForm(me: MeRead | undefined, stage?: string, account?: PickedAccount): DealForm {
+  return {
+    name: account ? `${account.name} – Beacon` : "",
+    account: account ?? null,
+    stage: stage ?? "",
+    priority: "",
+    ae: me?.role === "ae" ? me.id : "",
+    sdr: me?.role === "sdr" ? me.id : "",
+    geography: "",
+    value: "",
+    currency: "USD",
+    meetingDate: "",
+    meetingWith: "",
+    meetingFrom: "",
+    marketing: false,
+    marketingSource: "",
+  };
+}
+
+/** A Marketing Lead (MQL) stage hasn't had its meeting yet, so those fields wait. */
+export function isMqlStage(stageLabel: string): boolean {
+  return stageLabel.toLowerCase().includes("marketing lead");
+}
+
+export function missingFields(form: DealForm, stageLabel: string): string[] {
+  const mql = isMqlStage(stageLabel);
+  const source = form.marketingSource;
+  return [
+    !form.name.trim() && "deal name",
+    !form.account && "account",
+    !form.ae && "AE",
+    !form.sdr && "SDR",
+    !mql && !form.meetingWith && "meeting booked with",
+    !mql && !form.meetingFrom && "meeting booked from",
+    !mql && !form.meetingDate && "date of meeting",
+    form.marketing && (!source || source === "events:" || source === "other:") && "marketing source",
+  ].filter((item): item is string => Boolean(item));
+}

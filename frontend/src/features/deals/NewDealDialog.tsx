@@ -1,0 +1,123 @@
+import { useMutation } from "@tanstack/react-query";
+import { AlertTriangle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { AccountPicker, type PickedAccount } from "@/features/accounts/AccountPicker";
+import type { DealOptions, MeRead, TeamMember } from "@/shared/api/generated/model";
+import { isApiError } from "@/shared/api/http";
+import { createDeal, type DuplicateDeal, type NewDeal } from "@/shared/api/legacy";
+import { formatDate } from "@/shared/lib/format";
+import { Button, Dialog, toast } from "@/shared/ui";
+import { emptyDealForm, missingFields, type DealForm } from "./dealForm";
+import { DealFormFields } from "./DealFormFields";
+import { useRefreshDeals } from "./useRefreshDeals";
+
+interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  options: DealOptions | undefined;
+  team: TeamMember[] | undefined;
+  me: MeRead | undefined;
+  stage?: string;
+  account?: PickedAccount;
+}
+
+/** A new deal with what the team needs from day one: owners, the meeting that created it, and where it came from. */
+export function NewDealDialog({ open, onOpenChange, options, team, me, stage, account }: Props) {
+  const navigate = useNavigate();
+  const refresh = useRefreshDeals();
+  const [form, setForm] = useState<DealForm>(() => emptyDealForm(me, stage, account));
+  const [tried, setTried] = useState(false);
+  const [duplicate, setDuplicate] = useState<DuplicateDeal | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setForm(emptyDealForm(me, stage ?? options?.stages.find((s) => s.group === "active")?.id, account));
+      setTried(false);
+      setDuplicate(null);
+    }
+  }, [account, me, open, options, stage]);
+
+  const stageLabel = options?.stages.find((s) => s.id === form.stage)?.label ?? "";
+  const missing = missingFields(form, stageLabel);
+
+  const create = useMutation({
+    mutationFn: (confirmDuplicate: boolean) => {
+      const deal: NewDeal = {
+        name: form.name.trim(),
+        company_id: form.account?.id ?? "",
+        stage: form.stage || undefined,
+        priority_tag: form.priority || null,
+        assigned_to_id: form.ae || null,
+        sdr_id: form.sdr || null,
+        geography: form.geography || null,
+        value: form.value ? Number(form.value) : null,
+        currency_code: form.currency,
+        close_date_est: form.meetingDate || null,
+        meeting_booked_with: form.meetingWith || null,
+        meeting_booked_from: form.meetingFrom || null,
+        is_marketing_lead: form.marketing,
+        marketing_source: form.marketing ? form.marketingSource : null,
+        confirm_duplicate: confirmDuplicate,
+      };
+      return createDeal(deal);
+    },
+    onSuccess: (created) => {
+      refresh();
+      onOpenChange(false);
+      toast.success(`${form.name.trim()} created`, { action: { label: "Open", onClick: () => navigate(`/deals/${created.id}`) } });
+    },
+    onError: (error) => {
+      const existing = isApiError(error) && error.status === 409 ? (error.body as { existing_deal?: DuplicateDeal } | undefined)?.existing_deal : undefined;
+      if (existing) setDuplicate(existing);
+      else toast.error(isApiError(error) ? error.message : "Couldn't create the deal");
+    },
+  });
+
+  const submit = () => {
+    setTried(true);
+    if (missing.length === 0) create.mutate(false);
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !create.isPending && onOpenChange(next)}
+      title="New deal"
+      className="w-[min(40rem,calc(100vw-2rem))]"
+      footer={
+        <>
+          {tried && missing.length ? <span className="mr-auto self-center text-xs text-danger">Complete: {missing.join(", ")}</span> : null}
+          <Button onClick={() => onOpenChange(false)} disabled={create.isPending}>
+            Cancel
+          </Button>
+          <Button variant="primary" loading={create.isPending} onClick={submit}>
+            Create deal
+          </Button>
+        </>
+      }
+    >
+      {duplicate ? (
+        <div role="alert" className="mb-4 flex flex-col gap-2 rounded-lg border border-warning bg-warning-soft p-3 text-sm text-fg">
+          <span className="flex items-center gap-2 font-medium">
+            <AlertTriangle aria-hidden className="size-4 text-warning" /> {form.account?.name} already has a live deal named “{duplicate.name}”
+          </span>
+          <span className="text-fg-muted">
+            In {options?.stages.find((s) => s.id === duplicate.stage)?.label ?? duplicate.stage}
+            {duplicate.created_at ? `, created ${formatDate(duplicate.created_at)}` : ""}.
+          </span>
+          <span className="flex gap-2">
+            <Button size="sm" onClick={() => navigate(`/deals/${duplicate.id}`)}>
+              Open existing deal
+            </Button>
+            <Button size="sm" variant="ghost" loading={create.isPending} onClick={() => create.mutate(true)}>
+              Create anyway
+            </Button>
+          </span>
+        </div>
+      ) : null}
+      <DealFormFields form={form} setForm={setForm} options={options} team={team} tried={tried} stageLabel={stageLabel} accountPicker={<AccountPicker value={form.account} onChange={(picked) => setForm({ ...form, account: picked, name: form.name || `${picked.name} – Beacon` })} invalid={tried && !form.account} />} />
+    </Dialog>
+  );
+}

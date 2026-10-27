@@ -1,8 +1,8 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
-import { Download, ExternalLink, UserSearch, UsersRound } from "lucide-react";
+import { Download, UserSearch, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import type { ColumnLayout } from "@/shared/lib/columns";
 import type { ListProspectsSort, ProspectListItem } from "@/shared/api/generated/model";
@@ -117,11 +117,6 @@ export function ProspectsPage() {
         meta={prospects.data ? formatNumber(total) : undefined}
         actions={
           <>
-            <Button asChild variant="ghost" size="sm" className="max-sm:hidden">
-              <Link to="/prospecting">
-                <ExternalLink /> Classic view
-              </Link>
-            </Button>
             <Button size="sm" loading={exporting} disabled={!total} onClick={() => void exportAll()}>
               <Download /> <span className="max-sm:hidden">Export</span>
             </Button>

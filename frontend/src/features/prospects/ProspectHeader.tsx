@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Copy, ExternalLink, Flag, Linkedin, Mail, MoreHorizontal, Phone, RefreshCw, UserSearch } from "lucide-react";
+import { ArrowLeft, ChevronRight, Copy, Flag, Linkedin, Mail, MoreHorizontal, Phone, RefreshCw, UserSearch } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/model";
@@ -148,15 +148,6 @@ export function ProspectHeader({ prospect: p, options, canEdit, canFindPeople, b
               {canEdit || (canFindPeople && p.account) ? <MenuSeparator /> : null}
               <MenuItem onSelect={() => void navigator.clipboard.writeText(window.location.href.split("?")[0]).then(() => toast.success("Link copied"))}>
                 <Copy /> Copy link
-              </MenuItem>
-              <MenuItem asChild>
-                <Link to={`/account-sourcing/contacts/${p.id}`}>
-                  <ExternalLink />
-                  <span className="flex flex-col">
-                    Open classic view
-                    <span className="text-xs text-fg-muted">Log calls, LinkedIn touches and sequences</span>
-                  </span>
-                </Link>
               </MenuItem>
             </MenuContent>
           </Menu>
