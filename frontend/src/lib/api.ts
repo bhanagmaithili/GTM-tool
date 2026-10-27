@@ -1,11 +1,2 @@
-export { buildContactQuery, companiesApi, contactsApi, dealsApi, activitiesApi, callRecordingsApi, notificationsApi, meetingsApi, battlecardsApi, crmImportsApi, timelineApi } from "./api/crm";
-export type { LifecycleStepState, LifecycleStatus, LifecycleStep, LifecycleIssue, LifecycleEvent, SequenceLifecycle, LifecycleSummary, PreCallBrief, TimelineEvent, ContactEngagementStats } from "./api/crm";
-export { outreachApi, enrichmentApi, prospectingApi, signalsApi, intelligenceApi, sendApi, customDemoApi, accountSourcingApi } from "./api/prospecting";
-export type { ProspectingBatch, DemoStatus, CustomDemo, SceneIn, DemoBriefIn } from "./api/prospecting";
-export { tasksApi, performanceApi, settingsApi, authApi, assignmentsApi, executionTrackerApi, globalSearchApi, resourcesApi, angelMappingApi, workspaceApi } from "./api/workspace";
-export type { AnalyticsSettings, WorkspaceSummary, WorkspaceAlert, WorkspaceInsightTone, WorkspaceInsightMetric, WorkspaceInsightBucket, WorkspaceInsightQueue, WorkspaceInsights, StageStatus, JobHealthRow, JobHealthResponse } from "./api/workspace";
-export { aircallApi, remindersApi, personalEmailSyncApi, driveApi, zippyApi, knowledgeApi, pushApi } from "./api/integrations";
-export type { PersonalEmailStatus, PersonalEmailThread, SendEmailPayload, DriveFolder, DriveFolderList, DriveFile, DriveFileList, SelectedDriveFolder, ZippyCitation, ZippyArtifact, ZippyMessage, ZippyConversationSummary, ZippyConversationDetail, ZippySendResponse, IndexedFile, IndexReport, ReindexResponse, IndexStatus } from "./api/integrations";
-export { sequencesApi } from "./api/sequences";
-export { eventsApi } from "./api/events";
-export type { Sequence, SequenceStep, SequenceStepType, SequenceEmailSendVia, SequenceLinkedinCategory, SequenceStepDraft, Enrollment } from "./api/sequences";
+export { notificationsApi } from "./api/notifications";
+export { authApi, globalSearchApi, settingsApi } from "./api/workspace";

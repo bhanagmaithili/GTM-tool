@@ -910,6 +910,8 @@ When the last module moves:
 
 Track **legacy lines of code** weekly as the headline progress metric.
 
+Which classic routes still have a caller, and which have none, is mapped in [research/classic-callers.md](research/classic-callers.md) (regenerate it with `tools/classic_callers.py`).
+
 ---
 
 ## 8. Roadmap
