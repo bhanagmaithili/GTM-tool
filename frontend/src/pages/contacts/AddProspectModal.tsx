@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
 import { contactsApi } from "../../lib/api";
 import { marketingApi } from "../../lib/api/marketing";
+import { isCompleteMarketingChannel } from "../../lib/dealSources";
 import { useToast } from "../../lib/ToastContext";
 import SearchableCompanySelect from "../../components/SearchableCompanySelect";
 import MarketingChannelSelect from "../../components/MarketingChannelSelect";
@@ -78,8 +79,8 @@ export default function AddProspectModal({
         setError("First name and last name are required");
         return;
       }
-      if (!form.marketing_channel.trim() || form.marketing_channel.trim() === "events:" || form.marketing_channel.trim() === "other:") {
-        setError("Choose a channel (and the event, if the channel is Events)");
+      if (!isCompleteMarketingChannel(form.marketing_channel)) {
+        setError("Choose a channel and its option (for example the event or campaign)");
         return;
       }
     } else if (!form.first_name.trim() && !form.last_name.trim()) {

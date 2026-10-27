@@ -20,7 +20,10 @@ import { SUPPORTED_CURRENCY_CODES, getCurrencyOption, formatCurrencyAmount } fro
 import { CLOSE_REASONS, isCloseReasonStage } from "../../lib/closeReasons";
 import { EventListEditButton } from "../EventListEditor";
 import { useEventOptions } from "../../lib/useEventOptions";
-import { MARKETING_LEAD_SOURCES, parseMarketingSource, serializeMarketingSource } from "../../lib/dealSources";
+import { parseMarketingSource, serializeMarketingSource } from "../../lib/dealSources";
+import { ChannelListEditButton } from "../ChannelListEditor";
+import ChannelItemSelect from "../ChannelItemSelect";
+import { useChannelOptions } from "../../lib/useChannelOptions";
 import TaskCenterModal from "../tasks/TaskCenterModal";
 import TranscriptPreview from "../activity/TranscriptPreview";
 import ProvenanceBar from "../ProvenanceBar";
@@ -617,6 +620,7 @@ function BeaconSuggestions({ dealId, onChanged }: { dealId: string; onChanged: (
 
 function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdated, onDealDeleted, onConvert }: Props) {
   const sharedEventOptions = useEventOptions();
+  const { options: channelOptions } = useChannelOptions();
   const toast = useToast();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
@@ -1807,10 +1811,28 @@ function DealDetailDrawer({ deal, companies, users, stages, onClose, onDealUpdat
                     style={{ ...fieldInputStyle, marginTop: 6 }}
                   >
                     <option value="">Select marketing source</option>
-                    {MARKETING_LEAD_SOURCES.map((s) => (
+                    {channelOptions.map((s) => (
                       <option key={s.value} value={s.value}>{s.label}</option>
                     ))}
                   </select>
+                  <ChannelListEditButton label />
+                  {(() => {
+                    const m = parseMarketingSource(deal.marketing_source);
+                    if (!m.base || m.base === "events" || m.base === "other") return null;
+                    return (
+                      <div style={{ marginTop: 6 }}>
+                        <ChannelItemSelect
+                          channelKey={m.base}
+                          value={m.custom}
+                          onChange={(next) => {
+                            setMarketingCustom(next);
+                            patchDeal({ marketing_source: serializeMarketingSource(m.base, next) } as Partial<Deal>);
+                          }}
+                          style={fieldInputStyle}
+                        />
+                      </div>
+                    );
+                  })()}
                   {parseMarketingSource(deal.marketing_source).base === "events" && (
                     <select
                       value={marketingCustom}

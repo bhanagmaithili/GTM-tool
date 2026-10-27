@@ -32,7 +32,7 @@ from app.services.account_sourcing import (
 from app.services.contact_tracking import apply_contact_tracking, to_contact_read
 from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
-from app.services.marketing_origin import normalize_channel
+from app.services.marketing_origin import current_channel_labels, is_complete_channel, normalize_channel
 from app.services.disposition_effects import (
     apply_call_disposition_effects,
     apply_linkedin_status_effects,
@@ -496,6 +496,8 @@ async def create_contact(
             raise HTTPException(status_code=422, detail="First name and last name are required for Marketing Inbound prospects.")
         if not (payload.marketing_channel or "").strip():
             raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound prospects.")
+        if not is_complete_channel(payload.marketing_channel):
+            raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
         if not payload.company_id:
             raise HTTPException(status_code=422, detail="Company is required for Marketing Inbound prospects.")
     if marketing_mode and payload.company_id:
@@ -1103,6 +1105,7 @@ async def import_contacts_csv(
     # spelling reuse an existing one case-insensitively, across rows too.
     known_event_names = await known_events(session)
     marketing_event_names = await current_event_names(session) if marketing_mode else []
+    marketing_channel_labels = await current_channel_labels(session) if marketing_mode else {}
     mkt_new_prospects: list[dict] = []
     events_tagged_count = 0
     tagged_company_ids: set[UUID] = set()
@@ -1146,7 +1149,7 @@ async def import_contacts_csv(
         if company and not created_placeholder_company and not can_edit_record(current_user, company):
             skipped_count += 1
             continue
-        marketing_channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names) if marketing_mode else None
+        marketing_channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names, marketing_channel_labels) if marketing_mode else None
         if marketing_mode and company is not None:
             if created_placeholder_company:
                 # New account created by a marketing upload: it lives only in

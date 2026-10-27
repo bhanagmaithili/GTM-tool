@@ -45,16 +45,24 @@ export const MARKETING_SOURCE_LABELS: Record<string, string> = {
 
 export function parseMarketingSource(value?: string | null): { base: string; custom: string } {
   if (!value) return { base: "", custom: "" };
+  // "<channel key>:<option>" (events:<event>, other:<text>, linkedin_ads:<campaign>, …)
   const sep = value.indexOf(":");
   if (sep > 0) {
     const base = value.slice(0, sep);
-    if (base === "other" || base === "events") return { base, custom: value.slice(sep + 1) };
+    if (/^[a-z0-9_]+$/.test(base)) return { base, custom: value.slice(sep + 1) };
   }
   return { base: value, custom: "" };
+}
+
+/** A channel is complete once its second choice is picked ("events:<event>", "linkedin_ads:<campaign>", …). */
+export function isCompleteMarketingChannel(value?: string | null): boolean {
+  const text = (value || "").trim();
+  const sep = text.indexOf(":");
+  return sep > 0 && text.slice(sep + 1).trim().length > 0;
 }
 
 export function serializeMarketingSource(base: string, custom: string): string {
   const text = custom.trim();
   if (base === "other" || base === "events") return `${base}:${text}`;
-  return base;
+  return text ? `${base}:${text}` : base;
 }

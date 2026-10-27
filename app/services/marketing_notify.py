@@ -35,6 +35,7 @@ def build_marketing_added_email(
     source: str,
     accounts: list[dict],
     prospects: list[dict],
+    labels: Optional[dict] = None,
 ) -> tuple[str, str, str]:
     """(subject, plain_body, html_body). ``accounts`` items: name, website, channel.
     ``prospects`` items: name, title, email, account, channel."""
@@ -71,7 +72,7 @@ def build_marketing_added_email(
             a = accounts[0]
             add("Account", a["name"])
             add("Website", a.get("website"))
-            add("Channel", channel_label(a.get("channel")) if a.get("channel") else None)
+            add("Channel", channel_label(a.get("channel"), labels) if a.get("channel") else None)
         if n_pro:
             p = prospects[0]
             add("Prospect", p["name"])
@@ -79,7 +80,7 @@ def build_marketing_added_email(
             add("Email", p.get("email"))
             if not n_acc:
                 add("Account", p.get("account"))
-                add("Channel", channel_label(p.get("channel")) if p.get("channel") else None)
+                add("Channel", channel_label(p.get("channel"), labels) if p.get("channel") else None)
         add("Source", source)
     else:
         add("Source", source)
@@ -114,12 +115,12 @@ def build_marketing_added_email(
 
         listing(
             "Accounts",
-            [a["name"] + (f" — {channel_label(a['channel'])}" if a.get("channel") else "") for a in accounts],
+            [a["name"] + (f" — {channel_label(a['channel'], labels)}" if a.get("channel") else "") for a in accounts],
         )
         listing(
             "Prospects",
             [
-                p["name"] + (f" ({p['account']})" if p.get("account") else "") + (f" — {channel_label(p['channel'])}" if p.get("channel") else "")
+                p["name"] + (f" ({p['account']})" if p.get("account") else "") + (f" — {channel_label(p['channel'], labels)}" if p.get("channel") else "")
                 for p in prospects
             ],
         )
@@ -139,12 +140,18 @@ async def notify_marketing_leads_added(
     if not accounts and not prospects:
         return
     try:
+        from app.database import AsyncSessionLocal
+        from app.services.marketing_origin import current_channel_labels
+
+        async with AsyncSessionLocal() as label_session:
+            labels = await current_channel_labels(label_session)
         subject, plain_body, html_body = build_marketing_added_email(
             added_by=added_by,
             added_at=added_at or datetime.utcnow(),
             source=source,
             accounts=accounts,
             prospects=prospects,
+            labels=labels,
         )
         await _send_to_recipients(
             subject,
