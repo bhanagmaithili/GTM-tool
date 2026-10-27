@@ -1,36 +1,42 @@
-import type { BadgeTone } from "@/shared/ui";
+import type { TagColor } from "@/shared/ui";
 
-/** Badge colours carry one meaning everywhere an account appears. */
-export function tierTone(tier: string | null | undefined): BadgeTone {
-  switch (tier) {
-    case "hot":
-      return "danger";
-    case "warm":
-      return "warning";
-    case "monitor":
-      return "info";
-    default:
-      return "neutral";
-  }
-}
+// One colour per value, everywhere an account appears: lists, record, filters.
+const TIER: Record<string, TagColor> = { hot: "orange", warm: "amber", monitor: "blue", cold: "gray" };
 
-export function statusTone(status: string | null | undefined): BadgeTone {
-  switch (status) {
-    case "meeting_booked":
-    case "meeting_done":
-    case "in_pipeline":
-      return "success";
-    case "in_progress":
-      return "accent";
-    case "not_a_fit":
-    case "dnd":
-      return "danger";
-    case "reach_out_later":
-      return "warning";
-    default:
-      return "neutral";
-  }
-}
+const STATUS: Record<string, TagColor> = {
+  cold: "gray",
+  in_progress: "blue",
+  meeting_booked: "purple",
+  meeting_done: "teal",
+  in_pipeline: "green",
+  not_a_fit: "red",
+  dnd: "red",
+  reach_out_later: "amber",
+};
+
+const DISPOSITION: Record<string, TagColor> = {
+  working: "blue",
+  interested: "green",
+  nurture: "teal",
+  not_interested: "gray",
+  bad_fit: "red",
+  do_not_target: "red",
+};
+
+const LANE: Record<string, TagColor> = {
+  warm_intro: "pink",
+  event_follow_up: "purple",
+  cold_operator: "gray",
+  cold_strategic: "blue",
+};
+
+const pick = (map: Record<string, TagColor>) => (value: string | null | undefined): TagColor =>
+  (value && map[value]) || "gray";
+
+export const tierColor = pick(TIER);
+export const statusColor = pick(STATUS);
+export const dispositionColor = pick(DISPOSITION);
+export const laneColor = pick(LANE);
 
 export const PARKED_STATUSES = new Set(["not_a_fit", "dnd"]);
 export const REASON_REQUIRED_STATUSES = new Set(["not_a_fit", "reach_out_later", "dnd"]);
@@ -39,4 +45,9 @@ export const REASON_MIN_LENGTH = 5;
 export function labelFor(options: { value: string; label: string }[] | undefined, value: string | null | undefined) {
   if (!value) return null;
   return options?.find((option) => option.value === value)?.label ?? value;
+}
+
+/** Options with the colour dot their tag shows in lists. */
+export function coloured(options: { value: string; label: string }[] | undefined, colour: (value: string) => TagColor) {
+  return (options ?? []).map((option) => ({ ...option, color: colour(option.value) }));
 }

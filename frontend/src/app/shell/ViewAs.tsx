@@ -1,0 +1,93 @@
+import { useQuery } from "@tanstack/react-query";
+import { Eye } from "lucide-react";
+import { useState } from "react";
+
+import { Avatar, Button, Dialog, EmptyState, SearchInput, Skeleton } from "@/shared/ui";
+import { getCachedUsers, useAuth } from "./legacy";
+
+/** Pick a teammate to see the CRM exactly as they do, read-only. */
+export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { realUser, impersonate } = useAuth();
+  const [query, setQuery] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const people = useQuery({ queryKey: ["shell", "people"], queryFn: getCachedUsers, enabled: open, staleTime: 5 * 60_000 });
+  const needle = query.trim().toLowerCase();
+  const matches = (people.data ?? [])
+    .filter((person) => person.id !== realUser?.id)
+    .filter((person) => !needle || `${person.name ?? ""} ${person.email ?? ""}`.toLowerCase().includes(needle))
+    .slice(0, 40);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="View as a teammate"
+      description="See their pipeline, meetings and tasks exactly as they do. It's read-only: you can't act as them."
+    >
+      <SearchInput value={query} onChange={setQuery} placeholder="Search by name or email" autoFocus />
+      <div className="mt-2 max-h-80 overflow-y-auto">
+        {people.isLoading ? (
+          <div className="flex flex-col gap-2 py-2">
+            <Skeleton className="h-9" />
+            <Skeleton className="h-9" />
+          </div>
+        ) : matches.length === 0 ? (
+          <EmptyState title="No teammates match" />
+        ) : (
+          matches.map((person) => (
+            <button
+              key={person.id}
+              type="button"
+              disabled={pending !== null}
+              onClick={() => {
+                setPending(person.id);
+                // Reloads the app on success.
+                impersonate(person.id).catch(() => setPending(null));
+              }}
+              className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-surface-overlay disabled:opacity-60"
+            >
+              <Avatar name={person.name || person.email} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm text-fg">{person.name || person.email}</span>
+                <span className="block text-xs text-fg-muted uppercase">{(person.role || "").replace("_", " ")}</span>
+              </span>
+              <span className="text-xs text-fg-muted">{pending === person.id ? "Opening…" : "View"}</span>
+            </button>
+          ))
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** A pinned reminder that you're previewing someone else's view, with a way out. */
+export function ViewAsBanner() {
+  const { realUser, isSuperAdmin, viewAsRole, setViewAsRole, isImpersonating, impersonatedUser, stopImpersonating } = useAuth();
+  const roleViewing = isSuperAdmin && !isImpersonating && Boolean(viewAsRole) && viewAsRole !== realUser?.role;
+  if (!isImpersonating && !roleViewing) return null;
+  return (
+    <div
+      data-ui=""
+      role="status"
+      className="fixed top-2 left-1/2 z-[290] inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink py-1 pr-1 pl-3 font-ui text-sm text-ink-fg shadow-pop"
+    >
+      <Eye aria-hidden className="size-3.5" />
+      {isImpersonating ? (
+        <span>
+          Viewing as <strong className="font-semibold">{impersonatedUser?.name}</strong> · read-only
+        </span>
+      ) : (
+        <span>
+          Viewing as <strong className="font-semibold uppercase">{viewAsRole}</strong>
+        </span>
+      )}
+      <Button
+        size="xs"
+        className="rounded-full border-0 bg-ink-fg/15 text-ink-fg shadow-none hover:bg-ink-fg/25"
+        onClick={() => (isImpersonating ? stopImpersonating() : setViewAsRole(null))}
+      >
+        Exit
+      </Button>
+    </div>
+  );
+}

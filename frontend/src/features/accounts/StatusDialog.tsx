@@ -14,7 +14,7 @@ import { Button, Dialog, Field, Select, Textarea, toast } from "@/shared/ui";
 import { PARKED_STATUSES, REASON_MIN_LENGTH, REASON_REQUIRED_STATUSES } from "./labels";
 
 interface Props {
-  account: AccountDetail;
+  account: Pick<AccountDetail, "id" | "account_status">;
   options: AccountOptions | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;

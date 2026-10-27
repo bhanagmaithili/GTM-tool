@@ -280,7 +280,7 @@
           },
           "provenance": {
             "additionalProperties": {
-              "type": "string"
+              "$ref": "#/components/schemas/FieldSource"
             },
             "title": "Provenance",
             "type": "object"
@@ -1057,6 +1057,54 @@
         "title": "AddCompaniesResult",
         "type": "object"
       },
+      "BulkEnrichRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "account_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Account Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_ids"
+        ],
+        "title": "BulkEnrichRequest",
+        "type": "object"
+      },
+      "BulkEnrichResult": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "run_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "skipped": {
+            "description": "Accounts you can't edit, that don't exist, or that are already enriching.",
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued",
+          "skipped",
+          "run_ids"
+        ],
+        "title": "BulkEnrichResult",
+        "type": "object"
+      },
       "CompanyCandidateRead": {
         "properties": {
           "account_id": {
@@ -1360,6 +1408,33 @@
           "finished_at"
         ],
         "title": "EnrichmentRunRead",
+        "type": "object"
+      },
+      "FieldSource": {
+        "description": "Where a field's current value came from, and when it was set.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "source": {
+            "description": "\"manual\", \"import\", or a data provider such as \"apollo\"",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "FieldSource",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2163,6 +2238,22 @@
           },
           {
             "in": "query",
+            "name": "enriched",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enriched"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -2390,6 +2481,22 @@
                 }
               ],
               "title": "Batch Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "enriched",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enriched"
             }
           }
         ],
@@ -2748,6 +2855,48 @@
           }
         },
         "summary": "Search Companies",
+        "tags": [
+          "prospecting"
+        ]
+      }
+    },
+    "/api/v2/prospecting/enrichment-runs": {
+      "post": {
+        "description": "Enrich a selection: every account you may edit that isn't already enriching.",
+        "operationId": "enrich_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkEnrichRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkEnrichResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enrich Accounts",
         "tags": [
           "prospecting"
         ]

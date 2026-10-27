@@ -98,6 +98,43 @@ async def queue_enrichment(
     return run
 
 
+async def queue_bulk_enrichment(
+    session: AsyncSession, actor: Actor, account_ids: list[uuid.UUID], source: CompanySource
+) -> tuple[list[EnrichmentRun], int]:
+    """Queue a run per account the actor may edit that isn't already enriching; returns the runs and how many were skipped."""
+    editable = await accounts.editable_ids(session, actor, account_ids)
+    busy = set(
+        await session.scalars(
+            select(EnrichmentRun.account_id).where(
+                EnrichmentRun.account_id.in_(editable), EnrichmentRun.status.in_(("queued", "running"))
+            )
+        )
+    )
+    now = datetime.now(timezone.utc)
+    runs = [
+        EnrichmentRun(
+            id=uuid.uuid4(),
+            account_id=account_id,
+            status="queued",
+            source=source.name,
+            requested_by_id=actor.user_id,
+            fields_updated=[],
+            created_at=now,
+        )
+        for account_id in editable
+        if account_id not in busy
+    ]
+    session.add_all(runs)
+    await session.commit()
+    return runs, len(dict.fromkeys(account_ids)) - len(runs)
+
+
+async def run_enrichment_batch(sessions: SessionFactory, run_ids: list[uuid.UUID], source: CompanySource) -> None:
+    """One run after another, so a large selection doesn't burst the provider's rate limit."""
+    for run_id in run_ids:
+        await run_enrichment(sessions, run_id, source)
+
+
 async def run_enrichment(sessions: SessionFactory, run_id: uuid.UUID, source: CompanySource) -> None:
     """Execute one queued run. Runs after the response; every outcome is recorded on the run row."""
     async with sessions() as session:

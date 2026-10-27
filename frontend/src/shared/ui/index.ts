@@ -1,17 +1,35 @@
 // The design system for rebuilt pages. Feature code imports UI only from here.
 export { Avatar, Person } from "./avatar";
 export { Button, type ButtonProps } from "./button";
-export { DataTable, Pagination } from "./data-table";
-export { Badge, EmptyState, ErrorState, Skeleton, Spinner, type BadgeTone } from "./feedback";
-export { Field, Input, Select, Textarea } from "./form";
-export { Card, CardBody, CardHeader, KeyValue, Page, PageHeader } from "./layout";
-export { MultiSelect, type MultiSelectOption } from "./multi-select";
+export {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandLoading,
+  CommandSeparator,
+} from "./command";
+export { DataTable, Pagination, type RowSelection } from "./data-table";
+export { Badge, EmptyState, ErrorState, Kbd, Skeleton, Spinner, Tag, type BadgeTone, type TagColor } from "./feedback";
+export { Field, Input, SearchInput, Select, Textarea } from "./form";
+export { InlineEdit } from "./inline-edit";
+export { Card, CardBody, CardHeader, IconMark, KeyValue, Page, PageHeader, Toolbar } from "./layout";
+export { MultiSelect, SelectChip, type MultiSelectOption } from "./multi-select";
+export { Segmented } from "./segmented";
 export {
   Dialog,
   Menu,
   MenuContent,
   MenuItem,
+  MenuLabel,
+  MenuSeparator,
   MenuTrigger,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
   Tabs,
   TabsContent,
   TabsList,

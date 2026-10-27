@@ -17,4 +17,5 @@ lane?: string[];
 event?: string[];
 origin?: 'marketing' | 'all' | null;
 batch_id?: string | null;
+enriched?: boolean | null;
 };

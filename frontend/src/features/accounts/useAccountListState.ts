@@ -10,67 +10,82 @@ type ListField = (typeof LIST_FIELDS)[number];
 export interface AccountListState extends Record<ListField, string[]> {
   q: string;
   mine: boolean;
+  origin: "" | "marketing" | "all";
+  enriched: "" | "true" | "false";
   sort: ListAccountsSort;
   page: number;
 }
 
-const DEFAULT_SORT: ListAccountsSort = "recent";
+export const DEFAULT_SORT: ListAccountsSort = "recent";
 
-function parse(params: URLSearchParams): AccountListState {
-  const lists = Object.fromEntries(LIST_FIELDS.map((field) => [field, params.getAll(field)])) as Record<
-    ListField,
-    string[]
-  >;
+function parse(params: URLSearchParams, defaultMine: boolean): AccountListState {
+  const lists = Object.fromEntries(LIST_FIELDS.map((field) => [field, params.getAll(field)])) as Record<ListField, string[]>;
+  const origin = params.get("origin");
+  const enriched = params.get("enriched");
+  const mine = params.get("mine");
   return {
     ...lists,
     q: params.get("q") ?? "",
-    mine: params.get("mine") === "1",
+    mine: mine === null ? defaultMine : mine === "1",
+    origin: origin === "marketing" || origin === "all" ? origin : "",
+    enriched: enriched === "true" || enriched === "false" ? enriched : "",
     sort: (params.get("sort") as ListAccountsSort | null) ?? DEFAULT_SORT,
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
   };
 }
 
-function serialize(state: AccountListState): URLSearchParams {
+function serialize(state: AccountListState, defaultMine: boolean): URLSearchParams {
   const params = new URLSearchParams();
   if (state.q) params.set("q", state.q);
-  if (state.mine) params.set("mine", "1");
+  if (state.mine !== defaultMine) params.set("mine", state.mine ? "1" : "0");
+  if (state.origin) params.set("origin", state.origin);
+  if (state.enriched) params.set("enriched", state.enriched);
   for (const field of LIST_FIELDS) state[field].forEach((value) => params.append(field, value));
   if (state.sort !== DEFAULT_SORT) params.set("sort", state.sort);
   if (state.page > 0) params.set("page", String(state.page));
   return params;
 }
 
-/** List filters, sort and page, kept in the URL so every view is a shareable link. */
-export function useAccountListState() {
+/** The query the list endpoint takes for a state: filters only, or with sort and paging. */
+export function toQuery(state: AccountListState, withPaging = true): ListAccountsParams {
+  const lists = Object.fromEntries(LIST_FIELDS.filter((field) => state[field].length).map((field) => [field, state[field]]));
+  return {
+    ...lists,
+    ...(state.q ? { q: state.q } : {}),
+    ...(state.mine ? { mine: true } : {}),
+    ...(state.origin ? { origin: state.origin } : {}),
+    ...(state.enriched ? { enriched: state.enriched === "true" } : {}),
+    ...(withPaging ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE } : {}),
+  };
+}
+
+/**
+ * List filters, sort and page, kept in the URL so every list is a shareable
+ * link. Reps start on their own accounts; anyone can switch to all of them.
+ */
+export function useAccountListState({ defaultMine }: { defaultMine: boolean }) {
   const [params, setParams] = useSearchParams();
-  const state = useMemo(() => parse(params), [params]);
+  const state = useMemo(() => parse(params, defaultMine), [params, defaultMine]);
 
   const update = useCallback(
     (patch: Partial<AccountListState>) => {
       // Any change other than paging starts again from the first page.
       const next = { ...state, ...patch, page: patch.page ?? 0 };
-      setParams(serialize(next), { replace: true });
+      setParams(serialize(next, defaultMine), { replace: true });
     },
-    [setParams, state],
+    [defaultMine, setParams, state],
   );
 
-  const reset = useCallback(() => setParams(new URLSearchParams(), { replace: true }), [setParams]);
+  /** Clear filters and search, keeping the My/All choice and sort. */
+  const reset = useCallback(() => {
+    const next = parse(new URLSearchParams(), defaultMine);
+    setParams(serialize({ ...next, mine: state.mine, sort: state.sort }, defaultMine), { replace: true });
+  }, [defaultMine, setParams, state.mine, state.sort]);
 
-  const filterCount = LIST_FIELDS.reduce((count, field) => count + (state[field].length ? 1 : 0), 0);
+  const filterCount =
+    LIST_FIELDS.reduce((count, field) => count + (state[field].length ? 1 : 0), 0) + (state.origin ? 1 : 0) + (state.enriched ? 1 : 0);
+  const query = useMemo(() => toQuery(state), [state]);
+  const filters = useMemo(() => toQuery(state, false), [state]);
 
-  const query: ListAccountsParams = useMemo(() => {
-    const lists = Object.fromEntries(
-      LIST_FIELDS.filter((field) => state[field].length).map((field) => [field, state[field]]),
-    );
-    return {
-      ...lists,
-      ...(state.q ? { q: state.q } : {}),
-      ...(state.mine ? { mine: true } : {}),
-      sort: state.sort,
-      limit: PAGE_SIZE,
-      offset: state.page * PAGE_SIZE,
-    };
-  }, [state]);
-
-  return { state, update, reset, query, filterCount, hasFilters: filterCount > 0 || Boolean(state.q) || state.mine };
+  return { state, update, reset, query, filters, filterCount, hasFilters: filterCount > 0 || Boolean(state.q) };
 }

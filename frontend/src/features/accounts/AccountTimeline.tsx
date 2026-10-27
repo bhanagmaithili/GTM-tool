@@ -4,7 +4,7 @@ import { CalendarDays, Linkedin, Mail, MessageSquare, Phone, Sparkles, type Luci
 import { getAccountTimeline, getGetAccountTimelineQueryKey } from "@/shared/api/generated/timeline/timeline";
 import type { TimelineEvent } from "@/shared/api/generated/model";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
-import { Badge, Button, EmptyState, ErrorState, Skeleton, Tooltip } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, Skeleton, Tooltip } from "@/shared/ui";
 
 const ICONS: Record<string, LucideIcon> = {
   call: Phone,
@@ -18,23 +18,25 @@ function EventRow({ event }: { event: TimelineEvent }) {
   const Icon = ICONS[event.kind] ?? Sparkles;
   const duration = typeof event.details.call_duration === "number" ? Math.round(event.details.call_duration / 60) : null;
   return (
-    <li className="flex gap-3 py-3">
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-overlay">
-        <Icon aria-hidden className="h-3.5 w-3.5 text-fg-muted" />
+    <li className="group/event relative flex gap-3 pb-6 last:pb-0">
+      {/* The rail joining one event to the next. */}
+      <span aria-hidden className="absolute top-8 bottom-0 left-3.5 w-px bg-line group-last/event:hidden" />
+      <span className="relative grid size-7 shrink-0 place-items-center rounded-full border border-line bg-surface">
+        <Icon aria-hidden className="size-3.5 text-fg-muted" />
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+      <div className="min-w-0 flex-1 pt-0.5">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="font-medium text-fg">{event.title}</span>
-          <Badge>{humanize(event.kind)}</Badge>
-          {duration ? <span className="text-xs text-fg-muted">{duration} min</span> : null}
+          <span className="text-xs text-fg-subtle">
+            {humanize(event.kind)}
+            {duration ? ` · ${duration} min` : ""}
+          </span>
           <Tooltip content={formatDateTime(event.occurred_at)}>
-            <span className="ml-auto text-xs whitespace-nowrap text-fg-muted">{formatRelative(event.occurred_at)}</span>
+            <span className="ml-auto text-xs whitespace-nowrap text-fg-subtle">{formatRelative(event.occurred_at)}</span>
           </Tooltip>
         </div>
-        <div className="mt-0.5 text-xs text-fg-muted">
-          {[event.actor?.name, event.prospect?.name, event.deal?.name].filter(Boolean).join(" · ")}
-        </div>
-        {event.body ? <p className="mt-1.5 text-sm whitespace-pre-line text-fg">{event.body}</p> : null}
+        <div className="mt-0.5 text-xs text-fg-muted">{[event.actor?.name, event.prospect?.name, event.deal?.name].filter(Boolean).join(" · ")}</div>
+        {event.body ? <p className="mt-2 rounded-lg bg-surface-raised px-3 py-2 text-sm whitespace-pre-line text-fg">{event.body}</p> : null}
       </div>
     </li>
   );
@@ -73,7 +75,7 @@ export function AccountTimeline({ accountId }: { accountId: string }) {
   }
   return (
     <div>
-      <ul className="divide-y divide-line-subtle">
+      <ul>
         {events.map((event) => (
           <EventRow key={event.id} event={event} />
         ))}

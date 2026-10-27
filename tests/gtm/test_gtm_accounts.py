@@ -109,7 +109,7 @@ async def test_only_the_accounts_reps_or_an_admin_can_edit(api, db_session):
     assert allowed.status_code == 200
     assert allowed.json()["industry"] == "Insurance"
     assert allowed.json()["version"] == 2
-    assert allowed.json()["provenance"]["industry"] == "manual"
+    assert allowed.json()["provenance"]["industry"]["source"] == "manual"
 
 
 async def test_a_stale_version_gets_a_conflict(api, db_session):

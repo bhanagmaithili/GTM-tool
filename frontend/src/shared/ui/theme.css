@@ -1,86 +1,167 @@
 /*
- * Design tokens for the rebuilt UI, aligned with Beacon Studio (cullinan
- * apps/studio/app/globals.css): Outfit, indigo accent, raised/overlay surfaces.
- * New components use only these utilities (bg-surface, text-fg-muted, …);
- * raw hex values and inline styles are lint errors in src/app, src/shared and
- * src/features. Dark mode switches the variables under `.dark`.
+ * Beacon design tokens for the rebuilt UI: warm neutrals, ink primary actions,
+ * a Beacon-blue accent and soft tag colours, set in Inter at a compact,
+ * data-dense scale. New components use only these utilities (bg-surface,
+ * text-fg-muted, bg-tag-blue-bg, …); raw hex values and inline styles are lint
+ * errors in src/app, src/shared and src/features. Dark mode follows the app's
+ * existing theme toggle (data-theme on <html>).
  */
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --gtm-surface: #ffffff;
-  --gtm-surface-raised: #f8f9fa;
-  --gtm-surface-overlay: #f1f3f5;
-  --gtm-border: #e5e7eb;
-  --gtm-border-subtle: #eef0f3;
-  --gtm-fg: #111827;
-  --gtm-fg-muted: #6b7280;
-  --gtm-fg-subtle: #9ca3af;
-  --gtm-accent: #6366f1;
-  --gtm-accent-hover: #4f46e5;
-  --gtm-accent-soft: #eef2ff;
-  --gtm-accent-fg: #ffffff;
-  --gtm-success: #15803d;
-  --gtm-success-soft: #dcfce7;
-  --gtm-warning: #b45309;
-  --gtm-warning-soft: #fef3c7;
-  --gtm-danger: #dc2626;
-  --gtm-danger-soft: #fee2e2;
-  --gtm-info: #1d4ed8;
-  --gtm-info-soft: #dbeafe;
-  --gtm-ring: #a5b4fc;
+  --ui-surface: #ffffff;
+  --ui-surface-raised: #fafaf9;
+  --ui-surface-overlay: #f3f3f1;
+  --ui-sidebar: #f7f7f5;
+  --ui-selected: #eef3ff;
+  --ui-border: #e7e6e3;
+  --ui-border-subtle: #efeeeb;
+  --ui-fg: #1b1b18;
+  --ui-fg-muted: #66655f;
+  --ui-fg-subtle: #9a9891;
+  --ui-ink: #1b1b18;
+  --ui-ink-hover: #3a3934;
+  --ui-ink-fg: #ffffff;
+  --ui-accent: #2f5fe0;
+  --ui-accent-hover: #2550c4;
+  --ui-accent-soft: #edf2fe;
+  --ui-accent-fg: #ffffff;
+  --ui-success: #1d7f4e;
+  --ui-success-soft: #e8f5ee;
+  --ui-warning: #a85b0a;
+  --ui-warning-soft: #fdf3e2;
+  --ui-danger: #c93636;
+  --ui-danger-soft: #fceeee;
+  --ui-info: #2f5fe0;
+  --ui-info-soft: #edf2fe;
+  --ui-ring: rgb(47 95 224 / 0.35);
+
+  --ui-tag-gray-bg: #f0efec;
+  --ui-tag-gray-fg: #55544e;
+  --ui-tag-blue-bg: #e8effd;
+  --ui-tag-blue-fg: #2a55c9;
+  --ui-tag-green-bg: #e5f4ea;
+  --ui-tag-green-fg: #1f7a47;
+  --ui-tag-amber-bg: #fbf1dc;
+  --ui-tag-amber-fg: #94600b;
+  --ui-tag-red-bg: #fbe9e8;
+  --ui-tag-red-fg: #b93a32;
+  --ui-tag-purple-bg: #f1ebfd;
+  --ui-tag-purple-fg: #6b3fd0;
+  --ui-tag-pink-bg: #fbe8f2;
+  --ui-tag-pink-fg: #b0306f;
+  --ui-tag-teal-bg: #e0f3f2;
+  --ui-tag-teal-fg: #16736c;
+  --ui-tag-orange-bg: #fdeee2;
+  --ui-tag-orange-fg: #b2531a;
 }
 
-.dark {
-  --gtm-surface: #0f1117;
-  --gtm-surface-raised: #161b22;
-  --gtm-surface-overlay: #1e2530;
-  --gtm-border: #2d3748;
-  --gtm-border-subtle: #273044;
-  --gtm-fg: #f9fafb;
-  --gtm-fg-muted: #9ca3af;
-  --gtm-fg-subtle: #6b7280;
-  --gtm-accent: #818cf8;
-  --gtm-accent-hover: #6366f1;
-  --gtm-accent-soft: #1e1b4b;
-  --gtm-accent-fg: #0f1117;
-  --gtm-success: #4ade80;
-  --gtm-success-soft: #14532d;
-  --gtm-warning: #fbbf24;
-  --gtm-warning-soft: #451a03;
-  --gtm-danger: #f87171;
-  --gtm-danger-soft: #450a0a;
-  --gtm-info: #60a5fa;
-  --gtm-info-soft: #172554;
-  --gtm-ring: #4f46e5;
+:root[data-theme="dark"] {
+  --ui-surface: #131312;
+  --ui-surface-raised: #191918;
+  --ui-surface-overlay: #232321;
+  --ui-sidebar: #0f0f0e;
+  --ui-selected: #1a2240;
+  --ui-border: #2c2c29;
+  --ui-border-subtle: #232321;
+  --ui-fg: #ededea;
+  --ui-fg-muted: #a3a29b;
+  --ui-fg-subtle: #6f6e68;
+  --ui-ink: #ededea;
+  --ui-ink-hover: #ffffff;
+  --ui-ink-fg: #131312;
+  --ui-accent: #6d93f2;
+  --ui-accent-hover: #84a5f5;
+  --ui-accent-soft: #1a2440;
+  --ui-accent-fg: #0b1020;
+  --ui-success: #4cc387;
+  --ui-success-soft: #12291d;
+  --ui-warning: #e7a743;
+  --ui-warning-soft: #2e220e;
+  --ui-danger: #f0716b;
+  --ui-danger-soft: #331716;
+  --ui-info: #6d93f2;
+  --ui-info-soft: #1a2440;
+  --ui-ring: rgb(109 147 242 / 0.45);
+
+  --ui-tag-gray-bg: #2a2a27;
+  --ui-tag-gray-fg: #c9c8c2;
+  --ui-tag-blue-bg: #1b2747;
+  --ui-tag-blue-fg: #9bb6f7;
+  --ui-tag-green-bg: #142c20;
+  --ui-tag-green-fg: #7fd3a5;
+  --ui-tag-amber-bg: #33270f;
+  --ui-tag-amber-fg: #f0c070;
+  --ui-tag-red-bg: #3a1b19;
+  --ui-tag-red-fg: #f3a39d;
+  --ui-tag-purple-bg: #2a1f45;
+  --ui-tag-purple-fg: #c3a7fb;
+  --ui-tag-pink-bg: #3a1a2b;
+  --ui-tag-pink-fg: #f2a2c8;
+  --ui-tag-teal-bg: #102f2d;
+  --ui-tag-teal-fg: #79d2ca;
+  --ui-tag-orange-bg: #3a2213;
+  --ui-tag-orange-fg: #f4ad7c;
 }
 
 @theme inline {
-  --font-ui: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --color-surface: var(--gtm-surface);
-  --color-surface-raised: var(--gtm-surface-raised);
-  --color-surface-overlay: var(--gtm-surface-overlay);
-  --color-line: var(--gtm-border);
-  --color-line-subtle: var(--gtm-border-subtle);
-  --color-fg: var(--gtm-fg);
-  --color-fg-muted: var(--gtm-fg-muted);
-  --color-fg-subtle: var(--gtm-fg-subtle);
-  --color-accent: var(--gtm-accent);
-  --color-accent-hover: var(--gtm-accent-hover);
-  --color-accent-soft: var(--gtm-accent-soft);
-  --color-accent-fg: var(--gtm-accent-fg);
-  --color-success: var(--gtm-success);
-  --color-success-soft: var(--gtm-success-soft);
-  --color-warning: var(--gtm-warning);
-  --color-warning-soft: var(--gtm-warning-soft);
-  --color-danger: var(--gtm-danger);
-  --color-danger-soft: var(--gtm-danger-soft);
-  --color-info: var(--gtm-info);
-  --color-info-soft: var(--gtm-info-soft);
-  --color-ring: var(--gtm-ring);
+  /* A compact scale: 13px body text, like the CRMs reps compare us with. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
 
-  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06);
-  --shadow-pop: 0 4px 16px -2px rgb(0 0 0 / 0.12), 0 2px 6px -2px rgb(0 0 0 / 0.08);
+  --color-surface: var(--ui-surface);
+  --color-surface-raised: var(--ui-surface-raised);
+  --color-surface-overlay: var(--ui-surface-overlay);
+  --color-sidebar: var(--ui-sidebar);
+  --color-selected: var(--ui-selected);
+  --color-line: var(--ui-border);
+  --color-line-subtle: var(--ui-border-subtle);
+  --color-fg: var(--ui-fg);
+  --color-fg-muted: var(--ui-fg-muted);
+  --color-fg-subtle: var(--ui-fg-subtle);
+  --color-ink: var(--ui-ink);
+  --color-ink-hover: var(--ui-ink-hover);
+  --color-ink-fg: var(--ui-ink-fg);
+  --color-accent: var(--ui-accent);
+  --color-accent-hover: var(--ui-accent-hover);
+  --color-accent-soft: var(--ui-accent-soft);
+  --color-accent-fg: var(--ui-accent-fg);
+  --color-success: var(--ui-success);
+  --color-success-soft: var(--ui-success-soft);
+  --color-warning: var(--ui-warning);
+  --color-warning-soft: var(--ui-warning-soft);
+  --color-danger: var(--ui-danger);
+  --color-danger-soft: var(--ui-danger-soft);
+  --color-info: var(--ui-info);
+  --color-info-soft: var(--ui-info-soft);
+  --color-ring: var(--ui-ring);
+
+  --color-tag-gray-bg: var(--ui-tag-gray-bg);
+  --color-tag-gray-fg: var(--ui-tag-gray-fg);
+  --color-tag-blue-bg: var(--ui-tag-blue-bg);
+  --color-tag-blue-fg: var(--ui-tag-blue-fg);
+  --color-tag-green-bg: var(--ui-tag-green-bg);
+  --color-tag-green-fg: var(--ui-tag-green-fg);
+  --color-tag-amber-bg: var(--ui-tag-amber-bg);
+  --color-tag-amber-fg: var(--ui-tag-amber-fg);
+  --color-tag-red-bg: var(--ui-tag-red-bg);
+  --color-tag-red-fg: var(--ui-tag-red-fg);
+  --color-tag-purple-bg: var(--ui-tag-purple-bg);
+  --color-tag-purple-fg: var(--ui-tag-purple-fg);
+  --color-tag-pink-bg: var(--ui-tag-pink-bg);
+  --color-tag-pink-fg: var(--ui-tag-pink-fg);
+  --color-tag-teal-bg: var(--ui-tag-teal-bg);
+  --color-tag-teal-fg: var(--ui-tag-teal-fg);
+  --color-tag-orange-bg: var(--ui-tag-orange-bg);
+  --color-tag-orange-fg: var(--ui-tag-orange-fg);
+
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.18), 0 2px 6px -2px rgb(0 0 0 / 0.08);
 
   /* Inlined like everything here: the classic stylesheet sets its own
      --radius-lg on :root, which would otherwise win over Tailwind's. */
@@ -89,4 +170,23 @@
   --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
   --radius-2xl: 1rem;
+}
+
+[data-ui] {
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[data-ui] ::selection {
+  background: var(--ui-accent-soft);
+}
+
+[data-ui] ::-webkit-scrollbar-thumb {
+  background: var(--ui-border);
+  border-radius: 999px;
+}
+
+[data-ui] ::-webkit-scrollbar-thumb:hover {
+  background: var(--ui-fg-subtle);
 }

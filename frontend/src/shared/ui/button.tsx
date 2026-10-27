@@ -6,20 +6,26 @@ import { cn } from "@/shared/lib/cn";
 import { Spinner } from "./feedback";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors " +
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap select-none " +
+    "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring " +
+    "disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-fg hover:bg-accent-hover",
-        secondary: "border border-line bg-surface text-fg hover:bg-surface-overlay",
+        // Ink: the one main action on a surface.
+        primary: "bg-ink text-ink-fg shadow-card hover:bg-ink-hover",
+        // Blue: a create or AI action that should stand out from the ink one.
+        accent: "bg-accent text-accent-fg shadow-card hover:bg-accent-hover",
+        secondary: "border border-line bg-surface text-fg shadow-card hover:bg-surface-overlay",
         ghost: "text-fg-muted hover:bg-surface-overlay hover:text-fg",
-        danger: "bg-danger text-accent-fg hover:opacity-90",
+        danger: "bg-danger text-ink-fg shadow-card hover:opacity-90",
       },
       size: {
-        sm: "h-8 px-2.5 text-sm",
-        md: "h-9 px-3.5 text-sm",
-        icon: "h-8 w-8",
+        xs: "h-6 px-2 text-xs [&_svg]:size-3",
+        sm: "h-7 px-2.5 text-sm [&_svg]:size-3.5",
+        md: "h-8 px-3 text-sm [&_svg]:size-4",
+        icon: "size-7 [&_svg]:size-4",
+        "icon-sm": "size-6 [&_svg]:size-3.5",
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },
@@ -49,7 +55,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           children
         ) : (
           <>
-            {loading ? <Spinner className="h-3.5 w-3.5" /> : null}
+            {loading ? <Spinner className="size-3.5" /> : null}
             {children}
           </>
         )}

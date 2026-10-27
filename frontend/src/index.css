@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cabin:wght@500;600;700&family=Outfit:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cabin:wght@500;600;700&family=Outfit:wght@400;500;600;700&family=Inter:opsz,wght@14..32,400..700&display=swap");
 @import "tailwindcss";
 /* Design tokens for the rebuilt pages (src/app, src/shared, src/features). */
 @import "./shared/ui/theme.css";
@@ -229,6 +229,20 @@ html[data-theme="dark"] .crm-sidebar {
 html[data-theme="dark"] .crm-sidebar img,
 html[data-theme="dark"] .crm-sidebar video,
 html[data-theme="dark"] .crm-sidebar canvas {
+  filter: none;
+}
+
+/* Rebuilt surfaces ([data-ui]) have real dark colours, so they undo the
+   inversion above (only the outermost one, so nesting doesn't flip it back),
+   and their images aren't flipped a second time. Portalled dialogs and menus
+   render outside #root and are never inverted. */
+html[data-theme="dark"] #root [data-ui]:not([data-ui] [data-ui]) {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+html[data-theme="dark"] #root [data-ui] img,
+html[data-theme="dark"] #root [data-ui] video,
+html[data-theme="dark"] #root [data-ui] canvas {
   filter: none;
 }
 

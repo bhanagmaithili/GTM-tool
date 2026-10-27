@@ -104,7 +104,7 @@ async def test_enrichment_fills_blanks_and_never_overwrites_manual_or_imported_v
     assert body["industry"] == "Payroll software"  # manual edit wins
     assert body["headquarters"] == "Pune, India"  # imported value kept
     assert body["employee_count"] == 320 and body["tech_stack"] == ["Workday"]  # blanks filled
-    assert body["provenance"]["employee_count"] == "apollo"
+    assert body["provenance"]["employee_count"]["source"] == "apollo" and body["provenance"]["employee_count"]["at"]
     assert body["icp_score"] is not None and body["enriched_at"] is not None
 
     history = (await api.get(f"/api/v2/accounts/{account}/history", headers=bearer(token))).json()
@@ -163,3 +163,34 @@ async def test_apollo_errors_become_readable_messages():
     async with ApolloClient("k", transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(ApolloError, match="rate limit"):
             await client.enrich_organization("acme.com")
+
+
+async def test_bulk_enrichment_queues_only_accounts_you_can_edit_once(api, db_session):
+    sdr = await make_user(db_session, role="sdr")
+    mine = await make_account(db_session, name="Mine", sdr_id=sdr)
+    theirs = await make_account(db_session, name="Theirs")
+    token = token_for(sdr, "sdr")
+
+    first = await api.post(
+        "/api/v2/prospecting/enrichment-runs", json={"account_ids": [str(mine), str(theirs), str(mine)]}, headers=bearer(token)
+    )
+
+    assert first.status_code == 202
+    assert first.json()["queued"] == 1 and first.json()["skipped"] == 1  # duplicates count once
+    # The demo source ran in the background: the account is enriched and leaves the "not enriched" view.
+    unenriched = (await api.get("/api/v2/accounts?enriched=false&origin=all&limit=200", headers=bearer(token))).json()
+    assert str(mine) not in {item["id"] for item in unenriched["items"]}
+    assert str(theirs) in {item["id"] for item in unenriched["items"]}
+
+
+async def test_bulk_enrichment_skips_accounts_already_enriching(api, db_session):
+    admin = await make_user(db_session, role="admin")
+    account = await make_account(db_session)
+    actor = Actor(user_id=admin, email="admin@beacon.li", name="Admin", role="admin")
+    await service.queue_enrichment(db_session, actor, account, DemoSource())
+
+    response = await api.post(
+        "/api/v2/prospecting/enrichment-runs", json={"account_ids": [str(account)]}, headers=bearer(token_for(admin, "admin"))
+    )
+
+    assert response.json() == {"queued": 0, "skipped": 1, "run_ids": []}

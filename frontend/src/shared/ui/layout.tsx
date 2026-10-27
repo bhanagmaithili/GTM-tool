@@ -3,41 +3,69 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 
 /**
- * Root of every rebuilt page: Studio typography and surface. data-ui opts the
- * subtree out of the classic app's global element styles (see index.css).
+ * Root of every rebuilt page: a full-bleed canvas the page lays out itself.
+ * data-ui opts the subtree out of the classic app's global element styles
+ * (see index.css).
  */
 export function Page({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div data-ui="" className={cn("flex min-h-full flex-col gap-5 bg-surface font-ui text-fg", className)} {...props} />;
+  return <div data-ui="" className={cn("flex min-h-full flex-col bg-surface font-ui text-sm text-fg", className)} {...props} />;
 }
 
 interface PageHeaderProps {
   title: ReactNode;
+  /** A small icon or record mark before the title. */
+  icon?: ReactNode;
+  /** Muted text after the title, e.g. a count. */
+  meta?: ReactNode;
+  /** Above the title: breadcrumbs or a back link. */
+  eyebrow?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
-  eyebrow?: ReactNode;
+  className?: string;
 }
 
-export function PageHeader({ title, description, actions, eyebrow }: PageHeaderProps) {
+/** The bar at the top of a page: what you're looking at, and its main actions. */
+export function PageHeader({ title, icon, meta, eyebrow, description, actions, className }: PageHeaderProps) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
-        {eyebrow ? <div className="mb-1 text-xs font-medium text-fg-muted">{eyebrow}</div> : null}
-        <h1 className="truncate text-xl font-semibold text-fg">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-fg-muted">{description}</p> : null}
+    <header className={cn("flex min-h-13 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 md:px-6", className)}>
+      <div className="flex min-w-0 items-center gap-2.5">
+        {icon}
+        <div className="min-w-0">
+          {eyebrow ? <div className="text-xs text-fg-muted">{eyebrow}</div> : null}
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h1 className="truncate text-base font-semibold tracking-tight text-fg">{title}</h1>
+            {meta ? <span className="shrink-0 text-sm text-fg-subtle tabular-nums">{meta}</span> : null}
+          </div>
+          {description ? <p className="mt-0.5 text-sm text-fg-muted">{description}</p> : null}
+        </div>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <section className={cn("rounded-xl border border-line bg-surface shadow-card", className)} {...props} />;
+/** A row of filters and view controls under a page header. */
+export function Toolbar({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:px-6", className)} {...props} />;
 }
 
-export function CardHeader({ title, actions }: { title: ReactNode; actions?: ReactNode }) {
+/** A square icon chip for page headers and record marks. */
+export function IconMark({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-line-subtle px-4 py-3">
-      <h2 className="text-sm font-semibold text-fg">{title}</h2>
+    <span className={cn("grid size-7 shrink-0 place-items-center rounded-md bg-tag-blue-bg text-tag-blue-fg [&_svg]:size-4", className)}>
+      {children}
+    </span>
+  );
+}
+
+export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <section className={cn("rounded-lg border border-line bg-surface", className)} {...props} />;
+}
+
+export function CardHeader({ title, actions, className }: { title: ReactNode; actions?: ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex h-10 items-center justify-between gap-2 border-b border-line-subtle px-4", className)}>
+      <h2 className="text-sm font-medium text-fg">{title}</h2>
       {actions}
     </div>
   );
@@ -48,10 +76,10 @@ export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>
 }
 
 /** A label/value pair for record field panels. */
-export function KeyValue({ label, children }: { label: ReactNode; children: ReactNode }) {
+export function KeyValue({ label, children, className }: { label: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className="grid grid-cols-[minmax(7rem,40%)_1fr] gap-3 py-1.5 text-sm">
-      <dt className="text-fg-muted">{label}</dt>
+    <div className={cn("grid min-h-8 grid-cols-[minmax(6.5rem,36%)_1fr] items-center gap-3 text-sm", className)}>
+      <dt className="truncate text-fg-muted">{label}</dt>
       <dd className="min-w-0 break-words text-fg">{children}</dd>
     </div>
   );

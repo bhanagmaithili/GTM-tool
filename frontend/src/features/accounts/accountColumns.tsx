@@ -1,97 +1,125 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import { Link } from "react-router-dom";
 
-import type { AccountListItem, AccountOptions } from "@/shared/api/generated/model";
+import type { AccountListItem, AccountOptions, TeamMember } from "@/shared/api/generated/model";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
-import { Avatar, Badge, Person, Tooltip } from "@/shared/ui";
-import { labelFor, statusTone, tierTone } from "./labels";
+import { Avatar, Tag, Tooltip } from "@/shared/ui";
+import { OwnerCell, StatusCell } from "./AccountCells";
+import { dispositionColor, labelFor, tierColor } from "./labels";
 
-export function accountColumns(options: AccountOptions | undefined): ColumnDef<AccountListItem, unknown>[] {
+export interface ColumnContext {
+  options: AccountOptions | undefined;
+  team: TeamMember[] | undefined;
+  isAdmin: boolean;
+  canEdit: (account: AccountListItem) => boolean;
+  onStatus: (account: AccountListItem) => void;
+  /** Query string to come back to this list from a record. */
+  from: string;
+}
+
+const muted = (value: string | null | undefined) =>
+  value ? <span className="block max-w-44 truncate text-fg-muted">{value}</span> : <span className="text-fg-subtle">—</span>;
+
+export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, unknown>[] {
   return [
     {
       id: "name_asc",
       header: "Account",
       enableSorting: true,
+      meta: { sticky: true, className: "min-w-64" },
       cell: ({ row: { original: a } }) => (
-        <div className="flex min-w-56 items-center gap-2.5">
-          <Avatar name={a.name} className="h-8 w-8 rounded-lg text-xs" />
-          <div className="min-w-0">
-            <div className="truncate font-medium text-fg">{a.name}</div>
-            <div className="truncate text-xs text-fg-muted">
-              {a.domain_unresolved ? <span className="text-warning">Domain unresolved</span> : a.domain}
-              {a.industry ? ` · ${a.industry}` : ""}
-            </div>
-          </div>
-        </div>
+        <Link to={`/accounts/${a.id}`} state={{ from: ctx.from }} className="flex min-w-0 items-center gap-2.5 py-1">
+          <Avatar name={a.name} shape="square" />
+          <span className="min-w-0">
+            <span className="block truncate font-medium text-fg hover:underline">{a.name}</span>
+            <span className="block truncate text-xs text-fg-subtle">
+              {a.domain_unresolved ? <span className="text-warning">No real domain yet</span> : a.domain}
+            </span>
+          </span>
+        </Link>
       ),
     },
     {
       id: "icp_desc",
-      header: "ICP",
+      header: "ICP fit",
       enableSorting: true,
       cell: ({ row: { original: a } }) =>
-        a.icp_score === null || a.icp_score === undefined ? (
-          <span className="text-fg-subtle">—</span>
+        a.icp_score === null ? (
+          <span className="text-fg-subtle">Unscored</span>
         ) : (
-          <Badge tone={tierTone(a.icp_tier)}>
-            {a.icp_score} · {labelFor(options?.tiers, a.icp_tier) ?? "Unscored"}
-          </Badge>
+          <Tag color={tierColor(a.icp_tier)}>
+            {labelFor(ctx.options?.tiers, a.icp_tier) ?? "Scored"} · {a.icp_score}
+          </Tag>
         ),
     },
     {
       id: "status",
       header: "Status",
-      enableSorting: false,
       cell: ({ row: { original: a } }) => (
-        <div className="flex flex-wrap gap-1">
-          {a.account_status ? (
-            <Badge tone={statusTone(a.account_status)}>{labelFor(options?.statuses, a.account_status)}</Badge>
-          ) : (
-            <span className="text-fg-subtle">No status</span>
-          )}
-          {a.disposition ? <Badge>{labelFor(options?.dispositions, a.disposition)}</Badge> : null}
-          {a.events.slice(0, 2).map((event) => (
-            <Badge key={event} tone="info">
-              {event}
-            </Badge>
-          ))}
-        </div>
+        <StatusCell status={a.account_status} options={ctx.options} onEdit={ctx.canEdit(a) ? () => ctx.onStatus(a) : undefined} />
       ),
     },
     {
       id: "ae",
       header: "AE",
-      enableSorting: false,
-      cell: ({ row: { original: a } }) => <Person name={a.owner?.name} />,
+      meta: { className: "min-w-36" },
+      cell: ({ row: { original: a } }) => <OwnerCell accountId={a.id} role="ae" person={a.owner} team={ctx.team} canAssign={ctx.isAdmin} compact />,
     },
     {
       id: "sdr",
       header: "SDR",
-      enableSorting: false,
-      cell: ({ row: { original: a } }) => <Person name={a.sdr?.name} />,
+      meta: { className: "min-w-36" },
+      cell: ({ row: { original: a } }) => <OwnerCell accountId={a.id} role="sdr" person={a.sdr} team={ctx.team} canAssign={ctx.isAdmin} compact />,
     },
     {
       id: "prospects",
       header: "Prospects",
-      enableSorting: false,
-      cell: ({ row: { original: a } }) => <span className="tabular-nums">{formatNumber(a.prospect_count)}</span>,
+      meta: { className: "text-right tabular-nums" },
+      cell: ({ row: { original: a } }) =>
+        a.prospect_count ? formatNumber(a.prospect_count) : <span className="text-fg-subtle">0</span>,
     },
     {
-      id: "hq",
-      header: "HQ",
-      enableSorting: false,
-      cell: ({ row: { original: a } }) => (
-        <span className="block max-w-40 truncate text-fg-muted">{a.headquarters ?? "—"}</span>
-      ),
+      id: "disposition",
+      header: "Disposition",
+      cell: ({ row: { original: a } }) =>
+        a.disposition ? (
+          <Tag color={dispositionColor(a.disposition)}>{labelFor(ctx.options?.dispositions, a.disposition)}</Tag>
+        ) : (
+          <span className="text-fg-subtle">—</span>
+        ),
     },
+    {
+      id: "signals",
+      header: "Signals",
+      cell: ({ row: { original: a } }) => {
+        const tags = [
+          ...(a.lead_origin === "marketing" ? ["Marketing"] : []),
+          ...(a.priority_tag ? [a.priority_tag] : []),
+          ...a.events,
+        ];
+        if (!tags.length) return <span className="text-fg-subtle">—</span>;
+        const shown = tags.slice(0, 2);
+        return (
+          <Tooltip content={tags.join(" · ")}>
+            <span className="flex max-w-52 items-center gap-1">
+              {shown.map((tag) => (
+                <Tag key={tag} color={tag === "Marketing" ? "green" : "purple"}>
+                  {tag}
+                </Tag>
+              ))}
+              {tags.length > shown.length ? <span className="text-xs text-fg-subtle">+{tags.length - shown.length}</span> : null}
+            </span>
+          </Tooltip>
+        );
+      },
+    },
+    { id: "industry", header: "Industry", cell: ({ row: { original: a } }) => muted(a.industry) },
+    { id: "hq", header: "Headquarters", cell: ({ row: { original: a } }) => muted(a.headquarters) },
     {
       id: "recent",
       header: "Added",
       enableSorting: true,
-      cell: ({ row: { original: a } }) => (
-        <Tooltip content={new Date(a.created_at).toLocaleString()}>
-          <span className="whitespace-nowrap text-fg-muted">{formatRelative(a.created_at)}</span>
-        </Tooltip>
-      ),
+      cell: ({ row: { original: a } }) => <span className="whitespace-nowrap text-fg-muted">{formatRelative(a.created_at)}</span>,
     },
   ];
 }

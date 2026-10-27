@@ -26,6 +26,8 @@ import type {
 import type {
   AddCompaniesRequest,
   AddCompaniesResult,
+  BulkEnrichRequest,
+  BulkEnrichResult,
   CompanySearchRequest,
   CompanySearchResult,
   EnrichmentRunRead,
@@ -349,6 +351,78 @@ export const useSearchCompanies = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSearchCompaniesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Enrich a selection: every account you may edit that isn't already enriching.
+ * @summary Enrich Accounts
+ */
+export const getEnrichAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/prospecting/enrichment-runs`
+}
+
+export const enrichAccounts = async (bulkEnrichRequest: BulkEnrichRequest, options?: RequestInit): Promise<BulkEnrichResult> => {
+  
+  return apiFetch<BulkEnrichResult>(getEnrichAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      bulkEnrichRequest,)
+  }
+);}
+
+
+
+
+export const getEnrichAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrichAccounts>>, TError,{data: BulkEnrichRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrichAccounts>>, TError,{data: BulkEnrichRequest}, TContext> => {
+
+const mutationKey = ['enrichAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrichAccounts>>, {data: BulkEnrichRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  enrichAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrichAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof enrichAccounts>>>
+    export type EnrichAccountsMutationBody = BulkEnrichRequest
+    export type EnrichAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Enrich Accounts
+ */
+export const useEnrichAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrichAccounts>>, TError,{data: BulkEnrichRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof enrichAccounts>>,
+        TError,
+        {data: BulkEnrichRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getEnrichAccountsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

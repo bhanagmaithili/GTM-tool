@@ -4,5 +4,6 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { FieldSource } from './fieldSource';
 
-export type AccountDetailProvenance = {[key: string]: string};
+export type AccountDetailProvenance = {[key: string]: FieldSource};

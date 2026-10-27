@@ -65,6 +65,18 @@ class AddCompaniesResult(BaseModel):
     enrichment_run_ids: list[uuid.UUID]
 
 
+class BulkEnrichRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    account_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+
+
+class BulkEnrichResult(BaseModel):
+    queued: int
+    skipped: int = Field(description="Accounts you can't edit, that don't exist, or that are already enriching.")
+    run_ids: list[uuid.UUID]
+
+
 class EnrichmentRunRead(BaseModel):
     id: uuid.UUID
     account_id: uuid.UUID

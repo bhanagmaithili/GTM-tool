@@ -21,3 +21,58 @@ export function assignAccount(accountId: string, role: "ae" | "sdr", userId: str
     body: JSON.stringify({ role, user_id: userId }),
   });
 }
+
+/** Admins only. Carries the classic hand-off rules and sends one summary email per change. */
+export function assignAccounts(accountIds: string[], role: "ae" | "sdr", userId: string | null) {
+  return apiFetch<unknown>("/api/v1/assignments/bulk-companies", {
+    method: "PATCH",
+    body: JSON.stringify({ ids: accountIds, role, user_id: userId }),
+  });
+}
+
+export interface SearchHit {
+  id: string;
+  kind: string;
+  title: string;
+  subtitle?: string;
+  meta?: string;
+  link: string;
+}
+
+export interface SearchSection {
+  key: string;
+  label: string;
+  items: SearchHit[];
+}
+
+/** Accounts, prospects, deals, meetings and more, ranked by the legacy global search. */
+export function globalSearch(query: string, signal?: AbortSignal) {
+  return apiFetch<{ query: string; sections: SearchSection[] }>(`/api/v1/search/global?q=${encodeURIComponent(query)}`, { signal });
+}
+
+/** Open follow-ups for the signed-in user, for the Tasks badge. */
+export function openTaskCount() {
+  return apiFetch<{ open: number }>("/api/v1/tasks/count");
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body?: string;
+  action_payload?: Record<string, unknown>;
+  read_at?: string | null;
+  dismissed_at?: string | null;
+  accepted_at?: string | null;
+  created_at: string;
+}
+
+export const notifications = {
+  list: () => apiFetch<AppNotification[]>("/api/v1/notifications/?limit=30"),
+  unreadCount: () => apiFetch<{ unread: number }>("/api/v1/notifications/unread/count"),
+  markRead: (id: string) => apiFetch<AppNotification>(`/api/v1/notifications/${id}/read`, { method: "POST" }),
+  dismiss: (id: string) => apiFetch<AppNotification>(`/api/v1/notifications/${id}/dismiss`, { method: "POST" }),
+  dismissAll: () => apiFetch<{ dismissed: number }>("/api/v1/notifications/dismiss-all", { method: "POST" }),
+  accept: (id: string) =>
+    apiFetch<{ notification: AppNotification; deal_id?: string }>(`/api/v1/notifications/${id}/accept`, { method: "POST" }),
+};

@@ -10,6 +10,8 @@ from gtm.modules.prospecting import service
 from gtm.modules.prospecting.schemas import (
     AddCompaniesRequest,
     AddCompaniesResult,
+    BulkEnrichRequest,
+    BulkEnrichResult,
     CompanySearchRequest,
     CompanySearchResult,
     EnrichmentRunRead,
@@ -76,6 +78,22 @@ async def enrich_account(
     run = await service.queue_enrichment(session, actor, account_id, source)
     background.add_task(service.run_enrichment, sessions, run.id, source)
     return service.run_read(run)
+
+
+@router.post("/enrichment-runs", response_model=BulkEnrichResult, status_code=202)
+async def enrich_accounts(
+    request: BulkEnrichRequest,
+    session: DbSession,
+    actor: CurrentActor,
+    source: Source,
+    background: BackgroundTasks,
+    sessions: BackgroundSessions,
+) -> BulkEnrichResult:
+    """Enrich a selection: every account you may edit that isn't already enriching."""
+    runs, skipped = await service.queue_bulk_enrichment(session, actor, request.account_ids, source)
+    if runs:
+        background.add_task(service.run_enrichment_batch, sessions, [run.id for run in runs], source)
+    return BulkEnrichResult(queued=len(runs), skipped=skipped, run_ids=[run.id for run in runs])
 
 
 @router.get("/accounts/{account_id}/enrichment-runs", response_model=list[EnrichmentRunRead])

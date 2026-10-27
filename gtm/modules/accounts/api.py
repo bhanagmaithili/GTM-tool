@@ -57,6 +57,7 @@ def account_filters(
     event: Annotated[list[str], Query()] = [],
     origin: Literal["marketing", "all"] | None = None,
     batch_id: uuid.UUID | None = None,
+    enriched: bool | None = None,
 ) -> AccountFilters:
     return AccountFilters(
         q=q,
@@ -70,6 +71,7 @@ def account_filters(
         events=tuple(event),
         origin=origin,
         batch_id=batch_id,
+        enriched=enriched,
     )
 
 

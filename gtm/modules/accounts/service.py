@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from dataclasses import dataclass
 from typing import Any
 
@@ -18,6 +19,7 @@ from gtm.modules.accounts.schemas import (
     AccountPatch,
     AccountSort,
     AccountSummary,
+    FieldSource,
     HistoryEntry,
     PersonRef,
 )
@@ -66,13 +68,24 @@ def _list_item(account: AccountRecord, owner: UserRecord | None, sdr: UserRecord
     )
 
 
-def provenance_of(account: AccountRecord) -> dict[str, str]:
-    """Where each field's value came from: "manual", "apollo", "import", …"""
+def _parse_at(value: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(value).removesuffix("Z")) if value else None
+    except ValueError:
+        return None
+
+
+def provenance_of(account: AccountRecord) -> dict[str, FieldSource]:
+    """Where each field's value came from ("manual", "apollo", "import", …) and when."""
     sources = account.enrichment_sources if isinstance(account.enrichment_sources, dict) else {}
     marks = sources.get(PROVENANCE_KEY)
     if not isinstance(marks, dict):
         return {}
-    return {name: str(mark.get("source")) for name, mark in marks.items() if isinstance(mark, dict)}
+    return {
+        name: FieldSource(source=str(mark["source"]), at=_parse_at(mark.get("at")))
+        for name, mark in marks.items()
+        if isinstance(mark, dict) and mark.get("source")
+    }
 
 
 def _technologies(tech_stack: Any) -> list[str]:
@@ -96,6 +109,17 @@ async def ensure_can_edit(session: AsyncSession, actor: Actor, account_id: uuid.
         raise NotFound("This account doesn't exist or was deleted.")
     if not actor.is_admin and actor.user_id not in owners:
         raise Forbidden("Only the account's AE or SDR, or an admin, can edit it.")
+
+
+async def editable_ids(session: AsyncSession, actor: Actor, account_ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    """The accounts among these that exist and the actor may edit, in the order given."""
+    rows = await session.execute(
+        select(AccountRecord.id, AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(
+            AccountRecord.id.in_(account_ids), AccountRecord.deleted_at.is_(None)
+        )
+    )
+    allowed = {row.id for row in rows if actor.is_admin or actor.user_id in (row.assigned_to_id, row.sdr_id)}
+    return [account_id for account_id in dict.fromkeys(account_ids) if account_id in allowed]
 
 
 async def list_accounts(
@@ -314,7 +338,8 @@ async def apply_enrichment(
         current = getattr(account, field_name)
         if value in (None, "", [], ()):
             continue
-        if current not in (None, "", [], {}) and marks.get(field_name) not in ENRICHMENT_SOURCES:
+        mark = marks.get(field_name)
+        if current not in (None, "", [], {}) and (mark is None or mark.source not in ENRICHMENT_SOURCES):
             continue
         if current != value:
             setattr(account, field_name, value)

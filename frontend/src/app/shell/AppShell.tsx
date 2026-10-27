@@ -1,0 +1,141 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Menu as MenuIcon, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Outlet, useLocation, useNavigationType } from "react-router-dom";
+
+import { cn } from "@/shared/lib/cn";
+import { useTheme } from "@/shared/session/theme";
+import { Button } from "@/shared/ui";
+import { CommandPalette } from "./CommandPalette";
+import { ZippyLauncher, ZippyProvider } from "./legacy";
+import { isRebuiltPath } from "./nav";
+import { Notifications } from "./Notifications";
+import { QuickCreate } from "./QuickCreate";
+import { Sidebar } from "./Sidebar";
+import { ViewAsBanner } from "./ViewAs";
+
+// Same key as the classic sidebar, so the choice carries across shells.
+const COLLAPSED_KEY = "crm.sidebar.collapsed";
+
+function useCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(COLLAPSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () =>
+    setCollapsed((current) => {
+      try {
+        window.localStorage.setItem(COLLAPSED_KEY, current ? "0" : "1");
+      } catch {
+        // Storage can be unavailable; the sidebar still toggles for this visit.
+      }
+      return !current;
+    });
+  return [collapsed, toggle];
+}
+
+/**
+ * The rebuilt app frame: sidebar, command palette, notifications and account
+ * menu around every page. Classic pages keep their own content frame (the
+ * crm-content classes their CSS expects); rebuilt pages get the whole canvas.
+ */
+export default function AppShell() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  const [collapsed, toggleCollapsed] = useCollapsed();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  useTheme();
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // A new page starts at the top; back and forward keep their place.
+  useEffect(() => {
+    if (navigationType === "PUSH") scroller.current?.scrollTo({ top: 0 });
+  }, [pathname, navigationType]);
+
+  const rebuilt = isRebuiltPath(pathname);
+  const pipeline = pathname === "/pipeline";
+  const openSearch = () => {
+    setDrawerOpen(false);
+    setPaletteOpen(true);
+  };
+
+  return (
+    <ZippyProvider>
+      <div className="flex h-dvh w-full overflow-hidden">
+        <aside className="hidden h-full shrink-0 border-r border-line md:block">
+          <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onOpenSearch={openSearch} />
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header data-ui="" className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-sidebar px-2 font-ui md:hidden">
+            <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setDrawerOpen(true)}>
+              <MenuIcon />
+            </Button>
+            <img src="/beacon-logo.jpg" alt="" className="size-6 rounded-md" />
+            <span className="flex-1 truncate text-sm font-semibold text-fg">Beacon</span>
+            <Button variant="ghost" size="icon" aria-label="Search" onClick={openSearch}>
+              <Search />
+            </Button>
+            <Notifications />
+            <QuickCreate />
+          </header>
+
+          <main className="flex min-h-0 flex-1 flex-col">
+            {rebuilt ? (
+              <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+                <Outlet />
+              </div>
+            ) : (
+              <section ref={scroller} className={cn("crm-content", pipeline && "crm-content--pipeline")}>
+                <div className={cn("crm-content-inner", pipeline && "crm-content-inner--pipeline")}>
+                  <Outlet />
+                </div>
+              </section>
+            )}
+          </main>
+        </div>
+      </div>
+
+      <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay data-ui="" className="fixed inset-0 z-[300] bg-ink/25 md:hidden" />
+          <DialogPrimitive.Content
+            data-ui=""
+            aria-describedby={undefined}
+            // Focus the drawer itself, not its first button (which would pop that button's tooltip).
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              (event.currentTarget as HTMLElement | null)?.focus();
+            }}
+            className="fixed inset-y-0 left-0 z-[301] w-72 max-w-[85vw] border-r border-line shadow-pop focus:outline-none md:hidden"
+          >
+            <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
+            <Sidebar className="w-full" onOpenSearch={openSearch} onNavigate={() => setDrawerOpen(false)} />
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <ViewAsBanner />
+      {/* The slot keeps the classic launcher's placement rules from index.css. */}
+      <div className="zippy-launcher-slot">
+        <ZippyLauncher />
+      </div>
+    </ZippyProvider>
+  );
+}

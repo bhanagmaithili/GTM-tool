@@ -45,6 +45,13 @@ class AccountSummary(BaseModel):
     prospects: int
 
 
+class FieldSource(BaseModel):
+    """Where a field's current value came from, and when it was set."""
+
+    source: str = Field(description='"manual", "import", or a data provider such as "apollo"')
+    at: UtcDatetime | None = None
+
+
 class AccountDetail(AccountListItem):
     additional_domains: list[str]
     vertical: str | None
@@ -66,7 +73,7 @@ class AccountDetail(AccountListItem):
     marketing_channel: str | None
     created_by_name: str | None
     deal_count: int
-    provenance: dict[str, str]
+    provenance: dict[str, FieldSource]
     version: int
 
 

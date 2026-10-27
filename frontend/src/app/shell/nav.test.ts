@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+
+import { NAV, hrefFor, isActive, isRebuiltPath, preferRebuilt } from "./nav";
+
+const accounts = NAV.flatMap((group) => group.items).find((item) => item.label === "Accounts")!;
+const prospects = NAV.flatMap((group) => group.items).find((item) => item.label === "Prospects")!;
+const ID = "7942d8bb-e078-4490-87dd-a3c2c8438b2e";
+
+describe("shell navigation", () => {
+  it("sends Accounts to the rebuilt page only for users on its pilot", () => {
+    expect(hrefFor(accounts, [])).toBe("/account-sourcing");
+    expect(hrefFor(accounts, ["accounts_v2"])).toBe("/accounts");
+  });
+
+  it("opens search results for accounts in the rebuilt record when on the pilot", () => {
+    expect(preferRebuilt(`/account-sourcing/${ID}`, ["accounts_v2"])).toBe(`/accounts/${ID}`);
+    expect(preferRebuilt(`/account-sourcing/${ID}`, [])).toBe(`/account-sourcing/${ID}`);
+    expect(preferRebuilt(`/account-sourcing/contacts/${ID}`, ["accounts_v2"])).toBe(`/account-sourcing/contacts/${ID}`);
+  });
+
+  it("highlights Prospects, not Accounts, on a prospect record", () => {
+    expect(isActive(prospects, `/account-sourcing/contacts/${ID}`, [])).toBe(true);
+    expect(isActive(accounts, `/account-sourcing/contacts/${ID}`, [])).toBe(false);
+    expect(isActive(accounts, `/accounts/${ID}`, ["accounts_v2"])).toBe(true);
+  });
+
+  it("lets only rebuilt pages lay themselves out", () => {
+    expect(isRebuiltPath("/accounts/find")).toBe(true);
+    expect(isRebuiltPath("/account-sourcing")).toBe(false);
+  });
+});

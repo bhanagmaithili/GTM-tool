@@ -7,6 +7,7 @@ import { ToastProvider } from "./lib/ToastContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { AppProviders } from "@/app/providers";
 import { PilotGate } from "@/app/PilotGate";
+import { useMe } from "@/shared/session/me";
 
 // Lazy — the aircall-everywhere SDK is heavy and only ~a few reps enable the
 // dialer. Keeping it out of the main bundle speeds up boot for everyone else.
@@ -37,6 +38,7 @@ const TasksPage = lazy(() => import("./pages/Tasks"));
 const DataRoomPage = lazy(() => import("./pages/DataRoom"));
 const Dial = lazy(() => import("./pages/Dial"));
 // Rebuilt modules, behind their pilot flags until they replace the classic pages.
+const AppShell = lazy(() => import("@/app/shell/AppShell"));
 const AccountsPage = lazy(() => import("@/features/accounts/AccountsPage"));
 const AccountRecordPage = lazy(() => import("@/features/accounts/AccountRecordPage"));
 const FindCompaniesPage = lazy(() => import("@/features/prospecting/FindCompaniesPage"));
@@ -81,6 +83,14 @@ function RouteErrorBoundary() {
       <Outlet />
     </ErrorBoundary>
   );
+}
+
+// The rebuilt shell for users on its pilot flag; the classic one for everyone
+// else, and as the fallback if /api/v2 can't be reached.
+function ShellSwitch() {
+  const me = useMe();
+  if (me.isLoading) return null;
+  return me.data?.flags.includes("shell_v2") ? <AppShell /> : <Layout />;
 }
 
 const AIRCALL_STORAGE_KEY = "crm.aircall.enabled";
@@ -128,7 +138,7 @@ export default function App() {
                 path="/"
                 element={
                   <ProtectedRoute>
-                    <Layout />
+                    <ShellSwitch />
                   </ProtectedRoute>
                 }
               >

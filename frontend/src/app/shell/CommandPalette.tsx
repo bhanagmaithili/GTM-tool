@@ -1,0 +1,155 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  BriefcaseBusiness,
+  Building2,
+  CalendarDays,
+  CheckSquare,
+  FileText,
+  Moon,
+  Repeat,
+  Sparkles,
+  Sun,
+  User,
+  type LucideIcon,
+} from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { globalSearch } from "@/shared/api/legacy";
+import { useDebounced } from "@/shared/lib/useDebounced";
+import { useMe } from "@/shared/session/me";
+import { useTheme } from "@/shared/session/theme";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandLoading,
+  Kbd,
+  Spinner,
+} from "@/shared/ui";
+import { useAuth, useZippy } from "./legacy";
+import { NAV, createActionsFor, hrefFor, preferRebuilt } from "./nav";
+
+function iconFor(kind: string): LucideIcon {
+  const k = kind.toLowerCase();
+  if (k.includes("deal") || k.includes("opportunit")) return BriefcaseBusiness;
+  if (k.includes("compan") || k.includes("account")) return Building2;
+  if (k.includes("contact") || k.includes("prospect") || k.includes("person") || k.includes("lead")) return User;
+  if (k.includes("meeting")) return CalendarDays;
+  if (k.includes("task")) return CheckSquare;
+  if (k.includes("sequence")) return Repeat;
+  return FileText;
+}
+
+function matches(label: string, query: string) {
+  return !query || label.toLowerCase().includes(query.toLowerCase());
+}
+
+/** ⌘K: jump to any page, create anything, or search every record. */
+export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const navigate = useNavigate();
+  const { data: me } = useMe();
+  const { user } = useAuth();
+  const zippy = useZippy();
+  const [theme, setTheme] = useTheme();
+  const [query, setQuery] = useState("");
+  const term = useDebounced(query.trim(), 200);
+  const flags = me?.flags ?? [];
+  const search = useQuery({
+    queryKey: ["shell", "search", term],
+    queryFn: ({ signal }) => globalSearch(term, signal),
+    enabled: open && term.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+
+  const close = (next: boolean) => {
+    onOpenChange(next);
+    if (!next) setQuery("");
+  };
+  const go = (to: string) => {
+    close(false);
+    navigate(to);
+  };
+
+  const q = query.trim();
+  const pages = NAV.flatMap((group) => group.items)
+    .filter((item) => !item.hiddenForRoles?.includes(user?.role ?? ""))
+    .filter((item) => matches(item.label, q));
+  const creates = createActionsFor(Boolean(me?.is_admin), flags).filter((action) => matches(`New ${action.label}`, q));
+  const sections = term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];
+
+  return (
+    <CommandDialog open={open} onOpenChange={close} label="Search and commands" shouldFilter={false}>
+      <CommandInput
+        value={query}
+        onValueChange={setQuery}
+        placeholder="Search accounts, prospects, deals… or type a command"
+        trailing={search.isFetching ? <Spinner className="size-3.5" /> : <Kbd>Esc</Kbd>}
+      />
+      <CommandList>
+        {q.length >= 2 && search.isLoading ? <CommandLoading className="px-3 py-2 text-sm text-fg-muted">Searching…</CommandLoading> : null}
+        <CommandEmpty>{q ? `Nothing matches “${q}”` : "Type to search"}</CommandEmpty>
+        {sections.map((section) => (
+          <CommandGroup key={section.key} heading={section.label}>
+            {section.items.slice(0, 6).map((hit) => {
+              const Icon = iconFor(hit.kind || section.key);
+              return (
+                <CommandItem key={`${section.key}:${hit.id}`} value={`${section.key}:${hit.id}`} onSelect={() => go(preferRebuilt(hit.link, flags))}>
+                  <Icon />
+                  <span className="min-w-0 truncate">{hit.title}</span>
+                  {hit.subtitle ? <span className="min-w-0 truncate text-xs text-fg-muted">{hit.subtitle}</span> : null}
+                  {hit.meta ? <span className="ml-auto shrink-0 text-xs text-fg-subtle">{hit.meta}</span> : null}
+                </CommandItem>
+              );
+            })}
+          </CommandGroup>
+        ))}
+        {pages.length ? (
+          <CommandGroup heading="Go to">
+            {pages.map((item) => (
+              <CommandItem key={item.to} value={`go:${item.label}`} onSelect={() => go(hrefFor(item, flags))}>
+                <item.icon />
+                {item.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
+        {creates.length ? (
+          <CommandGroup heading="Create">
+            {creates.map((action) => (
+              <CommandItem key={action.to} value={`new:${action.label}`} onSelect={() => go(action.to)}>
+                <action.icon />
+                New {action.label.toLowerCase()}
+                <span className="truncate text-xs text-fg-muted">{action.hint}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
+        {matches("Ask Zippy dark light theme", q) ? (
+          <CommandGroup heading="Actions">
+            {matches("Ask Zippy", q) ? (
+              <CommandItem
+                value="action:zippy"
+                onSelect={() => {
+                  close(false);
+                  zippy.setOpen(true);
+                }}
+              >
+                <Sparkles /> Ask Zippy
+              </CommandItem>
+            ) : null}
+            {matches("dark light theme mode", q) ? (
+              <CommandItem value="action:theme" onSelect={() => setTheme(theme === "dark" ? "light" : "dark")}>
+                {theme === "dark" ? <Sun /> : <Moon />} Switch to {theme === "dark" ? "light" : "dark"} mode
+              </CommandItem>
+            ) : null}
+          </CommandGroup>
+        ) : null}
+      </CommandList>
+    </CommandDialog>
+  );
+}

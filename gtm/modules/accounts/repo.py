@@ -39,6 +39,8 @@ class AccountFilters:
     events: tuple[str, ...] = ()
     origin: str | None = None
     batch_id: uuid.UUID | None = None
+    # True: enriched from a provider at least once; False: never enriched.
+    enriched: bool | None = None
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
 
 
@@ -144,6 +146,8 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         stmt = stmt.where(or_(a.lead_origin.is_(None), a.lead_origin != "marketing"))
     if filters.batch_id:
         stmt = stmt.where(a.sourcing_batch_id == filters.batch_id)
+    if filters.enriched is not None:
+        stmt = stmt.where(a.enriched_at.is_not(None) if filters.enriched else a.enriched_at.is_(None))
     return stmt
 
 

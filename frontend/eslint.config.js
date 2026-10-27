@@ -104,4 +104,13 @@ export default tseslint.config(
       ],
     },
   },
+
+  {
+    // The one seam where the rebuilt shell reaches classic modules it still
+    // wraps (session, Zippy). Everything else under src/app imports from here.
+    files: ["src/app/shell/legacy.ts"],
+    rules: {
+      "no-restricted-imports": "off",
+    },
+  },
 );
