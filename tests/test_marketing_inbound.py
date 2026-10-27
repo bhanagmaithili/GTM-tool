@@ -38,7 +38,8 @@ def test_prospect_and_account_lists_take_an_origin_filter():
 
 def test_account_list_statement_leaves_marketing_accounts_out_by_default():
     src = inspect.getsource(account_sourcing.build_sourced_companies_stmt)
-    assert "lead_origin" in src
+    # The gate is the shared helper (marketing-only accounts stay out unless an SDR worked them).
+    assert "lead_origin" in src or "not_marketing_only_account" in src
 
 
 def test_contact_status_reason_required_for_manual_change():
