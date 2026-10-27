@@ -38,21 +38,34 @@ def upgrade() -> None:
     op.create_index("ix_contact_audit_log_action", "contact_audit_log", ["action"])
     op.create_index("ix_contact_audit_log_created_at", "contact_audit_log", ["created_at"])
 
-    # One "Added" row per existing prospect. The uploader is only known for
-    # prospects added through the manual form (enrichment_data.uploaded_by).
+    # One "Added" row per existing prospect. Who added it, best source first:
+    #   1. the manual form / CSV upload stamped the uploader in enrichment_data,
+    #   2. else the sourcing batch (file) the prospect's account came in with,
+    #   3. else unknown.
     op.execute(
         """
         INSERT INTO contact_audit_log
             (id, contact_id, contact_name, company_id, actor_id, actor_name, action, summary, via, created_at)
         SELECT gen_random_uuid(), c.id,
                NULLIF(btrim(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '')), ''),
-               c.company_id, u.id, u.name, 'added',
-               CASE WHEN u.id IS NOT NULL OR c.enrichment_data->>'uploaded_by' IS NOT NULL
-                    THEN 'Added by ' || coalesce(u.name, c.enrichment_data->>'uploaded_by')
-                    ELSE 'Added (before the activity log started; who added it was not recorded)' END,
+               c.company_id,
+               u.id,
+               coalesce(u.name, c.enrichment_data->>'uploaded_by', b.created_by_name),
+               'added',
+               CASE
+                 WHEN u.id IS NOT NULL OR c.enrichment_data->>'uploaded_by' IS NOT NULL
+                   THEN 'Added by ' || coalesce(u.name, c.enrichment_data->>'uploaded_by')
+                 WHEN b.created_by_name IS NOT NULL
+                   THEN 'Added by ' || b.created_by_name || ' (uploaded the batch file'
+                        || CASE WHEN b.filename IS NOT NULL THEN ' "' || b.filename || '"' ELSE '' END
+                        || ' this account came in with)'
+                 ELSE 'Added (before the activity log started; who added it was not recorded)'
+               END,
                'backfill', c.created_at
         FROM contacts c
         LEFT JOIN users u ON lower(u.email) = lower(c.enrichment_data->>'uploaded_by')
+        LEFT JOIN companies co ON co.id = c.company_id
+        LEFT JOIN sourcing_batches b ON b.id = co.sourcing_batch_id
         """
     )
 
