@@ -23,6 +23,8 @@ from pydantic import BaseModel
 
 class MilestoneDealRow(BaseModel):
     milestone_key: str
+    # So the drilldown can open the deal.
+    deal_id: Optional[str] = None
     deal_name: Optional[str] = None
     company_name: Optional[str] = None
     reached_at: str

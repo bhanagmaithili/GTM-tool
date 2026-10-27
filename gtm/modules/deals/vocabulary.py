@@ -122,8 +122,10 @@ def _gate(*fields: str) -> dict[str, bool]:
 
 
 # Behaviour per stage id. Flags: shows_close_date, requires_close_reason,
-# asks_close_reason, requires_use_case, gate_<meddpicc dimension>, and
-# starts_converted_prospects (where "Convert to deal" on a prospect begins).
+# asks_close_reason, requires_use_case, gate_<meddpicc dimension>,
+# starts_converted_prospects (where "Convert to deal" on a prospect begins),
+# and for win rates: counts_as_lost (always a loss) and lost_after_qualified
+# (a loss once the deal had been qualified; before that, a disqualification).
 STAGE_RULES = register(ENTITY, "stage_rules", [
     O(value="qualified_lead", label="Qualified Lead",
       flags={"shows_close_date": True, "requires_use_case": True, "starts_converted_prospects": True, **_gate("identify_pain", "competition")}),
@@ -134,8 +136,11 @@ STAGE_RULES = register(ENTITY, "stage_rules", [
       flags={"shows_close_date": True, **_gate("paper_process")}),
     O(value="msa_review", label="Workshop/MSA", flags={"shows_close_date": True}),
     O(value="closed_won", label="Closed Won", flags={"shows_close_date": True, "asks_close_reason": True}),
-    O(value="closed_lost", label="Closed Lost", flags={"shows_close_date": True, "requires_close_reason": True}),
+    O(value="closed_lost", label="Closed Lost", flags={"shows_close_date": True, "requires_close_reason": True, "counts_as_lost": True}),
     O(value="churned", label="Churned", flags={"shows_close_date": True}),
+    O(value="not_a_fit", label="Not a Fit", flags={"lost_after_qualified": True}),
+    O(value="cold", label="Cold", flags={"lost_after_qualified": True}),
+    O(value="nurture", label="Nurture", flags={"lost_after_qualified": True}),
 ])  # fmt: skip
 
 # Email starters on the deal page. The label names the template; the hint is

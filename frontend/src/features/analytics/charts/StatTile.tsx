@@ -1,0 +1,65 @@
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { cn } from "@/shared/lib/cn";
+import { Tooltip } from "@/shared/ui";
+import type { Delta } from "./delta";
+
+interface Props {
+  label: string;
+  value: string;
+  /** What the number counts, in one sentence: shown on hover so nobody misreads it. */
+  hint?: string;
+  delta?: Delta;
+  /** The comparison, e.g. "3 in the previous 30 days". */
+  previous?: string;
+  /** A line under the value: a count, a share, a target. */
+  detail?: ReactNode;
+  tone?: "default" | "good" | "warn" | "bad";
+  /** Grey the value: too few cases to lean on. */
+  muted?: boolean;
+  onOpen?: () => void;
+  className?: string;
+}
+
+const TONES = {
+  default: "border-line",
+  good: "border-success/40",
+  warn: "border-warning/40",
+  bad: "border-danger/40",
+};
+
+export function DeltaBadge({ delta, previous }: { delta: Delta; previous?: string }) {
+  if (delta.kind === "none") return null;
+  const color = delta.good === null ? "text-fg-muted" : delta.good ? "text-success" : "text-danger";
+  const badge = <span className={cn("text-xs font-medium tabular-nums", color)}>{delta.text}</span>;
+  return previous ? <Tooltip content={previous}>{badge}</Tooltip> : badge;
+}
+
+/** One number that matters: what it is, how it moved against the previous period, and the records behind it. */
+export function StatTile({ label, value, hint, delta, previous, detail, tone = "default", muted, onOpen, className }: Props) {
+  const body = (
+    <>
+      <span className="flex items-center justify-between gap-2">
+        <span className="truncate text-xs text-fg-muted">{label}</span>
+        {delta ? <DeltaBadge delta={delta} previous={previous} /> : null}
+      </span>
+      <span className={cn("mt-1 block text-2xl font-semibold tracking-tight", muted ? "text-fg-muted" : "text-fg")}>{value}</span>
+      {detail || onOpen ? (
+        <span className="mt-1 flex items-center justify-between gap-2 text-xs text-fg-muted">
+          <span className="min-w-0 truncate">{detail}</span>
+          {onOpen ? <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle group-hover:text-fg" /> : null}
+        </span>
+      ) : null}
+    </>
+  );
+  const box = cn("group rounded-lg border bg-surface px-3.5 py-3 text-left", TONES[tone], className);
+  const tile = onOpen ? (
+    <button type="button" onClick={onOpen} className={cn(box, "transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+      {body}
+    </button>
+  ) : (
+    <div className={box}>{body}</div>
+  );
+  return hint ? <Tooltip content={hint}>{tile}</Tooltip> : tile;
+}

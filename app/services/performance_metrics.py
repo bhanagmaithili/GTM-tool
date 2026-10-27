@@ -20,7 +20,7 @@ from typing import Literal, Optional
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import String, and_, cast, distinct, func, select
+from sqlalchemy import String, and_, cast, distinct, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
@@ -800,13 +800,14 @@ async def exit_stage_counts(
     period: Period,
     to_stages: list[str],
     rep_id: Optional[UUID] = None,
+    from_stages: Optional[list[str]] = None,
 ) -> dict[str, tuple[int, float]]:
     """Per-stage (deal count, total value) for every move INTO one of
-    `to_stages` during the period, regardless of which stage the deal came
-    from — one grouped query, not `len(to_stages)` separate ones. Backs the
-    Funnel "Exit Stage Breakdown" chart: how many deals landed in each exit
-    stage this period, independent of Spilled Pipeline's "came from active
-    pipeline" restriction.
+    `to_stages` during the period — one grouped query, not `len(to_stages)`
+    separate ones. With `from_stages`, only moves out of those stages count:
+    the Funnel's Spilled Pipeline passes the pipeline stages, so a deal
+    created straight into an exit stage (from_stage NULL) isn't counted in
+    the bar when the list it opens (spilled_pipeline_rows) leaves it out.
     """
     stmt = (
         select(
@@ -818,6 +819,7 @@ async def exit_stage_counts(
         .join(Deal, Deal.id == DealStageHistory.deal_id)
         .where(
             DealStageHistory.to_stage.in_(to_stages),
+            DealStageHistory.from_stage.in_(from_stages) if from_stages is not None else true(),
             DealStageHistory.changed_at >= period.start,
             DealStageHistory.changed_at < period.end,
             Deal.deleted_at.is_(None),

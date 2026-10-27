@@ -3724,6 +3724,7 @@ async def _compute_sales_dashboard(
         select(
             CompanyStageMilestone.milestone_key,
             CompanyStageMilestone.first_reached_at,
+            Deal.id.label("deal_id"),
             Deal.name.label("deal_name"),
             Deal.value.label("deal_value"),
             Deal.close_date_est.label("close_date_est"),
@@ -3814,6 +3815,7 @@ async def _compute_sales_dashboard(
     ms_milestone_deals = [
         MilestoneDealRow(
             milestone_key=r.milestone_key,
+            deal_id=str(r.deal_id) if r.deal_id else None,
             deal_name=r.deal_name,
             company_name=r.company_name,
             reached_at=r.first_reached_at.strftime("%Y-%m-%d"),

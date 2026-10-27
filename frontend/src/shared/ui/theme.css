@@ -11,6 +11,14 @@
 
 :root {
   --ui-surface: #ffffff;
+  /* Chart series in a fixed order, validated for colour-vision deficiency on this surface
+     (the dataviz palette: blue, orange, aqua, yellow, magenta, green). Never cycled. */
+  --ui-series-1: #2a78d6;
+  --ui-series-2: #eb6834;
+  --ui-series-3: #1baf7a;
+  --ui-series-4: #eda100;
+  --ui-series-5: #e87ba4;
+  --ui-series-6: #008300;
   --ui-surface-raised: #fafaf9;
   --ui-surface-overlay: #f3f3f1;
   --ui-sidebar: #f7f7f5;
@@ -59,6 +67,12 @@
 
 :root[data-theme="dark"] {
   --ui-surface: #131312;
+  --ui-series-1: #3987e5;
+  --ui-series-2: #d95926;
+  --ui-series-3: #199e70;
+  --ui-series-4: #c98500;
+  --ui-series-5: #d55181;
+  --ui-series-6: #008300;
   --ui-surface-raised: #191918;
   --ui-surface-overlay: #232321;
   --ui-sidebar: #0f0f0e;
@@ -128,6 +142,12 @@
   --color-ink-hover: var(--ui-ink-hover);
   --color-ink-fg: var(--ui-ink-fg);
   --color-accent: var(--ui-accent);
+  --color-series-1: var(--ui-series-1);
+  --color-series-2: var(--ui-series-2);
+  --color-series-3: var(--ui-series-3);
+  --color-series-4: var(--ui-series-4);
+  --color-series-5: var(--ui-series-5);
+  --color-series-6: var(--ui-series-6);
   --color-accent-hover: var(--ui-accent-hover);
   --color-accent-soft: var(--ui-accent-soft);
   --color-accent-fg: var(--ui-accent-fg);

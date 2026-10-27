@@ -2852,6 +2852,168 @@
         "title": "ChannelRow",
         "type": "object"
       },
+      "Cohort": {
+        "properties": {
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "disqualified": {
+            "title": "Disqualified",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "month": {
+            "description": "YYYY-MM the deals were created in.",
+            "title": "Month",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CohortStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "young": {
+            "description": "Too recent to judge: younger than the typical time to win.",
+            "title": "Young",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "month",
+          "label",
+          "deals",
+          "steps",
+          "open",
+          "lost",
+          "disqualified",
+          "young"
+        ],
+        "title": "Cohort",
+        "type": "object"
+      },
+      "CohortStep": {
+        "properties": {
+          "conversion": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "Reached this step \u00f7 reached the step before."
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "median_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Median days from the deal's creation to reaching this step.",
+            "title": "Median Days"
+          },
+          "p75_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P75 Days"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "reached",
+          "conversion",
+          "median_days",
+          "p75_days"
+        ],
+        "title": "CohortStep",
+        "type": "object"
+      },
+      "Cohorts": {
+        "properties": {
+          "cohorts": {
+            "items": {
+              "$ref": "#/components/schemas/Cohort"
+            },
+            "title": "Cohorts",
+            "type": "array"
+          },
+          "exits": {
+            "items": {
+              "$ref": "#/components/schemas/Exit"
+            },
+            "title": "Exits",
+            "type": "array"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Cohort"
+          },
+          "typical_days_to_win": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typical Days To Win"
+          }
+        },
+        "required": [
+          "steps",
+          "labels",
+          "cohorts",
+          "total",
+          "exits",
+          "typical_days_to_win"
+        ],
+        "title": "Cohorts",
+        "type": "object"
+      },
       "CommitteeMember": {
         "properties": {
           "id": {
@@ -4272,6 +4434,110 @@
         "title": "DealDocument",
         "type": "object"
       },
+      "DealLine": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "close_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of meeting (deals.close_date_est).",
+            "title": "Close Date"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What happened to it, e.g. \"Demo done \u2192 Qualified\" or \"+$80K\".",
+            "title": "Detail"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "account",
+          "owner",
+          "sdr",
+          "stage_label",
+          "value",
+          "currency",
+          "close_date",
+          "detail"
+        ],
+        "title": "DealLine",
+        "type": "object"
+      },
       "DealOptions": {
         "properties": {
           "close_reasons": {
@@ -5053,6 +5319,40 @@
         "title": "EnrollmentStep",
         "type": "object"
       },
+      "Exit": {
+        "properties": {
+          "after": {
+            "description": "The furthest stage reached before the deal ended.",
+            "title": "After",
+            "type": "string"
+          },
+          "after_label": {
+            "title": "After Label",
+            "type": "string"
+          },
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "after",
+          "after_label",
+          "stage",
+          "stage_label",
+          "deals"
+        ],
+        "title": "Exit",
+        "type": "object"
+      },
       "FieldSource": {
         "description": "Where a field's current value came from, and when it was set.",
         "properties": {
@@ -5110,6 +5410,314 @@
           "note"
         ],
         "title": "FollowUp",
+        "type": "object"
+      },
+      "Forecast": {
+        "properties": {
+          "by_owner": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastRow"
+            },
+            "title": "By Owner",
+            "type": "array"
+          },
+          "by_stage": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastRow"
+            },
+            "title": "By Stage",
+            "type": "array"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastBucket"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "committed": {
+            "$ref": "#/components/schemas/ForecastBucket"
+          },
+          "deals": {
+            "description": "Open deals whose close date falls in the period, soonest first.",
+            "items": {
+              "$ref": "#/components/schemas/ForecastDeal"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The period's last day.",
+            "title": "End"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "overdue": {
+            "description": "Open deals whose close date has already passed.",
+            "items": {
+              "$ref": "#/components/schemas/ForecastDeal"
+            },
+            "title": "Overdue",
+            "type": "array"
+          },
+          "period": {
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "all"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "undated": {
+            "description": "Open deals in stages that expect a close date, without one.",
+            "items": {
+              "$ref": "#/components/schemas/ForecastDeal"
+            },
+            "title": "Undated",
+            "type": "array"
+          },
+          "won": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastBucket"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deals won in the period so far; none for every date."
+          },
+          "won_deals": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastDeal"
+            },
+            "title": "Won Deals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "offset",
+          "label",
+          "start",
+          "end",
+          "won",
+          "won_deals",
+          "categories",
+          "committed",
+          "by_owner",
+          "by_stage",
+          "deals",
+          "overdue",
+          "undated"
+        ],
+        "title": "Forecast",
+        "type": "object"
+      },
+      "ForecastBucket": {
+        "properties": {
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "deals",
+          "value"
+        ],
+        "title": "ForecastBucket",
+        "type": "object"
+      },
+      "ForecastDeal": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "category": {
+            "description": "The deal's MEDDPICC forecast category.",
+            "enum": [
+              "commit",
+              "best_case",
+              "pipeline"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "close_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The real close date the AE set.",
+            "title": "Close Date"
+          },
+          "committed": {
+            "description": "The AE has committed to closing it.",
+            "title": "Committed",
+            "type": "boolean"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "account",
+          "owner",
+          "stage",
+          "stage_label",
+          "value",
+          "currency",
+          "close_date",
+          "category",
+          "committed"
+        ],
+        "title": "ForecastDeal",
+        "type": "object"
+      },
+      "ForecastRow": {
+        "description": "One AE's or one stage's share: won so far, then the open amount closing in the period by category.",
+        "properties": {
+          "best_case": {
+            "title": "Best Case",
+            "type": "number"
+          },
+          "commit": {
+            "title": "Commit",
+            "type": "number"
+          },
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "pipeline": {
+            "title": "Pipeline",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "won": {
+            "title": "Won",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "won",
+          "deals",
+          "value",
+          "commit",
+          "best_case",
+          "pipeline"
+        ],
+        "title": "ForecastRow",
         "type": "object"
       },
       "FunnelBucket": {
@@ -7081,6 +7689,73 @@
         "title": "MeetingPrep",
         "type": "object"
       },
+      "Movement": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/MovementBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "buckets"
+        ],
+        "title": "Movement",
+        "type": "object"
+      },
+      "MovementBucket": {
+        "properties": {
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DealLine"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "key": {
+            "enum": [
+              "created",
+              "advanced",
+              "won",
+              "lost",
+              "slipped",
+              "increased",
+              "decreased"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "description": "Deal value, or for value changes the net change.",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "hint",
+          "deals",
+          "value",
+          "items"
+        ],
+        "title": "MovementBucket",
+        "type": "object"
+      },
       "MyDay": {
         "description": "Everything that's yours to do today, in one place, in your time zone.",
         "properties": {
@@ -7423,6 +8098,264 @@
           "label"
         ],
         "title": "Option",
+        "type": "object"
+      },
+      "Outcome": {
+        "properties": {
+          "average_won_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Won Value"
+          },
+          "created": {
+            "description": "Deals created in the period: new pipeline.",
+            "title": "Created",
+            "type": "integer"
+          },
+          "created_value": {
+            "title": "Created Value",
+            "type": "number"
+          },
+          "cycle_median_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days from a won deal's creation to its win: median of the period's wins.",
+            "title": "Cycle Median Days"
+          },
+          "cycle_p75_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle P75 Days"
+          },
+          "disqualified": {
+            "description": "Ended before they were qualified; left out of win rate.",
+            "title": "Disqualified",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "lost_value": {
+            "title": "Lost Value",
+            "type": "number"
+          },
+          "win_rate": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "Won \u00f7 (won + lost) among deals that ended in the period."
+          },
+          "win_rate_by_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate By Value"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          },
+          "won_value": {
+            "title": "Won Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "created",
+          "created_value",
+          "won",
+          "won_value",
+          "lost",
+          "lost_value",
+          "disqualified",
+          "win_rate",
+          "win_rate_by_value",
+          "cycle_median_days",
+          "cycle_p75_days",
+          "average_won_value"
+        ],
+        "title": "Outcome",
+        "type": "object"
+      },
+      "OutcomeRow": {
+        "properties": {
+          "average_won_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Won Value"
+          },
+          "created": {
+            "description": "Deals created in the period: new pipeline.",
+            "title": "Created",
+            "type": "integer"
+          },
+          "created_value": {
+            "title": "Created Value",
+            "type": "number"
+          },
+          "cycle_median_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days from a won deal's creation to its win: median of the period's wins.",
+            "title": "Cycle Median Days"
+          },
+          "cycle_p75_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle P75 Days"
+          },
+          "disqualified": {
+            "description": "Ended before they were qualified; left out of win rate.",
+            "title": "Disqualified",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "lost_value": {
+            "title": "Lost Value",
+            "type": "number"
+          },
+          "win_rate": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "Won \u00f7 (won + lost) among deals that ended in the period."
+          },
+          "win_rate_by_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate By Value"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          },
+          "won_value": {
+            "title": "Won Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "created",
+          "created_value",
+          "won",
+          "won_value",
+          "lost",
+          "lost_value",
+          "disqualified",
+          "win_rate",
+          "win_rate_by_value",
+          "cycle_median_days",
+          "cycle_p75_days",
+          "average_won_value",
+          "key",
+          "label"
+        ],
+        "title": "OutcomeRow",
+        "type": "object"
+      },
+      "Outcomes": {
+        "properties": {
+          "by_owner": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeRow"
+            },
+            "title": "By Owner",
+            "type": "array"
+          },
+          "by_source": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeRow"
+            },
+            "title": "By Source",
+            "type": "array"
+          },
+          "lost_after_qualified_stages": {
+            "description": "Stages that count as a loss once the deal was qualified.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lost After Qualified Stages",
+            "type": "array"
+          },
+          "lost_stages": {
+            "description": "Stages that always count as a loss.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lost Stages",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/Outcome"
+          }
+        },
+        "required": [
+          "period",
+          "previous",
+          "by_source",
+          "by_owner",
+          "lost_stages",
+          "lost_after_qualified_stages"
+        ],
+        "title": "Outcomes",
         "type": "object"
       },
       "Page_AccountListItem_": {
@@ -8982,6 +9915,37 @@
         "title": "QueueCounts",
         "type": "object"
       },
+      "Rate": {
+        "description": "A share with its counts, so a reader sees \"3 of 7\" and not only \"43%\".",
+        "properties": {
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "of": {
+            "title": "Of",
+            "type": "integer"
+          },
+          "pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct"
+          }
+        },
+        "required": [
+          "hits",
+          "of",
+          "pct"
+        ],
+        "title": "Rate",
+        "type": "object"
+      },
       "RecordRef": {
         "properties": {
           "id": {
@@ -9491,6 +10455,226 @@
           "evidence"
         ],
         "title": "ResearchSignals",
+        "type": "object"
+      },
+      "RiskCount": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deals": {
+            "title": "Deals",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "deals",
+          "value"
+        ],
+        "title": "RiskCount",
+        "type": "object"
+      },
+      "RiskDeal": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "close_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of meeting (deals.close_date_est).",
+            "title": "Close Date"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_in_stage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days In Stage"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Touch At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pushes": {
+            "description": "How many times the date of meeting moved later.",
+            "title": "Pushes",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/RiskReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "account",
+          "owner",
+          "sdr",
+          "stage",
+          "stage_label",
+          "value",
+          "currency",
+          "days_in_stage",
+          "close_date",
+          "last_touch_at",
+          "pushes",
+          "reasons"
+        ],
+        "title": "RiskDeal",
+        "type": "object"
+      },
+      "RiskReason": {
+        "properties": {
+          "code": {
+            "enum": [
+              "stuck",
+              "overdue",
+              "no_close_date",
+              "quiet",
+              "pushed"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label"
+        ],
+        "title": "RiskReason",
+        "type": "object"
+      },
+      "Risks": {
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/RiskCount"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/RiskDeal"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "open_deals": {
+            "title": "Open Deals",
+            "type": "integer"
+          },
+          "quiet_days": {
+            "title": "Quiet Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deals",
+          "counts",
+          "open_deals",
+          "quiet_days"
+        ],
+        "title": "Risks",
         "type": "object"
       },
       "SequenceDetail": {
@@ -12611,6 +13795,613 @@
         "summary": "Get Account Signals",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/v2/analytics/cohorts": {
+      "get": {
+        "description": "Deals by the month they were created, followed to every stage they reached; the period filter doesn't apply.",
+        "operationId": "get_analytics_cohorts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 12,
+              "minimum": 2,
+              "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cohorts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Cohorts",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/forecast": {
+      "get": {
+        "description": "Won so far, then the open deals closing in a calendar week, month or quarter by forecast category, by AE and by stage.",
+        "operationId": "get_analytics_forecast",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "month",
+              "enum": [
+                "week",
+                "month",
+                "quarter",
+                "all"
+              ],
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "description": "0 is the current period, 1 the next, -1 the last.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "0 is the current period, 1 the next, -1 the last.",
+              "maximum": 12,
+              "minimum": -12,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forecast"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Forecast",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/movement": {
+      "get": {
+        "description": "What changed in the period: new, advanced, won, lost, pushed, and amounts raised or cut.",
+        "operationId": "get_analytics_movement",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Movement",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/outcomes": {
+      "get": {
+        "description": "New pipeline, wins, losses, win rate, cycle and won value: the period, the one before, by source and by AE.",
+        "operationId": "get_analytics_outcomes",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcomes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Outcomes",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v2/analytics/risks": {
+      "get": {
+        "description": "Open deals flagged stuck, past their date, without one, untouched or pushed, each with its reasons.",
+        "operationId": "get_analytics_risks",
+        "parameters": [
+          {
+            "description": "The last N days, today included, in the workspace's time zone.",
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "The last N days, today included, in the workspace's time zone.",
+              "maximum": 36500,
+              "minimum": 1,
+              "title": "Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "description": "AEs: deals they own.",
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "AEs: deals they own.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Rep Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "America, Rest of the World or unassigned.",
+            "in": "query",
+            "name": "geography",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "America, Rest of the World or unassigned.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Geography",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Risks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analytics Risks",
+        "tags": [
+          "analytics"
         ]
       }
     },

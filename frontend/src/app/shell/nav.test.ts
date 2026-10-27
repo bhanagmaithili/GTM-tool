@@ -34,6 +34,7 @@ describe("shell navigation", () => {
     expect(isActive(pipeline, `/deals/${ID}`)).toBe(true);
     expect(isRebuiltPath(`/deals/${ID}`)).toBe(true);
     expect(isRebuiltPath("/sequences")).toBe(true);
+    expect(isRebuiltPath("/sales-analytics/forecast")).toBe(true);
   });
 
   it("highlights Prospects, not Accounts, on a prospect record", () => {

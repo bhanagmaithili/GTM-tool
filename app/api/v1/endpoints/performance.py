@@ -439,7 +439,7 @@ async def get_funnel(
         elif t_idx < f_idx:
             regressed += cnt
 
-    exit_counts = await pm.exit_stage_counts(session, p, SPILLED_TO_STAGES, rep_uuid)
+    exit_counts = await pm.exit_stage_counts(session, p, SPILLED_TO_STAGES, rep_uuid, from_stages=DEAL_STAGES)
     spilled_pipeline = [
         SpilledPipelineRow(
             stage=stage,
@@ -894,6 +894,9 @@ class DealHealthResponse(BaseModel):
     deals: list[AtRiskDeal]
     red_alert_buckets: dict[str, int] = {}
     red_alert_deals: dict[str, list[RedAlertDeal]] = {}
+    # Days a deal may sit in each bucket's stage(s) before it's flagged, so
+    # the page shows the real limits instead of repeating them.
+    red_alert_limits: dict[str, int] = {}
 
 
 @router.get("/deal-health", response_model=DealHealthResponse)
@@ -934,7 +937,8 @@ async def get_deal_health(
         .select_from(Deal)
         .outerjoin(AeUser, AeUser.id == Deal.assigned_to_id)
         .outerjoin(SdrUser, SdrUser.id == Deal.sdr_id)
-        .where(Deal.stage.in_(_all_alert_stages), rep_filter)
+        # Live deals only, like every other pipeline number on the page.
+        .where(Deal.stage.in_(_all_alert_stages), rep_filter, Deal.pipeline_type == "deal", Deal.deleted_at.is_(None))
     )
     alert_rows = (await session.execute(alert_stmt)).all()
     now_dt = datetime.utcnow()
@@ -973,6 +977,7 @@ async def get_deal_health(
         deals=[AtRiskDeal(**d) for d in rows],
         red_alert_buckets=red_alert_buckets,
         red_alert_deals=red_alert_deals,
+        red_alert_limits={**_RED_ALERT_THRESHOLDS, "poc_done_and_later": _POC_DONE_AND_LATER_THRESHOLD},
     )
 
 
@@ -1022,7 +1027,8 @@ async def get_pipeline_stage_deals(
         stmt = stmt.where(Deal.assigned_to_id.in_(filter_rep_ids))
     rows = (await session.execute(stmt)).all()
 
-    filter_geographies = {g for g in geography if g}
+    # Normalized like the deal side, so "unassigned" (and "US") match.
+    filter_geographies = {_normalize_geography_key(g) for g in geography if g}
     if filter_geographies:
         rows = [r for r in rows if _normalize_geography_key(r.geography) in filter_geographies]
 
@@ -1091,6 +1097,8 @@ async def get_pipeline_buckets(session: DBSession, current_user: CurrentUser):
         .where(
             Deal.stage.in_(_LATE_STAGE_STAGES),
             Deal.value < 750_000,
+            Deal.pipeline_type == "deal",
+            Deal.deleted_at.is_(None),
         )
         .order_by(Deal.value.asc())
     )
@@ -1114,6 +1122,8 @@ async def get_pipeline_buckets(session: DBSession, current_user: CurrentUser):
         .where(
             Deal.stage.in_(_ALL_ACTIVE_STAGES),
             Deal.value <= 100_000,
+            Deal.pipeline_type == "deal",
+            Deal.deleted_at.is_(None),
         )
         .order_by(Deal.value.asc())
     )

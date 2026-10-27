@@ -15,7 +15,6 @@ const AircallPhonePanel = lazy(() => import("./components/AircallPhone"));
 
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
-const SalesAnalytics = lazy(() => import("./pages/SalesAnalytics"));
 const TeamManagement = lazy(() => import("./pages/TeamManagement"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
 const DataRoomPage = lazy(() => import("./pages/DataRoom"));
@@ -32,6 +31,7 @@ const DealsPage = lazy(() => import("@/features/deals/DealsPage"));
 const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
 const SequencesPage = lazy(() => import("@/features/outreach/SequencesPage"));
 const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
+const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
 const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
 const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage"));
@@ -167,8 +167,8 @@ export default function App() {
                   <Route path="meetings/:id" element={<MeetingRecordPage />} />
                   <Route path="deals" element={<DealsPage />} />
                   <Route path="deals/:id" element={<DealRecordPage />} />
-                  <Route path="sales-analytics" element={<SalesAnalytics />} />
-                  <Route path="sales-analytics/:tab" element={<SalesAnalytics />} />
+                  <Route path="sales-analytics" element={<AnalyticsPage />} />
+                  <Route path="sales-analytics/:tab" element={<AnalyticsPage />} />
                   <Route path="tasks" element={<TasksPage />} />
                   <Route path="data-room" element={<DataRoomPage />} />
                   <Route path="team" element={<TeamManagement />} />
