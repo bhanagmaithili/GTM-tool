@@ -1,0 +1,140 @@
+# What's new in Beacon CRM
+
+For the sales and marketing team. Everything you did in the CRM before still works. Most screens look different, many do more, and old links and bookmarks open the new pages. This page tells you where things are now.
+
+During the pilot, some people still see the old sidebar around the new pages. The pages inside it are the same.
+
+## Finding your way
+
+- **My day** is the home page. It opens after you sign in, and its badge counts what's due by tonight.
+- **⌘K** (Ctrl+K on Windows) searches every record, jumps to any page, and creates anything.
+- **⌘J**, or **Ask Zippy** in the sidebar or on any record, opens Zippy.
+- The account menu at the bottom of the sidebar has light and dark mode and sign-out. Admins can also view a teammate's CRM there.
+- On a phone, the menu button at the top opens the same navigation.
+
+## My day and tasks
+
+- **Do now** lists callbacks, sequence steps and tasks due today or up to a week late, oldest first. Each has its own button: Call, Email, LinkedIn, Done, Snooze or Move the callback.
+- **Start calling** dials today's list back to back: save the call and the next one opens.
+- **Catch up** counts work that is more than a week overdue and links to it, so an old backlog never buries today.
+- My day also shows:
+  - this week's numbers against your targets, with last week beside them;
+  - today's meetings, with Join, the brief and Log the outcome;
+  - replies nobody has answered;
+  - marketing leads still inside the 24-hour pickup;
+  - deals that need a move, with the next step editable in place;
+  - "Meeting booked: create the deal?" questions.
+- **All tasks**, in My day's header, lists your tasks, the ones you handed over, or the team's. Done, snooze, hand over and delete work on many tasks at once.
+
+## Prospects
+
+- **My / All**: you start on your own prospects. Search always covers everyone.
+- The filters you use daily are always visible. The counts (due today, overdue, never called, called 3+, meetings, opened email, no email) filter the list when you click them.
+- Choose, hide and reorder your columns; the CRM remembers them for you on any device.
+- Change status and owner right in the list. Select everything that matches a filter, then enrich, claim (reps), assign (admins), export, or add to a sequence.
+- **The prospect page** has Call, Email and LinkedIn at the top and call prep before you dial. Details are edited in place, and every enriched value says where it came from and when. The timeline has a comment box, and History shows who changed what and why.
+- **Find people** on an account searches by title, seniority and location, shows who's already a prospect, and adds the ones worth working.
+
+## Calls
+
+- One call screen opens from a prospect, from the list (Start calling), or from a deal, where you pick the stakeholder.
+- The pre-call brief shows:
+  - talking points;
+  - the last email, and whether it was opened;
+  - the account's signals;
+  - objection handles;
+  - a drafted LinkedIn message.
+- Pick the outcome and disposition with one key each. When a disposition needs a follow-up, it asks for the date and sets a reminder. Cmd+Enter saves.
+- Record in the browser (after a one-time notice). You get a transcript and a suggested disposition you can correct.
+
+## Sequences and outreach
+
+- **Sequences** holds team and private cadences of email (sent by you or through an Instantly campaign), call and LinkedIn steps.
+- A prospect's **Outreach** tab shows the enrollment, each step's state and the step to do now. The AI sequence can be drafted, edited step by step, launched in Instantly, paused and resumed.
+- Log email, LinkedIn and WhatsApp touches from the prospect page.
+
+## Accounts
+
+- The list works like Prospects: My / All, filter chips, counts that filter, inline status and owner, and export of the whole filter (with each import file's own columns).
+- **The account page**:
+  - a brief and firmographics, each value showing its source;
+  - **Buying committee**: who you know under each buying role, and the roles nobody covers;
+  - **Buying signals**: Recotap intent and journey, news, the research's signals for and against, and warm intros through Beacon's angel investors;
+  - **Sales brief**: a one-page AI read for the next call, kept on the account for the whole team;
+  - AI email drafts for people with no sequence yet;
+  - opportunity details;
+  - merge a duplicate, and delete.
+- Add an account by hand or import a CSV or XLSX; the Imports panel shows progress and failed rows. Admins get **Needs review** for owner conflicts and wrong domains.
+- **Research with AI** uses web search and Claude, not Apollo or Hunter credits. Enriching more than one account asks first and says how many Apollo credits it can use.
+
+## Pipeline and deals
+
+- The board has a column per stage, totals per currency, and drag to move; a table view sits beside it. Reps start on their own deals.
+- Quick counts: needs attention, stalled, date passed, no date, committed.
+- Moving a deal asks only what the new stage needs: a close reason, MEDDPICC evidence or use cases.
+- **The deal page**:
+  - the next step with its due date;
+  - rep and client engagement;
+  - MEDDPICC with a score, a forecast and the gaps to close;
+  - stakeholders and the stage journey;
+  - Emails, Tasks, Calls and Documents tabs (Documents leads with the Data room content for the deal's stage);
+  - **Create with Zippy**: proposal, ROI analysis, PoC kick-off and deck, minutes, NDA.
+- Two stages from the sales SOP can now be added in Settings → Pipeline: Infosec / procurement / legal, and Internal commercial review. Deals waiting on the customer's legal team or on our own pricing call no longer hide in Commercial negotiation.
+
+## Meetings
+
+- **Upcoming**, **Needs outcome** (the last two weeks with nothing logged; one click marks held, no-show, rescheduled or cancelled) and **Past**.
+- **The meeting page**:
+  - prep: a readiness checklist, the AI brief, the L1/L2/L3 guidance, and the deal's MEDDPICC gaps turned into questions;
+  - attendees, with seniority marked;
+  - research on the company;
+  - after the call, the outcome and the next moves: move the deal, set its next step, email a recap, add a follow-up task, and see what tl;dv captured.
+
+## Marketing
+
+- **Marketing inbound** follows leads from added to won:
+  - the hand-off queue against the 24-hour pickup;
+  - results by channel and event;
+  - marketing's pipeline.
+
+  Every number opens its records and exports to CSV.
+- **Lead inbox** (new): website forms, LinkedIn lead forms and event lists land here first. Each lead shows whether it's already a prospect, which account it matches, or that its company is new. **Accept** adds it the same way as adding a prospect by hand; **Reject** keeps it with a reason. **Import a list** takes any CSV from an event tool. Nothing reaches the CRM until someone accepts it.
+
+## Sales Analytics
+
+- **Overview** (the Monday brief), **Pipeline** and its risks, **Forecast** (new: commit, best case and pipeline by close date), **Funnel** (conversion by the month deals were created), **Team** scorecards, and **Incentives** (SQLs against target).
+- "How we count" explains every number, and every number opens its deals.
+
+## Data room
+
+- One searchable library with the old tabs plus All. Items are filed by deal stage, preview beside their details, and copy or open in one click.
+- Items can now be edited; before, they could only be deleted and added again.
+- The 53 templates and guides in the Sales Lifecycle SOP are searchable too.
+
+## Zippy
+
+- On every page, and it knows which page you opened it on. It reads the CRM and links the records it used in its answers.
+- **It never changes anything itself.** A change (a task, a deal update, a note, an email draft, a document) comes as a card, and nothing happens until you click **Apply**.
+- Starters for your page and role: plan my day, who to call first, deals that need me, what changed this week, meeting prep and debrief, follow-up emails.
+- Documents (minutes, NDA, proposal, ROI, PoC) are created in Drive only when you click, and the card says what it costs.
+- Your conversations are private. Admins set a monthly limit per person.
+
+## For admins
+
+Settings is one searchable page:
+- **Pipeline**: each stage's funnel step, stall limit, win odds and rules.
+- **Fields & options**: every picklist (statuses, sources, dispositions, templates, Data room categories).
+- **Targets**: activity targets per role, the SDR target and scorecard colours.
+- **Outreach AI**: the AI sequence's steps.
+- **Reports**: preview any report, send a test to yourself, then the team.
+- **Integrations**: mailboxes, tl;dv, ClickUp, Zippy's calendar, and **Inbound leads** keys for the website and LinkedIn senders.
+- **Roles & permissions**.
+- **AI usage**: spend by person, feature and day, plus the monthly limit.
+- **Team**, **Trash**, job health and the danger zone.
+
+Changes take effect without a release.
+
+## Not here yet
+
+- There's no page yet to manage custom demos, angel-investor mappings, battlecards or sales resources. The old CRM didn't show these either; they're planned. Battlecards and warm intros already appear on meetings and accounts.
+- The lead inbox has no automatic assignment yet: someone accepts each lead and the usual owner rules apply. Assignment rules and the pickup SLA are waiting on a decision.

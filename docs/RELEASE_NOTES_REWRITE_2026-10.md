@@ -1,0 +1,131 @@
+# CRM rewrite — release notes and deploy plan (2026-10)
+
+Branch `claude/rewrite-impl`, built on `claude/crm-fixes` at c044107. Production runs that branch's 0987804 build (`crmfixes2`, Helm revision 256). The rewrite is 613386b..HEAD; the plan it follows is [rewrite/PLAN.md](rewrite/PLAN.md). For the team's view of what changed, see [rewrite/WHATS_NEW.md](rewrite/WHATS_NEW.md).
+
+## Status
+
+- **Local only.** Not pushed, not on staging, not on production. Each deploy needs the owner's explicit go-ahead (CLAUDE.md, Production safety).
+- **Merge order:** `claude/prod-capture-2026-10-26` and `claude/crm-fixes` reach `main` first; another session owns both. This branch goes on top of them.
+
+Verification on 2026-10-27, local Docker stack:
+- **Backend:** 1,741 tests pass, 2 skipped. That covers the classic suite plus `tests/gtm` on a real, migrated Postgres. `ruff check` is clean.
+- **Frontend:** `tsc` is clean, 242 vitest tests pass, and the build is OK. ESLint has 0 errors and 6 warnings; the CI cap drops from 27 to 6.
+- **Browser:** each module was checked against local data at desktop and 375 px.
+- **Zippy:** tested live on Haiku 5.5; the whole test spent about $0.17 of Claude.
+
+## What changes
+
+- **A second backend package, `gtm`, served at `/api/v2`.** It runs in the same app, image and worker as the classic code and reads the same tables.
+  - Writes with side effects still go through the classic `/api/v1` endpoints. That covers stage history, alerts, sequences, Instantly, owners and notifications, so all of it behaves as before.
+  - New writes live in `gtm`: preferences, picklists, pipeline settings, Zippy, the Data room's new fields, and the lead inbox.
+- **Every page is rebuilt on one design system:** My day, Tasks, Prospects, Calls, Sequences, Accounts, Pipeline and deals, Meetings, Marketing inbound, the new Lead inbox, Sales Analytics, Data room, Zippy, Settings and Team, Login and /dial. Old URLs redirect to the new pages.
+- **Classic frontend.**
+  - The pages folder is gone.
+  - The classic API client keeps only the 15 calls the classic layout makes.
+  - The classic layout itself stays for anyone without the `shell_v2` flag.
+- **Classic backend.** All 390 routes are still mounted. These classic behaviours changed:
+  - A no-show or reschedule no longer counts as a meeting held.
+  - Calendar sync keeps a rep's meeting type unless the invite title changes.
+  - CHRO, CCO, CSO and CAO count as C-level for call levels.
+  - Red alerts and deal-size checks count live deals only.
+  - Spilled pipeline leaves out deals created straight into an exit stage.
+  - Milestone rows carry deal ids.
+  - New `POST /api/v1/intelligence/{id}/brief` (the sales brief).
+  - The Zippy document endpoint fills the proposal, ROI and PoC templates.
+  - Every Claude call, classic ones included, is logged in `ai_calls`.
+
+## Migrations 152–162
+
+Every upgrade step only adds things, and existing rows keep their values; every new column has a database default.
+
+| # | Adds | Touches existing data |
+|---|---|---|
+| 152 | `feature_flags`, `audit_log`, `gtm_audit_row()`, `gtm_bump_version()` | No |
+| 153 | `companies.version`, version and audit triggers on `companies` | Every account gets version 1 |
+| 154 | `enrichment_runs` | No |
+| 155 | the `shell_v2` flag (enabled for nobody) | No |
+| 156 | `user_preferences`, `picklists` | No |
+| 157 | `contacts.version`, version and audit triggers on `contacts`; prospect enrichment runs | Every prospect gets version 1 |
+| 158 | the `prospects_v2` flag (no longer read) | No |
+| 159 | audit trigger on `deals`; the `deals_v2` flag (no longer read) | No |
+| 160 | `assistant_threads`, `assistant_messages`, `assistant_actions`, `ai_calls`, `ai_settings` | No |
+| 161 | `data_room_items`: description, stages, tags, internal, pinned, uses, last_used_at | Knowledge-pool docs and demo recordings start internal |
+| 162 | `integration_keys`, `inbound_leads` | No |
+
+**Rehearse these on a restored copy of production first (PLAN §7.3).** The audit triggers write an `audit_log` row for every change to an account, prospect or deal, from either app; the columns jobs rewrite constantly are left out. Measure two things there:
+- how long the nightly jobs take with the triggers on;
+- how fast `audit_log` grows.
+
+The `ALTER TABLE … ADD COLUMN … DEFAULT` steps on `companies` and `contacts` are metadata-only on Postgres 17.
+
+## Feature flags
+
+- `shell_v2`: the new sidebar, command palette and account menu. It's the only flag the app still reads, and it's on for nobody until someone enables it. Enable it per person (`feature_flags.user_ids`) for the pilot, then for everyone (`enabled_for_all`). Turning it off brings back the classic layout around the same pages.
+- `accounts_v2`, `prospects_v2` and `deals_v2` rows exist but nothing reads them; those modules are live for everyone.
+
+## Settings and environment
+
+| Setting | Default | Effect |
+|---|---|---|
+| `ZIPPY_MODEL` | `claude-haiku-5-5` | Zippy's model (chosen by a live A/B against Sonnet 5.5) |
+| `ZIPPY_EFFORT` | `medium` | How hard Zippy thinks; debrief starters go one level higher |
+
+Zippy reads the existing `ANTHROPIC_API_KEY` / `CLAUDE_API_KEY`. Admins set the company context and a per-person monthly limit in Settings → AI usage, with no deploy.
+
+Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
+- **Frontend packages:**
+  - added: Radix primitives, TanStack Query and Table, cmdk, sonner, react-hook-form, class-variance-authority, clsx and tailwind-merge;
+  - removed: TipTap and DOMPurify;
+  - dev tools: orval and msw replace openapi-typescript.
+- **CI:** the backend job gets a Postgres service for `tests/gtm`, and the lint cap drops to 6.
+
+## Paid services
+
+- **Claude:**
+  - Zippy costs about $0.003 an answer.
+  - A Zippy document costs $0.05–0.25 and is made only on a click; its card shows the cost.
+  - The sales brief and each AI email draft are one call each.
+  - Every call is in Settings → AI usage.
+- **Apollo and Hunter** run only on a click that says so. Research with AI uses neither. Enriching more than one account asks first and says how many Apollo credits it can use.
+
+## Numbers that change
+
+- The classic fixes above change these counts: meetings held, call levels, red alerts, deal-size checks and spilled pipeline.
+- In Sales Analytics:
+  - win rate uses each stage's `counts_as_lost` / `lost_after_qualified` flags;
+  - the lists behind each number now equal it;
+  - a region filter means where the work happened.
+- The weekly digest, pod reports and team activity report are still produced by the classic jobs, unchanged. Whether to correct their known-wrong definitions is still open question 13 in PLAN §10.
+
+## Not in this branch
+
+- **Classic backend routes are not deleted.**
+  - [rewrite/research/classic-callers.md](rewrite/research/classic-callers.md) lists every route with its callers: 170 have no caller in this repo.
+  - PLAN §7.4 deletes a module's routes only after its pilot is signed off. Before deleting one, check two weeks of production access logs.
+- **Phase 5 long tail:** pages to manage custom demos, angel-investor mappings, battlecards, sales resources and the execution tracker. Classic showed none of these either.
+- **Lead inbox senders:** nothing posts to `POST /api/v2/intake/leads` yet. The website form handler (the external Netlify app) and a LinkedIn Lead Gen bridge each need a key from Settings → Integrations.
+- **Owner decisions still open:**
+  - lead assignment rules;
+  - what "picked up" means, and its SLA;
+  - who approves leads;
+  - a lifecycle/MQL model;
+  - an MQL deal per account or per person;
+  - whether the marketing role may accept leads into marketing accounts (admin-only today, as in classic);
+  - the PLAN §10 questions, such as the two deal date fields.
+
+## Deploy plan (only on the owner's instruction)
+
+1. **Build.** Build both images from one commit of this branch, after the merges above. Check the live image's contents, not just its tag; FE and BE have shipped from different trees before.
+2. **Staging.**
+   - Run `helm upgrade` with `--reset-then-reuse-values`, as in [RELEASE_NOTES_CRM_FIXES_2026-10.md](RELEASE_NOTES_CRM_FIXES_2026-10.md); Alembic goes 151 → 162.
+   - Smoke-test the flows in WHATS_NEW.md, with `shell_v2` on for one test user.
+3. **Rehearsal.** Run the migrations on a restored production copy, recording timings, `audit_log` growth and record counts.
+4. **Production.**
+   - Take a fresh `pg_dump -Fc`, restore it and check it.
+   - Upgrade the same way as staging.
+   - Compare record counts before and after, and check the logs for errors.
+5. **Pilot.** Turn on `shell_v2` for the owner and two or three reps for at least three business days (PLAN §7.4 step 4), then for everyone.
+6. **Rollback.**
+   - Redeploy the `crmfixes2` images (backend and frontend `v0.261026-0987804-crmfixes2`).
+   - The migrations are additive and their columns have defaults, so that build runs on the new schema; no downgrade is needed.
+   - Turning `shell_v2` off alone restores the classic layout.
