@@ -8,7 +8,7 @@ reason, a use case or which MEDDPICC evidence, without a deploy.
 from __future__ import annotations
 
 from gtm.platform.picklists import PicklistOption as O
-from gtm.platform.picklists import register
+from gtm.platform.picklists import FieldMeta, FlagGroup, register
 
 ENTITY = "deal"
 
@@ -21,19 +21,19 @@ PRIORITIES = register(ENTITY, "priority", [
     O(value="P0", label="P0", color="red", hint="Top priority"),
     O(value="P1", label="P1", color="orange"),
     O(value="P2", label="P2", color="green"),
-])  # fmt: skip
+], FieldMeta(title="Deal priorities", description="The priority tag on deal cards.", fixed=True))  # fmt: skip
 
 HEALTH = register(ENTITY, "health", [
     O(value="green", label="Green", color="green"),
     O(value="yellow", label="Yellow", color="amber"),
     O(value="red", label="Red", color="red"),
-])  # fmt: skip
+], FieldMeta(title="Deal health", description="The health colours a deal can carry.", fixed=True))  # fmt: skip
 
 GEOGRAPHIES = register(ENTITY, "geography", [
     O(value="India", label="India"),
     O(value="America", label="America"),
     O(value="Rest of the World", label="Rest of the World"),
-])  # fmt: skip
+], FieldMeta(title="Geographies", description="A deal's region. Sales Analytics groups everything outside the Americas under Rest of the World.", values_from_label=True))  # fmt: skip
 
 SOURCES = register(ENTITY, "source", [
     O(value="inbound", label="Inbound"),
@@ -43,7 +43,7 @@ SOURCES = register(ENTITY, "source", [
     O(value="event", label="Event"),
     O(value="cold_call", label="Cold Call"),
     O(value="linkedin", label="LinkedIn"),
-])  # fmt: skip
+], FieldMeta(title="Deal sources", description="Where a deal came from. Sales Analytics shows win rate by source."))  # fmt: skip
 
 # "events" and "other" take a detail, stored as "events:<name>" / "other:<text>".
 MARKETING_SOURCES = register(ENTITY, "marketing_source", [
@@ -58,7 +58,7 @@ MARKETING_SOURCES = register(ENTITY, "marketing_source", [
     O(value="linkedin_ads", label="LinkedIn Ads"),
     O(value="other", label="Other", flags={"needs_detail": True}),
     O(value="events", label="Events", flags={"needs_event": True}),
-])  # fmt: skip
+], FieldMeta(title="Marketing sources", description="The channel a marketing lead came from. Events and Other ask for a detail."))  # fmt: skip
 
 CLOSE_REASONS = register(ENTITY, "close_reason", [
     O(value="budget", label="Budget"),
@@ -72,7 +72,7 @@ CLOSE_REASONS = register(ENTITY, "close_reason", [
     O(value="poc_failed", label="POC unsuccessful"),
     O(value="terms_not_agreed", label="Terms not agreed"),
     O(value="other", label="Other"),
-])  # fmt: skip
+], FieldMeta(title="Close reasons", description="Why a deal was won or lost. The classic app still checks these values, so they can be renamed and reordered but not added to yet.", fixed=True))  # fmt: skip
 
 USE_CASES = register(ENTITY, "use_case", [
     O(value="Implementation Automation", label="Implementation Automation"),
@@ -81,7 +81,7 @@ USE_CASES = register(ENTITY, "use_case", [
     O(value="Product Agent Studio", label="Product Agent Studio"),
     O(value="Cross System Orchestration", label="Cross System Orchestration"),
     O(value="Presales", label="Presales"),
-])  # fmt: skip
+], FieldMeta(title="Use cases", description="What the customer would use Beacon for.", values_from_label=True))  # fmt: skip
 
 MEETING_WITH = register(ENTITY, "meeting_booked_with", [
     O(value="Director", label="Director"),
@@ -90,20 +90,20 @@ MEETING_WITH = register(ENTITY, "meeting_booked_with", [
     O(value="VP", label="VP"),
     O(value="SVP", label="SVP"),
     O(value="Head/Chief", label="Head / Chief"),
-])  # fmt: skip
+], FieldMeta(title="Meeting booked with", description="Who a demo was booked with. VP, SVP and Head / Chief count as a Direct SQL on the incentive board; Director, S. Director and AVP as a Qualified SQL.", values_from_label=True))  # fmt: skip
 
 MEETING_FROM = register(ENTITY, "meeting_booked_from", [
     O(value="Email", label="Email"),
     O(value="Call", label="Call"),
     O(value="LinkedIn", label="LinkedIn"),
-])  # fmt: skip
+], FieldMeta(title="Meeting booked from", description="The channel that booked the demo.", values_from_label=True))  # fmt: skip
 
 MEDDPICC_LEVELS = register(ENTITY, "meddpicc_level", [
     O(value="0", label="Not Started", color="gray"),
     O(value="1", label="Identified", color="amber"),
     O(value="2", label="Validated", color="blue"),
     O(value="3", label="Confirmed", color="green"),
-])  # fmt: skip
+], FieldMeta(title="MEDDPICC levels", description="How far each MEDDPICC dimension is proven.", fixed=True))  # fmt: skip
 
 MEDDPICC_DIMENSIONS = register(ENTITY, "meddpicc_dimension", [
     O(value="metrics", label="Metrics", hint="The quantifiable business outcomes Beacon can deliver."),
@@ -114,7 +114,7 @@ MEDDPICC_DIMENSIONS = register(ENTITY, "meddpicc_dimension", [
     O(value="identify_pain", label="Identified Pain", hint="The acute business problem driving urgency for change."),
     O(value="champion", label="Champion", hint="The internal advocate who sells on our behalf and shares intelligence."),
     O(value="competition", label="Competition", hint="The alternatives: rival vendors, building in-house, or doing nothing."),
-])  # fmt: skip
+], FieldMeta(title="MEDDPICC dimensions", description="The eight dimensions and the question each one answers.", fixed=True))  # fmt: skip
 
 
 def _gate(*fields: str) -> dict[str, bool]:
@@ -141,7 +141,7 @@ STAGE_RULES = register(ENTITY, "stage_rules", [
     O(value="not_a_fit", label="Not a Fit", flags={"lost_after_qualified": True}),
     O(value="cold", label="Cold", flags={"lost_after_qualified": True}),
     O(value="nurture", label="Nurture", flags={"lost_after_qualified": True}),
-])  # fmt: skip
+], FieldMeta(title="Stage rules", description="What a deal needs at each stage.", section="pipeline", groups=(FlagGroup("Close date", {"shows_close_date": "Shows the close date"}), FlagGroup("Close reason", {"requires_close_reason": "Required", "asks_close_reason": "Asked for"}, single=True, none="Not asked"), FlagGroup("Use case", {"requires_use_case": "A use case is required"}), FlagGroup("Counts as", {"counts_as_lost": "Lost", "lost_after_qualified": "Lost once qualified"}, single=True, none="Neither", help="Decides win rate: a lost deal counts against it. “Lost once qualified” counts as lost only if the deal had been qualified; earlier it's a disqualification, which doesn't."), FlagGroup("Converted prospects", {"starts_converted_prospects": "Converting a prospect starts the deal here"}, one_option=True), FlagGroup("MEDDPICC evidence to enter", {f"gate_{dimension.value}": dimension.label for dimension in MEDDPICC_DIMENSIONS}))))  # fmt: skip
 
 # Email starters on the deal page. The label names the template; the hint is
 # its text: the first line is the subject. {account} and {ae} are filled in.
@@ -152,7 +152,7 @@ EMAIL_TEMPLATES = register(ENTITY, "email_template", [
       hint="Recap and next steps: {account}\n\nHi,\n\nQuick recap from our discussion:\n\n- Current priority:\n- Beacon fit:\n- Agreed next step:\n\nPlease confirm if I captured this correctly.\n\nBest,\n{ae}"),
     O(value="pricing", label="Pricing",
       hint="Pricing next steps for {account}\n\nHi,\n\nSharing the pricing and next-step context for {account}.\n\nRecommended next step:\n\nOpen questions:\n\nBest,\n{ae}"),
-])  # fmt: skip
+], FieldMeta(title="Email starters", description="Templates in the deal's email composer. The first line is the subject; {account} and {ae} are filled in.", template="Email"))  # fmt: skip
 
 # "Create with Zippy" on a deal: the label is the menu item, the hint the
 # request handed to Zippy. {account}, {stage}, {ae} and {value} are filled in.
@@ -164,4 +164,4 @@ ZIPPY_DOCUMENTS = register(ENTITY, "zippy_document", [
     O(value="poc_kickoff", label="PoC kickoff", hint="Create a PoC Kickoff document for {account}. AE: {ae}."),
     O(value="poc_demo", label="PoC demo deck", hint="Create a PoC Demo PPT for {account}. AE: {ae}."),
     O(value="mom", label="Minutes of meeting", hint="Create a MOM for {account}. AE: {ae}."),
-])  # fmt: skip
+], FieldMeta(title="Create with Zippy: deal documents", description="Documents Zippy drafts from a deal. {account}, {stage}, {ae} and {value} are filled in.", template="What Zippy is asked"))  # fmt: skip

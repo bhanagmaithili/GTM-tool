@@ -5353,6 +5353,117 @@
         "title": "Exit",
         "type": "object"
       },
+      "FieldRead": {
+        "properties": {
+          "customized": {
+            "title": "Customized",
+            "type": "boolean"
+          },
+          "defaults": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Defaults",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "entity": {
+            "title": "Entity",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "fixed": {
+            "description": "Options can be renamed, recoloured, reordered and re-flagged, but not added or removed.",
+            "title": "Fixed",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/FlagGroupRead"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "section": {
+            "description": "Where Settings edits it: 'fields', or e.g. 'pipeline'.",
+            "title": "Section",
+            "type": "string"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the hint holds when it's long text (an email, a prompt, a playbook).",
+            "title": "Template"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "values_from_label": {
+            "title": "Values From Label",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entity",
+          "field",
+          "title",
+          "description",
+          "fixed",
+          "template",
+          "values_from_label",
+          "section",
+          "groups",
+          "options",
+          "defaults",
+          "customized",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "FieldRead",
+        "type": "object"
+      },
       "FieldSource": {
         "description": "Where a field's current value came from, and when it was set.",
         "properties": {
@@ -5378,6 +5489,68 @@
           "source"
         ],
         "title": "FieldSource",
+        "type": "object"
+      },
+      "FieldUpdate": {
+        "properties": {
+          "options": {
+            "description": "The whole list in order. A new option may leave its value blank; it's made from the label.",
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "FieldUpdate",
+        "type": "object"
+      },
+      "FlagGroupRead": {
+        "properties": {
+          "flags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Flag -> what it does, in plain words.",
+            "title": "Flags",
+            "type": "object"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "none": {
+            "description": "The label for none of them, when single.",
+            "title": "None",
+            "type": "string"
+          },
+          "one_option": {
+            "description": "Only one option in the list may carry the flag.",
+            "title": "One Option",
+            "type": "boolean"
+          },
+          "single": {
+            "description": "At most one of these flags per option.",
+            "title": "Single",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "flags",
+          "help",
+          "single",
+          "none",
+          "one_option"
+        ],
+        "title": "FlagGroupRead",
         "type": "object"
       },
       "FollowUp": {
@@ -8787,6 +8960,31 @@
         "title": "PickupCounts",
         "type": "object"
       },
+      "PipelineRead": {
+        "properties": {
+          "rule_groups": {
+            "description": "The stage rules an admin can switch, grouped as on a stage.",
+            "items": {
+              "$ref": "#/components/schemas/FlagGroupRead"
+            },
+            "title": "Rule Groups",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageRead"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages",
+          "rule_groups"
+        ],
+        "title": "PipelineRead",
+        "type": "object"
+      },
       "PipelineSummary": {
         "properties": {
           "buckets": {
@@ -8826,6 +9024,23 @@
           "committed"
         ],
         "title": "PipelineSummary",
+        "type": "object"
+      },
+      "PipelineWrite": {
+        "properties": {
+          "stages": {
+            "description": "Every stage in board order. Leaving one out removes it, refused while deals are in it.",
+            "items": {
+              "$ref": "#/components/schemas/StageWrite"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages"
+        ],
+        "title": "PipelineWrite",
         "type": "object"
       },
       "Preference": {
@@ -10986,6 +11201,115 @@
         "title": "StageOption",
         "type": "object"
       },
+      "StageRead": {
+        "properties": {
+          "built_in": {
+            "description": "The app keeps this stage (Backlog): it can't be removed.",
+            "title": "Built In",
+            "type": "boolean"
+          },
+          "color": {
+            "enum": [
+              "gray",
+              "blue",
+              "green",
+              "amber",
+              "red",
+              "purple",
+              "pink",
+              "teal",
+              "orange"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "deals": {
+            "description": "Live deals in this stage.",
+            "title": "Deals",
+            "type": "integer"
+          },
+          "funnel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tofu",
+                  "mofu",
+                  "bofu"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The funnel step the pipeline summary counts it under.",
+            "title": "Funnel"
+          },
+          "group": {
+            "description": "Open stages are the live pipeline; closed ones end a deal.",
+            "enum": [
+              "active",
+              "closed"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "probability": {
+            "default": 0,
+            "description": "The chance a deal here closes won: weights the forecast.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "type": "number"
+          },
+          "rules": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Stage-rule flags: what a deal needs at this stage.",
+            "title": "Rules",
+            "type": "object"
+          },
+          "stall_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Business days before a deal here counts as stalled; blank never flags it. Open stages only.",
+            "title": "Stall Days"
+          },
+          "trashed": {
+            "description": "Deals in Trash still in this stage; they block removing it too.",
+            "title": "Trashed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "group",
+          "color",
+          "deals",
+          "trashed",
+          "built_in"
+        ],
+        "title": "StageRead",
+        "type": "object"
+      },
       "StageTile": {
         "properties": {
           "count": {
@@ -11067,6 +11391,104 @@
           "reason"
         ],
         "title": "StageVisit",
+        "type": "object"
+      },
+      "StageWrite": {
+        "properties": {
+          "color": {
+            "enum": [
+              "gray",
+              "blue",
+              "green",
+              "amber",
+              "red",
+              "purple",
+              "pink",
+              "teal",
+              "orange"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "funnel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tofu",
+                  "mofu",
+                  "bofu"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The funnel step the pipeline summary counts it under.",
+            "title": "Funnel"
+          },
+          "group": {
+            "description": "Open stages are the live pipeline; closed ones end a deal.",
+            "enum": [
+              "active",
+              "closed"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Blank for a new stage: its id is made from the name. Existing ids never change.",
+            "title": "Id"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "probability": {
+            "default": 0,
+            "description": "The chance a deal here closes won: weights the forecast.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "type": "number"
+          },
+          "rules": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Stage-rule flags: what a deal needs at this stage.",
+            "title": "Rules",
+            "type": "object"
+          },
+          "stall_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Business days before a deal here counts as stalled; blank never flags it. Open stages only.",
+            "title": "Stall Days"
+          }
+        },
+        "required": [
+          "label",
+          "group",
+          "color"
+        ],
+        "title": "StageWrite",
         "type": "object"
       },
       "Stakeholder": {
@@ -17308,6 +17730,206 @@
         "summary": "Get Sequence",
         "tags": [
           "outreach"
+        ]
+      }
+    },
+    "/api/v2/settings/fields": {
+      "get": {
+        "description": "Every field with workspace options: what it is, its options and defaults, and what an admin may change.",
+        "operationId": "list_setting_fields",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FieldRead"
+                  },
+                  "title": "Response List Setting Fields",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Setting Fields",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v2/settings/fields/{entity}/{field}": {
+      "delete": {
+        "description": "Put a field back on the built-in options (admins).",
+        "operationId": "reset_setting_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity",
+            "required": true,
+            "schema": {
+              "title": "Entity",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "title": "Field",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Setting Field",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Replace a field's options (admins). Values never change; new options get one from their label.",
+        "operationId": "save_setting_field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity",
+            "required": true,
+            "schema": {
+              "title": "Entity",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "title": "Field",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Setting Field",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v2/settings/pipeline": {
+      "get": {
+        "description": "The deal stages with their funnel step, stall limit, win probability, rules and how many deals each holds.",
+        "operationId": "get_pipeline_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Pipeline Settings",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Save every stage and what's keyed by it in one go (admins). Removing a stage that holds deals is refused.",
+        "operationId": "save_pipeline_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PipelineWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Pipeline Settings",
+        "tags": [
+          "settings"
         ]
       }
     },

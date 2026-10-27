@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from gtm.platform.picklists import PicklistOption as O
-from gtm.platform.picklists import register
+from gtm.platform.picklists import FieldMeta, register
 
 STATUS_LABELS: dict[str, str] = {
     "cold": "Cold",
@@ -61,7 +61,7 @@ STATUSES = register("account", "status", [
     O(value="not_a_fit", label="Not a Fit", color="red", flags={"parks": True, "requires_reason": True}),
     O(value="dnd", label="DND", color="red", flags={"parks": True, "requires_reason": True}),
     O(value="reach_out_later", label="Reach Out Later", color="amber", flags={"requires_reason": True}),
-])  # fmt: skip
+], FieldMeta(title="Account statuses", description="Where an account stands. The classic app still checks these values, and which ones park an account or need a reason, so those stay as they are.", fixed=True))  # fmt: skip
 
 # Recotap's account journey, earliest first (its own stages; a live deal's stage maps onto them).
 JOURNEY_STAGES = ("Unaware", "Aware", "Consideration", "Opportunity", "Customer")

@@ -20,8 +20,10 @@ export { Card, CardBody, CardHeader, IconMark, KeyValue, Page, PageHeader, Toolb
 export { MultiSelect, SelectChip, type MultiSelectOption } from "./multi-select";
 export { PersonPicker, type Pickable } from "./person-picker";
 export { Segmented } from "./segmented";
+export { SortableList } from "./sortable-list";
 export { SortMenu } from "./sort-menu";
 export { SourceNote } from "./source-note";
+export { Switch } from "./switch";
 export {
   Dialog,
   Menu,

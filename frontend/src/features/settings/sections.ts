@@ -1,0 +1,189 @@
+import type { LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, Bell, Bot, CalendarClock, FileText, Gauge, Layers, ListChecks, Mail, Plug, Send, ShieldCheck, Sparkles, Trash2, Users } from "lucide-react";
+
+export type SectionKey =
+  | "email"
+  | "notifications"
+  | "zippy"
+  | "team"
+  | "permissions"
+  | "pipeline"
+  | "fields"
+  | "targets"
+  | "outreach"
+  | "meetings"
+  | "reports"
+  | "integrations"
+  | "prompt"
+  | "health"
+  | "trash"
+  | "danger";
+
+/**
+ * everyone: your own settings. team: shared, and anyone on the team changes them.
+ * read: everyone sees them, admins (or a role with the power) change them. admin: admins only.
+ */
+export type Access = "everyone" | "team" | "read" | "admin";
+
+export interface SectionInfo {
+  key: SectionKey;
+  label: string;
+  group: "Your account" | "Workspace" | "Admin tools";
+  icon: LucideIcon;
+  /** What it's for, in one line: the page subtitle and the search result. */
+  summary: string;
+  /** Words people search for that the label doesn't say. */
+  keywords: string;
+  access: Access;
+}
+
+export const SECTIONS: SectionInfo[] = [
+  {
+    key: "email",
+    label: "Email & calendar",
+    group: "Your account",
+    icon: Mail,
+    summary: "Connect your Gmail and calendar so emails and meetings log themselves.",
+    keywords: "gmail inbox calendar personal sync connect reconnect",
+    access: "everyone",
+  },
+  {
+    key: "notifications",
+    label: "Notifications",
+    group: "Your account",
+    icon: Bell,
+    summary: "Ring your phone when you click Call on the desktop.",
+    keywords: "push phone mobile call dialer device",
+    access: "everyone",
+  },
+  {
+    key: "zippy",
+    label: "Zippy & knowledge",
+    group: "Your account",
+    icon: Bot,
+    summary: "What Zippy can read from Google Drive, and the permissions it has.",
+    keywords: "drive folder knowledge index assistant ai documents",
+    access: "everyone",
+  },
+  {
+    key: "team",
+    label: "Team",
+    group: "Workspace",
+    icon: Users,
+    summary: "Who's on the team, their roles, and who counts in Sales Analytics.",
+    keywords: "members users people roles add invite deactivate delete roster pods",
+    access: "read",
+  },
+  {
+    key: "permissions",
+    label: "Roles & permissions",
+    group: "Workspace",
+    icon: ShieldCheck,
+    summary: "What each role can do on top of the open team rules.",
+    keywords: "roles permissions import migrate manage team reports pre-meeting visibility access",
+    access: "read",
+  },
+  {
+    key: "pipeline",
+    label: "Pipeline",
+    group: "Workspace",
+    icon: Layers,
+    summary: "Deal stages, what each one asks for, when a deal stalls, its win odds and funnel step.",
+    keywords: "stages lanes deal funnel tofu mofu bofu stall probability win odds forecast rules meddpicc close reason use case",
+    access: "read",
+  },
+  {
+    key: "fields",
+    label: "Fields & options",
+    group: "Workspace",
+    icon: ListChecks,
+    summary: "The options every dropdown offers: statuses, sources, dispositions, templates.",
+    keywords: "picklist options dropdown statuses sources dispositions personas close reasons templates labels colours",
+    access: "read",
+  },
+  {
+    key: "targets",
+    label: "Targets & analytics",
+    group: "Workspace",
+    icon: Gauge,
+    summary: "Activity targets, the SDR qualified-lead target, scorecard colours and the time zone every number uses.",
+    keywords: "targets quota goals incentive sql qualified timezone time zone analytics week month scorecard rag colours",
+    access: "read",
+  },
+  {
+    key: "outreach",
+    label: "Outreach AI",
+    group: "Workspace",
+    icon: Sparkles,
+    summary: "The shared prompts, step templates and timing AI outreach writes from.",
+    keywords: "prompt templates sequence steps timing linkedin email cadence",
+    access: "team",
+  },
+  {
+    key: "meetings",
+    label: "Meeting prep",
+    group: "Workspace",
+    icon: CalendarClock,
+    summary: "Automatic pre-meeting briefs: when they're prepared and sent.",
+    keywords: "pre-meeting brief research prep automation demo strategy",
+    access: "read",
+  },
+  {
+    key: "reports",
+    label: "Reports",
+    group: "Workspace",
+    icon: Send,
+    summary: "Pod call reports, the weekly digest, the team activity report and stage alerts.",
+    keywords: "reports email schedule recipients digest pod call team activity alerts preview send",
+    access: "read",
+  },
+  {
+    key: "integrations",
+    label: "Integrations & sync",
+    group: "Workspace",
+    icon: Plug,
+    summary: "Shared inbox tracking, the report sender, tl;dv, ClickUp and how often things sync.",
+    keywords: "gmail shared inbox report sender tldv clickup sync schedule interval calendar zippy",
+    access: "read",
+  },
+  {
+    key: "prompt",
+    label: "Zippy system prompt",
+    group: "Admin tools",
+    icon: FileText,
+    summary: "The instructions every Zippy conversation starts from.",
+    keywords: "prompt zippy system instructions",
+    access: "admin",
+  },
+  {
+    key: "health",
+    label: "System health",
+    group: "Admin tools",
+    icon: Activity,
+    summary: "Scheduled jobs: when each last ran and what failed.",
+    keywords: "jobs health cron failing stale",
+    access: "admin",
+  },
+  { key: "trash", label: "Trash", group: "Admin tools", icon: Trash2, summary: "Restore deleted accounts and deals.", keywords: "deleted restore trash undo", access: "admin" },
+  {
+    key: "danger",
+    label: "Danger zone",
+    group: "Admin tools",
+    icon: AlertTriangle,
+    summary: "Permanent, team-wide data wipes.",
+    keywords: "reset wipe clear delete all",
+    access: "admin",
+  },
+];
+
+export const GROUPS = ["Your account", "Workspace", "Admin tools"] as const;
+
+/** Sections whose name, summary or keywords match every word of the query. */
+export function searchSections(sections: SectionInfo[], query: string): SectionInfo[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return sections;
+  return sections.filter((section) => {
+    const text = `${section.label} ${section.summary} ${section.keywords}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}

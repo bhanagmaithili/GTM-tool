@@ -48,7 +48,13 @@ function Row({ icon: Icon, label, collapsed, active = false, count, to, onClick 
       {body}
     </button>
   );
-  return collapsed ? <Tooltip content={label} side="right">{element}</Tooltip> : element;
+  return collapsed ? (
+    <Tooltip content={label} side="right">
+      {element}
+    </Tooltip>
+  ) : (
+    element
+  );
 }
 
 interface SidebarProps {
@@ -119,17 +125,17 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
             {group.label && !collapsed ? <p className="mb-1 px-2 text-2xs font-medium text-fg-subtle">{group.label}</p> : null}
             <div className="flex flex-col gap-px">
               {group.items.map((item) => (
-                  <Row
-                    key={item.to}
-                    icon={item.icon}
-                    label={item.label}
-                    collapsed={collapsed}
-                    to={item.to}
-                    active={isActive(item, pathname)}
-                    count={item.badge === "due" ? due.data?.due_now : undefined}
-                    onClick={onNavigate}
-                  />
-                ))}
+                <Row
+                  key={item.to}
+                  icon={item.icon}
+                  label={item.label}
+                  collapsed={collapsed}
+                  to={item.to}
+                  active={isActive(item, pathname)}
+                  count={item.badge === "due" ? due.data?.due_now : undefined}
+                  onClick={onNavigate}
+                />
+              ))}
             </div>
           </div>
         ))}
@@ -138,9 +144,16 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       <div className={cn("flex shrink-0 flex-col gap-px border-t border-line p-3", collapsed && "items-center px-2")}>
         <Row icon={Sparkles} label="Ask Zippy" collapsed={collapsed} onClick={() => zippy.setOpen(true)} />
         {canManageTeam ? (
-          <Row icon={UsersRound} label="Team" collapsed={collapsed} to="/team" active={pathname.startsWith("/team")} onClick={onNavigate} />
+          <Row icon={UsersRound} label="Team" collapsed={collapsed} to="/settings/team" active={pathname.startsWith("/settings/team")} onClick={onNavigate} />
         ) : null}
-        <Row icon={Settings} label="Settings" collapsed={collapsed} to="/settings" active={pathname.startsWith("/settings")} onClick={onNavigate} />
+        <Row
+          icon={Settings}
+          label="Settings"
+          collapsed={collapsed}
+          to="/settings"
+          active={pathname.startsWith("/settings") && !pathname.startsWith("/settings/team")}
+          onClick={onNavigate}
+        />
         <div className="mt-2">
           <AccountMenu collapsed={collapsed} />
         </div>

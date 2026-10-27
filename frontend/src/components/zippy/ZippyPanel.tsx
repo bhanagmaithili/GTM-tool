@@ -880,7 +880,7 @@ export function ZippyPanel({ open, onClose }: ZippyPanelProps) {
             </span>
           ) : (
             <Link
-              to="/settings"
+              to="/settings/zippy"
               className="text-violet-600 hover:text-violet-800 hover:underline"
             >
               Connect your Gmail in Settings → Zippy to ground answers in your Drive.

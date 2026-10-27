@@ -6,7 +6,7 @@ column (outcomes) and the L1/L2/L3 call levels of the Sales SOP.
 from __future__ import annotations
 
 from gtm.platform.picklists import PicklistOption as O
-from gtm.platform.picklists import register
+from gtm.platform.picklists import FieldMeta, register
 
 ENTITY = "meeting"
 
@@ -16,7 +16,7 @@ TYPES = register(ENTITY, "type", [
     O(value="poc", label="POC", color="teal"),
     O(value="qbr", label="QBR", color="amber"),
     O(value="other", label="Other", color="gray"),
-])  # fmt: skip
+], FieldMeta(title="Meeting types", description="The kind of meeting.", fixed=True))  # fmt: skip
 
 # What happened. Stored in meetings.status; "scheduled" means nothing is logged yet.
 # Flags: held (the meeting happened, so it counts as held and can move the deal on),
@@ -26,7 +26,7 @@ OUTCOMES = register(ENTITY, "outcome", [
     O(value="no_show", label="No-show", color="red", hint="They didn't join.", flags={"closed": True}),
     O(value="rescheduled", label="Rescheduled", color="amber", hint="It moved to another time.", flags={"closed": True}),
     O(value="cancelled", label="Cancelled", color="gray", hint="It won't happen.", flags={"closed": True}),
-])  # fmt: skip
+], FieldMeta(title="Meeting outcomes", description="What happened at a meeting. Held is a meeting that happened.", fixed=True))  # fmt: skip
 
 # The Sales SOP's prep levels (stage 04). The hint is the playbook: first line who
 # it's for, then "Run it as:" and "Next:" lines the meeting page shows as guidance.
@@ -43,7 +43,7 @@ CALL_LEVELS = register(ENTITY, "call_level", [
       hint="SVP-plus executives.\n"
            "Run it as: light, embedded discovery, brand vision first, then a deep demo, output only.\n"
            "Next: book an L1-style discovery and demo, then loop in Operations."),
-])  # fmt: skip
+], FieldMeta(title="Call levels (Sales SOP)", description="The L1 to L3 prep levels. The playbook's first line says who it's for, then \"Run it as:\" and \"Next:\" lines.", fixed=True, template="Playbook"))  # fmt: skip
 
 # "Create with Zippy" on a meeting: the hint is the request; {account}, {date},
 # {type} and {attendees} are filled in.
@@ -57,4 +57,4 @@ ZIPPY_DOCUMENTS = register(ENTITY, "zippy_document", [
     O(value="proposal", label="Business proposal",
       hint="Write a business proposal for {account} based on our {type} meeting on {date}: their problem, "
            "how Beacon solves it, expected outcomes, commercials to discuss and next steps."),
-])  # fmt: skip
+], FieldMeta(title="Create with Zippy: meeting documents", description="Documents Zippy drafts from a meeting. {account}, {date}, {type} and {attendees} are filled in.", template="What Zippy is asked"))  # fmt: skip

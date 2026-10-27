@@ -9,6 +9,7 @@ hard-coding value lists.
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 
@@ -42,13 +43,60 @@ class PicklistRow(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+@dataclass(frozen=True)
+class FlagGroup:
+    """Behaviour an admin can switch per option, in plain words.
+
+    One flag is a checkbox; several are checkboxes too ("Shown for"), or one
+    choice when ``single`` ("Sets the prospect's status to"), with ``none``
+    naming the empty choice. ``one_option`` lets only one option carry the flag
+    (the outcome a new call starts on).
+    """
+
+    title: str
+    flags: dict[str, str]
+    help: str = ""
+    single: bool = False
+    none: str = "None"
+    one_option: bool = False
+
+
+@dataclass(frozen=True)
+class FieldMeta:
+    """What Settings shows about a field and what an admin may change there.
+
+    ``fixed``: the legacy app still validates these values on write, so options
+    can be relabelled, recoloured, reordered, described and re-flagged, but not
+    added or removed. Flags no group names stay as the code sets them.
+    ``template`` names a hint that is long text (an email, a prompt, a
+    playbook). ``values_from_label`` keeps a new option's stored value equal to
+    its label, as the field's existing values do. ``section`` is where the
+    field is edited, when not under Fields & options.
+    """
+
+    title: str
+    description: str = ""
+    fixed: bool = False
+    groups: tuple[FlagGroup, ...] = ()
+    template: str | None = None
+    values_from_label: bool = False
+    section: str = "fields"
+
+
 _DEFAULTS: dict[tuple[str, str], list[PicklistOption]] = {}
+_META: dict[tuple[str, str], FieldMeta] = {}
 
 
-def register(entity: str, field: str, options: list[PicklistOption]) -> list[PicklistOption]:
-    """Declare a field's default options (called by the module that owns the field)."""
+def register(entity: str, field: str, options: list[PicklistOption], meta: FieldMeta | None = None) -> list[PicklistOption]:
+    """Declare a field's default options (called by the module that owns the field), and how Settings edits it."""
     _DEFAULTS[(entity, field)] = options
+    _META[(entity, field)] = meta or FieldMeta(title=field.replace("_", " ").capitalize(), fixed=True)
     return options
+
+
+def registered() -> dict[tuple[str, str], FieldMeta]:
+    """Every field with workspace options, as Settings lists them."""
+    return dict(_META)
 
 
 def defaults(entity: str, field: str) -> list[PicklistOption]:

@@ -7,7 +7,7 @@ new values wait until their writes move to /api/v2.
 from __future__ import annotations
 
 from gtm.platform.picklists import PicklistOption as O
-from gtm.platform.picklists import register
+from gtm.platform.picklists import FieldMeta, FlagGroup, register
 
 ENTITY = "prospect"
 
@@ -21,14 +21,14 @@ STATUSES = register(ENTITY, "status", [
     O(value="dnd", label="DND", color="red", hint="Do not disturb", flags={"requires_reason": True, "no_calls": True}),
     O(value="reach_out_later", label="Reach Out Later", color="amber", flags={"requires_reason": True}),
     O(value="not_interested", label="Not interested"),
-])  # fmt: skip
+], FieldMeta(title="Prospect statuses", description="Where a prospect stands. The classic app still checks these values, so they can be renamed, recoloured and reordered but not added to yet.", fixed=True, groups=(FlagGroup("Asks for a reason", {"requires_reason": "A reason is required when someone picks it"}), FlagGroup("Moves the account too", {"updates_account": "Also sets the account to this status"}), FlagGroup("Stops calls", {"no_calls": "The prospect can't be called"}))))  # fmt: skip
 
 PERSONAS = register(ENTITY, "persona", [
     O(value="economic_buyer", label="Economic Buyer", color="purple", hint="Signs off on budget"),
     O(value="champion", label="Champion", color="green", hint="Owns the problem and pushes for a fix"),
     O(value="technical_evaluator", label="Tech Evaluator", color="blue", hint="Judges fit and integration"),
     O(value="unknown", label="Unknown"),
-])  # fmt: skip
+], FieldMeta(title="Personas", description="The buying role a prospect plays. Talking points and objection handles are picked by it.", fixed=True))  # fmt: skip
 
 SEQUENCE_STATUSES = register(ENTITY, "sequence_status", [
     O(value="research_needed", label="Research Needed"),
@@ -44,7 +44,7 @@ SEQUENCE_STATUSES = register(ENTITY, "sequence_status", [
     O(value="bounced", label="Bounced", color="red"),
     O(value="completed", label="Sequence Done"),
     O(value="closed", label="Closed"),
-])  # fmt: skip
+], FieldMeta(title="Sequence statuses", description="Where a prospect is in their outreach sequence.", fixed=True))  # fmt: skip
 
 # Colours follow the call progress dots: green booked, blue warm, red closed, amber attempted.
 # Flags drive the call screen, so a workspace can regroup or re-rule outcomes without code:
@@ -78,7 +78,7 @@ CALL_OUTCOMES = register(ENTITY, "call_disposition", [
     O(value="invalid_number_wrong_number", label="Invalid Number/Wrong Number", color="red", hint="Fix the number before calling again",
       flags={"status_dnd": True, "no_contact": True}),
     O(value="hang_up", label="Hung-up", color="amber", hint="They hung up before you could talk", flags={"no_contact": True}),
-])  # fmt: skip
+], FieldMeta(title="Call dispositions", description="What happened on a call, as the call screen offers it. Each one decides where it's grouped, the call outcome it suggests and the prospect status it sets.", fixed=True, groups=(FlagGroup("Shown under", {"positive": "Positive", "negative": "Negative", "no_contact": "No contact"}, single=True, none="Follow-up"), FlagGroup("Suggests the call outcome", {"spoke": "Connected", "callback": "Callback"}, single=True, none="No answer"), FlagGroup("Sets the prospect's status to", {f"status_{o.value}": o.label for o in STATUSES}, single=True, none="Leave it as it is", help="A booked meeting is never downgraded, and Not interested or DND only move to a booked meeting."), FlagGroup("Follow-up", {"follow_up": "Asks for a follow-up date and creates a reminder"}), FlagGroup("Meeting", {"books_meeting": "Counts as a meeting booked on the call"}))))  # fmt: skip
 
 LINKEDIN_STATUSES = register(ENTITY, "linkedin_status", [
     O(value="sent", label="Sent", color="amber", hint="You sent a connection request"),
@@ -87,7 +87,7 @@ LINKEDIN_STATUSES = register(ENTITY, "linkedin_status", [
     O(value="follow_up", label="Follow-up", color="blue", hint="Conversation in flight; you followed up"),
     O(value="meeting_booked", label="Meeting booked", color="green", hint="A meeting is on the calendar from this thread"),
     O(value="meeting_rejected", label="Meeting rejected", color="red", hint="They declined a meeting; treat it as a hard no"),
-])  # fmt: skip
+], FieldMeta(title="LinkedIn statuses", description="Where a LinkedIn conversation stands.", fixed=True))  # fmt: skip
 
 # Filter tokens for "no value", shared with the legacy filters.
 UNREVIEWED = "unreviewed"

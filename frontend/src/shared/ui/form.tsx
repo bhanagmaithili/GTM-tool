@@ -43,7 +43,7 @@ interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "
 }
 
 /** A search box with a clear button; Escape clears it too. */
-export function SearchInput({ value, onChange, className, ...props }: SearchInputProps) {
+export function SearchInput({ value, onChange, className, onKeyDown, ...props }: SearchInputProps) {
   return (
     <div className={cn("relative", className)}>
       <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-subtle" />
@@ -56,6 +56,7 @@ export function SearchInput({ value, onChange, className, ...props }: SearchInpu
             event.stopPropagation();
             onChange("");
           }
+          onKeyDown?.(event);
         }}
         className={cn(control, "h-8 pr-7 pl-8 [&::-webkit-search-cancel-button]:hidden")}
         {...props}

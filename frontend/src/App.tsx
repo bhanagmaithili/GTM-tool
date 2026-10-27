@@ -15,8 +15,6 @@ const AircallPhonePanel = lazy(() => import("./components/AircallPhone"));
 
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
-const TeamManagement = lazy(() => import("./pages/TeamManagement"));
-const SettingsPage = lazy(() => import("./pages/Settings"));
 const DataRoomPage = lazy(() => import("./pages/DataRoom"));
 const Dial = lazy(() => import("./pages/Dial"));
 // Rebuilt modules (src/features), loaded on demand.
@@ -36,6 +34,7 @@ const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
 const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
 const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage"));
 const MeetingRecordPage = lazy(() => import("@/features/meetings/MeetingRecordPage"));
+const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 
 function PageSkeleton() {
   return (
@@ -171,8 +170,9 @@ export default function App() {
                   <Route path="sales-analytics/:tab" element={<AnalyticsPage />} />
                   <Route path="tasks" element={<TasksPage />} />
                   <Route path="data-room" element={<DataRoomPage />} />
-                  <Route path="team" element={<TeamManagement />} />
+                  <Route path="team" element={<Navigate to="/settings/team" replace />} />
                   <Route path="settings" element={<SettingsPage />} />
+                  <Route path="settings/:section" element={<SettingsPage />} />
                 </Route>
               </Route>
             </Routes>

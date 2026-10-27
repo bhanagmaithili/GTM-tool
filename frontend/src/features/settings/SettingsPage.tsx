@@ -1,0 +1,156 @@
+import { Settings as SettingsIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { Navigate, NavLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
+
+import { cn } from "@/shared/lib/cn";
+import { useMe } from "@/shared/session/me";
+import { ErrorState, IconMark, Page, PageHeader, SearchInput, Select, Skeleton, toast } from "@/shared/ui";
+import { DangerZoneSection } from "./admin/DangerZoneSection";
+import { HealthSection } from "./admin/HealthSection";
+import { PromptSection } from "./admin/PromptSection";
+import { TrashSection } from "./admin/TrashSection";
+import { FieldsSection } from "./fields/FieldsSection";
+import { IntegrationsSection } from "./integrations/IntegrationsSection";
+import { oauthReturn } from "./oauthReturn";
+import { EmailSection } from "./personal/EmailSection";
+import { NotificationsSection } from "./personal/NotificationsSection";
+import { ZippySection } from "./personal/ZippySection";
+import { PipelineSection } from "./pipeline/PipelineSection";
+import { ReportsSection } from "./reports/ReportsSection";
+import type { SectionProps } from "./sectionProps";
+import { GROUPS, SECTIONS, searchSections, type SectionInfo, type SectionKey } from "./sections";
+import { TeamSection } from "./team/TeamSection";
+import { PermissionsSection } from "./workspace/PermissionsSection";
+import { MeetingsSection } from "./workspace/MeetingsSection";
+import { OutreachSection } from "./workspace/OutreachSection";
+import { TargetsSection } from "./workspace/TargetsSection";
+
+const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
+  email: EmailSection,
+  notifications: NotificationsSection,
+  zippy: ZippySection,
+  team: TeamSection,
+  permissions: PermissionsSection,
+  pipeline: PipelineSection,
+  fields: FieldsSection,
+  targets: TargetsSection,
+  outreach: OutreachSection,
+  meetings: MeetingsSection,
+  reports: ReportsSection,
+  integrations: IntegrationsSection,
+  prompt: PromptSection,
+  health: HealthSection,
+  trash: TrashSection,
+  danger: DangerZoneSection,
+};
+
+/** Who may change what: your own settings always; workspace ones as admin, or with the power a section needs. */
+function editableBy(section: SectionInfo, isAdmin: boolean, capabilities: string[]): boolean {
+  if (section.access === "everyone" || section.access === "team") return true;
+  if (section.key === "team") return isAdmin || capabilities.includes("manage_team");
+  if (section.key === "reports") return isAdmin || capabilities.includes("manage_reports");
+  return isAdmin;
+}
+
+/** All settings in one place: yours, the workspace's, and the admin tools, findable by search. */
+export function SettingsPage() {
+  const { section: raw = "email" } = useParams();
+  const navigate = useNavigate();
+  const { data: me, isLoading, error } = useMe();
+  const [query, setQuery] = useState("");
+  const [params] = useSearchParams();
+  const handled = useRef(false);
+
+  // Back from connecting a Google account: say how it went and open the section it belongs to.
+  useEffect(() => {
+    if (handled.current || !me) return;
+    const back = oauthReturn(params, me.is_admin && !me.impersonated_by);
+    if (!back) return;
+    handled.current = true;
+    if (back.ok) toast.success(back.message);
+    else toast.error(back.message);
+    navigate(`/settings/${back.section}`, { replace: true });
+  }, [me, params, navigate]);
+
+  if (isLoading) return <Skeleton className="m-6 h-96" />;
+  if (error || !me) return <ErrorState title="Couldn't load your settings" />;
+  // Viewing as someone else, you see what they see and change nothing.
+  const isAdmin = me.is_admin && !me.impersonated_by;
+  const visible = SECTIONS.filter((section) => section.access !== "admin" || isAdmin);
+  const current = visible.find((section) => section.key === raw);
+  if (!current) return <Navigate to="/settings/email" replace />;
+  const found = searchSections(visible, query);
+  const Section = PAGES[current.key];
+
+  return (
+    <Page>
+      <PageHeader
+        icon={
+          <IconMark>
+            <SettingsIcon />
+          </IconMark>
+        }
+        title="Settings"
+        description={`${current.label}: ${current.summary}`}
+      />
+      <div className="flex min-w-0 flex-1 flex-col md:flex-row">
+        <aside className="shrink-0 border-b border-line px-4 py-3 md:w-60 md:border-r md:border-b-0 md:px-3 md:py-4">
+          <div className="md:sticky md:top-4">
+            <SearchInput
+              value={query}
+              onChange={setQuery}
+              placeholder="Search settings"
+              aria-label="Search settings"
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && found[0]) {
+                  navigate(`/settings/${found[0].key}`);
+                  setQuery("");
+                }
+              }}
+            />
+            <Select aria-label="Section" value={current.key} onChange={(event) => navigate(`/settings/${event.target.value}`)} className="mt-2 md:hidden">
+              {visible.map((section) => (
+                <option key={section.key} value={section.key}>
+                  {section.label}
+                </option>
+              ))}
+            </Select>
+            <nav aria-label="Settings sections" className={cn("mt-3 flex-col gap-4", query ? "flex" : "hidden md:flex")}>
+              {GROUPS.map((group) => {
+                const items = found.filter((section) => section.group === group);
+                if (!items.length) return null;
+                return (
+                  <div key={group}>
+                    <p className="px-2 pb-1 text-xs font-medium text-fg-muted">{group}</p>
+                    {items.map((section) => (
+                      <NavLink
+                        key={section.key}
+                        to={`/settings/${section.key}`}
+                        onClick={() => setQuery("")}
+                        className={({ isActive }) =>
+                          cn(
+                            "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors [&_svg]:size-4",
+                            isActive ? "bg-surface-overlay font-medium text-fg" : "text-fg-muted hover:bg-surface-raised hover:text-fg",
+                          )
+                        }
+                      >
+                        <section.icon aria-hidden />
+                        <span className="min-w-0 flex-1 truncate">{section.label}</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                );
+              })}
+              {!found.length ? <p className="px-2 text-sm text-fg-muted">Nothing matches. Try another word.</p> : null}
+            </nav>
+          </div>
+        </aside>
+        <div className="min-w-0 flex-1 px-4 py-5 md:px-6">
+          <Section me={me} canEdit={editableBy(current, isAdmin, me.capabilities)} />
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+export default SettingsPage;
