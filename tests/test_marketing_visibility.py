@@ -47,3 +47,16 @@ def test_only_moved_marketing_accounts_can_show_in_account_sourcing():
     assert "companies.marketing_moved_at IS NOT NULL" in sql
     assert "companies.sdr_id IS NOT NULL" in sql
     assert "companies.marketing_moved_at IS NOT NULL" in _sql(not_marketing_only_account())
+
+
+def test_accounts_created_from_october_count_as_fresh_marketing_accounts():
+    from datetime import datetime
+
+    from app.services.marketing_visibility import FRESH_MARKETING_CUTOFF, worked_marketing_account
+
+    assert FRESH_MARKETING_CUTOFF == datetime(2026, 10, 1)
+    sql = _sql(worked_marketing_account())
+    # Moved AND created before the cutoff AND an SDR involved: all three are required.
+    assert "companies.marketing_moved_at IS NOT NULL" in sql
+    assert "companies.created_at < '2026-10-01" in sql
+    assert "companies.sdr_id IS NOT NULL" in sql
