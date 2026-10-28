@@ -204,7 +204,7 @@ export const SECTIONS: SectionInfo[] = [
     keywords: "jobs health cron failing stale",
     access: "admin",
   },
-  { key: "trash", label: "Trash", group: "Admin tools", icon: Trash2, summary: "Restore deleted accounts and deals.", keywords: "deleted restore trash undo", access: "admin" },
+  { key: "trash", label: "Trash", group: "Admin tools", icon: Trash2, summary: "Restore deleted accounts and deals; see who deleted a prospect.", keywords: "deleted restore trash undo prospect who deleted", access: "admin" },
   {
     key: "audit",
     label: "Access log",

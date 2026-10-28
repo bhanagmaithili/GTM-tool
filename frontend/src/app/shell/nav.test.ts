@@ -51,4 +51,10 @@ describe("shell navigation", () => {
     expect(NAV.flatMap((group) => group.items).some((item) => item.to === "/tasks")).toBe(false);
     expect(MORE_PAGES.map((item) => item.to)).toContain("/tasks");
   });
+
+  it("shows Marketing inbound in everyone's sidebar, the marketing role's included (main stopped hiding it from them)", () => {
+    const marketing = NAV.flatMap((group) => group.items).find((item) => item.to === "/marketing-inbound");
+    expect(marketing?.label).toBe("Marketing inbound");
+    expect(isActive(marketing!, "/marketing-inbound/inbox")).toBe(true);
+  });
 });

@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from gtm.platform.picklists import PicklistOption
-from gtm.platform.schemas import FieldSource, PersonRef
+from gtm.platform.schemas import FieldSource, HistoryEntry, PersonRef
 from gtm.platform.types import UtcDatetime
 
 ProspectSort = Literal["recent", "name_asc", "name_desc", "company_asc", "company_desc", "touched", "followup"]
@@ -114,3 +114,30 @@ class ProspectPatch(BaseModel):
     additional_phones: list[PhoneNumber] | None = Field(default=None, max_length=10)
     linkedin_url: str | None = Field(default=None, max_length=300)
     timezone: str | None = Field(default=None, max_length=64)
+
+
+VIA_DESCRIPTION = (
+    'How a classic write was made, when the activity log recorded it: "app", "upload", "bulk", "assignment", '
+    '"marketing", "system" (a background job), or "backfill" (written when the activity log started).'
+)
+
+
+class ProspectHistoryEntry(HistoryEntry):
+    """One entry in a prospect's history, merged from both change logs; a change both recorded appears once."""
+
+    kind: Literal["created", "changed", "deleted", "status", "note"]
+    actor_name: str | None = Field(default=None, description="Who, when the log kept a name but no teammate to link, such as a backfilled add's uploader.")
+    via: str | None = Field(default=None, description=VIA_DESCRIPTION)
+    note: str | None = Field(default=None, description="A note's text; for a backfilled add, how its uploader was worked out.")
+
+
+class DeletedProspect(BaseModel):
+    """A prospect deleted for good: who deleted it and when. Its history stays readable by id."""
+
+    id: uuid.UUID
+    name: str | None
+    account_name: str | None
+    actor: PersonRef | None
+    actor_name: str | None = Field(description="Who deleted it, when there's no teammate to link.")
+    via: str | None = Field(description=VIA_DESCRIPTION)
+    deleted_at: UtcDatetime

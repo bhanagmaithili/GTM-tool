@@ -6,11 +6,14 @@
  */
 import type { PicklistOption } from './picklistOption';
 import type { FlagGroupRead } from './flagGroupRead';
+import type { FieldReadItems } from './fieldReadItems';
 import type { FieldReadTemplate } from './fieldReadTemplate';
 import type { FieldReadUpdatedAt } from './fieldReadUpdatedAt';
 import type { FieldReadUpdatedBy } from './fieldReadUpdatedBy';
 
 export interface FieldRead {
+  /** Anyone signed in may change the options, not only admins; resetting stays with admins. */
+  anyone_edits: boolean;
   customized: boolean;
   defaults: PicklistOption[];
   description: string;
@@ -19,6 +22,10 @@ export interface FieldRead {
   /** Options can be renamed, recoloured, reordered and re-flagged, but not added or removed. */
   fixed: boolean;
   groups: FlagGroupRead[];
+  /** What an option's own choices are called, when picking it opens a second dropdown; None when the field has none. */
+  items: FieldReadItems;
+  /** Values that can't be removed: the CRM relies on them. */
+  locked: string[];
   options: PicklistOption[];
   /** Where Settings edits it: 'fields', or e.g. 'pipeline'. */
   section: string;
@@ -28,4 +35,6 @@ export interface FieldRead {
   updated_at: FieldReadUpdatedAt;
   updated_by: FieldReadUpdatedBy;
   values_from_label: boolean;
+  /** Changes whenever the options do; send it back with a save to be told when someone changed them meanwhile. */
+  version: string;
 }

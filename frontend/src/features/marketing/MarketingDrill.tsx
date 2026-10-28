@@ -6,7 +6,7 @@ import type { ListMarketingAccountsParams, MarketingAccount, MarketingDeal } fro
 import { datedFilename, downloadCsv, toCsv } from "@/shared/lib/csv";
 import { formatDate, formatDay, formatNumber, formatRelative } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
-import { Button, Dialog, EmptyState, Skeleton } from "@/shared/ui";
+import { Button, Dialog, EmptyState, Skeleton, Tag } from "@/shared/ui";
 
 export type Drill = { kind: "accounts"; title: string; params: Omit<ListMarketingAccountsParams, "days"> } | { kind: "deals"; title: string; milestone: string };
 
@@ -53,6 +53,11 @@ function Accounts({ rows }: { rows: MarketingAccount[] }) {
           <Link to={`/accounts/${r.id}`} className="font-medium text-fg hover:underline">
             {r.name}
           </Link>
+          {r.shared ? (
+            <Tag color="blue" className="ml-1.5" title="Also in Accounts with its sourcing team; the owners shown are its marketing AE and SDR.">
+              In Accounts
+            </Tag>
+          ) : null}
           <p className="text-xs text-fg-muted">
             {r.channel_label} · added {formatDate(r.added_at)} · {[r.sdr?.name, r.owner?.name].filter(Boolean).join(" / ") || "unassigned"}
             {r.first_touch_at ? ` · first touch ${formatRelative(r.first_touch_at)}` : " · not touched yet"}

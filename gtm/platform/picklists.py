@@ -4,14 +4,15 @@ Modules register their defaults here at import, so the CRM works with no setup.
 A workspace can then replace a field's options (labels, colours, order, hints,
 behaviour flags) with a row in ``picklists``; nothing else changes. Code asks
 about behaviour through flags ("does this status need a reason?") rather than
-hard-coding value lists.
+hard-coding value lists. A field whose options the legacy app already keeps in
+its own column registers an ``OptionStore`` instead, so both apps read one list.
 """
 from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import DateTime, ForeignKey, String
@@ -31,6 +32,11 @@ class PicklistOption(BaseModel):
     hint: str | None = None
     # Behaviour the workspace attaches to the value, e.g. {"requires_reason": True}.
     flags: dict[str, bool] = Field(default_factory=dict)
+    items: list[str] | None = Field(
+        default=None,
+        description="The option's own choices, offered in a second dropdown once it's picked (a channel's campaigns); "
+        "records store '<value>:<choice>'. None when picking it opens no second dropdown.",
+    )
 
 
 class PicklistRow(Base):
@@ -71,7 +77,11 @@ class FieldMeta:
     ``template`` names a hint that is long text (an email, a prompt, a
     playbook). ``values_from_label`` keeps a new option's stored value equal to
     its label, as the field's existing values do. ``section`` is where the
-    field is edited, when not under Fields & options.
+    field is edited, when not under Fields & options. ``items`` names an
+    option's own choices when picking it opens a second dropdown. ``locked``
+    values can't be removed: the code relies on them. ``anyone_edits``: anyone
+    signed in may change the options, not only admins (putting a field back on
+    the built-in options stays with admins).
     """
 
     title: str
@@ -81,17 +91,59 @@ class FieldMeta:
     template: str | None = None
     values_from_label: bool = False
     section: str = "fields"
+    items: str | None = None
+    locked: tuple[str, ...] = ()
+    anyone_edits: bool = False
+
+
+@dataclass(frozen=True)
+class RenamedItem:
+    """One of an option's own choices renamed in Settings; records storing ``<value>:<before>`` follow it."""
+
+    value: str
+    before: str
+    after: str
+
+
+class OptionStore(Protocol):
+    """Where a field keeps its options when another column already holds them (one the legacy app reads too)."""
+
+    async def load(self, session: AsyncSession) -> list[PicklistOption] | None:
+        """The workspace's options, or None while it uses the defaults."""
+        ...
+
+    async def save(self, session: AsyncSession, options: list[PicklistOption], renames: list[RenamedItem], actor_id: uuid.UUID) -> None:
+        """Store a checked list (the caller commits); records using a renamed choice follow it."""
+        ...
+
+    async def reset(self, session: AsyncSession) -> None:
+        """Back to the defaults (the caller commits)."""
+        ...
+
+    async def retired(self, session: AsyncSession) -> set[str]:
+        """Values the list no longer offers that records may still hold: a new option never takes one."""
+        ...
 
 
 _DEFAULTS: dict[tuple[str, str], list[PicklistOption]] = {}
 _META: dict[tuple[str, str], FieldMeta] = {}
+_STORES: dict[tuple[str, str], OptionStore] = {}
 
 
-def register(entity: str, field: str, options: list[PicklistOption], meta: FieldMeta | None = None) -> list[PicklistOption]:
-    """Declare a field's default options (called by the module that owns the field), and how Settings edits it."""
+def register(
+    entity: str, field: str, options: list[PicklistOption], meta: FieldMeta | None = None, store: OptionStore | None = None
+) -> list[PicklistOption]:
+    """Declare a field's default options (called by the module that owns the field), how Settings edits it, and where it's kept."""
     _DEFAULTS[(entity, field)] = options
     _META[(entity, field)] = meta or FieldMeta(title=field.replace("_", " ").capitalize(), fixed=True)
+    if store is not None:
+        _STORES[(entity, field)] = store
     return options
+
+
+def store_for(entity: str, field: str) -> OptionStore | None:
+    """The field's own store, when it isn't kept in ``picklists``."""
+    return _STORES.get((entity, field))
 
 
 def registered() -> dict[tuple[str, str], FieldMeta]:
@@ -105,6 +157,10 @@ def defaults(entity: str, field: str) -> list[PicklistOption]:
 
 async def options(session: AsyncSession, entity: str, field: str) -> list[PicklistOption]:
     """The workspace's options for a field, or the defaults when it hasn't changed them."""
+    store = _STORES.get((entity, field))
+    if store is not None:
+        saved = await store.load(session)
+        return saved if saved is not None else defaults(entity, field)
     row = await session.get(PicklistRow, (entity, field))
     if row is not None:
         try:

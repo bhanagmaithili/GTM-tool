@@ -9,8 +9,11 @@ companies = table(
     column("id", UUID), column("name", String), column("lead_origin", String), column("marketing_channel", String),
     column("marketing_added_at"), column("created_at"), column("deleted_at"), column("sdr_id", UUID),
     column("assigned_to_id", UUID), column("events", ARRAY(String)),
+    # A shared account: a regular account that is also in Marketing Inbound, with its own marketing AE and SDR.
+    column("marketing_shared_at"), column("marketing_ae_id", UUID), column("marketing_sdr_id", UUID),
 )  # fmt: skip
 contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("lead_origin", String), column("marketing_added_at"), column("created_at"))
+deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 deals = table(
     "deals",
     column("id", UUID), column("company_id", UUID), column("name", String), column("value", Numeric), column("currency_code", String),

@@ -29,7 +29,7 @@ export default function LeadInboxPage() {
   const status = (STATUSES.find((s) => s.value === params.get("status"))?.value ?? "pending") as GetLeadInboxStatus;
   const q = params.get("q") ?? "";
   const inbox = useGetLeadInbox({ status, q: q || undefined, limit: 100 }, { query: { placeholderData: keepPreviousData } });
-  const { admin, triage } = useInboxAccess(inbox.data);
+  const { admin, addsMarketingLeads, triage } = useInboxAccess(inbox.data);
   const refresh = useRefreshInbox();
   const [open, setOpen] = useState<{ kind: "accept" | "reject"; lead: InboundLead } | null>(null);
   const [importing, setImporting] = useState(false);
@@ -137,7 +137,7 @@ export default function LeadInboxPage() {
           </ul>
         )}
       </div>
-      {open?.kind === "accept" ? <AcceptLeadDialog lead={open.lead} admin={admin} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
+      {open?.kind === "accept" ? <AcceptLeadDialog lead={open.lead} admin={addsMarketingLeads} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
       {open?.kind === "reject" ? <RejectLeadDialog lead={open.lead} onClose={() => setOpen(null)} onDone={() => void done()} /> : null}
       {importing ? <ImportListDialog onClose={() => setImporting(false)} onDone={() => void done()} /> : null}
     </Page>

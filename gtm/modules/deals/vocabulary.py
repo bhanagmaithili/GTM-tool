@@ -7,6 +7,7 @@ reason, a use case or which MEDDPICC evidence, without a deploy.
 """
 from __future__ import annotations
 
+from gtm.modules.marketing.channels import MarketingChannels
 from gtm.platform.picklists import PicklistOption as O
 from gtm.platform.picklists import FieldMeta, FlagGroup, register
 
@@ -45,20 +46,28 @@ SOURCES = register(ENTITY, "source", [
     O(value="linkedin", label="LinkedIn"),
 ], FieldMeta(title="Deal sources", description="Where a deal came from. Sales Analytics shows win rate by source."))  # fmt: skip
 
-# "events" and "other" take a detail, stored as "events:<name>" / "other:<text>".
+# The channel list Marketing Inbound leads and marketing deals share, kept where the legacy app keeps it (see
+# gtm/modules/marketing/channels.py). Each channel can have its own options, stored as "<key>:<option>";
+# "events" and "other" take a detail instead, stored as "events:<name>" / "other:<text>".
 MARKETING_SOURCES = register(ENTITY, "marketing_source", [
-    O(value="google_ads", label="Google Ads"),
-    O(value="meta_ads", label="Meta Ads"),
-    O(value="reddit_ads", label="Reddit Ads"),
-    O(value="chatgpt_ads", label="ChatGPT Ads"),
-    O(value="twitter_ads", label="Twitter Ads"),
-    O(value="bing_ads", label="Bing Ads"),
-    O(value="quora_ads", label="Quora Ads"),
-    O(value="g2_ads", label="G2 Ads"),
-    O(value="linkedin_ads", label="LinkedIn Ads"),
+    O(value="google_ads", label="Google Ads", items=[]),
+    O(value="meta_ads", label="Meta Ads", items=[]),
+    O(value="reddit_ads", label="Reddit Ads", items=[]),
+    O(value="chatgpt_ads", label="ChatGPT Ads", items=[]),
+    O(value="twitter_ads", label="Twitter Ads", items=[]),
+    O(value="bing_ads", label="Bing Ads", items=[]),
+    O(value="quora_ads", label="Quora Ads", items=[]),
+    O(value="g2_ads", label="G2 Ads", items=[]),
+    O(value="linkedin_ads", label="LinkedIn Ads", items=[]),
     O(value="other", label="Other", flags={"needs_detail": True}),
     O(value="events", label="Events", flags={"needs_event": True}),
-], FieldMeta(title="Marketing sources", description="The channel a marketing lead came from. Events and Other ask for a detail."))  # fmt: skip
+], FieldMeta(
+    title="Marketing channels",
+    description="Where a marketing lead or marketing deal came from. A channel's options (a campaign, an ad set) are a second "
+    "dropdown, and picking one is required once a channel has them. Events asks which event, and Other for a description.",
+    # As in main: whoever adds a marketing lead can add the campaign it came from.
+    items="Options", locked=("other", "events"), anyone_edits=True,
+), store=MarketingChannels())  # fmt: skip
 
 CLOSE_REASONS = register(ENTITY, "close_reason", [
     O(value="budget", label="Budget"),

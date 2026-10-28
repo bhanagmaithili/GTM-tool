@@ -18,9 +18,16 @@ export interface NewProspect {
   linkedin_url?: string | null;
   company_id: string;
   marketing_channel?: string | null;
+  /** Marketing leads only: the lead's own AE and SDR, honoured for admins and the marketing role. Left out, the lead
+   *  takes the account's marketing owners (a shared account's marketing pair). */
+  assigned_to_id?: string | null;
+  sdr_id?: string | null;
 }
 
-/** 409 when the email already belongs to a prospect. Marketing leads are admin-only and need a channel. */
+/**
+ * 409 when the email already belongs to a prospect. Marketing leads (admins and the marketing role) need a channel;
+ * one added to a regular account marks only the lead, and the account joins Marketing Inbound as a shared account.
+ */
 export function createProspect(prospect: NewProspect, origin?: "marketing") {
   return apiFetch<{ id: string }>(`/api/v1/contacts/${origin ? `?origin=${origin}` : ""}`, { method: "POST", body: JSON.stringify(prospect) });
 }

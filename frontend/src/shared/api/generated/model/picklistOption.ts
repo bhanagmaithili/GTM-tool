@@ -7,11 +7,14 @@
 import type { PicklistOptionColor } from './picklistOptionColor';
 import type { PicklistOptionFlags } from './picklistOptionFlags';
 import type { PicklistOptionHint } from './picklistOptionHint';
+import type { PicklistOptionItems } from './picklistOptionItems';
 
 export interface PicklistOption {
   color?: PicklistOptionColor;
   flags?: PicklistOptionFlags;
   hint?: PicklistOptionHint;
+  /** The option's own choices, offered in a second dropdown once it's picked (a channel's campaigns); records store '<value>:<choice>'. None when picking it opens no second dropdown. */
+  items?: PicklistOptionItems;
   label: string;
   value: string;
 }

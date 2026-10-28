@@ -24,3 +24,6 @@ def test_each_role_keeps_what_it_had_and_the_downgrade_restores_it_exactly():
     upgraded["sdr"]["crm_import"] = True
     assert migration.without_new_permissions(upgraded)["sdr"]["crm_import"] is True
     assert migration.without_new_permissions(migration.with_new_permissions(None)) == {}
+    # A part of "manage the team" taken away after the upgrade isn't given back by the rollback.
+    upgraded["ae"]["manage_users"] = False
+    assert migration.without_new_permissions(upgraded)["ae"]["manage_team"] is False

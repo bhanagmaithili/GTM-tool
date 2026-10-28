@@ -28,8 +28,9 @@ class AccountListItem(BaseModel):
     priority_tag: str | None
     events: list[str]
     lead_origin: str | None
-    owner: PersonRef | None
-    sdr: PersonRef | None
+    shared: bool = Field(description="A regular account that is also in Marketing Inbound, where its own marketing AE and SDR work it.")
+    owner: PersonRef | None = Field(description="The AE; in the Marketing Inbound list (origin=marketing), a shared account's marketing AE.")
+    sdr: PersonRef | None = Field(description="The SDR; in the Marketing Inbound list, a shared account's marketing SDR.")
     prospect_count: int
     enriched_at: UtcDatetime | None
     created_at: UtcDatetime
@@ -80,6 +81,8 @@ class AccountDetail(AccountListItem):
     account_status_reason: str | None
     use_case: list[str]
     marketing_channel: str | None
+    marketing_owner: PersonRef | None = Field(description="A shared account's marketing AE (owner and sdr are its sourcing pair here).")
+    marketing_sdr: PersonRef | None = Field(description="A shared account's marketing SDR.")
     created_by_name: str | None
     deal_count: int
     provenance: dict[str, FieldSource]

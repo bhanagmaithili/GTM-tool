@@ -5,8 +5,9 @@ import { Link } from "react-router-dom";
 import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model";
 import { getListEnrichmentRunsQueryKey, useEnrichAccount } from "@/shared/api/generated/prospecting/prospecting";
 import { isApiError } from "@/shared/api/http";
-import { formatDate, humanize } from "@/shared/lib/format";
+import { formatDate } from "@/shared/lib/format";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast } from "@/shared/ui";
+import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
 import type { AccountDialog } from "./AccountDialogs";
 import { dispositionColor, labelFor, laneColor, statusColor, tierColor } from "./labels";
@@ -15,7 +16,8 @@ interface Props {
   account: AccountDetail;
   options: AccountOptions | undefined;
   canEdit: boolean;
-  isAdmin: boolean;
+  canMerge: boolean;
+  canDelete: boolean;
   backTo: string;
   onChangeStatus: () => void;
   onEditAll: () => void;
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** Who the account is, how well it fits, where it stands, and what you can do with it. */
-export function AccountHeader({ account, options, canEdit, isAdmin, backTo, onChangeStatus, onEditAll, onResearch, onDialog }: Props) {
+export function AccountHeader({ account, options, canEdit, canMerge, canDelete, backTo, onChangeStatus, onEditAll, onResearch, onDialog }: Props) {
   const queryClient = useQueryClient();
   const enrich = useEnrichAccount({
     mutation: {
@@ -36,6 +38,7 @@ export function AccountHeader({ account, options, canEdit, isAdmin, backTo, onCh
     },
   });
   const status = labelFor(options?.statuses, account.account_status);
+  const channelName = useChannelLabel(account.lead_origin === "marketing");
 
   return (
     <header className="border-b border-line px-4 pt-3 pb-4 md:px-6">
@@ -92,7 +95,9 @@ export function AccountHeader({ account, options, canEdit, isAdmin, backTo, onCh
               <Tag color={laneColor(account.recommended_outreach_lane)}>{labelFor(options?.lanes, account.recommended_outreach_lane)}</Tag>
             ) : null}
             {account.lead_origin === "marketing" ? (
-              <Tag color="green">Marketing{account.marketing_channel ? ` · ${humanize(account.marketing_channel)}` : ""}</Tag>
+              <Tag color="green">Marketing{account.marketing_channel ? ` · ${channelName(account.marketing_channel)}` : ""}</Tag>
+            ) : account.shared ? (
+              <Tag color="green">Also in Marketing Inbound</Tag>
             ) : null}
           </div>
         </div>
@@ -135,16 +140,16 @@ export function AccountHeader({ account, options, canEdit, isAdmin, backTo, onCh
               >
                 <Copy /> Copy link
               </MenuItem>
-              {isAdmin ? (
-                <>
-                  <MenuSeparator />
-                  <MenuItem onSelect={() => onDialog("merge")}>
-                    <Combine /> Merge a duplicate into this
-                  </MenuItem>
-                  <MenuItem onSelect={() => onDialog("delete")} className="text-danger">
-                    <Trash2 /> Delete account
-                  </MenuItem>
-                </>
+              {canMerge || canDelete ? <MenuSeparator /> : null}
+              {canMerge ? (
+                <MenuItem onSelect={() => onDialog("merge")}>
+                  <Combine /> Merge a duplicate into this
+                </MenuItem>
+              ) : null}
+              {canDelete ? (
+                <MenuItem onSelect={() => onDialog("delete")} className="text-danger">
+                  <Trash2 /> Delete account
+                </MenuItem>
               ) : null}
             </MenuContent>
           </Menu>

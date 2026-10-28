@@ -8,6 +8,7 @@ import { createReminders } from "@/shared/api/legacyCalls";
 import { deleteProspects, tagEvent } from "@/shared/api/legacyProspects";
 import { formatNumber } from "@/shared/lib/format";
 import type { Selection } from "@/shared/lib/useRowSelection";
+import { adminHere } from "@/shared/session/marketing";
 import { Button, Dialog, Field, Input, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, toast } from "@/shared/ui";
 import { useRefreshProspects } from "./useRefreshProspects";
 
@@ -23,17 +24,19 @@ interface Props {
   selection: Selection<ProspectListItem>;
   options: ProspectOptions | undefined;
   me: MeRead | undefined;
+  /** The Marketing Inbound list: the marketing role deletes its leads there (the server keeps the rest). */
+  marketing?: boolean;
 }
 
 /** The rarer bulk actions: start a sequence, set follow-ups, tag an event, delete. */
-export function ProspectBulkMore({ selection, options, me }: Props) {
+export function ProspectBulkMore({ selection, options, me, marketing = false }: Props) {
   const refresh = useRefreshProspects();
   const [action, setAction] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
   const [followUp, setFollowUp] = useState(() => defaultFollowUp(10));
   const [note, setNote] = useState("Follow-up");
   const [event, setEvent] = useState("");
-  const canDelete = Boolean(me && !me.impersonated_by && (me.is_admin || me.role === "ae" || me.role === "sdr"));
+  const canDelete = Boolean(me && !me.impersonated_by && (me.is_admin || me.role === "ae" || me.role === "sdr")) || adminHere(me, marketing);
 
   const run = async (work: (ids: string[]) => Promise<string>) => {
     setBusy(true);
@@ -69,8 +72,14 @@ export function ProspectBulkMore({ selection, options, me }: Props) {
   const remove = () =>
     run(async (ids) => {
       let deleted = 0;
-      for (const batch of chunks(ids, 2000)) deleted += (await deleteProspects(batch)).deleted;
-      return `${plural(deleted, "prospect")} deleted`;
+      let kept = 0;
+      for (const batch of chunks(ids, 2000)) {
+        const result = await deleteProspects(batch);
+        deleted += result.deleted;
+        kept += result.skipped_not_owned;
+      }
+      // The marketing role deletes only prospects with the marketing mark; the server keeps the rest.
+      return `${plural(deleted, "prospect")} deleted${kept ? `; ${formatNumber(kept)} kept, not yours to delete` : ""}`;
     });
 
   const count = selection.isAll ? `all ${formatNumber(selection.count)}` : formatNumber(selection.count);

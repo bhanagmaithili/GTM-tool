@@ -5,8 +5,17 @@
  * OpenAPI spec version: 2
  */
 import type { PicklistOption } from './picklistOption';
+import type { ItemRename } from './itemRename';
+import type { FieldUpdateVersion } from './fieldUpdateVersion';
 
 export interface FieldUpdate {
   /** The whole list in order. A new option may leave its value blank; it's made from the label. */
   options: PicklistOption[];
+  /**
+   * Choices renamed in this edit, applied together: records storing '<value>:<before>' move to the new name.
+   * @maxItems 200
+   */
+  renames?: ItemRename[];
+  /** The version the edit started from; when the options changed since, the save answers 409. */
+  version?: FieldUpdateVersion;
 }

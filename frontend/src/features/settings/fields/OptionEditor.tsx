@@ -4,6 +4,8 @@ import type { FlagGroupRead, PicklistOption } from "@/shared/api/generated/model
 import { Button, Input, Textarea, Tooltip } from "@/shared/ui";
 import { ColorPicker } from "../ui/ColorPicker";
 import { FlagGroups } from "../ui/FlagGroups";
+import type { Renamed } from "./itemEdits";
+import { OptionItems } from "./OptionItems";
 
 interface Props {
   option: PicklistOption;
@@ -17,10 +19,15 @@ interface Props {
   onRemove: () => void;
   /** A flag only one option may carry was switched on here. */
   onExclusive: (flag: string) => void;
+  /** What the field calls an option's own choices (its second dropdown), when it has them. */
+  itemsTitle?: string | null;
+  savedItems?: string[];
+  renamed?: Renamed;
+  onItems?: (items: string[], renamed: Renamed) => void;
 }
 
 /** One option: its colour, name and description, the behaviour it carries, and its stored value. */
-export function OptionEditor({ option, groups, template, isNew, canRemove, disabled, onChange, onRemove, onExclusive }: Props) {
+export function OptionEditor({ option, groups, template, isNew, canRemove, disabled, onChange, onRemove, onExclusive, itemsTitle, savedItems = [], renamed = {}, onItems }: Props) {
   const flags = option.flags ?? {};
   const hint = option.hint ?? "";
   return (
@@ -59,6 +66,9 @@ export function OptionEditor({ option, groups, template, isNew, canRemove, disab
           className="ml-9 h-8 w-auto text-xs"
         />
       )}
+      {itemsTitle && option.items && onItems ? (
+        <OptionItems label={option.label || "this option"} title={itemsTitle} items={option.items} saved={savedItems} renamed={renamed} disabled={disabled} onChange={onItems} />
+      ) : null}
       {groups.length ? (
         <FlagGroups groups={groups} flags={flags} disabled={disabled} onChange={(next) => onChange({ ...option, flags: next })} onExclusive={onExclusive} className="ml-9" />
       ) : null}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { InboundLead } from "@/shared/api/generated/model";
-import { acceptPath, leadName, leadOrigin } from "./leads";
+import { acceptPath, leadName, leadOrigin, setsAccountOwner } from "./leads";
 
 const lead = (fields: Partial<InboundLead>) =>
   ({
@@ -32,6 +32,14 @@ describe("leads", () => {
     expect(acceptPath(lead({ account: { id: "a1", name: "Acme", owner: null, marketing: true } }))).toBe("marketing_account");
     expect(acceptPath(lead({ account: { id: "a1", name: "Acme", owner: null, marketing: false } }))).toBe("sales_account");
     expect(acceptPath(lead({}))).toBe("new");
+  });
+
+  it("sets a sales (maybe shared) account's own owner only for admins; Marketing Inbound's accounts for marketing too", () => {
+    expect(setsAccountOwner("marketing_account", false)).toBe(true);
+    expect(setsAccountOwner("new", false)).toBe(true);
+    // The marketing role accepting onto an unowned sales or shared account leaves its sourcing pair alone.
+    expect(setsAccountOwner("sales_account", false)).toBe(false);
+    expect(setsAccountOwner("sales_account", true)).toBe(true);
   });
 
   it("says where a lead came from without naming an imported event twice", () => {

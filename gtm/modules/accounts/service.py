@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import repo, summary
 from gtm.modules.accounts.icp import Firmographics, score
+from gtm.modules.accounts.marketing import is_shared, may_edit
 from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
 from gtm.modules.accounts.repo import AccountFilters, ListRow
 from gtm.modules.accounts.schemas import (
@@ -60,6 +61,7 @@ def _list_item(row: ListRow) -> AccountListItem:
         priority_tag=account.priority_tag,
         events=list(account.events or []),
         lead_origin=account.lead_origin,
+        shared=is_shared(account),
         owner=_person(row.owner),
         sdr=_person(row.sdr),
         prospect_count=row.prospects,
@@ -101,29 +103,23 @@ def _technologies(tech_stack: Any) -> list[str]:
     return []
 
 
+_EDIT_RULE = (AccountRecord.id, AccountRecord.assigned_to_id, AccountRecord.sdr_id, AccountRecord.marketing_ae_id,
+              AccountRecord.marketing_sdr_id, AccountRecord.lead_origin, AccountRecord.marketing_shared_at)  # fmt: skip
+
+
 async def ensure_can_edit(session: AsyncSession, actor: Actor, account_id: uuid.UUID) -> None:
-    """Same rule as the legacy app: the account's AE or SDR, or an admin, may edit it."""
-    owners = (
-        await session.execute(
-            select(AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(
-                AccountRecord.id == account_id, AccountRecord.deleted_at.is_(None)
-            )
-        )
-    ).first()
-    if owners is None:
+    """Same rule as the legacy app (accounts/marketing.py may_edit): its owners, an admin, or marketing on its accounts."""
+    row = (await session.execute(select(*_EDIT_RULE).where(AccountRecord.id == account_id, AccountRecord.deleted_at.is_(None)))).first()
+    if row is None:
         raise NotFound("This account doesn't exist or was deleted.")
-    if not actor.is_admin and actor.user_id not in owners:
+    if not may_edit(actor, row):
         raise Forbidden("Only the account's AE or SDR, or an admin, can edit it.")
 
 
 async def editable_ids(session: AsyncSession, actor: Actor, account_ids: list[uuid.UUID]) -> list[uuid.UUID]:
     """The accounts among these that exist and the actor may edit, in the order given."""
-    rows = await session.execute(
-        select(AccountRecord.id, AccountRecord.assigned_to_id, AccountRecord.sdr_id).where(
-            AccountRecord.id.in_(account_ids), AccountRecord.deleted_at.is_(None)
-        )
-    )
-    allowed = {row.id for row in rows if actor.is_admin or actor.user_id in (row.assigned_to_id, row.sdr_id)}
+    rows = await session.execute(select(*_EDIT_RULE).where(AccountRecord.id.in_(account_ids), AccountRecord.deleted_at.is_(None)))
+    allowed = {row.id for row in rows if may_edit(actor, row)}
     return [account_id for account_id in dict.fromkeys(account_ids) if account_id in allowed]
 
 
@@ -148,8 +144,12 @@ async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDe
     account, owner, sdr = found
     prospects, deals = await repo.counts_for(session, account_id)
     base = _list_item(ListRow(account, owner, sdr, prospects, *await repo.signals_for(session, account_id))).model_dump()
+    pair = [account.marketing_ae_id, account.marketing_sdr_id] if is_shared(account) else []
+    people = {u.id: u for u in await session.scalars(select(UserRecord).where(UserRecord.id.in_([i for i in pair if i])))} if any(pair) else {}
     return AccountDetail(
         **base,
+        marketing_owner=_person(people.get(account.marketing_ae_id)) if pair else None,
+        marketing_sdr=_person(people.get(account.marketing_sdr_id)) if pair else None,
         additional_domains=[str(d) for d in account.additional_domains or []],
         vertical=account.vertical,
         region=account.region,

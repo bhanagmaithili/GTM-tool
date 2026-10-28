@@ -8,6 +8,7 @@ import { assignProspects } from "@/shared/api/legacy";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import type { Selection } from "@/shared/lib/useRowSelection";
+import { adminHere } from "@/shared/session/marketing";
 import { Button, Dialog, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
 import { prospectsCsv } from "./exportCsv";
 import { ProspectBulkMore } from "./ProspectBulkMore";
@@ -29,10 +30,12 @@ interface Props {
   options: ProspectOptions | undefined;
   team: TeamMember[] | undefined;
   me: MeRead | undefined;
+  /** The Marketing Inbound list, where the marketing role assigns and deletes its leads as an admin would. */
+  marketing?: boolean;
 }
 
 /** Actions on the selected prospects, or on every prospect matching the filters. */
-export function ProspectBulkBar({ selection, options, team, me }: Props) {
+export function ProspectBulkBar({ selection, options, team, me, marketing = false }: Props) {
   const refresh = useRefreshProspects();
   const [busy, setBusy] = useState<Busy>(null);
   const [confirming, setConfirming] = useState(false);
@@ -40,6 +43,8 @@ export function ProspectBulkBar({ selection, options, team, me }: Props) {
   if (selection.count === 0) return null;
 
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  // The server skips prospects the marketing role may not edit (those without the marketing mark).
+  const assigns = adminHere(me, marketing);
   // Reps claim open slots for themselves; only admins hand prospects to others.
   const claimRole = !isAdmin && !me?.impersonated_by && (me?.role === "sdr" || me?.role === "ae") ? me.role : null;
 
@@ -112,7 +117,7 @@ export function ProspectBulkBar({ selection, options, team, me }: Props) {
           <Hand /> Claim as {claimRole.toUpperCase()}
         </Button>
       ) : null}
-      {isAdmin
+      {assigns
         ? (["sdr", "ae"] as const).map((role) => (
             <Popover key={role} open={picking === role} onOpenChange={(open) => setPicking(open ? role : null)}>
               <PopoverTrigger asChild>
@@ -136,7 +141,7 @@ export function ProspectBulkBar({ selection, options, team, me }: Props) {
       <Button size="sm" loading={busy === "export"} onClick={() => void exportRows()}>
         <Download /> Export
       </Button>
-      <ProspectBulkMore selection={selection} options={options} me={me} />
+      <ProspectBulkMore selection={selection} options={options} me={me} marketing={marketing} />
       <Button size="icon" variant="ghost" aria-label="Clear selection" onClick={selection.clear}>
         <X />
       </Button>

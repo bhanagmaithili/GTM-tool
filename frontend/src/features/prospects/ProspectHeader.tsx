@@ -5,10 +5,10 @@ import { Link } from "react-router-dom";
 import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/model";
 import { getListProspectEnrichmentRunsQueryKey, useEnrichProspect } from "@/shared/api/generated/prospecting/prospecting";
 import { isApiError } from "@/shared/api/http";
-import { humanize } from "@/shared/lib/format";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast, Tooltip } from "@/shared/ui";
 import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
+import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
 import { LocalTime, OptionTag } from "./ProspectCells";
 import { gmailCompose, safeLinkedIn, telHref } from "./links";
@@ -45,6 +45,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
   });
   const linkedin = safeLinkedIn(p.linkedin_url);
   const status = labelOf(options?.statuses, p.status);
+  const channelName = useChannelLabel(p.lead_origin === "marketing");
 
   return (
     <header className="border-b border-line px-4 pt-3 pb-4 md:px-6">
@@ -93,7 +94,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
             ) : null}
             {p.persona && p.persona !== "unknown" ? <OptionTag options={options?.personas} value={p.persona} /> : null}
             {p.sequence_status ? <OptionTag options={options?.sequence_statuses} value={p.sequence_status} /> : null}
-            {p.lead_origin === "marketing" ? <Tag color="green">Marketing{p.marketing_channel ? ` · ${humanize(p.marketing_channel)}` : ""}</Tag> : null}
+            {p.lead_origin === "marketing" ? <Tag color="green">Marketing{p.marketing_channel ? ` · ${channelName(p.marketing_channel)}` : ""}</Tag> : null}
             {p.events.slice(0, 3).map((event) => (
               <Tag key={event} color="purple">
                 {event}

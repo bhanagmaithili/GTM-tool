@@ -1,4 +1,5 @@
 import type { DealCard, DealOptions } from "@/shared/api/generated/model";
+import { channelLabel } from "@/shared/lib/channels";
 import { toCsv } from "@/shared/lib/csv";
 import { humanize } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
@@ -34,7 +35,7 @@ export function dealsCsv(rows: DealCard[], options: DealOptions | undefined): st
     d.next_step,
     labelOf(options?.sources, d.source),
     d.is_marketing_lead ? "Yes" : "No",
-    d.marketing_source,
+    channelLabel(d.marketing_source, options?.marketing_sources),
     d.forecast_category.replace("_", " "),
     d.meddpicc_score,
     d.id,

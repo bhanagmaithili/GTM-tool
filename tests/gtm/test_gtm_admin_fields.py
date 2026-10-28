@@ -40,7 +40,7 @@ async def test_an_admin_renames_reorders_and_adds_options_and_the_deal_pages_see
     saved = (await api.put("/api/v2/settings/fields/deal/source", json={"options": renamed}, headers=bearer(admin))).json()
 
     assert [o["value"] for o in saved["options"]][:2] == ["outbound", "inbound"]
-    assert saved["options"][-1] == {"value": "trade_show", "label": "Trade show", "color": "teal", "hint": None, "flags": {}}
+    assert saved["options"][-1] == {"value": "trade_show", "label": "Trade show", "color": "teal", "hint": None, "flags": {}, "items": None}
     assert saved["customized"] and saved["updated_by"]["name"] == "Ada Admin"
     deal_sources = (await api.get("/api/v2/deals/options", headers=bearer(admin))).json()["sources"]
     assert deal_sources[0]["label"] == "Outbound (SDR)" and deal_sources[-1]["value"] == "trade_show"

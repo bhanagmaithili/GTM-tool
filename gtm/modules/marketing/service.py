@@ -5,7 +5,7 @@ import statistics
 import uuid
 from collections import defaultdict
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.marketing import cohort
@@ -50,8 +50,7 @@ def _pipeline_stmt(days: int, keys: list[str]):
                d.c.meeting_booked_with, d.c.assigned_to_id, c.c.id.label("account_id"), c.c.name.label("account_name"),
                c.c.events, c.c.sdr_id)
         .select_from(m.join(d, m.c.deal_id == d.c.id).outerjoin(c, d.c.company_id == c.c.id))
-        .where(m.c.milestone_key.in_(keys), d.c.pipeline_type == "deal", d.c.deleted_at.is_(None),
-               or_(d.c.is_marketing_lead.is_(True), c.c.lead_origin == "marketing"))
+        .where(m.c.milestone_key.in_(keys), d.c.pipeline_type == "deal", d.c.deleted_at.is_(None), cohort.marketing_deal(d))
     )  # fmt: skip
     if (cutoff := cohort.since(days)) is not None:
         stmt = stmt.where(m.c.first_reached_at >= cutoff)
@@ -129,7 +128,7 @@ async def accounts(session: AsyncSession, days: int, *, reached: str | None, mis
             id=lead.id, name=lead.name, channel=lead.channel, channel_label=label(lead.channel), added_at=lead.added_at,
             sdr=people.get(lead.sdr_id) if lead.sdr_id else None, owner=people.get(lead.owner_id) if lead.owner_id else None,
             assigned_at=lead.assigned_at, first_touch_at=lead.first_touch_at, pickup=lead.pickup(now), nudged=lead.nudged,
-            demo_scheduled=lead.demo_scheduled, demo_done=lead.demo_done, won=lead.won,
+            demo_scheduled=lead.demo_scheduled, demo_done=lead.demo_done, won=lead.won, shared=lead.shared,
         )  # fmt: skip
         for lead in leads
     ]

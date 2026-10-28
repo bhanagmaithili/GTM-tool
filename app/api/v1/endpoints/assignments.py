@@ -34,7 +34,14 @@ from app.services.marketing_owner_assignment import (
     marketing_owner_label,
     uses_marketing_pair,
 )
-from app.services.record_access import can_edit_record, authorize_company_edit, authorize_account_assignment, has_marketing_authority, is_marketing_role
+from app.services.record_access import (
+    authorize_account_assignment,
+    authorize_company_edit,
+    can_edit_record,
+    has_marketing_authority,
+    is_marketing_role,
+    may_assign_account,
+)
 from app.services.contact_access import authorize_contact_edit
 from app.core.dependencies import AdminUser, CurrentUser, DBSession
 from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
@@ -580,7 +587,8 @@ async def bulk_assign_companies(
                 )
             )
         ).scalar_one_or_none()
-        if not company or not can_edit_record(actor, company):
+        # The marketing role never sets a shared or regular account's sourcing pair, even one it can edit.
+        if not company or not can_edit_record(actor, company) or not may_assign_account(actor, company, origin == "marketing"):
             skipped += 1
             continue
         current_assigned_id = company.sdr_id if is_sdr else company.assigned_to_id
@@ -864,7 +872,7 @@ async def bulk_assign_companies_by_filter(
     updated_names: list[str] = []
     prospects_kept_divergent = 0
     for company in companies:
-        if not can_edit_record(actor, company):
+        if not can_edit_record(actor, company) or not may_assign_account(actor, company, filters.origin == "marketing"):
             skipped += 1
             continue
         current_assigned_id = company.sdr_id if is_sdr else company.assigned_to_id

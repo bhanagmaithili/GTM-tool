@@ -9,6 +9,7 @@ import { formatDay, formatMoney } from "@/shared/lib/format";
 import { Button, EmptyState, ErrorState, SearchInput, Skeleton, Tag, toast } from "@/shared/ui";
 import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
+import { DeletedProspects } from "./DeletedProspects";
 
 const matches = (text: string, query: string) =>
   query
@@ -17,7 +18,7 @@ const matches = (text: string, query: string) =>
     .filter(Boolean)
     .every((word) => text.toLowerCase().includes(word));
 
-/** Deleted accounts and deals, newest first, each one click (and a check) from coming back. */
+/** Deleted accounts and deals, newest first, each one click (and a check) from coming back; and who deleted which prospect. */
 export function TrashSection(_props: SectionProps) {
   const queryClient = useQueryClient();
   const accounts = useQuery({ queryKey: ["settings-trash-accounts"], queryFn: deletedAccounts });
@@ -69,7 +70,7 @@ export function TrashSection(_props: SectionProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <SearchInput value={query} onChange={setQuery} placeholder="Find a deleted account or deal" aria-label="Find in Trash" className="sm:w-80" />
+      <SearchInput value={query} onChange={setQuery} placeholder="Find a deleted account, deal or prospect" aria-label="Find in Trash" className="sm:w-80" />
       <SettingsCard
         title="Deleted accounts"
         icon={<Building2 aria-hidden className="size-4 text-fg-muted" />}
@@ -121,6 +122,7 @@ export function TrashSection(_props: SectionProps) {
           ))
         )}
       </SettingsCard>
+      <DeletedProspects query={query} />
       <p className="text-xs text-fg-muted">The newest 200 of each are shown. Deleted prospects, meetings and tasks can&apos;t be restored from here.</p>
     </div>
   );

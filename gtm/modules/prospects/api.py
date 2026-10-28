@@ -5,10 +5,12 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from gtm.modules.prospects import commands, service
+from gtm.modules.prospects import commands, history, service
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
+    DeletedProspect,
     ProspectDetail,
+    ProspectHistoryEntry,
     ProspectListItem,
     ProspectOptions,
     ProspectPatch,
@@ -18,7 +20,6 @@ from gtm.modules.prospects.schemas import (
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.pagination import Page, Paging
-from gtm.platform.schemas import HistoryEntry
 
 router = APIRouter(prefix="/prospects", tags=["prospects"])
 
@@ -97,6 +98,14 @@ async def get_prospect_options(session: DbSession, _actor: CurrentActor) -> Pros
     return await service.get_options(session)
 
 
+@router.get("/deleted", response_model=list[DeletedProspect])
+async def list_deleted_prospects(
+    session: DbSession, actor: CurrentActor, q: Annotated[str | None, Query(max_length=100)] = None
+) -> list[DeletedProspect]:
+    """Prospects deleted for good, newest first: who deleted each, and when (admins, for Settings → Trash)."""
+    return await history.deleted_prospects(session, actor, q)
+
+
 @router.get("/{prospect_id}", response_model=ProspectDetail)
 async def get_prospect(prospect_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> ProspectDetail:
     return await service.get_prospect(session, prospect_id)
@@ -112,7 +121,7 @@ async def update_prospect(
     return await commands.update_prospect(session, actor, prospect_id, patch)
 
 
-@router.get("/{prospect_id}/history", response_model=list[HistoryEntry])
-async def get_prospect_history(prospect_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[HistoryEntry]:
-    await service.load(session, prospect_id)
-    return await service.get_history(session, prospect_id)
+@router.get("/{prospect_id}/history", response_model=list[ProspectHistoryEntry])
+async def get_prospect_history(prospect_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> list[ProspectHistoryEntry]:
+    """Who added, changed or deleted the prospect, and when, from both change logs, newest first."""
+    return await history.history_for(session, actor, prospect_id)

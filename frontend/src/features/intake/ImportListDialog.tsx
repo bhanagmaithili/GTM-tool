@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { importLeads, useGetLeadSources } from "@/shared/api/generated/intake/intake";
 import { isApiError } from "@/shared/api/http";
+import { secondChoices, secondKind } from "@/shared/lib/channels";
 import { parseCsv } from "@/shared/lib/csv";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
 import { LEAD_FIELDS, suggestMapping, toLeads, type LeadField } from "./mapping";
@@ -21,6 +22,7 @@ export function ImportListDialog({ onClose, onDone }: { onClose: () => void; onD
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [name, setName] = useState("");
   const [channel, setChannel] = useState("");
+  const [item, setItem] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,11 +39,14 @@ export function ImportListDialog({ onClose, onDone }: { onClose: () => void; onD
   const leads = sheet ? toLeads(sheet.rows, sheet.headers, sheet.mapping) : [];
   const mapped = sheet?.mapping.some((field) => field === "email" || field === "name" || field === "first_name") ?? false;
   const plain = (sources.data ?? []).filter((option) => !option.flags?.needs_detail && !option.flags?.needs_event);
+  // A channel with options files the list under one of them, as marketing leads need.
+  const filed = plain.find((option) => option.value === channel);
+  const pickItem = secondKind(filed) === "option";
 
   const submit = async () => {
     setBusy(true);
     try {
-      const result = await importLeads({ form: name.trim(), channel: channel || null, rows: leads });
+      const result = await importLeads({ form: name.trim(), channel: channel ? (pickItem ? `${channel}:${item}` : channel) : null, rows: leads });
       const skipped = result.errors?.length ?? 0;
       toast.success(`${result.pending} added to the inbox`, {
         description:
@@ -66,7 +71,7 @@ export function ImportListDialog({ onClose, onDone }: { onClose: () => void; onD
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={busy || !sheet || !mapped || !name.trim()} onClick={() => void submit()}>
+          <Button variant="primary" disabled={busy || !sheet || !mapped || !name.trim() || (pickItem && !item)} onClick={() => void submit()}>
             {busy ? "Importing…" : leads.length ? `Import ${leads.length} leads` : "Import"}
           </Button>
         </>
@@ -84,7 +89,7 @@ export function ImportListDialog({ onClose, onDone }: { onClose: () => void; onD
                 <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="HR Tech Summit 2026" />
               </Field>
               <Field label="Filed under">
-                <Select value={channel} onChange={(event) => setChannel(event.target.value)}>
+                <Select value={channel} onChange={(event) => (setChannel(event.target.value), setItem(""))}>
                   <option value="">Events · {name.trim() || "this list"}</option>
                   {plain.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -93,6 +98,18 @@ export function ImportListDialog({ onClose, onDone }: { onClose: () => void; onD
                   ))}
                 </Select>
               </Field>
+              {pickItem ? (
+                <Field label={`${filed?.label ?? "Channel"} option`} className="sm:col-start-2">
+                  <Select value={item} onChange={(event) => setItem(event.target.value)}>
+                    <option value="">Pick the option</option>
+                    {secondChoices(filed, [], "").map((choice) => (
+                      <option key={choice} value={choice}>
+                        {choice}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : null}
             </div>
             <div className="flex flex-col gap-1.5">
               <p className="text-sm font-medium text-fg">Columns</p>

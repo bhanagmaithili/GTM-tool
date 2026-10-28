@@ -60,6 +60,13 @@ class AccountRecord(Base):
     sdr_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     lead_origin: Mapped[str | None] = mapped_column(String)
     marketing_channel: Mapped[str | None] = mapped_column(String)
+    # Set when an event-tag import moved the account into Marketing Inbound.
+    marketing_moved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # A shared account (a regular account that got a Marketing Inbound prospect, migration 153) keeps the AE and
+    # SDR above and has its own marketing AE and SDR; the classic assignment endpoints write them (origin=marketing).
+    marketing_shared_at: Mapped[datetime | None] = mapped_column(DateTime)
+    marketing_ae_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    marketing_sdr_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 
     enrichment_sources: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # The research's output and the import's verdicts: queried by the list's

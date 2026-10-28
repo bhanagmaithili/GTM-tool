@@ -12,6 +12,7 @@ import { pickColumns, resolveColumns } from "@/shared/lib/columns";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
+import { adminHere } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, Segmented, SortMenu, toast } from "@/shared/ui";
@@ -75,11 +76,12 @@ export function ProspectsPage() {
       else copy.delete("new");
       return copy;
     });
-  // Marketing Inbound leads are added and uploaded by admins (the classic rule).
+  // Marketing Inbound leads are added and uploaded by admins and the marketing role, whose admin-level rights stay in Marketing Inbound.
   const marketing = state.origin === "marketing" ? ("marketing" as const) : undefined;
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
-  const canAdd = Boolean(me && !me.impersonated_by) && (!marketing || isAdmin);
-  const canUpload = canAdd && Boolean(me && (marketing ? isAdmin : me.capabilities.includes("prospect_migration")));
+  const manages = adminHere(me, Boolean(marketing));
+  const canAdd = Boolean(me && !me.impersonated_by) && (!marketing || manages);
+  const canUpload = canAdd && Boolean(me && (marketing ? manages : me.capabilities.includes("prospect_migration")));
   const block = useCallBlock(prospects.data?.items, options?.statuses);
   const openCall = block.open;
   const calls = Boolean(me && canLogCall(me, { owner: null, sdr: null }));
@@ -224,7 +226,7 @@ export function ProspectsPage() {
         />
       )}
       <Pagination total={total} limit={PAGE_SIZE} offset={state.page * PAGE_SIZE} onOffsetChange={(offset) => update({ page: Math.floor(offset / PAGE_SIZE) })} />
-      <ProspectBulkBar selection={selection} options={options} team={team} me={me} />
+      <ProspectBulkBar selection={selection} options={options} team={team} me={me} marketing={Boolean(marketing)} />
       {statusFor ? (
         <ProspectStatusDialog prospect={statusFor} options={options?.statuses} open onOpenChange={(open) => !open && setStatusFor(null)} />
       ) : null}

@@ -1,6 +1,7 @@
 import { AccountPicker } from "@/features/accounts/AccountPicker";
 import { DealCreditRows } from "@/features/plan/DealCreditRows";
 import type { DealDetail, DealOptions, TeamMember } from "@/shared/api/generated/model";
+import { channelFor, channelLabel, parseChannel, secondChoices, secondKind, serializeChannel } from "@/shared/lib/channels";
 import { CURRENCIES, money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { InlineEdit, Select, Tag } from "@/shared/ui";
@@ -24,7 +25,11 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
       <InlineEdit kind="select" label={label} emptyLabel={empty} value={value} options={list} display={value ? labelOf(list, value) : undefined} readOnly={readOnly} onSave={(next) => save({ [field]: next })} />
     </Row>
   );
-  const [base, detail] = (deal.marketing_source ?? "").includes(":") ? (deal.marketing_source ?? "").split(/:(.*)/s) : [deal.marketing_source ?? "", ""];
+  const sources = options?.marketing_sources;
+  const { base, detail } = parseChannel(deal.marketing_source);
+  const channel = channelFor(sources, base);
+  const second = secondKind(channel, detail);
+  const saveSource = (nextBase: string | null, nextDetail = "") => save({ marketing_source: serializeChannel(nextBase ?? "", nextDetail, sources) || null });
 
   return (
     <div className="flex flex-col divide-y divide-line">
@@ -131,19 +136,27 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
                 label="Marketing channel"
                 emptyLabel="Pick the channel"
                 value={base || null}
-                options={options?.marketing_sources}
-                display={base ? labelOf(options?.marketing_sources, base) : undefined}
+                options={sources}
+                display={base ? channelLabel(base, sources) : undefined}
                 readOnly={readOnly}
-                onSave={(next) => save({ marketing_source: next === "events" || next === "other" ? `${next}:` : next })}
+                onSave={(next) => saveSource(next)}
               />
             </Row>
-            {base === "events" ? (
-              <Row label="Event">
-                <InlineEdit kind="select" label="Event" emptyLabel="Pick the event" value={detail || null} options={(options?.events ?? []).map((event) => ({ value: event, label: event }))} readOnly={readOnly} onSave={(next) => save({ marketing_source: `events:${next ?? ""}` })} />
-              </Row>
-            ) : base === "other" ? (
+            {second === "text" ? (
               <Row label="Which">
-                <InlineEdit label="Channel detail" value={detail || null} readOnly={readOnly} onSave={(next) => save({ marketing_source: `other:${next ?? ""}` })} />
+                <InlineEdit label="Channel detail" value={detail || null} readOnly={readOnly} onSave={(next) => saveSource(base, next ?? "")} />
+              </Row>
+            ) : second !== "none" ? (
+              <Row label={second === "event" ? "Event" : "Option"}>
+                <InlineEdit
+                  kind="select"
+                  label={second === "event" ? "Event" : `${channel?.label ?? "Channel"} option`}
+                  emptyLabel={second === "event" ? "Pick the event" : "Pick the option"}
+                  value={detail || null}
+                  options={secondChoices(channel, options?.events, detail).map((choice) => ({ value: choice, label: choice }))}
+                  readOnly={readOnly}
+                  onSave={(next) => saveSource(base, next ?? "")}
+                />
               </Row>
             ) : null}
           </>

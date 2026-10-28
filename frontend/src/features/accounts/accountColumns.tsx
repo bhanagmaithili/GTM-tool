@@ -11,7 +11,10 @@ import { INTENT_LABELS, dispositionColor, intentColor, labelFor, tierColor } fro
 export interface ColumnContext {
   options: AccountOptions | undefined;
   team: TeamMember[] | undefined;
-  isAdmin: boolean;
+  /** May change the owners shown: admins, and the marketing role in Marketing Inbound. */
+  canAssign: boolean;
+  /** The Marketing Inbound list: a shared account shows its marketing AE and SDR. */
+  marketing: boolean;
   canEdit: (account: AccountListItem) => boolean;
   onStatus: (account: AccountListItem) => void;
   /** Query string to come back to this list from a record. */
@@ -50,7 +53,14 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
         <Link to={`/accounts/${a.id}`} state={{ from: ctx.from }} className="flex min-w-0 items-center gap-2.5 py-1">
           <Avatar name={a.name} shape="square" />
           <span className="min-w-0">
-            <span className="block truncate font-medium text-fg hover:underline">{a.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-medium text-fg hover:underline">{a.name}</span>
+              {ctx.marketing && a.shared ? (
+                <Tooltip content="Also in Accounts, where its sourcing AE and SDR work it. The owners here are its marketing AE and SDR.">
+                  <Tag color="blue">In Accounts</Tag>
+                </Tooltip>
+              ) : null}
+            </span>
             <span className="block truncate text-xs text-fg-subtle">{a.domain_unresolved ? <span className="text-warning">No real domain yet</span> : a.domain}</span>
           </span>
         </Link>
@@ -98,13 +108,13 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       id: "ae",
       header: "AE",
       meta: { className: "min-w-36" },
-      cell: ({ row: { original: a } }) => <OwnerCell accountId={a.id} role="ae" person={a.owner} team={ctx.team} canAssign={ctx.isAdmin} compact />,
+      cell: ({ row: { original: a } }) => <OwnerCell accountId={a.id} role="ae" person={a.owner} team={ctx.team} canAssign={ctx.canAssign} marketing={ctx.marketing && a.shared} compact />,
     },
     {
       id: "sdr",
       header: "SDR",
       meta: { className: "min-w-36" },
-      cell: ({ row: { original: a } }) => <OwnerCell accountId={a.id} role="sdr" person={a.sdr} team={ctx.team} canAssign={ctx.isAdmin} compact />,
+      cell: ({ row: { original: a } }) => <OwnerCell accountId={a.id} role="sdr" person={a.sdr} team={ctx.team} canAssign={ctx.canAssign} marketing={ctx.marketing && a.shared} compact />,
     },
     {
       id: "prospects",

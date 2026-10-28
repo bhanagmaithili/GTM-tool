@@ -3,6 +3,7 @@ import { Mail, Phone } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { useChannelLabel } from "@/features/marketing/useChannels";
 import { gmailCompose } from "@/features/prospects/links";
 import { useGetDealOptions } from "@/shared/api/generated/deals/deals";
 import { getGetMyDayQueryKey } from "@/shared/api/generated/my-day/my-day";
@@ -31,6 +32,7 @@ function useFirstFew<T>(items: T[]) {
 /** Marketing accounts handed to you that you haven't touched, against the 24-hour pickup. */
 export function NewLeads({ leads, now, onCall }: { leads: NewLead[]; now: Date; onCall: (person: Callable) => void }) {
   const { shown, more } = useFirstFew(leads);
+  const channelName = useChannelLabel(leads.some((lead) => lead.channel));
   return (
     <>
       <ul className="flex flex-col gap-2">
@@ -42,7 +44,7 @@ export function NewLeads({ leads, now, onCall }: { leads: NewLead[]; now: Date; 
                 <Link to={`/accounts/${lead.account.id}`} className="font-medium text-fg hover:underline">
                   {lead.account.name}
                 </Link>
-                {lead.channel ? <Tag color="green">{humanize(lead.channel)}</Tag> : null}
+                {lead.channel ? <Tag color="green">{channelName(lead.channel)}</Tag> : null}
                 <span className={cn("ml-auto text-xs font-medium", left < 0 ? "text-danger" : left < 6 * 3_600_000 ? "text-warning" : "text-fg-muted")}>
                   {left < 0 ? `${hours(left)}h past the 24-hour pickup` : `Pick up within ${hours(left)}h`}
                 </span>

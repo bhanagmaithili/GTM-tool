@@ -15,6 +15,7 @@ from sqlalchemy import Select, String, and_, case, cast, column, false, func, or
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from gtm.modules.accounts.marketing import MARKETING, outside_marketing_only
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.prospects.models import ProspectRecord as P
@@ -171,6 +172,14 @@ def _search(q: str):
     return matches, rank
 
 
+def origin_gate(marketing_view: bool):
+    """Marketing Inbound's people: a prospect with the marketing mark, or anyone at a marketing-only account. The
+    default list leaves them out, bar unmarked people at an old account an SDR worked (accounts/marketing.py)."""
+    if marketing_view:
+        return or_(P.lead_origin == MARKETING, A.lead_origin == MARKETING)
+    return and_(or_(P.lead_origin.is_(None), P.lead_origin != MARKETING), outside_marketing_only())
+
+
 def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
     if f.ids:
         stmt = stmt.where(P.id.in_(f.ids))
@@ -186,8 +195,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
     if not f.account_id:
         # Marketing leads live on their own list; "all" shows both.
         if f.origin != "all":
-            marketing = or_(P.lead_origin == "marketing", A.lead_origin == "marketing")
-            stmt = stmt.where(marketing if f.origin == "marketing" else ~func.coalesce(marketing, False))
+            stmt = stmt.where(origin_gate(f.origin == "marketing"))
         # Prospects of parked accounts leave the queue unless that status is asked for.
         if not any(s in INACTIVE_STATUSES for s in account_statuses):
             stmt = stmt.where(or_(P.company_id.is_(None), A.account_status.is_(None), A.account_status.not_in(INACTIVE_STATUSES)))

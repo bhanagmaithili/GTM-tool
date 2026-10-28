@@ -6,7 +6,9 @@ someone at the account since the assignment; notes and status changes don't coun
 after that, the approvers (Annie) are told. It runs on the classic assignment rows
 (``marketing_assignment_reminders``), so a lead added by hand gets the same clock as one from the
 inbox. ``plan`` decides; the classic reminder job sends, and only once the sales head switches the
-rule on (``pickup_rule_on``). Until then the classic 24-hour reminder stands.
+rule on (``pickup_rule_on``). Until then the classic 24-hour reminder stands. On a shared
+account (a regular account with marketing prospects) the clock follows its marketing AE and
+SDR, and only its marketing prospects count, as the classic reminder does.
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ from sqlalchemy import DateTime, String, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.marketing import MARKETING, in_marketing, is_shared, marketing_owner_id
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.intake import routing
@@ -69,10 +72,13 @@ async def rules(session: AsyncSession) -> Rules | None:
                  default=default, schedules=schedules)  # fmt: skip
 
 
-async def reached_out(session: AsyncSession, *, rep_id: uuid.UUID, rep_email: str | None, account_id: uuid.UUID, since: datetime) -> bool:
+async def reached_out(session: AsyncSession, *, rep_id: uuid.UUID, rep_email: str | None, account_id: uuid.UUID, since: datetime,
+                      marketing_people_only: bool = False) -> bool:  # fmt: skip
     """The rep's own call, email, LinkedIn or WhatsApp message to the account's people or on its deals, since ``since``."""
     a = _activities
     people = select(ProspectRecord.id).where(ProspectRecord.company_id == account_id)
+    if marketing_people_only:
+        people = people.where(ProspectRecord.lead_origin == MARKETING)
     deals = select(_deals.c.id).where(_deals.c.company_id == account_id, _deals.c.deleted_at.is_(None))
     by_rep = a.c.created_by_id == rep_id
     if rep_email:
@@ -126,16 +132,16 @@ async def plan(session: AsyncSession, rule: Rules, now: datetime) -> list[Action
         if row.assigned_at < newest.get((row.company_id, row.role), row.assigned_at):
             actions.append(Action(row.id, "cancel", "superseded"))
             continue
-        if account.lead_origin != "marketing":
+        if not in_marketing(account):
             actions.append(Action(row.id, "cancel", "not_marketing"))
             continue
-        if (account.assigned_to_id if row.role == "ae" else account.sdr_id) != row.user_id:
+        if marketing_owner_id(account, "ae" if row.role == "ae" else "sdr") != row.user_id:
             actions.append(Action(row.id, "cancel", "reassigned"))
             continue
         if account.account_status in INACTIVE_STATUSES:
             actions.append(Action(row.id, "cancel", "parked"))
             continue
-        if await reached_out(session, rep_id=rep.id, rep_email=rep.email, account_id=account.id, since=row.assigned_at):
+        if await reached_out(session, rep_id=rep.id, rep_email=rep.email, account_id=account.id, since=row.assigned_at, marketing_people_only=is_shared(account)):
             actions.append(Action(row.id, "cancel", "picked_up"))
             continue
         base = dict(account_id=account.id, account=account.name, rep_id=rep.id, rep=rep.name or rep.email, rep_email=rep.email, role=row.role,

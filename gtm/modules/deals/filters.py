@@ -6,6 +6,7 @@ table, the counts and every CSV export always describe the same deals.
 """
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -14,6 +15,7 @@ from typing import Any
 UNASSIGNED = "__unassigned__"
 ANY_MARKETING, NOT_MARKETING = "__any__", "__none__"
 STALE_DAYS = 14
+_CHANNEL_KEY = re.compile(r"[a-z0-9_]+")
 
 _AMERICA = {"us", "usa", "united states", "united states of america", "na", "north america", "america", "americas",
             "latam", "latin america", "canada", "mexico"}  # fmt: skip
@@ -30,11 +32,14 @@ def region(raw: str | None) -> str:
 
 
 def marketing_parts(value: str | None) -> tuple[str, str]:
-    """ "events:SaaStr" → ("events", "SaaStr"); "google_ads" → ("google_ads", "")."""
+    """ "events:SaaStr" → ("events", "SaaStr"); "linkedin_ads:Q4 Lead Gen" → ("linkedin_ads", "Q4 Lead Gen"); "google_ads" → ("google_ads", "").
+
+    Channel keys are slugs, so older free text with a colon in it ("Partner: Acme") stays whole.
+    """
     if not value:
         return "", ""
     base, sep, detail = value.partition(":")
-    if sep and base in {"other", "events"}:
+    if sep and _CHANNEL_KEY.fullmatch(base):
         return base, detail
     return value, ""
 

@@ -1,6 +1,7 @@
 import { BadgeCheck, Pencil } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { useChannelLabel } from "@/features/marketing/useChannels";
 import type { ProspectDetail, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
 import { formatDate, humanize } from "@/shared/lib/format";
 import { Button, InlineEdit, SourceNote } from "@/shared/ui";
@@ -52,6 +53,7 @@ interface Props {
 export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canAssign, now, save }: Props) {
   const [editingPhones, setEditingPhones] = useState(false);
   const linkedin = safeLinkedIn(p.linkedin_url);
+  const channelName = useChannelLabel(p.lead_origin === "marketing");
   const text = (field: "first_name" | "last_name" | "title" | "seniority", label: string) => (
     <Row label={label}>
       <InlineEdit label={label} value={p[field]} readOnly={!canEdit} onSave={(value) => save(field, value)} />
@@ -162,7 +164,7 @@ export function ProspectDetailsPanel({ prospect: p, options, team, canEdit, canA
           <Static>{p.outreach_lane ? humanize(p.outreach_lane) : null}</Static>
         </Row>
         <Row label="Source">
-          <Static>{p.lead_origin === "marketing" ? `Marketing${p.marketing_channel ? ` · ${humanize(p.marketing_channel)}` : ""}` : "Sales"}</Static>
+          <Static>{p.lead_origin === "marketing" ? `Marketing${p.marketing_channel ? ` · ${channelName(p.marketing_channel)}` : ""}` : "Sales"}</Static>
         </Row>
         <Row label="Added">
           <Static>{formatDate(p.created_at)}</Static>

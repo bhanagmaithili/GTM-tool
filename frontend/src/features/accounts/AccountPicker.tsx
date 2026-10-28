@@ -10,20 +10,27 @@ import { Avatar, Popover, PopoverContent, PopoverTrigger, SearchInput } from "@/
 export interface PickedAccount {
   id: string;
   name: string;
+  /** Known once picked from the list: "marketing" for a marketing-only account. */
+  lead_origin?: string | null;
 }
 
 interface Props {
   value: PickedAccount | null;
   onChange: (account: PickedAccount) => void;
   invalid?: boolean;
+  /** "all" searches Marketing Inbound's accounts too; the default is the Accounts list. */
+  origin?: "all";
 }
 
 /** A searchable account field for forms. */
-export function AccountPicker({ value, onChange, invalid }: Props) {
+export function AccountPicker({ value, onChange, invalid, origin }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 200);
-  const accounts = useListAccounts({ ...(term ? { q: term } : {}), sort: "recent", limit: 8 }, { query: { enabled: open, placeholderData: keepPreviousData } });
+  const accounts = useListAccounts(
+    { ...(term ? { q: term } : {}), ...(origin ? { origin } : {}), sort: "recent", limit: 8 },
+    { query: { enabled: open, placeholderData: keepPreviousData } },
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -49,7 +56,7 @@ export function AccountPicker({ value, onChange, invalid }: Props) {
               <button
                 type="button"
                 onClick={() => {
-                  onChange({ id: account.id, name: account.name });
+                  onChange({ id: account.id, name: account.name, lead_origin: account.lead_origin });
                   setOpen(false);
                 }}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-overlay"

@@ -2,10 +2,12 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { ChannelFields } from "@/features/marketing/ChannelFields";
 import { useGetDealOptions } from "@/shared/api/generated/deals/deals";
 import type { TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { addAccount } from "@/shared/api/legacyAccounts";
+import { isChannelComplete, tidyChannel } from "@/shared/lib/channels";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
@@ -31,15 +33,13 @@ export function AddAccountDialog({ onClose, team, origin, initialName = "" }: Pr
   const [ae, setAe] = useState("");
   const [sdr, setSdr] = useState("");
   const [channel, setChannel] = useState("");
-  const [detail, setDetail] = useState("");
   const people = (team ?? []).filter((member) => ASSIGNABLE.has(member.role));
-  const needsDetail = channel === "events" || channel === "other";
-  const channelValue = needsDetail ? `${channel}:${detail.trim()}` : channel;
-  const ready = name.trim().length > 1 && (!marketing || (channel && (!needsDetail || detail.trim())));
+  // A channel with options needs one picked, as the server checks for new marketing accounts.
+  const ready = name.trim().length > 1 && (!marketing || isChannelComplete(channel, dealOptions?.marketing_sources));
 
   const add = useMutation({
     mutationFn: () =>
-      addAccount({ name: name.trim(), domain: domain.trim() || null, assigned_to_id: ae || null, sdr_id: sdr || null, marketing_channel: marketing ? channelValue : null }, origin),
+      addAccount({ name: name.trim(), domain: domain.trim() || null, assigned_to_id: ae || null, sdr_id: sdr || null, marketing_channel: marketing ? tidyChannel(channel) : null }, origin),
     onSuccess: (batch) => {
       refresh();
       toast.success(`${batch.meta?.company_name ?? name.trim()} added`, { description: "Research runs in the background; the brief and ICP score fill in shortly." });
@@ -95,34 +95,7 @@ export function AddAccountDialog({ onClose, team, origin, initialName = "" }: Pr
           {pickPerson("SDR", sdr, setSdr)}
         </div>
         {marketing ? (
-          <>
-            <Field label="Channel" hint="Where the lead came from.">
-              <Select value={channel} onChange={(event) => (setChannel(event.target.value), setDetail(""))}>
-                <option value="">Pick the channel</option>
-                {dealOptions?.marketing_sources.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {channel === "events" ? (
-              <Field label="Event">
-                <Select value={detail} onChange={(event) => setDetail(event.target.value)}>
-                  <option value="">Pick the event</option>
-                  {dealOptions?.events.map((event) => (
-                    <option key={event} value={event}>
-                      {event}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            ) : channel === "other" ? (
-              <Field label="Describe the channel">
-                <Input value={detail} onChange={(event) => setDetail(event.target.value)} placeholder="Partner referral" />
-              </Field>
-            ) : null}
-          </>
+          <ChannelFields value={channel} onChange={setChannel} channels={dealOptions?.marketing_sources} events={dealOptions?.events} invalid={Boolean(channel)} />
         ) : null}
       </form>
     </Dialog>

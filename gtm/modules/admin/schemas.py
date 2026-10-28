@@ -27,16 +27,30 @@ class FieldRead(BaseModel):
     template: str | None = Field(description="What the hint holds when it's long text (an email, a prompt, a playbook).")
     values_from_label: bool
     section: str = Field(description="Where Settings edits it: 'fields', or e.g. 'pipeline'.")
+    items: str | None = Field(description="What an option's own choices are called, when picking it opens a second dropdown; None when the field has none.")
+    locked: list[str] = Field(description="Values that can't be removed: the CRM relies on them.")
+    anyone_edits: bool = Field(description="Anyone signed in may change the options, not only admins; resetting stays with admins.")
     groups: list[FlagGroupRead]
     options: list[PicklistOption]
+    version: str = Field(description="Changes whenever the options do; send it back with a save to be told when someone changed them meanwhile.")
     defaults: list[PicklistOption]
     customized: bool
     updated_at: UtcDatetime | None
     updated_by: PersonRef | None
 
 
+class ItemRename(BaseModel):
+    value: str = Field(description="The option whose choice was renamed.")
+    before: str
+    after: str
+
+
 class FieldUpdate(BaseModel):
     options: list[PicklistOption] = Field(description="The whole list in order. A new option may leave its value blank; it's made from the label.")
+    renames: list[ItemRename] = Field(
+        default_factory=list, max_length=200, description="Choices renamed in this edit, applied together: records storing '<value>:<before>' move to the new name."
+    )
+    version: str | None = Field(default=None, description="The version the edit started from; when the options changed since, the save answers 409.")
 
 
 class StageWrite(BaseModel):

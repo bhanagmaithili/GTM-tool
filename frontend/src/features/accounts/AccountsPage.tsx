@@ -9,9 +9,11 @@ import type { AccountListItem, ListAccountsSort } from "@/shared/api/generated/m
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { pickColumns, resolveColumns, type ColumnLayout } from "@/shared/lib/columns";
 import { formatNumber } from "@/shared/lib/format";
+import { adminHere } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, SortMenu, toast } from "@/shared/ui";
+import { canEditAccount } from "./access";
 import { AccountBulkBar } from "./AccountBulkBar";
 import { AccountsActions } from "./AccountsActions";
 import { ACCOUNT_COLUMNS, accountColumns } from "./accountColumns";
@@ -58,6 +60,9 @@ export function AccountsPage() {
   const [statusFor, setStatusFor] = useState<AccountListItem | null>(null);
   const [exporting, setExporting] = useState(false);
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  const marketing = state.origin === "marketing";
+  // The marketing role works Marketing Inbound's list with an admin's tools, and only there.
+  const manages = adminHere(me, marketing);
   // Each person's own columns and order; new columns show up by their default.
   const [layout, setLayout] = usePreference<ColumnLayout | null>("accounts.columns", null);
   const resolved = useMemo(() => resolveColumns(ACCOUNT_COLUMNS, layout), [layout]);
@@ -68,15 +73,16 @@ export function AccountsPage() {
         accountColumns({
           options,
           team,
-          isAdmin,
-          // Same rule as the server: the account's AE or SDR, or an admin; view-as is read-only.
-          canEdit: (a) => Boolean(me && !me.impersonated_by && (me.is_admin || a.owner?.id === me.id || a.sdr?.id === me.id)),
+          canAssign: manages,
+          marketing,
+          // Same rule as the server (access.ts); view-as is read-only.
+          canEdit: (a) => canEditAccount(me, a),
           onStatus: setStatusFor,
           from: location.search,
         }),
         resolved,
       ),
-    [isAdmin, location.search, me, options, resolved, team],
+    [location.search, manages, marketing, me, options, resolved, team],
   );
   const sortedBy = COLUMN_FOR_SORT[state.sort];
   const sorting: SortingState = sortedBy ? [sortedBy] : [];
@@ -116,7 +122,7 @@ export function AccountsPage() {
         meta={accounts.data ? formatNumber(total) : undefined}
         actions={
           <>
-            {state.origin === "marketing" ? (
+            {marketing ? (
               <Button asChild size="sm" variant="ghost">
                 <Link to="/marketing-inbound">
                   <BarChart3 /> Marketing performance
@@ -126,10 +132,11 @@ export function AccountsPage() {
             <Button size="sm" loading={exporting} disabled={!total} onClick={() => void exportAll()}>
               <Download /> Export
             </Button>
-            {isAdmin ? (
+            {manages ? (
               <AccountsActions
                 team={team}
-                origin={state.origin === "marketing" ? "marketing" : undefined}
+                origin={marketing ? "marketing" : undefined}
+                adminTools={isAdmin}
                 onViewImport={(batch) => update({ batch, mine: false, origin: "all" })}
               />
             ) : null}
@@ -173,7 +180,14 @@ export function AccountsPage() {
         empty={empty}
       />
       <Pagination total={total} limit={PAGE_SIZE} offset={state.page * PAGE_SIZE} onOffsetChange={(offset) => update({ page: Math.floor(offset / PAGE_SIZE) })} />
-      <AccountBulkBar selection={selection} options={options} team={team} isAdmin={isAdmin} exportParams={{ ...filters, sort: state.sort }} />
+      <AccountBulkBar
+        selection={selection}
+        options={options}
+        team={team}
+        canAssign={manages}
+        origin={marketing ? "marketing" : undefined}
+        exportParams={{ ...filters, sort: state.sort }}
+      />
       {statusFor ? <StatusDialog account={statusFor} options={options} open onOpenChange={(open) => !open && setStatusFor(null)} /> : null}
     </Page>
   );

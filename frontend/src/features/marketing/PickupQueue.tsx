@@ -38,7 +38,8 @@ function AssignSdr({ lead, team, onDone }: { lead: MarketingAccount; team: TeamM
   const assign = async (userId: string | null) => {
     setOpen(false);
     try {
-      await assignAccounts([lead.id], "sdr", userId);
+      // From Marketing Inbound: a shared account gets its marketing SDR, and only its marketing prospects follow.
+      await assignAccounts([lead.id], "sdr", userId, "marketing");
       toast.success(`${lead.name} handed to ${team?.find((member) => member.id === userId)?.name ?? "the SDR"}`, { description: "They get the usual assignment email." });
       onDone();
     } catch (error) {
@@ -63,7 +64,7 @@ interface Props {
   days: number;
   pickup: PickupCounts;
   windowHours: number;
-  /** Admins hand unassigned leads to an SDR right here. */
+  /** Admins and the marketing role hand unassigned leads to an SDR right here. */
   team?: TeamMember[];
 }
 
@@ -117,6 +118,11 @@ export function PickupQueue({ days, pickup, windowHours, team }: Props) {
                 <Link to={`/accounts/${lead.id}`} className="font-medium text-fg hover:underline">
                   {lead.name}
                 </Link>
+                {lead.shared ? (
+                  <Tag color="blue" className="ml-1.5" title="Also in Accounts with its sourcing team; the owners here are its marketing AE and SDR.">
+                    In Accounts
+                  </Tag>
+                ) : null}
                 <p className="truncate text-xs text-fg-muted">
                   {lead.channel_label} · added {formatRelative(lead.added_at)}
                   {lead.sdr || lead.owner ? ` · ${[lead.sdr?.name, lead.owner?.name].filter(Boolean).join(" / ")}` : ""}

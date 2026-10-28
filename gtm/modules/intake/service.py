@@ -63,19 +63,27 @@ async def internal_domains(session: AsyncSession) -> set[str]:
 
 
 async def sources(session: AsyncSession) -> list[PicklistOption]:
-    """The marketing sources leads are filed under (Settings → Fields & options → Marketing sources)."""
+    """The marketing channels leads are filed under (Settings → Fields & options → Marketing channels)."""
     return await picklists.options(session, "deal", "marketing_source")
 
 
 def serialize_channel(value: str | None, options: list[PicklistOption]) -> str | None:
-    """A channel as accounts and deals store it: a source's value, "events:<name>" or "other:<text>"; None when it isn't one."""
+    """A channel as accounts and deals store it: a channel's value, "<value>:<one of its options>", "events:<name>" or
+    "other:<text>". None when it isn't one, or when the channel has options and none is named: marketing leads need it."""
     text = " ".join((value or "").split())
     if text.startswith(("events:", "other:")) and text.split(":", 1)[1].strip():
         return text
-    plain = {option.value for option in options if not option.flags.get("needs_detail") and not option.flags.get("needs_event")}
-    by_label = {option.label.lower(): option.value for option in options}
-    found = text if text in plain else by_label.get(text.lower())
-    return found if found in plain else None
+    plain = {option.value: option for option in options if not option.flags.get("needs_detail") and not option.flags.get("needs_event")}
+    by_label = {option.label.lower(): option.value for option in plain.values()}
+    whole = text if text in plain else by_label.get(text.lower())
+    if whole is not None:
+        return None if plain[whole].items else whole
+    head, sep, choice = text.partition(":")
+    key = head if head in plain else by_label.get(head.strip().lower())
+    if not sep or key is None:
+        return None
+    named = next((item for item in plain[key].items or [] if item.lower() == choice.strip().lower()), None)
+    return f"{key}:{named}" if named else None
 
 
 def channel_label(value: str | None, options: list[PicklistOption]) -> str | None:

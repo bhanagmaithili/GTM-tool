@@ -1,6 +1,6 @@
 """Prospects: version column, row audit history, and prospect enrichment runs.
 
-Additive, like 153 for accounts. ``contacts.version`` is bumped by
+Additive, like 156 for accounts. ``contacts.version`` is bumped by
 ``gtm_bump_version()`` on any change (legacy writers included), so the rebuilt
 prospect page can refuse a stale edit with 409. Columns that automation
 rewrites constantly (open/click counters, Instantly baselines, the generated

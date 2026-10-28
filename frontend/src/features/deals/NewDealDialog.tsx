@@ -7,6 +7,7 @@ import { AccountPicker, type PickedAccount } from "@/features/accounts/AccountPi
 import type { DealOptions, MeRead, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { createDeal, type DuplicateDeal, type NewDeal } from "@/shared/api/legacy";
+import { tidyChannel } from "@/shared/lib/channels";
 import { formatDate } from "@/shared/lib/format";
 import { Button, Dialog, toast } from "@/shared/ui";
 import { emptyDealForm, missingFields, type DealForm } from "./dealForm";
@@ -44,7 +45,7 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
   }, [account, initial, me, open, options, stage]);
 
   const stageLabel = options?.stages.find((s) => s.id === form.stage)?.label ?? "";
-  const missing = missingFields(form, stageLabel);
+  const missing = missingFields(form, stageLabel, options?.marketing_sources);
 
   const create = useMutation({
     mutationFn: (confirmDuplicate: boolean) => {
@@ -62,7 +63,7 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
         meeting_booked_with: form.meetingWith || null,
         meeting_booked_from: form.meetingFrom || null,
         is_marketing_lead: form.marketing,
-        marketing_source: form.marketing ? form.marketingSource : null,
+        marketing_source: form.marketing ? tidyChannel(form.marketingSource) : null,
         confirm_duplicate: confirmDuplicate,
       };
       return createDeal(deal);

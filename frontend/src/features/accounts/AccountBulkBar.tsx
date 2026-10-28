@@ -31,13 +31,16 @@ interface Props {
   selection: Selection;
   options: AccountOptions | undefined;
   team: TeamMember[] | undefined;
-  isAdmin: boolean;
+  /** Admins, and the marketing role in Marketing Inbound. */
+  canAssign: boolean;
+  /** From Marketing Inbound a shared account gets its marketing AE or SDR, and only its marketing prospects follow. */
+  origin?: "marketing";
   /** The list's filters and sort, for exporting "all matching". */
   exportParams: ExportAccountsParams;
 }
 
 /** Actions on the selected accounts, or on every account matching the filters. */
-export function AccountBulkBar({ selection, options, team, isAdmin, exportParams }: Props) {
+export function AccountBulkBar({ selection, options, team, canAssign, origin, exportParams }: Props) {
   const refresh = useRefreshAccounts();
   const [busy, setBusy] = useState<Busy>(null);
   const [confirming, setConfirming] = useState<Confirm>(null);
@@ -95,7 +98,7 @@ export function AccountBulkBar({ selection, options, team, isAdmin, exportParams
   const assign = (role: "ae" | "sdr", userId: string | null) =>
     run(role, async () => {
       const rows = await selection.resolve();
-      for (const ids of chunks(rows.map((row) => row.id), 200)) await assignAccounts(ids, role, userId);
+      for (const ids of chunks(rows.map((row) => row.id), 200)) await assignAccounts(ids, role, userId, origin);
       toast.success(`${role === "ae" ? "AE" : "SDR"} ${userId ? "set" : "cleared"} on ${formatNumber(rows.length)} accounts`);
       selection.clear();
       refresh();
@@ -138,7 +141,7 @@ export function AccountBulkBar({ selection, options, team, isAdmin, exportParams
           />
         </PopoverContent>
       </Popover>
-      {isAdmin
+      {canAssign
         ? (["ae", "sdr"] as const).map((role) => (
             <Popover key={role} open={picking === role} onOpenChange={(open) => setPicking(open ? role : null)}>
               <PopoverTrigger asChild>

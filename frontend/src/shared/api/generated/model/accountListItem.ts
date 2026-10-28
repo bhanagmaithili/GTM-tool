@@ -47,10 +47,14 @@ export interface AccountListItem {
   last_touch_at: AccountListItemLastTouchAt;
   lead_origin: AccountListItemLeadOrigin;
   name: string;
+  /** The AE; in the Marketing Inbound list (origin=marketing), a shared account's marketing AE. */
   owner: AccountListItemOwner;
   priority_tag: AccountListItemPriorityTag;
   prospect_count: number;
   recommended_outreach_lane: AccountListItemRecommendedOutreachLane;
+  /** The SDR; in the Marketing Inbound list, a shared account's marketing SDR. */
   sdr: AccountListItemSdr;
+  /** A regular account that is also in Marketing Inbound, where its own marketing AE and SDR work it. */
+  shared: boolean;
   updated_at: string;
 }

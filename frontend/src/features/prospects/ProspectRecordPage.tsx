@@ -13,7 +13,7 @@ import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
 import { LogTouchDialog, type TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { ProspectSequence } from "@/features/sequences/ProspectSequence";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
-import { canAssignProspect, canEditProspect, canFindPeople, canLogCall, isRep } from "./access";
+import { canAssignProspect, canDeleteProspect, canEditProspect, canFindPeople, canLogCall, isRep } from "./access";
 import { ConvertToDeal } from "./ConvertToDeal";
 import { useProspectActions } from "./useProspectActions";
 import { FindPeopleSheet } from "./FindPeopleSheet";
@@ -98,7 +98,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
         onCall={() => setCall({ prospectId: prospect.id, dialOnOpen: true })}
         onTouch={(channel) => setTouch({ channel })}
         onConvert={canAct ? () => void actions.convert() : undefined}
-        onDelete={canAct ? () => setDeleting(true) : undefined}
+        onDelete={canDeleteProspect(me, prospect) ? () => setDeleting(true) : undefined}
       />
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 px-4 md:px-6">

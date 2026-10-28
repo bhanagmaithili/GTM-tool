@@ -21,28 +21,14 @@ interface Props {
   origin?: "marketing";
   /** Show one import's accounts. */
   onViewImport: (batchId: string) => void;
+  /** The admin tools too; the marketing role only adds and imports Marketing Inbound accounts. */
+  adminTools?: boolean;
 }
 
-/**
- * Adding accounts (by hand or from a file), the imports, and the admin tools.
- * Links can open these: ?new=account&name=… and ?import=1.
- */
-export function AccountsActions({ team, origin, onViewImport }: Props) {
+/** Review queues, reassigning from a file, the sourced-prospects export, Recotap and company search: admins only. */
+function AdminTools({ onReassign }: { onReassign: () => void }) {
   const navigate = useNavigate();
   const refresh = useRefreshAccounts();
-  const [params, setParams] = useSearchParams();
-  const linked: Open = params.get("new") === "account" ? "add" : params.get("import") === "1" ? "import" : null;
-  const [open, setOpen] = useState<Open>(null);
-  const showing = open ?? linked;
-  const close = () => {
-    setOpen(null);
-    if (linked) {
-      const next = new URLSearchParams(params);
-      ["new", "name", "import"].forEach((key) => next.delete(key));
-      setParams(next, { replace: true });
-    }
-  };
-
   const recotap = useMutation({
     mutationFn: syncRecotap,
     onSuccess: () => {
@@ -58,12 +44,6 @@ export function AccountsActions({ team, origin, onViewImport }: Props) {
 
   return (
     <>
-      <Button size="sm" onClick={() => setOpen("imports")}>
-        <History /> Imports
-      </Button>
-      <Button size="sm" onClick={() => setOpen("import")}>
-        <Upload /> Import
-      </Button>
       <Menu>
         <MenuTrigger asChild>
           <Button size="sm" variant="ghost" aria-label="More account tools">
@@ -74,7 +54,7 @@ export function AccountsActions({ team, origin, onViewImport }: Props) {
           <MenuItem onSelect={() => navigate("/accounts/review")}>
             <ListChecks /> Needs review
           </MenuItem>
-          <MenuItem onSelect={() => setOpen("reassign")}>
+          <MenuItem onSelect={onReassign}>
             <Users /> Reassign from a file
           </MenuItem>
           <MenuItem disabled={prospects.isPending} onSelect={() => prospects.mutate()}>
@@ -91,6 +71,38 @@ export function AccountsActions({ team, origin, onViewImport }: Props) {
           <Sparkles /> Find companies
         </Link>
       </Button>
+    </>
+  );
+}
+
+/**
+ * Adding accounts (by hand or from a file), the imports, and the admin tools.
+ * Links can open these: ?new=account&name=… and ?import=1.
+ */
+export function AccountsActions({ team, origin, onViewImport, adminTools = true }: Props) {
+  const refresh = useRefreshAccounts();
+  const [params, setParams] = useSearchParams();
+  const linked: Open = params.get("new") === "account" ? "add" : params.get("import") === "1" ? "import" : null;
+  const [open, setOpen] = useState<Open>(null);
+  const showing = open ?? linked;
+  const close = () => {
+    setOpen(null);
+    if (linked) {
+      const next = new URLSearchParams(params);
+      ["new", "name", "import"].forEach((key) => next.delete(key));
+      setParams(next, { replace: true });
+    }
+  };
+
+  return (
+    <>
+      <Button size="sm" onClick={() => setOpen("imports")}>
+        <History /> Imports
+      </Button>
+      <Button size="sm" onClick={() => setOpen("import")}>
+        <Upload /> Import
+      </Button>
+      {adminTools ? <AdminTools onReassign={() => setOpen("reassign")} /> : null}
       <Button size="sm" variant="primary" onClick={() => setOpen("add")}>
         <Plus /> Add account
       </Button>
@@ -118,7 +130,7 @@ export function AccountsActions({ team, origin, onViewImport }: Props) {
           }}
         />
       ) : null}
-      {showing === "reassign" ? <ReassignDialog onClose={close} /> : null}
+      {showing === "reassign" && adminTools ? <ReassignDialog onClose={close} /> : null}
     </>
   );
 }

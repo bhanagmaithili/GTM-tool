@@ -1,8 +1,8 @@
-import type { HistoryEntry, ProspectOptions } from "@/shared/api/generated/model";
+import type { ProspectHistoryEntry, ProspectOptions } from "@/shared/api/generated/model";
 import { useGetProspectHistory } from "@/shared/api/generated/prospects/prospects";
-import { formatDateTime, humanize } from "@/shared/lib/format";
+import { formatDate, formatDateTime, humanize } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
-import { Button, EmptyState, ErrorState, Skeleton } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, Skeleton, Tag } from "@/shared/ui";
 
 // Fields stored as codes, shown with the same labels as everywhere else.
 const LABELLED: Partial<Record<string, keyof Omit<ProspectOptions, "events">>> = {
@@ -22,9 +22,25 @@ const FIELD_NAMES: Record<string, string> = {
   linkedin_url: "LinkedIn",
   next_followup_at: "Next follow-up",
   additional_phones: "Other phones",
+  events: "Event tags",
+};
+
+// How a classic write was made, as the activity log recorded it. "app" is the usual case, so it has no tag.
+const VIA_LABELS: Record<string, string> = {
+  upload: "CSV upload",
+  bulk: "Bulk action",
+  assignment: "Assignment",
+  marketing: "Marketing Inbound",
+  system: "Automatic",
+  backfill: "Before the log started",
 };
 
 const fieldName = (field: string) => FIELD_NAMES[field] ?? humanize(field);
+
+/** The year only when it isn't this one: backfilled adds go back a long way. */
+function when(iso: string): string {
+  return new Date(iso).getFullYear() === new Date().getFullYear() ? formatDateTime(iso) : formatDate(iso);
+}
 
 function show(field: string, value: unknown, options: ProspectOptions | undefined): string {
   if (value === null || value === undefined || value === "") return "empty";
@@ -34,38 +50,59 @@ function show(field: string, value: unknown, options: ProspectOptions | undefine
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
-function Entry({ entry, options }: { entry: HistoryEntry; options: ProspectOptions | undefined }) {
-  const who = entry.actor?.name ?? "The system";
+function headline(entry: ProspectHistoryEntry, options: ProspectOptions | undefined): string {
+  const named = entry.actor?.name ?? entry.actor_name;
+  const who = named ?? "The system";
   const changes = entry.changes ?? {};
-  let summary: string;
-  if (entry.kind === "created") summary = `${who} added the prospect`;
-  else if (entry.kind === "deleted") summary = `${who} deleted the prospect`;
-  else if (entry.kind === "status") {
-    const change = changes.account_status as { to?: string } | undefined;
-    summary = `${who} moved them to ${labelOf(options?.statuses, change?.to) ?? "no status"}`;
-  } else summary = `${who} changed ${Object.keys(changes).map(fieldName).join(", ").toLowerCase()}`;
+  switch (entry.kind) {
+    case "created":
+      if (!named && entry.via === "backfill") return "Added before the activity log started; who added it wasn't recorded";
+      return `${who} added the prospect`;
+    case "deleted":
+      return `${who} deleted the prospect`;
+    case "note":
+      return `${who} added a note`;
+    case "status": {
+      const change = changes.account_status as { to?: string } | undefined;
+      return `${who} moved them to ${labelOf(options?.statuses, change?.to) ?? "no status"}`;
+    }
+    default:
+      return `${who} changed ${Object.keys(changes).map(fieldName).join(", ").toLowerCase()}`;
+  }
+}
 
+function Entry({ entry, options }: { entry: ProspectHistoryEntry; options: ProspectOptions | undefined }) {
+  const via = entry.via ? VIA_LABELS[entry.via] : undefined;
   return (
     <li className="py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm text-fg">{summary}</span>
-        <span className="text-xs text-fg-muted">{formatDateTime(entry.occurred_at)}</span>
+        <span className="text-sm text-fg">{headline(entry, options)}</span>
+        <span className="flex items-center gap-2 text-xs text-fg-muted">
+          {via ? <Tag>{via}</Tag> : null}
+          {when(entry.occurred_at)}
+        </span>
       </div>
       {entry.kind === "changed" ? (
         <ul className="mt-1 space-y-0.5 text-xs text-fg-muted">
-          {Object.entries(changes).map(([field, change]) => (
+          {Object.entries(entry.changes ?? {}).map(([field, change]) => (
             <li key={field} className="break-words">
               <span className="font-medium text-fg">{fieldName(field)}</span>: {show(field, change.from, options)} → {show(field, change.to, options)}
             </li>
           ))}
         </ul>
       ) : null}
+      {entry.note ? (
+        <p className={entry.kind === "note" ? "mt-1 text-sm break-words whitespace-pre-line text-fg" : "mt-1 text-xs text-fg-muted"}>{entry.note}</p>
+      ) : null}
       {entry.reason ? <p className="mt-1 text-xs text-fg-muted">Reason: {entry.reason}</p> : null}
     </li>
   );
 }
 
-/** Who changed what and when, from any writer, plus status moves with their reasons. */
+/**
+ * Who added, changed or deleted the prospect and when, from any writer: these screens, classic code
+ * and jobs. It merges the audit log with the classic activity log, so a change both recorded shows once.
+ */
 export function ProspectHistory({ prospectId, options }: { prospectId: string; options: ProspectOptions | undefined }) {
   const history = useGetProspectHistory(prospectId);
   if (history.isLoading) return <Skeleton className="my-3 h-24 w-full" />;

@@ -6,4 +6,7 @@
  */
 import type { PersonRef } from './personRef';
 
+/**
+ * The SDR; in the Marketing Inbound list, a shared account's marketing SDR.
+ */
 export type AccountListItemSdr = PersonRef | null;

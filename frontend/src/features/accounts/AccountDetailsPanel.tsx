@@ -16,11 +16,12 @@ import { useRefreshAccounts } from "./useRefreshAccounts";
 
 type Field = Exclude<keyof AccountPatch, "version">;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <section className="px-4 py-4 md:px-5">
       <h2 className="mb-2 text-xs font-medium text-fg-muted">{title}</h2>
       <dl className="flex flex-col gap-0.5">{children}</dl>
+      {note ? <p className="mt-1.5 text-xs text-fg-muted">{note}</p> : null}
     </section>
   );
 }
@@ -38,7 +39,8 @@ interface Props {
   account: AccountDetail;
   options: AccountOptions | undefined;
   team: TeamMember[] | undefined;
-  isAdmin: boolean;
+  /** Who may set the account's own AE and SDR, and a shared account's marketing pair (access.ts ownerRights). */
+  owners: { own: boolean; marketing: boolean };
   canEdit: boolean;
   save: (field: Field, value: AccountPatch[Field]) => Promise<unknown>;
 }
@@ -89,7 +91,7 @@ function Events({ account, options, canEdit }: { account: AccountDetail; options
 }
 
 /** Owners, firmographics (editable in place, with sources) and enrichment. */
-export function AccountDetailsPanel({ account, options, team, isAdmin, canEdit, save }: Props) {
+export function AccountDetailsPanel({ account, options, team, owners, canEdit, save }: Props) {
   const text = (field: Field & keyof AccountDetail, label: string) => (
     <Row label={label}>
       <InlineEdit label={label} value={account[field] as string | null} readOnly={!canEdit} onSave={(value) => save(field, value)} />
@@ -106,18 +108,33 @@ export function AccountDetailsPanel({ account, options, team, isAdmin, canEdit, 
         </Row>
       </Section>
 
-      <Section title="Owners">
+      <Section title={account.shared ? "Sourcing team" : "Owners"}>
         <Row label="AE">
           <div className="py-0.5">
-            <OwnerCell accountId={account.id} role="ae" person={account.owner} team={team} canAssign={isAdmin} />
+            <OwnerCell accountId={account.id} role="ae" person={account.owner} team={team} canAssign={owners.own} />
           </div>
         </Row>
         <Row label="SDR">
           <div className="py-0.5">
-            <OwnerCell accountId={account.id} role="sdr" person={account.sdr} team={team} canAssign={isAdmin} />
+            <OwnerCell accountId={account.id} role="sdr" person={account.sdr} team={team} canAssign={owners.own} />
           </div>
         </Row>
       </Section>
+
+      {account.shared ? (
+        <Section title="Marketing team" note="It's in Marketing Inbound too. The marketing AE and SDR work its marketing prospects; the sourcing team keeps the rest.">
+          <Row label="Marketing AE">
+            <div className="py-0.5">
+              <OwnerCell accountId={account.id} role="ae" person={account.marketing_owner} team={team} canAssign={owners.marketing} marketing />
+            </div>
+          </Row>
+          <Row label="Marketing SDR">
+            <div className="py-0.5">
+              <OwnerCell accountId={account.id} role="sdr" person={account.marketing_sdr} team={team} canAssign={owners.marketing} marketing />
+            </div>
+          </Row>
+        </Section>
+      ) : null}
 
       <Section title="Details">
         {text("industry", "Industry")}

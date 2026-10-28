@@ -24,7 +24,7 @@ from gtm.modules.prospecting.schemas import (
 from gtm.modules.prospecting.service import run_read
 from gtm.modules.prospects import commands as prospects
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.prospects.service import ensure_can_edit
+from gtm.modules.prospects.service import ensure_can_edit, may_edit
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
 from gtm.platform.db import SessionFactory
@@ -119,10 +119,9 @@ async def queue_bulk_prospect_enrichment(
 ) -> tuple[list[EnrichmentRun], int]:
     """A run per prospect the actor may edit that isn't already enriching; returns the runs and the skipped count."""
     wanted = list(dict.fromkeys(prospect_ids))
-    rows = await session.execute(
-        select(ProspectRecord.id, ProspectRecord.assigned_to_id, ProspectRecord.sdr_id).where(ProspectRecord.id.in_(wanted))
-    )
-    editable = {row.id for row in rows if actor.is_admin or actor.user_id in (row.assigned_to_id, row.sdr_id)}
+    p = ProspectRecord
+    rows = await session.execute(select(p.id, p.assigned_to_id, p.sdr_id, p.lead_origin).where(p.id.in_(wanted)))
+    editable = {row.id for row in rows if may_edit(actor, row.assigned_to_id, row.sdr_id, row.lead_origin)}
     busy = set(
         await session.scalars(
             select(EnrichmentRun.prospect_id).where(

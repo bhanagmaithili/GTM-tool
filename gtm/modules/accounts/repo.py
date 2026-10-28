@@ -14,6 +14,7 @@ from sqlalchemy.orm import aliased
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.facets import apply_facets
 from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
+from gtm.modules.accounts.marketing import in_marketing_inbound, outside_marketing_only, owner_column
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.schemas import AccountSort
 from gtm.modules.accounts.vocabulary import (
@@ -144,11 +145,13 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
                 a.recommended_outreach_lane.ilike(like),
             )
         )
+    # In Marketing Inbound, "mine" and the AE and SDR filters go by a shared account's marketing pair.
+    ae, sdr = owner_column("ae", filters.origin == "marketing"), owner_column("sdr", filters.origin == "marketing")
     if filters.mine_for:
-        stmt = stmt.where(or_(a.assigned_to_id == filters.mine_for, a.sdr_id == filters.mine_for))
+        stmt = stmt.where(or_(ae == filters.mine_for, sdr == filters.mine_for))
     for clause in (
-        _ids_or_unassigned(a.assigned_to_id, filters.ae_ids),
-        _ids_or_unassigned(a.sdr_id, filters.sdr_ids),
+        _ids_or_unassigned(ae, filters.ae_ids),
+        _ids_or_unassigned(sdr, filters.sdr_ids),
         _values_or_empty(a.icp_tier, filters.tiers),
         _values_or_empty(a.disposition, filters.dispositions),
         _values_or_empty(a.recommended_outreach_lane, filters.lanes),
@@ -171,12 +174,10 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
                 func.cardinality(a.events) == 0 if EMPTY in filters.events else false(),
             )
         )
-    # Marketing Inbound accounts live on their own view: "marketing" shows only
-    # them, "all" everything, and the default list leaves them out.
-    if filters.origin == "marketing":
-        stmt = stmt.where(a.lead_origin == "marketing")
-    elif filters.origin != "all":
-        stmt = stmt.where(or_(a.lead_origin.is_(None), a.lead_origin != "marketing"))
+    # Marketing Inbound has its own view (marketing-only and shared accounts), "all" is everything, and the default
+    # list leaves marketing-only accounts out, bar the old ones an SDR worked (see accounts/marketing.py).
+    if filters.origin != "all":
+        stmt = stmt.where(in_marketing_inbound() if filters.origin == "marketing" else outside_marketing_only())
     if filters.batch_id:
         stmt = stmt.where(a.sourcing_batch_id == filters.batch_id)
     if filters.enriched is not None:
@@ -226,8 +227,8 @@ async def list_page(session: AsyncSession, filters: AccountFilters, sort: Accoun
     stmt = (
         apply_sort(filtered, sort)
         .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a))
-        .outerjoin(owner, owner.id == AccountRecord.assigned_to_id)
-        .outerjoin(sdr, sdr.id == AccountRecord.sdr_id)
+        .outerjoin(owner, owner.id == owner_column("ae", filters.origin == "marketing"))
+        .outerjoin(sdr, sdr.id == owner_column("sdr", filters.origin == "marketing"))
         .limit(limit)
         .offset(offset)
     )

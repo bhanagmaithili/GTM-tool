@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createIntegrationKey, useGetLeadSources } from "@/shared/api/generated/intake/intake";
 import type { KeyCreated } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { secondChoices, secondKind } from "@/shared/lib/channels";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
 
 /** A key for one sender, filed under a marketing source. The key is shown once, here. */
@@ -12,12 +13,15 @@ export function NewKeyDialog({ onClose, onCreated }: { onClose: () => void; onCr
   const [name, setName] = useState("");
   const [source, setSource] = useState("other");
   const [detail, setDetail] = useState("Website");
+  const [item, setItem] = useState("");
   const [made, setMade] = useState<KeyCreated | null>(null);
   const [error, setError] = useState<string | null>(null);
   const options = sources.data ?? [];
   const picked = options.find((option) => option.value === source);
   const needsDetail = Boolean(picked?.flags?.needs_detail || picked?.flags?.needs_event);
-  const channel = needsDetail ? `${source}:${detail.trim()}` : source;
+  // A channel with options files its leads under one of them, as marketing leads need.
+  const pickOption = secondKind(picked) === "option";
+  const channel = needsDetail ? `${source}:${detail.trim()}` : pickOption ? `${source}:${item}` : source;
 
   const create = async () => {
     setError(null);
@@ -49,7 +53,7 @@ export function NewKeyDialog({ onClose, onCreated }: { onClose: () => void; onCr
         ) : (
           <>
             <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" disabled={!name.trim() || (needsDetail && !detail.trim())} onClick={() => void create()}>
+            <Button variant="primary" disabled={!name.trim() || (needsDetail && !detail.trim()) || (pickOption && !item)} onClick={() => void create()}>
               Create the key
             </Button>
           </>
@@ -71,7 +75,7 @@ export function NewKeyDialog({ onClose, onCreated }: { onClose: () => void; onCr
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Its leads are filed under">
-              <Select value={source} onChange={(event) => setSource(event.target.value)}>
+              <Select value={source} onChange={(event) => (setSource(event.target.value), setItem(""))}>
                 {options.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -82,6 +86,17 @@ export function NewKeyDialog({ onClose, onCreated }: { onClose: () => void; onCr
             {needsDetail ? (
               <Field label={picked?.flags?.needs_event ? "Event" : "Which"}>
                 <Input value={detail} onChange={(event) => setDetail(event.target.value)} />
+              </Field>
+            ) : pickOption ? (
+              <Field label="Option">
+                <Select value={item} onChange={(event) => setItem(event.target.value)}>
+                  <option value="">Pick the option</option>
+                  {secondChoices(picked, [], "").map((choice) => (
+                    <option key={choice} value={choice}>
+                      {choice}
+                    </option>
+                  ))}
+                </Select>
               </Field>
             ) : null}
           </div>

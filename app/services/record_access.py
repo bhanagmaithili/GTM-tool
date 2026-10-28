@@ -51,24 +51,38 @@ def authorize_prospect_delete(user, record=None, marketing_scope: bool = False) 
         raise HTTPException(403, "Only AEs, SDRs and admins can delete prospects.")
 
 
-ACCOUNT_OWNER_FIELDS = frozenset({
-    "assigned_to_id", "assigned_rep", "assigned_rep_email", "assigned_rep_name",
-    "sdr_id", "sdr_email", "sdr_name", "sdr_assigned_at",
+MARKETING_OWNER_FIELDS = frozenset({
     "marketing_ae_id", "marketing_ae_name", "marketing_ae_email",
     "marketing_sdr_id", "marketing_sdr_name", "marketing_sdr_email",
 })
+ACCOUNT_OWNER_FIELDS = frozenset({
+    "assigned_to_id", "assigned_rep", "assigned_rep_email", "assigned_rep_name",
+    "sdr_id", "sdr_email", "sdr_name", "sdr_assigned_at",
+}) | MARKETING_OWNER_FIELDS
+
+
+def may_assign_account(user, company=None, marketing_scope: bool = False) -> bool:
+    """Admins set any account's owners. The marketing role sets Marketing Inbound's owners only: a marketing-only
+    account's AE and SDR, and a shared account's MARKETING pair (``marketing_scope``: the request comes from Marketing
+    Inbound, which writes that pair). It never sets a shared or regular account's own (sourcing) AE or SDR. With no
+    company (a bulk request), ``marketing_scope`` lets it in and each account is checked again before it's written."""
+    if getattr(user, "is_admin", False):
+        return True
+    if not is_marketing_role(user):
+        return False
+    if company is None:
+        return marketing_scope
+    return getattr(company, "lead_origin", None) == "marketing" or (marketing_scope and getattr(company, "marketing_shared_at", None) is not None)
 
 
 def authorize_account_assignment(user, company=None, marketing_scope: bool = False) -> None:
-    if getattr(user, "is_admin", False):
-        return
-    if is_marketing_role(user) and (marketing_scope or (company is not None and is_marketing_record(company))):
-        return
-    raise HTTPException(403, "Only admins can assign or unassign account owners.")
+    if not may_assign_account(user, company, marketing_scope):
+        raise HTTPException(403, "Only admins can assign or unassign account owners.")
 
 
 def authorize_account_owner_update(user, company, update_data) -> None:
-    # Full edit forms may echo unchanged owner labels; only changes require admin.
-    if any(key in update_data and update_data[key] != getattr(company, key, None)
-           for key in ACCOUNT_OWNER_FIELDS):
-        authorize_account_assignment(user, company)
+    # Full edit forms may echo unchanged owner labels; only changes need assignment rights. Changing only the
+    # marketing pair is Marketing Inbound's business; any other owner field is the account's sourcing pair.
+    changed = {key for key in ACCOUNT_OWNER_FIELDS if key in update_data and update_data[key] != getattr(company, key, None)}
+    if changed:
+        authorize_account_assignment(user, company, marketing_scope=changed <= MARKETING_OWNER_FIELDS)

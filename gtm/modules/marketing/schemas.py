@@ -72,6 +72,7 @@ class MarketingAccount(BaseModel):
     demo_scheduled: bool
     demo_done: bool
     won: bool
+    shared: bool = Field(description="A regular account in Accounts too; sdr and owner are its marketing AE and SDR.")
 
 
 class DealAccount(BaseModel):

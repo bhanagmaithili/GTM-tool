@@ -16,16 +16,19 @@ interface OwnerCellProps {
   canAssign: boolean;
   /** In a list row, an empty slot stays blank until the row is hovered. */
   compact?: boolean;
+  /** A shared account's marketing AE or SDR, which only its marketing prospects follow. */
+  marketing?: boolean;
 }
 
 /** An account's AE or SDR; admins reassign from a picker right in the cell. */
-export function OwnerCell({ accountId, role, person, team, canAssign, compact = false }: OwnerCellProps) {
+export function OwnerCell({ accountId, role, person, team, canAssign, compact = false, marketing = false }: OwnerCellProps) {
   const refresh = useRefreshAccounts();
   const [open, setOpen] = useState(false);
   const assign = useMutation({
-    mutationFn: (userId: string | null) => assignAccount(accountId, role, userId),
+    mutationFn: (userId: string | null) => assignAccount(accountId, role, userId, marketing ? "marketing" : undefined),
     onSuccess: () => {
-      toast.success(role === "ae" ? "AE updated" : "SDR updated; the account's prospects follow");
+      const slot = `${marketing ? "Marketing " : ""}${role === "ae" ? "AE" : "SDR"}`;
+      toast.success(role === "ae" ? `${slot} updated` : `${slot} updated; ${marketing ? "its marketing prospects follow" : "the account's prospects follow"}`);
       refresh(accountId);
     },
     onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't change the owner"),

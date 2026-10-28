@@ -1,4 +1,4 @@
-"""Prospect queries: list, counts, options, the record and its history."""
+"""Prospect queries: list, counts, options and the record. Its history is in ``history``."""
 from __future__ import annotations
 
 import uuid
@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from gtm.modules.accounts.marketing import MARKETING, is_marketing_role
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospects import repo
 from gtm.modules.prospects.models import ProspectRecord
@@ -25,18 +26,13 @@ from gtm.modules.prospects.schemas import (
 )
 from gtm.modules.prospects.vocabulary import ENTITY
 from gtm.platform import picklists
-from gtm.platform.audit import history as audit_history
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.pagination import Page, PageParams
-from gtm.platform.schemas import FieldSource, HistoryEntry, PersonRef
+from gtm.platform.schemas import FieldSource, PersonRef
 
 PROVENANCE_KEY = "_provenance"
-# Owner slots are ids in the table; history shows the people's names instead.
-_PERSON_FIELDS = ("assigned_to_id", "sdr_id")
-# Bookkeeping the record already shows elsewhere, or that only mirrors another field.
-_UNLISTED_FIELDS = {"enriched_at", "sdr_name", "assigned_rep_email", "sdr_assigned_at", "call_last_at", "linkedin_last_at"}
 
 
 def _person(user: UserRecord | None) -> PersonRef | None:
@@ -150,10 +146,14 @@ async def load(session: AsyncSession, prospect_id: uuid.UUID, *, lock: bool = Fa
     return prospect
 
 
+def may_edit(actor: Actor, assigned_to_id: uuid.UUID | None, sdr_id: uuid.UUID | None, lead_origin: str | None) -> bool:
+    """Same rule as the legacy app: the prospect's AE or SDR, an admin, or the marketing role on a marketing prospect."""
+    return actor.is_admin or (is_marketing_role(actor) and lead_origin == MARKETING) or actor.user_id in (assigned_to_id, sdr_id)
+
+
 async def ensure_can_edit(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) -> ProspectRecord:
-    """Same rule as the legacy app: the prospect's AE or SDR, or an admin, may edit it."""
     prospect = await load(session, prospect_id)
-    if not actor.is_admin and actor.user_id not in (prospect.assigned_to_id, prospect.sdr_id):
+    if not may_edit(actor, prospect.assigned_to_id, prospect.sdr_id, prospect.lead_origin):
         raise Forbidden("Only the prospect's AE or SDR, or an admin, can edit this prospect.")
     return prospect
 
@@ -199,42 +199,3 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
         notes=notes_of(p),
         version=p.version,
     )
-
-
-async def get_history(session: AsyncSession, prospect_id: uuid.UUID, *, limit: int = 50) -> list[HistoryEntry]:
-    rows = await audit_history(session, "contacts", prospect_id, limit=limit)
-    people: set[uuid.UUID] = set()
-    for row in rows:
-        if row.actor_id:
-            people.add(row.actor_id)
-        for field in _PERSON_FIELDS:
-            for side in ("from", "to"):
-                value = ((row.changes or {}).get(field) or {}).get(side)
-                if value:
-                    people.add(uuid.UUID(str(value)))
-    names = {u.id: u for u in await session.scalars(select(UserRecord).where(UserRecord.id.in_(people)))} if people else {}
-
-    entries = []
-    for row in rows:
-        actor = _person(names.get(row.actor_id)) if row.actor_id else None
-        if row.action != "update":
-            kind = "created" if row.action == "insert" else "deleted"
-            entries.append(HistoryEntry(occurred_at=row.occurred_at, actor=actor, kind=kind))
-            continue
-        changes = {k: v for k, v in (row.changes or {}).items() if k not in _UNLISTED_FIELDS}
-        for field in _PERSON_FIELDS:
-            if field in changes:
-                changes[field] = {
-                    side: (names[uuid.UUID(str(v))].name if v and uuid.UUID(str(v)) in names else None)
-                    for side, v in changes[field].items()
-                }
-        if not changes:
-            continue
-        if "account_status" in changes:
-            reason = (changes.pop("account_status_reason", None) or {}).get("to")
-            status = {"account_status": changes.pop("account_status")}
-            entries.append(HistoryEntry(occurred_at=row.occurred_at, actor=actor, kind="status", changes=status, reason=reason))
-            if not changes:
-                continue
-        entries.append(HistoryEntry(occurred_at=row.occurred_at, actor=actor, kind="changed", changes=changes))
-    return entries

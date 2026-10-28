@@ -124,7 +124,7 @@ async def create_integration_key(body: KeyCreate, session: DbSession, actor: Cur
     options = await service.sources(session)
     channel = service.serialize_channel(body.channel, options)
     if channel is None:
-        raise Unprocessable("Pick one of the marketing sources, or Other or Events with a name.")
+        raise Unprocessable("Pick one of the marketing channels (and its option, when it has some), or Other or Events with a name.")
     raw, prefix, digest = keys.new_key()
     key = IntegrationKeyRecord(id=uuid.uuid4(), name=" ".join(body.name.split()), channel=channel, prefix=prefix, key_hash=digest, created_by_id=actor.user_id,
                                created_at=datetime.now(UTC))  # fmt: skip

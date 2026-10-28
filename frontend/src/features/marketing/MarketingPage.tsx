@@ -1,5 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Building2, Inbox, Megaphone, MoreHorizontal, Plus, Tags, Users } from "lucide-react";
+import { Building2, Inbox, Megaphone, Plus, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -7,10 +7,10 @@ import { AddProspectDialog } from "@/features/prospects/AddProspectDialog";
 import { useGetLeadInbox } from "@/shared/api/generated/intake/intake";
 import { useGetMarketingSummary } from "@/shared/api/generated/marketing/marketing";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { adminHere } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
-import { Button, ErrorState, IconMark, Menu, MenuContent, MenuItem, MenuTrigger, Page, PageHeader, Segmented, Skeleton } from "@/shared/ui";
+import { Button, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton } from "@/shared/ui";
 import { ChannelTable } from "./ChannelTable";
-import { EventTagsDialog } from "./EventTagsDialog";
 import { LeadFunnel } from "./LeadFunnel";
 import { MarketingDrill, type Drill } from "./MarketingDrill";
 import { MarketingPipeline } from "./MarketingPipeline";
@@ -23,14 +23,14 @@ const FIVE_MINUTES = 5 * 60_000;
 /** Marketing's home: the leads it brought in, how fast sales picks them up, and what they turn into. */
 export function MarketingPage() {
   const { data: me } = useMe();
-  const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
+  // Admins, and the marketing role here: it adds leads and hands them to reps as an admin would.
+  const manages = adminHere(me, true);
   const { range, setRange } = useMarketingRange();
   const refresh = useRefreshMarketing();
   const summary = useGetMarketingSummary({ days: range.days }, { query: { placeholderData: keepPreviousData } });
-  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES, enabled: isAdmin } });
+  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES, enabled: manages } });
   const [drill, setDrill] = useState<Drill | null>(null);
   const [adding, setAdding] = useState(false);
-  const [importing, setImporting] = useState(false);
   const s = summary.data;
   const waiting = useGetLeadInbox({ status: "pending", limit: 1 }, { query: { staleTime: 60_000 } }).data?.counts.pending ?? 0;
 
@@ -62,24 +62,10 @@ export function MarketingPage() {
                 <Users /> Prospects
               </Link>
             </Button>
-            {isAdmin ? (
-              <>
-                <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
-                  <Plus /> Add lead
-                </Button>
-                <Menu>
-                  <MenuTrigger asChild>
-                    <Button size="icon" variant="secondary" aria-label="More marketing actions">
-                      <MoreHorizontal />
-                    </Button>
-                  </MenuTrigger>
-                  <MenuContent align="end">
-                    <MenuItem onSelect={() => setImporting(true)}>
-                      <Tags /> Import from event tags
-                    </MenuItem>
-                  </MenuContent>
-                </Menu>
-              </>
+            {manages ? (
+              <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
+                <Plus /> Add lead
+              </Button>
             ) : null}
           </>
         }
@@ -106,7 +92,7 @@ export function MarketingPage() {
               onOpen={(tile) => setDrill({ kind: "deals", title: tile.label, milestone: tile.key })}
             />
             <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <PickupQueue days={range.days} pickup={s.pickup} windowHours={s.pickup_window_hours} team={isAdmin ? team : undefined} />
+              <PickupQueue days={range.days} pickup={s.pickup} windowHours={s.pickup_window_hours} team={manages ? team : undefined} />
               <ChannelTable
                 channels={s.channels}
                 onOpen={(row, step) =>
@@ -119,7 +105,6 @@ export function MarketingPage() {
       </div>
       {drill ? <MarketingDrill drill={drill} days={range.days} onClose={() => setDrill(null)} /> : null}
       {adding ? <AddProspectDialog origin="marketing" allowNewAccount onAdded={refresh} onClose={() => setAdding(false)} /> : null}
-      {importing ? <EventTagsDialog onClose={() => setImporting(false)} /> : null}
     </Page>
   );
 }

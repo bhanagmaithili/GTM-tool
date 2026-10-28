@@ -10,8 +10,10 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { accountTombstone } from "@/shared/api/legacyAccounts";
 import { formatDate, formatNumber } from "@/shared/lib/format";
+import { isMarketingRole } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
+import { canDeleteAccount, canEditAccount, ownerRights } from "./access";
 import { AccountDeals } from "./AccountDeals";
 import { AccountDetailsPanel } from "./AccountDetailsPanel";
 import { AccountDialogs, type AccountDialog } from "./AccountDialogs";
@@ -48,8 +50,9 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
   const research = useResearchAccount(account.id);
 
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
-  // View-as is read-only, and only the account's AE/SDR or an admin may edit it.
-  const canEdit = Boolean(me && !me.impersonated_by && (me.is_admin || account.owner?.id === me.id || account.sdr?.id === me.id));
+  // The server's rules (access.ts): its owners or an admin edit it, and the marketing role works Marketing Inbound's accounts.
+  const canEdit = canEditAccount(me, account);
+  const owners = ownerRights(me, account);
   const tabParam = params.get("tab");
   const tab: Tab = TABS.includes(tabParam as Tab) ? (tabParam as Tab) : "overview";
   const openTab = (next: string) =>
@@ -69,7 +72,8 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
         account={account}
         options={options}
         canEdit={canEdit}
-        isAdmin={isAdmin}
+        canMerge={isAdmin}
+        canDelete={canDeleteAccount(me, account)}
         backTo={backTo}
         onChangeStatus={() => setChangingStatus(true)}
         onEditAll={() => setEditingAll(true)}
@@ -122,7 +126,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
           </Tabs>
         </div>
         <aside aria-label="Account details" className="w-full shrink-0 border-t border-line lg:w-[22rem] lg:border-t-0 lg:border-l">
-          <AccountDetailsPanel account={account} options={options} team={team} isAdmin={isAdmin} canEdit={canEdit} save={save} />
+          <AccountDetailsPanel account={account} options={options} team={team} owners={owners} canEdit={canEdit} save={save} />
         </aside>
       </div>
       {canEdit ? (
@@ -167,7 +171,7 @@ export function AccountRecordPage() {
   const { data: me } = useMe();
   const account = useGetAccount(id);
   const { data: options } = useGetAccountOptions({ query: { staleTime: FIVE_MINUTES } });
-  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES, enabled: Boolean(me?.is_admin) } });
+  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES, enabled: Boolean(me?.is_admin || isMarketingRole(me)) } });
 
   const from = (location.state as { from?: unknown } | null)?.from;
   const backTo = typeof from === "string" && (from === "" || from.startsWith("?")) ? `/accounts${from}` : "/accounts";

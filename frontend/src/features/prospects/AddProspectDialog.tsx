@@ -2,11 +2,15 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { AccountPicker, type PickedAccount } from "@/features/accounts/AccountPicker";
+import { ChannelFields } from "@/features/marketing/ChannelFields";
 import { useGetDealOptions } from "@/shared/api/generated/deals/deals";
 import { isApiError } from "@/shared/api/http";
 import { addLeadWithNewAccount } from "@/shared/api/legacyMarketing";
 import { createProspect } from "@/shared/api/legacyProspects";
-import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
+import { channelProblem, tidyChannel } from "@/shared/lib/channels";
+import { Button, Dialog, Field, Input, toast } from "@/shared/ui";
+import { LeadOwnerFields } from "./LeadOwnerFields";
+import { NO_OWNERS, ownerIds } from "./leadOwners";
 import { useRefreshProspects } from "./useRefreshProspects";
 
 interface Props {
@@ -19,7 +23,7 @@ interface Props {
   onAdded?: () => void;
 }
 
-const blank = { first: "", last: "", email: "", phone: "", title: "", linkedin: "", channel: "", detail: "" };
+const blank = { first: "", last: "", email: "", phone: "", title: "", linkedin: "", channel: "" };
 const host = (website: string) =>
   website
     .trim()
@@ -40,9 +44,10 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
   const [company, setCompany] = useState<{ name: string; website: string } | null>(null);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Marketing leads: their own AE and SDR, else the account's marketing pair.
+  const [owners, setOwners] = useState(NO_OWNERS);
   const set = (patch: Partial<typeof blank>) => setForm((current) => ({ ...current, ...patch }));
 
-  const needsDetail = form.channel === "events" || form.channel === "other";
   const problem = company
     ? !company.name.trim()
       ? "Name the company"
@@ -57,11 +62,11 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
       ? "Give them a name"
       : marketing && (!form.first.trim() || !form.last.trim())
         ? "Marketing leads need a first and last name"
-        : marketing && (!form.channel || (needsDetail && !form.detail.trim()))
-          ? "Pick the channel they came from"
+        : marketing
+          ? channelProblem(form.channel, dealOptions?.marketing_sources)
           : null;
   const blocker = problem ?? personProblem;
-  const channel = needsDetail ? `${form.channel}:${form.detail.trim()}` : form.channel;
+  const channel = tidyChannel(form.channel);
 
   const person = {
     first_name: form.first.trim(),
@@ -72,8 +77,8 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
     linkedin_url: form.linkedin.trim() || null,
   };
   const add = (onAccount: PickedAccount | null) => {
-    if (company) return addLeadWithNewAccount({ ...person, account_name: company.name.trim(), website: company.website.trim(), marketing_channel: channel });
-    return onAccount ? createProspect({ ...person, company_id: onAccount.id, ...(marketing ? { marketing_channel: channel } : {}) }, origin) : null;
+    if (company) return addLeadWithNewAccount({ ...person, ...ownerIds(owners), account_name: company.name.trim(), website: company.website.trim(), marketing_channel: channel });
+    return onAccount ? createProspect({ ...person, company_id: onAccount.id, ...(marketing ? { marketing_channel: channel, ...ownerIds(owners) } : {}) }, origin) : null;
   };
 
   const save = async () => {
@@ -128,7 +133,8 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
               <Input aria-label="Website" placeholder="Website, like acme.com" value={company.website} onChange={(e) => setCompany({ ...company, website: e.target.value })} />
             </div>
           ) : (
-            <AccountPicker value={account} onChange={setAccount} invalid={tried && !account} />
+            // A marketing lead may join any account: a regular one becomes a shared account.
+            <AccountPicker value={account} onChange={setAccount} invalid={tried && !account} origin={marketing ? "all" : undefined} />
           )}
         </Field>
         {marketing && allowNewAccount ? (
@@ -138,6 +144,9 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
             </button>
             {company ? <span className="text-fg-muted">Adding it starts its research and enrichment, as adding an account by hand does (uses Apollo credits).</span> : null}
           </div>
+        ) : null}
+        {marketing ? (
+          <LeadOwnerFields value={owners} onChange={setOwners} regularAccount={Boolean(!company && account?.lead_origin !== undefined && account.lead_origin !== "marketing")} />
         ) : null}
         <Field label="Title">
           <Input value={form.title} onChange={(e) => set({ title: e.target.value })} />
@@ -152,34 +161,7 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
           <Input value={form.linkedin} onChange={(e) => set({ linkedin: e.target.value })} placeholder="linkedin.com/in/…" />
         </Field>
         {marketing ? (
-          <>
-            <Field label="Channel">
-              <Select value={form.channel} onChange={(e) => set({ channel: e.target.value, detail: "" })}>
-                <option value="">Where did they come from?</option>
-                {dealOptions?.marketing_sources.map((source) => (
-                  <option key={source.value} value={source.value}>
-                    {source.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {form.channel === "events" ? (
-              <Field label="Event">
-                <Select value={form.detail} onChange={(e) => set({ detail: e.target.value })}>
-                  <option value="">Pick the event</option>
-                  {dealOptions?.events.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            ) : form.channel === "other" ? (
-              <Field label="Which channel">
-                <Input value={form.detail} onChange={(e) => set({ detail: e.target.value })} />
-              </Field>
-            ) : null}
-          </>
+          <ChannelFields value={form.channel} onChange={(channel) => set({ channel })} channels={dealOptions?.marketing_sources} events={dealOptions?.events} invalid={tried} />
         ) : null}
       </div>
     </Dialog>

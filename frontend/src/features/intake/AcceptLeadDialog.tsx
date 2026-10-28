@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { useMarketingChannels } from "@/features/marketing/useChannels";
 import { decideInboundLead } from "@/shared/api/generated/intake/intake";
 import type { InboundLead } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { assignAccount, assignProspect } from "@/shared/api/legacy";
 import { addLeadWithNewAccount } from "@/shared/api/legacyMarketing";
 import { createProspect } from "@/shared/api/legacyProspects";
-import { Button, Dialog, Field, Input, toast } from "@/shared/ui";
-import { acceptPath, leadName } from "./leads";
+import { channelFor, parseChannel, secondChoices, secondKind, serializeChannel } from "@/shared/lib/channels";
+import { useMe } from "@/shared/session/me";
+import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
+import { acceptPath, leadName, setsAccountOwner } from "./leads";
 import { RoutingPick } from "./RoutingPick";
 import { useLeadRouting, type RoutingChoice } from "./useRouting";
 
@@ -20,10 +23,10 @@ const EXPLAIN = {
 } as const;
 
 /** Sets the owner the routing chose; a failure here doesn't undo the accept, it says what's left to do. */
-async function assignOwner(choice: RoutingChoice, accountId: string | null | undefined, prospectId: string) {
+async function assignOwner(choice: RoutingChoice, accountId: string | null | undefined, prospectId: string, setsAccount: boolean) {
   if (!choice.assigneeId || choice.inherited) return;
   try {
-    if (choice.ownsAccount && accountId) await assignAccount(accountId, choice.role, choice.assigneeId);
+    if (choice.ownsAccount && accountId && setsAccount) await assignAccount(accountId, choice.role, choice.assigneeId);
     await assignProspect(prospectId, choice.role, choice.assigneeId);
   } catch (problem) {
     toast.warning("Accepted, but the owner wasn't set", { description: isApiError(problem) ? problem.message : "An admin can assign it from the account." });
@@ -34,6 +37,7 @@ async function assignOwner(choice: RoutingChoice, accountId: string | null | und
 export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: InboundLead; admin: boolean; onClose: () => void; onDone: () => void }) {
   const path = acceptPath(lead);
   const routing = useLeadRouting(lead, path);
+  const { data: me } = useMe();
   const [draft, setDraft] = useState({
     first_name: lead.first_name ?? "",
     last_name: lead.last_name ?? "",
@@ -47,6 +51,12 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
   const [error, setError] = useState<string | null>(null);
   const patch = (change: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...change }));
   const needsAdmin = path === "marketing_account" || path === "new";
+  // A marketing lead needs its channel's option; one filed before the channel had options asks for it here.
+  const channels = useMarketingChannels(needsAdmin);
+  const [option, setOption] = useState("");
+  const parsed = parseChannel(lead.channel);
+  const filedUnder = channelFor(channels, parsed.base);
+  const pickOption = needsAdmin && !parsed.detail && secondKind(filedUnder) === "option";
   const person = {
     first_name: draft.first_name.trim(),
     last_name: draft.last_name.trim(),
@@ -54,7 +64,7 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
     phone: draft.phone.trim() || null,
     title: draft.title.trim() || null,
   };
-  const channel = lead.channel ?? "other:Website";
+  const channel = pickOption ? serializeChannel(parsed.base, option, channels) : (lead.channel ?? "other:Website");
 
   const run = async (status: "accepted" | "duplicate") => {
     setBusy(true);
@@ -85,7 +95,8 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
           routing_reason: choice.assigneeId ? choice.reason : null,
           territory: choice.territory,
         });
-        await assignOwner(choice, accountId, created.id);
+        // A sales (maybe shared) account's own owners are the sourcing team's: the marketing role leaves them be.
+        await assignOwner(choice, accountId, created.id, setsAccountOwner(path, Boolean(me?.is_admin && !me.impersonated_by)));
       }
       toast.success(status === "duplicate" ? "Marked as a duplicate" : `${leadName(lead)} is now a prospect`);
       onDone();
@@ -113,7 +124,7 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
           ) : (
             <Button
               variant="primary"
-              disabled={busy || blocked || !person.first_name || (path === "new" && !(draft.company.trim() && draft.website.trim() && routing.where))}
+              disabled={busy || blocked || !person.first_name || (pickOption && !option) || (path === "new" && !(draft.company.trim() && draft.website.trim() && routing.where))}
               onClick={() => void run("accepted")}
             >
               {busy ? "Adding…" : path === "new" ? "Create the account and add" : `Add to ${lead.account?.name ?? "the account"}`}
@@ -125,7 +136,7 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
       <div className="flex flex-col gap-3">
         {error ? <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
         {blocked ? (
-          <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">Only admins can add leads to marketing accounts, so an admin needs to accept this one.</p>
+          <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">Only admins and the marketing team can add leads to marketing accounts, so one of them needs to accept this one.</p>
         ) : null}
         {path === "existing" && lead.prospect ? (
           <Link to={`/prospects/${lead.prospect.id}`} className="text-sm text-fg underline underline-offset-2">
@@ -159,6 +170,18 @@ export function AcceptLeadDialog({ lead, admin, onClose, onDone }: { lead: Inbou
             ) : null}
             <RoutingPick lead={lead} isNew={path === "new"} routing={routing} />
             <p className="text-xs text-fg-muted">Channel: {lead.channel_label ?? "Other · Website"}</p>
+            {pickOption && filedUnder ? (
+              <Field label={`${filedUnder.label} option`} hint="This channel has options now; pick the one this lead came from.">
+                <Select value={option} onChange={(event) => setOption(event.target.value)}>
+                  <option value="">Pick the option</option>
+                  {secondChoices(filedUnder, [], "").map((choice) => (
+                    <option key={choice} value={choice}>
+                      {choice}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
           </>
         )}
       </div>

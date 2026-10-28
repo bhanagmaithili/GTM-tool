@@ -213,7 +213,8 @@ export const useResetSettingField = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Replace a field's options (admins). Values never change; new options get one from their label.
+ * Replace a field's options (admins, or anyone for a field open to everyone). Values never change; new options get one
+from their label. Renamed choices carry through to records.
  * @summary Save Setting Field
  */
 export const getSaveSettingFieldUrl = (entity: string,

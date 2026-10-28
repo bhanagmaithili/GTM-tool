@@ -15,6 +15,17 @@ describe("new deal form", () => {
     expect(missingFields({ ...form, marketingSource: "events:SaaStr" }, "Marketing Lead (MQL)")).toEqual([]);
   });
 
+  it("needs a marketing channel's option once the channel has some", () => {
+    const channels = [
+      { value: "linkedin_ads", label: "LinkedIn Ads", items: ["Q4 Lead Gen"] },
+      { value: "google_ads", label: "Google Ads", items: [] },
+    ];
+    const form = { ...emptyDealForm(undefined, "mql", { id: "a", name: "Acme" }), ae: "u1", sdr: "u2", marketing: true, marketingSource: "linkedin_ads" };
+    expect(missingFields(form, "Marketing Lead (MQL)", channels)).toEqual(["marketing source"]);
+    expect(missingFields({ ...form, marketingSource: "linkedin_ads:Q4 Lead Gen" }, "Marketing Lead (MQL)", channels)).toEqual([]);
+    expect(missingFields({ ...form, marketingSource: "google_ads" }, "Marketing Lead (MQL)", channels)).toEqual([]);
+  });
+
   it("starts reps in their own slot", () => {
     const me = { id: "u1", role: "sdr" } as Parameters<typeof emptyDealForm>[0];
     expect(emptyDealForm(me)).toMatchObject({ sdr: "u1", ae: "" });

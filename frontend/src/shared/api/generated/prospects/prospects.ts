@@ -24,12 +24,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DeletedProspect,
   GetProspectSummaryParams,
   HTTPValidationError,
-  HistoryEntry,
+  ListDeletedProspectsParams,
   ListProspectsParams,
   PageProspectListItem,
   ProspectDetail,
+  ProspectHistoryEntry,
   ProspectOptions,
   ProspectPatch,
   ProspectSummary
@@ -147,6 +149,114 @@ export function useListProspects<TData = Awaited<ReturnType<typeof listProspects
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListProspectsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Prospects deleted for good, newest first: who deleted each, and when (admins, for Settings → Trash).
+ * @summary List Deleted Prospects
+ */
+export const getListDeletedProspectsUrl = (params?: ListDeletedProspectsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/prospects/deleted?${stringifiedParams}` : `/api/v2/prospects/deleted`
+}
+
+export const listDeletedProspects = async (params?: ListDeletedProspectsParams, options?: RequestInit): Promise<DeletedProspect[]> => {
+  
+  return apiFetch<DeletedProspect[]>(getListDeletedProspectsUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListDeletedProspectsQueryKey = (params?: ListDeletedProspectsParams,) => {
+    return [
+    `/api/v2/prospects/deleted`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListDeletedProspectsQueryOptions = <TData = Awaited<ReturnType<typeof listDeletedProspects>>, TError = HTTPValidationError>(params?: ListDeletedProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeletedProspects>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDeletedProspectsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDeletedProspects>>> = ({ signal }) => listDeletedProspects(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDeletedProspects>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDeletedProspectsQueryResult = NonNullable<Awaited<ReturnType<typeof listDeletedProspects>>>
+export type ListDeletedProspectsQueryError = HTTPValidationError
+
+
+export function useListDeletedProspects<TData = Awaited<ReturnType<typeof listDeletedProspects>>, TError = HTTPValidationError>(
+ params: undefined |  ListDeletedProspectsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeletedProspects>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDeletedProspects>>,
+          TError,
+          Awaited<ReturnType<typeof listDeletedProspects>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDeletedProspects<TData = Awaited<ReturnType<typeof listDeletedProspects>>, TError = HTTPValidationError>(
+ params?: ListDeletedProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeletedProspects>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDeletedProspects>>,
+          TError,
+          Awaited<ReturnType<typeof listDeletedProspects>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDeletedProspects<TData = Awaited<ReturnType<typeof listDeletedProspects>>, TError = HTTPValidationError>(
+ params?: ListDeletedProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeletedProspects>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Deleted Prospects
+ */
+
+export function useListDeletedProspects<TData = Awaited<ReturnType<typeof listDeletedProspects>>, TError = HTTPValidationError>(
+ params?: ListDeletedProspectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDeletedProspects>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDeletedProspectsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -546,6 +656,7 @@ export const useUpdateProspect = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Who added, changed or deleted the prospect, and when, from both change logs, newest first.
  * @summary Get Prospect History
  */
 export const getGetProspectHistoryUrl = (prospectId: string,) => {
@@ -556,9 +667,9 @@ export const getGetProspectHistoryUrl = (prospectId: string,) => {
   return `/api/v2/prospects/${prospectId}/history`
 }
 
-export const getProspectHistory = async (prospectId: string, options?: RequestInit): Promise<HistoryEntry[]> => {
+export const getProspectHistory = async (prospectId: string, options?: RequestInit): Promise<ProspectHistoryEntry[]> => {
   
-  return apiFetch<HistoryEntry[]>(getGetProspectHistoryUrl(prospectId),
+  return apiFetch<ProspectHistoryEntry[]>(getGetProspectHistoryUrl(prospectId),
   {      
     ...options,
     method: 'GET'

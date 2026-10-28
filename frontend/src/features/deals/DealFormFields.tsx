@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 
+import { ChannelFields } from "@/features/marketing/ChannelFields";
 import type { DealOptions, TeamMember } from "@/shared/api/generated/model";
 import { CURRENCIES } from "@/shared/lib/money";
 import { Field, Input, Select } from "@/shared/ui";
@@ -33,8 +34,6 @@ export function DealFormFields({ form, setForm, options, team, tried, stageLabel
   const error = (missing: boolean) => (tried && missing ? "Required" : undefined);
   const mql = isMqlStage(stageLabel);
   const people = (team ?? []).map((member) => ({ value: member.id, label: member.name }));
-  const [base, detail] = form.marketingSource.includes(":") ? form.marketingSource.split(/:(.*)/s) : [form.marketingSource, ""];
-  const setSource = (nextBase: string, nextDetail = "") => set({ marketingSource: nextBase === "events" || nextBase === "other" ? `${nextBase}:${nextDetail}` : nextBase });
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -105,24 +104,14 @@ export function DealFormFields({ form, setForm, options, team, tried, stageLabel
         </label>
       </div>
       {form.marketing ? (
-        <>
-          <Field label="Marketing source" error={error(!base)}>
-            <Select value={base} onChange={(event) => setSource(event.target.value)}>
-              <Choices values={options?.marketing_sources} empty="Pick the channel" />
-            </Select>
-          </Field>
-          {base === "events" ? (
-            <Field label="Event" error={error(!detail)}>
-              <Select value={detail} onChange={(event) => setSource("events", event.target.value)}>
-                <Choices values={(options?.events ?? []).map((event) => ({ value: event, label: event }))} empty="Pick the event" />
-              </Select>
-            </Field>
-          ) : base === "other" ? (
-            <Field label="Which channel" error={error(!detail.trim())}>
-              <Input value={detail} onChange={(event) => setSource("other", event.target.value)} placeholder="Describe it" />
-            </Field>
-          ) : null}
-        </>
+        <ChannelFields
+          label="Marketing source"
+          value={form.marketingSource}
+          onChange={(marketingSource) => set({ marketingSource })}
+          channels={options?.marketing_sources}
+          events={options?.events}
+          invalid={tried}
+        />
       ) : null}
     </div>
   );

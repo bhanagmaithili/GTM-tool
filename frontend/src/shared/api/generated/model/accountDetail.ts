@@ -24,6 +24,8 @@ import type { AccountDetailJourneyStage } from './accountDetailJourneyStage';
 import type { AccountDetailLastTouchAt } from './accountDetailLastTouchAt';
 import type { AccountDetailLeadOrigin } from './accountDetailLeadOrigin';
 import type { AccountDetailMarketingChannel } from './accountDetailMarketingChannel';
+import type { AccountDetailMarketingOwner } from './accountDetailMarketingOwner';
+import type { AccountDetailMarketingSdr } from './accountDetailMarketingSdr';
 import type { AccountDetailOutboundSummary } from './accountDetailOutboundSummary';
 import type { AccountDetailOwner } from './accountDetailOwner';
 import type { AccountDetailOwnershipStage } from './accountDetailOwnershipStage';
@@ -70,8 +72,13 @@ export interface AccountDetail {
   last_touch_at: AccountDetailLastTouchAt;
   lead_origin: AccountDetailLeadOrigin;
   marketing_channel: AccountDetailMarketingChannel;
+  /** A shared account's marketing AE (owner and sdr are its sourcing pair here). */
+  marketing_owner: AccountDetailMarketingOwner;
+  /** A shared account's marketing SDR. */
+  marketing_sdr: AccountDetailMarketingSdr;
   name: string;
   outbound_summary: AccountDetailOutboundSummary;
+  /** The AE; in the Marketing Inbound list (origin=marketing), a shared account's marketing AE. */
   owner: AccountDetailOwner;
   ownership_stage: AccountDetailOwnershipStage;
   pe_investors: AccountDetailPeInvestors;
@@ -81,7 +88,10 @@ export interface AccountDetail {
   recommended_outreach_lane: AccountDetailRecommendedOutreachLane;
   region: AccountDetailRegion;
   rep_feedback: AccountDetailRepFeedback;
+  /** The SDR; in the Marketing Inbound list, a shared account's marketing SDR. */
   sdr: AccountDetailSdr;
+  /** A regular account that is also in Marketing Inbound, where its own marketing AE and SDR work it. */
+  shared: boolean;
   strategic_investors: AccountDetailStrategicInvestors;
   tech_stack: string[];
   updated_at: string;

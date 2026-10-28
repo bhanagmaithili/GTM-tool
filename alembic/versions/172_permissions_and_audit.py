@@ -109,10 +109,14 @@ def with_new_permissions(saved: dict | None) -> dict:
 
 
 def without_new_permissions(saved: dict) -> dict:
-    """Takes back exactly what with_new_permissions added, including the entries of roles that had none."""
+    """Takes back exactly what with_new_permissions added, including the entries of roles that had none. A part of
+    "manage the team" taken away since then turns the classic all-in-one power off: classic can't give only some of it."""
     data = dict(saved)
     for role in ROLES:
-        flags = {key: value for key, value in (data.get(role) or {}).items() if key not in ADDED}
+        current = dict(data.get(role) or {})
+        flags = {key: value for key, value in current.items() if key not in ADDED}
+        if flags.get("manage_team") and not all(current.get(key, True) for key in SPLIT):
+            flags["manage_team"] = False
         if flags:
             data[role] = flags
         else:

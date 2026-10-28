@@ -16,16 +16,20 @@ export function setAccountStatus(accountId: string, status: string | null, reaso
   });
 }
 
-export function assignAccount(accountId: string, role: "ae" | "sdr", userId: string | null) {
-  return apiFetch<unknown>(`/api/v1/assignments/company/${accountId}`, {
+/**
+ * From Marketing Inbound (`origin` "marketing") this sets a shared account's marketing AE or SDR and moves only its
+ * marketing prospects; anywhere else it sets the account's own owner, and that cascade leaves marketing prospects alone.
+ */
+export function assignAccount(accountId: string, role: "ae" | "sdr", userId: string | null, origin?: "marketing") {
+  return apiFetch<unknown>(`/api/v1/assignments/company/${accountId}${origin ? `?origin=${origin}` : ""}`, {
     method: "PATCH",
     body: JSON.stringify({ role, user_id: userId }),
   });
 }
 
-/** Admins only. Carries the classic hand-off rules and sends one summary email per change. */
-export function assignAccounts(accountIds: string[], role: "ae" | "sdr", userId: string | null) {
-  return apiFetch<unknown>("/api/v1/assignments/bulk-companies", {
+/** Admins, and the marketing role from Marketing Inbound. Carries the classic hand-off rules and sends one summary email per change. */
+export function assignAccounts(accountIds: string[], role: "ae" | "sdr", userId: string | null, origin?: "marketing") {
+  return apiFetch<unknown>(`/api/v1/assignments/bulk-companies${origin ? `?origin=${origin}` : ""}`, {
     method: "PATCH",
     body: JSON.stringify({ ids: accountIds, role, user_id: userId }),
   });

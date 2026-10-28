@@ -1,5 +1,6 @@
 import type { PickedAccount } from "@/features/accounts/AccountPicker";
-import type { MeRead } from "@/shared/api/generated/model";
+import type { MeRead, PicklistOption } from "@/shared/api/generated/model";
+import { isChannelComplete, parseChannel } from "@/shared/lib/channels";
 
 export interface DealForm {
   name: string;
@@ -15,7 +16,7 @@ export interface DealForm {
   meetingWith: string;
   meetingFrom: string;
   marketing: boolean;
-  /** Stored as "<channel>", "events:<event>" or "other:<text>". */
+  /** Stored as "<channel>", "<channel>:<its option>", "events:<event>" or "other:<text>". */
   marketingSource: string;
 }
 
@@ -43,9 +44,11 @@ export function isMqlStage(stageLabel: string): boolean {
   return stageLabel.toLowerCase().includes("marketing lead");
 }
 
-export function missingFields(form: DealForm, stageLabel: string): string[] {
+/** What still needs filling in; a marketing channel with options needs one picked, as new marketing leads do. */
+export function missingFields(form: DealForm, stageLabel: string, channels?: PicklistOption[]): string[] {
   const mql = isMqlStage(stageLabel);
   const source = form.marketingSource;
+  const sourceMissing = channels ? !isChannelComplete(source, channels) : !source.trim() || (source.includes(":") && !parseChannel(source).detail.trim());
   return [
     !form.name.trim() && "deal name",
     !form.account && "account",
@@ -54,6 +57,6 @@ export function missingFields(form: DealForm, stageLabel: string): string[] {
     !mql && !form.meetingWith && "meeting booked with",
     !mql && !form.meetingFrom && "meeting booked from",
     !mql && !form.meetingDate && "date of meeting",
-    form.marketing && (!source || source === "events:" || source === "other:") && "marketing source",
+    form.marketing && sourceMissing && "marketing source",
   ].filter((item): item is string => Boolean(item));
 }

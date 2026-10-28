@@ -6,4 +6,7 @@
  */
 import type { PersonRef } from './personRef';
 
+/**
+ * The AE; in the Marketing Inbound list (origin=marketing), a shared account's marketing AE.
+ */
 export type AccountDetailOwner = PersonRef | null;

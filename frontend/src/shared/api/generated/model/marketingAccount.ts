@@ -25,5 +25,7 @@ export interface MarketingAccount {
   owner: MarketingAccountOwner;
   pickup: MarketingAccountPickup;
   sdr: MarketingAccountSdr;
+  /** A regular account in Accounts too; sdr and owner are its marketing AE and SDR. */
+  shared: boolean;
   won: boolean;
 }
