@@ -3,6 +3,7 @@
  * alerts, timelines and permissions behave exactly as if the person had done it.
  */
 import type { Card } from "@/shared/api/generated/model";
+import { setDealCredit } from "@/shared/api/generated/plan/plan";
 import { addProspectComment, addDealComment, moveDeal, setProspectStatus, updateDeal } from "@/shared/api/legacy";
 import { addAccountNote } from "@/shared/api/legacyAccounts";
 import { updateMeeting } from "@/shared/api/legacyMeetings";
@@ -20,6 +21,12 @@ interface Note {
 
 async function applyDeal(p: Payload) {
   const id = String(p.deal_id);
+  const changes = (p.changes as Payload | undefined) ?? {};
+  // The first-year ACV a stage asks for is recorded before the move, as the move dialog does: once won, the AE can't change it.
+  if (typeof p.first_year_acv === "number") {
+    if (typeof changes.value === "number") await updateDeal(id, { value: changes.value });
+    await setDealCredit(id, { first_year_acv: p.first_year_acv });
+  }
   if (p.stage) await moveDeal(id, String(p.stage), str(p.reason) ?? null, str(p.reason_detail) ?? null);
   const notes = (p.notes as Note[] | undefined) ?? [];
   const qualification = notes.length
@@ -28,7 +35,6 @@ async function applyDeal(p: Payload) {
         meddpicc_details: Object.fromEntries(notes.map((n) => [n.key, { notes: n.notes, updated_at: new Date().toISOString() }])),
       }
     : null;
-  const changes = (p.changes as Payload | undefined) ?? {};
   const useCases = p.use_cases as string[] | null | undefined;
   if (Object.keys(changes).length || qualification || useCases) {
     await updateDeal(id, { ...changes, ...(qualification ? { qualification } : {}), ...(useCases ? { use_case: useCases } : {}) });

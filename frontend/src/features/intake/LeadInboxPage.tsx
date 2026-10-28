@@ -29,7 +29,7 @@ export default function LeadInboxPage() {
   const status = (STATUSES.find((s) => s.value === params.get("status"))?.value ?? "pending") as GetLeadInboxStatus;
   const q = params.get("q") ?? "";
   const inbox = useGetLeadInbox({ status, q: q || undefined, limit: 100 }, { query: { placeholderData: keepPreviousData } });
-  const { admin, triage } = useInboxAccess();
+  const { admin, triage } = useInboxAccess(inbox.data);
   const refresh = useRefreshInbox();
   const [open, setOpen] = useState<{ kind: "accept" | "reject"; lead: InboundLead } | null>(null);
   const [importing, setImporting] = useState(false);

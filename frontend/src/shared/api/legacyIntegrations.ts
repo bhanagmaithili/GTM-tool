@@ -41,7 +41,6 @@ export interface SyncSchedule {
 export const syncSchedule = () => apiFetch<SyncSchedule>("/api/v1/settings/sync-schedule");
 export const setSyncSchedule = (changes: Partial<SyncSchedule>) => apiFetch<SyncSchedule>("/api/v1/settings/sync-schedule", patch(changes));
 export const syncTldvNow = () => apiFetch<{ status: string }>("/api/v1/settings/sync-schedule/tldv-now", post);
-export const stopTldv = () => apiFetch<{ status: string; tldv_sync_enabled: boolean }>("/api/v1/settings/sync-schedule/tldv-stop", post);
 
 // ── Your Gmail, calendar and Drive ──────────────────────────────────────────
 

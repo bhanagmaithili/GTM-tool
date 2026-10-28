@@ -8,7 +8,10 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
+from gtm.modules.plan import activity
 from gtm.modules.plan.calendar import add_business_days, fiscal_year_of, quarter_of
 from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_user, token_for
 
@@ -190,6 +193,30 @@ async def test_an_ae_sets_first_year_acv_only_on_an_open_deal_and_never_above_it
     assert (await api.put(credit.format(open_deal), json={"first_year_acv": 100000, "founder_role": "closed"}, headers=bearer(ae))).status_code == 403
 
 
+async def test_closed_won_asks_for_the_first_year_acv_and_the_plan_counts_what_the_move_recorded(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae_id = await make_user(db_session, role="ae")
+    ae = token_for(ae_id, "ae")
+    await _on_plan(api, admin, (ae_id, "ae", None))
+    account = await make_account(db_session, name="Ollivanders", domain="ollivanders.example", assigned_to_id=ae_id)
+    deal = await make_deal(db_session, account, stage="commercial_negotiation", assigned_to_id=ae_id, value=900000, currency_code="USD", founder_role="sourced",
+                           close_date=date.today())  # fmt: skip
+    no_value = await make_deal(db_session, account, name="No value yet", stage="commercial_negotiation", assigned_to_id=ae_id)
+    rules = (await api.get("/api/v2/deals/options", headers=bearer(ae))).json()["stage_rules"]
+    assert next(r for r in rules if r["value"] == "closed_won")["flags"]["requires_first_year_acv"] is True
+
+    # The move sends only the ACV, before the deal is won: the CEO's part the Head of Sales set stays as it is.
+    credit = "/api/v2/plan/deals/{}/credit"
+    saved = await api.put(credit.format(deal), json={"first_year_acv": 300000}, headers=bearer(ae))
+    assert saved.status_code == 200 and saved.json() == {"first_year_acv": 300000, "founder_role": "sourced"}
+    refused = await api.put(credit.format(no_value), json={"first_year_acv": 100000}, headers=bearer(ae))
+    assert refused.status_code == 422 and "value first" in refused.text
+
+    await db_session.execute(text("UPDATE deals SET stage = 'closed_won' WHERE id = :id"), {"id": deal})
+    card = (await api.get("/api/v2/plan/me", headers=bearer(ae))).json()["ae"]
+    assert card["year_booked"] == 300000 and [w["acv_usd"] for w in card["won"]] == [300000]
+
+
 async def test_scorecard_alerts_only_go_to_people_who_may_see_every_scorecard(api, db_session):
     admin = token_for(await make_user(db_session, role="admin"), "admin")
     sdr = await make_user(db_session, role="sdr", name="Jacob")
@@ -199,3 +226,49 @@ async def test_scorecard_alerts_only_go_to_people_who_may_see_every_scorecard(ap
     refused = await api.put(rule, json={"enabled": True, "settings": {**pace, "notify": [str(sdr)]}}, headers=bearer(admin))
     assert refused.status_code == 422 and "Jacob" in refused.text
     assert (await api.put(rule, json={"enabled": True, "settings": {**pace, "notify": [str(john)]}}, headers=bearer(admin))).status_code == 200
+
+
+async def test_research_queued_to_the_worker_counts_for_whoever_asked_even_when_the_score_holds(gtm_database_url, monkeypatch):
+    import app.services.icp_intelligence as research
+    import app.tasks.enrichment as worker
+
+    # Real commits, as the worker makes them (not the rolled-back test transaction); the rows go at the end.
+    engine = create_async_engine(gtm_database_url, poolclass=NullPool)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    async with sessions() as setup:
+        sdr = await make_user(setup, role="sdr")
+        asked = await make_account(setup, name="Researched on request", icp_score=60, icp_tier="warm")
+        scheduled = await make_account(setup, name="Researched by a schedule")
+        await setup.commit()
+
+    async def finish_research(company_id, session):  # what the research writes when the score comes out the same
+        await session.execute(text("UPDATE companies SET enriched_at = now() WHERE id = :id"), {"id": company_id})
+        await session.commit()
+
+    def worker_session():  # the worker's own engine, on the test database
+        worker_engine = create_async_engine(gtm_database_url, poolclass=NullPool)
+        return worker_engine, async_sessionmaker(worker_engine, class_=AsyncSession, expire_on_commit=False)
+
+    monkeypatch.setattr(research, "research_company_and_update_free", finish_research)
+    monkeypatch.setattr(worker, "_make_session", worker_session)
+    start = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=1)
+    try:
+        await worker._async_icp_research_free(asked, requested_by=str(sdr))
+        await worker._async_icp_research_free(scheduled)
+
+        async with sessions() as check:
+            actors = dict((await check.execute(text("SELECT row_id, actor_id FROM audit_log WHERE action = 'update' AND row_id IN (:a, :b)"),
+                                               {"a": asked, "b": scheduled})).all())  # fmt: skip
+            counted = await activity.load(check, start, start + timedelta(hours=2))
+        # Credited to the SDR who asked; a run nobody asked for (a schedule) is nobody's.
+        assert actors == {asked: sdr, scheduled: None} and counted.accounts_scored[sdr] == 1
+    finally:
+        async with sessions() as cleanup:
+            for account in (asked, scheduled):
+                batch = await cleanup.scalar(text("SELECT sourcing_batch_id FROM companies WHERE id = :id"), {"id": account})
+                await cleanup.execute(text("DELETE FROM audit_log WHERE row_id = :id"), {"id": account})
+                await cleanup.execute(text("DELETE FROM companies WHERE id = :id"), {"id": account})
+                await cleanup.execute(text("DELETE FROM sourcing_batches WHERE id = :id"), {"id": batch})
+            await cleanup.execute(text("DELETE FROM users WHERE id = :id"), {"id": sdr})
+            await cleanup.commit()
+        await engine.dispose()

@@ -12,7 +12,7 @@ import type { RoutingViewUpdatedAt } from './routingViewUpdatedAt';
 import type { RoutingViewUpdatedBy } from './routingViewUpdatedBy';
 
 export interface RoutingView {
-  /** Who accepts or rejects leads; empty means anyone who can import into the CRM. */
+  /** Who accepts or rejects leads, besides anyone with Approve inbound leads, and who hears that one is waiting. */
   approver_ids: string[];
   default_hours: WorkingHours;
   /**

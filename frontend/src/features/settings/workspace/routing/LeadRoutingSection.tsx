@@ -77,7 +77,7 @@ export function LeadRoutingSection({ canEdit }: SectionProps) {
       <SettingsCard
         title="Who approves leads"
         icon={<UserCheck aria-hidden className="size-4 text-fg-muted" />}
-        description="They accept or reject every lead in the lead inbox. Admins can too. With nobody named, anyone whose role can import into the CRM approves."
+        description="They accept or reject leads in the lead inbox, and so can admins and anyone given Approve inbound leads in Roles & permissions. With the waiting-lead alert on (Settings → Alerts), they're told when a lead waits; with nobody named here, whoever has that permission is told."
         save={canEdit ? bar : undefined}
         readOnlyNote={readOnly}
       >
@@ -149,7 +149,7 @@ export function LeadRoutingSection({ canEdit }: SectionProps) {
         save={canEdit ? bar : undefined}
         readOnlyNote={readOnly}
       >
-        <SettingRow label="Use this rule" description="Replaces the classic 24-hour reminder to a fixed list.">
+        <SettingRow label="Use this rule" description="While it's off, a lead nobody has touched 24 hours after it's assigned sends one reminder to a fixed list instead, whatever the rep's hours.">
           <Switch checked={d.pickup_rule_on} disabled={!canEdit} onChange={(on) => draft.patch({ pickup_rule_on: on })} label="Use the pickup rule" />
         </SettingRow>
         <SettingRow label="Time to reach out" description="Working hours after the lead is assigned. Then the rep gets a reminder.">
@@ -163,7 +163,7 @@ export function LeadRoutingSection({ canEdit }: SectionProps) {
             onChange={(pickup_hours) => draft.patch({ pickup_hours })}
           />
         </SettingRow>
-        <SettingRow label="Then tell the approvers" description="Working hours after the rep's reminder, if there's still no outreach.">
+        <SettingRow label="Then tell the approvers" description="Working hours after the rep's reminder, if there's still no outreach. With nobody named above, the fixed list is told.">
           <NumberField
             label="Working hours before approvers hear"
             value={d.escalate_hours}

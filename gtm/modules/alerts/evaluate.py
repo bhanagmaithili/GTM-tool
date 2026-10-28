@@ -11,6 +11,8 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.deals import stages as deal_stages
+from gtm.modules.intake import routing as intake_routing
+from gtm.modules.intake.models import InboundLeadRecord
 from gtm.modules.plan import rules as plan_rules
 from gtm.modules.plan import service as plan_service
 from gtm.modules.plan.calendar import month_of
@@ -75,11 +77,44 @@ def _to(run: Run, people: list[uuid.UUID | None]) -> list[uuid.UUID]:
     return [p for p in dict.fromkeys(people) if p and p in run.active]
 
 
+LEAD_LOOKBACK = timedelta(days=7)  # switching the rule on doesn't tell about an old backlog; the lead inbox lists it
+LEAD_INBOX = "/marketing-inbound/inbox"
+
+
+def _waited(since: datetime, now: datetime) -> str:
+    hours = int((now - since).total_seconds() // 3600)
+    return "under an hour" if hours < 1 else f"{hours} hour{'' if hours == 1 else 's'}" if hours < 48 else f"{hours // 24} days"
+
+
+async def lead_waiting(run: Run, s: dict[str, Any]) -> list[Alert]:
+    # Leads from senders only: whoever imported a list is an approver and knows it's there.
+    lead = InboundLeadRecord
+    after = timedelta(hours=float(s["after_hours"]))
+    rows = (await run.session.scalars(
+        select(lead).where(lead.status == "pending", lead.source == "api", lead.received_at <= run.now - after,
+                           lead.received_at > run.now - after - LEAD_LOOKBACK).order_by(lead.received_at).limit(200)
+    )).all()  # fmt: skip
+    if not rows:
+        return []
+    who = _to(run, [*await intake_routing.approvers_to_tell(run.session), *_ids(s["notify"])])
+    out = []
+    for row in rows:
+        person = " ".join(p for p in (row.first_name, row.last_name) if p) or row.email or "Someone"
+        company = row.company_name or row.domain
+        name = f"{person} ({company})" if company else person
+        came = f"It came in {_waited(row.received_at, run.now)} ago{f' from {row.form}' if row.form else ''}."
+        body = f"{came} Accept or reject it in the lead inbox so it reaches its rep."
+        out += [Alert(user, "lead_waiting", f"Lead waiting: {name}", body, f"alert:lead_waiting:{row.id}", {"url": LEAD_INBOX}) for user in who]
+    return out
+
+
 async def first_meeting_unmarked(run: Run, s: dict[str, Any]) -> list[Alert]:
     out = []
     after = timedelta(hours=float(s["remind_after_hours"]))
+    # Only meetings since the plan began, as My day lists them: earlier ones never earned points, so there's nothing to mark.
+    floor = await plan_rules.first_effective(run.session)
     for m in await run.first_meetings():
-        if m.status != "waiting":
+        if m.status != "waiting" or (floor is not None and m.at.date() < floor):
             continue
         payload = {"meeting_id": str(m.meeting_id)}
         what = f"Your first meeting with {m.account.name} on {m.at:%d %b}: qualified, not qualified, or a no-show?"
@@ -116,15 +151,16 @@ async def meeting_follow_up_missing(run: Run, s: dict[str, Any]) -> list[Alert]:
 
 
 async def deal_review_due(run: Run, s: dict[str, Any]) -> list[Alert]:
-    # Opportunities, as the comp plan means it: the plan's qualified stages, not prospecting ones.
+    # Opportunities, as the comp plan means it: the plan's qualified stages, not prospecting ones, after the plan's "Deal review after".
     pipeline = await deal_stages.load(run.session)
     open_stages = [stage.id for stage in pipeline.stages if stage.group != "closed" and stage.id in run.ctx.settings.qualified_stages]
     d = _deals
     since = func.coalesce(d.c.stage_entered_at, d.c.created_at)
+    after = timedelta(days=run.ctx.settings.stall_days)
     rows = (await run.session.execute(
         select(d.c.id, d.c.name, d.c.stage, d.c.assigned_to_id, since.label("since"))
-        .where(d.c.deleted_at.is_(None), d.c.stage.in_(open_stages), since <= run.naive_now - timedelta(days=float(s["days"])),
-               since > run.naive_now - timedelta(days=float(s["days"]) + float(s["catch_up_days"])))
+        .where(d.c.deleted_at.is_(None), d.c.stage.in_(open_stages), since <= run.naive_now - after,
+               since > run.naive_now - after - timedelta(days=float(s["catch_up_days"])))
     )).all()  # fmt: skip
     labels = {stage.id: stage.label for stage in pipeline.stages}
     reviewers = _ids(s["reviewers"])
@@ -224,6 +260,7 @@ async def plan_watch(run: Run, s: dict[str, Any]) -> list[Alert]:
 
 
 CHECKS = {
+    "lead_waiting": lead_waiting,
     "first_meeting_unmarked": first_meeting_unmarked,
     "meeting_follow_up_missing": meeting_follow_up_missing,
     "deal_review_due": deal_review_due,

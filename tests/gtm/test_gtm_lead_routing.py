@@ -123,3 +123,49 @@ async def test_the_pickup_rule_reminds_the_rep_then_the_approvers(api, db_sessio
     await add_activity(db_session, contact_id=buyer, type="call", created_by_id=rep, created_at=ist(2, 9, 45, month=11))
     [done] = await pickup.plan(db_session, rule, ist(2, 12, 5, month=11))
     assert (done.kind, done.reason) == ("cancel", "picked_up")
+
+
+async def test_the_inbox_says_who_works_it_named_approvers_and_whoever_has_the_permission(api, db_session):
+    admin_id = await make_user(db_session, role="admin")
+    admin = token_for(admin_id, "admin")
+    casey = await make_user(db_session, role="marketing", name="Casey")  # named in routing, without the permission
+    john = await make_user(db_session, role="sdr", name="John")  # given the permission, not named
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:u, 'approve_leads', true)"), {"u": john})
+    other = token_for(await make_user(db_session, role="marketing"), "marketing")
+    await _routing(api, admin, approver_ids=[str(casey)])
+
+    async def can(token: str) -> bool:
+        response = await api.get("/api/v2/intake/leads", headers=bearer(token))
+        assert response.status_code == 200, response.text
+        return response.json()["can_approve"]
+
+    assert await can(token_for(casey, "marketing")) and await can(token_for(john, "sdr")) and await can(admin)
+    assert not await can(other)
+    assert not await can(token_for(casey, "marketing", impersonated_by=admin_id))  # viewing as someone is read-only
+
+
+async def test_the_pickup_rule_files_its_reminders_as_lead_pickup_overdue(api, db_session, monkeypatch):
+    from app.services import marketing_assignment_reminders as sender
+
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    rep = await make_user(db_session, role="sdr", name="Priya", email="priya@beacon.test")
+    await _routing(api, admin, members=[{"user_id": str(rep)}], pickup_rule_on=True)
+    account = await make_account(db_session, name="Initech", lead_origin="marketing", sdr_id=rep)
+    await make_prospect(db_session, account)
+    assigned = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=5)
+    await insert_row(db_session, "marketing_assignment_reminders", company_id=account, user_id=rep, role="sdr", assigned_at=assigned,
+                     remind_at=assigned + timedelta(hours=24), status="pending", created_at=assigned)  # fmt: skip
+    notes, mail = [], []
+
+    async def notify(_session, **fields):
+        notes.append(fields)
+
+    async def send(*args, **_kwargs):
+        mail.append(args)
+        return True
+
+    # Nothing leaves the test: no bell row or phone push, no email.
+    monkeypatch.setattr(sender, "create_notification", notify)
+    monkeypatch.setattr(sender, "_send_to_recipients", send)
+    counts = await sender._send_by_pickup_rule(db_session, await pickup.rules(db_session), {"checked": 0, "sent": 0, "cancelled": 0, "retry": 0})
+    assert [(n["type"], n["user_id"]) for n in notes] == [("lead_pickup_overdue", rep)] and counts["reminded"] == 1 and len(mail) == 1

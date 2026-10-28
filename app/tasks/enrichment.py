@@ -33,7 +33,7 @@ def _run_async(coro: Awaitable[T]) -> T:
     max_retries=1,
     default_retry_delay=60,
 )
-def enrich_company_task(self, company_id: str) -> dict:
+def enrich_company_task(self, company_id: str, requested_by: str | None = None) -> dict:
     """Enrich a company by ID. Retries once on failure.
 
     The legacy orchestrator (enrich_company) has no per-source cache, so every
@@ -42,25 +42,22 @@ def enrich_company_task(self, company_id: str) -> dict:
     at most twice instead of up to four times.
     """
     try:
-        _run_async(_async_enrich(UUID(company_id)))
+        _run_async(_async_enrich(UUID(company_id), requested_by))
         return {"status": "completed", "company_id": company_id}
     except Exception as exc:
         logger.error(f"Enrichment task failed for {company_id}: {exc}")
         raise self.retry(exc=exc)
 
 
-async def _async_enrich(company_id: UUID) -> None:
-    from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-    from sqlalchemy.orm import sessionmaker
-    from app.config import settings
+async def _async_enrich(company_id: UUID, requested_by: str | None = None) -> None:
     from app.services.enrichment_orchestrator import enrich_company_by_id
 
     # Fresh engine per task — avoids stale connection pool across event loops
-    engine = create_async_engine(settings.DATABASE_URL, echo=False)
-    SessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    engine, SessionLocal = _make_session()
 
     try:
         async with SessionLocal() as session:
+            await _credit(session, requested_by)
             company = await enrich_company_by_id(company_id, session)
             if company:
                 logger.info(
@@ -84,11 +81,25 @@ def _make_session():
     return engine, SessionLocal
 
 
-async def _run_with_fresh_session(handler: Callable) -> None:
-    """Run an async handler with a short-lived engine/session pair."""
+async def _credit(session, requested_by) -> None:
+    """Name whoever asked for this run in record history (the audit trigger), as a signed-in request does.
+
+    The sales plan counts the accounts someone researched from that history, so
+    research queued here counts for the person who asked for it exactly as work
+    done inside their request does. Nobody asked (a scheduled job): no one.
+    """
+    if requested_by:
+        from app.database import bind_audit_actor
+
+        await bind_audit_actor(session, requested_by)
+
+
+async def _run_with_fresh_session(handler: Callable, requested_by: str | None = None) -> None:
+    """Run an async handler with a short-lived engine/session pair, its writes credited to whoever asked for them."""
     engine, SessionLocal = _make_session()
     try:
         async with SessionLocal() as session:
+            await _credit(session, requested_by)
             await handler(session)
     finally:
         await engine.dispose()
@@ -245,19 +256,19 @@ async def _async_enrich_batch(batch_id: UUID) -> None:
     max_retries=2,
     default_retry_delay=60,
 )
-def re_enrich_company_task(self, company_id: str) -> dict:
+def re_enrich_company_task(self, company_id: str, requested_by: str | None = None) -> dict:
     """Re-enrich a single company through the tiered pipeline."""
     try:
-        _run_async(_async_re_enrich_company(UUID(company_id)))
+        _run_async(_async_re_enrich_company(UUID(company_id), requested_by))
         return {"status": "completed", "company_id": company_id}
     except Exception as exc:
         logger.error(f"Re-enrich task failed for {company_id}: {exc}")
         raise self.retry(exc=exc)
 
 
-async def _async_re_enrich_company(company_id: UUID) -> None:
+async def _async_re_enrich_company(company_id: UUID, requested_by: str | None = None) -> None:
     from app.services.account_sourcing import re_enrich_company
-    await _run_with_fresh_session(lambda session: re_enrich_company(company_id, session))
+    await _run_with_fresh_session(lambda session: re_enrich_company(company_id, session), requested_by)
 
 
 @celery_app.task(
@@ -329,6 +340,8 @@ async def _async_icp_research_batch(batch_id: UUID) -> None:
                 select(Company.id).where(Company.sourcing_batch_id == batch_id)
             )
             company_ids = list(result.scalars().all())
+            # Whoever added or imported the accounts asked for their research.
+            requested_by = batch.created_by_id
 
         # Process companies with concurrency limit (2 at a time — each does
         # many web requests + a Claude API call, so keep it conservative)
@@ -344,6 +357,7 @@ async def _async_icp_research_batch(batch_id: UUID) -> None:
             async with semaphore:
                 try:
                     async with SessionLocal() as company_session:
+                        await _credit(company_session, requested_by)
                         # force=False: this batch task is max_retries=1 and
                         # restarts from row 0, so the freshness guard inside
                         # research_company_and_update lets a retry skip the
@@ -410,19 +424,19 @@ async def _async_icp_research_batch(batch_id: UUID) -> None:
     max_retries=2,
     default_retry_delay=60,
 )
-def icp_research_free_task(self, company_id: str) -> dict:
+def icp_research_free_task(self, company_id: str, requested_by: str | None = None) -> dict:
     """Run ICP research using only free data sources (no Apollo/Hunter credits)."""
     try:
-        _run_async(_async_icp_research_free(UUID(company_id)))
+        _run_async(_async_icp_research_free(UUID(company_id), requested_by))
         return {"status": "completed", "company_id": company_id}
     except Exception as exc:
         logger.error(f"Free ICP research task failed for {company_id}: {exc}")
         raise self.retry(exc=exc)
 
 
-async def _async_icp_research_free(company_id: UUID) -> None:
+async def _async_icp_research_free(company_id: UUID, requested_by: str | None = None) -> None:
     from app.services.icp_intelligence import research_company_and_update_free
-    await _run_with_fresh_session(lambda session: research_company_and_update_free(company_id, session))
+    await _run_with_fresh_session(lambda session: research_company_and_update_free(company_id, session), requested_by)
 
 
 @celery_app.task(
@@ -431,22 +445,22 @@ async def _async_icp_research_free(company_id: UUID) -> None:
     max_retries=2,
     default_retry_delay=60,
 )
-def icp_research_single_task(self, company_id: str) -> dict:
+def icp_research_single_task(self, company_id: str, requested_by: str | None = None) -> dict:
     """Run ICP intelligence pipeline for a single company."""
     try:
-        _run_async(_async_icp_research_single(UUID(company_id)))
+        _run_async(_async_icp_research_single(UUID(company_id), requested_by))
         return {"status": "completed", "company_id": company_id}
     except Exception as exc:
         logger.error(f"ICP research task failed for {company_id}: {exc}")
         raise self.retry(exc=exc)
 
 
-async def _async_icp_research_single(company_id: UUID) -> None:
+async def _async_icp_research_single(company_id: UUID, requested_by: str | None = None) -> None:
     # This single-company task backs the manual re-enrich / ICP-research /
     # refresh buttons, so force a re-run past the freshness guard. The batch
     # path (_async_icp_research_batch) deliberately leaves force defaulting to
     # False so a retry skips already-enriched companies.
     from app.services.icp_intelligence import research_company_and_update
     await _run_with_fresh_session(
-        lambda session: research_company_and_update(company_id, session, force=True)
+        lambda session: research_company_and_update(company_id, session, force=True), requested_by
     )

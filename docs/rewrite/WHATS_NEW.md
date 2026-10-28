@@ -20,6 +20,7 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 - My day also shows:
   - this week's numbers against your targets, with last week beside them;
   - today's meetings, with Join, the brief and Log the outcome;
+  - for AEs, **first meetings to mark** (qualified, not qualified or a no-show) with the deadline, since the SDR's points wait on that call;
   - replies nobody has answered;
   - marketing leads still inside the 24-hour pickup;
   - deals that need a move, with the next step editable in place;
@@ -57,7 +58,7 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 - Add people from a prospect, from a selection on Prospects, or everyone at an account (spaced a few days apart; when one replies, the others pause). Each sequence has **People** (who's where, who sends, how they replied) and **Results** (replies, positive replies, meetings and bounces, step by step; automatic and manual touches shown apart).
 - A prospect's **Outreach** tab shows every touch so far and their sequence step by step: change an email for them, send one you're checking, skip a step, pause or take them out, and mark how their reply went.
 - Log email, LinkedIn and WhatsApp touches from the prospect page.
-- **Email logs itself from your connected Gmail; Zippy CC is gone.** Connect every mailbox you send from (your beacon.li one, and beaconli.com if you use it) in Settings → Email & calendar. My day reminds you if one isn't connected or has stopped syncing. When a prospect answers your email, their sequence stops and the reply counts. Keep a personal correspondent out of the CRM with "Never log from my mailbox".
+- **Email logs itself from your connected Gmail; Zippy CC is gone.** Connect every mailbox you send from (your beacon.li one, and beaconli.com if you use it) in Settings → Email, calendar & phone. My day reminds you if one isn't connected or has stopped syncing. When a prospect answers your email, their sequence stops and the reply counts. Keep a personal correspondent out of the CRM with "Never log from my mailbox".
 
 ## Accounts
 
@@ -104,11 +105,11 @@ During the pilot, some people still see the old sidebar around the new pages. Th
   - marketing's pipeline.
 
   Every number opens its records and exports to CSV.
-- **Lead inbox** (new): website forms, LinkedIn lead forms and event lists land here first. Each lead shows whether it's already a prospect, which account it matches, or that its company is new. **Accept** adds it the same way as adding a prospect by hand; **Reject** keeps it with a reason. **Import a list** takes any CSV from an event tool. Nothing reaches the CRM until someone accepts it.
+- **Lead inbox** (new): website forms, LinkedIn lead forms and event lists land here first. Each lead shows whether it's already a prospect, which account it matches, or that its company is new. **Accept** adds it the same way as adding a prospect by hand; **Reject** keeps it with a reason. **Import a list** takes any CSV from an event tool. Nothing reaches the CRM until someone accepts it. The approvers named in Lead routing can work it, and an alert (off until an admin switches it on) tells them when a lead is waiting.
 
 ## Sales Analytics
 
-- **Overview** (the Monday brief), **Pipeline** and its risks, **Forecast** (new: commit, best case and pipeline by close date), **Funnel** (conversion by the month deals were created), **Team** scorecards, and **Incentives** (SQLs against target).
+- **Overview** (the Monday brief), **Pipeline** and its risks, **Forecast** (new: commit, best case and pipeline by close date), **Funnel** (conversion by the month deals were created) and **Team** scorecards.
 - "How we count" explains every number, and every number opens its deals.
 
 ## Data room
@@ -127,8 +128,8 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 
 ## For admins
 
-Settings is one searchable page:
-- **Pipeline**: each stage's funnel step, stall limit, win odds and rules.
+Settings is one searchable page, grouped by job: your account, sales process, team and access, AI and knowledge, data and delivery, and admin tools.
+- **Pipeline**: each stage's funnel step, stall limit, win odds and rules. Closed Won can ask for the first-year ACV, which the AE plan counts.
 - **Fields & options**: every picklist (statuses, sources, dispositions, templates, Data room categories).
 - **Sales plan**: every target, from SDR points and quotas to the weekly and monthly scorecard targets and colours. **General** holds the workspace time zone.
 - **Sequences**: sending hours and days, the daily cap per mailbox, holidays, and each mailbox's bounces (a mailbox that bounces too much pauses until someone resumes it).

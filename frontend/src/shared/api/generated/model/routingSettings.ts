@@ -11,7 +11,7 @@ import type { RoutingMember } from './routingMember';
  * Lead routing, as the sales head sets it.
  */
 export interface RoutingSettings {
-  /** Who accepts or rejects leads; empty means anyone who can import into the CRM. */
+  /** Who accepts or rejects leads, besides anyone with Approve inbound leads, and who hears that one is waiting. */
   approver_ids: string[];
   default_hours: WorkingHours;
   /**

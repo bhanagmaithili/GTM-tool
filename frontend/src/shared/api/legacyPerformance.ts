@@ -1,5 +1,5 @@
 /**
- * Funnel, pipeline health and close-date forecast
+ * Funnel and pipeline health
  * from the classic /api/v1/performance endpoints: the metric dictionary the
  * reports share (see legacyDashboard.ts). Non-admins get their own deals only;
  * the server enforces it.
@@ -111,31 +111,5 @@ export interface PipelineBuckets {
 /** Always workspace-wide: late-stage deals under $750K and open deals of $100K or less. */
 export function pipelineBuckets() {
   return apiFetch<PipelineBuckets>("/api/v1/performance/pipeline-buckets");
-}
-
-export type CloseDatePeriod = Period | "overall";
-
-export interface CloseDateBucket {
-  key: string;
-  label: string;
-  color: string | null;
-  amount: number;
-  deal_count: number;
-}
-
-export interface CloseDates {
-  period_label: string;
-  period_start: string | null;
-  period_end: string | null;
-  by_stage: CloseDateBucket[];
-  by_rep: (CloseDateBucket & { stages: CloseDateBucket[] })[];
-}
-
-export function closeDates(period: CloseDatePeriod, repId?: string) {
-  return apiFetch<CloseDates>(`/api/v1/performance/close-date-buckets?${query({ period, rep_id: repId })}`);
-}
-
-export function closeDateDeals(period: CloseDatePeriod, filter: { stage?: string; repId?: string }) {
-  return apiFetch<PerformanceDeal[]>(`/api/v1/performance/close-date-deals?${query({ period, stage: filter.stage, rep_id: filter.repId })}`);
 }
 

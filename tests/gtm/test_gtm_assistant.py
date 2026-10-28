@@ -174,6 +174,27 @@ async def test_stage_rules_are_checked_before_any_card(api, db_session, claude):
     assert not [e for e in events if e["type"] == "card"]
 
 
+async def test_a_stage_that_asks_for_the_first_year_acv_gets_it_before_the_card(api, db_session, claude):
+    ae = await make_user(db_session, role="ae")
+    deal = await make_deal(db_session, await make_account(db_session), stage="commercial_negotiation", assigned_to_id=ae, value=300000)
+    thread = await _thread(api, token_for(ae, "ae"))
+    won = {"deal_id": str(deal), "stage": "Closed Won"}
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "propose_deal_update", "input": won}, stop="tool_use"),
+        _stream({"type": "tool_use", "id": "toolu_2", "name": "propose_deal_update", "input": {**won, "first_year_acv": 900000}}, stop="tool_use"),
+        _stream({"type": "tool_use", "id": "toolu_3", "name": "propose_deal_update", "input": {**won, "first_year_acv": 120000}}, stop="tool_use"),
+        _stream({"type": "text", "text": "Here's the move."}),
+    ]
+
+    events = _events((await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "We won it"}, headers=bearer(token_for(ae, "ae")))).text)
+
+    missing, too_much = (claude.requests[i]["body"]["messages"][-1]["content"][0] for i in (1, 2))
+    assert missing["is_error"] is True and "first-year ACV" in missing["content"]
+    assert too_much["is_error"] is True and "more than the deal's value" in too_much["content"]
+    card = next(e["card"] for e in events if e["type"] == "card")
+    assert card["payload"]["first_year_acv"] == 120000 and "First-year ACV: 120,000 USD" in card["lines"]
+
+
 async def test_spend_is_tracked_limited_and_shown_to_admins_only(api, db_session, claude):
     admin = token_for(await make_user(db_session, role="admin", name="Ada Admin"), "admin")
     rep_id = await make_user(db_session, role="sdr", name="Sam Rep")

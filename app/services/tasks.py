@@ -3366,7 +3366,7 @@ async def apply_task_action(
         from app.tasks.enrichment import re_enrich_company_task
 
         company_id = str(payload["company_id"])
-        re_enrich_company_task.delay(company_id)
+        re_enrich_company_task.delay(company_id, requested_by=str(actor_id))
         company = await session.get(Company, UUID(company_id))
         if company:
             append_company_activity_log(
@@ -3385,7 +3385,7 @@ async def apply_task_action(
         from app.tasks.enrichment import icp_research_single_task
 
         company_id = str(payload["company_id"])
-        icp_research_single_task.delay(company_id)
+        icp_research_single_task.delay(company_id, requested_by=str(actor_id))
         company = await session.get(Company, UUID(company_id))
         if company:
             append_company_activity_log(

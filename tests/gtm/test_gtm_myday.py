@@ -161,3 +161,24 @@ async def test_meetings_that_ended_without_an_outcome_are_asked_about_for_three_
     body = (await _my_day(api, me, "ae")).json()
 
     assert [m["id"] for m in body["to_close"]] == [str(ended)]
+
+
+async def test_first_meetings_waiting_on_my_call_for_the_sales_plan_are_listed_until_i_mark_them(api, db_session):
+    me, sdr, other_ae = await make_user(db_session, role="ae"), await make_user(db_session, role="sdr", name="Mahesh"), await make_user(db_session, role="ae")
+    held = utc_now_naive().replace(hour=12, minute=0, second=0, microsecond=0) - timedelta(days=1)
+
+    async def first_meeting(name, ae):
+        account = await make_account(db_session, name=name, assigned_to_id=ae, sdr_id=sdr, motion="M1")
+        deal = await make_deal(db_session, account, name=f"{name} - Beacon", assigned_to_id=ae, sdr_id=sdr)
+        return await insert_row(db_session, "meetings", title=f"Discovery with {name}", company_id=account, deal_id=deal, scheduled_at=held, status="completed",
+                                manually_linked=False)  # fmt: skip
+
+    mine = await first_meeting("Gringotts", me)
+    await first_meeting("Not my call", other_ae)
+
+    body = (await _my_day(api, me, "ae")).json()
+
+    assert [(m["meeting_id"], m["account"]["name"], m["sdr"]["name"], m["status"]) for m in body["first_meetings"]] == [(str(mine), "Gringotts", "Mahesh", "waiting")]
+    marked = await api.put(f"/api/v2/plan/meetings/{mine}", json={"outcome": "not_qualified", "note": "No VP in the room"}, headers=bearer(token_for(me, "ae")))
+    assert marked.status_code == 200
+    assert (await _my_day(api, me, "ae")).json()["first_meetings"] == []

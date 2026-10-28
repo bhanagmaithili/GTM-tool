@@ -77,6 +77,8 @@ export const NAV: NavGroup[] = [
     label: "Engage",
     items: [
       { label: "Sequences", icon: Repeat, to: "/sequences" },
+      // The collateral reps share with buyers belongs with the outreach it goes into, not with the numbers.
+      { label: "Data room", icon: Database, to: "/data-room" },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound" },
     ],
   },
@@ -85,7 +87,6 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Analytics", icon: ChartColumnBig, to: "/sales-analytics" },
       { label: "Sales plan", icon: Target, to: "/plan" },
-      { label: "Data room", icon: Database, to: "/data-room" },
     ],
   },
 ];

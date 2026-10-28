@@ -33,8 +33,11 @@ function Decided({ first, onChange, canDecide }: { first: FirstMeeting; onChange
   );
 }
 
-/** On a held first meeting: the AE marks it qualified (with the account's motion and the plan's five checks), not qualified, or a no-show. */
-export function QualifyMeeting({ meetingId }: { meetingId: string }) {
+/**
+ * On a held first meeting: the AE marks it qualified (with the account's motion and the plan's five checks), not qualified,
+ * or a no-show. `onSaved` runs after a mark is saved (My day takes the meeting off its list).
+ */
+export function QualifyMeeting({ meetingId, onSaved }: { meetingId: string; onSaved?: () => void }) {
   const queryClient = useQueryClient();
   const detail = useFirstMeeting(meetingId);
   const mark = useMarkFirstMeeting();
@@ -60,6 +63,7 @@ export function QualifyMeeting({ meetingId }: { meetingId: string }) {
           toast.success(result.counted ? `Qualified: ${result.points} point${result.points === 1 ? "" : "s"} for ${result.sdr?.name ?? "the SDR"}` : "Saved");
           void queryClient.invalidateQueries({ queryKey: getFirstMeetingQueryKey(meetingId) });
           void queryClient.invalidateQueries({ queryKey: ["/api/v2/plan/me"] });
+          onSaved?.();
         },
         onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't save that"),
       },

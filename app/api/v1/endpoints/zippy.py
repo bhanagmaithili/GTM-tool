@@ -174,7 +174,7 @@ def document_unavailable_response(
     detail = escape(detail)
     app_url = escape((settings.FRONTEND_URL or "").rstrip("/"), quote=True)
     back_link = (
-        f'<p class="actions"><a href="{app_url}/zippy">Back to Zippy</a></p>'
+        f'<p class="actions"><a href="{app_url}/">Open Beacon</a></p>'
         if app_url
         else ""
     )

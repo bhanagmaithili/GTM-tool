@@ -92,7 +92,7 @@ function CallRow({ call, options, now, showProspect }: { call: CallEntry; option
           ) : null}
           {call.recording_url ? (
             <a href={call.recording_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-fg">
-              Listen in Aircall <ExternalLink aria-hidden className="size-3" />
+              Listen to the recording <ExternalLink aria-hidden className="size-3" />
             </a>
           ) : null}
         </div>
@@ -150,7 +150,7 @@ export function CallHistory({ prospectId, dealId, action }: Props) {
           ))}
         </ul>
       ) : !loose.length ? (
-        <EmptyState title="No calls logged yet" description="Calls made here or in Aircall show up with their outcome, notes and recording." />
+        <EmptyState title="No calls logged yet" description="Calls logged here show up with their outcome, notes and recording." />
       ) : null}
     </div>
   );

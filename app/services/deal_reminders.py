@@ -63,7 +63,7 @@ async def send_due_next_step_reminders() -> dict[str, int]:
                 type="next_step_due",
                 title=f"Next step due — {deal.name}",
                 body=deal.next_step or "Follow up on this deal.",
-                action_payload={"deal_id": str(deal.id), "url": f"/pipeline?deal={deal.id}"},
+                action_payload={"deal_id": str(deal.id), "url": f"/deals/{deal.id}"},
                 dedup_key=dedup_key,
                 push=True,
             )

@@ -1,46 +1,12 @@
 /**
  * Workspace settings still served by the classic /api/v1/settings and
- * /api/v1/performance/settings endpoints: pipeline lanes and funnel groups,
- * analytics targets and stage limits, meeting prep. Role
- * permissions moved to /api/v2/access. The server checks who may change each one.
+ * /api/v1/performance/settings endpoints: analytics targets and stage limits,
+ * meeting prep. Pipeline lanes moved to /api/v2/settings/pipeline, role
+ * permissions to /api/v2/access. The server checks who may change each one.
  */
 import { apiFetch } from "./http";
 
 const patch = (body: unknown) => ({ method: "PATCH", body: JSON.stringify(body) });
-
-// ── Pipeline ────────────────────────────────────────────────────────────────
-
-export interface Lane {
-  id: string;
-  label: string;
-  group: "active" | "closed";
-  /** A hex colour, as stored. */
-  color: string;
-}
-
-export const dealLanes = () => apiFetch<{ stages: Lane[] }>("/api/v1/settings/deal-stages");
-/** Refused while a removed lane still holds deals; the message names them. New lanes get an id from their label. */
-export const setDealLanes = (stages: Lane[]) => apiFetch<{ stages: Lane[] }>("/api/v1/settings/deal-stages", patch({ stages }));
-export const prospectLanes = () => apiFetch<{ stages: Lane[] }>("/api/v1/settings/prospect-stages");
-export const setProspectLanes = (stages: Lane[]) => apiFetch<{ stages: Lane[] }>("/api/v1/settings/prospect-stages", patch({ stages }));
-
-export interface FunnelBuckets {
-  active: string[];
-  inactive: string[];
-  tofu: string[];
-  mofu: string[];
-  bofu: string[];
-  visible_cards: string[];
-}
-
-export interface PipelineSummary {
-  deal: FunnelBuckets;
-  prospect: FunnelBuckets;
-}
-
-/** The whole funnel config; saved back whole so no bucket is lost. */
-export const pipelineSummary = () => apiFetch<PipelineSummary>("/api/v1/settings/pipeline-summary");
-export const setPipelineSummary = (config: PipelineSummary) => apiFetch<PipelineSummary>("/api/v1/settings/pipeline-summary", patch(config));
 
 // ── Analytics settings ──────────────────────────────────────────────────────
 

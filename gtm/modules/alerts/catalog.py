@@ -36,6 +36,11 @@ def _people(key: str, label: str, hint: str | None = None) -> SettingField:
 
 
 RULES: list[RuleDef] = [
+    RuleDef("lead_waiting", "A lead is waiting for approval",
+            "A lead from a sender (website forms, LinkedIn lead forms) that nobody has accepted or rejected this long after it came in. Each lead is told once. Imported lists"
+            " aren't, since an approver imported them, and only leads from the last week count when the rule is switched on.",
+            "The lead approvers named in Settings → Lead routing (with nobody named there, whoever has \"Approve inbound leads\"), and the people below.",
+            [SettingField("after_hours", "Tell them after", "number", 1, unit="hours", min=0, max=72), _people("notify", "Also tell")]),
     RuleDef("first_meeting_unmarked", "A first meeting isn't marked",
             "A held first meeting the AE hasn't marked qualified, not qualified or a no-show. Points depend on it.",
             "The meeting's AE; once the AE's deadline passes, the people below and the meeting's SDR too.",
@@ -45,12 +50,12 @@ RULES: list[RuleDef] = [
             "A held client meeting whose deal hasn't had its next step or stage updated since.",
             "The deal's AE.",
             [SettingField("after_hours", "Remind after", "number", 24, unit="hours", min=1, max=168)]),
+    # How long a deal sits first is the sales plan's "Deal review after" (Settings → Sales plan): the comp plan's number lives in one place.
     RuleDef("deal_review_due", "A deal has no stage progress",
-            "An opportunity (a deal in the plan's qualified stages) that has sat in one stage this long goes to a deal review, as the comp plan says. Deals already past it when the rule"
-            " is switched on aren't sent in one go; the pipeline's Stalled filter lists them.",
+            "An opportunity (a deal in the plan's qualified stages) that has sat in one stage for {stall_days} days, the sales plan's \"Deal review after\", goes to a deal"
+            " review, as the comp plan says. Deals already past it when the rule is switched on aren't sent in one go; the pipeline's Stalled filter lists them.",
             "The deal's AE, and a review task for each person below.",
-            [SettingField("days", "After", "number", 30, unit="days", min=1, max=365),
-             SettingField("catch_up_days", "Only deals that passed it in the last", "number", 7, unit="days", min=1, max=365),
+            [SettingField("catch_up_days", "Only deals that passed it in the last", "number", 7, unit="days", min=1, max=365),
              _people("reviewers", "Review with")]),
     RuleDef("pipeline_coverage_low", "An AE's pipeline is thin",
             "Open qualified pipeline under the plan's multiple of next quarter's quota.",

@@ -207,7 +207,7 @@ async def _send_by_pickup_rule(session, rule, counts: dict[str, int]) -> dict[st
         for user_id, _email, _name in recipients:
             try:
                 await create_notification(
-                    session, user_id=user_id, type="marketing_assignment_untouched", title=subject, body=plain.split("\n\n")[0],
+                    session, user_id=user_id, type="lead_pickup_overdue", title=subject, body=plain.split("\n\n")[0],
                     action_payload={"company_id": str(action.account_id), "url": f"/accounts/{action.account_id}"},
                     dedup_key=f"lead_pickup:{action.kind}:{row.id}:{user_id}", push=True,
                 )  # fmt: skip
@@ -306,7 +306,7 @@ async def send_due_marketing_assignment_reminders() -> dict[str, int]:
             total = (
                 await session.execute(select(func.count(Contact.id)).where(Contact.company_id == company.id))
             ).scalar_one()
-            url = f"{settings.FRONTEND_URL.rstrip('/')}/account-sourcing/{company.id}"
+            url = f"{settings.FRONTEND_URL.rstrip('/')}/accounts/{company.id}"
             subject, plain, html_body = build_reminder_email(
                 account=company.name,
                 role=row.role,
@@ -330,7 +330,7 @@ async def send_due_marketing_assignment_reminders() -> dict[str, int]:
                         type="marketing_assignment_untouched",
                         title=f"No activity yet — {company.name}",
                         body=f"Assigned to {user.name or user.email} ({'AE' if row.role == 'ae' else 'SDR'}) 24 hours ago with no activity on it.",
-                        action_payload={"company_id": str(company.id), "url": f"/account-sourcing/{company.id}"},
+                        action_payload={"company_id": str(company.id), "url": f"/accounts/{company.id}"},
                         dedup_key=f"mkt_assign_untouched:{row.id}",
                         push=True,
                     )

@@ -8,7 +8,7 @@ import type { DealCreditFirstYearAcv } from './dealCreditFirstYearAcv';
 import type { DealCreditFounderRole } from './dealCreditFounderRole';
 
 /**
- * How a deal counts toward the AE's quota.
+ * How a deal counts toward the AE's quota. A field left out stays as it is.
  */
 export interface DealCredit {
   /** Leave empty to count the deal value. */

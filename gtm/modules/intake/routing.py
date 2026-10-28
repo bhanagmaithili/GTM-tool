@@ -3,8 +3,10 @@
 A lead goes to whoever already works its account: the account's SDR, else its AE, else the owner
 of its most recently touched prospect. A fresh lead (a new company, or an account nobody works)
 goes round-robin by where the account is based, never where the contact is: reps marked
-"US only" take US accounts and skip the rest. The sales head sets all of it in Settings; until
-approvers are named, anyone who can import into the CRM approves, as before.
+"US only" take US accounts and skip the rest. The sales head sets all of it in Settings. The
+approvers named here work the lead inbox, and so does anyone given "Approve inbound leads"
+(admins always have it). The waiting-lead alert (Settings → Alerts) tells the named approvers,
+or with nobody named, whoever has that permission.
 """
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import Actor
 from gtm.platform.db import Base
 from gtm.platform.errors import NotFound, Unprocessable
-from gtm.platform.identity import UserRecord
+from gtm.platform.identity import TEAM_ROLES, UserPermissionRecord, UserRecord, resolve_person, role_permissions
 from gtm.platform.schemas import PersonRef
 
 TERRITORIES = ("us", "outside_us")
@@ -140,6 +142,21 @@ async def is_approver(session: AsyncSession, actor: Actor) -> bool:
         return True
     _, settings = await load(session)
     return actor.user_id in settings.approver_ids
+
+
+async def approvers_to_tell(session: AsyncSession) -> list[uuid.UUID]:
+    """Who hears that a lead is waiting: the approvers named here. With nobody named, the teammates who have
+    "Approve inbound leads" by role or personally; admins can always approve, but they're told only when named."""
+    _, settings = await load(session)
+    if settings.approver_ids:
+        return list(settings.approver_ids)
+    cap = "approve_leads"
+    configured = await role_permissions(session)
+    grants = dict((await session.execute(
+        select(UserPermissionRecord.user_id, UserPermissionRecord.allowed).where(UserPermissionRecord.capability == cap)
+    )).all())  # fmt: skip
+    people = (await session.execute(select(UserRecord.id, UserRecord.role).where(UserRecord.is_active.is_(True), UserRecord.role.in_(TEAM_ROLES)))).all()
+    return [p.id for p in people if cap in resolve_person(p.role, configured, {cap: grants[p.id]} if p.id in grants else {})]
 
 
 async def _account(session: AsyncSession, lead: InboundLeadRecord) -> AccountRecord | None:

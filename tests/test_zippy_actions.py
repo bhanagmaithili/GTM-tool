@@ -198,6 +198,7 @@ def test_confirmed_stage_change_is_recorded_like_a_manual_move(apply_fakes):
     assert apply_fakes["broadcasts"] == [("deal.stage_changed", "poc_agreed")]
     assert apply_fakes["updates"][0]["days_in_stage"] == 0
     assert result["stage_changed"] is True and result["from_stage"] == "demo_done"
+    assert result["deal_link"] == f"/deals/{deal.id}"
 
 
 def test_confirmed_field_changes_log_a_field_change_activity(apply_fakes):

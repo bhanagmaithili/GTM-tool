@@ -22,7 +22,7 @@ async def trigger_company_enrichment(
     try:
         from app.tasks.enrichment import enrich_company_task
 
-        task = enrich_company_task.delay(str(company_id))
+        task = enrich_company_task.delay(str(company_id), requested_by=str(current_user.id))
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Failed to queue company enrichment") from exc
 

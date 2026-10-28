@@ -8,6 +8,8 @@ import type { InboxCountsProperty } from './inboxCountsProperty';
 import type { InboundLead } from './inboundLead';
 
 export interface Inbox {
+  /** You accept, reject and import here: you have Approve inbound leads, or you're an approver in Settings → Lead routing. Never while viewing as someone. */
+  can_approve?: boolean;
   /** Leads in each status. */
   counts: InboxCountsProperty;
   items: InboundLead[];

@@ -5,6 +5,7 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.plan.schemas import FirstMeeting
 from gtm.modules.tasks.schemas import TaskItem
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
@@ -129,6 +130,8 @@ class MyDay(BaseModel):
     tasks: list[TaskItem] = Field(description="Tasks and sequence steps due today or overdue by up to a week.")
     meetings: list[Meeting]
     to_close: list[Meeting] = Field(description="Your meetings from the last three days with no outcome logged.")
+    first_meetings: list[FirstMeeting] = Field(
+        description="Held first meetings waiting on your call for the sales plan (you're their AE), oldest first: qualified or not decides the SDR's points.")
     deals: list[DealAttention]
     new_leads: list[NewLead]
     replies: list[Reply]

@@ -87,7 +87,7 @@ export function PlanRules({ plan, set, disabled }: Props) {
       </SettingRow>
       <Num label="AE marks a first meeting within" value={plan.qualify_within_days} min={1} max={30} unit="business days" onChange={(n) => set({ ...plan, qualify_within_days: n })} disabled={disabled} />
       <Num label="Unmarked meetings lapse after" hint="An unmarked meeting earns nothing after this, unless its deal reaches a POC." value={plan.qualify_cutoff_days} min={1} max={30} unit="business days" onChange={(n) => set({ ...plan, qualify_cutoff_days: n })} disabled={disabled} />
-      <Num label="Deal review after" hint="Days without stage progress before a deal goes to review with the Head of Sales." value={plan.stall_days} min={1} max={365} unit="days" onChange={(n) => set({ ...plan, stall_days: n })} disabled={disabled} />
+      <Num label="Deal review after" hint="Days without stage progress before a deal goes to review with the Head of Sales. The deal review alert (Settings → Alerts) waits this long." value={plan.stall_days} min={1} max={365} unit="days" onChange={(n) => set({ ...plan, stall_days: n })} disabled={disabled} />
       <SettingRow label="The gate counts" description="Each activity target must reach the line, or their average must.">
         <Select aria-label="The gate counts" value={plan.gate_rule} disabled={disabled} onChange={(e) => set({ ...plan, gate_rule: e.target.value as FullPlan["gate_rule"] })} className="h-8 w-40">
           <option value="each">Each target</option>

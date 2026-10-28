@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+
+from sqlalchemy import text
 
 from gtm.modules.alerts.engine import due_alerts
 from gtm.modules.plan.calendar import add_business_days
@@ -86,7 +88,7 @@ async def test_rules_find_unmarked_first_meetings_deals_due_for_review_and_meeti
     await insert_row(db_session, "meetings", title="POC check-in", company_id=account, deal_id=stuck, scheduled_at=ago(days=2), status="completed",
                      meeting_type="poc", manually_linked=False)  # fmt: skip
     for key, settings in (("first_meeting_unmarked", {"remind_after_hours": 24, "escalate_to": [str(john)]}),
-                          ("deal_review_due", {"days": 30, "reviewers": [str(john)]}), ("meeting_follow_up_missing", {"after_hours": 24})):
+                          ("deal_review_due", {"reviewers": [str(john)]}), ("meeting_follow_up_missing", {"after_hours": 24})):
         assert (await api.put(f"/api/v2/alerts/rules/{key}", json={"enabled": True, "settings": settings}, headers=bearer(admin))).status_code == 200
 
     alerts = await due_alerts(db_session)
@@ -106,3 +108,68 @@ async def test_rules_find_unmarked_first_meetings_deals_due_for_review_and_meeti
     mark = {"outcome": "not_qualified"}
     assert (await api.put(f"/api/v2/plan/meetings/{first}", json=mark, headers=bearer(admin))).status_code == 200
     assert not [a for a in await due_alerts(db_session) if a.kind == "first_meeting_unmarked"]
+
+
+def test_every_alert_rule_has_an_inbox_kind_and_retired_kinds_still_label_old_rows():
+    from gtm.modules.alerts.catalog import RULES
+    from gtm.modules.inbox.kinds import KINDS, RETIRED, kind_of, kinds_in
+
+    assert {rule.key for rule in RULES} <= set(KINDS)  # a new rule can't land in the inbox unlabelled
+    assert not set(KINDS) & set(RETIRED) and "lead_pickup_overdue" in KINDS and "reply_received" in RETIRED
+    assert kind_of("reply_received").label == "Reply" and "reply_received" in kinds_in("action")  # an old row reads as it did
+    assert kind_of("something_new").box == "updates"
+
+
+async def test_approvers_hear_once_about_each_lead_nobody_has_decided(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    annie = await make_user(db_session, role="marketing", name="Annie")
+    raghav = await make_user(db_session, role="marketing", name="Raghav")
+    john = await make_user(db_session, role="sdr", name="John")
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:u, 'approve_leads', true)"), {"u": john})
+    hours = {"timezone": "Asia/Kolkata", "start": "09:00", "end": "18:00", "days": ["mon", "tue", "wed", "thu", "fri"]}
+    routing = {"approver_ids": [str(annie)], "members": [], "default_hours": hours, "us_countries": ["United States"], "pickup_hours": 4,
+               "escalate_hours": 1, "pickup_rule_on": False}  # fmt: skip
+    assert (await api.put("/api/v2/intake/routing", json=routing, headers=bearer(admin))).status_code == 200
+
+    def received(**delta) -> datetime:
+        return datetime.now(UTC) - timedelta(**delta)
+
+    waiting = await insert_row(db_session, "inbound_leads", source="api", status="pending", email="ada@analytical.example", first_name="Ada",
+                               last_name="Lovelace", company_name="Analytical", form="Demo request", received_at=received(hours=3))  # fmt: skip
+    await insert_row(db_session, "inbound_leads", source="api", status="pending", email="new@x.example", received_at=received(minutes=10))  # not long enough yet
+    await insert_row(db_session, "inbound_leads", source="import", status="pending", email="list@x.example", received_at=received(hours=3))  # an approver imported it
+    await insert_row(db_session, "inbound_leads", source="api", status="accepted", email="done@x.example", received_at=received(hours=3))
+    await insert_row(db_session, "inbound_leads", source="api", status="pending", email="old@x.example", received_at=received(days=10))  # before the rule's week
+    assert not [a for a in await due_alerts(db_session) if a.kind == "lead_waiting"]  # off until switched on
+
+    rule = {"enabled": True, "settings": {"after_hours": 1, "notify": [str(raghav)]}}
+    assert (await api.put("/api/v2/alerts/rules/lead_waiting", json=rule, headers=bearer(admin))).status_code == 200
+    alerts = [a for a in await due_alerts(db_session) if a.kind == "lead_waiting"]
+    assert {a.user_id for a in alerts} == {annie, raghav}  # the named approver and who's also told; John only approves
+    assert {a.dedup_key for a in alerts} == {f"alert:lead_waiting:{waiting}"}  # each lead is told once
+    assert alerts[0].title == "Lead waiting: Ada Lovelace (Analytical)" and "3 hours ago from Demo request" in alerts[0].body
+    assert alerts[0].payload == {"url": "/marketing-inbound/inbox"}
+
+    routing["approver_ids"] = []
+    assert (await api.put("/api/v2/intake/routing", json=routing, headers=bearer(admin))).status_code == 200
+    assert {a.user_id for a in await due_alerts(db_session) if a.kind == "lead_waiting"} == {john, raghav}  # nobody named: whoever has the permission
+
+    note = await _note(db_session, annie, "lead_waiting", alerts[0].title, alerts[0].payload)
+    item = next(i for i in (await api.get("/api/v2/inbox?box=action", headers=bearer(token_for(annie, "marketing")))).json()["items"] if i["id"] == note)
+    assert (item["kind_label"], item["priority"], item["link"]) == ("Lead waiting", "urgent", "/marketing-inbound/inbox")
+
+
+async def test_the_deal_review_waits_as_long_as_the_sales_plan_says(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae = await make_user(db_session, role="ae", name="Bhavya")
+    account = await make_account(db_session, name="Initech", domain="initech.example", assigned_to_id=ae)
+    deal = await make_deal(db_session, account, name="Initech - Beacon", stage="qualified_lead", assigned_to_id=ae, stage_entered_at=ago(days=22))
+    assert (await api.put("/api/v2/alerts/rules/deal_review_due", json={"enabled": True, "settings": {}}, headers=bearer(admin))).status_code == 200
+    assert not [a for a in await due_alerts(db_session) if a.kind == "deal_review_due"]  # 22 days is under the plan's 30
+
+    plan = (await api.get("/api/v2/plan/settings", headers=bearer(admin))).json()["settings"]
+    body = {"settings": {**plan, "stall_days": 20}, "effective_from": (date.today() - timedelta(days=1)).isoformat(), "note": "Review sooner"}
+    assert (await api.put("/api/v2/plan/settings", json=body, headers=bearer(admin))).status_code == 200
+    assert {a.payload["deal_id"] for a in await due_alerts(db_session) if a.kind == "deal_review_due"} == {str(deal)}
+    rule = next(r for r in (await api.get("/api/v2/alerts/rules", headers=bearer(admin))).json()["rules"] if r["key"] == "deal_review_due")
+    assert "for 20 days" in rule["description"] and [f["key"] for f in rule["fields"]] == ["catch_up_days", "reviewers"]

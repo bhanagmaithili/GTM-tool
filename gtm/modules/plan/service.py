@@ -62,6 +62,17 @@ async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day:
     return cards, meetings, ctx
 
 
+async def waiting_on(session: AsyncSession, user_id: uuid.UUID) -> list[FirstMeeting]:
+    """Held first meetings waiting on this person's call (they're the meeting's AE), oldest first, as the plan counts them.
+
+    Whoever decides sees them, on the plan or not: an SDR's points wait on the call either way.
+    """
+    ctx, since = await context(session)
+    floor = await rules.first_effective(session)
+    return [m for m in await load_first_meetings(session, ctx, since)
+            if m.status == "waiting" and m.ae is not None and m.ae.id == user_id and (floor is None or m.at.date() >= floor)]  # fmt: skip
+
+
 async def for_person(session: AsyncSession, user_id: uuid.UUID, day: date | None = None) -> Scorecard:
     person = await session.get(PlanPersonRecord, user_id)
     if person is None or not person.active:

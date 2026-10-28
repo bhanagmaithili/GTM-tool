@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { StageAcvFields } from "@/features/plan/StageAcvFields";
+import { acvRecorder, checkAcv, startingAcv, type AcvDraft } from "@/features/plan/stageAcv";
 import type { DealOptions } from "@/shared/api/generated/model";
 import { useGetDeal } from "@/shared/api/generated/deals/deals";
 import { hasFlag, labelOf } from "@/shared/lib/picklists";
+import { useMe } from "@/shared/session/me";
 import { Button, Dialog, Field, MultiSelect, Segmented, Select, Skeleton, Textarea } from "@/shared/ui";
 import { useMoveDeal, type GateNote } from "./useMoveDeal";
 
@@ -28,7 +31,7 @@ const gateKeys = (options: DealOptions | undefined, stage: string) =>
 
 /**
  * Confirm a stage move, asking only what the target stage needs (per the
- * workspace's stage rules): a close reason, MEDDPICC evidence, use cases.
+ * workspace's stage rules): a close reason, MEDDPICC evidence, use cases, the first-year ACV.
  */
 export function StageMoveDialog({ move, options, onClose }: Props) {
   const to = move?.to ?? "";
@@ -36,12 +39,15 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   const needsReason = hasFlag(options?.stage_rules, to, "requires_close_reason");
   const asksReason = needsReason || hasFlag(options?.stage_rules, to, "asks_close_reason");
   const needsUseCase = hasFlag(options?.stage_rules, to, "requires_use_case");
+  const needsAcv = hasFlag(options?.stage_rules, to, "requires_first_year_acv");
   const gates = useMemo(() => gateKeys(options, to), [options, to]);
-  const detail = useGetDeal(move?.deal.id ?? "", { query: { enabled: Boolean(move && gates.length) } });
+  const detail = useGetDeal(move?.deal.id ?? "", { query: { enabled: Boolean(move && (gates.length || needsAcv)) } });
+  const { data: me } = useMe();
   const [reason, setReason] = useState("");
   const [reasonDetail, setReasonDetail] = useState("");
   const [useCases, setUseCases] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, GateNote>>({});
+  const [acv, setAcv] = useState<AcvDraft>({ acv: "", value: "" });
   const save = useMoveDeal();
 
   useEffect(() => {
@@ -53,9 +59,13 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
     const dims = new Map((detail.data?.meddpicc.dimensions ?? []).map((d) => [d.key, d]));
     setNotes(Object.fromEntries(gates.map((key) => [key, { key, current: dims.get(key)?.level ?? 0, level: Math.max(1, dims.get(key)?.level ?? 1), notes: dims.get(key)?.notes ?? "" }])));
   }, [detail.data, gates]);
+  useEffect(() => {
+    if (detail.data) setAcv(startingAcv(detail.data));
+  }, [detail.data, move]);
 
   if (!move) return null;
-  const blocked = (needsReason && !reason) || (needsUseCase && useCases.length === 0);
+  const acvCheck = needsAcv && detail.data ? checkAcv(detail.data, acvRecorder(me, detail.data), acv) : null;
+  const blocked = (needsReason && !reason) || (needsUseCase && useCases.length === 0) || (needsAcv && !acvCheck?.ready);
   const confirm = () =>
     save.mutate(
       {
@@ -68,6 +78,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
         reasonDetail: asksReason ? reasonDetail.trim() || null : null,
         notes: Object.values(notes),
         useCases: needsUseCase ? mergeUseCases(useCases, detail.data?.use_case ?? move.deal.use_case, move.deal.use_case) : undefined,
+        credit: acvCheck?.write ?? undefined,
       },
       { onSuccess: onClose },
     );
@@ -107,6 +118,15 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
             </Field>
           </>
         ) : null}
+        {needsAcv ? (
+          detail.isLoading ? (
+            <Skeleton className="h-16" />
+          ) : detail.data && acvCheck ? (
+            <StageAcvFields deal={detail.data} draft={acv} check={acvCheck} onChange={setAcv} />
+          ) : (
+            <p className="text-sm text-danger">The deal&apos;s value didn&apos;t load, and this stage needs its first-year ACV. Close this and try again.</p>
+          )
+        ) : null}
         {needsUseCase ? (
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-fg">Use cases (at least one)</span>
@@ -142,7 +162,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
             </div>
           )
         ) : null}
-        {!asksReason && !needsUseCase && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
+        {!asksReason && !needsUseCase && !needsAcv && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
       </div>
     </Dialog>
   );

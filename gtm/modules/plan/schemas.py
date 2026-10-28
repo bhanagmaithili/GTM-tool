@@ -267,7 +267,7 @@ class TeamPlan(BaseModel):
 
 
 class DealCredit(BaseModel):
-    """How a deal counts toward the AE's quota."""
+    """How a deal counts toward the AE's quota. A field left out stays as it is."""
 
     first_year_acv: float | None = Field(None, ge=0, description="Leave empty to count the deal value.")
     founder_role: Literal["sourced", "closed"] | None = Field(None, description="Only admins and the Head of Sales set this.")

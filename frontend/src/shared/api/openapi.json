@@ -4923,7 +4923,7 @@
         "type": "object"
       },
       "DealCredit": {
-        "description": "How a deal counts toward the AE's quota.",
+        "description": "How a deal counts toward the AE's quota. A field left out stays as it is.",
         "properties": {
           "first_year_acv": {
             "anyOf": [
@@ -8224,6 +8224,12 @@
       },
       "Inbox": {
         "properties": {
+          "can_approve": {
+            "default": false,
+            "description": "You accept, reject and import here: you have Approve inbound leads, or you're an approver in Settings \u2192 Lead routing. Never while viewing as someone.",
+            "title": "Can Approve",
+            "type": "boolean"
+          },
           "counts": {
             "additionalProperties": {
               "type": "integer"
@@ -12321,6 +12327,14 @@
             "title": "Deals",
             "type": "array"
           },
+          "first_meetings": {
+            "description": "Held first meetings waiting on your call for the sales plan (you're their AE), oldest first: qualified or not decides the SDR's points.",
+            "items": {
+              "$ref": "#/components/schemas/FirstMeeting"
+            },
+            "title": "First Meetings",
+            "type": "array"
+          },
           "followups": {
             "items": {
               "$ref": "#/components/schemas/FollowUp"
@@ -12383,6 +12397,7 @@
           "tasks",
           "meetings",
           "to_close",
+          "first_meetings",
           "deals",
           "new_leads",
           "replies",
@@ -17527,7 +17542,7 @@
         "description": "Lead routing, as the sales head sets it.",
         "properties": {
           "approver_ids": {
-            "description": "Who accepts or rejects leads; empty means anyone who can import into the CRM.",
+            "description": "Who accepts or rejects leads, besides anyone with Approve inbound leads, and who hears that one is waiting.",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -17660,7 +17675,7 @@
       "RoutingView": {
         "properties": {
           "approver_ids": {
-            "description": "Who accepts or rejects leads; empty means anyone who can import into the CRM.",
+            "description": "Who accepts or rejects leads, besides anyone with Approve inbound leads, and who hears that one is waiting.",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -25254,7 +25269,7 @@
     },
     "/api/v2/intake/leads": {
       "get": {
-        "description": "The lead inbox, newest first, with the account and prospect each lead matches.",
+        "description": "The lead inbox, newest first, with the account and prospect each lead matches, and whether you can work it.",
         "operationId": "get_lead_inbox",
         "parameters": [
           {

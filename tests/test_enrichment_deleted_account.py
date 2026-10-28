@@ -30,7 +30,9 @@ async def test_live_account_is_queued(monkeypatch):
     delay = MagicMock(return_value=SimpleNamespace(id="task-1"))
     monkeypatch.setattr(enrichment_tasks.enrich_company_task, "delay", delay)
 
-    result = await enrichment.trigger_company_enrichment(company.id, SimpleNamespace(), SimpleNamespace())
+    requester = uuid4()
+    result = await enrichment.trigger_company_enrichment(company.id, SimpleNamespace(), SimpleNamespace(id=requester))
 
     assert result["task_id"] == "task-1"
-    delay.assert_called_once_with(str(company.id))
+    # The worker credits the enrichment to whoever asked for it, as the request itself would be.
+    delay.assert_called_once_with(str(company.id), requested_by=str(requester))

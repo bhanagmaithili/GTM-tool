@@ -74,7 +74,7 @@ def clean(meta: FieldMeta, current: list[PicklistOption], incoming: list[Picklis
         value = option.value.strip()
         if not value or value not in before:
             if meta.fixed:
-                raise Unprocessable("This field can't take new options yet: the classic app still checks its values.")
+                raise Unprocessable("This field can't take new options yet: the CRM's rules still check its exact values.")
             value = value if value and value not in taken else _value_for(label, meta, taken | set(before))
         if value in taken:
             raise Unprocessable(f"“{label}” is in the list twice.")
@@ -87,7 +87,7 @@ def clean(meta: FieldMeta, current: list[PicklistOption], incoming: list[Picklis
                 raise Unprocessable(f"“{label}” can have only one “{group.title}”.")
         cleaned.append(PicklistOption(value=value, label=label, color=option.color, hint=(option.hint or "").strip() or None, flags=kept | chosen))
     if meta.fixed and taken != set(before):
-        raise Unprocessable("This field's options can't be removed: the classic app still checks its values.")
+        raise Unprocessable("This field's options can't be removed: the CRM's rules still check its exact values.")
     for group in meta.groups:
         if group.one_option:
             for flag, name in group.flags.items():

@@ -7,6 +7,7 @@
 import type { CatchUp } from './catchUp';
 import type { DayCounts } from './dayCounts';
 import type { DealAttention } from './dealAttention';
+import type { FirstMeeting } from './firstMeeting';
 import type { FollowUp } from './followUp';
 import type { Meeting } from './meeting';
 import type { NewLead } from './newLead';
@@ -23,6 +24,8 @@ export interface MyDay {
   counts: DayCounts;
   date: string;
   deals: DealAttention[];
+  /** Held first meetings waiting on your call for the sales plan (you're their AE), oldest first: qualified or not decides the SDR's points. */
+  first_meetings: FirstMeeting[];
   followups: FollowUp[];
   meetings: Meeting[];
   new_leads: NewLead[];

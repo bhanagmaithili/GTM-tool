@@ -17,6 +17,7 @@ from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.schemas import DealCard
 from gtm.modules.myday import sources
 from gtm.modules.myday.schemas import CatchUp, DayCounts, DealAttention, DueCount, MyDay, Ref
+from gtm.modules.plan import service as plan
 from gtm.modules.tasks import repo
 from gtm.modules.tasks.repo import OPEN, tasks
 from gtm.platform.auth import CurrentActor
@@ -112,6 +113,7 @@ async def get_my_day(
         tasks=await repo.to_items(session, actor, task_rows),
         meetings=meetings,
         to_close=await sources.to_close(session, me, day),
+        first_meetings=await plan.waiting_on(session, me),
         deals=await _deals(session, me, tz, day.now),
         new_leads=await sources.new_leads(session, me, day),
         replies=await sources.replies(session, me, day),

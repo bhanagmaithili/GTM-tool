@@ -14,7 +14,7 @@ import { PodRosterCard } from "./PodRosterCard";
 const WHAT: Record<ReportKey, string> = {
   us: "Calls read from the disposition picked, outcomes that add up, prospects booked counted once, targets, team totals and links.",
   india: "The same as the US pod, with the India pod's own sales day.",
-  activity: "Aircall calls count, plus WhatsApp, prospects booked and each rep against their weekly targets.",
+  activity: "Calls counted the way the pod reports count them, plus WhatsApp, prospects booked and each rep against their weekly targets.",
   digest: "Each deal's net stage move, won and lost first, flagged accounts once, DND prospects that were always missing, and imports by kind.",
 };
 

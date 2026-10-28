@@ -21,7 +21,7 @@ STATUSES = register(ENTITY, "status", [
     O(value="dnd", label="DND", color="red", hint="Do not disturb", flags={"requires_reason": True, "no_calls": True}),
     O(value="reach_out_later", label="Reach Out Later", color="amber", flags={"requires_reason": True}),
     O(value="not_interested", label="Not interested"),
-], FieldMeta(title="Prospect statuses", description="Where a prospect stands. The classic app still checks these values, so they can be renamed, recoloured and reordered but not added to yet.", fixed=True, groups=(FlagGroup("Asks for a reason", {"requires_reason": "A reason is required when someone picks it"}), FlagGroup("Moves the account too", {"updates_account": "Also sets the account to this status"}), FlagGroup("Stops calls", {"no_calls": "The prospect can't be called"}))))  # fmt: skip
+], FieldMeta(title="Prospect statuses", description="Where a prospect stands. The CRM's rules still check these values, so they can be renamed, recoloured and reordered but not added to yet.", fixed=True, groups=(FlagGroup("Asks for a reason", {"requires_reason": "A reason is required when someone picks it"}), FlagGroup("Moves the account too", {"updates_account": "Also sets the account to this status"}), FlagGroup("Stops calls", {"no_calls": "The prospect can't be called"}))))  # fmt: skip
 
 PERSONAS = register(ENTITY, "persona", [
     O(value="economic_buyer", label="Economic Buyer", color="purple", hint="Signs off on budget"),

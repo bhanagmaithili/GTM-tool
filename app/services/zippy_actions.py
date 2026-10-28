@@ -388,7 +388,7 @@ async def apply_deal_update(session: AsyncSession, *, user, action: dict) -> dic
         "stage_changed": bool(new_stage),
         "from_stage": previous_stage if new_stage else None,
         "to_stage": new_stage,
-        "deal_link": f"/pipeline?deal={updated.id}",
+        "deal_link": f"/deals/{updated.id}",
     }
 
 
@@ -505,7 +505,7 @@ async def apply_task_create(session: AsyncSession, *, user, action: dict) -> dic
         "entity_id": str(entity_id),
         "due_at": due_at.isoformat() if due_at else None,
         "priority": priority,
-        "deal_link": f"/pipeline?deal={entity_id}" if entity_type == "deal" else "",
+        "deal_link": f"/deals/{entity_id}" if entity_type == "deal" else "",
     }
 
 

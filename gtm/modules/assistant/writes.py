@@ -106,6 +106,7 @@ class DealParams(BaseModel):
     next_step_due: str | None = Field(None, description="YYYY-MM-DD.")
     close_date: str | None = Field(None, description="Expected close date, YYYY-MM-DD.")
     value: float | None = Field(None, ge=0)
+    first_year_acv: float | None = Field(None, ge=0, description="What the deal's first year is worth, when the stage asks for it (Closed Won): ask the user.")
     use_cases: list[str] = Field(default_factory=list, description="Use-case values, when the stage asks for them.")
     evidence: list[Evidence] = Field(default_factory=list, description="MEDDPICC evidence to record.")
 
@@ -128,9 +129,17 @@ async def propose_deal_update(ctx: ToolContext, p: DealParams) -> dict[str, Any]
         cases = [_pick(case, await _values(ctx, "deal", "use_case"), "use case") for case in p.use_cases]
         if rules.get("requires_use_case") and not (deal.use_case or cases):
             raise BadRequest(f"{settings.label(stage)} needs a use case: ask the user which.")
+        if rules.get("requires_first_year_acv") and deal.first_year_acv is None and p.first_year_acv is None:
+            raise BadRequest(f"{settings.label(stage)} needs the deal's first-year ACV (what its first year is worth): ask the user.")
+        if p.first_year_acv is not None and deal.value is None and p.value is None:
+            raise BadRequest("The deal has no value yet: ask the user for it too, since its first-year ACV can't be more than that.")
+        if p.first_year_acv is not None and p.first_year_acv > (p.value if p.value is not None else deal.value or 0):
+            raise BadRequest("The first-year ACV can't be more than the deal's value: check both with the user.")
         payload.update(stage=stage, stage_label=settings.label(stage), reason=reason, reason_detail=p.close_reason_detail,
-                       use_cases=sorted({*deal.use_case, *cases}) if cases else None)  # fmt: skip
+                       use_cases=sorted({*deal.use_case, *cases}) if cases else None, first_year_acv=p.first_year_acv)  # fmt: skip
         lines.append(f"Stage: {settings.label(deal.stage)} → {settings.label(stage)}" + (f" ({reason})" if reason else ""))
+        if p.first_year_acv is not None:
+            lines.append(f"First-year ACV: {p.first_year_acv:,.0f} {deal.currency or 'USD'}")
     changes: dict[str, Any] = {}
     if p.next_step is not None:
         changes["next_step"] = p.next_step

@@ -3262,7 +3262,7 @@ async def re_enrich_company(company_id: UUID, _user: CurrentUser, session: DBSes
     try:
         from app.tasks.enrichment import icp_research_single_task
 
-        task = icp_research_single_task.delay(str(company_id))
+        task = icp_research_single_task.delay(str(company_id), requested_by=str(_user.id))
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Failed to queue company re-enrichment") from exc
     return {
@@ -3308,7 +3308,7 @@ async def bulk_icp_research_companies(
     queued = 0
     for company in companies:
         try:
-            icp_research_free_task.delay(str(company.id))
+            icp_research_free_task.delay(str(company.id), requested_by=str(_.id))
             queued += 1
         except Exception:
             pass
@@ -3356,7 +3356,7 @@ async def bulk_enrich_companies(
     queued = 0
     for company in companies:
         try:
-            icp_research_single_task.delay(str(company.id))
+            icp_research_single_task.delay(str(company.id), requested_by=str(_.id))
             queued += 1
         except Exception:
             pass
@@ -3390,7 +3390,8 @@ async def icp_research_company(
     try:
         from app.tasks.enrichment import icp_research_free_task, icp_research_single_task
 
-        task = (icp_research_free_task if free else icp_research_single_task).delay(str(company_id))
+        # The research runs in the worker; it's credited to whoever asked, as work done in this request would be.
+        task = (icp_research_free_task if free else icp_research_single_task).delay(str(company_id), requested_by=str(_user.id))
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Failed to queue ICP research") from exc
     return {

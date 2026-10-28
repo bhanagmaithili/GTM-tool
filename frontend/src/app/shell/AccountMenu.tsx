@@ -1,17 +1,15 @@
-import { Check, ChevronsUpDown, Eye, LogOut, Moon, Sun, Undo2 } from "lucide-react";
+import { ChevronsUpDown, Eye, LogOut, Moon, Sun, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { useTheme } from "@/shared/session/theme";
-import { Avatar, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/shared/ui";
+import { Avatar, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/shared/ui";
 import { useAuth } from "@/shared/session/auth";
 import { ViewAsPersonDialog } from "./ViewAs";
 
-const ROLES = ["admin", "ae", "sdr", "marketing"] as const;
-
-/** Who you are, the theme, view-as previews for admins, and sign out. */
+/** Who you are, the theme, viewing as a teammate for admins, and sign out. */
 export function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
-  const { user, realUser, logout, isSuperAdmin, viewAsRole, setViewAsRole, isImpersonating, stopImpersonating } = useAuth();
+  const { user, realUser, logout, isImpersonating, stopImpersonating } = useAuth();
   const [theme, setTheme] = useTheme();
   const [pickingPerson, setPickingPerson] = useState(false);
   const canImpersonate = realUser?.role === "admin" || realUser?.role === "superadmin";
@@ -56,21 +54,6 @@ export function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
             <MenuItem onSelect={() => setPickingPerson(true)}>
               <Eye /> View as a teammate…
             </MenuItem>
-          ) : null}
-          {isSuperAdmin && !isImpersonating ? (
-            <>
-              <MenuSeparator />
-              <MenuLabel>Preview as role</MenuLabel>
-              {ROLES.map((role) => {
-                const active = (viewAsRole ?? realUser?.role) === role;
-                return (
-                  <MenuItem key={role} onSelect={() => setViewAsRole(role === realUser?.role ? null : role)}>
-                    <Check className={cn(!active && "invisible")} />
-                    <span className="uppercase">{role}</span>
-                  </MenuItem>
-                );
-              })}
-            </>
           ) : null}
           <MenuSeparator />
           <MenuItem onSelect={logout} className="text-danger [&_svg]:text-danger">

@@ -1,9 +1,8 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, Bell, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Clock, Layers, ListChecks, Mail, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Clock, Layers, ListChecks, Mail, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
-  | "notifications"
   | "zippy"
   | "general"
   | "team"
@@ -33,7 +32,7 @@ export type Access = "everyone" | "team" | "read" | "admin";
 export interface SectionInfo {
   key: SectionKey;
   label: string;
-  group: "Your account" | "Workspace" | "Admin tools";
+  group: (typeof GROUPS)[number];
   icon: LucideIcon;
   /** What it's for, in one line: the page subtitle and the search result. */
   summary: string;
@@ -47,20 +46,11 @@ export interface SectionInfo {
 export const SECTIONS: SectionInfo[] = [
   {
     key: "email",
-    label: "Email & calendar",
+    label: "Email, calendar & phone",
     group: "Your account",
     icon: Mail,
-    summary: "Connect your Gmail and calendar so emails and meetings log themselves.",
-    keywords: "gmail inbox calendar personal sync connect reconnect",
-    access: "everyone",
-  },
-  {
-    key: "notifications",
-    label: "Notifications",
-    group: "Your account",
-    icon: Bell,
-    summary: "Ring your phone when you click Call on the desktop.",
-    keywords: "push phone mobile call dialer device",
+    summary: "Connect your Gmail and calendar so emails and meetings log themselves, and let Call ring your phone.",
+    keywords: "gmail inbox calendar personal sync connect reconnect push phone mobile call dialer device notifications",
     access: "everyone",
   },
   {
@@ -75,7 +65,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "general",
     label: "General",
-    group: "Workspace",
+    group: "Data & delivery",
     icon: Clock,
     summary: "The workspace time zone every dashboard, scorecard and report counts days, weeks and months in.",
     keywords: "time zone timezone clock day week month start general workspace",
@@ -84,7 +74,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "team",
     label: "Team",
-    group: "Workspace",
+    group: "Team & access",
     icon: Users,
     summary: "Who's on the team, their roles, who counts in Sales Analytics, and whose mailbox is connected.",
     keywords: "members users people roles add invite deactivate delete roster pods mailbox gmail connected sync never log exclude",
@@ -94,7 +84,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "permissions",
     label: "Roles & permissions",
-    group: "Workspace",
+    group: "Team & access",
     icon: ShieldCheck,
     summary: "What each role can do on top of the open team rules.",
     keywords: "roles permissions import migrate manage team reports pre-meeting visibility access",
@@ -103,7 +93,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "pipeline",
     label: "Pipeline",
-    group: "Workspace",
+    group: "Sales process",
     icon: Layers,
     summary: "Deal stages, what each one asks for, when a deal stalls, its win odds and funnel step.",
     keywords: "stages lanes deal funnel tofu mofu bofu stall probability win odds forecast rules meddpicc close reason use case",
@@ -112,7 +102,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "fields",
     label: "Fields & options",
-    group: "Workspace",
+    group: "Sales process",
     icon: ListChecks,
     summary: "The options every dropdown offers: statuses, sources, dispositions, templates.",
     keywords: "picklist options dropdown statuses sources dispositions personas close reasons templates labels colours",
@@ -121,7 +111,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "plan",
     label: "Sales plan",
-    group: "Workspace",
+    group: "Sales process",
     icon: Target,
     summary: "Every target: SDR points and quota, AE quota and ramp, the gates, the weekly and monthly scorecard targets and colours, and who the plan covers.",
     keywords: "comp plan compensation quota points m1 m2 m4 motion attainment ramp gate activity pipeline coverage acv fiscal year incentive targets analytics weekly monthly scorecard colours rag green amber red calls emails demos pocs",
@@ -131,7 +121,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "alerts",
     label: "Alerts",
-    group: "Workspace",
+    group: "Sales process",
     icon: BellRing,
     summary: "Which alerts the CRM sends, who hears, and who it goes to next: unmarked first meetings, stalled deals, thin pipeline, pace.",
     keywords: "alerts rules reminders escalation notify notifications inbox stalled deal review first meeting qualify pace pipeline coverage milestone pip",
@@ -141,7 +131,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "routing",
     label: "Lead routing",
-    group: "Workspace",
+    group: "Sales process",
     icon: Route,
     summary: "Who approves inbound leads, who gets each one, and how fast they must reach out.",
     keywords: "round robin assignment assign approve approver annie sdr rotation territory us pickup sla working hours inbound leads",
@@ -151,7 +141,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "sequences",
     label: "Sequences",
-    group: "Workspace",
+    group: "Sales process",
     icon: Repeat,
     summary: "When sequences send and how fast: sending hours and days, the daily cap per mailbox, holidays, and each mailbox's bounces.",
     keywords: "sequence cadence outreach sending window hours days cap limit throttle gap holidays bounce mailbox deliverability reply company stop",
@@ -161,7 +151,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "knowledge",
     label: "Team knowledge",
-    group: "Workspace",
+    group: "AI & knowledge",
     icon: BookOpen,
     summary: "The team's documents Zippy works from: the sales SOP, training, the comp plan, battlecards and call scripts.",
     keywords: "zippy knowledge documents sop playbook training manual bdr comp plan battlecards objections scripts personas google doc pdf brief context",
@@ -171,7 +161,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "meetings",
     label: "Meeting prep",
-    group: "Workspace",
+    group: "AI & knowledge",
     icon: CalendarClock,
     summary: "Automatic pre-meeting briefs: when they're prepared and sent.",
     keywords: "pre-meeting brief research prep automation demo strategy",
@@ -180,7 +170,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "reports",
     label: "Reports",
-    group: "Workspace",
+    group: "Data & delivery",
     icon: Send,
     summary: "Pod call reports, the weekly digest, the team activity report and stage alerts.",
     keywords: "reports email schedule recipients digest pod call team activity alerts preview send",
@@ -190,7 +180,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "integrations",
     label: "Integrations & sync",
-    group: "Workspace",
+    group: "Data & delivery",
     icon: Plug,
     summary: "The report sender, lead senders, tl;dv and how often things sync.",
     keywords: "gmail report sender tldv sync schedule interval calendar zippy keys",
@@ -199,7 +189,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "ai",
     label: "AI usage",
-    group: "Admin tools",
+    group: "AI & knowledge",
     icon: BrainCircuit,
     summary: "What AI costs and who uses it; Zippy's monthly limit and what it knows about Beacon.",
     keywords: "ai usage cost spend tokens claude zippy budget limit audit model company context prompt",
@@ -218,7 +208,7 @@ export const SECTIONS: SectionInfo[] = [
   {
     key: "audit",
     label: "Access log",
-    group: "Admin tools",
+    group: "Team & access",
     icon: ScrollText,
     summary: "Who viewed as whom, changed a permission or a teammate, exported, deleted in bulk or wiped.",
     keywords: "audit log access history view as impersonate export wipe security permissions",
@@ -236,7 +226,8 @@ export const SECTIONS: SectionInfo[] = [
   },
 ];
 
-export const GROUPS = ["Your account", "Workspace", "Admin tools"] as const;
+// Personal first, then the workspace by job, then the admin tools.
+export const GROUPS = ["Your account", "Sales process", "Team & access", "AI & knowledge", "Data & delivery", "Admin tools"] as const;
 
 /** Sections whose name, summary or keywords match every word of the query. */
 export function searchSections(sections: SectionInfo[], query: string): SectionInfo[] {

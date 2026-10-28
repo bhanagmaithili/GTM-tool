@@ -7,10 +7,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 
-# Notification `type` enum. Keep narrow so the frontend can switch on it
-# without a fallback bucket. Adding a new type requires:
+# Notification `type` enum for the classic senders. Adding a new type requires:
 #   (1) appending here,
-#   (2) adding a renderer in frontend NotificationBell,
+#   (2) a label, box and priority in gtm/modules/inbox/kinds.py (the inbox and
+#       the bell read every type from there; the alert rules' kinds live there too),
 #   (3) adding an accept handler in app/api/v1/endpoints/notifications.py
 #       (if the notification has an Accept action).
 NOTIFICATION_TYPES = (
@@ -29,6 +29,8 @@ NOTIFICATION_TYPES = (
     "prospect_followup_due",   # app/tasks/prospect_reminders.py
     # A Marketing Inbound account was assigned 24h ago and nobody has acted on it.
     "marketing_assignment_untouched",  # app/tasks/marketing_assignment_reminders.py
+    # The same job once the lead pickup rule is on (Settings → Lead routing): the rep, then the approvers.
+    "lead_pickup_overdue",
 )
 
 

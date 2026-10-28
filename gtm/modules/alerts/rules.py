@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.alerts.catalog import BY_KEY, RULES, RuleDef
 from gtm.modules.alerts.models import AlertRuleRecord
 from gtm.modules.alerts.schemas import AlertRule, AlertRules, AlertRuleUpdate, AlertSettingField
+from gtm.modules.plan import service as plan_service
+from gtm.modules.plan.schemas import PlanSettings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import ADMIN_ROLES, UserRecord, capabilities_for
@@ -23,6 +25,11 @@ SCORECARD_RULES = frozenset({"pipeline_coverage_low", "sdr_behind_pace", "plan_m
 
 def can_edit(actor: Actor) -> bool:
     return actor.can("manage_alerts") and not actor.impersonated_by
+
+
+def described(rule: RuleDef, plan: PlanSettings) -> str:
+    """A rule that waits on a sales plan number says which, with the plan's value today."""
+    return rule.description.replace("{stall_days}", str(plan.stall_days))
 
 
 def merged(rule: RuleDef, stored: dict[str, Any] | None) -> dict[str, Any]:
@@ -69,12 +76,13 @@ def _clean(rule: RuleDef, raw: dict[str, Any], active: dict[uuid.UUID, str]) -> 
 async def view(session: AsyncSession, actor: Actor) -> AlertRules:
     stored = {r.key: r for r in (await session.scalars(select(AlertRuleRecord))).all()}
     active = await _active(session)
+    plan = (await plan_service.context(session))[0].settings
     rules = []
     for rule in RULES:
         row = stored.get(rule.key)
         updated_by = PersonRef(id=row.updated_by_id, name=active[row.updated_by_id]) if row and row.updated_by_id in active else None
         rules.append(AlertRule(
-            key=rule.key, label=rule.label, description=rule.description, who=rule.who, enabled=bool(row and row.enabled),
+            key=rule.key, label=rule.label, description=described(rule, plan), who=rule.who, enabled=bool(row and row.enabled),
             settings=merged(rule, row.settings if row else None), updated_by=updated_by, updated_at=row.updated_at if row else None,
             fields=[AlertSettingField(key=f.key, label=f.label, kind=f.kind, hint=f.hint, unit=f.unit, min=f.min, max=f.max) for f in rule.fields],
         ))  # fmt: skip

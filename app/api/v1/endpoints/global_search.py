@@ -13,7 +13,6 @@ from app.repositories.company import CompanyRepository, company_visibility_filte
 from app.repositories.contact import ContactRepository, visible_contact_restriction
 from app.repositories.deal import DealRepository, deal_visibility_filter
 from app.models.meeting import Meeting
-from app.models.sales_resource import SalesResource
 from app.models.task import Task
 
 router = APIRouter(prefix="/search", tags=["global-search"])
@@ -271,26 +270,6 @@ async def global_search(
         )
     ).all()
 
-    resource_rows = (
-        await session.execute(
-            select(SalesResource)
-            .where(
-                SalesResource.is_active == True,  # noqa: E712
-                or_(
-                    SalesResource.title.ilike(pattern),
-                    SalesResource.description.ilike(pattern),
-                    SalesResource.content.ilike(pattern),
-                    _fuzzy_match(SalesResource.title, query),
-                ),
-            )
-            .order_by(
-                func.similarity(SalesResource.title, query).desc(),
-                SalesResource.updated_at.desc(),
-            )
-            .limit(5)
-        )
-    ).scalars().all()
-
     sections: list[GlobalSearchSection] = []
 
     from app.services.deal_stages import get_stage_label_map, stage_display_label
@@ -305,7 +284,7 @@ async def global_search(
                 title=deal.name,
                 subtitle=company_name or stage_display_label(deal.stage, stage_labels),
                 meta=stage_display_label(deal.stage, stage_labels),
-                link=f"/pipeline?deal={deal.id}",
+                link=f"/deals/{deal.id}",
             )
         )
     if deal_items:
@@ -318,7 +297,7 @@ async def global_search(
             title=company.name,
             subtitle=_display_domain(company.domain) or company.industry or "Domain not found",
             meta="Account",
-            link=f"/account-sourcing/{company.id}",
+            link=f"/accounts/{company.id}",
         )
         for company in company_rows
         if company.id
@@ -336,7 +315,7 @@ async def global_search(
                 title=full_name,
                 subtitle=contact.title or contact.email or company_name,
                 meta=company_name or "Prospect",
-                link=f"/contacts/{contact.id}",
+                link=f"/prospects/{contact.id}",
             )
         )
     if contact_items:
@@ -361,11 +340,11 @@ async def global_search(
     for task, company_name, contact_name, deal_name in task_rows:
         entity_name = company_name or (contact_name.strip() if contact_name else "") or deal_name or "Task"
         if task.entity_type == "company":
-            link = f"/account-sourcing/{task.entity_id}"
+            link = f"/accounts/{task.entity_id}"
         elif task.entity_type == "contact":
-            link = f"/contacts/{task.entity_id}"
+            link = f"/prospects/{task.entity_id}"
         else:
-            link = f"/pipeline?deal={task.entity_id}"
+            link = f"/deals/{task.entity_id}"
         task_items.append(
             GlobalSearchItem(
                 id=str(task.id),
@@ -378,23 +357,5 @@ async def global_search(
         )
     if task_items:
         sections.append(GlobalSearchSection(key="tasks", label="Tasks", items=task_items))
-
-    resource_items = []
-    for resource in resource_rows:
-        meta_parts = [resource.category.replace("_", " ").title()]
-        if resource.modules:
-            meta_parts.append(", ".join(module.replace("_", " ") for module in resource.modules[:2]))
-        resource_items.append(
-            GlobalSearchItem(
-                id=str(resource.id),
-                kind="resource",
-                title=resource.title,
-                subtitle=resource.description,
-                meta=" • ".join(part for part in meta_parts if part),
-                link=f"/knowledge-base?resource={resource.id}",
-            )
-        )
-    if resource_items:
-        sections.append(GlobalSearchSection(key="resources", label="Knowledge", items=resource_items))
 
     return GlobalSearchResponse(query=query, sections=sections)

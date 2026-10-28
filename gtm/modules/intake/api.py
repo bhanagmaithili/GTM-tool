@@ -2,8 +2,8 @@
 
 Posting a lead needs an integration key, not a person's sign-in. Working the inbox (deciding what
 happens to a lead, importing a list) is for the approvers named in Settings → Lead routing and
-admins; before any are named, any role given "CRM import" approves, as before. Routing settings
-are for admins and whoever can manage the team (the sales head); keys are for admins.
+anyone given "Approve inbound leads" (admins always have it); the inbox says which you are.
+Routing settings are for admins and whoever can manage the team (the sales head); keys are for admins.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ router = APIRouter(prefix="/intake", tags=["intake"])
 
 async def _triage(session: DbSession, actor: Actor) -> None:
     if not await routing.is_approver(session, actor):
-        raise Forbidden("Only the lead approvers in Settings → Lead routing, and admins, work the lead inbox.")
+        raise Forbidden("Only the lead approvers in Settings → Lead routing, and anyone with Approve inbound leads, work the lead inbox.")
 
 
 def _admin(actor: Actor) -> None:
@@ -53,14 +53,16 @@ async def receive_leads(body: LeadBatch | LeadIn, session: DbSession, key: keys.
 @router.get("/leads", response_model=Inbox)
 async def get_lead_inbox(
     session: DbSession,
-    _actor: CurrentActor,
+    actor: CurrentActor,
     status: Literal["pending", "accepted", "rejected", "duplicate", "test", "all"] = "pending",
     q: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Inbox:
-    """The lead inbox, newest first, with the account and prospect each lead matches."""
-    return await service.inbox(session, status, q, limit, offset)
+    """The lead inbox, newest first, with the account and prospect each lead matches, and whether you can work it."""
+    page = await service.inbox(session, status, q, limit, offset)
+    page.can_approve = not actor.impersonated_by and await routing.is_approver(session, actor)
+    return page
 
 
 @router.post("/leads/{lead_id}/decision", status_code=204)

@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { getAccount, updateAccount } from "@/shared/api/generated/accounts/accounts";
+import { setDealCredit } from "@/shared/api/generated/plan/plan";
 import { isApiError } from "@/shared/api/http";
 import { moveDeal, updateDeal } from "@/shared/api/legacy";
 import { toast } from "@/shared/ui";
@@ -25,6 +26,8 @@ export interface Move {
   notes?: GateNote[];
   /** The deal's use cases after the move, when the stage asks for them. */
   useCases?: string[];
+  /** The first-year ACV (and the value, when the deal had none), when the stage asks for it. */
+  credit?: { value: number | null; firstYearAcv: number };
 }
 
 /** Add use cases to the account too: one-way and additive, as on the classic page. */
@@ -35,14 +38,19 @@ export async function addToAccount(accountId: string, useCases: string[]) {
 }
 
 /**
- * Move first, then save the gate's evidence and use cases. A refused move
- * changes nothing; evidence that fails after a move says so, so the rep can
- * add it from the deal.
+ * Record the first-year ACV first (the AE can't change it once the deal is won,
+ * so a refusal stops the move), then move, then save the gate's evidence and
+ * use cases. A refused move changes nothing else; evidence that fails after a
+ * move says so, so the rep can add it from the deal.
  */
 export function useMoveDeal() {
   const refresh = useRefreshDeals();
   return useMutation({
     mutationFn: async (move: Move) => {
+      if (move.credit) {
+        if (move.credit.value !== null) await updateDeal(move.dealId, { value: move.credit.value });
+        await setDealCredit(move.dealId, { first_year_acv: move.credit.firstYearAcv });
+      }
       await moveDeal(move.dealId, move.to, move.reason, move.reasonDetail);
       const filled = (move.notes ?? []).filter((note) => note.notes.trim());
       const qualification = filled.length

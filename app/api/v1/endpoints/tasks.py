@@ -262,21 +262,21 @@ async def _build_workspace_task_reads(
                 continue
             entity_name = company.name
             entity_subtitle = _display_domain(company.domain)
-            entity_link = f"/account-sourcing/{task.entity_id}"
+            entity_link = f"/accounts/{task.entity_id}"
         elif task.entity_type == "contact":
             contact = contact_map.get(task.entity_id)
             if not contact:
                 continue
             entity_name = f"{contact.first_name} {contact.last_name}".strip() or contact.email or contact.company_name or "Unnamed prospect"
             entity_subtitle = contact.title or contact.email or contact.company_name
-            entity_link = f"/account-sourcing/contacts/{task.entity_id}"
+            entity_link = f"/prospects/{task.entity_id}"
         elif task.entity_type == "deal":
             deal = deal_map.get(task.entity_id)
             if not deal:
                 continue
             entity_name = deal.name
             entity_subtitle = stage_display_label(deal.stage, stage_labels)
-            entity_link = f"/pipeline?deal={task.entity_id}"
+            entity_link = f"/deals/{task.entity_id}"
 
         reads.append(
             TaskWorkspaceRead(

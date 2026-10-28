@@ -1,6 +1,9 @@
 """Activity the plan's gate counts, per person, counted the same way as the rebuilt reports.
 
-- Accounts scored: accounts whose ICP tier or score someone changed in the CRM (the audit trail records who).
+- Accounts scored: accounts someone researched or scored, from the audit trail (it records who): a research or
+  enrichment run finished (it stamps ``enriched_at``), or their ICP tier or score changed. Research queued to run in
+  the background is credited to whoever asked for it (the classic worker binds them, the rebuilt runs keep
+  ``requested_by``), so it counts the same as work done in a request, whether or not the score moved.
 - Touches: emails sent (manual and Instantly), calls, and LinkedIn and WhatsApp touches.
 - Dials: every call, one per call, as the call reports count them.
 """
@@ -19,6 +22,8 @@ from gtm.modules.reports import activity_report, calls, mail
 
 _audit = table("audit_log", column("table_name", String), column("row_id", String), column("action", String), column("changes", JSONB),
                column("actor_id", UUID), column("occurred_at", DateTime))  # fmt: skip
+# An account's change that counts as researching or scoring it: a finished run stamps enriched_at even when the score holds.
+SCORED = ("enriched_at", "icp_tier", "icp_score")
 
 
 @dataclass(frozen=True)
@@ -38,7 +43,7 @@ async def load(session: AsyncSession, start: datetime, end: datetime) -> Activit
     scored = await session.execute(
         select(a.c.actor_id, func.count(func.distinct(a.c.row_id)))
         .where(a.c.table_name == "companies", a.c.action == "update", a.c.actor_id.is_not(None), a.c.occurred_at >= start, a.c.occurred_at < end,
-               or_(a.c.changes.has_key("icp_tier"), a.c.changes.has_key("icp_score")))
+               or_(*(a.c.changes.has_key(key) for key in SCORED)))
         .group_by(a.c.actor_id)
     )  # fmt: skip
     emails = Counter({rep: counts.sent for rep, counts in (await mail.counts(session, start, end)).items() if rep})

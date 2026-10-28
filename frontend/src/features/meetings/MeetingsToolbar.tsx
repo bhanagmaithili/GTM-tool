@@ -18,10 +18,11 @@ const INTERNAL = [
   { value: "include", label: "Client and internal" },
   { value: "only", label: "Internal only" },
 ];
+// Where meetings come from. Nothing creates Fireflies meetings (its webhook logs transcripts as activities), so it
+// isn't offered; the meeting page still labels a row that says Fireflies.
 const SOURCES = [
   { value: "google_calendar", label: "Google Calendar" },
   { value: "tldv", label: "tl;dv" },
-  { value: "fireflies", label: "Fireflies" },
   { value: "manual", label: "Added by hand" },
 ];
 

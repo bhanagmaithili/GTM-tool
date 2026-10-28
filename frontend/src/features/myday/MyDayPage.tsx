@@ -19,6 +19,7 @@ import { Button, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, toast
 import { mergeDay } from "./dayItems";
 import { CatchUpNote, MeetingsToday, Panel, Suggestions } from "./DayPanels";
 import { DoNow } from "./DoNow";
+import { FirstMeetingsToMark } from "./FirstMeetingsToMark";
 import { MailboxNudge } from "./MailboxNudge";
 import { MeetingsToClose } from "./MeetingsToClose";
 import { MyNumbers } from "./MyNumbers";
@@ -168,6 +169,11 @@ export function MyDayPage() {
                 onMoveFollowUp={(f, at) => void moveFollowUp(f.prospect.id, f.prospect.name, at, f.due_at)}
               />
             </Panel>
+            {d.first_meetings.length ? (
+              <Panel title="First meetings to mark" count={d.first_meetings.length} className="order-2">
+                <FirstMeetingsToMark meetings={d.first_meetings} now={now} canAct={canAct} onMarked={refreshDay} />
+              </Panel>
+            ) : null}
             {d.replies.length ? (
               <Panel title="Replies waiting on you" count={d.replies.length} className="order-2">
                 <Replies replies={d.replies} now={now} onCall={callPerson} />

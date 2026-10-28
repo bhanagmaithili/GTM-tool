@@ -87,6 +87,8 @@ class Inbox(BaseModel):
     items: list[InboundLead]
     total: int
     counts: dict[str, int] = Field(description="Leads in each status.")
+    can_approve: bool = Field(False, description="You accept, reject and import here: you have Approve inbound leads, or you're an approver in Settings → Lead routing. "
+                              "Never while viewing as someone.")  # fmt: skip
 
 
 class Decision(BaseModel):
@@ -129,7 +131,7 @@ class RoutingMember(BaseModel):
 class RoutingSettings(BaseModel):
     """Lead routing, as the sales head sets it."""
 
-    approver_ids: list[uuid.UUID] = Field(description="Who accepts or rejects leads; empty means anyone who can import into the CRM.")
+    approver_ids: list[uuid.UUID] = Field(description="Who accepts or rejects leads, besides anyone with Approve inbound leads, and who hears that one is waiting.")
     members: list[RoutingMember] = Field(max_length=100, description="The reps leads can go to, in rotation order.")
     default_hours: WorkingHours
     us_countries: list[str] = Field(max_length=20, description="Account countries that count as US.")

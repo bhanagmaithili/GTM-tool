@@ -5,13 +5,10 @@ import { checkSession, type SessionUser as User } from "./session";
 import { SessionExpired } from "./SessionExpired";
 import { googleLoginUrl } from "./signin";
 
-export type RoleView = "admin" | "ae" | "sdr" | "marketing";
-
-// Superadmins can preview the app as another ROLE. Administrators and
-// superadmins can impersonate a specific PERSON to see the CRM from their exact
-// perspective (their pipeline, scoped meetings, and tasks). Person
-// impersonation is read-only and enforced server-side.
-const VIEW_AS_KEY = "beacon_view_as_role";
+// Administrators and superadmins can view as a specific PERSON to see the CRM
+// from their exact perspective (their pipeline, scoped meetings, and tasks).
+// It's read-only, enforced server-side. There is no role-only preview: every
+// screen takes its permissions from the server (/api/v2/me), not from here.
 const TOKEN_KEY = "beacon_token";
 // While impersonating, the active token is the target user's; we stash the real
 // superadmin token here so "Exit" can restore it.
@@ -25,13 +22,11 @@ const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
 const RESUMED_NOTICE_MS = 6000;
 
 interface AuthState {
-  user: User | null;        // effective user — impersonated person, or role-view clone of self
+  user: User | null;        // effective user — the impersonated person, else yourself
   realUser: User | null;    // the actual signed-in user (identity, superadmin check)
   loading: boolean;
   isAdmin: boolean;         // derived from the EFFECTIVE role
-  isSuperAdmin: boolean;    // based on the real user — gates the switcher
-  viewAsRole: RoleView | null;
-  setViewAsRole: (role: RoleView | null) => void;
+  isSuperAdmin: boolean;    // based on the real user
   isImpersonating: boolean;       // true while viewing as a specific person
   impersonatedUser: User | null;  // the person being viewed (for the banner)
   impersonate: (userId: string, reason: string) => Promise<void>;
@@ -47,8 +42,6 @@ const AuthContext = createContext<AuthState>({
   loading: true,
   isAdmin: false,
   isSuperAdmin: false,
-  viewAsRole: null,
-  setViewAsRole: () => {},
   isImpersonating: false,
   impersonatedUser: null,
   impersonate: async () => {},
@@ -64,10 +57,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [impersonatedUser, setImpersonatedUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionNotice, setSessionNotice] = useState<"expired" | "resumed" | null>(null);
-  const [viewAsRole, setViewAsRoleState] = useState<RoleView | null>(() => {
-    const v = localStorage.getItem(VIEW_AS_KEY);
-    return v === "admin" || v === "ae" || v === "sdr" || v === "marketing" ? v : null;
-  });
 
   // Only the newest session check may write state, so a slow startup check
   // can't overwrite — or clear the token of — a login that finished after it.
@@ -232,8 +221,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkSeq.current += 1; // drop any check still in flight
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(IMPERSONATOR_TOKEN_KEY);
-    localStorage.removeItem(VIEW_AS_KEY);
-    setViewAsRoleState(null);
     setImpersonatedUser(null);
     setRealUser(null);
     setSessionNotice(null);
@@ -251,7 +238,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const resp = await apiFetch<{ token: string; user: User }>("/api/v1/auth/impersonate", { method: "POST", body: JSON.stringify({ user_id: userId, reason }) });
     if (myToken) localStorage.setItem(IMPERSONATOR_TOKEN_KEY, myToken);
     localStorage.setItem(TOKEN_KEY, resp.token);
-    localStorage.removeItem(VIEW_AS_KEY); // role-view and impersonation are mutually exclusive
     window.location.assign("/");
   }, []);
 
@@ -262,24 +248,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.assign("/");
   }, []);
 
-  const setViewAsRole = useCallback((role: RoleView | null) => {
-    if (role) localStorage.setItem(VIEW_AS_KEY, role);
-    else localStorage.removeItem(VIEW_AS_KEY);
-    setViewAsRoleState(role);
-  }, []);
-
-  // Role-view only applies to superadmins who are NOT impersonating a person.
-  const activeView = isSuperAdmin && !isImpersonating ? viewAsRole : null;
-
-  // Effective user: the impersonated person if viewing one, else the real user
-  // with an optional role swap. Every consumer of `user.role` / `isAdmin`
-  // reflects the active perspective with no changes at the call sites.
-  const user = useMemo<User | null>(() => {
-    if (isImpersonating && impersonatedUser) return impersonatedUser;
-    if (!realUser) return null;
-    if (activeView && activeView !== realUser.role) return { ...realUser, role: activeView };
-    return realUser;
-  }, [isImpersonating, impersonatedUser, realUser, activeView]);
+  // Effective user: the impersonated person if viewing one, else the real user.
+  const user = useMemo<User | null>(() => (isImpersonating && impersonatedUser ? impersonatedUser : realUser), [isImpersonating, impersonatedUser, realUser]);
 
   const dismissSessionNotice = useCallback(() => setSessionNotice(null), []);
 
@@ -291,8 +261,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         isAdmin: user?.role === "admin" || user?.role === "superadmin",
         isSuperAdmin,
-        viewAsRole: activeView,
-        setViewAsRole,
         isImpersonating,
         impersonatedUser,
         impersonate,

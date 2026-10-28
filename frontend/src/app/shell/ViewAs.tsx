@@ -64,31 +64,20 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
   );
 }
 
-/** A pinned reminder that you're previewing someone else's view, with a way out. */
+/** A pinned reminder that you're viewing as a teammate, with a way out. */
 export function ViewAsBanner() {
-  const { realUser, isSuperAdmin, viewAsRole, setViewAsRole, isImpersonating, impersonatedUser, stopImpersonating } = useAuth();
-  const roleViewing = isSuperAdmin && !isImpersonating && Boolean(viewAsRole) && viewAsRole !== realUser?.role;
-  if (!isImpersonating && !roleViewing) return null;
+  const { isImpersonating, impersonatedUser, stopImpersonating } = useAuth();
+  if (!isImpersonating) return null;
   return (
     <div
       role="status"
       className="fixed top-2 left-1/2 z-[290] inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink py-1 pr-1 pl-3 font-ui text-sm text-ink-fg shadow-pop"
     >
       <Eye aria-hidden className="size-3.5" />
-      {isImpersonating ? (
-        <span>
-          Viewing as <strong className="font-semibold">{impersonatedUser?.name}</strong> · read-only
-        </span>
-      ) : (
-        <span>
-          Viewing as <strong className="font-semibold uppercase">{viewAsRole}</strong>
-        </span>
-      )}
-      <Button
-        size="xs"
-        className="rounded-full border-0 bg-ink-fg/15 text-ink-fg shadow-none hover:bg-ink-fg/25"
-        onClick={() => (isImpersonating ? stopImpersonating() : setViewAsRole(null))}
-      >
+      <span>
+        Viewing as <strong className="font-semibold">{impersonatedUser?.name}</strong> · read-only
+      </span>
+      <Button size="xs" className="rounded-full border-0 bg-ink-fg/15 text-ink-fg shadow-none hover:bg-ink-fg/25" onClick={stopImpersonating}>
         Exit
       </Button>
     </div>

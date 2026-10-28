@@ -78,7 +78,7 @@ export function FieldEditor({ field, canEdit }: { field: FieldRead; canEdit: boo
         {field.fixed ? (
           <p className="flex items-start gap-1.5 text-xs text-fg-muted">
             <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-            The classic app still checks these values, so you can rename, recolour, reorder, describe and re-flag them, but not add or remove any yet.
+            The CRM&apos;s rules still check these exact values, so you can rename, recolour, reorder, describe and re-flag them, but not add or remove any yet.
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Preview">

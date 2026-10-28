@@ -1,4 +1,4 @@
-310 classic routes: 175 rebuilt, 126 nothing, 9 external.
+310 classic routes: 166 rebuilt, 135 nothing, 9 external.
 
 | Module | Rebuilt app | Classic shell | External | Nothing |
 |---|---|---|---|---|
@@ -24,14 +24,14 @@
 | `meetings.py` | 13 |  |  | 3 |
 | `notifications.py` | 6 |  |  |  |
 | `outreach.py` | 1 |  |  |  |
-| `performance.py` | 12 |  |  | 2 |
+| `performance.py` | 10 |  |  | 4 |
 | `personal_email_sync.py` | 5 |  | 1 | 1 |
 | `prospecting.py` |  |  |  | 2 |
 | `push.py` | 6 |  |  |  |
 | `reminders.py` | 3 |  |  | 2 |
 | `sales_reports.py` | 1 |  |  | 6 |
 | `sales_resources.py` |  |  |  | 8 |
-| `settings.py` | 29 |  | 1 | 9 |
+| `settings.py` | 22 |  | 1 | 16 |
 | `signals.py` | 1 |  |  | 3 |
 | `tasks.py` | 6 |  |  | 3 |
 | `tldv.py` |  |  |  | 3 |
@@ -121,6 +121,8 @@
 | `meetings.py` | GET | `/api/v1/meetings/prep-monitor` |
 | `meetings.py` | POST | `/api/v1/meetings/relink-unlinked` |
 | `meetings.py` | POST | `/api/v1/meetings/backfill-call-levels` |
+| `performance.py` | GET | `/api/v1/performance/close-date-buckets` |
+| `performance.py` | GET | `/api/v1/performance/close-date-deals` |
 | `performance.py` | GET | `/api/v1/performance/leaderboards` |
 | `performance.py` | GET | `/api/v1/performance/reps` |
 | `personal_email_sync.py` | GET | `/api/v1/personal-email-sync/threads/{deal_id}` |
@@ -143,10 +145,17 @@
 | `sales_resources.py` | PUT | `/api/v1/resources/{resource_id}` |
 | `sales_resources.py` | DELETE | `/api/v1/resources/{resource_id}` |
 | `settings.py` | GET | `/api/v1/settings/workspace` |
+| `settings.py` | GET | `/api/v1/settings/deal-stages` |
+| `settings.py` | PATCH | `/api/v1/settings/deal-stages` |
+| `settings.py` | GET | `/api/v1/settings/prospect-stages` |
+| `settings.py` | PATCH | `/api/v1/settings/prospect-stages` |
 | `settings.py` | GET | `/api/v1/settings/deal-funnel` |
 | `settings.py` | PATCH | `/api/v1/settings/deal-funnel` |
+| `settings.py` | GET | `/api/v1/settings/pipeline-summary` |
+| `settings.py` | PATCH | `/api/v1/settings/pipeline-summary` |
 | `settings.py` | GET | `/api/v1/settings/zippy-system-prompt` |
 | `settings.py` | PATCH | `/api/v1/settings/zippy-system-prompt` |
+| `settings.py` | POST | `/api/v1/settings/sync-schedule/tldv-stop` |
 | `settings.py` | GET | `/api/v1/settings/prospect-visibility` |
 | `settings.py` | PUT | `/api/v1/settings/prospect-visibility` |
 | `settings.py` | GET | `/api/v1/settings/deal-visibility` |
