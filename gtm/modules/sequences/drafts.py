@@ -80,8 +80,10 @@ async def draft(session: AsyncSession, actor: Actor, client: anthropic.AsyncAnth
             data = {"subject": "", "body": text}
         run.subject = None if threaded else (str(data.get("subject") or "").strip() or None)
         run.body, run.drafted_by_ai = str(data.get("body") or "").strip(), True
-        if run.status == "attention":
-            run.status, run.attention = "waiting" if run.task_id else "scheduled", None
+        # Zippy's draft waits for someone to read it and send it, even on a step that otherwise sends on its own.
+        run.status, run.attention = "waiting", None
+        if run.task_id is None and enrollment.status == "active":
+            run.task_id = await engine.task_for(session, enrollment, step, run, engine.now_utc())
         touched[enrollment.id] = enrollment
     await session.commit()
     return [await enrollment_view(session, e) for e in touched.values()]

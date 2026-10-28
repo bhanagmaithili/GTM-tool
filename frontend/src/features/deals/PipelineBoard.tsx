@@ -5,7 +5,7 @@ import type { DealCard as Deal, DealOptions } from "@/shared/api/generated/model
 import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
 import { describeTotals, totalsByCurrency } from "@/shared/lib/money";
-import { Button, Skeleton, Tag, Tooltip } from "@/shared/ui";
+import { Button, Skeleton, Stagger, Tag, Tooltip } from "@/shared/ui";
 import { DealCard } from "./DealCard";
 import { boardColumns } from "./stageOrder";
 
@@ -62,7 +62,7 @@ export function PipelineBoard({ deals, options, onlyStages, now, selected, activ
             onDragLeave={() => setOver((current) => (current === column.id ? null : current))}
             onDrop={(event) => drop(event, column.id)}
             className={cn(
-              "flex w-72 shrink-0 flex-col rounded-xl border bg-surface-raised",
+              "flex w-72 shrink-0 flex-col rounded-xl border bg-surface-raised transition-colors duration-(--ui-duration-fast)",
               over === column.id ? "border-accent bg-accent-soft" : "border-line-subtle",
               firstClosed && "ml-3",
               column.closed && "opacity-90",
@@ -89,7 +89,7 @@ export function PipelineBoard({ deals, options, onlyStages, now, selected, activ
                 ) : null}
               </div>
             </header>
-            <div className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+            <Stagger ready={deals !== undefined} className="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
               {deals === undefined
                 ? Array.from({ length: column.closed ? 1 : 3 }, (_, i) => <Skeleton key={i} className="h-28" />)
                 : items.slice(0, limit).map((deal) => (
@@ -115,7 +115,7 @@ export function PipelineBoard({ deals, options, onlyStages, now, selected, activ
                   Show {formatNumber(Math.min(PAGE, items.length - limit))} more
                 </Button>
               ) : null}
-            </div>
+            </Stagger>
           </section>
         );
       })}

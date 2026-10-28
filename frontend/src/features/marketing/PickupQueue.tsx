@@ -8,7 +8,7 @@ import type { MarketingAccount, PickupCounts, TeamMember } from "@/shared/api/ge
 import { isApiError } from "@/shared/api/http";
 import { assignAccounts } from "@/shared/api/legacy";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
-import { Button, Card, CardHeader, EmptyState, PersonPicker, Popover, PopoverContent, PopoverTrigger, Segmented, Skeleton, Tag, toast } from "@/shared/ui";
+import { Button, Card, CardHeader, EmptyState, ErrorState, PersonPicker, Popover, PopoverContent, PopoverTrigger, Segmented, Skeleton, Tag, toast } from "@/shared/ui";
 import { duration } from "./format";
 import { useRefreshMarketing } from "./useRefreshMarketing";
 
@@ -110,6 +110,8 @@ export function PickupQueue({ days, pickup, windowHours, team }: Props) {
       ) : null}
       {leads.isLoading ? (
         <Skeleton className="m-4 h-32" />
+      ) : leads.isError ? (
+        <ErrorState title="These leads didn't load" action={<Button onClick={() => void leads.refetch()}>Try again</Button>} />
       ) : rows.length ? (
         <ul className="divide-y divide-line-subtle">
           {rows.slice(0, shown).map((lead) => (

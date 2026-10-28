@@ -75,8 +75,10 @@ async def enrich_account(
     sessions: BackgroundSessions,
 ) -> EnrichmentRunRead:
     await accounts.ensure_can_edit(session, actor, account_id)
-    run = await service.queue_enrichment(session, actor, account_id, source)
-    background.add_task(service.run_enrichment, sessions, run.id, source)
+    # While a run is under way, that run comes back instead of a second one.
+    run, new = await service.start_account_enrichment(session, actor, account_id, source)
+    if new:
+        background.add_task(service.run_enrichment, sessions, run.id, source)
     return service.run_read(run)
 
 

@@ -87,14 +87,21 @@ def pool(settings: RoutingSettings, territory: str) -> list[RoutingMember]:
     return [m for m in settings.members if m.rotation and m.covers in ("all", territory)]
 
 
-def next_member(settings: RoutingSettings, last_pick: dict[str, Any], territory: str) -> RoutingMember | None:
-    """The rep after the one who got the territory's last lead, in rotation order."""
+def next_member(settings: RoutingSettings, last_pick: dict[str, Any], territory: str,
+                active: set[uuid.UUID] | None = None) -> RoutingMember | None:  # fmt: skip
+    """The rep after the one who got the territory's last lead, in rotation order, passing over anyone not in ``active``
+    (a rep who has left stays in the saved rotation until someone edits it)."""
     turn = pool(settings, territory)
     if not turn:
         return None
     last = str(last_pick.get(territory) or "")
     ids = [str(m.user_id) for m in turn]
-    return turn[(ids.index(last) + 1) % len(turn)] if last in ids else turn[0]
+    start = ids.index(last) + 1 if last in ids else 0
+    for offset in range(len(turn)):
+        member = turn[(start + offset) % len(turn)]
+        if active is None or member.user_id in active:
+            return member
+    return None
 
 
 async def _people(session: AsyncSession, ids: set[uuid.UUID] | None = None) -> dict[uuid.UUID, RoutingPerson]:
@@ -109,7 +116,8 @@ async def view(session: AsyncSession) -> RoutingView:
     named = set(settings.approver_ids) | {m.user_id for m in settings.members}
     people = {**await _people(session), **(await _people(session, named) if named else {})}
     last = row.last_pick if row else {}
-    nexts = {t: (m.user_id if (m := next_member(settings, last, t)) else None) for t in TERRITORIES}
+    active = {person.id for person in people.values() if person.is_active}
+    nexts = {t: (m.user_id if (m := next_member(settings, last, t, active)) else None) for t in TERRITORIES}
     editor = people.get(row.updated_by_id) if row and row.updated_by_id else None
     return RoutingView(**settings.model_dump(), people=sorted(people.values(), key=lambda p: p.name.lower()), next_up=nexts,
                        updated_by=PersonRef(id=editor.id, name=editor.name) if editor else None, updated_at=row.updated_at if row else None)  # fmt: skip
@@ -197,8 +205,9 @@ async def suggest(session: AsyncSession, lead_id: uuid.UUID, country: str | None
     if territory is None:
         return RoutingSuggestion(assignee=None, role=None, reason="needs_location", territory=None,
                                  detail="Pick where the company is based: routing goes by the account's country, not the contact's.")  # fmt: skip
-    member = next_member(settings, row.last_pick if row else {}, territory)
-    person = await _active(session, member.user_id) if member else None
+    turn = await _people(session, {m.user_id for m in pool(settings, territory)})
+    member = next_member(settings, row.last_pick if row else {}, territory, {i for i, p in turn.items() if p.is_active})
+    person = turn.get(member.user_id) if member else None
     if person is None:
         return RoutingSuggestion(assignee=None, role=None, reason="no_rotation", territory=territory,
                                  detail=f"Nobody is in the rotation for accounts {TERRITORY_LABELS[territory]}. Pick someone, or set the rotation in Settings → Lead routing.")  # fmt: skip

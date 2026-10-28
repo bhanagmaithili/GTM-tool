@@ -158,6 +158,7 @@ export function LeadRoutingSection({ canEdit }: SectionProps) {
             value={d.pickup_hours}
             min={0.5}
             max={48}
+            step={0.5}
             unit="working hours"
             disabled={!canEdit}
             onChange={(pickup_hours) => draft.patch({ pickup_hours })}
@@ -169,6 +170,7 @@ export function LeadRoutingSection({ canEdit }: SectionProps) {
             value={d.escalate_hours}
             min={0}
             max={48}
+            step={0.5}
             unit="working hours"
             disabled={!canEdit}
             onChange={(escalate_hours) => draft.patch({ escalate_hours })}

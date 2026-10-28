@@ -12,8 +12,12 @@ import { applyCard, touched } from "./apply";
 const ICONS: Record<string, typeof Check> = { task: CheckSquare, deal: Handshake, note: NotebookPen, email: Mail, prospect: UserRound, meeting: FileText, document: FileText };
 const VERB: Record<string, string> = { email: "Send", task: "Create task", note: "Add note", document: "Create in Drive" };
 
-/** A change Zippy proposes: nothing happens until Apply, which runs the page's own write. */
-export function ActionCard({ card, onDecided }: { card: Card; onDecided: () => void }) {
+/**
+ * A change Zippy proposes: nothing happens until Apply, which runs the page's own write. While the answer is still
+ * `writing`, the card isn't saved, so applying it then would run the write with nowhere to record it, and the stored
+ * card would offer Apply again.
+ */
+export function ActionCard({ card, onDecided, writing = false }: { card: Card; onDecided: () => void; writing?: boolean }) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState(card.status);
   const [result, setResult] = useState<Record<string, unknown> | null>(card.result ?? null);
@@ -92,13 +96,17 @@ export function ActionCard({ card, onDecided }: { card: Card; onDecided: () => v
       <div className="flex items-center gap-1.5 px-3 pt-2 pb-2.5">
         {done ? null : (
           <>
-            <Button size="xs" variant="primary" disabled={busy} onClick={() => void apply()}>
+            <Button size="xs" variant="primary" disabled={busy || writing} onClick={() => void apply()}>
               <Check /> {busy ? "Working…" : status === "failed" ? "Try again" : (VERB[card.kind] ?? "Apply")}
             </Button>
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => void decide("dismissed")}>
+            <Button size="xs" variant="ghost" disabled={busy || writing} onClick={() => void decide("dismissed")}>
               <X /> Dismiss
             </Button>
-            {email ? <span className="ml-auto text-[11px] text-fg-subtle">From your Gmail, logged on the record</span> : null}
+            {writing ? (
+              <span className="ml-auto text-[11px] text-fg-subtle">Ready once Zippy finishes</span>
+            ) : email ? (
+              <span className="ml-auto text-[11px] text-fg-subtle">From your Gmail, logged on the record</span>
+            ) : null}
           </>
         )}
       </div>

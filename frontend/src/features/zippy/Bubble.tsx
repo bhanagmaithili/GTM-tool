@@ -24,10 +24,12 @@ interface ZippyProps {
   doing?: string | null;
   cost?: number | null;
   onDecided?: () => void;
+  /** The answer is still streaming: its cards aren't saved yet, so they show but can't be applied. */
+  writing?: boolean;
 }
 
 /** One answer: the steps Zippy took, what it says (records as chips), and the cards it proposes. */
-export function ZippyBubble({ text, steps, cards, records, doing, cost, onDecided = () => undefined }: ZippyProps) {
+export function ZippyBubble({ text, steps, cards, records, doing, cost, onDecided = () => undefined, writing = false }: ZippyProps) {
   const copy = () => {
     void navigator.clipboard.writeText(plainText(text));
     toast.success("Copied");
@@ -49,7 +51,7 @@ export function ZippyBubble({ text, steps, cards, records, doing, cost, onDecide
         {text ? <Markdown text={text} records={records} /> : null}
         {doing ? <Working label={doing} /> : null}
         {cards.map((card) => (
-          <ActionCard key={card.id} card={card} onDecided={onDecided} />
+          <ActionCard key={card.id} card={card} onDecided={onDecided} writing={writing} />
         ))}
         {cost !== undefined && !doing ? (
           <div className="flex items-center gap-2 text-[11px] text-fg-subtle">

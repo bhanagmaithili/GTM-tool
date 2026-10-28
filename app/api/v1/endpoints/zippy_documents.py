@@ -25,6 +25,8 @@ from app.models.deal import Deal
 from app.models.meeting import Meeting
 from app.services.zippy_docs import generic, mom, nda, poc_kickoff, poc_ppt, proposal, roi
 from app.services.zippy_docs.storage import persist_generated_document
+from gtm.modules.assistant.service import limits
+from gtm.platform.ai import spent_this_month
 
 router = APIRouter(prefix="/zippy/documents", tags=["zippy"])
 
@@ -147,9 +149,24 @@ async def template(session, body: DocumentRequest, user: Any) -> Any:
     return await poc_ppt.generate(data, user_id=user_id)
 
 
+async def _within_allowance(session, user: Any) -> None:
+    """Every kind but Zippy's own draft is written by Claude and counts toward the person's monthly Zippy limit, as answers do."""
+    limit, _ = await limits(session)
+    if limit is None:
+        return
+    spent = await spent_this_month(session, user.id, "zippy")
+    if spent >= limit:
+        raise HTTPException(
+            status_code=429,
+            detail=f"You've used ${spent:.2f} of your ${limit:.2f} Zippy allowance this month. An admin can raise it in Settings → AI usage.",
+        )
+
+
 @router.post("/create")
 async def create_document(body: DocumentRequest, session: DBSession, current_user: CurrentUser) -> dict:
     """Create the document in the person's Drive folder and return its links."""
+    if body.kind != "doc":
+        await _within_allowance(session, current_user)
     user_id = str(current_user.id)
     with feature(f"zippy.document.{body.kind}"):
         if body.kind == "doc":

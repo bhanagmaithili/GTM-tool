@@ -1,6 +1,7 @@
 """Sequences, rebuilt (2026-10-28): versions, enrolling, the engine's timing and checks, and what stops someone."""
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import date, datetime, timedelta
 
@@ -9,7 +10,7 @@ from sqlalchemy import select, text, update
 from app.services.sequences import complete_cadence_step, skip_cadence_step
 from gtm.modules.sequences import engine, inbound, sending
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
-from tests.gtm.factories import bearer, make_account, make_deal, make_prospect, make_user, token_for
+from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
 
 ALL_DAY = {"window_start": "00:00", "window_end": "23:59", "days": [0, 1, 2, 3, 4, 5, 6]}
 CALL = {"kind": "call", "wait_amount": 0, "wait_unit": "business_days", "title": "Call {{first_name}}", "notes": "Mention the email."}
@@ -307,3 +308,145 @@ async def test_a_new_owner_takes_over_the_sequence_and_its_tasks(api, db_session
     enrollment = (await db_session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.contact_id == prospect))).one()
     holder = await db_session.scalar(text("SELECT assigned_to_id FROM tasks WHERE id = :id"), {"id": run.task_id})
     assert enrollment.sender_id == new_id and holder == new_id
+
+
+async def test_a_step_skipped_while_paused_carries_on_after_resume(api, db_session):
+    rep_id = await make_user(db_session, role="sdr")
+    rep = bearer(token_for(rep_id, "sdr"))
+    sequence_id = await live(api, rep, [CALL, {**CALL, "title": "Call again"}])
+    prospect = await make_prospect(db_session, await make_account(db_session), sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)]}, headers=rep)
+    first, = await runs_of(db_session, prospect)
+    enrollment = (await db_session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.contact_id == prospect))).one()
+    assert (await api.post(f"/api/v2/sequences/enrollments/{enrollment.id}/pause", headers=rep)).status_code == 200
+    assert (await api.post(f"/api/v2/sequences/runs/{first.id}/skip", headers=rep)).status_code == 200
+    resumed = (await api.post(f"/api/v2/sequences/enrollments/{enrollment.id}/resume", headers=rep)).json()
+    assert resumed["status"] == "active"
+    first, second = await runs_of(db_session, prospect)
+    assert first.status == "skipped" and second.status == "waiting" and second.task_id is not None
+
+
+async def test_an_email_sent_just_as_they_paused_still_leads_to_the_next_step_on_resume(api, db_session):
+    rep_id = await make_user(db_session, role="sdr")
+    rep = bearer(token_for(rep_id, "sdr"))
+    sequence_id = await live(api, rep, [EMAIL, CALL])
+    prospect = await make_prospect(db_session, await make_account(db_session), sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)]}, headers=rep)
+    await due_now(db_session)
+    job, = await sending.claim_due(db_session)
+    enrollment = (await db_session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.contact_id == prospect))).one()
+    await api.post(f"/api/v2/sequences/enrollments/{enrollment.id}/pause", headers=rep)
+    await sending.record_sent(db_session, job.run_id, message_id="<p1@mail>", gmail_thread_id="tp", sender_email="x@beacon.li", activity_id=None)
+    await engine.resume(db_session, enrollment, await engine.settings(db_session))
+    sent, call = await runs_of(db_session, prospect)
+    assert sent.status == "sent" and call.status == "waiting" and call.task_id is not None
+
+
+async def test_a_zippy_draft_waits_for_the_rep_even_on_a_step_that_sends_on_its_own(api, db_session, gtm_app):
+    from types import SimpleNamespace
+
+    from gtm.platform import ai
+
+    class Messages:
+        async def create(self, **_kwargs):
+            text_block = SimpleNamespace(type="text", text='{"subject": "Onboarding at Acme", "body": "Hi Ada, a quick one about onboarding."}')
+            return SimpleNamespace(content=[text_block], usage=SimpleNamespace(input_tokens=120, output_tokens=40))
+
+    gtm_app.dependency_overrides[ai.claude_client] = lambda: SimpleNamespace(messages=Messages())
+    rep_id = await make_user(db_session, role="sdr")
+    rep = bearer(token_for(rep_id, "sdr"))
+    zippy = {**EMAIL, "body": None, "ai_instructions": "Ask about their onboarding."}
+    sequence_id = await live(api, rep, [zippy])
+    prospect = await make_prospect(db_session, await make_account(db_session, name="Acme"), first_name="Ada", sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)]}, headers=rep)
+    run, = await runs_of(db_session, prospect)
+    assert run.status == "scheduled"
+    drafted = await api.post("/api/v2/sequences/drafts", json={"run_ids": [str(run.id)]}, headers=rep)
+    assert drafted.status_code == 200, drafted.text
+    await due_now(db_session)
+    assert await sending.claim_due(db_session) == []  # Zippy's words never go out before someone reads them
+    run, = await runs_of(db_session, prospect)
+    assert run.status == "waiting" and run.task_id is not None and run.body.startswith("Hi Ada")
+    sent = (await api.post(f"/api/v2/sequences/runs/{run.id}/send", headers=rep)).json()
+    assert sent["runs"][0]["status"] == "queued"
+
+
+async def test_spacing_the_starts_applies_without_treating_them_as_one_account(api, db_session):
+    rep_id = await make_user(db_session, role="sdr")
+    rep = bearer(token_for(rep_id, "sdr"))
+    sequence_id = await live(api, rep, [CALL])
+    account = await make_account(db_session)
+    people = [await make_prospect(db_session, account, sdr_id=rep_id) for _ in range(2)]
+    body = {"prospect_ids": [str(p) for p in people], "stagger_days": 2, "as_account": False}
+    assert (await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json=body, headers=rep)).json()["enrolled"] == 2
+    first, = await runs_of(db_session, people[0])
+    second, = await runs_of(db_session, people[1])
+    assert second.due_at - first.due_at > timedelta(days=1, hours=20)
+    groups = {e.group_id for e in (await db_session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.contact_id.in_(people)))).all()}
+    assert groups == {None}  # not one account: a reply from one doesn't pause the other
+
+
+async def test_an_email_gmail_took_is_never_sent_again_when_recording_it_fails(api, db_session, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from app.clients import gmail_sender
+    from app.tasks import sequence_runner
+
+    rep_id = await make_user(db_session, role="sdr")
+    rep = bearer(token_for(rep_id, "sdr"))
+    now = datetime.utcnow()
+    await insert_row(db_session, "user_email_connections", user_id=rep_id, email_address="rep@beacon.test", token_data=json.dumps({"token": "t"}),
+                     is_active=True, backfill_completed=False, backfill_days=90, is_admin_folder=False, connected_at=now, updated_at=now)  # fmt: skip
+    sequence_id = await live(api, rep, [EMAIL, FOLLOW_UP])
+    prospect = await make_prospect(db_session, await make_account(db_session, name="Acme"), first_name="Ada", sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)]}, headers=rep)
+    await due_now(db_session)
+    job, = await sending.claim_due(db_session)
+    await db_session.commit()
+
+    sends = []
+
+    async def gmail(**kwargs):
+        sends.append(kwargs["to"])
+        return {"status": "sent", "message_id": "<once@mail>", "thread_id": "t-once"}, kwargs["token_data"]
+
+    record_sent, calls = sending.record_sent, []
+
+    async def blinks_once(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("the database blinked")
+        return await record_sent(*args, **kwargs)
+
+    monkeypatch.setattr(gmail_sender, "send_gmail_email", gmail)
+    monkeypatch.setattr(sending, "record_sent", blinks_once)
+
+    @asynccontextmanager
+    async def same_session():
+        yield db_session
+
+    assert await sequence_runner._deliver(same_session, job) is False
+    sent, follow = await runs_of(db_session, prospect)
+    assert sends == [job.to]
+    assert sent.status == "sent" and sent.message_id == "<once@mail>"  # not "scheduled" for a retry that emails them again
+    assert follow.status == "scheduled"
+
+
+async def test_an_admin_sending_as_the_sdr_isnt_stopped_by_that_sdrs_own_recent_calls(api, db_session):
+    sdr = await make_user(db_session, role="sdr", name="Mahesh Rao")
+    admin = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
+    sequence_id = await live(api, admin, [CALL])
+    prospect = await make_prospect(db_session, await make_account(db_session, sdr_id=sdr), sdr_id=sdr)
+    await add_activity(db_session, contact_id=prospect, type="call", created_by_id=sdr, created_at=datetime.utcnow() - timedelta(days=3))
+
+    async def check(**body) -> dict:
+        return (await api.post(f"/api/v2/sequences/{sequence_id}/enroll/check", json={"prospect_ids": [str(prospect)], **body}, headers=admin)).json()[0]
+
+    assert (await check())["ok"] is True  # it sends from Mahesh, who made the call
+    assert (await check(send_as="owner"))["ok"] is True
+    mine = await check(send_as="me")  # from the admin's own mailbox, Mahesh's call is a teammate's
+    assert mine["ok"] is False and mine["reason"].startswith("Mahesh Rao contacted them on")
+    refused = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)], "send_as": "me"}, headers=admin)).json()
+    assert refused["enrolled"] == 0
+    enrolled = (await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)]}, headers=admin)).json()
+    assert enrolled["enrolled"] == 1

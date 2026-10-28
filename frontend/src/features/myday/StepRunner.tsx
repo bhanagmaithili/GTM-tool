@@ -121,7 +121,7 @@ export function StepRunner({ due, work, actions, onClose }: Props) {
                   size="md"
                 />
               ) : null}
-              <Button onClick={() => void actions.dismiss(task.id)}>
+              <Button onClick={() => void actions.skip(task.id)}>
                 <SkipForward /> Skip this step
               </Button>
               {task.prospect ? (

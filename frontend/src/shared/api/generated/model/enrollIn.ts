@@ -18,7 +18,7 @@ export interface EnrollIn {
   /** Send from my mailbox, or from each prospect's own SDR or AE. Unset: mine, or their SDR or AE when an admin adds people they don't own. */
   send_as?: EnrollInSendAs;
   /**
-   * Whole account: start each next person this many business days later.
+   * Start each next person this many business days after the one before.
    * @minimum 0
    * @maximum 10
    */

@@ -44,6 +44,8 @@ export function useTaskActions() {
     complete: (id: string) => run(id, () => setTaskStatus(id, "completed"), "Done", () => setTaskStatus(id, "open")),
     reopen: (id: string) => run(id, () => setTaskStatus(id, "open"), "Reopened"),
     dismiss: (id: string) => run(id, () => setTaskStatus(id, "dismissed"), "Dismissed", () => setTaskStatus(id, "open")),
+    /** Skipping a sequence step moves its sequence on, which reopening the task can't take back, so there's no undo. */
+    skip: (id: string) => run(id, () => setTaskStatus(id, "dismissed"), "Step skipped"),
     reschedule: (id: string, due: Date | null, previous?: string | null) =>
       run(
         id,

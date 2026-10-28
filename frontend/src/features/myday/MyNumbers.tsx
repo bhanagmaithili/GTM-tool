@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { callsToday, scorecard, type ScorecardMetric } from "@/shared/api/legacyAnalytics";
 import { cn } from "@/shared/lib/cn";
-import { Skeleton, Tooltip } from "@/shared/ui";
+import { CountUp, Skeleton, Tooltip } from "@/shared/ui";
 
 // Always shown; the rest appear when the role has a target for them.
 const ALWAYS = ["calls_made", "calls_connected", "emails_sent", "linkedin_whatsapp_touches"];
@@ -22,13 +22,13 @@ function Tile({ metric, previous }: { metric: ScorecardMetric; previous?: number
         {metric.label}
       </div>
       <div className="flex items-baseline gap-1.5">
-        <span className="text-lg font-semibold text-fg tabular-nums">{Math.round(metric.value)}</span>
+        <CountUp value={Math.round(metric.value)} format={String} className="text-lg font-semibold tracking-tight text-fg" />
         {metric.target ? <span className="text-xs text-fg-subtle tabular-nums">/ {Math.round(metric.target)}</span> : null}
         {previous !== undefined ? <span className="ml-auto truncate text-xs text-fg-subtle tabular-nums">last wk {Math.round(previous)}</span> : null}
       </div>
       {share !== null ? (
         <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-overlay" aria-hidden>
-          <div className={cn("h-full rounded-full", BAR[metric.rag ?? ""] ?? "bg-accent", WIDTHS[Math.round(share * 10)])} />
+          <div className={cn("h-full origin-left rounded-full motion-grow", BAR[metric.rag ?? ""] ?? "bg-accent", WIDTHS[Math.round(share * 10)])} />
         </div>
       ) : null}
     </div>
@@ -60,7 +60,7 @@ export function MyNumbers({ personId, isMe }: { personId: string; isMe: boolean 
           <Tooltip content={`Since ${today.data.cutoff} ${today.data.timezone}, the daily report's day`}>
             <div className="rounded-lg border border-accent/40 bg-accent-soft px-3 py-2">
               <div className="text-xs text-fg-muted">Calls today</div>
-              <div className="text-lg font-semibold text-fg tabular-nums">{today.data.total}</div>
+              <CountUp value={today.data.total} format={String} className="block text-lg font-semibold tracking-tight text-fg" />
             </div>
           </Tooltip>
         ) : null}

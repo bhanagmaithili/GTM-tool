@@ -6,7 +6,7 @@ import type { ListMarketingAccountsParams, MarketingAccount, MarketingDeal } fro
 import { datedFilename, downloadCsv, toCsv } from "@/shared/lib/csv";
 import { formatDate, formatDay, formatNumber, formatRelative } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
-import { Button, Dialog, EmptyState, Skeleton, Tag } from "@/shared/ui";
+import { Button, Dialog, EmptyState, ErrorState, Skeleton, Tag } from "@/shared/ui";
 
 export type Drill = { kind: "accounts"; title: string; params: Omit<ListMarketingAccountsParams, "days"> } | { kind: "deals"; title: string; milestone: string };
 
@@ -112,7 +112,11 @@ export function MarketingDrill({ drill, days, onClose }: { drill: Drill; days: n
       onOpenChange={(open) => !open && onClose()}
       title={drill.title}
       description={
-        count === undefined ? "Loading…" : `${formatNumber(count)} ${drill.kind === "accounts" ? (count === 1 ? "account" : "accounts") : count === 1 ? "deal" : "deals"}`
+        query.isError
+          ? undefined
+          : count === undefined
+            ? "Loading…"
+            : `${formatNumber(count)} ${drill.kind === "accounts" ? (count === 1 ? "account" : "accounts") : count === 1 ? "deal" : "deals"}`
       }
       footer={
         <Button disabled={!count} onClick={download}>
@@ -122,6 +126,8 @@ export function MarketingDrill({ drill, days, onClose }: { drill: Drill; days: n
     >
       {query.isLoading ? (
         <Skeleton className="h-40" />
+      ) : query.isError ? (
+        <ErrorState title="These records didn't load" action={<Button onClick={() => void query.refetch()}>Try again</Button>} />
       ) : !count ? (
         <EmptyState title="Nothing here" description="No records behind this number in the range." />
       ) : drill.kind === "accounts" ? (

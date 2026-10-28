@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { Input, Select, Textarea } from "@/shared/ui";
-import { clamp, parseEmails } from "../emails";
+import { clamp, onStep, parseEmails } from "../emails";
 
 // A short list covering the team's offices; any saved zone stays selectable.
 const ZONES = [
@@ -141,7 +141,10 @@ export function EmailListField({
   );
 }
 
-/** A whole number within a range, with its unit beside it; out-of-range typing settles on the nearest allowed value when you leave the box. */
+/**
+ * A number within a range, with its unit beside it: whole numbers, or multiples of `step` (0.5 for half hours).
+ * Out-of-range typing settles on the nearest allowed value when you leave the box.
+ */
 export function NumberField({
   value,
   onChange,
@@ -150,6 +153,7 @@ export function NumberField({
   unit,
   disabled,
   label,
+  step = 1,
 }: {
   value: number;
   onChange: (n: number) => void;
@@ -158,6 +162,7 @@ export function NumberField({
   unit?: string;
   disabled?: boolean;
   label: string;
+  step?: number;
 }) {
   const [text, setText] = useState(String(value));
   const [shown, setShown] = useState(value);
@@ -173,17 +178,18 @@ export function NumberField({
         value={text}
         min={min}
         max={max}
+        step={step}
         disabled={disabled}
         onChange={(event) => {
           setText(event.target.value);
           const n = Number(event.target.value);
-          if (event.target.value !== "" && Number.isInteger(n) && n >= min && n <= max) {
+          if (event.target.value !== "" && onStep(n, step) && n >= min && n <= max) {
             setShown(n);
             onChange(n);
           }
         }}
         onBlur={() => {
-          const n = clamp(text, min, max, value);
+          const n = clamp(text, min, max, value, step);
           setText(String(n));
           setShown(n);
           onChange(n);

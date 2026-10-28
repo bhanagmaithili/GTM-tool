@@ -54,6 +54,11 @@ export function TaskRow({ task, now, actions, onOpen, onCall, onTouch, selection
         <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-tag-blue-bg text-[10px] font-semibold text-tag-blue-fg">
           {task.step?.number ?? "•"}
         </span>
+      ) : task.kind === "sequence" ? (
+        // A closed step stays closed: its sequence has moved on, and reopening the task wouldn't move it back.
+        <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-success bg-success text-white">
+          <Check className="size-3" />
+        </span>
       ) : (
         <button
           type="button"
@@ -138,7 +143,7 @@ export function TaskRow({ task, now, actions, onOpen, onCall, onTouch, selection
               ))}
             </MenuContent>
           </Menu>
-        ) : !open && task.can_manage ? (
+        ) : !open && task.can_manage && task.kind !== "sequence" ? (
           <Button size="icon" variant="ghost" aria-label={`Reopen "${task.title}"`} onClick={() => void actions.reopen(task.id)}>
             <RotateCcw />
           </Button>

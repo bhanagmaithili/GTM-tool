@@ -48,7 +48,7 @@ function StageAlertsCard({ canEdit }: { canEdit: boolean }) {
         },
         disabled: !valid,
       }}
-      readOnlyNote={canEdit ? undefined : "Only admins can change who gets stage alerts."}
+      readOnlyNote={canEdit ? undefined : "Only admins and whoever manages the reports change who gets stage alerts."}
     >
       <SettingRow stacked label="Who gets them">
         <EmailListField
@@ -80,7 +80,8 @@ export function ReportsSection({ me, canEdit }: SectionProps) {
       <PodReportCard pod="india" canEdit={canEdit} me={me} />
       <WeeklyReportCard report="digest" canEdit={isAdmin} me={me} />
       <WeeklyReportCard report="activity" canEdit={isAdmin} me={me} />
-      <StageAlertsCard canEdit={isAdmin} />
+      {/* The server lets "Manage pod reports" keep this list too (SETTING_PERMISSIONS in the classic performance settings). */}
+      <StageAlertsCard canEdit={canEdit} />
     </div>
   );
 }

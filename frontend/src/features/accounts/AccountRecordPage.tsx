@@ -10,7 +10,6 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { accountTombstone } from "@/shared/api/legacyAccounts";
 import { formatDate, formatNumber } from "@/shared/lib/format";
-import { isMarketingRole } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
 import { canDeleteAccount, canEditAccount, ownerRights } from "./access";
@@ -171,7 +170,8 @@ export function AccountRecordPage() {
   const { data: me } = useMe();
   const account = useGetAccount(id);
   const { data: options } = useGetAccountOptions({ query: { staleTime: FIVE_MINUTES } });
-  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES, enabled: Boolean(me?.is_admin || isMarketingRole(me)) } });
+  // Everyone needs it: the Tasks tab picks and shows assignees from it, whoever may set the owners.
+  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
 
   const from = (location.state as { from?: unknown } | null)?.from;
   const backTo = typeof from === "string" && (from === "" || from.startsWith("?")) ? `/accounts${from}` : "/accounts";

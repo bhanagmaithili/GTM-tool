@@ -58,8 +58,9 @@ async def enrich_prospect(
     sessions: BackgroundSessions,
 ) -> EnrichmentRunRead:
     """Find the prospect's work email, phone, title and LinkedIn; manual edits are never overwritten."""
-    run = await people.queue_prospect_enrichment(session, actor, prospect_id, source)
-    background.add_task(people.run_prospect_enrichment, sessions, run.id, source)
+    run, new = await people.queue_prospect_enrichment(session, actor, prospect_id, source)
+    if new:
+        background.add_task(people.run_prospect_enrichment, sessions, run.id, source)
     return run_read(run)
 
 

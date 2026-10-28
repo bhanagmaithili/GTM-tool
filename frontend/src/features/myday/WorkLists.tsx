@@ -12,7 +12,7 @@ import { updateDeal } from "@/shared/api/legacy";
 import { cn } from "@/shared/lib/cn";
 import { formatRelative, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
-import { Button, Input, Tag, toast, type TagColor } from "@/shared/ui";
+import { Beacon, Button, Input, Tag, toast, type TagColor } from "@/shared/ui";
 
 const hours = (ms: number) => Math.max(1, Math.round(Math.abs(ms) / 3_600_000));
 const FIRST = 5;
@@ -45,7 +45,9 @@ export function NewLeads({ leads, now, onCall }: { leads: NewLead[]; now: Date; 
                   {lead.account.name}
                 </Link>
                 {lead.channel ? <Tag color="green">{channelName(lead.channel)}</Tag> : null}
-                <span className={cn("ml-auto text-xs font-medium", left < 0 ? "text-danger" : left < 6 * 3_600_000 ? "text-warning" : "text-fg-muted")}>
+                <span className={cn("ml-auto inline-flex items-center gap-1.5 text-xs font-medium", left < 0 ? "text-danger" : left < 6 * 3_600_000 ? "text-warning" : "text-fg-muted")}>
+                  {/* The beacon: this lead is waiting and its pickup clock is running. */}
+                  {left < 0 ? null : <Beacon tone={left < 6 * 3_600_000 ? "warning" : "brand"} className="size-1.5" />}
                   {left < 0 ? `${hours(left)}h past the 24-hour pickup` : `Pick up within ${hours(left)}h`}
                 </span>
               </div>

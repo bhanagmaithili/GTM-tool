@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import String, Text, column, select, table, update
+from sqlalchemy import String, Text, column, func, select, table, update
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -182,12 +182,21 @@ async def resume(session: AsyncSession, enrollment: EnrollmentRecord, conf: dict
     tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
     sequence = await session.get(SequenceRecord, enrollment.sequence_id)
     window = timing.window_for(conf, sequence.settings if sequence else None, enrollment.timezone)
-    for run in (await session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.status.in_(OPEN_RUN)))).all():
+    runs = (await session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.status.in_(OPEN_RUN)))).all()
+    for run in runs:
         if run.due_at is None or run.due_at < now:
             run.due_at = timing.next_open(now, tz, window, random.randint(0, 25))
         if run.status == "waiting" and run.task_id is None:
             step = await session.get(StepRecord, run.step_id) if run.step_id else None
             run.task_id = await task_for(session, enrollment, step, run, now)
+    if not runs:
+        # Their step ended while they were paused (skipped, or sent just as they paused), so nothing came next yet.
+        ended = await session.scalar(select(func.max(RunRecord.done_at)).where(RunRecord.enrollment_id == enrollment.id))
+        run = await schedule_next(session, enrollment, after=enrollment.current_step, base=ended or now, conf=conf)
+        if run is not None and run.due_at is not None and run.due_at < now:
+            run.due_at = timing.next_open(now, tz, window, random.randint(0, 25))
+            if run.task_id:
+                await session.execute(update(tasks).where(tasks.c.id == run.task_id).values(due_at=run.due_at))
 
 
 async def resume_due(session: AsyncSession) -> int:

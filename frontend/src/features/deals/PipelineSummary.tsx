@@ -4,7 +4,7 @@ import type { PipelineSummary as Summary } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
 import { describeTotals } from "@/shared/lib/money";
-import { Skeleton, Tooltip } from "@/shared/ui";
+import { CountUp, Skeleton, Tooltip } from "@/shared/ui";
 import type { DealListState } from "./useDealListState";
 
 const BUCKETS: Record<string, { label: string; hint: string }> = {
@@ -98,7 +98,7 @@ export function PipelineSummary({ summary, visibleCards, state, update, actions 
                 <Tooltip key={bucket.key} content={weighted ? `${meta.hint}. Weighted by stage probability: ${weighted.title}` : meta.hint}>
                   <div className="min-w-24 shrink-0 rounded-lg border border-line px-3 py-2">
                     <div className="text-xs text-fg-muted">{meta.label}</div>
-                    <div className="text-lg font-semibold tracking-tight text-fg tabular-nums">{formatNumber(bucket.count)}</div>
+                    <CountUp value={bucket.count} className="block text-lg font-semibold tracking-tight text-fg" />
                     {weighted ? <div className="text-xs text-fg-subtle tabular-nums">wtd {weighted.text}</div> : <div className="text-xs text-transparent">–</div>}
                   </div>
                 </Tooltip>
@@ -117,7 +117,7 @@ export function PipelineSummary({ summary, visibleCards, state, update, actions 
                 aria-pressed={active}
                 onClick={() => update(active ? toggle.clear(state) : toggle.apply(state))}
                 className={cn(
-                  "inline-flex h-6 items-center gap-1.5 rounded-md px-2 whitespace-nowrap tabular-nums transition-colors",
+                  "inline-flex h-6 items-center gap-1.5 rounded-md px-2 whitespace-nowrap tabular-nums motion-press focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   active ? "bg-ink text-ink-fg" : "text-fg-muted hover:bg-surface-overlay hover:text-fg",
                 )}
               >

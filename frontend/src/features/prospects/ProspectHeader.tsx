@@ -50,7 +50,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
   return (
     <header className="border-b border-line px-4 pt-3 pb-4 md:px-6">
       <nav aria-label="Breadcrumb" className="mb-3 flex min-w-0 items-center gap-1 text-sm text-fg-muted">
-        <Link to={back.to} className="inline-flex min-w-0 items-center gap-1 rounded hover:text-fg">
+        <Link to={back.to} className="inline-flex min-w-0 items-center gap-1 rounded transition-colors duration-(--ui-duration-fast) hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           <ArrowLeft className="size-3.5 shrink-0" /> <span className="truncate">{back.label}</span>
         </Link>
         <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
@@ -85,7 +85,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {canEdit ? (
               <button type="button" onClick={onChangeStatus} className="rounded-[5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Change status">
-                <Tag color={colorOf(options?.statuses, p.status)} dot className="cursor-pointer hover:opacity-80">
+                <Tag color={colorOf(options?.statuses, p.status)} dot className="cursor-pointer transition-opacity duration-(--ui-duration-fast) hover:opacity-80">
                   {status ?? "Set status"}
                 </Tag>
               </button>

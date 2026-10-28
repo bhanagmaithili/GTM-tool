@@ -404,6 +404,7 @@ export * from './enrichmentRunReadFinishedAt';
 export * from './enrichmentRunReadProspectId';
 export * from './enrollCheck';
 export * from './enrollCheckIn';
+export * from './enrollCheckInSendAs';
 export * from './enrollCheckReason';
 export * from './enrollIn';
 export * from './enrollInSendAs';

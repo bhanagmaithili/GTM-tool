@@ -132,6 +132,9 @@ class Publish(BaseModel):
 
 class EnrollCheckIn(BaseModel):
     prospect_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    send_as: Literal["me", "owner"] | None = Field(
+        None, description="Send from my mailbox, or from each prospect's own SDR or AE. Unset: mine, or their SDR or AE when an admin adds people they don't own."
+    )
 
 
 class EnrollCheck(BaseModel):
@@ -142,11 +145,8 @@ class EnrollCheck(BaseModel):
 
 
 class EnrollIn(EnrollCheckIn):
-    send_as: Literal["me", "owner"] | None = Field(
-        None, description="Send from my mailbox, or from each prospect's own SDR or AE. Unset: mine, or their SDR or AE when an admin adds people they don't own."
-    )
     start_at: datetime | None = None
-    stagger_days: int = Field(0, ge=0, le=10, description="Whole account: start each next person this many business days later.")
+    stagger_days: int = Field(0, ge=0, le=10, description="Start each next person this many business days after the one before.")
     as_account: bool = Field(False, description="Enrolled together: a reply from one pauses the others.")
 
 

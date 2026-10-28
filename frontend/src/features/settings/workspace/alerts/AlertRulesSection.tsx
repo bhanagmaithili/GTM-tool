@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { BellRing } from "lucide-react";
+import { useRef } from "react";
 
 import type { AlertRule, AlertRules } from "@/shared/api/generated/model";
 import { getGetAlertRulesQueryKey, saveAlertRule, useGetAlertRules } from "@/shared/api/generated/alerts/alerts";
@@ -12,8 +13,12 @@ import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-function RuleCard({ rule, people, editable, onSave }: { rule: AlertRule; people: AlertRules["people"]; editable: boolean; onSave: (rule: AlertRule, change: Partial<Pick<AlertRule, "enabled" | "settings">>) => void }) {
-  const set = (key: string, value: unknown) => onSave(rule, { settings: { ...rule.settings, [key]: value } });
+type Saved = Pick<AlertRule, "enabled" | "settings">;
+/** One change to a rule: switched on or off, or some of its settings. */
+type Change = { enabled?: boolean; settings?: AlertRule["settings"] };
+
+function RuleCard({ rule, people, editable, onSave }: { rule: AlertRule; people: AlertRules["people"]; editable: boolean; onSave: (rule: AlertRule, change: Change) => void }) {
+  const set = (key: string, value: unknown) => onSave(rule, { settings: { [key]: value } });
   return (
     <SettingsCard
       title={rule.label}
@@ -52,18 +57,33 @@ function RuleCard({ rule, people, editable, onSave }: { rule: AlertRule; people:
 export function AlertRulesSection({ canEdit }: SectionProps) {
   const queryClient = useQueryClient();
   const query = useGetAlertRules();
+  // Each change saves at once. Per rule: what the next save starts from while earlier ones are still on their way (so a
+  // quick second change can't put the first one back), and the saves themselves, one after another.
+  const latest = useRef<Record<string, Saved>>({});
+  const queue = useRef<Record<string, { last: Promise<void>; waiting: number }>>({});
   if (query.isLoading) return <Skeleton className="h-96" />;
   if (query.error || !query.data) return <ErrorState title="Alert rules didn't load" />;
   const view = query.data;
   const editable = canEdit && view.can_edit;
-  const save = async (rule: AlertRule, change: Partial<Pick<AlertRule, "enabled" | "settings">>) => {
-    try {
-      const saved = await saveAlertRule(rule.key, { enabled: change.enabled ?? rule.enabled, settings: change.settings ?? rule.settings });
-      queryClient.setQueryData(getGetAlertRulesQueryKey(), saved);
-      if (change.enabled !== undefined) toast.success(change.enabled ? `"${rule.label}" is on` : `"${rule.label}" is off`);
-    } catch (problem) {
-      toast.error(isApiError(problem) ? problem.message : "Couldn't save the rule");
-    }
+  const save = (rule: AlertRule, change: Change) => {
+    const before = latest.current[rule.key] ?? { enabled: rule.enabled, settings: rule.settings };
+    const next: Saved = { enabled: change.enabled ?? before.enabled, settings: { ...before.settings, ...change.settings } };
+    if (JSON.stringify(next) === JSON.stringify(before)) return;
+    latest.current[rule.key] = next;
+    const line = (queue.current[rule.key] ??= { last: Promise.resolve(), waiting: 0 });
+    line.waiting += 1;
+    line.last = line.last.then(async () => {
+      try {
+        queryClient.setQueryData(getGetAlertRulesQueryKey(), await saveAlertRule(rule.key, next));
+        if (change.enabled !== undefined) toast.success(change.enabled ? `"${rule.label}" is on` : `"${rule.label}" is off`);
+      } catch (problem) {
+        toast.error(isApiError(problem) ? problem.message : "Couldn't save the rule");
+      } finally {
+        // Once nothing is waiting, the next change starts from the server's copy again.
+        line.waiting -= 1;
+        if (!line.waiting) delete latest.current[rule.key];
+      }
+    });
   };
   return (
     <div className="flex flex-col gap-4">

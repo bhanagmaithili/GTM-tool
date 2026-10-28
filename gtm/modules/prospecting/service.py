@@ -4,12 +4,13 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import service as accounts
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospecting.models import EnrichmentRun
 from gtm.modules.prospecting.schemas import (
     AddCompaniesRequest,
@@ -96,6 +97,34 @@ async def queue_enrichment(
     session.add(run)
     await session.commit()
     return run
+
+
+ACTIVE = ("queued", "running")
+# A run still under way after this long died with the process running it, so it no longer blocks a new one.
+STUCK_AFTER = timedelta(hours=1)
+
+
+def under_way(*where) -> Select:
+    """The record's latest run that's queued or running, unless it's been stuck too long to be."""
+    since = datetime.now(timezone.utc) - STUCK_AFTER
+    return (
+        select(EnrichmentRun)
+        .where(*where, EnrichmentRun.status.in_(ACTIVE), EnrichmentRun.created_at >= since)
+        .order_by(EnrichmentRun.created_at.desc())
+        .limit(1)
+    )
+
+
+async def start_account_enrichment(
+    session: AsyncSession, actor: Actor, account_id: uuid.UUID, source: CompanySource
+) -> tuple[EnrichmentRun, bool]:
+    """A new run for the account, or the one already under way (False), so a second click doesn't spend a second credit."""
+    # Concurrent clicks queue one at a time, so the second sees the first's run.
+    await session.execute(select(AccountRecord.id).where(AccountRecord.id == account_id).with_for_update())
+    running = await session.scalar(under_way(EnrichmentRun.account_id == account_id))
+    if running is not None:
+        return running, False
+    return await queue_enrichment(session, actor, account_id, source), True
 
 
 async def queue_bulk_enrichment(

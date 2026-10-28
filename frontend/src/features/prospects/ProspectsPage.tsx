@@ -12,6 +12,7 @@ import { pickColumns, resolveColumns } from "@/shared/lib/columns";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
+import { usePageInRange } from "@/shared/lib/usePageInRange";
 import { adminHere } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
@@ -60,6 +61,7 @@ export function ProspectsPage() {
   const prospects = useListProspects(query, { query: { enabled: Boolean(me), placeholderData: keepPreviousData } });
   const summary = useGetProspectSummary(filters, { query: { enabled: Boolean(me), placeholderData: keepPreviousData } });
   const total = prospects.data?.total ?? 0;
+  usePageInRange(prospects.isPlaceholderData ? undefined : prospects.data?.total, state.page, PAGE_SIZE, (page) => update({ page }));
   const selection = useProspectSelection(prospects.data?.items, total, filters);
   const [layout, setLayout] = usePreference<ColumnLayout | null>("prospects.columns", null);
   const [view, setView] = usePreference<"table" | "board">("prospects.view", "table");
@@ -110,8 +112,7 @@ export function ProspectsPage() {
     setExporting(true);
     try {
       const rows = await fetchMatching(filters);
-      downloadCsv(datedFilename("prospects"), prospectsCsv(rows, options));
-      toast.success(`Exported ${formatNumber(rows.length)} prospects`);
+      if (await downloadCsv(datedFilename("prospects"), prospectsCsv(rows, options))) toast.success(`Exported ${formatNumber(rows.length)} prospects`);
     } catch {
       toast.error("Couldn't export the list. Try again in a moment.");
     } finally {

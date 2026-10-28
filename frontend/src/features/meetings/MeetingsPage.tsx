@@ -7,6 +7,7 @@ import { useGetMeetingOptions, useListMeetings } from "@/shared/api/generated/me
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { humanize } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
+import { usePageInRange } from "@/shared/lib/usePageInRange";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Pagination, Skeleton, Tabs, TabsList, TabsTrigger } from "@/shared/ui";
 import { groupByDay } from "./meetingTime";
@@ -39,6 +40,8 @@ export function MeetingsPage() {
   const canAct = Boolean(me && !me.impersonated_by);
   const stageLabel = (stage: string | null) => (stage ? (dealOptions?.stages.find((s) => s.id === stage)?.label ?? humanize(stage)) : null);
   const d = meetings.data;
+  // Below one page the pagination hides, so a page past the end would be stuck empty.
+  usePageInRange(meetings.isPlaceholderData ? undefined : d?.total, state.page, PAGE_SIZE, (page) => update({ page }));
   const groups = groupByDay(d?.items ?? [], now);
   const empty = list.hasFilters ? { title: "No meetings match these filters", description: "Clear a filter or two to see more." } : EMPTY[state.view];
 

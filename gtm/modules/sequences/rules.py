@@ -100,8 +100,9 @@ def may_enroll(actor_id: uuid.UUID, is_admin: bool, contact: ProspectRecord, acc
 
 
 async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, prospect_ids: list[uuid.UUID], emails: bool,
-                 settings: dict) -> list[Check]:  # fmt: skip
-    """Whether each person can join a sequence now, and if not, why, in plain words."""
+                 settings: dict, send_as: str | None = None) -> list[Check]:  # fmt: skip
+    """Whether each person can join a sequence now, and if not, why, in plain words. A teammate's recent touch blocks
+    them; the touches of whoever would send (the actor, or the SDR or AE an admin sends as) don't."""
     contacts = {c.id: c for c in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(prospect_ids)))).all()}
     account_ids = {c.company_id for c in contacts.values() if c.company_id}
     accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(account_ids)))).all()} if account_ids else {}
@@ -118,7 +119,7 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     for row in open_deals:
         deals_by_account.setdefault(row.company_id, []).append(row)
     days = int(settings.get("recent_contact_days") or 0)
-    recent: dict[uuid.UUID, Any] = {}
+    recent: dict[uuid.UUID, list[Any]] = {}
     if days > 0:
         since = datetime.utcnow() - timedelta(days=days)
         rows = (await session.execute(
@@ -128,9 +129,9 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             .group_by(_activities.c.contact_id, _activities.c.created_by_id)
         )).all()  # fmt: skip
         for row in rows:
-            recent.setdefault(row.contact_id, row)
+            recent.setdefault(row.contact_id, []).append(row)
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(
-        UserRecord.id.in_({r.created_by_id for r in recent.values()})))).all()) if recent else {}  # fmt: skip
+        UserRecord.id.in_({r.created_by_id for touches in recent.values() for r in touches})))).all()) if recent else {}  # fmt: skip
 
     out = []
     for prospect_id in prospect_ids:
@@ -141,6 +142,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         name = " ".join(p for p in (contact.first_name, contact.last_name) if p) or contact.email or "Prospect"
         account = accounts.get(contact.company_id) if contact.company_id else None
         deals = deals_by_account.get(contact.company_id, []) if contact.company_id else []
+        sender = sender_for(actor_id, is_admin, send_as, contact, account)
+        touched = sorted((r for r in recent.get(prospect_id, []) if r.created_by_id != sender), key=lambda r: r.at, reverse=True)
         reason = None
         if not may_enroll(actor_id, is_admin, contact, account):
             reason = "Only their AE or SDR, or an admin, can add them."
@@ -158,9 +161,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = "Their account is set aside."
         elif deals and not any(d.assigned_to_id == actor_id for d in deals):
             reason = f"Their account has an open deal ({deals[0].name})."
-        elif prospect_id in recent:
-            who = names.get(recent[prospect_id].created_by_id, "A teammate")
-            reason = f"{who} contacted them on {recent[prospect_id].at:%d %b}."
+        elif touched:
+            reason = f"{names.get(touched[0].created_by_id, 'A teammate')} contacted them on {touched[0].at:%d %b}."
         out.append(Check(prospect_id, name, reason is None, reason))
     return out
 
@@ -169,6 +171,15 @@ def owners_of(contact: ProspectRecord, account: AccountRecord | None) -> list[uu
     """Who works this prospect, SDR first: the default sender when a manager enrolls someone else's prospect."""
     ordered = [contact.sdr_id, contact.assigned_to_id, *((account.sdr_id, account.assigned_to_id) if account else ())]
     return [owner for owner in dict.fromkeys(ordered) if owner]
+
+
+def sender_for(actor_id: uuid.UUID, is_admin: bool, send_as: str | None, contact: ProspectRecord, account: AccountRecord | None) -> uuid.UUID:
+    """Whose mailbox sends: the actor's own, or each prospect's SDR or AE with "owner", which is also an admin's default
+    for people they don't work themselves (so replies and the call and LinkedIn tasks reach whoever works them)."""
+    owners = owners_of(contact, account)
+    if send_as == "owner" or (send_as is None and is_admin and actor_id not in owners):
+        return next(iter(owners), actor_id)
+    return actor_id
 
 
 def is_reply_from_company(sender_domain: str, account_domain: str | None) -> bool:

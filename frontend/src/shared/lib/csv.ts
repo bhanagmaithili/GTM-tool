@@ -21,17 +21,19 @@ export function toCsv(rows: Cell[][]): string {
 /**
  * Save text as a CSV file; the BOM makes Excel read UTF-8 names correctly. An export needs the
  * "Export lists" permission and goes in the audit log first; a blank template isn't an export.
+ * False when it was refused (it has said why), so callers don't report a download that didn't happen.
  */
-export async function downloadCsv(filename: string, csv: string): Promise<void> {
+export async function downloadCsv(filename: string, csv: string): Promise<boolean> {
   if (!/template/i.test(filename)) {
     try {
       await apiFetch("/api/v2/access/exports", { method: "POST", body: JSON.stringify({ what: filename, rows: Math.max(0, csv.trimEnd().split("\n").length - 1) }) });
     } catch (error) {
       toast.error(isApiError(error) && error.status === 403 ? "Exports aren't part of your role." : "Couldn't start the export");
-      return;
+      return false;
     }
   }
   downloadBlob(filename, new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+  return true;
 }
 
 /** Save a file the server sent. */

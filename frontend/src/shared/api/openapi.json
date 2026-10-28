@@ -6741,6 +6741,22 @@
             "minItems": 1,
             "title": "Prospect Ids",
             "type": "array"
+          },
+          "send_as": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send from my mailbox, or from each prospect's own SDR or AE. Unset: mine, or their SDR or AE when an admin adds people they don't own.",
+            "title": "Send As"
           }
         },
         "required": [
@@ -6785,7 +6801,7 @@
           },
           "stagger_days": {
             "default": 0,
-            "description": "Whole account: start each next person this many business days later.",
+            "description": "Start each next person this many business days after the one before.",
             "maximum": 10.0,
             "minimum": 0.0,
             "title": "Stagger Days",

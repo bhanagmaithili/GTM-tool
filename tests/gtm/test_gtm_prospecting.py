@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from gtm.integrations.apollo import ApolloClient, ApolloError
 from gtm.modules.prospecting import service
+from gtm.modules.prospecting.models import EnrichmentRun
 from gtm.modules.prospecting.sources import CompanyFacts, DemoSource, get_source
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
@@ -181,6 +182,20 @@ async def test_bulk_enrichment_queues_only_accounts_you_can_edit_once(api, db_se
     unenriched = (await api.get("/api/v2/accounts?enriched=false&origin=all&limit=200", headers=bearer(token))).json()
     assert str(mine) not in {item["id"] for item in unenriched["items"]}
     assert str(theirs) in {item["id"] for item in unenriched["items"]}
+
+
+async def test_enriching_an_account_again_while_it_runs_spends_no_second_credit(api, db_session):
+    sdr = await make_user(db_session, role="sdr")
+    account = await make_account(db_session, sdr_id=sdr)
+    under_way = EnrichmentRun(account_id=account, status="queued", source="demo", fields_updated=[])
+    db_session.add(under_way)
+    await db_session.flush()
+
+    again = await api.post(f"/api/v2/prospecting/accounts/{account}/enrichment-runs", headers=bearer(token_for(sdr, "sdr")))
+
+    assert again.status_code == 202 and again.json()["id"] == str(under_way.id)
+    runs = await db_session.scalar(text("SELECT count(*) FROM enrichment_runs WHERE account_id = :a"), {"a": account})
+    assert runs == 1
 
 
 async def test_bulk_enrichment_skips_accounts_already_enriching(api, db_session):

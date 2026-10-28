@@ -122,7 +122,7 @@ export function DealPeek({ dealId, position, pipeline, options, team, onStep, on
   return (
     <aside
       aria-label="Deal preview"
-      className="absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-line bg-surface font-ui text-fg shadow-pop md:w-[min(46rem,calc(100%_-_18rem))]"
+      className="absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-line bg-surface font-ui text-fg shadow-modal motion-sheet md:w-[min(46rem,calc(100%_-_18rem))]"
     >
       <div ref={scroller} className={deal.isPlaceholderData ? "min-h-0 flex-1 overflow-y-auto opacity-60 transition-opacity" : "min-h-0 flex-1 overflow-y-auto"}>
         {body}

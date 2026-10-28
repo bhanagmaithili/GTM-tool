@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import type { ProspectDetail } from "@/shared/api/generated/model";
@@ -10,6 +11,9 @@ import { useRefreshProspects } from "./useRefreshProspects";
 export function useProspectActions(prospect: ProspectDetail, { onNewDeal, back }: { onNewDeal: () => void; back: string }) {
   const navigate = useNavigate();
   const refresh = useRefreshProspects();
+  // A second press while the first delete runs would 404 and report a failure after the success.
+  const deleting = useRef(false);
+  const [removing, setRemoving] = useState(false);
 
   const openDeal = async (dealId: string, message: string) => {
     try {
@@ -38,7 +42,11 @@ export function useProspectActions(prospect: ProspectDetail, { onNewDeal, back }
       }
     },
     created: (dealId: string, dealName: string) => void openDeal(dealId, `${dealName} created with ${prospect.name} as champion`),
+    removing,
     remove: async () => {
+      if (deleting.current) return;
+      deleting.current = true;
+      setRemoving(true);
       try {
         await deleteProspect(prospect.id);
         toast.success(`${prospect.name || "The prospect"} deleted`);
@@ -46,6 +54,9 @@ export function useProspectActions(prospect: ProspectDetail, { onNewDeal, back }
         navigate(back);
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "The prospect wasn't deleted");
+      } finally {
+        deleting.current = false;
+        setRemoving(false);
       }
     },
   };

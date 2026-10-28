@@ -59,3 +59,10 @@ def test_merge_fields_fill_in_and_blanks_are_caught():
     text, missing = render("Hi {{first_name}} at {{ company }}, {{sender_first_name}} here. {{title}}", values)
     assert text.startswith("Hi Ada at Acme, Jacob here.") and missing == ["title"]
     assert unknown_fields("Hi {{first_name}} {{favourite_colour}}") == ["favourite_colour"]
+
+
+def test_someone_with_no_time_zone_gets_the_workspace_zones_holidays_as_well_as_its_hours():
+    # Their steps run on the workspace's clock (Asia/Kolkata here), so its region's holidays apply too.
+    holidays = [{"date": "2026-11-27", "region": "india"}]
+    no_zone = window_for({**DEFAULT_SETTINGS, "holidays": holidays, "workspace_timezone": "Asia/Kolkata"}, None, None)
+    assert due_after(datetime(2026, 11, 26, 4, 0), 1, "business_days", KOLKATA, no_zone).date().isoformat() == "2026-11-30"

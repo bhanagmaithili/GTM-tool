@@ -38,6 +38,9 @@ class SendJob:
     in_reply_to: str | None = None
     gmail_thread_id: str | None = None
     campaign_id: str | None = None
+    # Set by the worker once Gmail or Instantly has taken it (message_id, gmail_thread_id, sender_email): from then on a
+    # failure never sends it again.
+    delivered: dict[str, str | None] | None = None
 
 
 async def needs_you(session: AsyncSession, run: RunRecord, enrollment: EnrollmentRecord, message: str) -> None:
@@ -165,6 +168,20 @@ async def record_sent(session: AsyncSession, run_id: uuid.UUID, *, message_id: s
         await session.execute(update(engine.tasks).where(engine.tasks.c.id == run.task_id, engine.tasks.c.status == "open")
                               .values(status="completed", completed_at=now, updated_at=now))  # fmt: skip
     await engine.advance(session, run, status="sent", at=now)
+
+
+async def record_delivered(session: AsyncSession, job: SendJob, *, error: str) -> None:
+    """It went out, but recording it failed: record it as sent so no retry sends it again. If even that fails, the
+    step is still marked sent (what follows waits until someone looks)."""
+    sent = job.delivered or {}
+    try:
+        async with session.begin_nested():
+            await record_sent(session, job.run_id, message_id=sent.get("message_id"), gmail_thread_id=sent.get("gmail_thread_id"),
+                              sender_email=sent.get("sender_email"), activity_id=None)  # fmt: skip
+    except Exception:
+        now = engine.now_utc()
+        await session.execute(update(RunRecord).where(RunRecord.id == job.run_id, RunRecord.status == "sending")
+                              .values(status="sent", done_at=now, message_id=sent.get("message_id"), error=error[:2000], updated_at=now))  # fmt: skip
 
 
 async def record_failed(session: AsyncSession, run_id: uuid.UUID, *, error: str, retry: bool, attention: str | None = None) -> None:

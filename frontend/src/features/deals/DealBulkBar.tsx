@@ -20,7 +20,7 @@ interface Props {
   onClear: () => void;
 }
 
-/** Changes to every selected deal at once. Moves skip the stage gates, as on the classic board. */
+/** Changes to every selected deal at once. Moves skip the MEDDPICC and use-case gates, as on the classic board; a stage that needs each deal's first-year ACV is one move at a time. */
 export function DealBulkBar({ selected, options, team, onClear }: Props) {
   const refresh = useRefreshDeals();
   const [busy, setBusy] = useState(false);
@@ -49,6 +49,11 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
   const label = (id: string) => options?.stages.find((stage) => stage.id === id)?.label ?? id;
   const count = `${formatNumber(selected.length)} deal${selected.length === 1 ? "" : "s"}`;
   const move = (stage: string) => {
+    // The first-year ACV is each deal's own number (what its AE is measured on), so there's no one answer for many.
+    if (hasFlag(options?.stage_rules, stage, "requires_first_year_acv")) {
+      toast.error(`${label(stage)} needs each deal's first-year ACV`, { description: "Move these deals one at a time from the board or each deal's page." });
+      return;
+    }
     const asks = hasFlag(options?.stage_rules, stage, "requires_close_reason") || hasFlag(options?.stage_rules, stage, "asks_close_reason");
     if (asks) {
       setReason("");

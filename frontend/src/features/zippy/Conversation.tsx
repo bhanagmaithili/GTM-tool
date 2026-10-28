@@ -45,7 +45,8 @@ export function Conversation({ threadId, messages, live }: Props) {
           {live.error ? (
             <p className="rounded-md border border-line bg-surface-raised px-3 py-2 text-sm text-fg-muted">{live.error}</p>
           ) : (
-            <ZippyBubble text={live.text} steps={live.steps} cards={live.cards} doing={live.doing ?? (live.text ? null : "Thinking")} />
+            // Its cards are saved with the answer, so they can't be applied until it's stored.
+            <ZippyBubble text={live.text} steps={live.steps} cards={live.cards} doing={live.doing ?? (live.text ? null : "Thinking")} writing />
           )}
         </>
       ) : null}

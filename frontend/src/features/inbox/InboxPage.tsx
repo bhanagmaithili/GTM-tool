@@ -1,8 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Inbox } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import type { InboxItem } from "@/shared/api/generated/model";
-import { useGetInbox, useReadEverything } from "@/shared/api/generated/inbox/inbox";
+import { getGetInboxCountsQueryKey, getGetInboxQueryKey, useGetInbox, useReadEverything } from "@/shared/api/generated/inbox/inbox";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, Card, CardBody, CardHeader, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton } from "@/shared/ui";
 import { InboxItemRow } from "./InboxItemRow";
@@ -29,6 +30,7 @@ function groups(items: InboxItem[]): { key: string; title: string; link: string 
 /** Everything the CRM has told you, in one place: what needs you (urgent first), the news, and what you've dealt with. */
 export function InboxPage() {
   const now = useNow();
+  const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const box: Box = BOXES.includes(params.get("box") as Box) ? (params.get("box") as Box) : "action";
   const inbox = useGetInbox({ box }, { query: { refetchInterval: 60_000 } });
@@ -36,6 +38,17 @@ export function InboxPage() {
   const actions = useInboxActions();
   const counts = inbox.data?.counts;
   const items = inbox.data?.items ?? [];
+  // The answer is the new counts: the bell shows them straight away, and every inbox list (the bell's too) reloads.
+  const markAllRead = () =>
+    readAll.mutate(
+      { params: { box: "updates" } },
+      {
+        onSuccess: (next) => {
+          queryClient.setQueryData(getGetInboxCountsQueryKey(), next);
+          void queryClient.invalidateQueries({ queryKey: getGetInboxQueryKey() });
+        },
+      },
+    );
 
   return (
     <Page>
@@ -49,7 +62,7 @@ export function InboxPage() {
         description="Reminders and alerts from the CRM. Snooze what can wait; mark done what you've handled."
         actions={
           box === "updates" && counts?.updates ? (
-            <Button size="sm" variant="ghost" loading={readAll.isPending} onClick={() => readAll.mutate({ params: { box: "updates" } }, { onSuccess: () => void inbox.refetch() })}>
+            <Button size="sm" variant="ghost" loading={readAll.isPending} onClick={markAllRead}>
               Mark all read
             </Button>
           ) : undefined

@@ -176,7 +176,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
         footer={
           <>
             <Button onClick={() => setDeleting(false)}>Cancel</Button>
-            <Button variant="danger" onClick={() => void actions.remove()}>
+            <Button variant="danger" loading={actions.removing} onClick={() => void actions.remove()}>
               Delete prospect
             </Button>
           </>

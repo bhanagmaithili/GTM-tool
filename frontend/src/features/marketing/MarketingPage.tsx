@@ -9,7 +9,7 @@ import { useGetMarketingSummary } from "@/shared/api/generated/marketing/marketi
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { adminHere } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
-import { Button, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton } from "@/shared/ui";
+import { Beacon, Button, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton } from "@/shared/ui";
 import { ChannelTable } from "./ChannelTable";
 import { LeadFunnel } from "./LeadFunnel";
 import { MarketingDrill, type Drill } from "./MarketingDrill";
@@ -72,8 +72,12 @@ export function MarketingPage() {
       />
       <div className="flex flex-col gap-5 px-4 py-5 md:px-6">
         {waiting ? (
-          <Link to="/marketing-inbound/inbox" className="flex items-center gap-2 rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-sm text-fg hover:border-brand">
-            <Inbox aria-hidden className="size-4 shrink-0" />
+          <Link
+            to="/marketing-inbound/inbox"
+            className="flex items-center gap-2.5 rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-sm text-fg transition-colors duration-(--ui-duration-fast) motion-rise hover:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {/* The beacon: leads are waiting right now. */}
+            <Beacon className="mx-1" />
             <span className="flex-1">{waiting === 1 ? "1 new lead is waiting in the inbox." : `${waiting} new leads are waiting in the inbox.`}</span>
             <span className="font-medium">Review</span>
           </Link>

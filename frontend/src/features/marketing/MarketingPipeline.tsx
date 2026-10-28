@@ -2,9 +2,8 @@ import { TrendingUp } from "lucide-react";
 
 import type { StageTile } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
-import { formatNumber } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
-import { Card, CardBody, CardHeader, Tooltip } from "@/shared/ui";
+import { Card, CardBody, CardHeader, CountUp, Tooltip } from "@/shared/ui";
 
 interface Props {
   tiles: StageTile[];
@@ -39,12 +38,13 @@ export function MarketingPipeline({ tiles, wonValue, phrase, onOpen }: Props) {
               disabled={!tile.count}
               onClick={() => onOpen(tile)}
               className={cn(
-                "rounded-lg border border-line px-3 py-2 text-left transition-colors hover:bg-surface-raised disabled:cursor-default disabled:hover:bg-transparent",
+                "rounded-lg border border-line px-3 py-2 text-left motion-press hover:border-fg-subtle/40 hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "disabled:cursor-default disabled:hover:border-line disabled:hover:bg-transparent",
                 tile.key === "closed_won" && "border-success/40",
               )}
             >
               <span className="block truncate text-xs text-fg-muted">{tile.label}</span>
-              <span className={cn("block text-lg font-semibold tracking-tight tabular-nums", tile.count ? "text-fg" : "text-fg-subtle")}>{formatNumber(tile.count)}</span>
+              <CountUp value={tile.count} className={cn("block text-lg font-semibold tracking-tight", tile.count ? "text-fg" : "text-fg-subtle")} />
             </button>
           ))}
           <div className="rounded-lg border border-success/40 bg-success/5 px-3 py-2">

@@ -9,6 +9,7 @@ import type { AccountListItem, ListAccountsSort } from "@/shared/api/generated/m
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { pickColumns, resolveColumns, type ColumnLayout } from "@/shared/lib/columns";
 import { formatNumber } from "@/shared/lib/format";
+import { usePageInRange } from "@/shared/lib/usePageInRange";
 import { adminHere } from "@/shared/session/marketing";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
@@ -56,6 +57,7 @@ export function AccountsPage() {
   const accounts = useListAccounts(query, { query: { enabled: Boolean(me), placeholderData: keepPreviousData } });
   const summary = useGetAccountSummary(filters, { query: { enabled: Boolean(me), placeholderData: keepPreviousData } });
   const total = accounts.data?.total ?? 0;
+  usePageInRange(accounts.isPlaceholderData ? undefined : accounts.data?.total, state.page, PAGE_SIZE, (page) => update({ page }));
   const selection = useAccountSelection(accounts.data?.items, total, filters);
   const [statusFor, setStatusFor] = useState<AccountListItem | null>(null);
   const [exporting, setExporting] = useState(false);

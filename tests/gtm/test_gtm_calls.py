@@ -54,6 +54,19 @@ async def test_a_prospects_calls_come_with_their_recordings(api, db_session):
     assert body["stats"]["total"] == 2 and body["stats"]["connected"] == 1
 
 
+async def test_a_callback_counts_as_connected_as_the_call_reports_count_it(api, db_session):
+    rep = await make_user(db_session, role="sdr")
+    prospect = await make_prospect(db_session, await make_account(db_session))
+    # The call screen logs a "call back later" disposition with the callback outcome: they picked up and asked.
+    await add_activity(db_session, contact_id=prospect, type="call", source="manual", call_outcome="callback", metadata={"call_disposition": "call_back_later_rescheduled"})
+    await add_activity(db_session, contact_id=prospect, type="call", source="manual", call_outcome="voicemail")
+    await add_activity(db_session, contact_id=prospect, type="call", source="manual", call_outcome="attempted")
+
+    body = (await api.get(f"/api/v2/calls?prospect_id={prospect}", headers=bearer(token_for(rep, "sdr")))).json()
+
+    assert body["stats"]["total"] == 3 and body["stats"]["connected"] == 1
+
+
 async def test_a_deals_calls_include_its_stakeholders_and_its_own_recordings(api, db_session):
     ae = await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Deal Calls")

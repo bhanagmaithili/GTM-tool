@@ -7,9 +7,10 @@ import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { StepActionButton } from "@/features/sequences/StepActionButton";
 import { useGetTask } from "@/shared/api/generated/tasks/tasks";
 import type { TaskItem, TeamMember } from "@/shared/api/generated/model";
+import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
-import { Avatar, Button, Dialog, Field, InlineEdit, Input, Kbd, Select, Skeleton, Tag, Textarea } from "@/shared/ui";
+import { Avatar, Button, Dialog, ErrorState, Field, InlineEdit, Input, Kbd, Select, Skeleton, Tag, Textarea } from "@/shared/ui";
 import { recordHref, SNOOZES, snoozeTo } from "./taskDue";
 import { useRefreshTasks, type TaskActions } from "./useTaskActions";
 
@@ -61,14 +62,21 @@ export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouc
                   <Check /> Mark done
                 </Button>
               </>
-            ) : t.status !== "open" && t.can_manage ? (
+            ) : t.status !== "open" && t.can_manage && t.kind !== "sequence" ? (
               <Button onClick={() => void actions.reopen(t.id)}>Reopen</Button>
             ) : null}
           </>
         ) : null
       }
     >
-      {!t ? (
+      {!t && detail.error ? (
+        // A 4xx isn't retried, so without this a link to a deleted task would load forever.
+        <ErrorState
+          title={isApiError(detail.error) && detail.error.status === 404 ? "This task is gone" : "The task didn't load"}
+          description={isApiError(detail.error) ? detail.error.message : undefined}
+          action={<Button onClick={() => void detail.refetch()}>Try again</Button>}
+        />
+      ) : !t ? (
         <Skeleton className="h-48" />
       ) : (
         <div className="flex flex-col gap-5 text-sm">

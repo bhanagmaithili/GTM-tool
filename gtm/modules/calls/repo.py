@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.calls.schemas import CallEntry, CallLog, CallRef, CallStats, Recording
+from gtm.modules.reports.calls import CONNECTED_OUTCOMES
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -116,7 +117,8 @@ async def call_log(
     ).all()
     stats = (
         await session.execute(
-            select(func.count(), func.count().filter(_activities.c.call_outcome == "connected"), func.max(_activities.c.created_at))
+            # Connected as the call reports count it: a callback means they picked up and asked for one.
+            select(func.count(), func.count().filter(func.lower(_activities.c.call_outcome).in_(CONNECTED_OUTCOMES)), func.max(_activities.c.created_at))
             .where(is_call, calls_scope)
         )
     ).one()

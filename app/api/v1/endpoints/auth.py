@@ -432,6 +432,27 @@ def _normalize_user_email(email: str) -> str:
     return email.strip().lower()
 
 
+async def _log_teammate(session, actor: User, action: str, user: User, summary: str, detail: dict | None = None) -> None:
+    """Teammate changes go in the access log (Settings → Access log), in the same transaction as the change."""
+    from gtm.platform import access_log
+
+    await access_log.record(session, actor_id=actor.id, action=action, summary=summary, target_type="user", target_id=user.id,
+                            detail={"email": user.email, **(detail or {})})  # fmt: skip
+
+
+def _changes(user: User, data: UserUpdate) -> list[str]:
+    """What a PATCH changes about someone, in words: only fields that were sent and differ."""
+    sent = data.model_dump(exclude_unset=True)
+    words = []
+    if "name" in sent and sent["name"] != user.name:
+        words.append(f"name {user.name} → {sent['name']}")
+    if "role" in sent and sent["role"] != user.role:
+        words.append(f"role {user.role} → {sent['role']}")
+    if "is_active" in sent and sent["is_active"] != user.is_active:
+        words.append("reactivated" if sent["is_active"] else "deactivated")
+    return words
+
+
 def _validate_seed_user(email: str, name: str, role: str) -> tuple[str, str, str]:
     normalized_email = _normalize_user_email(email)
     normalized_name = name.strip()
@@ -510,12 +531,15 @@ async def update_user(
     if demoting_last_admin or deactivating_last_admin:
         raise ForbiddenError("At least one active admin must remain on the workspace")
 
+    changed = _changes(user, data)
     # Only apply fields that were explicitly sent in the PATCH payload.
     update_data = data.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(user, key, value)
 
     session.add(user)
+    if changed:
+        await _log_teammate(session, current_user, "user_updated", user, f"{user.name or user.email}: {', '.join(changed)}", {"changes": changed})
     await session.commit()
     await session.refresh(user)
     return user
@@ -527,8 +551,9 @@ async def delete_user(
     session: DBSession,
     current_user: CurrentUser,
 ):
-    """Delete a user account from the workspace (admin/team-managers only)."""
-    await require_workspace_permission(session, current_user, "manage_users")
+    """Delete a user account from the workspace (admins only: "Manage teammates" adds, changes and deactivates)."""
+    if not current_user.is_admin:
+        raise ForbiddenError("Only admins remove a teammate for good. Deactivate them instead.")
     user = (
         await session.execute(select(User).where(User.id == user_id))
     ).scalar_one_or_none()
@@ -552,6 +577,7 @@ async def delete_user(
         raise ForbiddenError("At least one active admin must remain on the workspace")
 
     try:
+        await _log_teammate(session, current_user, "user_deleted", user, f"Removed {user.name or user.email} ({user.email}, {user.role})")
         await session.delete(user)
         await session.commit()
     except IntegrityError:
@@ -603,6 +629,7 @@ async def create_user(payload: SeedUserPayload, session: DBSession, current_user
         is_active=True,
     )
     session.add(user)
+    await _log_teammate(session, current_user, "user_created", user, f"Added {name} ({email}) as {role}", {"role": role})
     await session.commit()
     await session.refresh(user)
     return user
@@ -644,6 +671,7 @@ async def seed_users(payload: SeedUsersRequest, session: DBSession, current_user
         )
         session.add(user)
         await session.flush()
+        await _log_teammate(session, current_user, "user_created", user, f"Added {name} ({email}) as {role}", {"role": role})
         created += 1
         all_users.append(user)
 

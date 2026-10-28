@@ -6,7 +6,7 @@ import type { ListRecordTasksEntityType, TeamMember } from "@/shared/api/generat
 import { createTask } from "@/shared/api/legacyWork";
 import { useNow } from "@/shared/lib/useNow";
 import { usePreference } from "@/shared/session/preferences";
-import { Button, EmptyState, Input, Skeleton, toast } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
 import { NewTaskDialog } from "./NewTaskDialog";
 import { TaskDetailSheet } from "./TaskDetailSheet";
 import { snoozeTo } from "./taskDue";
@@ -74,6 +74,8 @@ export function RecordTasks({ entityType, entityId, name, team, meId, canEdit }:
       ) : null}
       {tasks.isLoading ? (
         <Skeleton className="h-24" />
+      ) : tasks.error ? (
+        <ErrorState title="Tasks didn't load" action={<Button onClick={() => void tasks.refetch()}>Retry</Button>} />
       ) : !rows.length ? (
         <EmptyState title="No tasks yet" description="Tasks you add, sequence steps and the CRM's suggestions for this record show up here." />
       ) : (

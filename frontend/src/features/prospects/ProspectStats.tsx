@@ -105,7 +105,7 @@ export function ProspectStats({ summary, state, update, actions }: Props) {
               aria-pressed={active}
               onClick={() => update(active ? stat.clear : stat.apply)}
               className={cn(
-                "inline-flex h-6 items-center gap-1.5 rounded-md px-2 whitespace-nowrap tabular-nums transition-colors",
+                "inline-flex h-6 items-center gap-1.5 rounded-md px-2 whitespace-nowrap tabular-nums motion-press focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 active ? "bg-ink text-ink-fg" : "text-fg-muted hover:bg-surface-overlay hover:text-fg",
               )}
             >

@@ -169,3 +169,27 @@ async def test_the_pickup_rule_files_its_reminders_as_lead_pickup_overdue(api, d
     monkeypatch.setattr(sender, "_send_to_recipients", send)
     counts = await sender._send_by_pickup_rule(db_session, await pickup.rules(db_session), {"checked": 0, "sent": 0, "cancelled": 0, "retry": 0})
     assert [(n["type"], n["user_id"]) for n in notes] == [("lead_pickup_overdue", rep)] and counts["reminded"] == 1 and len(mail) == 1
+
+
+async def test_the_rotation_skips_a_rep_who_has_left(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    gone = await make_user(db_session, role="sdr", name="Gone")
+    priya = await make_user(db_session, role="sdr", name="Priya")
+    ravi = await make_user(db_session, role="sdr", name="Ravi")
+    await _routing(api, admin, members=[{"user_id": str(gone)}, {"user_id": str(priya)}, {"user_id": str(ravi)}])
+    await db_session.execute(text("UPDATE users SET is_active = false WHERE id = :id"), {"id": gone})
+
+    async def route(domain: str) -> dict:
+        lead = await insert_row(db_session, "inbound_leads", source="api", status="pending", email=f"x@{domain}", first_name="X", domain=domain)
+        return {**(await api.get(f"/api/v2/intake/leads/{lead}/routing?country=Germany", headers=bearer(admin))).json(), "lead": str(lead)}
+
+    first = await route("one.example")
+    assert (first["reason"], first["assignee"]["name"]) == ("rotation", "Priya")  # Gone was first in the turn
+    accept = {"status": "accepted", "assignee_id": first["assignee"]["id"], "routing_reason": "rotation", "territory": "outside_us"}
+    assert (await api.post(f"/api/v2/intake/leads/{first['lead']}/decision", json=accept, headers=bearer(admin))).status_code == 204
+    second = await route("two.example")
+    assert second["assignee"]["name"] == "Ravi"
+    await api.post(f"/api/v2/intake/leads/{second['lead']}/decision", json={**accept, "assignee_id": str(ravi)}, headers=bearer(admin))
+    assert (await route("four.example"))["assignee"]["name"] == "Priya"  # round again, past Gone
+    view = (await api.get("/api/v2/intake/routing", headers=bearer(admin))).json()
+    assert view["next_up"]["outside_us"] == str(priya)

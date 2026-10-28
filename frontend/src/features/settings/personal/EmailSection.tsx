@@ -14,6 +14,7 @@ import { guidance } from "./guidance";
 
 const TEN_SECONDS = 10_000;
 const TEN_MINUTES = 10 * 60_000;
+const WATCH_FOR = 5 * 60_000;
 
 const DOES = [
   { title: "Emails land on the right deal", text: "Mail with a prospect is filed on their deal and account timeline." },
@@ -25,7 +26,9 @@ const DOES = [
 /** Your Gmail and Google Calendar: connect once, and the CRM keeps itself up to date. */
 export function EmailSection(_props: SectionProps) {
   const queryClient = useQueryClient();
-  const [syncingSince, setSyncingSince] = useState<number | null>(null);
+  // The sync asked for, and the problem an earlier run left behind (which says nothing about this one).
+  const [requested, setRequested] = useState<{ at: number; earlier: string | null } | null>(null);
+  const syncingSince = requested?.at ?? null;
   const status = useQuery({
     queryKey: ["settings-personal-sync"],
     queryFn: personalSync,
@@ -34,12 +37,18 @@ export function EmailSection(_props: SectionProps) {
   });
   const sync = status.data;
   useEffect(() => {
-    if (!syncingSince || !sync) return;
-    if ((sync.last_sync_epoch ?? 0) * 1000 <= syncingSince && !sync.last_error) return;
-    setSyncingSince(null);
+    if (!requested || !sync) return;
+    const ran = (sync.last_sync_epoch ?? 0) * 1000 > requested.at;
+    const failed = Boolean(sync.last_error) && sync.last_error !== requested.earlier;
+    if (!ran && !failed) {
+      // Nothing reported back for minutes: stop watching; the next scheduled sync picks it up.
+      if (Date.now() - requested.at > WATCH_FOR) setRequested(null);
+      return;
+    }
+    setRequested(null);
     if (sync.last_error) toast.error("The sync stopped", { description: sync.last_error });
     else toast.success("Sync finished", { description: "Your latest email and meetings are in." });
-  }, [sync, syncingSince]);
+  }, [sync, requested, status.dataUpdatedAt]);
   const state = guidance(sync, Boolean(syncingSince));
 
   const connect = async () => {
@@ -52,7 +61,7 @@ export function EmailSection(_props: SectionProps) {
   const syncNow = async () => {
     try {
       await syncPersonalNow();
-      setSyncingSince(Date.now());
+      setRequested({ at: Date.now(), earlier: sync?.last_error ?? null });
       toast.success("Sync started", { description: "This page shows when it's done." });
       void queryClient.invalidateQueries({ queryKey: ["settings-personal-sync"] });
     } catch (error) {

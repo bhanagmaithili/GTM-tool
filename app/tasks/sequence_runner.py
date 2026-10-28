@@ -55,6 +55,8 @@ async def _send_email(session, job) -> None:
             await sending.record_failed(session, job.run_id, error=str(result.get("error") or "Gmail send failed"), retry=True)
         return
     message_id = result.get("message_id") or result.get("id")
+    # Gmail has it: from here on a failure must never send it again (see _deliver).
+    job.delivered = {"message_id": message_id, "gmail_thread_id": result.get("thread_id"), "sender_email": connection.email_address}
     activity = Activity(
         contact_id=job.contact_id, type="email", source="sequence", medium="email", content=job.body, email_subject=job.subject,
         email_from=connection.email_address, email_to=job.to, email_message_id=message_id, external_source="gmail", created_by_id=job.sender_id,
@@ -75,6 +77,7 @@ async def _hand_to_instantly(session, job) -> None:
     except InstantlyError as error:
         await sending.record_failed(session, job.run_id, error=str(error), retry=True)
         return
+    job.delivered = {"message_id": None, "gmail_thread_id": None, "sender_email": None}
     await sending.record_sent(session, job.run_id, message_id=None, gmail_thread_id=None, sender_email=None, activity_id=None)
 
 
@@ -98,6 +101,34 @@ async def _cleanup_instantly(session) -> int:
     return len(pending)
 
 
+async def _deliver(SessionLocal, job) -> bool:
+    """Send one claimed step and record it, in its own session; False when something went wrong.
+
+    A failure before Gmail or Instantly took it is retried. One after (logging it, moving the person on, the commit) is
+    recorded as sent instead: retrying it would email them again.
+    """
+    from gtm.modules.sequences import sending
+
+    async with SessionLocal() as session:
+        try:
+            if job.kind == "instantly":
+                await _hand_to_instantly(session, job)
+            else:
+                await _send_email(session, job)
+            await session.commit()
+            return True
+        except Exception:
+            await session.rollback()
+            logger.exception("Sequence step %s couldn't be sent", job.run_id)
+    async with SessionLocal() as retry_session:
+        if job.delivered is not None:
+            await sending.record_delivered(retry_session, job, error="It went out, but recording it failed.")
+        else:
+            await sending.record_failed(retry_session, job.run_id, error="unexpected error", retry=True)
+        await retry_session.commit()
+    return False
+
+
 async def _run() -> dict:
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
@@ -115,21 +146,10 @@ async def _run() -> dict:
             jobs = await sending.claim_due(session)
             await session.commit()
         for job in jobs:
-            async with SessionLocal() as session:
-                try:
-                    if job.kind == "instantly":
-                        await _hand_to_instantly(session, job)
-                    else:
-                        await _send_email(session, job)
-                    await session.commit()
-                    sent += 1
-                except Exception:
-                    await session.rollback()
-                    failed += 1
-                    logger.exception("Sequence step %s couldn't be sent", job.run_id)
-                    async with SessionLocal() as retry_session:
-                        await sending.record_failed(retry_session, job.run_id, error="unexpected error", retry=True)
-                        await retry_session.commit()
+            if await _deliver(SessionLocal, job):
+                sent += 1
+            else:
+                failed += 1
         async with SessionLocal() as session:
             cleaned = await _cleanup_instantly(session)
             await session.commit()

@@ -68,7 +68,8 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
       aria-current={active || undefined}
       data-deal-id={deal.id}
       className={cn(
-        "group/card relative flex cursor-pointer flex-col gap-1.5 rounded-lg border p-2.5 text-sm shadow-card transition-colors hover:border-fg-subtle",
+        "group/card relative flex cursor-pointer flex-col gap-1.5 rounded-lg border p-2.5 text-sm shadow-card",
+        "transition-[border-color,box-shadow,background-color] duration-(--ui-duration-base) ease-enter hover:border-fg-subtle/60 hover:shadow-raised",
         active ? "bg-accent-soft" : "bg-surface",
         selected || active ? "border-accent ring-1 ring-accent" : "border-line",
       )}
@@ -79,7 +80,7 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
           aria-label={`Select ${deal.name}`}
           checked={selected}
           onChange={(event) => onSelect(event.target.checked)}
-          className={cn("mt-0.5 size-3.5 shrink-0 accent-accent", selected ? "" : "opacity-0 group-hover/card:opacity-100 focus:opacity-100")}
+          className={cn("mt-0.5 size-3.5 shrink-0 accent-accent transition-opacity duration-(--ui-duration-fast)", selected ? "" : "opacity-0 group-hover/card:opacity-100 focus:opacity-100")}
         />
         <div className="min-w-0 flex-1">
           <Link
@@ -96,7 +97,7 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
           <div className="truncate text-xs text-fg-muted">{deal.account?.name ?? "No account"}</div>
         </div>
         {deal.priority ? <Tag color={colorOf(options?.priorities, deal.priority)}>{deal.priority}</Tag> : null}
-        {onDragStart ? <GripVertical aria-hidden className="size-3.5 shrink-0 cursor-grab text-fg-subtle opacity-0 group-hover/card:opacity-100" /> : null}
+        {onDragStart ? <GripVertical aria-hidden className="size-3.5 shrink-0 cursor-grab text-fg-subtle opacity-0 transition-opacity duration-(--ui-duration-fast) group-hover/card:opacity-100" /> : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs">

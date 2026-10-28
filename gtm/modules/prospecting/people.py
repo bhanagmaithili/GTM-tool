@@ -21,7 +21,7 @@ from gtm.modules.prospecting.schemas import (
     PersonCandidateRead,
     SourceInfo,
 )
-from gtm.modules.prospecting.service import run_read
+from gtm.modules.prospecting.service import run_read, under_way
 from gtm.modules.prospects import commands as prospects
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.service import ensure_can_edit, may_edit
@@ -106,12 +106,20 @@ def _run(prospect_id: uuid.UUID, actor: Actor, source: PeopleSource) -> Enrichme
     )
 
 
-async def queue_prospect_enrichment(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID, source: PeopleSource) -> EnrichmentRun:
+async def queue_prospect_enrichment(
+    session: AsyncSession, actor: Actor, prospect_id: uuid.UUID, source: PeopleSource
+) -> tuple[EnrichmentRun, bool]:
+    """A new run for the prospect, or the one already under way (False), so a second click doesn't spend a second credit."""
     await ensure_can_edit(session, actor, prospect_id)
+    # Concurrent clicks queue one at a time, so the second sees the first's run.
+    await session.execute(select(ProspectRecord.id).where(ProspectRecord.id == prospect_id).with_for_update())
+    running = await session.scalar(under_way(EnrichmentRun.prospect_id == prospect_id))
+    if running is not None:
+        return running, False
     run = _run(prospect_id, actor, source)
     session.add(run)
     await session.commit()
-    return run
+    return run, True
 
 
 async def queue_bulk_prospect_enrichment(

@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from sqlalchemy import text
 
 from gtm.integrations.apollo import ApolloClient
+from gtm.modules.prospecting.models import EnrichmentRun
 from gtm.modules.prospecting.people_sources import facts_from_apollo
 from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
 
@@ -82,6 +84,35 @@ async def test_enrichment_fills_blanks_and_keeps_a_reps_edits(api, db_session):
     # Prospect runs never show up on the account's enrichment card.
     account_runs = (await api.get(f"/api/v2/prospecting/accounts/{account}/enrichment-runs", headers=bearer(token))).json()
     assert account_runs == []
+
+
+async def test_enriching_again_while_a_run_is_under_way_spends_no_second_credit(api, db_session):
+    sdr = await make_user(db_session, role="sdr")
+    account = await make_account(db_session, domain="twice.example")
+    prospect = await make_prospect(db_session, account, sdr_id=sdr)
+    under_way = EnrichmentRun(prospect_id=prospect, status="running", source="demo", fields_updated=[])
+    db_session.add(under_way)
+    await db_session.flush()
+
+    again = await api.post(f"/api/v2/prospecting/prospects/{prospect}/enrichment-runs", headers=bearer(token_for(sdr, "sdr")))
+
+    assert again.status_code == 202 and again.json()["id"] == str(under_way.id)
+    runs = await db_session.scalar(text("SELECT count(*) FROM enrichment_runs WHERE prospect_id = :p"), {"p": prospect})
+    assert runs == 1
+
+
+async def test_a_run_stuck_for_hours_doesnt_block_enriching_again(api, db_session):
+    sdr = await make_user(db_session, role="sdr")
+    account = await make_account(db_session, domain="stuck.example")
+    prospect = await make_prospect(db_session, account, sdr_id=sdr)
+    db_session.add(EnrichmentRun(prospect_id=prospect, status="queued", source="demo", fields_updated=[], created_at=datetime.now(timezone.utc) - timedelta(hours=3)))
+    await db_session.flush()
+
+    fresh = await api.post(f"/api/v2/prospecting/prospects/{prospect}/enrichment-runs", headers=bearer(token_for(sdr, "sdr")))
+
+    assert fresh.status_code == 202
+    status = await db_session.scalar(text("SELECT status FROM enrichment_runs WHERE id = :r"), {"r": fresh.json()["id"]})
+    assert status == "succeeded"
 
 
 async def test_bulk_prospect_enrichment_queues_only_prospects_you_can_edit(api, db_session):

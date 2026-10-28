@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EnrollCheckInSendAs } from './enrollCheckInSendAs';
 
 export interface EnrollCheckIn {
   /**
@@ -11,4 +12,6 @@ export interface EnrollCheckIn {
    * @maxItems 500
    */
   prospect_ids: string[];
+  /** Send from my mailbox, or from each prospect's own SDR or AE. Unset: mine, or their SDR or AE when an admin adds people they don't own. */
+  send_as?: EnrollCheckInSendAs;
 }

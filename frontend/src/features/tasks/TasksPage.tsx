@@ -24,6 +24,8 @@ import { useTaskWork } from "./useTaskWork";
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const FIVE_MINUTES = 5 * 60_000;
 const DONE_PAGE = 100;
+// The most closed tasks the queue sends at once; asking for more answers 422.
+const DONE_MAX = 500;
 
 /** Every to-do in one list, soonest first, cleared in place: tick it, snooze it, hand it over, or do the step. */
 export function TasksPage() {
@@ -163,9 +165,13 @@ export function TasksPage() {
           ))
         )}
         {state.status === "done" && c && items.length < c.done ? (
-          <Button variant="ghost" className="self-center" onClick={() => setLimit(limit + DONE_PAGE)}>
-            Show older ({c.done - items.length} more)
-          </Button>
+          limit < DONE_MAX ? (
+            <Button variant="ghost" className="self-center" onClick={() => setLimit(Math.min(limit + DONE_PAGE, DONE_MAX))}>
+              Show older ({c.done - items.length} more)
+            </Button>
+          ) : (
+            <p className="self-center text-sm text-fg-muted">Showing the latest {DONE_MAX}. Search to find older ones.</p>
+          )
         ) : null}
       </div>
       <TaskBulkBar selected={chosen} team={team} onClear={() => setSelected(new Set())} morningHour={morningHour} />

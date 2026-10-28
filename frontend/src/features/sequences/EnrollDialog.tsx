@@ -68,14 +68,15 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
   const name = sequence?.name ?? live.find((s) => s.id === sequenceId)?.name ?? "the sequence";
 
   const { mutate: runCheck, data: checks, variables, isPending: checking, error: checkError } = useCheckEnrollment();
-  const key = sequenceId && ids?.length && ids.length <= MAX ? `${sequenceId}|${ids.join(",")}` : "";
+  // Whose mailbox sends changes who can join: a teammate's recent touch blocks someone, the sender's own doesn't.
+  const key = sequenceId && ids?.length && ids.length <= MAX ? `${sequenceId}|${sendAs}|${ids.join(",")}` : "";
   const settled = useDebounced(key, 300);
   useEffect(() => {
     if (!settled) return;
-    const [sequenceToCheck, list] = settled.split("|");
-    runCheck({ sequenceId: sequenceToCheck, data: { prospect_ids: list.split(",") } });
+    const [sequenceToCheck, sender, list] = settled.split("|");
+    runCheck({ sequenceId: sequenceToCheck, data: { prospect_ids: list.split(","), send_as: sender === "owner" ? "owner" : "me" } });
   }, [settled, runCheck]);
-  const fresh = variables && key === `${variables.sequenceId}|${variables.data.prospect_ids.join(",")}` ? checks : undefined;
+  const fresh = variables && key === `${variables.sequenceId}|${variables.data.send_as}|${variables.data.prospect_ids.join(",")}` ? checks : undefined;
   const ok = fresh?.filter((row) => row.ok).length ?? 0;
   const blocked = fresh?.filter((row) => !row.ok) ?? [];
 

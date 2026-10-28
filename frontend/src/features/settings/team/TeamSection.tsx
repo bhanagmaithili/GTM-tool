@@ -23,6 +23,8 @@ const ROLE_FILTERS = [
 export function TeamSection({ me, canEdit }: SectionProps) {
   const queryClient = useQueryClient();
   const isAdmin = me.is_admin && !me.impersonated_by;
+  // "See team mailboxes" is its own permission (the server checks it), apart from managing teammates.
+  const seesMailboxes = me.is_admin || me.capabilities.includes("view_team_mailboxes");
   const users = useQuery({ queryKey: ["settings-team", canEdit], queryFn: canEdit ? listUsers : listActiveUsers });
   const roster = useQuery({ queryKey: ["settings-analytics-roster"], queryFn: analyticsRoster, enabled: isAdmin });
   const pods = useQuery({ queryKey: ["settings-pods"], queryFn: listPods, staleTime: 5 * 60_000 });
@@ -148,8 +150,9 @@ export function TeamSection({ me, canEdit }: SectionProps) {
           .
         </p>
       </Card>
-      {canEdit ? <TeamMailboxesCard /> : null}
-      <NeverLogCard everyone canEdit={canEdit} />
+      {seesMailboxes ? <TeamMailboxesCard /> : null}
+      {/* The card asks the server whether this person keeps the list for everyone; viewing as someone changes nothing. */}
+      <NeverLogCard everyone canEdit={!me.impersonated_by} />
       {adding ? <AddMemberDialog isAdmin={isAdmin} onClose={() => setAdding(false)} onAdded={refresh} /> : null}
     </div>
   );

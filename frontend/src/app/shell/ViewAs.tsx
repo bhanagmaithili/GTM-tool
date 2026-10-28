@@ -2,8 +2,9 @@ import { Eye } from "lucide-react";
 import { useState } from "react";
 
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { isApiError } from "@/shared/api/http";
 import { useAuth } from "@/shared/session/auth";
-import { Avatar, Button, Dialog, EmptyState, Input, SearchInput, Skeleton } from "@/shared/ui";
+import { Avatar, Button, Dialog, EmptyState, Input, SearchInput, Skeleton, toast } from "@/shared/ui";
 
 /** Pick a teammate to see the CRM exactly as they do, read-only. */
 export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -12,11 +13,11 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
   const [pending, setPending] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const explained = reason.trim().length >= 3;
-  // Active teammates; the server refuses a superadmin unless you're one.
+  // Active teammates; the server refuses a superadmin unless you're one, so they aren't offered.
   const people = useListTeamMembers({ query: { enabled: open, staleTime: 5 * 60_000 } });
   const needle = query.trim().toLowerCase();
   const matches = (people.data ?? [])
-    .filter((person) => person.id !== realUser?.id && person.role !== "agency")
+    .filter((person) => person.id !== realUser?.id && person.role !== "agency" && (person.role !== "superadmin" || realUser?.role === "superadmin"))
     .filter((person) => !needle || `${person.name ?? ""} ${person.email ?? ""}`.toLowerCase().includes(needle))
     .slice(0, 40);
 
@@ -45,8 +46,11 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
               disabled={pending !== null || !explained}
               onClick={() => {
                 setPending(person.id);
-                // Reloads the app on success.
-                impersonate(person.id, reason.trim()).catch(() => setPending(null));
+                // Reloads the app on success; a refusal says why.
+                impersonate(person.id, reason.trim()).catch((error: unknown) => {
+                  setPending(null);
+                  toast.error(isApiError(error) ? error.message : "Couldn't start viewing as them");
+                });
               }}
               className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-surface-overlay disabled:opacity-60"
             >

@@ -53,9 +53,10 @@ def region_of(tz_name: str | None) -> str:
 
 
 def window_for(settings: dict, overrides: dict | None, tz_name: str | None) -> Window:
-    """The sending hours for one person: the sequence's own hours when set, else the workspace's; their region's holidays."""
+    """The sending hours for one person: the sequence's own hours when set, else the workspace's; their region's holidays.
+    Someone with no time zone of their own runs on the workspace's (``settings["workspace_timezone"]``), holidays included."""
     merged = {**settings, **{k: v for k, v in (overrides or {}).items() if v not in (None, "", [])}}
-    region = region_of(tz_name)
+    region = region_of(tz_name or settings.get("workspace_timezone"))
     holidays = set()
     for item in settings.get("holidays") or []:
         if isinstance(item, dict) and item.get("region", "all") in ("all", region):

@@ -84,3 +84,46 @@ async def test_templates_refuse_what_they_cant_be_built_from(db_session):
         refused.append((error.value.status_code, error.value.detail))
     assert [code for code, _ in refused] == [422, 422, 422]
     assert "from a deal" in refused[0][1] and "survey answers" in refused[1][1] and "nothing to build it from" in refused[2][1]
+
+
+async def _over_allowance(db_session) -> SimpleNamespace:
+    """Someone who has spent more than the workspace's monthly Zippy limit."""
+    from sqlalchemy import text
+
+    from tests.gtm.factories import make_user
+
+    user = SimpleNamespace(id=await make_user(db_session, role="ae", name="Ada Lovelace"), name="Ada Lovelace", email="ada@beacon.li")
+    await db_session.execute(text("INSERT INTO ai_settings (id, monthly_limit_usd) VALUES (1, 0.05) ON CONFLICT (id) DO UPDATE SET monthly_limit_usd = 0.05"))
+    await db_session.execute(text("INSERT INTO ai_calls (user_id, feature, model, cost_usd, outcome) VALUES (:u, 'zippy', 'claude-haiku-5-5', 0.06, 'end_turn')"),
+                             {"u": user.id})  # fmt: skip
+    return user
+
+
+async def test_documents_that_call_claude_stop_at_the_monthly_zippy_limit(db_session, monkeypatch):
+    user = await _over_allowance(db_session)
+    seen = _capture(monkeypatch, docs.nda)
+
+    with pytest.raises(HTTPException) as refused:
+        await docs.create_document(docs.DocumentRequest(kind="nda", jurisdiction="us"), db_session, user)
+
+    assert refused.value.status_code == 429 and "allowance" in refused.value.detail
+    assert "data" not in seen  # nothing was generated, so nothing was paid for
+
+
+async def test_zippys_own_draft_costs_nothing_so_it_is_created_over_the_limit(db_session, monkeypatch):
+    user = await _over_allowance(db_session)
+    doc = SimpleNamespace(filename="Plan.docx", drive_url="https://drive.example/plan", drive_file_id="f1", url=None, summary="")
+    seen = _capture(monkeypatch, docs.generic)
+
+    async def generate(data, user_id=None):
+        seen["data"] = data
+        return doc
+
+    async def persist(generated, user_id=None):
+        seen["persisted"] = generated
+
+    monkeypatch.setattr(docs.generic, "generate", generate)
+    monkeypatch.setattr(docs, "persist_generated_document", persist)
+    created = await docs.create_document(docs.DocumentRequest(kind="doc", title="Plan", markdown="# Plan\nShip it."), db_session, user)
+
+    assert created["name"] == "Plan.docx" and seen["persisted"] is doc

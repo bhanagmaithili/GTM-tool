@@ -24,14 +24,16 @@ interface Draft {
 const LINK = /^https?:\/\/\S+\.\S+/i;
 const internalFor = (categories: PicklistOption[], value: string) => Boolean(categories.find((option) => option.value === value)?.flags?.internal);
 
-function initial(item: LibraryItem | null, categories: PicklistOption[], fallback: { category: string | null; stages: string[] }): Draft {
+function initial(item: LibraryItem | null, categories: PicklistOption[], stages: LibraryStage[], fallback: { category: string | null; stages: string[] }): Draft {
   if (item) {
+    // A stage removed from the pipeline since: it can't be picked or seen here, and the server refuses to save it.
+    const known = new Set(stages.map((stage) => stage.id));
     return {
       url: item.url,
       title: item.title,
       category: item.category,
       description: item.description ?? "",
-      stages: item.stages,
+      stages: item.stages.filter((id) => known.has(id)),
       tags: item.tags.join(", "),
       internal: item.internal,
       pinned: item.pinned,
@@ -60,7 +62,7 @@ export function ItemForm({
   onClose: () => void;
   onSaved?: (item: LibraryItem) => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(() => initial(item, categories, fallback));
+  const [draft, setDraft] = useState<Draft>(() => initial(item, categories, stages, fallback));
   const [touched, setTouched] = useState({ category: Boolean(item), internal: Boolean(item) });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -89,7 +91,9 @@ export function ItemForm({
       ...(draft.thumbnail.trim() || !item ? { thumbnail_url: draft.thumbnail.trim() || null } : {}),
     };
     try {
-      onSaved?.(await save(item?.id ?? null, body));
+      // Saved first: `onSaved?.(await save())` would skip the save itself when nobody passes onSaved.
+      const saved = await save(item?.id ?? null, body);
+      onSaved?.(saved);
       onClose();
     } catch (error) {
       const fields = isApiError(error) ? error.fieldErrors : [];
