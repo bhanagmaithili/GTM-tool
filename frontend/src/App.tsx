@@ -6,6 +6,7 @@ import Layout from "./components/layout/Layout";
 import { ToastProvider } from "./lib/ToastContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { AppProviders } from "@/app/providers";
+import { BootScreen } from "@/app/BootScreen";
 import { AccountRedirect, AccountsRedirect, MeetingsRedirect, PipelineRedirect, ProspectRedirect, ProspectsRedirect } from "@/app/redirects";
 import { useMe } from "@/shared/session/me";
 
@@ -38,25 +39,6 @@ const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage"));
 const MeetingRecordPage = lazy(() => import("@/features/meetings/MeetingRecordPage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 
-function PageSkeleton() {
-  return (
-    <div style={{
-      display: "flex", flexDirection: "column", gap: 16, padding: "24px 20px",
-      maxWidth: 900, margin: "0 auto", width: "100%",
-    }}>
-      <div style={{ height: 36, width: "40%", borderRadius: 10, background: "#e8eef5", animation: "pulse 1.5s ease-in-out infinite" }} />
-      <div style={{ height: 16, width: "70%", borderRadius: 8, background: "#f0f4f9", animation: "pulse 1.5s ease-in-out infinite", animationDelay: "0.1s" }} />
-      <div style={{ height: 16, width: "50%", borderRadius: 8, background: "#f0f4f9", animation: "pulse 1.5s ease-in-out infinite", animationDelay: "0.2s" }} />
-      <div style={{ height: 200, borderRadius: 16, background: "#f4f7fb", border: "1px solid #e8eef5", animation: "pulse 1.5s ease-in-out infinite", animationDelay: "0.3s" }} />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} style={{ height: 100, borderRadius: 14, background: "#f4f7fb", border: "1px solid #e8eef5", animation: "pulse 1.5s ease-in-out infinite", animationDelay: `${0.4 + i * 0.1}s` }} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function ScrollToTop() {
   const { pathname } = useLocation();
   const navType = useNavigationType();
@@ -84,7 +66,7 @@ function RouteErrorBoundary() {
 // else, and as the fallback if /api/v2 can't be reached.
 function ShellSwitch() {
   const me = useMe();
-  if (me.isLoading) return null;
+  if (me.isLoading) return <BootScreen />;
   return me.data?.flags.includes("shell_v2") ? <AppShell /> : <Layout />;
 }
 
@@ -120,7 +102,7 @@ export default function App() {
           <ToastProvider>
             <ScrollToTop />
             <AircallToggleListener />
-            <Suspense fallback={<PageSkeleton />}>
+            <Suspense fallback={<BootScreen />}>
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/auth/callback" element={<AuthCallback />} />

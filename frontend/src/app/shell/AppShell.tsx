@@ -1,8 +1,9 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Menu as MenuIcon, Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 
+import { PageLoading } from "@/app/BootScreen";
 import { cn } from "@/shared/lib/cn";
 import { useTheme } from "@/shared/session/theme";
 import { Button } from "@/shared/ui";
@@ -99,12 +100,16 @@ export default function AppShell() {
           <main className="flex min-h-0 flex-1 flex-col">
             {rebuilt ? (
               <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
-                <Outlet />
+                <Suspense fallback={<PageLoading />}>
+                  <Outlet />
+                </Suspense>
               </div>
             ) : (
               <section ref={scroller} className={cn("crm-content", pipeline && "crm-content--pipeline")}>
                 <div className={cn("crm-content-inner", pipeline && "crm-content-inner--pipeline")}>
-                  <Outlet />
+                  <Suspense fallback={<PageLoading />}>
+                    <Outlet />
+                  </Suspense>
                 </div>
               </section>
             )}

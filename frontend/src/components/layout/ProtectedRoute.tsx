@@ -1,26 +1,13 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../../lib/AuthContext";
 import type { ReactNode } from "react";
+import { BootScreen } from "@/app/BootScreen";
 
 export default function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "#0a0e1a",
-          color: "#8f98bd",
-          fontSize: "15px",
-        }}
-      >
-        Loading...
-      </div>
-    );
+    return <BootScreen />;
   }
 
   if (!user) {
