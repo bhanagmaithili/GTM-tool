@@ -24,7 +24,7 @@ from app.models.meeting import Meeting
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
 from app.services.metric_definitions import is_connected_call
-from app.services.report_delivery import deliver_report
+from app.services.report_delivery import deliver_report, rebuilt_email
 
 logger = logging.getLogger(__name__)
 
@@ -1396,6 +1396,15 @@ async def send_us_pod_call_report_email(
     report["subject"] = _report_subject(report)
     report["body"] = _render_report_text(report)
     report["html_body"] = _render_report_html(report)
+    # Settings → Reports can switch a pod to the rebuilt report; this module still decides the
+    # period, the recipients and the delivery.
+    from gtm.modules.reports import hooks as rebuilt_reports
+
+    rebuilt = await rebuilt_email(session, lambda: rebuilt_reports.pod_email(
+        session, config_key, report["report_type"], date.fromisoformat(report["period_start"]), date.fromisoformat(report["period_end"]),
+    ), config_key)  # fmt: skip
+    if rebuilt is not None:
+        report.update(subject=rebuilt.subject, body=rebuilt.text, html_body=rebuilt.html, engine="rebuilt")
     safe_recipients, blocked_recipients = _resolve_report_recipients(recipients, report_settings)
     report["recipients"] = safe_recipients
     if blocked_recipients:

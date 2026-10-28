@@ -45,14 +45,33 @@ def engine_of(row: ReportSettingsRecord, report: str) -> tuple[str, date | None]
 
 
 async def set_engine(session: AsyncSession, actor_id: uuid.UUID, report: str, engine: str) -> ReportSettingsRecord:
+    """Switch one report's scheduled email; "since" is the day it last changed, which starts the what-changed note."""
     row = await record(session)
     current, since = engine_of(row, report)
-    entry = {"engine": engine, "since": (since or datetime.now(UTC).date()).isoformat() if engine == "new" and current == "new" else datetime.now(UTC).date().isoformat()}
-    row.engines = {**(row.engines or {}), report: entry}
+    kept = since if since and current == engine else datetime.now(UTC).date()
+    row.engines = {**(row.engines or {}), report: {"engine": engine, "since": kept.isoformat()}}
     row.updated_by_id, row.updated_at = actor_id, datetime.now(UTC)
     session.add(row)
     await session.commit()
     return row
+
+
+async def set_pod(session: AsyncSession, actor_id: uuid.UUID, pod_key: str, label: str, emails: list[str]) -> ReportSettingsRecord:
+    """Replace one pod's label and roster (by email, in the order given)."""
+    row = await record(session)
+    unique = list(dict.fromkeys(e.strip().lower() for e in emails if e.strip()))
+    pods = [p for p in row.pods or [] if p.get("key") != pod_key]
+    row.pods = sorted([*pods, {"key": pod_key, "label": label.strip(), "emails": unique}], key=lambda p: list(REPORTS).index(p["key"]) if p["key"] in REPORTS else 99)
+    row.updated_by_id, row.updated_at = actor_id, datetime.now(UTC)
+    session.add(row)
+    await session.commit()
+    return row
+
+
+def notes_due(row: ReportSettingsRecord, report: str, today: date) -> bool:
+    """Whether the report carries the what-changed note: before it's switched, and for its first weeks after."""
+    engine, since = engine_of(row, report)
+    return engine == "classic" or since is None or (today - since).days < WHAT_CHANGED_DAYS
 
 
 @dataclass(frozen=True)

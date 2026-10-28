@@ -10,6 +10,7 @@ import { EmailListField } from "../ui/fields";
 import { SettingRow, SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
 import { PodReportCard } from "./PodReportCard";
+import { RebuiltReportsCard } from "./RebuiltReportsCard";
 import { RunReportCard } from "./RunReportCard";
 import { WeeklyReportCard } from "./WeeklyReportCard";
 
@@ -73,6 +74,7 @@ export function ReportsSection({ me, canEdit }: SectionProps) {
       <p className="text-sm text-fg-muted">
         Reports go out from the report sender mailbox set in Integrations & sync. Test copies go to you alone; “Send to the list now” emails everyone on that report’s list.
       </p>
+      <RebuiltReportsCard />
       {canEdit ? <RunReportCard me={me} /> : null}
       <PodReportCard pod="us" canEdit={canEdit} me={me} />
       <PodReportCard pod="india" canEdit={canEdit} me={me} />

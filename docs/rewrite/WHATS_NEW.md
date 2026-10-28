@@ -126,7 +126,7 @@ Settings is one searchable page:
 - **Fields & options**: every picklist (statuses, sources, dispositions, templates, Data room categories).
 - **Targets**: activity targets per role, the SDR target and scorecard colours.
 - **Outreach AI**: the AI sequence's steps.
-- **Reports**: preview any report, send a test to yourself, then the team.
+- **Reports**: preview any report, send a test to yourself, then the team. Each report has a rebuilt version that counts calls, meetings booked and emails the same way everywhere; **Compare** shows it beside the classic one for the same period, and its switch makes the scheduled email the rebuilt one. The pod rosters are edited here too.
 - **Integrations**: mailboxes, tl;dv, ClickUp, Zippy's calendar, and **Inbound leads** keys for the website and LinkedIn senders.
 - **Roles & permissions**.
 - **AI usage**: spend by person, feature and day, plus the monthly limit.

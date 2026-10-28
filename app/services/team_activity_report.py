@@ -31,7 +31,7 @@ from app.core.report_recipients import default_nonprod_report_recipients, defaul
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
 from app.services import performance_metrics as pm
-from app.services.report_delivery import deliver_report
+from app.services.report_delivery import deliver_report, rebuilt_email
 from app.services.weekly_digest import is_production_environment
 
 logger = logging.getLogger(__name__)
@@ -423,6 +423,13 @@ async def send_team_activity_report_email(
     the scheduled task uses it to record delivery progress as it goes."""
     config = report_settings or await load_team_activity_report_settings(session)
     report = await build_team_activity_report(session, period_start, period_end, report_settings=config)
+    # Settings → Reports can switch this report to the rebuilt one; delivery stays here.
+    from gtm.modules.reports import hooks as rebuilt_reports
+
+    rebuilt = await rebuilt_email(session, lambda: rebuilt_reports.activity_email(session, period_start, period_end, config.get("send_timezone")),
+                                  "team activity report")  # fmt: skip
+    if rebuilt is not None:
+        report.subject, report.body, report.html_body = rebuilt.subject, rebuilt.text, rebuilt.html
 
     safe_recipients, blocked_recipients = _resolve_report_recipients(recipients, config)
     report.recipients = safe_recipients

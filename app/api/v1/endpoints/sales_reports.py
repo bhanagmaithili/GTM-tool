@@ -154,6 +154,32 @@ async def preview_weekly_digest(
     }
 
 
+@router.get("/team-activity-report")
+async def preview_team_activity_report(
+    session: DBSession,
+    _admin: AdminUser,
+    period_start: date = Query(...),
+    period_end: date = Query(...),
+):
+    """The classic team activity report's numbers for a period, for Settings → Reports to show beside
+    the rebuilt report's before it's switched. Nothing is sent or changed."""
+    from app.services.team_activity_report import build_team_activity_report, load_team_activity_report_settings
+
+    if period_start > period_end:
+        raise HTTPException(status_code=422, detail="The start must be on or before the end.")
+    report = await build_team_activity_report(session, period_start, period_end, report_settings=await load_team_activity_report_settings(session))
+    return {
+        "period_start": report.period_start,
+        "period_end": report.period_end,
+        "subject": report.subject,
+        "rows": [
+            {"rep_name": r.rep_name, "calls": r.calls_made, "connected_calls": r.calls_connected, "emails_sent": r.emails_sent,
+             "replies": r.emails_replied_to, "linkedin": r.linkedin_touches}
+            for r in report.rows
+        ],
+    }  # fmt: skip
+
+
 @router.post("/weekly-digest/send")
 async def send_weekly_digest(
     session: DBSession,

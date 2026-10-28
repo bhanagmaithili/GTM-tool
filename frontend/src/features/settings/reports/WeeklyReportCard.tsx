@@ -18,13 +18,13 @@ const REPORTS = {
   },
   activity: {
     name: "Team activity report",
-    description: "Each rep's calls, emails, LinkedIn touches and meetings for last week. LinkedIn counts only what reps logged.",
+    description: "Each rep's calls, emails and LinkedIn touches for last week. LinkedIn counts only what reps logged.",
   },
 } as const;
 
 /** The digest exactly as it would arrive, in a sandboxed frame. */
 function DigestPreview({ onClose }: { onClose: () => void }) {
-  const preview = useQuery({ queryKey: ["settings-digest-preview"], queryFn: previewDigest, staleTime: 0 });
+  const preview = useQuery({ queryKey: ["settings-digest-preview"], queryFn: () => previewDigest(), staleTime: 0 });
   const p = preview.data;
   return (
     <Dialog

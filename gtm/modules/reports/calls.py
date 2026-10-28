@@ -87,6 +87,14 @@ def _norm(value: str | None) -> str:
     return (value or "").strip().lower().replace("-", "_").replace(" ", "_")
 
 
+def _agent(agent: str, users: dict[str, uuid.UUID]) -> uuid.UUID | None:
+    """The user an Aircall agent name belongs to: an exact name, else the longest name either contains."""
+    if agent in users:
+        return users[agent]
+    matches = sorted((name for name in users if agent in name or name in agent), key=len, reverse=True)
+    return users[matches[0]] if matches else None
+
+
 def classify(rows: list, kinds: Dispositions) -> tuple[str | None, bool, bool, bool, bool, bool]:
     """(disposition, connected, callback, voicemail, booked, known) for one call's rows."""
     disposition = next((d for row in reversed(rows) if (d := kinds.of(row.metadata, row.content))), None)
@@ -128,10 +136,11 @@ async def load(session: AsyncSession, start: datetime, end: datetime) -> list[Ca
     for key, group in grouped.items():
         kept = next((row for row in reversed(group) if row.call_outcome), group[-1])
         rep = next((row.created_by_id for row in group if row.created_by_id), None)
-        if rep is None:
-            agent = next(((row.aircall_user_name or "").strip().lower() for row in group if row.aircall_user_name), "")
-            rep = users.get(agent) or next((uid for name, uid in users.items() if agent and (agent in name or name in agent)), None)
-        rep = rep or kept.deal_owner or kept.contact_owner
+        agent = next((name for row in group if (name := (row.aircall_user_name or "").strip().lower())), "")
+        if rep is None and agent:
+            rep = _agent(agent, users)  # an agent who isn't on the team isn't credited to the owner
+        elif rep is None:
+            rep = kept.deal_owner or kept.contact_owner
         disposition, connected, callback, voicemail, booked, known = classify(group, kinds)
         calls.append(Call(key=key, rep_id=rep, at=kept.created_at, contact_id=kept.contact_id, deal_id=kept.deal_id, disposition=disposition,
                           connected=connected, callback=callback, voicemail=voicemail, booked=booked, known=known))  # fmt: skip

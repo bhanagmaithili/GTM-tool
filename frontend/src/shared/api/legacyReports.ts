@@ -99,8 +99,15 @@ export interface DigestPreview {
   imports: number;
 }
 
-/** The weekly digest as it would go out now. */
-export const previewDigest = () => apiFetch<DigestPreview>("/api/v1/sales-reports/weekly-digest");
+export interface Days {
+  start: string;
+  end: string;
+}
+
+const days = (period: Days) => new URLSearchParams({ period_start: period.start, period_end: period.end });
+
+/** The weekly digest as it would go out now, or for the days given. */
+export const previewDigest = (period?: Days) => apiFetch<DigestPreview>(`/api/v1/sales-reports/weekly-digest${period ? `?${days(period)}` : ""}`);
 
 /** Email the digest to one person, or with no recipient to its list. Admins. */
 export const sendDigest = (recipient?: string) =>
@@ -108,3 +115,13 @@ export const sendDigest = (recipient?: string) =>
 
 /** A copy of the team activity report to you alone. */
 export const sendTeamActivityTest = () => apiFetch<Sent & { recipient?: string }>("/api/v1/settings/team-activity-report/send-test", { method: "POST" });
+
+export interface TeamActivityRun {
+  period_start: string;
+  period_end: string;
+  subject: string;
+  rows: { rep_name: string; calls: number; connected_calls: number; emails_sent: number; replies: number; linkedin: number }[];
+}
+
+/** The classic team activity report's numbers for some days, to set beside the rebuilt report's. Admins. */
+export const previewTeamActivity = (period: Days) => apiFetch<TeamActivityRun>(`/api/v1/sales-reports/team-activity-report?${days(period)}`);

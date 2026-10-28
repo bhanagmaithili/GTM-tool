@@ -34,7 +34,7 @@ Verification on 2026-10-27, local Docker stack:
   - The Zippy document endpoint fills the proposal, ROI and PoC templates.
   - Every Claude call, classic ones included, is logged in `ai_calls`.
 
-## Migrations 152–163
+## Migrations 152–164
 
 Every upgrade step only adds things, and existing rows keep their values; every new column has a database default.
 
@@ -52,6 +52,7 @@ Every upgrade step only adds things, and existing rows keep their values; every 
 | 161 | `data_room_items`: description, stages, tags, internal, pinned, uses, last_used_at | Knowledge-pool docs and demo recordings start internal |
 | 162 | `integration_keys`, `inbound_leads` | No |
 | 163 | `lead_routing`; who each accepted lead went to; the pickup reminder's first stage | No |
+| 164 | `report_settings`: which version each scheduled report sends (all start on classic), and the pod rosters, seeded from `app/core/pods.py` | No |
 
 **Rehearse these on a restored copy of production first (PLAN §7.3).** The audit triggers write an `audit_log` row for every change to an account, prospect or deal, from either app; the columns jobs rewrite constantly are left out. Measure two things there:
 - how long the nightly jobs take with the triggers on;
@@ -96,7 +97,21 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
   - win rate uses each stage's `counts_as_lost` / `lost_after_qualified` flags;
   - the lists behind each number now equal it;
   - a region filter means where the work happened.
-- The weekly digest, pod reports and team activity report are still produced by the classic jobs, unchanged. Whether to correct their known-wrong definitions is still open question 13 in PLAN §10.
+- **Scheduled reports, rebuilt (owner decisions, 2026-10-27).** Nothing changes until someone switches a report on in Settings → Reports, which first shows the classic and rebuilt numbers side by side for the same period, with the rebuilt email. The classic jobs still decide when a report goes, to whom, the send claims, the non-production allowlist and Gmail delivery; once switched they send the rebuilt email, and fall back to the classic one if it fails. Its first two weeks of emails explain what changed.
+  - **Pod call reports (US and India):**
+    - Calls are read from the disposition stored when they're logged, so renaming a disposition changes nothing.
+    - Connected, voicemail, no answer and no outcome add up to the calls; a callback counts as connected. Rejected is gone (it was always 0 for hand-logged calls).
+    - Booked counts prospects booked on a call, each once (it counted booked calls). Talk time counts finished recordings only.
+    - The usual-day check uses the five weekdays before, on daily reports only.
+    - New: team totals, connected calls against the weekly target in red, amber or green, each booked prospect's meeting (never a cancelled or moved one), and links into the app.
+    - The India email no longer says "US Pod", and previews no longer write deal links.
+  - **Team activity report:** Aircall calls count (only hand-logged calls did). It adds WhatsApp, prospects booked on a call, and connected calls, emails and bookings against the weekly targets. Anyone on a pod roster is listed too, and sends from addresses linked to nobody show as a total. Emails are counted as before.
+  - **Weekly CRM digest:**
+    - Stage moves are net per live deal: no creations, no A → B → A, no prospect-pipeline or deleted deals. Won and lost come first.
+    - Flagged accounts appear once, while still flagged; deleted and merged accounts are left out.
+    - Prospects marked DND come from the audit trail; the classic section was always empty. Imports say what kind they were.
+  - On local data for 19–25 Oct: team activity calls 797 → 861 (the Aircall calls), digest stage-move rows 86 → 74. The pod numbers for 26 and 27 Oct match classic.
+  - A new read-only `GET /api/v1/sales-reports/team-activity-report` gives the classic numbers for the comparison; admins only.
 
 ## Not in this branch
 
@@ -121,7 +136,7 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
 
 1. **Build.** Build both images from one commit of this branch, after the merges above. Check the live image's contents, not just its tag; FE and BE have shipped from different trees before.
 2. **Staging.**
-   - Run `helm upgrade` with `--reset-then-reuse-values`, as in [RELEASE_NOTES_CRM_FIXES_2026-10.md](RELEASE_NOTES_CRM_FIXES_2026-10.md); Alembic goes 151 → 163.
+   - Run `helm upgrade` with `--reset-then-reuse-values`, as in [RELEASE_NOTES_CRM_FIXES_2026-10.md](RELEASE_NOTES_CRM_FIXES_2026-10.md); Alembic goes 151 → 164.
    - Smoke-test the flows in WHATS_NEW.md, with `shell_v2` on for one test user.
 3. **Rehearsal.** Run the migrations on a restored production copy, recording timings, `audit_log` growth and record counts.
 4. **Production.**

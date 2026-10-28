@@ -58,6 +58,18 @@ def is_covered(result: dict[str, Any]) -> bool:
     return result.get("status") == "sent" or is_permanent_failure(result)
 
 
+async def rebuilt_email(session: AsyncSession, build: Callable[[], Awaitable[Any]], label: str) -> Any:
+    """The rebuilt report's email (gtm.modules.reports.hooks) once Settings → Reports switches this
+    report to it, else None. The rebuilt report only reads; if it fails, its savepoint is rolled
+    back and the classic email goes out as before."""
+    try:
+        async with session.begin_nested():
+            return await build()
+    except Exception:
+        logger.exception("The rebuilt %s failed; sending the classic version", label)
+        return None
+
+
 async def deliver_report(
     session: AsyncSession,
     *,

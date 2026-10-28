@@ -1736,6 +1736,276 @@
         "title": "ActionDecision",
         "type": "object"
       },
+      "ActivityGoal": {
+        "properties": {
+          "rag": {
+            "anyOf": [
+              {
+                "enum": [
+                  "green",
+                  "amber",
+                  "red"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag"
+          },
+          "target": {
+            "description": "The weekly target, for the period's weekdays.",
+            "title": "Target",
+            "type": "number"
+          }
+        },
+        "required": [
+          "target",
+          "rag"
+        ],
+        "title": "ActivityGoal",
+        "type": "object"
+      },
+      "ActivityPreview": {
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/ReportEmail"
+          },
+          "report": {
+            "$ref": "#/components/schemas/ActivityReport"
+          }
+        },
+        "required": [
+          "report",
+          "email"
+        ],
+        "title": "ActivityPreview",
+        "type": "object"
+      },
+      "ActivityReport": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriod"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ActivityTotals"
+          }
+        },
+        "required": [
+          "period",
+          "timezone",
+          "rows",
+          "totals"
+        ],
+        "title": "ActivityReport",
+        "type": "object"
+      },
+      "ActivityRow": {
+        "properties": {
+          "booked": {
+            "description": "Prospects booked on a call, each counted once in the team.",
+            "title": "Booked",
+            "type": "integer"
+          },
+          "booked_goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityGoal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connect_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connect Rate"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "connected_goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityGoal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "emails_goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityGoal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "emails_sent": {
+            "title": "Emails Sent",
+            "type": "integer"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "instantly_emails": {
+            "title": "Instantly Emails",
+            "type": "integer"
+          },
+          "linkedin": {
+            "title": "Linkedin",
+            "type": "integer"
+          },
+          "manual_emails": {
+            "title": "Manual Emails",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "role",
+          "calls",
+          "connected",
+          "connect_rate",
+          "booked",
+          "emails_sent",
+          "manual_emails",
+          "instantly_emails",
+          "replies",
+          "linkedin",
+          "whatsapp",
+          "connected_goal",
+          "emails_goal",
+          "booked_goal",
+          "flags"
+        ],
+        "title": "ActivityRow",
+        "type": "object"
+      },
+      "ActivityTotals": {
+        "properties": {
+          "booked": {
+            "title": "Booked",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connect_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connect Rate"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "emails_sent": {
+            "title": "Emails Sent",
+            "type": "integer"
+          },
+          "instantly_emails": {
+            "title": "Instantly Emails",
+            "type": "integer"
+          },
+          "linkedin": {
+            "title": "Linkedin",
+            "type": "integer"
+          },
+          "manual_emails": {
+            "title": "Manual Emails",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "unattributed_emails": {
+            "description": "Sends from our domains no user is mapped to; not in any row.",
+            "title": "Unattributed Emails",
+            "type": "integer"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "connected",
+          "connect_rate",
+          "booked",
+          "emails_sent",
+          "manual_emails",
+          "instantly_emails",
+          "replies",
+          "linkedin",
+          "whatsapp",
+          "unattributed_emails"
+        ],
+        "title": "ActivityTotals",
+        "type": "object"
+      },
       "AddCompaniesRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2120,6 +2390,114 @@
           "status"
         ],
         "title": "AiStep",
+        "type": "object"
+      },
+      "BookedProspect": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "booked_at": {
+            "format": "date-time",
+            "title": "Booked At",
+            "type": "string"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "meeting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first meeting set up after the call, never a cancelled or moved one."
+          },
+          "meeting_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting At"
+          },
+          "meeting_label": {
+            "title": "Meeting Label",
+            "type": "string"
+          },
+          "mql": {
+            "title": "Mql",
+            "type": "boolean"
+          },
+          "prospect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for a booked call logged without a prospect."
+          },
+          "rep": {
+            "title": "Rep",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "rep",
+          "prospect",
+          "title",
+          "account",
+          "deal",
+          "booked_at",
+          "meeting",
+          "meeting_at",
+          "meeting_label",
+          "mql",
+          "events"
+        ],
+        "title": "BookedProspect",
         "type": "object"
       },
       "BriefEmail": {
@@ -5121,6 +5499,256 @@
         "title": "Decision",
         "type": "object"
       },
+      "DigestAccount": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/ReportLink"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "status",
+          "by",
+          "at",
+          "reason"
+        ],
+        "title": "DigestAccount",
+        "type": "object"
+      },
+      "DigestImport": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "accounts",
+              "prospects",
+              "marketing",
+              "prospecting"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "accounts",
+          "by",
+          "at"
+        ],
+        "title": "DigestImport",
+        "type": "object"
+      },
+      "DigestMove": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "description": "Who made the last move, or how it was made.",
+            "title": "By",
+            "type": "string"
+          },
+          "deal": {
+            "$ref": "#/components/schemas/ReportLink"
+          },
+          "from_stage": {
+            "title": "From Stage",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "Parked: out of the active pipeline without being lost.",
+            "enum": [
+              "won",
+              "lost",
+              "parked",
+              "forward",
+              "back"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "to_stage": {
+            "title": "To Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deal",
+          "account",
+          "from_stage",
+          "to_stage",
+          "outcome",
+          "by",
+          "at",
+          "amount"
+        ],
+        "title": "DigestMove",
+        "type": "object"
+      },
+      "DigestPreview": {
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/ReportEmail"
+          },
+          "report": {
+            "$ref": "#/components/schemas/DigestReport"
+          }
+        },
+        "required": [
+          "report",
+          "email"
+        ],
+        "title": "DigestPreview",
+        "type": "object"
+      },
+      "DigestProspect": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "prospect": {
+            "$ref": "#/components/schemas/ReportLink"
+          }
+        },
+        "required": [
+          "prospect",
+          "account",
+          "by",
+          "at"
+        ],
+        "title": "DigestProspect",
+        "type": "object"
+      },
+      "DigestReport": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/DigestAccount"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "imports": {
+            "items": {
+              "$ref": "#/components/schemas/DigestImport"
+            },
+            "title": "Imports",
+            "type": "array"
+          },
+          "moves": {
+            "description": "Deals whose stage moved, net over the period: first stage to last, unchanged ones left out.",
+            "items": {
+              "$ref": "#/components/schemas/DigestMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriod"
+          },
+          "prospects": {
+            "items": {
+              "$ref": "#/components/schemas/DigestProspect"
+            },
+            "title": "Prospects",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "timezone",
+          "moves",
+          "accounts",
+          "prospects",
+          "imports"
+        ],
+        "title": "DigestReport",
+        "type": "object"
+      },
       "DraftCandidate": {
         "properties": {
           "has_email": {
@@ -5465,6 +6093,23 @@
           "reason"
         ],
         "title": "EngagementSignal",
+        "type": "object"
+      },
+      "EngineChange": {
+        "properties": {
+          "engine": {
+            "enum": [
+              "classic",
+              "new"
+            ],
+            "title": "Engine",
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine"
+        ],
+        "title": "EngineChange",
         "type": "object"
       },
       "EnrichmentRunRead": {
@@ -10932,6 +11577,388 @@
         "title": "PipelineWrite",
         "type": "object"
       },
+      "PodMember": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when no active user has this address.",
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "email",
+          "user_id",
+          "name"
+        ],
+        "title": "PodMember",
+        "type": "object"
+      },
+      "PodPreview": {
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/ReportEmail"
+          },
+          "report": {
+            "$ref": "#/components/schemas/PodReport"
+          }
+        },
+        "required": [
+          "report",
+          "email"
+        ],
+        "title": "PodPreview",
+        "type": "object"
+      },
+      "PodReport": {
+        "properties": {
+          "booked": {
+            "items": {
+              "$ref": "#/components/schemas/BookedProspect"
+            },
+            "title": "Booked",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriod"
+          },
+          "pod": {
+            "enum": [
+              "us",
+              "india"
+            ],
+            "title": "Pod",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PodRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "timezone": {
+            "description": "How the pod's sales day is cut, in words.",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PodTotals"
+          }
+        },
+        "required": [
+          "pod",
+          "label",
+          "period",
+          "timezone",
+          "rows",
+          "totals",
+          "booked"
+        ],
+        "title": "PodReport",
+        "type": "object"
+      },
+      "PodRoster": {
+        "properties": {
+          "key": {
+            "enum": [
+              "us",
+              "india"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/PodMember"
+            },
+            "title": "Members",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "members"
+        ],
+        "title": "PodRoster",
+        "type": "object"
+      },
+      "PodRosterChange": {
+        "properties": {
+          "emails": {
+            "description": "The reps' work addresses, in the order the report lists them.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Emails",
+            "type": "array"
+          },
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "emails"
+        ],
+        "title": "PodRosterChange",
+        "type": "object"
+      },
+      "PodRow": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Calls a day over the five weekdays before the day (daily reports only).",
+            "title": "Average"
+          },
+          "booked": {
+            "description": "Prospects booked on a call, each counted once in the pod.",
+            "title": "Booked",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connect_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connect Rate"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "no_answer": {
+            "title": "No Answer",
+            "type": "integer"
+          },
+          "prospects": {
+            "description": "Different prospects called.",
+            "title": "Prospects",
+            "type": "integer"
+          },
+          "rag": {
+            "anyOf": [
+              {
+                "enum": [
+                  "green",
+                  "amber",
+                  "red"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag"
+          },
+          "talk_minutes": {
+            "title": "Talk Minutes",
+            "type": "number"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Connected calls the weekly target asks for over this period's weekdays.",
+            "title": "Target"
+          },
+          "unknown": {
+            "description": "Calls with no disposition, outcome or duration to read.",
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the roster address has no active user.",
+            "title": "User Id"
+          },
+          "voicemail": {
+            "title": "Voicemail",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "email",
+          "calls",
+          "connected",
+          "voicemail",
+          "no_answer",
+          "unknown",
+          "connect_rate",
+          "booked",
+          "talk_minutes",
+          "prospects",
+          "target",
+          "rag",
+          "average",
+          "flags"
+        ],
+        "title": "PodRow",
+        "type": "object"
+      },
+      "PodTotals": {
+        "properties": {
+          "booked": {
+            "title": "Booked",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "connect_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connect Rate"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "no_answer": {
+            "title": "No Answer",
+            "type": "integer"
+          },
+          "prospects": {
+            "title": "Prospects",
+            "type": "integer"
+          },
+          "rag": {
+            "anyOf": [
+              {
+                "enum": [
+                  "green",
+                  "amber",
+                  "red"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag"
+          },
+          "talk_minutes": {
+            "title": "Talk Minutes",
+            "type": "number"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "voicemail": {
+            "title": "Voicemail",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "connected",
+          "voicemail",
+          "no_answer",
+          "unknown",
+          "connect_rate",
+          "booked",
+          "talk_minutes",
+          "prospects",
+          "target",
+          "rag"
+        ],
+        "title": "PodTotals",
+        "type": "object"
+      },
       "Preference": {
         "description": "One of your saved preferences; value is null until you've set it.",
         "properties": {
@@ -12503,6 +13530,182 @@
           "at"
         ],
         "title": "Reply",
+        "type": "object"
+      },
+      "ReportEmail": {
+        "properties": {
+          "html": {
+            "title": "Html",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "html",
+          "text"
+        ],
+        "title": "ReportEmail",
+        "type": "object"
+      },
+      "ReportLink": {
+        "description": "A record the report names, and where it opens in the app.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url"
+        ],
+        "title": "ReportLink",
+        "type": "object"
+      },
+      "ReportPeriod": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "daily",
+              "weekly",
+              "month_to_date",
+              "prior_quarter",
+              "custom"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "start",
+          "end",
+          "label"
+        ],
+        "title": "ReportPeriod",
+        "type": "object"
+      },
+      "ReportSettingsView": {
+        "properties": {
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "pods": {
+            "items": {
+              "$ref": "#/components/schemas/PodRoster"
+            },
+            "title": "Pods",
+            "type": "array"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSwitch"
+            },
+            "title": "Reports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reports",
+          "pods",
+          "can_manage"
+        ],
+        "title": "ReportSettingsView",
+        "type": "object"
+      },
+      "ReportSwitch": {
+        "properties": {
+          "engine": {
+            "description": "Which version the scheduled email is: the classic one or the rebuilt one.",
+            "enum": [
+              "classic",
+              "new"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "us",
+              "india",
+              "digest",
+              "activity"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last day the rebuilt email carries its what-changed note.",
+            "title": "Notes Until"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was last switched.",
+            "title": "Since"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "engine",
+          "since",
+          "notes_until"
+        ],
+        "title": "ReportSwitch",
         "type": "object"
       },
       "ResearchSignal": {
@@ -21450,6 +22653,404 @@
         "summary": "Get Prospect History",
         "tags": [
           "prospects"
+        ]
+      }
+    },
+    "/api/v2/reports/activity/preview": {
+      "get": {
+        "description": "The rebuilt team activity email for a week (or any days), as it would go out.",
+        "operationId": "preview_activity_report",
+        "parameters": [
+          {
+            "description": "First day; Monday of last week by default.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day; Monday of last week by default.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Last day; the Sunday after the start by default.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day; the Sunday after the start by default.",
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Activity Report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v2/reports/digest/preview": {
+      "get": {
+        "description": "The rebuilt weekly CRM digest for a week (or any days), as it would go out.",
+        "operationId": "preview_digest",
+        "parameters": [
+          {
+            "description": "First day; seven days ago by default.",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First day; seven days ago by default.",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Last day; yesterday by default.",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last day; yesterday by default.",
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Digest",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v2/reports/pods/{pod}/preview": {
+      "get": {
+        "description": "The rebuilt pod email for a period, exactly as it would go out. Nothing is sent or changed.",
+        "operationId": "preview_pod_report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pod",
+            "required": true,
+            "schema": {
+              "enum": [
+                "us",
+                "india"
+              ],
+              "title": "Pod",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "default": "daily",
+              "enum": [
+                "daily",
+                "weekly",
+                "month_to_date",
+                "prior_quarter",
+                "custom"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last sales day it covers; the latest finished one by default.",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last sales day it covers; the latest finished one by default.",
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PodPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Pod Report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v2/reports/settings": {
+      "get": {
+        "operationId": "get_report_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSettingsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Report Settings",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v2/reports/settings/engines/{report}": {
+      "put": {
+        "description": "Send the rebuilt version of a scheduled report, or go back to the classic one.",
+        "operationId": "set_report_engine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report",
+            "required": true,
+            "schema": {
+              "enum": [
+                "us",
+                "india",
+                "digest",
+                "activity"
+              ],
+              "title": "Report",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSettingsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Report Engine",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v2/reports/settings/pods/{pod}": {
+      "put": {
+        "description": "Who the rebuilt pod report lists, by work address. The classic report keeps its own list.",
+        "operationId": "save_pod_roster",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pod",
+            "required": true,
+            "schema": {
+              "enum": [
+                "us",
+                "india"
+              ],
+              "title": "Pod",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PodRosterChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSettingsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Pod Roster",
+        "tags": [
+          "reports"
         ]
       }
     },

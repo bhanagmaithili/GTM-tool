@@ -1,0 +1,231 @@
+"""Emails, counted for the rebuilt reports exactly as the classic metric dictionary counts them
+(app/services/metric_definitions.py and performance_metrics.email_counts_by_rep, ported here
+because gtm doesn't import the legacy app):
+
+- A send belongs to the rep whose mailbox sent it (their address, or an alias in user_aliases),
+  never to the row's creator: Instantly rows have none, and a rep's mailbox sync stores mail they
+  received or were copied on under their name. A mailbox-sync copy is a send only when that rep
+  sent it. A manual "Log Email" entry is a send when it logs one, and belongs to whoever logged it.
+- Each message id counts once per rep; old manual rows without one count once per rep, day,
+  recipient and subject.
+- Instantly when the source says so or it went from a cold-outreach domain with no sign of a
+  person; manual for logged emails, mailbox syncs and mail copied to Zippy.
+- A reply belongs to the rep it was sent to, else the deal's owner, else the prospect's, else
+  whoever the row was created by.
+"""
+from __future__ import annotations
+
+import re
+import uuid
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+from sqlalchemy import String, Text, and_, column, func, or_, select, table
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.types import DateTime
+
+SENDING_DOMAINS = frozenset({"beacon.li", "beaconli.co", "beaconli.com"})
+INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com"})
+MANUAL_LOG_SEND_STATUSES = frozenset({"", "sent"})
+_ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
+_SUBJECT_PREFIX = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)
+
+_activities = table(
+    "activities", column("id", UUID), column("type", String), column("medium", String), column("source", String),
+    column("external_source", String), column("created_by_id", UUID), column("deal_id", UUID), column("contact_id", UUID),
+    column("created_at", DateTime), column("email_message_id", String), column("email_subject", String), column("email_from", String),
+    column("email_to", Text), column("email_cc", Text), column("email_bcc", Text), column("metadata", JSONB),
+)  # fmt: skip
+_users = table("users", column("id", UUID), column("email", String))
+_aliases = table("user_aliases", column("user_id", UUID), column("email", String))
+_deals = table("deals", column("id", UUID), column("assigned_to_id", UUID))
+_contacts = table("contacts", column("id", UUID), column("assigned_to_id", UUID))
+
+
+@dataclass
+class EmailCounts:
+    manual: int = 0
+    instantly: int = 0
+    replied: int = 0
+
+    @property
+    def sent(self) -> int:
+        return self.manual + self.instantly
+
+
+def _meta(row) -> dict:
+    return row.meta if isinstance(row.meta, dict) else {}
+
+
+def _low(value: object) -> str:
+    return str(value or "").strip().lower()
+
+
+def sender(row) -> str:
+    """The real sender, including rows stored before the raw address was kept."""
+    return str(_meta(row).get("raw_email_from") or row.email_from or "").strip()
+
+
+def ours(address: object) -> str | None:
+    """The local part of one of our sending addresses, else None."""
+    local, _, domain = _low(address).partition("@")
+    return local if local and domain and (domain in SENDING_DOMAINS or domain.startswith("beaconli.")) else None
+
+
+def zippy_copied(row) -> bool:
+    for value in (row.email_cc, row.email_bcc):
+        for address in _low(value).split(","):
+            local, _, domain = address.strip().rpartition("@")
+            if domain in SENDING_DOMAINS and (local == "zippy" or local.startswith("zippy+")):
+                return True
+    return False
+
+
+def kind(row) -> Literal["send", "open", "reply"] | None:
+    event = _low(_meta(row).get("event_type"))
+    if event == "email_opened":
+        return "open"
+    if event == "reply_received" or _low(row.source) == "email_reply":
+        return "reply"
+    if event == "manual_email_logged":
+        return "send" if _low(_meta(row).get("email_status")) in MANUAL_LOG_SEND_STATUSES else None
+    return "send" if event in {"email_sent", ""} else None
+
+
+def bucket(row) -> Literal["manual", "instantly"] | None:
+    source, external = _low(row.source), _low(row.external_source)
+    if source == "instantly" or external.startswith("instantly"):
+        return "instantly"
+    if source == "manual":
+        return "manual"
+    address = _low(sender(row))
+    domain = address.split("@", 1)[1] if "@" in address else ""
+    if domain not in SENDING_DOMAINS and not domain.startswith("beaconli."):
+        return None
+    if source in {"personal_email_sync", "gmail_sync"} or zippy_copied(row):
+        return "manual"
+    return "instantly" if domain in INSTANTLY_DOMAINS else None
+
+
+def sender_index(users: list, aliases: list) -> dict[str, uuid.UUID]:
+    """Sending address or local part → rep: a primary @beacon.li local part maps to its user on
+    every one of our domains; an alias maps by full address and claims its local part if free."""
+    index: dict[str, uuid.UUID] = {}
+    for user in users:
+        email = _low(user.email)
+        if email.endswith("@beacon.li"):
+            index[email.split("@")[0]] = user.id
+    for alias in aliases:
+        email = _low(alias.email)
+        local, _, domain = email.partition("@")
+        if local and domain in SENDING_DOMAINS:
+            index[email] = alias.user_id
+            index.setdefault(local, alias.user_id)
+    return index
+
+
+def _rep_of(address: object, index: dict[str, uuid.UUID]) -> uuid.UUID | None:
+    local = ours(address)
+    return (index.get(_low(address)) or index.get(local)) if local else None
+
+
+def _syncing_user(row) -> uuid.UUID | None:
+    if row.created_by_id:
+        return row.created_by_id
+    try:
+        raw = _meta(row).get("synced_by_user_id")
+        return uuid.UUID(str(raw)) if raw else None
+    except ValueError:
+        return None
+
+
+def send_rep(row, index: dict[str, uuid.UUID]) -> uuid.UUID | None:
+    if _low(row.source) == "manual":
+        return row.created_by_id
+    rep = _rep_of(sender(row), index)
+    return None if _low(row.source) == "personal_email_sync" and rep != _syncing_user(row) else rep
+
+
+def is_send(row, index: dict[str, uuid.UUID]) -> bool:
+    if kind(row) != "send" or bucket(row) is None:
+        return False
+    return send_rep(row, index) is not None if _low(row.source) == "personal_email_sync" else True
+
+
+def reply_rep(row, index: dict[str, uuid.UUID]) -> uuid.UUID | None:
+    for value in (row.email_to, row.email_cc):
+        for address in str(value or "").split(","):
+            local = ours(address)
+            if local and local in index:
+                return index[local]
+    return _rep_of(sender(row), index)
+
+
+def _subject(value: object) -> str:
+    subject = _low(value)
+    while (stripped := _SUBJECT_PREFIX.sub("", subject, count=1).strip()) != subject:
+        subject = stripped
+    return " ".join(subject.split())
+
+
+def _manual_key(row, rep: str) -> tuple | None:
+    if bucket(row) != "manual" or str(row.email_message_id or "").strip() or not row.created_at:
+        return None
+    to = sorted({m.group(0).lower() for m in _ADDRESS.finditer(str(row.email_to or ""))})
+    recipient = f"contact:{row.contact_id}" if row.contact_id else (f"to:{','.join(to)}" if to else None)
+    return (rep, row.created_at.date(), recipient, _subject(row.email_subject) or "<blank-subject>") if recipient else None
+
+
+async def counts(session: AsyncSession, start: datetime, end: datetime) -> dict[uuid.UUID | None, EmailCounts]:
+    """Sends (manual and Instantly) and replies per rep in [start, end), naive UTC. Key None holds
+    sends from our domains that no user is mapped to."""
+    a = _activities
+
+    def meta(name: str):
+        return func.jsonb_extract_path_text(a.c.metadata, name)
+
+    slim = func.jsonb_build_object("event_type", meta("event_type"), "raw_email_from", meta("raw_email_from"),
+                                   "synced_by_user_id", meta("synced_by_user_id"), "email_status", meta("email_status"), type_=JSONB)  # fmt: skip
+    rows = (await session.execute(
+        select(*[c for c in a.c if c.name != "metadata"], slim.label("meta"))
+        .where(or_(func.lower(a.c.type) == "email", func.lower(a.c.medium) == "email"),
+               or_(a.c.source == "email_reply", func.coalesce(meta("event_type"), "email_sent").in_(("email_sent", "reply_received", "manual_email_logged"))),
+               and_(a.c.created_at >= start, a.c.created_at < end))
+        .order_by(a.c.created_at)
+    )).all()  # fmt: skip
+    if not rows:
+        return {}
+    index = sender_index((await session.execute(select(_users))).all(), (await session.execute(select(_aliases))).all())
+    replies = [row for row in rows if kind(row) == "reply"]
+    deal_ids = {row.deal_id for row in replies if row.deal_id}
+    contact_ids = {row.contact_id for row in replies if row.contact_id}
+    deal_owner = dict((await session.execute(select(_deals).where(_deals.c.id.in_(deal_ids)))).all()) if deal_ids else {}
+    contact_owner = dict((await session.execute(select(_contacts).where(_contacts.c.id.in_(contact_ids)))).all()) if contact_ids else {}
+
+    out: dict[uuid.UUID | None, EmailCounts] = defaultdict(EmailCounts)
+    seen_ids: dict[str, set[str]] = defaultdict(set)
+    seen_manual: set[tuple] = set()
+    for row in rows:
+        what = kind(row)
+        if what == "send" and is_send(row, index):
+            rep = send_rep(row, index)
+            message = str(row.email_message_id or "").strip()
+            if message:
+                if message in seen_ids[str(rep)]:
+                    continue
+                seen_ids[str(rep)].add(message)
+            manual_key = _manual_key(row, str(rep))
+            if manual_key:
+                if manual_key in seen_manual:
+                    continue
+                seen_manual.add(manual_key)
+            which = bucket(row)
+            if which:
+                setattr(out[rep], which, getattr(out[rep], which) + 1)
+        elif what == "reply":
+            rep = reply_rep(row, index) or deal_owner.get(row.deal_id) or contact_owner.get(row.contact_id) or row.created_by_id
+            out[rep].replied += 1
+    return dict(out)

@@ -35,7 +35,7 @@ from app.models.deal_stage_history import DealStageHistory
 from app.models.settings import WorkspaceSettings
 from app.models.sourcing_batch import SourcingBatch
 from app.models.user import User
-from app.services.report_delivery import deliver_report
+from app.services.report_delivery import deliver_report, rebuilt_email
 
 logger = logging.getLogger(__name__)
 
@@ -637,6 +637,13 @@ async def send_weekly_digest_email(
     the scheduled task uses it to record delivery progress as it goes."""
     config = digest_settings or await load_weekly_digest_settings(session)
     digest = await build_weekly_digest(session, period_start, period_end, digest_settings=config)
+    # Settings → Reports can switch the digest to the rebuilt one; delivery stays here.
+    from gtm.modules.reports import hooks as rebuilt_reports
+
+    rebuilt = await rebuilt_email(session, lambda: rebuilt_reports.digest_email(session, period_start, period_end, config.get("send_timezone")),
+                                  "weekly digest")  # fmt: skip
+    if rebuilt is not None:
+        digest.subject, digest.body, digest.html_body = rebuilt.subject, rebuilt.text, rebuilt.html
 
     safe_recipients, blocked_recipients = _resolve_digest_recipients(recipients, config)
     digest.recipients = safe_recipients

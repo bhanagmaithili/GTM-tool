@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-PeriodType = Literal["daily", "weekly", "month_to_date", "custom"]
+PeriodType = Literal["daily", "weekly", "month_to_date", "prior_quarter", "custom"]
 
 
 def _zone(name: object, default: str) -> ZoneInfo:
@@ -86,6 +86,14 @@ class Period:
     def single_day(self) -> bool:
         return self.start == self.end
 
+    @property
+    def weekdays(self) -> int:
+        return sum(1 for day in self.days() if day.weekday() < 5)
+
+    @property
+    def label(self) -> str:
+        return self.start.isoformat() if self.single_day else f"{self.start.isoformat()} to {self.end.isoformat()}"
+
 
 def period(kind: PeriodType, day: date, start: date | None = None, end: date | None = None) -> Period:
     if kind == "daily":
@@ -94,6 +102,13 @@ def period(kind: PeriodType, day: date, start: date | None = None, end: date | N
         return Period(kind, day - timedelta(days=day.weekday()), day)
     if kind == "month_to_date":
         return Period(kind, day.replace(day=1), day)
+    if kind == "prior_quarter":
+        # The three full months before the date's month, as the classic report has it (22 Aug: 1 May to 31 Jul).
+        last = day.replace(day=1) - timedelta(days=1)
+        first = last.replace(day=1)
+        for _ in range(2):
+            first = (first - timedelta(days=1)).replace(day=1)
+        return Period(kind, first, last)
     if start is None or end is None or start > end:
         raise ValueError("A custom period needs a start on or before its end.")
     return Period(kind, start, end)
