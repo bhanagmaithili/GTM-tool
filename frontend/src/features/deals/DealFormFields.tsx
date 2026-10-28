@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { ChannelFields } from "@/features/marketing/ChannelFields";
 import type { DealOptions, TeamMember } from "@/shared/api/generated/model";
 import { CURRENCIES } from "@/shared/lib/money";
+import { canOwn } from "@/shared/lib/owners";
 import { Field, Input, Select } from "@/shared/ui";
 import { isMqlStage, type DealForm } from "./dealForm";
 
@@ -33,7 +34,7 @@ export function DealFormFields({ form, setForm, options, team, tried, stageLabel
   const set = (patch: Partial<DealForm>) => setForm({ ...form, ...patch });
   const error = (missing: boolean) => (tried && missing ? "Required" : undefined);
   const mql = isMqlStage(stageLabel);
-  const people = (team ?? []).map((member) => ({ value: member.id, label: member.name }));
+  const people = (team ?? []).filter(canOwn).map((member) => ({ value: member.id, label: member.name }));
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

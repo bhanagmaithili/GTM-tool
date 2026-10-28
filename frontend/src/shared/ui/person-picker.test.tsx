@@ -1,0 +1,30 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { PersonPicker } from "./person-picker";
+
+const TEAM = [
+  { id: "1", name: "Sarthak Aitha", role: "superadmin" },
+  { id: "2", name: "Annie Gupta", role: "admin" },
+  { id: "3", name: "Bhavya Mukkera", role: "ae" },
+  { id: "4", name: "Jacob Raudy", role: "sdr" },
+  { id: "5", name: "Agency", role: "agency" },
+  { id: "6", name: "Raghav Iyer", role: "marketing" },
+  { id: "7", name: "Service account", role: "" },
+];
+
+describe("PersonPicker", () => {
+  it("offers only people the CRM lets own a record", () => {
+    render(<PersonPicker people={TEAM} onPick={vi.fn()} />);
+    for (const name of ["Annie Gupta", "Bhavya Mukkera", "Jacob Raudy", "Agency"]) expect(screen.getByText(name)).toBeInTheDocument();
+    // The server refuses these as an AE or SDR ("not an assignable team member").
+    expect(screen.queryByText("Sarthak Aitha")).not.toBeInTheDocument();
+    expect(screen.queryByText("Raghav Iyer")).not.toBeInTheDocument();
+    expect(screen.queryByText("Service account")).not.toBeInTheDocument();
+  });
+
+  it("keeps a demo list given without roles", () => {
+    render(<PersonPicker people={[{ id: "1", name: "Ada" }]} onPick={vi.fn()} />);
+    expect(screen.getByText("Ada")).toBeInTheDocument();
+  });
+});

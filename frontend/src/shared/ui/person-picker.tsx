@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "@/shared/lib/cn";
+import { canOwn } from "@/shared/lib/owners";
 import { Avatar } from "./avatar";
 
 export interface Pickable {
@@ -23,7 +24,7 @@ interface Props {
 export function PersonPicker({ people, currentId, onPick, allowUnassigned = true, preferRole }: Props) {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
-  const matches = (people ?? []).filter((person) => !needle || person.name.toLowerCase().includes(needle));
+  const matches = (people ?? []).filter((person) => canOwn(person) && (!needle || person.name.toLowerCase().includes(needle)));
   const ordered = preferRole ? [...matches].sort((a, b) => Number(b.role === preferRole) - Number(a.role === preferRole)) : matches;
   const row =
     "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-fg hover:bg-surface-overlay active:bg-line focus-visible:bg-surface-overlay focus-visible:outline-none";
