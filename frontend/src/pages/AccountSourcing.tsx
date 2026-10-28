@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { scopedFilterKey } from "../lib/filterStorage";
 import { isChannelComplete, useChannelOptions } from "../lib/useChannelOptions";
 import MarketingChannelSelect from "../components/MarketingChannelSelect";
-import { useAuth } from "../lib/AuthContext";
+import { useAuth, useIsAdminHere } from "../lib/AuthContext";
 import {
   AlertCircle,
   Brain,
@@ -1362,7 +1362,8 @@ export default function AccountSourcing() {
   const [assignAllUserId, setAssignAllUserId] = useState("");
   const [assignAllBusy, setAssignAllBusy] = useState(false);
   const [assignAllConflict, setAssignAllConflict] = useState<string | null>(null);
-  const { isAdmin, user } = useAuth();
+  const { user } = useAuth();
+  const isAdmin = useIsAdminHere();
   const toast = useToast();
 
   useEffect(() => {

@@ -160,7 +160,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         {NAV_GROUPS.map((group) => (
           <div className="crm-nav-group" key={group.label}>
             <p className="crm-nav-section-label">{group.label}</p>
-            {group.items.filter((item) => !(item.to === "/marketing-inbound" && user?.role === "marketing")).map((item) => {
+            {group.items.map((item) => {
               const Icon = item.icon;
               const isTasksItem = item.to === "/tasks";
               const showBadge = isTasksItem && openTaskCount > 0;

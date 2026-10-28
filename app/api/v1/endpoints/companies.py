@@ -8,8 +8,9 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import aliased
 from sqlmodel import select
 
-from app.services.record_access import authorize_account_owner_update, authorize_company_edit
+from app.services.record_access import authorize_account_owner_update, authorize_company_edit, is_marketing_role
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
+from app.core.exceptions import ForbiddenError
 from app.models.company import Company, CompanyCreate, CompanyRead, CompanyUpdate, INACTIVE_ACCOUNT_STATUSES
 from app.models.deal import Deal, DealRead
 from app.repositories.company import CompanyRepository, can_see_company, company_visibility_filter
@@ -395,7 +396,7 @@ async def patch_company(company_id: UUID, payload: CompanyUpdate, session: DBSes
 
 
 @router.delete("/{company_id}", status_code=204)
-async def delete_company(company_id: UUID, session: DBSession, _admin: AdminUser):
+async def delete_company(company_id: UUID, session: DBSession, _admin: CurrentUser):
     """SOFT-delete an account (admin).
 
     The old hard cascade destroyed the company's activities and its deals'
@@ -414,6 +415,8 @@ async def delete_company(company_id: UUID, session: DBSession, _admin: AdminUser
 
     repo = CompanyRepository(session)
     company = await repo.get_or_raise(company_id)  # 404 if not found
+    if not (_admin.is_admin or (is_marketing_role(_admin) and company.lead_origin == "marketing")):
+        raise ForbiddenError("Admin access required")
     if company.deleted_at is None:
         await soft_delete_company(session, company)
         await session.commit()

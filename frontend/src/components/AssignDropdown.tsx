@@ -42,7 +42,9 @@ export default function AssignDropdown({
   label,
   scope,
 }: Props) {
-  const { isAdmin, user: currentUser } = useAuth();
+  const { isAdmin: realAdmin, user: currentUser } = useAuth();
+  // The marketing role assigns owners with admin-level rights inside Marketing Inbound only.
+  const isAdmin = realAdmin || (currentUser?.role === "marketing" && typeof window !== "undefined" && window.location.pathname.startsWith("/marketing-inbound"));
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);

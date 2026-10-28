@@ -11,7 +11,7 @@ from sqlalchemy import func, or_
 from sqlmodel import SQLModel, select
 
 from app.services.record_access import can_edit_record, authorize_prospect_delete
-from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
+from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination, is_marketing_operator
 from app.core.exceptions import NotFoundError
 from app.models.company import Company
 from app.models.contact_audit import ContactAuditNoteCreate
@@ -469,8 +469,8 @@ async def create_contact(
     skip_notify: bool = Query(default=False, include_in_schema=False),
 ):
     marketing_mode = origin == "marketing"
-    if marketing_mode and (_user.role or "").lower() not in ("admin", "superadmin"):
-        raise HTTPException(status_code=403, detail="Only admins can add Marketing Inbound leads")
+    if marketing_mode and not is_marketing_operator(_user):
+        raise HTTPException(status_code=403, detail="Only admins and marketing can add Marketing Inbound leads")
     if marketing_mode:
         # Marketing leads need a name and a channel so they can be worked and reported on.
         if not (payload.first_name or "").strip() or not (payload.last_name or "").strip():
@@ -517,8 +517,10 @@ async def create_contact(
             raise HTTPException(status_code=409, detail="A contact with this email already exists.")
 
     contact = Contact(**payload.model_dump(exclude={"additional_notes"}))
-    # Explicit owners only count when an admin picked them.
-    if not _user.is_admin:
+    # Explicit owners only count when an admin (or marketing, inside Marketing
+    # Inbound) picked them.
+    acts_as_admin = is_marketing_operator(_user, marketing_mode)
+    if not acts_as_admin:
         contact.assigned_to_id = None
         contact.sdr_id = None
     else:
@@ -577,7 +579,7 @@ async def create_contact(
     # Auto-assign to the creator (unless already set) so a rep who manually
     # adds a prospect actually sees it in their scoped list. Admins creating
     # contacts on behalf of someone else can leave it unassigned.
-    if not _user.is_admin:
+    if not acts_as_admin:
         if not contact.assigned_to_id and not contact.sdr_id:
             if _user.role == "sdr":
                 contact.sdr_id = _user.id
@@ -778,7 +780,7 @@ async def bulk_delete_selected_contacts(
     links, reminders, angel mappings, cadence tasks/enrollments, and call recordings are
     removed. Returns how many of the requested prospects actually existed.
     """
-    authorize_prospect_delete(_user)
+    authorize_prospect_delete(_user, marketing_scope=True)
     ids = [cid for cid in payload.ids if cid]
     if not ids:
         raise HTTPException(status_code=422, detail="Select at least one prospect to delete.")
@@ -793,6 +795,11 @@ async def bulk_delete_selected_contacts(
     if (_user.role or "").lower() != "admin":
         # Authorized sales roles may delete any visible prospect.
         ids = await get_visible_contact_ids(session, _user, ids)
+        if (_user.role or "").lower() == "marketing" and ids:
+            # Marketing may only delete Marketing Inbound prospects.
+            ids = list((await session.execute(
+                select(Contact.id).where(Contact.id.in_(ids), Contact.lead_origin == "marketing")
+            )).scalars().all())
         skipped_not_owned = requested - len(ids)
     deleted = await repo.delete_many(ids) if ids else 0
     return {"deleted": deleted, "requested": requested, "skipped_not_owned": skipped_not_owned}
@@ -800,9 +807,9 @@ async def bulk_delete_selected_contacts(
 
 @router.delete("/{contact_id}", status_code=204)
 async def delete_contact(contact_id: UUID, session: DBSession, _user: CurrentUser):
-    authorize_prospect_delete(_user)
     repo = ContactRepository(session)
-    await get_visible_contact(session, _user, contact_id)
+    contact = await get_visible_contact(session, _user, contact_id)
+    authorize_prospect_delete(_user, contact)
     await repo.delete_with_cascade(contact_id)
 
 
@@ -1019,9 +1026,9 @@ async def import_contacts_csv(
 ):
     marketing_mode = origin == "marketing"
     if marketing_mode:
-        # Marketing Inbound is admin-run: only admins add leads to it.
-        if (current_user.role or "").lower() not in ("admin", "superadmin"):
-            raise HTTPException(status_code=403, detail="Only admins can add Marketing Inbound leads")
+        # Marketing Inbound is run by admins and the marketing team.
+        if not is_marketing_operator(current_user):
+            raise HTTPException(status_code=403, detail="Only admins and marketing can add Marketing Inbound leads")
         auto_create_companies = True
     else:
         await require_workspace_permission(session, current_user, "prospect_migration")

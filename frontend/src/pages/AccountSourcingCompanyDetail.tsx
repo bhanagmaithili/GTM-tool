@@ -40,7 +40,7 @@ import type { Sequence } from "../lib/api/sequences";
 import { trashApi, type CompanyTombstone } from "../lib/api/trash";
 import SearchableCompanySelect from "../components/SearchableCompanySelect";
 import { Plus, Trash2, UserPlus } from "lucide-react";
-import { useAuth } from "../lib/AuthContext";
+import { isMarketingRole, useAuth } from "../lib/AuthContext";
 import { useToast } from "../lib/ToastContext";
 import { ACCOUNT_STATUS_OPTIONS } from "../lib/accountStatus";
 import {
@@ -824,10 +824,12 @@ export default function AccountSourcingCompanyDetail() {
 function AccountSourcingCompanyDetailPage() {
   const { id } = useParams<{ id: string }>();
   const nav = useNavigate();
-  const { isAdmin, user } = useAuth();
+  const { isAdmin: realAdmin, user } = useAuth();
   const toast = useToast();
 
   const [company, setCompany] = useState<Company | null>(null);
+  // The marketing role works Marketing Inbound accounts with admin-level rights.
+  const isAdmin = realAdmin || (isMarketingRole(user) && Boolean(company && (company.lead_origin === "marketing" || company.marketing_shared_at)));
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
   // Why the account fetch dead-ended, when it does. The detail fetch 404s for a

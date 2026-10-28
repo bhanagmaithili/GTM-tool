@@ -137,8 +137,29 @@ async def require_direct_admin(user: DirectUser) -> User:
 DirectAdminUser = Annotated[User, Depends(require_direct_admin)]
 
 
+def is_marketing_operator(user: User, marketing_scope: bool = True) -> bool:
+    """Admins, and the marketing role inside Marketing Inbound only.
+
+    The marketing role gets admin-level actions on marketing leads (adding
+    accounts and prospects, uploads, owner picks) and nowhere else, so callers
+    pass whether the request is marketing-scoped.
+    """
+    return user.is_admin or (marketing_scope and (user.role or "").lower() == "marketing")
+
+
+async def require_admin_or_marketing(user: CurrentUser) -> User:
+    """Dependency for endpoints that only ever act on Marketing Inbound leads."""
+    if not is_marketing_operator(user):
+        raise ForbiddenError("Admin access required")
+    return user
+
+
+AdminOrMarketingUser = Annotated[User, Depends(require_admin_or_marketing)]
+
+
 __all__ = [
     "get_session", "DBSession", "PaginationParams", "Pagination",
     "get_current_user", "CurrentUser", "get_direct_user", "DirectUser",
     "require_admin", "AdminUser", "require_direct_admin", "DirectAdminUser",
+    "is_marketing_operator", "require_admin_or_marketing", "AdminOrMarketingUser",
 ]

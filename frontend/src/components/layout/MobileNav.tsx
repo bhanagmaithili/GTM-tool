@@ -66,8 +66,7 @@ function MoreSheet({ onClose, onSearch }: { onClose: () => void; onSearch?: () =
   const titleId = useId();
   const dialogRef = useDialog<HTMLDivElement>(onClose);
   const { user } = useAuth();
-  // Same rule as the desktop sidebar: the marketing role doesn't get this entry.
-  const items = MORE.filter((item) => !(item.to === "/marketing-inbound" && user?.role === "marketing"));
+  const items = MORE;
   return (
     <>
       <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.35)", zIndex: 210 }} />

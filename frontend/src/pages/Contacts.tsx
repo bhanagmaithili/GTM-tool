@@ -7,7 +7,7 @@ import { accountSourcingApi, activitiesApi, angelMappingApi, assignmentsApi, bui
 import { getCachedRolePermissions, getCachedUsers } from "../lib/cachedFetch";
 import type { ContactEngagementStats, PreCallBrief, SequenceLifecycle, LifecycleSummary, Sequence } from "../lib/api";
 import type { Activity, Contact, AngelInvestor, AngelMapping, Company, Deal, RolePermissionsSettings, User } from "../types";
-import { useAuth } from "../lib/AuthContext";
+import { useAuth, useIsAdminHere } from "../lib/AuthContext";
 import { useToast } from "../lib/ToastContext";
 import {
   Search, Users, CheckCircle2, XCircle, Sparkles, Trash2, AlertCircle, Loader2,
@@ -278,8 +278,9 @@ export default function Contacts() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isAdmin, user } = useAuth();
-  // Marketing Inbound leads are added by admins only.
+  const { user } = useAuth();
+  const isAdmin = useIsAdminHere();
+  // Marketing Inbound leads are added by admins and the marketing team.
   const hideAddTools = location.pathname.startsWith("/marketing-inbound") && !isAdmin;
   // SDRs are scoped to their own prospects everywhere (backend now returns only
   // own-assigned for this role). The owner-scope control's "All reps" /

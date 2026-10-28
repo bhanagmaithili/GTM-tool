@@ -34,7 +34,7 @@ from app.services.marketing_owner_assignment import (
     marketing_owner_label,
     uses_marketing_pair,
 )
-from app.services.record_access import can_edit_record, authorize_company_edit, authorize_account_assignment
+from app.services.record_access import can_edit_record, authorize_company_edit, authorize_account_assignment, has_marketing_authority, is_marketing_role
 from app.services.contact_access import authorize_contact_edit
 from app.core.dependencies import AdminUser, CurrentUser, DBSession
 from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
@@ -277,7 +277,8 @@ async def assign_company(
     origin: Optional[str] = Query(default=None, description="'marketing' = assign the MARKETING owners of a shared account."),
 ):
     """Admins assign or unassign account owners; shared viewing grants no assignment rights."""
-    authorize_account_assignment(actor)
+    if not is_marketing_role(actor):
+        authorize_account_assignment(actor)
     company = (
         await session.execute(
             CompanyRepository.visible_to(actor, include_disabled=True).where(
@@ -287,6 +288,9 @@ async def assign_company(
     ).scalar_one_or_none()
     if not company:
         raise NotFoundError("Company not found")
+    if is_marketing_role(actor):
+        # Marketing may only assign owners on Marketing Inbound accounts.
+        authorize_account_assignment(actor, company, marketing_scope=origin == "marketing")
 
     authorize_company_edit(actor, company)
 
@@ -414,7 +418,7 @@ async def assign_contact(
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"
     current_assigned_id = contact.sdr_id if is_sdr else contact.assigned_to_id
-    if not _can_assign_team(actor):
+    if not (_can_assign_team(actor) or has_marketing_authority(actor, contact)):
         raise ForbiddenError("You do not have permission to assign contact owners.")
     previous_name = contact.sdr_name if is_sdr else contact.assigned_rep_email
 
@@ -554,7 +558,7 @@ async def bulk_assign_companies(
     origin: Optional[str] = Query(default=None, description="'marketing' = assign the MARKETING owners of shared accounts."),
 ):
     """Admins assign or unassign account owners; shared viewing grants no assignment rights."""
-    authorize_account_assignment(actor)
+    authorize_account_assignment(actor, marketing_scope=origin == "marketing")
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"
     user = None
@@ -636,7 +640,7 @@ async def bulk_assign_contacts(
         if not user:
             raise NotFoundError("User not found")
         _validate_assignment_user(user, role=role_key)
-    if not actor.is_admin and not (
+    if not actor.is_admin and not is_marketing_role(actor) and not (
         (body.user_id == actor.id or body.user_id is None) and actor.role == role_key
     ):
         raise ForbiddenError(
@@ -660,7 +664,7 @@ async def bulk_assign_contacts(
             skipped += 1
             continue
         current_assigned_id = contact.sdr_id if is_sdr else contact.assigned_to_id
-        if not actor.is_admin and not _is_self_claim_or_self_release(
+        if not actor.is_admin and not has_marketing_authority(actor, contact) and not _is_self_claim_or_self_release(
             actor=actor,
             target_user_id=body.user_id,
             current_assigned_id=current_assigned_id,
@@ -727,7 +731,7 @@ async def bulk_assign_contacts_by_filter(
         if not user:
             raise NotFoundError("User not found")
         _validate_assignment_user(user, role=role_key)
-    if not actor.is_admin and not (
+    if not actor.is_admin and not is_marketing_role(actor) and not (
         (body.user_id == actor.id or body.user_id is None) and actor.role == role_key
     ):
         raise ForbiddenError(
@@ -781,7 +785,7 @@ async def bulk_assign_contacts_by_filter(
             skipped += 1
             continue
         current_assigned_id = contact.sdr_id if is_sdr else contact.assigned_to_id
-        if not actor.is_admin and not _is_self_claim_or_self_release(
+        if not actor.is_admin and not has_marketing_authority(actor, contact) and not _is_self_claim_or_self_release(
             actor=actor,
             target_user_id=body.user_id,
             current_assigned_id=current_assigned_id,
@@ -816,7 +820,7 @@ async def bulk_assign_companies_by_filter(
     filters: CompanySourcingFilters = Depends(),
 ):
     """Admins assign or unassign account owners; shared viewing grants no assignment rights."""
-    authorize_account_assignment(actor)
+    authorize_account_assignment(actor, marketing_scope=filters.origin == "marketing")
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"
     user = None

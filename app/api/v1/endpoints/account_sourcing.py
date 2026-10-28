@@ -29,7 +29,7 @@ from sqlalchemy.orm import aliased, load_only
 from sqlmodel import select
 
 from app.services.record_access import authorize_account_owner_update, authorize_company_edit
-from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
+from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination, is_marketing_operator
 from app.core.geo import COUNTRY_TO_CONTINENT, OTHER
 from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
@@ -1679,7 +1679,7 @@ async def _build_competitive_landscape(
 
 @router.post("/upload", response_model=SourcingBatchRead, status_code=202)
 async def upload_csv(
-    admin: AdminUser,
+    admin: CurrentUser,
     file: UploadFile = File(...),
     origin: str | None = Query(default=None, description="'marketing' = Marketing Inbound upload."),
     session: DBSession = None,
@@ -1688,6 +1688,8 @@ async def upload_csv(
     Upload a CSV of target companies. Creates a SourcingBatch, parses rows
     into Company records (deduped), and queues background enrichment.
     """
+    if not is_marketing_operator(admin, origin == "marketing"):
+        raise HTTPException(status_code=403, detail="Admin access required")
     lower_name = (file.filename or "").lower()
     if not (lower_name.endswith(".csv") or lower_name.endswith(".xlsx")):
         raise HTTPException(status_code=400, detail="File must be a .csv or .xlsx")
@@ -1756,12 +1758,14 @@ async def get_batch_status(batch_id: UUID, _user: CurrentUser, session: DBSessio
 async def confirm_batch_enrichment(
     batch_id: UUID,
     payload: BatchConfirmPayload,
-    _admin: AdminUser,
+    _admin: CurrentUser,
     session: DBSession = None,
 ):
     batch = await session.get(SourcingBatch, batch_id)
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found")
+    if not is_marketing_operator(_admin, (batch.meta or {}).get("origin") == "marketing"):
+        raise HTTPException(status_code=403, detail="Admin access required")
     if batch.status == "cancelled":
         raise HTTPException(status_code=400, detail="This batch was cancelled")
     if batch.status == "completed":
@@ -1773,10 +1777,12 @@ async def confirm_batch_enrichment(
 
 
 @router.post("/batches/{batch_id}/cancel", response_model=SourcingBatchRead)
-async def cancel_batch_enrichment(batch_id: UUID, _admin: AdminUser, session: DBSession = None):
+async def cancel_batch_enrichment(batch_id: UUID, _admin: CurrentUser, session: DBSession = None):
     batch = await session.get(SourcingBatch, batch_id)
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found")
+    if not is_marketing_operator(_admin, (batch.meta or {}).get("origin") == "marketing"):
+        raise HTTPException(status_code=403, detail="Admin access required")
     batch.status = "cancelled"
     meta = dict(batch.meta or {})
     meta["progress_message"] = "Import kept without enrichment"
@@ -1945,13 +1951,15 @@ async def get_sourced_company_summary(
 @router.post("/companies/manual", response_model=SourcingBatchRead, status_code=202)
 async def create_manual_company(
     payload: ManualCompanyCreate,
-    current_user: AdminUser,
+    current_user: CurrentUser,
     background_tasks: BackgroundTasks,
     origin: str | None = Query(default=None, description="'marketing' = Marketing Inbound account."),
     skip_notify: bool = Query(default=False, include_in_schema=False),
     session: DBSession = None,
 ):
     marketing_mode = origin == "marketing"
+    if not is_marketing_operator(current_user, marketing_mode):
+        raise HTTPException(status_code=403, detail="Admin access required")
     if marketing_mode and not (payload.marketing_channel or "").strip():
         raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound accounts.")
     if marketing_mode and not is_complete_channel(payload.marketing_channel, await current_channel_options(session)):

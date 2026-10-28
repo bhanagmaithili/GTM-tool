@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
-from app.core.dependencies import AdminUser, CurrentUser, DBSession
+from app.core.dependencies import AdminOrMarketingUser, AdminUser, CurrentUser, DBSession
 from app.models.company import Company
 from app.models.company_stage_milestone import CompanyStageMilestone
 from app.models.contact import Contact
@@ -440,7 +440,7 @@ async def add_prospect_with_new_account(
     payload: ProspectWithAccountPayload,
     background_tasks: BackgroundTasks,
     session: DBSession,
-    admin: AdminUser,
+    admin: AdminOrMarketingUser,
 ):
     """Marketing Inbound: the prospect's account isn't in the CRM yet.
 
