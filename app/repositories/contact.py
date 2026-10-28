@@ -21,7 +21,7 @@ from app.models.contact import Contact, ContactRead
 from app.models.user import User
 from app.repositories.base import BaseRepository
 from app.services.contact_tracking import apply_contact_tracking
-from app.services.marketing_visibility import company_has_sdr_involvement
+from app.services.marketing_visibility import worked_marketing_account
 
 
 async def get_or_create_contact_by_email(
@@ -499,7 +499,7 @@ class ContactRepository(BaseRepository[Contact]):
                     or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"),
                     or_(
                         ~func.coalesce(is_marketing, False),
-                        and_(Company.lead_origin == "marketing", company_has_sdr_involvement()),
+                        and_(Company.lead_origin == "marketing", worked_marketing_account()),
                     ),
                 )
             )

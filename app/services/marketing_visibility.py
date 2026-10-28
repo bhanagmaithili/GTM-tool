@@ -1,15 +1,16 @@
 """Which Marketing Inbound accounts also show in Account Sourcing / Prospecting.
 
 Marketing accounts normally live only on the Marketing Inbound page. The exception
-is an account an SDR has already worked: an SDR is assigned on the account, an SDR
-owns one of its prospects, or an SDR has logged an activity on one of its prospects.
-Those accounts (and their prospects) show in BOTH views, so the SDR's working list
-doesn't vanish when the account is marked as marketing. Automatic: it follows the
-data, there is no flag to set.
+is an account that was MOVED over from Account Sourcing and an SDR had worked: an SDR
+is assigned on the account, an SDR owns one of its prospects, or an SDR has logged an
+activity on one of its prospects. Those accounts show in BOTH views, so the SDR's
+working list doesn't vanish when the account is marked as marketing. An account created
+fresh as marketing is purely marketing, whoever is assigned to it later. Automatic: it
+follows the data, there is no flag to set.
 """
 from __future__ import annotations
 
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
 from app.models.activity import Activity
@@ -37,10 +38,20 @@ def company_has_sdr_involvement():
     return or_(Company.sdr_id.is_not(None), sdr_owns_prospect, sdr_logged_activity)
 
 
+def worked_marketing_account():
+    """A marketing account that came over from Account Sourcing and has SDR involvement.
+
+    Only MOVED accounts qualify (``marketing_moved_at`` is set by the move). An account
+    created fresh as marketing is purely marketing: an SDR assigned to it afterwards
+    does not make it an Account Sourcing account.
+    """
+    return and_(Company.marketing_moved_at.is_not(None), company_has_sdr_involvement())
+
+
 def not_marketing_only_account():
-    """Account lists: not a marketing account, or a marketing account an SDR has worked."""
+    """Account lists: not a marketing account, or a moved marketing account an SDR has worked."""
     return or_(
         Company.lead_origin.is_(None),
         Company.lead_origin != "marketing",
-        company_has_sdr_involvement(),
+        worked_marketing_account(),
     )

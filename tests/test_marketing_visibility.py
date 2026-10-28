@@ -36,3 +36,14 @@ def test_marked_prospects_never_show_in_default_prospect_lists_but_do_in_the_mar
 
     _base, all_count, _ = repo._filtered_statements(origin="all")
     assert "contacts.lead_origin != 'marketing'" not in _sql(all_count.whereclause)
+
+
+def test_only_moved_marketing_accounts_can_show_in_account_sourcing():
+    from app.services.marketing_visibility import worked_marketing_account
+
+    sql = _sql(worked_marketing_account())
+    # A fresh marketing account has no marketing_moved_at, so an SDR assigned to it
+    # later never makes it an Account Sourcing account.
+    assert "companies.marketing_moved_at IS NOT NULL" in sql
+    assert "companies.sdr_id IS NOT NULL" in sql
+    assert "companies.marketing_moved_at IS NOT NULL" in _sql(not_marketing_only_account())
