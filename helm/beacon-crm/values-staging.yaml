@@ -24,6 +24,9 @@ backend:
     #      reports go to the REAL recipient list. On staging that would email
     #      the actual team, so keep this non-production.
     ENVIRONMENT: development
+    # Staging holds a copy of production's data (since 2026-10-28): only Beacon's own Google accounts
+    # sign in (the beaconli.com / beaconli.co aliases are always accepted alongside).
+    ALLOWED_EMAIL_DOMAINS: "beacon.li"
 
   service:
     # This cluster routes through Ambassador/Emissary, not an nginx ingress

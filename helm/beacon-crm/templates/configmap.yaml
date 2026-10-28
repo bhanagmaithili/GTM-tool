@@ -17,3 +17,5 @@ data:
   GMAIL_OAUTH_REDIRECT_URI: {{ printf "https://%s/api/v1/settings/email-sync/google/callback" .Values.ingress.host | quote }}
   FRONTEND_URL: {{ printf "https://%s" .Values.ingress.host | quote }}
   QDRANT_URL: {{ .Values.backend.env.QDRANT_URL | quote }}
+  # Who may sign in with Google, by email domain (comma-separated). Empty: the app's workspace fallback.
+  ALLOWED_EMAIL_DOMAINS: {{ .Values.backend.env.ALLOWED_EMAIL_DOMAINS | default "" | quote }}

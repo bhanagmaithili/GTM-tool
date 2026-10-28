@@ -353,12 +353,19 @@ cd /Users/sarthak/GTM-tool
 TAG=v0.15-20260814
 helm upgrade gtm ./helm/beacon-crm -n gtm -f ./helm/beacon-crm/values-staging.yaml \
   -f ~/Downloads/gtm-helm/gtm-staging-beacon-secrets.yaml \
+  -f ~/Downloads/gtm-helm/gtm-staging-signing.yaml \
   --set-string backend.image.repository=beacon.azurecr.io/gtm-be       --set-string backend.image.tag=$TAG \
   --set-string frontend.image.repository=beacon.azurecr.io/gtm-fe      --set-string frontend.image.tag=$TAG \
   --set-string worker.image.repository=beacon.azurecr.io/gtm-be        --set-string worker.image.tag=$TAG \
   --set-string priorityWorker.image.repository=beacon.azurecr.io/gtm-be --set-string priorityWorker.image.tag=$TAG \
   --set-string beat.image.repository=beacon.azurecr.io/gtm-be          --set-string beat.image.tag=$TAG
 ```
+
+**`gtm-staging-signing.yaml` is mandatory too (since 2026-10-28).** Staging holds a copy of
+production's data, and the chart's committed `jwtSecret`/`secretKey` defaults are in git, so
+staging signs sessions with random values kept only in that file. A deploy without it puts the
+git defaults back (anyone with the repo could then sign a staging session) and signs everyone
+out. Whoever deploys staging from another machine needs the same file.
 
 Secrets note: this chart renders its Secret from `values.yaml`. As of rev 207
 the live release **does** supply overrides — the two Google OAuth keys, via

@@ -46,6 +46,8 @@ backend:
     # at deploy time. An empty key makes the integration inert (no-op), not fatal.
     RECOTAP_ENVIRONMENT: prod
     QDRANT_URL: "http://qdrant.qdrant.svc.cluster.local:6333"
+    # Google sign-in by email domain, comma-separated; set it wherever real data lives.
+    ALLOWED_EMAIL_DOMAINS: ""
 
 # -- Celery Worker (default queue only)
 worker:
