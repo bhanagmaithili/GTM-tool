@@ -3,6 +3,7 @@ import type { DragEvent, MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
 import type { DealCard as Deal, DealOptions, EngagementSignal } from "@/shared/api/generated/model";
+import { isPlainClick } from "@/shared/lib/clicks";
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
@@ -43,13 +44,15 @@ interface Props {
   options: DealOptions | undefined;
   now: Date;
   selected: boolean;
+  /** Open in the side panel right now. */
+  active?: boolean;
   onSelect: (selected: boolean) => void;
   onOpen: () => void;
   onDragStart?: (event: DragEvent<HTMLElement>) => void;
 }
 
 /** What an AE scans for: value, how long it's sat, what's next, and who touched it last. */
-export function DealCard({ deal, options, now, selected, onSelect, onOpen, onDragStart }: Props) {
+export function DealCard({ deal, options, now, selected, active = false, onSelect, onOpen, onDragStart }: Props) {
   const closeVisible = deal.close_date && showsCloseDate(options?.stage_rules, deal.stage);
   // A closed deal's close date is history, not a warning.
   const open = options?.stages.find((stage) => stage.id === deal.stage)?.group !== "closed";
@@ -62,9 +65,12 @@ export function DealCard({ deal, options, now, selected, onSelect, onOpen, onDra
       onDragStart={onDragStart}
       onClick={openCard}
       aria-label={deal.name}
+      aria-current={active || undefined}
+      data-deal-id={deal.id}
       className={cn(
-        "group/card relative flex cursor-pointer flex-col gap-1.5 rounded-lg border bg-surface p-2.5 text-sm shadow-card transition-colors hover:border-fg-subtle",
-        selected ? "border-accent ring-1 ring-accent" : "border-line",
+        "group/card relative flex cursor-pointer flex-col gap-1.5 rounded-lg border p-2.5 text-sm shadow-card transition-colors hover:border-fg-subtle",
+        active ? "bg-accent-soft" : "bg-surface",
+        selected || active ? "border-accent ring-1 ring-accent" : "border-line",
       )}
     >
       <div className="flex items-start gap-1.5">
@@ -76,7 +82,15 @@ export function DealCard({ deal, options, now, selected, onSelect, onOpen, onDra
           className={cn("mt-0.5 size-3.5 shrink-0 accent-accent", selected ? "" : "opacity-0 group-hover/card:opacity-100 focus:opacity-100")}
         />
         <div className="min-w-0 flex-1">
-          <Link to={`/deals/${deal.id}`} className="line-clamp-2 font-medium text-fg hover:underline">
+          <Link
+            to={`/deals/${deal.id}`}
+            onClick={(event) => {
+              if (!isPlainClick(event)) return;
+              event.preventDefault();
+              onOpen();
+            }}
+            className="line-clamp-2 font-medium text-fg hover:underline"
+          >
             {deal.name}
           </Link>
           <div className="truncate text-xs text-fg-muted">{deal.account?.name ?? "No account"}</div>

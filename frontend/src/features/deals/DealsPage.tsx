@@ -1,7 +1,7 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { Download, KanbanSquare, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
 import { useBoardStream } from "@/app/shell/legacy";
 import type { DealCard } from "@/shared/api/generated/model";
@@ -13,6 +13,7 @@ import { useNow } from "@/shared/lib/useNow";
 import { useMe } from "@/shared/session/me";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Pagination, Segmented, SortMenu } from "@/shared/ui";
 import { DealBulkBar } from "./DealBulkBar";
+import { DealPeek } from "./DealPeek";
 import { DealsTable } from "./DealsTable";
 import { DealsToolbar } from "./DealsToolbar";
 import { dealsCsv } from "./exportCsv";
@@ -21,14 +22,13 @@ import { PipelineBoard } from "./PipelineBoard";
 import { PipelineSummary } from "./PipelineSummary";
 import { StageMoveDialog, type PendingMove } from "./StageMoveDialog";
 import { DEAL_SORTS, useDealListState } from "./useDealListState";
+import { useDealPeek } from "./useDealPeek";
 import { useRefreshDeals } from "./useRefreshDeals";
 
 const FIVE_MINUTES = 5 * 60_000;
 const TABLE_PAGE = 50;
 
 export function DealsPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
   const now = useNow();
   const { data: me } = useMe();
   const { state, update, reset, query, hasFilters } = useDealListState({ defaultMine: me?.role === "ae" || me?.role === "sdr" });
@@ -73,7 +73,6 @@ export function DealsPage() {
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const chosen = useMemo(() => (items ?? []).filter((deal) => selected.has(deal.id)), [items, selected]);
-  const open = (deal: DealCard) => navigate(`/deals/${deal.id}`, { state: { from: location.search } });
   const toggle = (id: string, on: boolean) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -83,6 +82,9 @@ export function DealsPage() {
     });
   const total = items?.length ?? 0;
   const pageRows = state.view === "table" ? items?.slice(page * TABLE_PAGE, (page + 1) * TABLE_PAGE) : items;
+  // A deal opens in the side panel, so reps can click through deals without leaving the board.
+  const peek = useDealPeek({ deals: pageRows, view: state.view, options, onlyStages: state.stage, sort: state.sort });
+  const open = (deal: DealCard) => peek.open(deal.id);
 
   const empty = hasFilters ? (
     <EmptyState title="No deals match these filters" description="Try removing a filter." action={<Button onClick={reset}>Clear filters</Button>} />
@@ -93,7 +95,7 @@ export function DealsPage() {
   );
 
   return (
-    <Page className="h-full">
+    <Page className="relative h-full">
       <PageHeader
         icon={
           <IconMark>
@@ -151,6 +153,7 @@ export function DealsPage() {
             onlyStages={state.stage}
             now={now}
             selected={selected}
+            activeId={peek.peekId}
             onSelect={toggle}
             onOpen={open}
             onMove={(deal, to) => setMove({ deal, to })}
@@ -181,6 +184,9 @@ export function DealsPage() {
           <Pagination total={total} limit={TABLE_PAGE} offset={page * TABLE_PAGE} onOffsetChange={(offset) => setPage(Math.floor(offset / TABLE_PAGE))} />
         </>
       )}
+      {peek.peekId ? (
+        <DealPeek dealId={peek.peekId} position={peek.position} pipeline={peek.pipeline} options={options} team={team} onStep={peek.step} onClose={peek.close} />
+      ) : null}
       <DealBulkBar selected={chosen} options={options} team={team} onClear={() => setSelected(new Set())} />
       <StageMoveDialog move={move} options={options} onClose={() => setMove(null)} />
       {creating || fromLink ? <NewDealDialog open onOpenChange={(next) => !next && closeCreate()} options={options} team={team} me={me} stage={creating?.stage} /> : null}

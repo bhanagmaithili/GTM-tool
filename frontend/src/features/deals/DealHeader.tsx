@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRightLeft, Check, ChevronRight, Copy, MoreHorizontal, PhoneCall, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { DealDetail, DealOptions } from "@/shared/api/generated/model";
@@ -21,6 +22,8 @@ interface Props {
   canEdit: boolean;
   isAdmin: boolean;
   back: { to: string; label: string };
+  /** Replaces the breadcrumb, e.g. the side panel's step and close buttons. */
+  toolbar?: ReactNode;
   save: SaveDeal;
   onMove: (stage: string) => void;
   onDelete: () => void;
@@ -28,18 +31,20 @@ interface Props {
 }
 
 /** What the deal is worth, where it stands, and the move to make next. */
-export function DealHeader({ deal, options, canEdit, isAdmin, back, save, onMove, onDelete, onLogCall }: Props) {
+export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, save, onMove, onDelete, onLogCall }: Props) {
   const stage = options?.stages.find((s) => s.id === deal.stage);
   const forecast = FORECAST[deal.forecast_category];
   return (
     <header className="border-b border-line px-4 pt-3 pb-4 md:px-6">
-      <nav aria-label="Breadcrumb" className="mb-3 flex min-w-0 items-center gap-1 text-sm text-fg-muted">
-        <Link to={back.to} className="inline-flex min-w-0 items-center gap-1 rounded hover:text-fg">
-          <ArrowLeft className="size-3.5 shrink-0" /> <span className="truncate">{back.label}</span>
-        </Link>
-        <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
-        <span className="truncate text-fg">{deal.name}</span>
-      </nav>
+      {toolbar ?? (
+        <nav aria-label="Breadcrumb" className="mb-3 flex min-w-0 items-center gap-1 text-sm text-fg-muted">
+          <Link to={back.to} className="inline-flex min-w-0 items-center gap-1 rounded hover:text-fg">
+            <ArrowLeft className="size-3.5 shrink-0" /> <span className="truncate">{back.label}</span>
+          </Link>
+          <ChevronRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+          <span className="truncate text-fg">{deal.name}</span>
+        </nav>
+      )}
 
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-64">
@@ -119,7 +124,7 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, save, onMove
               </Button>
             </MenuTrigger>
             <MenuContent>
-              <MenuItem onSelect={() => void navigator.clipboard.writeText(window.location.href.split("?")[0]).then(() => toast.success("Link copied"))}>
+              <MenuItem onSelect={() => void navigator.clipboard.writeText(`${window.location.origin}/deals/${deal.id}`).then(() => toast.success("Link copied"))}>
                 <Copy /> Copy link
               </MenuItem>
               {isAdmin ? (

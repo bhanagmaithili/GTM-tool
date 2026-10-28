@@ -97,16 +97,26 @@ export function useDealListState({ defaultMine }: { defaultMine: boolean }) {
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => parse(params, defaultMine), [params, defaultMine]);
 
+  // A deal open in the side panel stays open while the filters change.
+  const keepOpenDeal = useCallback(
+    (next: URLSearchParams) => {
+      const open = params.get("deal");
+      if (open) next.set("deal", open);
+      return next;
+    },
+    [params],
+  );
+
   const update = useCallback(
-    (patch: Partial<DealListState>) => setParams(serialize({ ...state, ...patch }, defaultMine), { replace: true }),
-    [defaultMine, setParams, state],
+    (patch: Partial<DealListState>) => setParams(keepOpenDeal(serialize({ ...state, ...patch }, defaultMine)), { replace: true }),
+    [defaultMine, keepOpenDeal, setParams, state],
   );
 
   /** Clear filters and search, keeping the view, My/All and sort. */
   const reset = useCallback(() => {
     const next = parse(new URLSearchParams(), defaultMine);
-    setParams(serialize({ ...next, view: state.view, mine: state.mine, sort: state.sort }, defaultMine), { replace: true });
-  }, [defaultMine, setParams, state.mine, state.sort, state.view]);
+    setParams(keepOpenDeal(serialize({ ...next, view: state.view, mine: state.mine, sort: state.sort }, defaultMine)), { replace: true });
+  }, [defaultMine, keepOpenDeal, setParams, state.mine, state.sort, state.view]);
 
   const hasFilters =
     Boolean(state.q || state.close_month) || LIST_FIELDS.some((field) => state[field].length > 0) || TOGGLES.some((toggle) => state[toggle]);

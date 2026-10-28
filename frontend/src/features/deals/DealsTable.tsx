@@ -3,6 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { DealCard as Deal, DealOptions } from "@/shared/api/generated/model";
+import { isPlainClick } from "@/shared/lib/clicks";
 import { formatRelative, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
@@ -42,7 +43,15 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
         meta: { sticky: true, className: "min-w-60" },
         cell: ({ row: { original: d } }) => (
           <span className="flex min-w-0 flex-col py-1">
-            <Link to={`/deals/${d.id}`} className="truncate font-medium text-fg hover:underline">
+            <Link
+              to={`/deals/${d.id}`}
+              onClick={(event) => {
+                if (!isPlainClick(event)) return;
+                event.preventDefault();
+                onOpen(d);
+              }}
+              className="truncate font-medium text-fg hover:underline"
+            >
               {d.name}
             </Link>
             <span className="truncate text-xs text-fg-subtle">{d.account?.name ?? "No account"}</span>
@@ -102,7 +111,7 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
       },
       { id: "updated", header: "Updated", enableSorting: true, cell: ({ row: { original: d } }) => <span className="whitespace-nowrap text-fg-muted">{formatRelative(d.updated_at, now)}</span> },
     ];
-  }, [now, options]);
+  }, [now, onOpen, options]);
 
   const sorting: SortingState = [{ id: sort, desc: sort === "value" || sort === "age" || sort === "updated" }];
   return (

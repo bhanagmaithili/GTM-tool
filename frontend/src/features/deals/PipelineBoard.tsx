@@ -17,6 +17,8 @@ interface Props {
   onlyStages: string[];
   now: Date;
   selected: ReadonlySet<string>;
+  /** The deal open in the side panel. */
+  activeId?: string | null;
   onSelect: (id: string, selected: boolean) => void;
   onOpen: (deal: Deal) => void;
   onMove: (deal: Deal, stage: string) => void;
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** One column per stage, active first; drag a card to move it, totals stay per currency. */
-export function PipelineBoard({ deals, options, onlyStages, now, selected, onSelect, onOpen, onMove, onCreate }: Props) {
+export function PipelineBoard({ deals, options, onlyStages, now, selected, activeId, onSelect, onOpen, onMove, onCreate }: Props) {
   const [shown, setShown] = useState<Record<string, number>>({});
   const [dragging, setDragging] = useState<Deal | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -97,6 +99,7 @@ export function PipelineBoard({ deals, options, onlyStages, now, selected, onSel
                       options={options}
                       now={now}
                       selected={selected.has(deal.id)}
+                      active={deal.id === activeId}
                       onSelect={(on) => onSelect(deal.id, on)}
                       onOpen={() => onOpen(deal)}
                       onDragStart={(event) => {
