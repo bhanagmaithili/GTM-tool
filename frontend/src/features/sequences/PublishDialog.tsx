@@ -41,7 +41,7 @@ export function PublishDialog({ detail, draft, onClose }: { detail: SequenceDeta
       description={
         detail.version
           ? `People added from now on get version ${next}. The ${people(inProgress)} in it now carry on with version ${detail.version}; nothing already sent changes.`
-          : "It goes live: you and the team can add people, and its first steps start in their next sending hours."
+          : `It goes live: ${detail.shared ? "you and the team" : "you"} can add people, and its first steps start in their next sending hours.`
       }
       footer={
         <>
