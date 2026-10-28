@@ -97,7 +97,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
 
   const tabs = (
     <Tabs value={tab} onValueChange={openTab}>
-      <TabsList className={panel ? "-mx-4 flex-wrap px-4" : "-mx-4 flex-wrap px-4 md:-mx-6 md:px-6"}>
+      <TabsList className={panel ? "-mx-4 px-4" : "-mx-4 px-4 md:-mx-6 md:px-6"}>
         <TabsTrigger value="overview">Overview</TabsTrigger>
         {panel ? <TabsTrigger value="details">Details</TabsTrigger> : null}
         <TabsTrigger value="meddpicc">

@@ -4,7 +4,7 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { X } from "lucide-react";
-import { useRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { useSlidingIndicator } from "./motion";
@@ -124,19 +124,36 @@ export const Tabs = TabsPrimitive.Root;
 
 const TAB_INDICATOR = "[role='tab'][data-state='active'] > [data-tab-indicator]";
 
-/** The row of tabs; the active tab's underline slides to the next one. */
+/** The row of tabs; the active tab's underline slides to the next one. Tabs that don't fit scroll sideways rather
+ * than wrap (a phone, a side panel), and a deep-linked tab starts in view. The line under them is an inset shadow,
+ * so scrolling can't clip the active underline that sits on it. */
 export function TabsList({ className, ...props }: ComponentPropsWithoutRef<typeof TabsPrimitive.List>) {
   const list = useRef<HTMLDivElement>(null);
   useSlidingIndicator(list, TAB_INDICATOR);
-  return <TabsPrimitive.List ref={list} className={cn("flex items-center gap-5 border-b border-line", className)} {...props} />;
+  useEffect(() => {
+    const row = list.current;
+    const active = row?.querySelector<HTMLElement>("[role='tab'][data-state='active']");
+    if (!row || !active || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft += active.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - active.offsetWidth) / 2;
+  }, []);
+  return (
+    <TabsPrimitive.List
+      ref={list}
+      className={cn(
+        "flex items-center gap-5 overflow-x-auto overscroll-x-contain shadow-[inset_0_-1px_0_var(--color-line)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function TabsTrigger({ className, children, ...props }: ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "group/tab relative inline-flex h-9 items-center gap-1.5 rounded-sm text-sm text-fg-muted transition-colors duration-(--ui-duration-fast) hover:text-fg " +
-          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=active]:font-medium data-[state=active]:text-fg",
+        "group/tab relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm text-sm whitespace-nowrap text-fg-muted transition-colors duration-(--ui-duration-fast) hover:text-fg " +
+          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none data-[state=active]:font-medium data-[state=active]:text-fg",
         className,
       )}
       {...props}
@@ -145,7 +162,7 @@ export function TabsTrigger({ className, children, ...props }: ComponentPropsWit
       <span
         aria-hidden
         data-tab-indicator
-        className="pointer-events-none absolute inset-x-0 -bottom-px h-0.5 origin-left rounded-full bg-fg opacity-0 group-data-[state=active]/tab:opacity-100"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full bg-fg opacity-0 group-data-[state=active]/tab:opacity-100"
       />
     </TabsPrimitive.Trigger>
   );

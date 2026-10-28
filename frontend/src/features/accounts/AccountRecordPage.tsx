@@ -82,7 +82,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
       <div className="flex flex-1 flex-col lg:flex-row">
         <div className="min-w-0 flex-1 px-4 md:px-6">
           <Tabs value={tab} onValueChange={openTab}>
-            <TabsList className="-mx-4 flex-wrap px-4 md:-mx-6 md:px-6">
+            <TabsList className="-mx-4 px-4 md:-mx-6 md:px-6">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="prospects">

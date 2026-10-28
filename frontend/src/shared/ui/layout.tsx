@@ -28,7 +28,8 @@ export function PageHeader({ title, icon, meta, eyebrow, description, actions, c
         {icon}
         <div className="min-w-0">
           {eyebrow ? <div className="text-xs text-fg-muted">{eyebrow}</div> : null}
-          <div className="flex min-w-0 items-baseline gap-2">
+          {/* On a narrow screen the meta (a date, a count) wraps under the title instead of cutting it short. */}
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <h1 className="truncate text-base font-semibold tracking-tight text-fg">{title}</h1>
             {meta ? <span className="shrink-0 text-sm text-fg-subtle tabular-nums">{meta}</span> : null}
           </div>
