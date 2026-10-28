@@ -3,9 +3,10 @@ import { Building2, ChevronDown, Handshake, User } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useListAccounts } from "@/shared/api/generated/accounts/accounts";
-import { useListDeals } from "@/shared/api/generated/deals/deals";
+import { useGetDealOptions, useListDeals } from "@/shared/api/generated/deals/deals";
 import { useListProspects } from "@/shared/api/generated/prospects/prospects";
 import { cn } from "@/shared/lib/cn";
+import { humanize } from "@/shared/lib/format";
 import { useDebounced } from "@/shared/lib/useDebounced";
 import { Popover, PopoverContent, PopoverTrigger, SearchInput } from "@/shared/ui";
 
@@ -58,6 +59,9 @@ export function RecordPicker({ value, onChange, invalid, types = ALL, accountId,
   );
   const accounts = useListAccounts({ q: term, limit: 5 }, options("company"));
   const showDeals = (enabled || accountDeals) && types.includes("deal");
+  // An account's deals are told apart by their stage, named as the pipeline names it.
+  const stages = useGetDealOptions({ query: { enabled: open && accountDeals, staleTime: 5 * 60_000 } }).data?.stages;
+  const stageLabel = (id: string) => stages?.find((stage) => stage.id === id)?.label ?? humanize(id);
 
   const pick = (record: PickedRecord) => {
     onChange(record);
@@ -104,7 +108,7 @@ export function RecordPicker({ value, onChange, invalid, types = ALL, accountId,
           ) : null}
           {showDeals && deals.data?.items.length ? (
             <Group title={accountId ? "This account's deals" : "Deals"}>
-              {deals.data.items.slice(0, accountId ? 10 : 5).map((d) => row({ type: "deal", id: d.id, name: d.name, subtitle: accountId ? d.stage : d.account?.name }))}
+              {deals.data.items.slice(0, accountId ? 10 : 5).map((d) => row({ type: "deal", id: d.id, name: d.name, subtitle: accountId ? stageLabel(d.stage) : d.account?.name }))}
             </Group>
           ) : null}
           {showDeals && accountDeals && deals.data && !deals.data.items.length && term.length < 2 ? <li className="px-2 py-3 text-center text-sm text-fg-muted">This account has no deals yet</li> : null}
