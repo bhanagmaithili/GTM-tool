@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { apiFetch, SESSION_EXPIRED_EVENT } from "@/shared/api/http";
 import { checkSession, type SessionUser as User } from "./session";
@@ -279,4 +280,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   return useContext(AuthContext);
+}
+
+/** The marketing role works Marketing Inbound with admin-level rights, and only there. */
+export function isMarketingRole(user: { role?: string } | null | undefined): boolean {
+  return user?.role === "marketing";
+}
+
+/** isAdmin, plus the marketing role while on a Marketing Inbound screen. */
+export function useIsAdminHere(): boolean {
+  const { isAdmin, user } = useAuth();
+  const { pathname } = useLocation();
+  return isAdmin || (isMarketingRole(user) && pathname.startsWith("/marketing-inbound"));
 }

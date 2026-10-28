@@ -2,12 +2,32 @@
 from fastapi import HTTPException
 
 
+def is_marketing_role(user) -> bool:
+    return str(getattr(user, "role", "")).lower() == "marketing"
+
+
+def is_marketing_record(record) -> bool:
+    """A Marketing Inbound lead: a marketing prospect/account, or an account shared into it."""
+    return getattr(record, "lead_origin", None) == "marketing" or getattr(record, "marketing_shared_at", None) is not None
+
+
+def has_marketing_authority(user, record) -> bool:
+    """Admin-level rights for the marketing role, on Marketing Inbound records only."""
+    return is_marketing_role(user) and is_marketing_record(record)
+
+
 def can_edit_record(user, record) -> bool:
     if getattr(user, "is_admin", False) or str(getattr(user, "role", "")).lower() in {"admin", "superadmin"}:
         return True
+    if has_marketing_authority(user, record):
+        return True
     user_id = getattr(user, "id", None)
     return user_id is not None and user_id in (
-        getattr(record, "assigned_to_id", None), getattr(record, "sdr_id", None),
+        getattr(record, "assigned_to_id", None),
+        getattr(record, "sdr_id", None),
+        # A shared account's marketing owners can work it too (companies only).
+        getattr(record, "marketing_ae_id", None),
+        getattr(record, "marketing_sdr_id", None),
     )
 
 
@@ -23,7 +43,10 @@ def authorize_company_edit(user, company) -> None:
         raise HTTPException(403, "Only the assigned AE/SDR or an admin can edit this account.")
 
 
-def authorize_prospect_delete(user) -> None:
+def authorize_prospect_delete(user, record=None, marketing_scope: bool = False) -> None:
+    if is_marketing_role(user) and (marketing_scope or (record is not None and is_marketing_record(record))):
+        # Marketing may delete Marketing Inbound prospects; bulk callers narrow the set.
+        return
     if not (getattr(user, "is_admin", False) or str(getattr(user, "role", "")).lower() in {"admin", "superadmin", "ae", "sdr"}):
         raise HTTPException(403, "Only AEs, SDRs and admins can delete prospects.")
 
@@ -31,16 +54,21 @@ def authorize_prospect_delete(user) -> None:
 ACCOUNT_OWNER_FIELDS = frozenset({
     "assigned_to_id", "assigned_rep", "assigned_rep_email", "assigned_rep_name",
     "sdr_id", "sdr_email", "sdr_name", "sdr_assigned_at",
+    "marketing_ae_id", "marketing_ae_name", "marketing_ae_email",
+    "marketing_sdr_id", "marketing_sdr_name", "marketing_sdr_email",
 })
 
 
-def authorize_account_assignment(user) -> None:
-    if not getattr(user, "is_admin", False):
-        raise HTTPException(403, "Only admins can assign or unassign account owners.")
+def authorize_account_assignment(user, company=None, marketing_scope: bool = False) -> None:
+    if getattr(user, "is_admin", False):
+        return
+    if is_marketing_role(user) and (marketing_scope or (company is not None and is_marketing_record(company))):
+        return
+    raise HTTPException(403, "Only admins can assign or unassign account owners.")
 
 
 def authorize_account_owner_update(user, company, update_data) -> None:
     # Full edit forms may echo unchanged owner labels; only changes require admin.
     if any(key in update_data and update_data[key] != getattr(company, key, None)
            for key in ACCOUNT_OWNER_FIELDS):
-        authorize_account_assignment(user)
+        authorize_account_assignment(user, company)

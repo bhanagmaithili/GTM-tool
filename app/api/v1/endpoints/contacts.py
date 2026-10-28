@@ -11,9 +11,10 @@ from sqlalchemy import func, or_
 from sqlmodel import SQLModel, select
 
 from app.services.record_access import can_edit_record, authorize_prospect_delete
-from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
+from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination, is_marketing_operator
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.company import Company
+from app.models.contact_audit import ContactAuditNoteCreate
 from app.models.contact import Contact, ContactBoardCard, ContactCreate, ContactRead, ContactUpdate
 from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository, get_or_create_contact_by_email
@@ -31,7 +32,7 @@ from app.services.contact_update import apply_contact_update
 from app.services.csv_safety import neutralize_csv_cell
 from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
-from app.services.marketing_origin import normalize_channel
+from app.services.marketing_origin import current_channel_labels, current_channel_options, is_complete_channel, normalize_channel
 from app.services.timeline import build_contact_timeline
 from app.services.permissions import can_view_all_prospects, require_workspace_permission
 from app.services.persona_classifier import classify_persona
@@ -441,20 +442,31 @@ async def create_contact(
     skip_notify: bool = Query(default=False, include_in_schema=False),
 ):
     marketing_mode = origin == "marketing"
-    if marketing_mode and (_user.role or "").lower() not in ("admin", "superadmin"):
-        raise HTTPException(status_code=403, detail="Only admins can add Marketing Inbound leads")
+    if marketing_mode and not is_marketing_operator(_user):
+        raise HTTPException(status_code=403, detail="Only admins and marketing can add Marketing Inbound leads")
     if marketing_mode:
         # Marketing leads need a name and a channel so they can be worked and reported on.
         if not (payload.first_name or "").strip() or not (payload.last_name or "").strip():
             raise HTTPException(status_code=422, detail="First name and last name are required for Marketing Inbound prospects.")
         if not (payload.marketing_channel or "").strip():
             raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound prospects.")
+        if not is_complete_channel(payload.marketing_channel, await current_channel_options(session)):
+            raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
         if not payload.company_id:
             raise HTTPException(status_code=422, detail="Company is required for Marketing Inbound prospects.")
+    owning_company = None
     if marketing_mode and payload.company_id:
         owning_company = await session.get(Company, payload.company_id)
-        if owning_company is None or owning_company.lead_origin != "marketing":
-            raise HTTPException(status_code=409, detail="Marketing Inbound prospects can only be added to marketing accounts.")
+        if owning_company is None:
+            raise HTTPException(status_code=404, detail="Company not found")
+        if owning_company.deleted_at is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="This account is deleted. Restore it from the trash first, or pick another account.",
+            )
+        # A regular Account Sourcing account is fine: only the prospect becomes a
+        # marketing prospect, and the account is shared into Marketing Inbound
+        # (it stays in Account Sourcing too, with its own marketing AE/SDR).
     # No hygiene gate on manual adds — when a rep explicitly types a prospect
     # into the form, that's intent. We still need *something* to identify the
     # row, so we only reject truly empty submissions.
@@ -478,6 +490,23 @@ async def create_contact(
             raise HTTPException(status_code=409, detail="A contact with this email already exists.")
 
     contact = Contact(**payload.model_dump(exclude={"additional_notes"}))
+    # Explicit owners only count when an admin (or marketing, inside Marketing
+    # Inbound) picked them.
+    acts_as_admin = is_marketing_operator(_user, marketing_mode)
+    if not acts_as_admin:
+        contact.assigned_to_id = None
+        contact.sdr_id = None
+    else:
+        if contact.sdr_id:
+            _sdr = await session.get(User, contact.sdr_id)
+            if _sdr is None:
+                raise HTTPException(status_code=404, detail="SDR not found")
+            contact.sdr_name = _sdr.name
+        if contact.assigned_to_id:
+            _ae = await session.get(User, contact.assigned_to_id)
+            if _ae is None:
+                raise HTTPException(status_code=404, detail="AE not found")
+            contact.assigned_rep_email = _ae.email
     additional_notes = (payload.additional_notes or "").strip() if marketing_mode else ""
     if marketing_mode:
         contact.lead_origin = "marketing"
@@ -491,6 +520,7 @@ async def create_contact(
     # reps who own the account (e.g. a BillTrust prospect -> BillTrust's SDR + AE).
     # Only fills a slot the caller didn't explicitly set; the creator-fallback
     # below still covers any slot the company itself leaves empty.
+    company = None
     if contact.company_id and (not contact.sdr_id or not contact.assigned_to_id):
         company = (
             await session.execute(
@@ -502,17 +532,27 @@ async def create_contact(
         if company is None:
             raise HTTPException(status_code=404, detail="Company not found")
         if company:
-            if not contact.sdr_id and company.sdr_id:
-                contact.sdr_id = company.sdr_id
-                contact.sdr_name = company.sdr_name
-            if not contact.assigned_to_id and company.assigned_to_id:
-                contact.assigned_to_id = company.assigned_to_id
-                contact.assigned_rep_email = company.assigned_rep_email
+            if marketing_mode and company.lead_origin != "marketing":
+                # Shared account: a marketing prospect inherits the account's
+                # MARKETING owners, never the sourcing pair.
+                if not contact.sdr_id and company.marketing_sdr_id:
+                    contact.sdr_id = company.marketing_sdr_id
+                    contact.sdr_name = company.marketing_sdr_name
+                if not contact.assigned_to_id and company.marketing_ae_id:
+                    contact.assigned_to_id = company.marketing_ae_id
+                    contact.assigned_rep_email = company.marketing_ae_email
+            else:
+                if not contact.sdr_id and company.sdr_id:
+                    contact.sdr_id = company.sdr_id
+                    contact.sdr_name = company.sdr_name
+                if not contact.assigned_to_id and company.assigned_to_id:
+                    contact.assigned_to_id = company.assigned_to_id
+                    contact.assigned_rep_email = company.assigned_rep_email
 
     # Auto-assign to the creator (unless already set) so a rep who manually
     # adds a prospect actually sees it in their scoped list. Admins creating
     # contacts on behalf of someone else can leave it unassigned.
-    if not _user.is_admin:
+    if not acts_as_admin:
         if not contact.assigned_to_id and not contact.sdr_id:
             if _user.role == "sdr":
                 contact.sdr_id = _user.id
@@ -541,7 +581,7 @@ async def create_contact(
 
     company_for_tz = None
     if contact.company_id:
-        company_for_tz = company
+        company_for_tz = company or await session.get(Company, contact.company_id)
 
     # Infer timezone from phone country-code + company HQ when the rep
     # didn't supply one. Saves the "where are they / when should I call"
@@ -557,6 +597,12 @@ async def create_contact(
         )
 
     saved = await ContactRepository(session).save(contact)
+    if marketing_mode and owning_company is not None:
+        from app.services.marketing_share import mark_company_shared
+
+        if mark_company_shared(owning_company, saved.marketing_channel):
+            session.add(owning_company)
+            await session.commit()
     if additional_notes:
         # Also a comment, so it shows in the Comments column of the prospect table.
         from app.models.activity import Activity as _Activity
@@ -707,7 +753,7 @@ async def bulk_delete_selected_contacts(
     links, reminders, angel mappings, cadence tasks/enrollments, and call recordings are
     removed. Returns how many of the requested prospects actually existed.
     """
-    authorize_prospect_delete(_user)
+    authorize_prospect_delete(_user, marketing_scope=True)
     ids = [cid for cid in payload.ids if cid]
     if not ids:
         raise HTTPException(status_code=422, detail="Select at least one prospect to delete.")
@@ -722,6 +768,11 @@ async def bulk_delete_selected_contacts(
     if (_user.role or "").lower() != "admin":
         # Authorized sales roles may delete any visible prospect.
         ids = await get_visible_contact_ids(session, _user, ids)
+        if (_user.role or "").lower() == "marketing" and ids:
+            # Marketing may only delete Marketing Inbound prospects.
+            ids = list((await session.execute(
+                select(Contact.id).where(Contact.id.in_(ids), Contact.lead_origin == "marketing")
+            )).scalars().all())
         skipped_not_owned = requested - len(ids)
     deleted = await repo.delete_many(ids) if ids else 0
     if deleted:
@@ -736,10 +787,62 @@ async def bulk_delete_selected_contacts(
 
 @router.delete("/{contact_id}", status_code=204)
 async def delete_contact(contact_id: UUID, session: DBSession, _user: CurrentUser):
-    authorize_prospect_delete(_user)
     repo = ContactRepository(session)
-    await get_visible_contact(session, _user, contact_id)
+    contact = await get_visible_contact(session, _user, contact_id)
+    authorize_prospect_delete(_user, contact)
     await repo.delete_with_cascade(contact_id)
+
+
+@router.get("/{contact_id}/audit-log")
+async def get_contact_audit_log(
+    contact_id: UUID,
+    session: DBSession,
+    _user: CurrentUser,
+    limit: int = Query(default=200, ge=1, le=500),
+):
+    """Prospect activity log: who added/changed this prospect and when, newest first."""
+    from app.models.contact_audit import ContactAuditLog, ContactAuditLogRead
+
+    await get_visible_contact(session, _user, contact_id)
+    rows = (
+        await session.execute(
+            select(ContactAuditLog)
+            .where(ContactAuditLog.contact_id == contact_id)
+            .order_by(ContactAuditLog.created_at.desc())
+            .limit(limit)
+        )
+    ).scalars().all()
+    return {"items": [ContactAuditLogRead.model_validate(r, from_attributes=True) for r in rows]}
+
+
+@router.post("/{contact_id}/audit-log", status_code=201)
+async def add_contact_audit_note(
+    contact_id: UUID,
+    payload: ContactAuditNoteCreate,
+    session: DBSession,
+    _user: CurrentUser,
+):
+    """Add a free-text note to the prospect activity log (anyone who can see the prospect)."""
+    from app.models.contact_audit import ContactAuditLog, ContactAuditLogRead
+
+    contact = await get_visible_contact(session, _user, contact_id)
+    note = (payload.note or "").strip()
+    if not note:
+        raise HTTPException(status_code=422, detail="Write a note first.")
+    row = ContactAuditLog(
+        contact_id=contact.id,
+        contact_name=" ".join(x for x in [contact.first_name, contact.last_name] if x) or None,
+        company_id=contact.company_id,
+        actor_id=_user.id,
+        actor_name=_user.name,
+        action="note",
+        summary=note[:2000],
+        via="app",
+    )
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return ContactAuditLogRead.model_validate(row, from_attributes=True)
 
 
 @router.get("/{contact_id}/timeline")
@@ -903,9 +1006,9 @@ async def import_contacts_csv(
 ):
     marketing_mode = origin == "marketing"
     if marketing_mode:
-        # Marketing Inbound is admin-run: only admins add leads to it.
-        if (current_user.role or "").lower() not in ("admin", "superadmin"):
-            raise HTTPException(status_code=403, detail="Only admins can add Marketing Inbound leads")
+        # Marketing Inbound is run by admins and the marketing team.
+        if not is_marketing_operator(current_user):
+            raise HTTPException(status_code=403, detail="Only admins and marketing can add Marketing Inbound leads")
         auto_create_companies = True
     else:
         await require_workspace_permission(session, current_user, "prospect_migration")
@@ -961,6 +1064,7 @@ async def import_contacts_csv(
     # spelling reuse an existing one case-insensitively, across rows too.
     known_event_names = await known_events(session)
     marketing_event_names = await current_event_names(session) if marketing_mode else []
+    marketing_channel_labels = await current_channel_labels(session) if marketing_mode else {}
     mkt_new_prospects: list[dict] = []
     events_tagged_count = 0
     tagged_company_ids: set[UUID] = set()
@@ -1004,7 +1108,7 @@ async def import_contacts_csv(
         if company and not created_placeholder_company and not can_edit_record(current_user, company):
             skipped_count += 1
             continue
-        marketing_channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names) if marketing_mode else None
+        marketing_channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names, marketing_channel_labels) if marketing_mode else None
         if marketing_mode and company is not None:
             if created_placeholder_company:
                 # New account created by a marketing upload: it lives only in

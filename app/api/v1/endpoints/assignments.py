@@ -28,7 +28,13 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlmodel import select
 
-from app.services.record_access import can_edit_record, authorize_company_edit, authorize_account_assignment
+from app.services.marketing_owner_assignment import (
+    apply_marketing_owner,
+    current_marketing_owner_id,
+    marketing_owner_label,
+    uses_marketing_pair,
+)
+from app.services.record_access import can_edit_record, authorize_company_edit, authorize_account_assignment, has_marketing_authority, is_marketing_role
 from app.services.contact_access import authorize_contact_edit
 from app.core.dependencies import AdminUser, CurrentUser, DBSession
 from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
@@ -153,12 +159,18 @@ async def _apply_company_assignment(
     *,
     is_sdr: bool,
     current_assigned_id,
+    marketing_scope: bool = False,
 ):
     """Apply one company assignment with the FULL shared semantics: set/clear
     the slot and cascade to the account's prospects (SDR handoff reset
     included, via sync_company_*_assignment_to_contacts). Both the id-based
     bulk endpoint and the filter-wide endpoint run every company through here
     so the two can never drift. Returns the CascadeResult."""
+    if marketing_scope and uses_marketing_pair("marketing", company):
+        # Shared account assigned from Marketing Inbound: write the MARKETING pair.
+        return await apply_marketing_owner(
+            session, company, user, is_sdr=is_sdr, previous_id=current_marketing_owner_id(company, is_sdr=is_sdr)
+        )
     if user:
         if is_sdr:
             company.sdr_id = user.id
@@ -262,9 +274,11 @@ async def assign_company(
     session: DBSession,
     actor: CurrentUser,
     background_tasks: BackgroundTasks,
+    origin: Optional[str] = Query(default=None, description="'marketing' = assign the MARKETING owners of a shared account."),
 ):
     """Admins assign or unassign account owners; shared viewing grants no assignment rights."""
-    authorize_account_assignment(actor)
+    if not is_marketing_role(actor):
+        authorize_account_assignment(actor)
     company = (
         await session.execute(
             CompanyRepository.visible_to(actor, include_disabled=True).where(
@@ -274,11 +288,16 @@ async def assign_company(
     ).scalar_one_or_none()
     if not company:
         raise NotFoundError("Company not found")
+    if is_marketing_role(actor):
+        # Marketing may only assign owners on Marketing Inbound accounts.
+        authorize_account_assignment(actor, company, marketing_scope=origin == "marketing")
 
     authorize_company_edit(actor, company)
 
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"
+    if uses_marketing_pair(origin, company):
+        return await _assign_shared_marketing_owner(session, company, body, actor, background_tasks, is_sdr=is_sdr)
     current_assigned_id = company.sdr_id if is_sdr else company.assigned_to_id
     previous_name = (
         company.sdr_name or company.sdr_email
@@ -399,7 +418,7 @@ async def assign_contact(
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"
     current_assigned_id = contact.sdr_id if is_sdr else contact.assigned_to_id
-    if not _can_assign_team(actor):
+    if not (_can_assign_team(actor) or has_marketing_authority(actor, contact)):
         raise ForbiddenError("You do not have permission to assign contact owners.")
     previous_name = contact.sdr_name if is_sdr else contact.assigned_rep_email
 
@@ -476,6 +495,57 @@ async def assign_contact(
     return contact
 
 
+async def _assign_shared_marketing_owner(session, company, body, actor, background_tasks, *, is_sdr: bool):
+    """Single-account assignment of the MARKETING AE/SDR of a shared account."""
+    user = None
+    if body.user_id:
+        user = (await session.execute(select(User).where(User.id == body.user_id))).scalar_one_or_none()
+        if not user:
+            raise NotFoundError("User not found")
+        _validate_assignment_user(user, role="sdr" if is_sdr else "ae")
+    previous_id = current_marketing_owner_id(company, is_sdr=is_sdr)
+    previous_name = marketing_owner_label(company, is_sdr=is_sdr)
+    cascade = await apply_marketing_owner(session, company, user, is_sdr=is_sdr, previous_id=previous_id)
+    next_name = marketing_owner_label(company, is_sdr=is_sdr)
+    kept_note = (
+        f" ({len(cascade.kept_divergent)} marketing prospect(s) kept their individual "
+        f"{'SDR' if is_sdr else 'AE'})"
+        if cascade.kept_divergent
+        else ""
+    )
+    append_company_activity_log(
+        company,
+        action="marketing_assignment_updated",
+        actor_name=actor.name,
+        actor_email=actor.email,
+        message=f"Marketing {'SDR' if is_sdr else 'AE'} updated from {previous_name or 'Unassigned'} to {next_name or 'Unassigned'}{kept_note}",
+        metadata={
+            "role": "sdr" if is_sdr else "ae",
+            "scope": "marketing",
+            "before": previous_name,
+            "after": next_name,
+            "prospects_moved": len(cascade.moved),
+            "prospects_kept_divergent": len(cascade.kept_divergent),
+        },
+    )
+    await session.commit()
+    await session.refresh(company)
+    if user and user.email:
+        from app.services.account_assignment_notify import notify_account_assigned
+
+        background_tasks.add_task(
+            notify_account_assigned,
+            account_name=company.name,
+            role_label=f"Marketing {'SDR' if is_sdr else 'AE'}",
+            assignee_name=user.name or user.email,
+            assignee_email=user.email,
+            assigned_by_name=actor.name or actor.email,
+            assigned_at=company.updated_at,
+            is_new_account=False,
+        )
+    return company
+
+
 # ── Bulk assignment ──────────────────────────────────────────────────────────
 
 
@@ -485,9 +555,10 @@ async def bulk_assign_companies(
     session: DBSession,
     actor: CurrentUser,
     background_tasks: BackgroundTasks,
+    origin: Optional[str] = Query(default=None, description="'marketing' = assign the MARKETING owners of shared accounts."),
 ):
     """Admins assign or unassign account owners; shared viewing grants no assignment rights."""
-    authorize_account_assignment(actor)
+    authorize_account_assignment(actor, marketing_scope=origin == "marketing")
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"
     user = None
@@ -514,7 +585,8 @@ async def bulk_assign_companies(
             continue
         current_assigned_id = company.sdr_id if is_sdr else company.assigned_to_id
         cascade = await _apply_company_assignment(
-            session, company, user, is_sdr=is_sdr, current_assigned_id=current_assigned_id
+            session, company, user, is_sdr=is_sdr, current_assigned_id=current_assigned_id,
+            marketing_scope=origin == "marketing",
         )
         prospects_kept_divergent += len(cascade.kept_divergent)
         updated += 1
@@ -568,7 +640,7 @@ async def bulk_assign_contacts(
         if not user:
             raise NotFoundError("User not found")
         _validate_assignment_user(user, role=role_key)
-    if not actor.is_admin and not (
+    if not actor.is_admin and not is_marketing_role(actor) and not (
         (body.user_id == actor.id or body.user_id is None) and actor.role == role_key
     ):
         raise ForbiddenError(
@@ -592,7 +664,7 @@ async def bulk_assign_contacts(
             skipped += 1
             continue
         current_assigned_id = contact.sdr_id if is_sdr else contact.assigned_to_id
-        if not actor.is_admin and not _is_self_claim_or_self_release(
+        if not actor.is_admin and not has_marketing_authority(actor, contact) and not _is_self_claim_or_self_release(
             actor=actor,
             target_user_id=body.user_id,
             current_assigned_id=current_assigned_id,
@@ -659,7 +731,7 @@ async def bulk_assign_contacts_by_filter(
         if not user:
             raise NotFoundError("User not found")
         _validate_assignment_user(user, role=role_key)
-    if not actor.is_admin and not (
+    if not actor.is_admin and not is_marketing_role(actor) and not (
         (body.user_id == actor.id or body.user_id is None) and actor.role == role_key
     ):
         raise ForbiddenError(
@@ -713,7 +785,7 @@ async def bulk_assign_contacts_by_filter(
             skipped += 1
             continue
         current_assigned_id = contact.sdr_id if is_sdr else contact.assigned_to_id
-        if not actor.is_admin and not _is_self_claim_or_self_release(
+        if not actor.is_admin and not has_marketing_authority(actor, contact) and not _is_self_claim_or_self_release(
             actor=actor,
             target_user_id=body.user_id,
             current_assigned_id=current_assigned_id,
@@ -748,7 +820,7 @@ async def bulk_assign_companies_by_filter(
     filters: CompanySourcingFilters = Depends(),
 ):
     """Admins assign or unassign account owners; shared viewing grants no assignment rights."""
-    authorize_account_assignment(actor)
+    authorize_account_assignment(actor, marketing_scope=filters.origin == "marketing")
     is_sdr = (body.role or "ae") == "sdr"
     role_key = "sdr" if is_sdr else "ae"
     user = None
@@ -797,7 +869,8 @@ async def bulk_assign_companies_by_filter(
             continue
         current_assigned_id = company.sdr_id if is_sdr else company.assigned_to_id
         cascade = await _apply_company_assignment(
-            session, company, user, is_sdr=is_sdr, current_assigned_id=current_assigned_id
+            session, company, user, is_sdr=is_sdr, current_assigned_id=current_assigned_id,
+            marketing_scope=filters.origin == "marketing",
         )
         prospects_kept_divergent += len(cascade.kept_divergent)
         updated += 1

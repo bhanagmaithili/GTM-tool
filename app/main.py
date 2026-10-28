@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.router import router as v1_router
+import app.services.contact_audit  # noqa: F401  (registers the prospect activity-log listeners)
 from app.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging

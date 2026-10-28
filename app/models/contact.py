@@ -112,6 +112,10 @@ class Contact(ContactBase, table=True):
 
 class ContactCreate(ContactBase):
     company_id: Optional[UUID] = None
+    # Optional explicit owners (honoured for admins only). On a Marketing Inbound
+    # add they pick the marketing AE/SDR for this prospect.
+    assigned_to_id: Optional[UUID] = None
+    sdr_id: Optional[UUID] = None
     # Marketing Inbound only: the channel this lead came from.
     marketing_channel: Optional[str] = None
     # Marketing Inbound only: free-text context about the person. Saved as the

@@ -21,6 +21,7 @@ from app.models.contact import Contact, ContactRead
 from app.models.user import User
 from app.repositories.base import BaseRepository
 from app.services.contact_tracking import apply_contact_tracking
+from app.services.marketing_visibility import worked_marketing_account
 
 
 async def get_or_create_contact_by_email(
@@ -487,7 +488,21 @@ class ContactRepository(BaseRepository[Contact]):
                 Contact.lead_origin == "marketing",
                 Company.lead_origin == "marketing",
             )
-            origin_gate = is_marketing if origin == "marketing" else ~func.coalesce(is_marketing, False)
+            # Default lists leave marketing-marked prospects out. An UNMARKED prospect on a
+            # marketing account an SDR has already worked still shows (the account shows in both views).
+            origin_gate = (
+                is_marketing
+                if origin == "marketing"
+                else and_(
+                    # A prospect with its own marketing mark (or event-tag mark) lives
+                    # ONLY in Marketing Inbound, even when its account has been worked.
+                    or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"),
+                    or_(
+                        ~func.coalesce(is_marketing, False),
+                        and_(Company.lead_origin == "marketing", worked_marketing_account()),
+                    ),
+                )
+            )
             base_stmt = base_stmt.where(origin_gate)
             count_stmt = count_stmt.where(origin_gate)
 
@@ -1420,6 +1435,20 @@ class ContactRepository(BaseRepository[Contact]):
         chunk_size = 500
         for start in range(0, len(unique_ids), chunk_size):
             chunk = unique_ids[start:start + chunk_size]
+            # The prospect activity log outlives the prospect: record who deleted it.
+            from sqlalchemy import insert
+            from app.models.contact_audit import ContactAuditLog
+            from app.services.contact_audit import deleted_rows
+
+            existing = (
+                await self.session.execute(
+                    select(Contact.id, Contact.first_name, Contact.last_name, Contact.company_id).where(
+                        Contact.id.in_(chunk)
+                    )
+                )
+            ).all()
+            if existing:
+                await self.session.execute(insert(ContactAuditLog.__table__), deleted_rows([tuple(r) for r in existing]))
             stats = await purge_contacts(self.session, chunk, keep_activity_history=True)
             deleted_total += stats["contacts_deleted"]
 

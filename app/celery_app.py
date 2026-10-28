@@ -239,3 +239,4 @@ celery_app.conf.update(
 # admin System Health panel. Imported here so any worker/beat process that
 # loads the Celery app also wires up tracking.
 from app.tasks import job_health_signals  # noqa: E402,F401
+import app.services.contact_audit  # noqa: E402,F401  (prospect activity-log listeners)

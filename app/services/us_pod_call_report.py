@@ -54,7 +54,14 @@ US_POD_REPORT_RECIPIENTS = [
 # India pod — same {name, email, aliases} roster shape as US, sourced from the
 # shared pod registry. The same call-report machinery is reused, just pointed at
 # this roster + its own config block (`india_sales_report`) and schedule.
-INDIA_POD_REPS = get_pod("india")["reps"]
+# Pod members left out of the India call report ROWS only (daily and weekly share
+# this roster). They stay in the pod everywhere else — Sales Analytics POD filter,
+# AE forecast — e.g. Yashveer Singh is a ROW-pod AE who isn't a caller.
+INDIA_POD_REPORT_EXCLUDED_EMAILS = {"yash@beacon.li"}
+INDIA_POD_REPS = [
+    rep for rep in get_pod("india")["reps"]
+    if rep["email"].lower() not in INDIA_POD_REPORT_EXCLUDED_EMAILS
+]
 
 INDIA_POD_REPORT_RECIPIENTS = [
     "annie@beacon.li",
@@ -62,7 +69,6 @@ INDIA_POD_REPORT_RECIPIENTS = [
     "yash@beacon.li",
     "bhavya@beacon.li",
     "sandeep@beacon.li",
-    "sipra@beacon.li",
     "rakesh@beacon.li",  # boss
     "sarthak@beacon.li",
     "maithili@beacon.li",

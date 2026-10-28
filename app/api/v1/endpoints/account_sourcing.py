@@ -29,11 +29,13 @@ from sqlalchemy.orm import aliased, load_only
 from sqlmodel import SQLModel, select
 
 from app.services.record_access import authorize_account_owner_update, authorize_company_edit
-from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
+from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination, is_marketing_operator
 from app.core.geo import COUNTRY_TO_CONTINENT, OTHER
 from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
-from app.services.marketing_origin import normalize_channel
+from app.services.marketing_origin import current_channel_labels, current_channel_options, is_complete_channel, normalize_channel
+from app.services.marketing_share import marketing_account_clause, marketing_ae_id_expr, marketing_sdr_id_expr
+from app.services.marketing_visibility import not_marketing_only_account
 from app.models.angel import AngelInvestor, AngelMapping
 from app.models.company import Company, CompanyRead, CompanySourcingSummary, CompanyUpdate, INACTIVE_ACCOUNT_STATUSES
 from app.models.contact import Contact, ContactRead, ContactUpdate
@@ -341,9 +343,13 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
     stmt = _apply_text_multi_filter(stmt, Company.recommended_outreach_lane, filters.recommended_outreach_lane)
     # Lead-origin gate: Marketing Inbound accounts live only on that page.
     if filters.origin == "marketing":
-        stmt = stmt.where(Company.lead_origin == "marketing")
+        # Marketing-only accounts AND shared accounts (regular accounts that
+        # also have a marketing prospect).
+        stmt = stmt.where(marketing_account_clause())
     elif filters.origin != "all":
-        stmt = stmt.where(or_(Company.lead_origin.is_(None), Company.lead_origin != "marketing"))
+        # A marketing account an SDR has already worked also shows here (see
+        # app/services/marketing_visibility.py).
+        stmt = stmt.where(not_marketing_only_account())
     if filters.event:
         event_tokens = [t.strip() for t in str(filters.event).split("||") if t.strip()]
         event_clauses = []
@@ -372,6 +378,13 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
     if filters.batch_id:
         stmt = stmt.where(Company.sourcing_batch_id == filters.batch_id)
 
+    # In Marketing Inbound the owner filters look at the MARKETING owners
+    # (the normal AE/SDR for marketing-only accounts, the separate marketing
+    # pair for shared accounts); everywhere else at the sourcing owners.
+    marketing_scope = filters.origin == "marketing"
+    ae_col = marketing_ae_id_expr() if marketing_scope else Company.assigned_to_id
+    sdr_col = marketing_sdr_id_expr() if marketing_scope else Company.sdr_id
+
     if filters.owner_id:
         # Mirror the contacts repository: a "__unassigned__" sentinel means
         # "no owner" (both ownership slots null), OR-ed in alongside any real
@@ -382,9 +395,9 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
         ]
         owner_clauses = []
         if owner_uuids:
-            owner_clauses.append(or_(Company.assigned_to_id.in_(owner_uuids), Company.sdr_id.in_(owner_uuids)))
+            owner_clauses.append(or_(ae_col.in_(owner_uuids), sdr_col.in_(owner_uuids)))
         if owner_unassigned:
-            owner_clauses.append(and_(Company.assigned_to_id.is_(None), Company.sdr_id.is_(None)))
+            owner_clauses.append(and_(ae_col.is_(None), sdr_col.is_(None)))
         if owner_clauses:
             stmt = stmt.where(or_(*owner_clauses) if len(owner_clauses) > 1 else owner_clauses[0])
 
@@ -398,9 +411,9 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
         ]
         ae_clauses = []
         if ae_uuids:
-            ae_clauses.append(Company.assigned_to_id.in_(ae_uuids))
+            ae_clauses.append(ae_col.in_(ae_uuids))
         if ae_unassigned:
-            ae_clauses.append(Company.assigned_to_id.is_(None))
+            ae_clauses.append(ae_col.is_(None))
         if ae_clauses:
             stmt = stmt.where(or_(*ae_clauses) if len(ae_clauses) > 1 else ae_clauses[0])
 
@@ -412,9 +425,9 @@ def build_sourced_companies_stmt(user, filters: CompanySourcingFilters):
         ]
         sdr_clauses = []
         if sdr_uuids:
-            sdr_clauses.append(Company.sdr_id.in_(sdr_uuids))
+            sdr_clauses.append(sdr_col.in_(sdr_uuids))
         if sdr_unassigned:
-            sdr_clauses.append(Company.sdr_id.is_(None))
+            sdr_clauses.append(sdr_col.is_(None))
         if sdr_clauses:
             stmt = stmt.where(or_(*sdr_clauses) if len(sdr_clauses) > 1 else sdr_clauses[0])
 
@@ -1042,6 +1055,7 @@ async def _process_uploaded_rows(
     batch_id = batch.id
     marketing_mode = (batch.meta or {}).get("origin") == "marketing"
     marketing_event_names = await current_event_names(session) if marketing_mode else []
+    marketing_channel_labels = await current_channel_labels(session) if marketing_mode else {}
     existing_in_crm: list[str] = []
     # Marketing Inbound uploads: what was newly added, for the alert email.
     mkt_new_accounts: list[dict] = []
@@ -1267,7 +1281,7 @@ async def _process_uploaded_rows(
                     created_by_id=UUID(admin_payload["id"]) if admin_payload.get("id") else None,
                     created_by_name=admin_payload.get("name"),
                     **(
-                        {"lead_origin": "marketing", "marketing_channel": normalize_channel(_find(row, "marketing_channel"), marketing_event_names), "marketing_added_at": datetime.utcnow()}
+                        {"lead_origin": "marketing", "marketing_channel": normalize_channel(_find(row, "marketing_channel"), marketing_event_names, marketing_channel_labels), "marketing_added_at": datetime.utcnow()}
                         if marketing_mode
                         else {}
                     ),
@@ -1336,7 +1350,7 @@ async def _process_uploaded_rows(
                     contact_fields = None
             if marketing_mode and contact_fields:
                 contact_fields["lead_origin"] = "marketing"
-                channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names)
+                channel = normalize_channel(_find(row, "marketing_channel"), marketing_event_names, marketing_channel_labels)
                 if channel:
                     contact_fields["marketing_channel"] = channel
             if contact_fields:
@@ -1670,7 +1684,7 @@ async def _build_competitive_landscape(
 
 @router.post("/upload", response_model=SourcingBatchRead, status_code=202)
 async def upload_csv(
-    admin: AdminUser,
+    admin: CurrentUser,
     file: UploadFile = File(...),
     origin: str | None = Query(default=None, description="'marketing' = Marketing Inbound upload."),
     session: DBSession = None,
@@ -1679,6 +1693,8 @@ async def upload_csv(
     Upload a CSV of target companies. Creates a SourcingBatch, parses rows
     into Company records (deduped), and queues background enrichment.
     """
+    if not is_marketing_operator(admin, origin == "marketing"):
+        raise HTTPException(status_code=403, detail="Admin access required")
     lower_name = (file.filename or "").lower()
     if not (lower_name.endswith(".csv") or lower_name.endswith(".xlsx")):
         raise HTTPException(status_code=400, detail="File must be a .csv or .xlsx")
@@ -1747,12 +1763,14 @@ async def get_batch_status(batch_id: UUID, _user: CurrentUser, session: DBSessio
 async def confirm_batch_enrichment(
     batch_id: UUID,
     payload: BatchConfirmPayload,
-    _admin: AdminUser,
+    _admin: CurrentUser,
     session: DBSession = None,
 ):
     batch = await session.get(SourcingBatch, batch_id)
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found")
+    if not is_marketing_operator(_admin, (batch.meta or {}).get("origin") == "marketing"):
+        raise HTTPException(status_code=403, detail="Admin access required")
     if batch.status == "cancelled":
         raise HTTPException(status_code=400, detail="This batch was cancelled")
     if batch.status == "completed":
@@ -1764,10 +1782,12 @@ async def confirm_batch_enrichment(
 
 
 @router.post("/batches/{batch_id}/cancel", response_model=SourcingBatchRead)
-async def cancel_batch_enrichment(batch_id: UUID, _admin: AdminUser, session: DBSession = None):
+async def cancel_batch_enrichment(batch_id: UUID, _admin: CurrentUser, session: DBSession = None):
     batch = await session.get(SourcingBatch, batch_id)
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found")
+    if not is_marketing_operator(_admin, (batch.meta or {}).get("origin") == "marketing"):
+        raise HTTPException(status_code=403, detail="Admin access required")
     batch.status = "cancelled"
     meta = dict(batch.meta or {})
     meta["progress_message"] = "Import kept without enrichment"
@@ -1936,15 +1956,19 @@ async def get_sourced_company_summary(
 @router.post("/companies/manual", response_model=SourcingBatchRead, status_code=202)
 async def create_manual_company(
     payload: ManualCompanyCreate,
-    current_user: AdminUser,
+    current_user: CurrentUser,
     background_tasks: BackgroundTasks,
     origin: str | None = Query(default=None, description="'marketing' = Marketing Inbound account."),
     skip_notify: bool = Query(default=False, include_in_schema=False),
     session: DBSession = None,
 ):
     marketing_mode = origin == "marketing"
+    if not is_marketing_operator(current_user, marketing_mode):
+        raise HTTPException(status_code=403, detail="Admin access required")
     if marketing_mode and not (payload.marketing_channel or "").strip():
         raise HTTPException(status_code=422, detail="Channel is required for Marketing Inbound accounts.")
+    if marketing_mode and not is_complete_channel(payload.marketing_channel, await current_channel_options(session)):
+        raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
     name = _clean_company_name(payload.name or "")
     if not name:
         raise HTTPException(status_code=400, detail="Company name is required")
@@ -3206,9 +3230,12 @@ async def export_sourced_contacts(
         .join(Company, Contact.company_id == Company.id)
         .where(Company.sourcing_batch_id.isnot(None))
         .where(
-            Company.lead_origin == "marketing"
+            or_(Company.lead_origin == "marketing", Contact.lead_origin == "marketing")
             if origin == "marketing"
-            else or_(Company.lead_origin.is_(None), Company.lead_origin != "marketing")
+            else and_(
+                not_marketing_only_account(),
+                or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"),
+            )
         )
         .order_by(Company.created_at.desc(), Contact.created_at.desc())
     )

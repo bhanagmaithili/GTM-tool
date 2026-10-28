@@ -16,20 +16,27 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
-from app.core.dependencies import AdminUser, CurrentUser, DBSession
+from app.core.dependencies import AdminOrMarketingUser, AdminUser, CurrentUser, DBSession
 from app.models.company import Company
 from app.models.company_stage_milestone import CompanyStageMilestone
 from app.models.contact import Contact
 from app.models.contact import ContactCreate, ContactRead
-from app.models.deal import Deal
+from app.models.deal import Deal, DealContact
 from app.models.sourcing_batch import SourcingBatch
 from app.models.user import User
 from app.repositories.contact import ContactRepository
 from app.repositories.company import CompanyRepository
-from app.services.marketing_origin import channel_label
+from app.services.marketing_origin import channel_label, current_channel_labels, current_channel_options, is_complete_channel
+from app.services.marketing_share import (
+    marketing_account_clause,
+    marketing_ae_id_expr,
+    marketing_owner_names,
+    marketing_sdr_id_expr,
+    is_shared_account,
+)
 
 router = APIRouter(prefix="/marketing", tags=["marketing"])
 
@@ -77,6 +84,8 @@ class AgingRow(BaseModel):
     days_waiting: int
     sdr_name: Optional[str] = None
     ae_name: Optional[str] = None
+    # A regular Account Sourcing account that also has marketing prospects.
+    shared: bool = False
 
 
 class MarketingFunnelResponse(BaseModel):
@@ -94,6 +103,7 @@ class FunnelAccountRow(BaseModel):
     added_at: str
     sdr_name: Optional[str] = None
     ae_name: Optional[str] = None
+    shared: bool = False
 
 
 def _added_at():
@@ -101,7 +111,8 @@ def _added_at():
 
 
 def _window(days: int):
-    clauses = [Company.lead_origin == "marketing", Company.deleted_at.is_(None)]
+    # Marketing-only accounts AND shared accounts (regular accounts that also have marketing prospects).
+    clauses = [marketing_account_clause(), Company.deleted_at.is_(None)]
     if days > 0:
         clauses.append(_added_at() >= datetime.utcnow() - timedelta(days=days))
     return clauses
@@ -119,7 +130,8 @@ def _step_clause(step: str):
     if step == "added":
         return None
     if step == "assigned":
-        return or_(Company.sdr_id.is_not(None), Company.assigned_to_id.is_not(None))
+        # The MARKETING owners: the normal AE/SDR for marketing-only accounts, the separate pair for shared ones.
+        return or_(marketing_sdr_id_expr().is_not(None), marketing_ae_id_expr().is_not(None))
     return Company.id.in_(_reached_subq(MILESTONE_FOR_STEP[step]))
 
 
@@ -134,6 +146,7 @@ async def marketing_funnel(
     days: int = Query(default=0, ge=0, le=3650, description="Only accounts added in the last N days; 0 = all time."),
 ):
     base = _window(days)
+    labels = await current_channel_labels(session)
 
     counts: dict[str, int] = {}
     for step in STEP_KEYS:
@@ -179,7 +192,7 @@ async def marketing_funnel(
     channels = sorted(
         (
             ChannelRow(
-                channel=channel_label(channel),
+                channel=channel_label(channel, labels),
                 channel_key=channel,
                 added=vals["added"],
                 assigned=vals["assigned"],
@@ -206,11 +219,12 @@ async def marketing_funnel(
         AgingRow(
             id=str(company.id),
             name=company.name,
-            channel=channel_label(company.marketing_channel) if company.marketing_channel else None,
+            channel=channel_label(company.marketing_channel, labels) if company.marketing_channel else None,
             added_at=added.isoformat(),
             days_waiting=max((now - added).days, 0),
-            sdr_name=company.sdr_name,
-            ae_name=company.assigned_rep_name or company.assigned_rep,
+            sdr_name=marketing_owner_names(company)[1],
+            ae_name=marketing_owner_names(company)[0],
+            shared=is_shared_account(company),
         )
         for company, added in (await session.execute(aging_stmt)).all()
     ]
@@ -229,6 +243,7 @@ async def marketing_funnel_accounts(
     channel: Optional[str] = Query(default=None, description="Raw stored channel (\"\" = unspecified); omit for all."),
 ):
     """The accounts behind one funnel step (drilldown)."""
+    labels = await current_channel_labels(session)
     stmt = CompanyRepository.visible_to(_user).add_columns(_added_at().label("added_at")).where(*_window(days))
     clause = _step_clause(step)
     if clause is not None:
@@ -243,166 +258,14 @@ async def marketing_funnel_accounts(
         FunnelAccountRow(
             id=str(company.id),
             name=company.name,
-            channel=channel_label(company.marketing_channel) if company.marketing_channel else None,
+            channel=channel_label(company.marketing_channel, labels) if company.marketing_channel else None,
             added_at=added.isoformat(),
-            sdr_name=company.sdr_name,
-            ae_name=company.assigned_rep_name or company.assigned_rep,
+            sdr_name=marketing_owner_names(company)[1],
+            ae_name=marketing_owner_names(company)[0],
+            shared=is_shared_account(company),
         )
         for company, added in (await session.execute(stmt)).all()
     ]
-
-
-# ── Move existing event-tagged records into Marketing Inbound ─────────────────
-#
-# An admin picks which event tags count as marketing; accounts carrying one of
-# them (with all their prospects) and individually tagged prospects get the
-# marketing mark and leave Prospecting / Account Sourcing. The move stamps
-# marketing_moved_at so it can be undone.
-
-
-class EventMoveOption(BaseModel):
-    event: str
-    accounts: int
-    prospects: int
-
-
-class EventMoveOptions(BaseModel):
-    events: list[EventMoveOption]
-    moved_accounts: int
-    moved_prospects: int
-
-
-class EventMovePayload(BaseModel):
-    events: list[str]
-    dry_run: bool = True
-
-
-class EventMoveResult(BaseModel):
-    dry_run: bool
-    accounts: int
-    prospects: int
-    accounts_with_deals: int
-
-
-class EventMoveUndoResult(BaseModel):
-    accounts: int
-    prospects: int
-
-
-@router.get("/event-move/options", response_model=EventMoveOptions)
-async def event_move_options(session: DBSession, _admin: AdminUser):
-    rows = (
-        await session.execute(
-            text(
-                """
-                SELECT e AS event,
-                       (SELECT count(DISTINCT c.id) FROM companies c
-                         WHERE c.deleted_at IS NULL AND c.lead_origin IS NULL AND e = ANY(c.events)) AS accounts,
-                       (SELECT count(DISTINCT k.id) FROM contacts k
-                         WHERE k.lead_origin IS NULL AND e = ANY(k.events)) AS prospects
-                FROM (
-                    SELECT DISTINCT unnest(events) AS e FROM companies WHERE deleted_at IS NULL
-                    UNION
-                    SELECT DISTINCT unnest(events) AS e FROM contacts
-                ) names
-                ORDER BY 2 DESC, 1
-                """
-            )
-        )
-    ).all()
-    moved_accounts = (
-        await session.execute(select(func.count(Company.id)).where(Company.marketing_moved_at.is_not(None)))
-    ).scalar_one()
-    moved_prospects = (
-        await session.execute(select(func.count(Contact.id)).where(Contact.marketing_moved_at.is_not(None)))
-    ).scalar_one()
-    return EventMoveOptions(
-        events=[EventMoveOption(event=r.event, accounts=r.accounts, prospects=r.prospects) for r in rows if r.event],
-        moved_accounts=moved_accounts,
-        moved_prospects=moved_prospects,
-    )
-
-
-async def _event_move_ids(session, admin, events: list[str]):
-    names = [e for e in (events or []) if (e or "").strip()]
-    if not names:
-        return [], [], 0
-    company_ids = [
-        row[0]
-        for row in (
-            await session.execute(
-                CompanyRepository.visible_to(admin, include_disabled=True)
-                .with_only_columns(Company.id)
-                .where(Company.lead_origin.is_(None), Company.events.overlap(names))
-            )
-        ).all()
-    ]
-    contact_stmt = (await ContactRepository.visible_to(session, admin)).with_only_columns(Contact.id).where(
-        Contact.lead_origin.is_(None)
-    )
-    tagged = Contact.events.overlap(names)
-    contact_stmt = contact_stmt.where(or_(tagged, Contact.company_id.in_(company_ids)) if company_ids else tagged)
-    contact_ids = [row[0] for row in (await session.execute(contact_stmt)).all()]
-    with_deals = 0
-    if company_ids:
-        with_deals = (
-            await session.execute(
-                select(func.count(func.distinct(Deal.company_id))).where(
-                    Deal.company_id.in_(company_ids), Deal.deleted_at.is_(None)
-                )
-            )
-        ).scalar_one()
-    return company_ids, contact_ids, with_deals
-
-
-@router.post("/event-move", response_model=EventMoveResult)
-async def event_move(payload: EventMovePayload, session: DBSession, admin: AdminUser):
-    company_ids, contact_ids, with_deals = await _event_move_ids(session, admin, payload.events)
-    if not payload.dry_run and (company_ids or contact_ids):
-        now = datetime.utcnow()
-        if company_ids:
-            await session.execute(
-                update(Company)
-                .where(Company.id.in_(company_ids))
-                .values(
-                    lead_origin="marketing",
-                    marketing_channel=func.coalesce(Company.marketing_channel, "Events"),
-                    marketing_added_at=Company.created_at,
-                    marketing_moved_at=now,
-                )
-            )
-        if contact_ids:
-            await session.execute(
-                update(Contact)
-                .where(Contact.id.in_(contact_ids))
-                .values(
-                    lead_origin="marketing",
-                    marketing_channel=func.coalesce(Contact.marketing_channel, "Events"),
-                    marketing_added_at=Contact.created_at,
-                    marketing_moved_at=now,
-                )
-            )
-        await session.commit()
-    return EventMoveResult(
-        dry_run=payload.dry_run,
-        accounts=len(company_ids),
-        prospects=len(contact_ids),
-        accounts_with_deals=with_deals,
-    )
-
-
-@router.post("/event-move/undo", response_model=EventMoveUndoResult)
-async def event_move_undo(session: DBSession, _admin: AdminUser):
-    """Put every record moved by "Import from event tags" back where it was."""
-    reset = dict(lead_origin=None, marketing_channel=None, marketing_added_at=None, marketing_moved_at=None)
-    companies = await session.execute(
-        update(Company).where(Company.marketing_moved_at.is_not(None)).values(**reset)
-    )
-    contacts = await session.execute(
-        update(Contact).where(Contact.marketing_moved_at.is_not(None)).values(**reset)
-    )
-    await session.commit()
-    return EventMoveUndoResult(accounts=companies.rowcount or 0, prospects=contacts.rowcount or 0)
 
 
 # ── Overall performance — marketing deals only ────────────────────────────────
@@ -450,6 +313,25 @@ class OverallDealRow(BaseModel):
     events: list[str] = []
 
 
+def _marketing_deal_clause():
+    """A deal counts as marketing when it is flagged, sits on a marketing-only account,
+    or sits on a SHARED account and is tied to a prospect that carries the marketing mark.
+
+    A shared account keeps its sourcing deals, so the account alone is not enough.
+    """
+    marketing_stakeholder = exists(
+        select(1)
+        .select_from(DealContact)
+        .join(Contact, Contact.id == DealContact.contact_id)
+        .where(DealContact.deal_id == Deal.id, Contact.lead_origin == "marketing")
+    )
+    return or_(
+        Deal.is_marketing_lead.is_(True),
+        Company.lead_origin == "marketing",
+        and_(Company.marketing_shared_at.is_not(None), marketing_stakeholder),
+    )
+
+
 def _overall_stmt(days: int, keys: list[str]):
     ae = aliased(User)
     stmt = (
@@ -474,7 +356,7 @@ def _overall_stmt(days: int, keys: list[str]):
             CompanyStageMilestone.milestone_key.in_(keys),
             Deal.pipeline_type == "deal",
             Deal.deleted_at.is_(None),
-            or_(Deal.is_marketing_lead.is_(True), Company.lead_origin == "marketing"),
+            _marketing_deal_clause(),
         )
     )
     if days > 0:
@@ -549,6 +431,8 @@ class ProspectWithAccountPayload(BaseModel):
     linkedin_url: Optional[str] = None
     additional_phones: Optional[Any] = None
     additional_notes: Optional[str] = None
+    assigned_to_id: Optional[UUID] = None
+    sdr_id: Optional[UUID] = None
 
 
 @router.post("/prospects/with-account", response_model=ContactRead, status_code=201)
@@ -556,7 +440,7 @@ async def add_prospect_with_new_account(
     payload: ProspectWithAccountPayload,
     background_tasks: BackgroundTasks,
     session: DBSession,
-    admin: AdminUser,
+    admin: AdminOrMarketingUser,
 ):
     """Marketing Inbound: the prospect's account isn't in the CRM yet.
 
@@ -579,6 +463,8 @@ async def add_prospect_with_new_account(
         raise HTTPException(status_code=422, detail="First name and last name are required.")
     if not (payload.marketing_channel or "").strip():
         raise HTTPException(status_code=422, detail="Channel is required.")
+    if not is_complete_channel(payload.marketing_channel, await current_channel_options(session)):
+        raise HTTPException(status_code=422, detail="Choose the channel's option too (for example the event or campaign).")
     email = (payload.email or "").strip()
     if email:
         clash = (await session.execute(ContactRepository.email_uniqueness_conflict(email))).scalar_one_or_none()
@@ -612,6 +498,8 @@ async def add_prospect_with_new_account(
             company_id=UUID(str(company_id)),
             marketing_channel=payload.marketing_channel,
             additional_notes=payload.additional_notes,
+            assigned_to_id=payload.assigned_to_id,
+            sdr_id=payload.sdr_id,
         ),
         session,
         admin,

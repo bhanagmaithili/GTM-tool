@@ -24,15 +24,21 @@ from app.models.marketing_assignment_reminder import MarketingAssignmentReminder
 REMINDER_DELAY = timedelta(hours=24)
 
 _ROLE_ATTRS = (("ae", "assigned_to_id"), ("sdr", "sdr_id"))
+# A shared account's marketing pair (regular accounts that also have marketing prospects).
+_SHARED_ROLE_ATTRS = (("ae", "marketing_ae_id"), ("sdr", "marketing_sdr_id"))
 
 
 def assignment_changes(company: Company, *, is_new: bool) -> list[tuple[str, object]]:
     """(role, user_id) pairs whose owner was just set or changed on a marketing account."""
-    if company.lead_origin != "marketing":
+    if company.lead_origin == "marketing":
+        attrs = _ROLE_ATTRS
+    elif company.marketing_shared_at is not None:
+        attrs = _SHARED_ROLE_ATTRS
+    else:
         return []
     state = inspect(company)
     out: list[tuple[str, object]] = []
-    for role, attr in _ROLE_ATTRS:
+    for role, attr in attrs:
         user_id = getattr(company, attr, None)
         if user_id is None:
             continue

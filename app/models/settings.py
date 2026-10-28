@@ -24,6 +24,9 @@ class WorkspaceSettings(SQLModel, table=True):
     # Shared editable event list (deal + Marketing Inbound dropdowns). None =
     # the built-in default list in app/services/event_options.py.
     event_options: Optional[list] = Field(default=None, sa_column=Column(JSON, nullable=True))
+    # Shared editable marketing channel list: [{value, label, hidden?}]. None =
+    # the built-in defaults in app/services/marketing_origin.py.
+    channel_options: Optional[list] = Field(default=None, sa_column=Column(JSON, nullable=True))
 
     # Legacy classic outreach cadence ([0, 3, 7] = Day 0 / 3 / 7) and AI
     # templates. Nothing reads them since Settings → Sequences

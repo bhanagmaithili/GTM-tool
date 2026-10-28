@@ -28,6 +28,7 @@ from app.models.company_stage_milestone import CompanyStageMilestone
 from app.models.deal_stage_history import DealStageHistory, DealStageHistoryRead
 from app.models.account_status_history import AccountStatusHistory
 from app.models.contact_disposition_history import ContactDispositionHistory
+from app.models.contact_audit import ContactAuditLog, ContactAuditLogRead, ContactAuditNoteCreate
 from app.models.angel import (
     AngelInvestor, AngelInvestorCreate, AngelInvestorRead, AngelInvestorUpdate,
     AngelMapping, AngelMappingCreate, AngelMappingRead, AngelMappingUpdate,
@@ -69,6 +70,9 @@ __all__ = [
     "DealStageHistory", "DealStageHistoryRead",
     "AccountStatusHistory",
     "ContactDispositionHistory",
+    "ContactAuditLog",
+    "ContactAuditLogRead",
+    "ContactAuditNoteCreate",
     "AngelInvestor", "AngelInvestorCreate", "AngelInvestorRead", "AngelInvestorUpdate",
     "AngelMapping", "AngelMappingCreate", "AngelMappingRead", "AngelMappingUpdate",
     "Reminder", "ReminderCreate", "ReminderRead", "ReminderUpdate",

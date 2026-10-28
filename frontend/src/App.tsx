@@ -167,6 +167,15 @@ export default function App() {
                       path="marketing-inbound/funnel"
                       element={<Navigate to="/marketing-inbound" replace />}
                     />
+                    {/* The classic Marketing Inbound's later names for its report tab. */}
+                    <Route
+                      path="marketing-inbound/report"
+                      element={<Navigate to="/marketing-inbound" replace />}
+                    />
+                    <Route
+                      path="marketing-inbound/record"
+                      element={<Navigate to="/marketing-inbound" replace />}
+                    />
                     <Route
                       path="marketing-inbound/accounts"
                       element={<AccountsRedirect origin="marketing" />}

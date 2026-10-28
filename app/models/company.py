@@ -120,6 +120,17 @@ class Company(CompanyBase, table=True):
     marketing_channel: Optional[str] = None
     marketing_added_at: Optional[datetime] = None
     marketing_moved_at: Optional[datetime] = None
+    # Shared accounts (regular Account Sourcing accounts that also have a
+    # Marketing Inbound prospect) keep their sourcing AE/SDR and carry a
+    # separate marketing AE/SDR. Marketing-only accounts use the normal
+    # AE/SDR columns as their marketing owners and leave these empty.
+    marketing_shared_at: Optional[datetime] = Field(default=None, index=True)
+    marketing_ae_id: Optional[UUID] = Field(default=None, foreign_key="users.id", index=True)
+    marketing_ae_name: Optional[str] = None
+    marketing_ae_email: Optional[str] = None
+    marketing_sdr_id: Optional[UUID] = Field(default=None, foreign_key="users.id", index=True)
+    marketing_sdr_name: Optional[str] = None
+    marketing_sdr_email: Optional[str] = None
     # Free-text quick notes SDRs keep on the account ("Outbound Summary"),
     # surfaced under the status control on the detail page.
     outbound_summary: Optional[str] = Field(default=None, sa_column=Column(Text))
@@ -261,6 +272,13 @@ class CompanyRead(CompanyBase):
     account_status_reason: Optional[str] = None
     lead_origin: Optional[str] = None
     marketing_channel: Optional[str] = None
+    marketing_shared_at: Optional[datetime] = None
+    marketing_ae_id: Optional[UUID] = None
+    marketing_ae_name: Optional[str] = None
+    marketing_ae_email: Optional[str] = None
+    marketing_sdr_id: Optional[UUID] = None
+    marketing_sdr_name: Optional[str] = None
+    marketing_sdr_email: Optional[str] = None
     outbound_summary: Optional[str] = None
     use_case: list[str] = []
     rep_feedback: Optional[str] = None
