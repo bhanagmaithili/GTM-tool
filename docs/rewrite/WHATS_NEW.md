@@ -14,7 +14,7 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 
 ## My day and tasks
 
-- **Do now** lists callbacks, sequence steps and tasks due today or up to a week late, oldest first. Each has its own button: Call, Email, LinkedIn, Done, Snooze or Move the callback.
+- **Do now** lists callbacks, sequence steps and tasks due today or up to a week late, oldest first. Each has its own button: Call, Review email, LinkedIn, WhatsApp, Done, Snooze or Move the callback. **Work through steps** takes you through every due sequence step one after another (← and → to move).
 - **Start calling** dials today's list back to back: save the call and the next one opens.
 - **Catch up** counts work that is more than a week overdue and links to it, so an old backlog never buries today.
 - My day also shows:
@@ -49,8 +49,13 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 
 ## Sequences and outreach
 
-- **Sequences** holds team and private cadences of email (sent by you or through an Instantly campaign), call and LinkedIn steps.
-- A prospect's **Outreach** tab shows the enrollment, each step's state and the step to do now. The AI sequence can be drafted, edited step by step, launched in Instantly, paused and resumed.
+- **Sequences** are built like a simple workflow: one column of steps, a "+" between them, and seven kinds of step: an automatic email from your Gmail, an email you check first, a call, LinkedIn, WhatsApp, another task, or adding them to an Instantly campaign. Each card says when it happens ("2 business days later · Day 3") and anything special ("Only if they have a phone number").
+- Start from a template (cold outbound, inbound follow-up, event follow-up, re-engage) or blank. **Preview** shows how it plays out for a real prospect, in their time zone, with their name filled in.
+- Emails go from your own Gmail as plain text, in each person's business hours, skipping weekends and holidays, at most 40 a day per mailbox. Follow-ups reply in the same thread. An email with a blank field waits for you instead of sending.
+- It stops on its own when they reply, bounce, opt out, book a meeting or a deal opens on their account, and pauses while they're out of office. Changing a live sequence makes a draft; publishing it makes a new version, and people already in it keep theirs.
+- **Zippy** can write an email for each person from the step's notes; it drafts only when you click, shows the cost first, and you check every draft before it sends.
+- Add people from a prospect, from a selection on Prospects, or everyone at an account (spaced a few days apart; when one replies, the others pause). Each sequence has **People** (who's where, who sends, how they replied) and **Results** (replies, positive replies, meetings and bounces, step by step; automatic and manual touches shown apart).
+- A prospect's **Outreach** tab shows every touch so far and their sequence step by step: change an email for them, send one you're checking, skip a step, pause or take them out, and mark how their reply went.
 - Log email, LinkedIn and WhatsApp touches from the prospect page.
 - **Email logs itself from your connected Gmail; Zippy CC is gone.** Connect every mailbox you send from (your beacon.li one, and beaconli.com if you use it) in Settings → Email & calendar. My day reminds you if one isn't connected or has stopped syncing. When a prospect answers your email, their sequence stops and the reply counts. Keep a personal correspondent out of the CRM with "Never log from my mailbox".
 
@@ -62,7 +67,7 @@ During the pilot, some people still see the old sidebar around the new pages. Th
   - **Buying committee**: who you know under each buying role, and the roles nobody covers;
   - **Buying signals**: Recotap intent and journey, news, the research's signals for and against, and warm intros through Beacon's angel investors;
   - **Sales brief**: a one-page AI read for the next call, kept on the account for the whole team;
-  - AI email drafts for people with no sequence yet;
+  - add everyone there to a sequence together;
   - opportunity details;
   - merge a duplicate, and delete.
 - Add an account by hand or import a CSV or XLSX; the Imports panel shows progress and failed rows. Admins get **Needs review** for owner conflicts and wrong domains.
@@ -125,10 +130,10 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 Settings is one searchable page:
 - **Pipeline**: each stage's funnel step, stall limit, win odds and rules.
 - **Fields & options**: every picklist (statuses, sources, dispositions, templates, Data room categories).
-- **Targets**: activity targets per role, the SDR target and scorecard colours.
-- **Outreach AI**: the AI sequence's steps.
+- **Sales plan**: every target, from SDR points and quotas to the weekly and monthly scorecard targets and colours. **General** holds the workspace time zone.
+- **Sequences**: sending hours and days, the daily cap per mailbox, holidays, and each mailbox's bounces (a mailbox that bounces too much pauses until someone resumes it).
 - **Reports**: preview any report, send a test to yourself, then the team. Each report has a rebuilt version that counts calls, meetings booked and emails the same way everywhere; **Compare** shows it beside the classic one for the same period, and its switch makes the scheduled email the rebuilt one. The pod rosters are edited here too.
-- **Integrations**: the report sender, tl;dv, ClickUp, Zippy's calendar, and **Inbound leads** keys for the website and LinkedIn senders.
+- **Integrations**: the report sender, tl;dv, Zippy's calendar, and **Inbound leads** keys for the website and LinkedIn senders.
 - **Roles & permissions**.
 - **AI usage**: spend by person, feature and day, plus the monthly limit.
 - **Team**, with **Team mailboxes** (whose Gmail is connected and syncing) and the never-log list for everyone's mailbox; **Trash**, job health and the danger zone.

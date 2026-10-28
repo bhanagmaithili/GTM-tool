@@ -1,4 +1,4 @@
-343 classic routes: 200 rebuilt, 134 nothing, 9 external.
+310 classic routes: 175 rebuilt, 126 nothing, 9 external.
 
 | Module | Rebuilt app | Classic shell | External | Nothing |
 |---|---|---|---|---|
@@ -23,7 +23,7 @@
 | `marketing.py` | 4 |  |  | 4 |
 | `meetings.py` | 13 |  |  | 3 |
 | `notifications.py` | 6 |  |  |  |
-| `outreach.py` | 14 |  |  | 6 |
+| `outreach.py` | 1 |  |  |  |
 | `performance.py` | 12 |  |  | 2 |
 | `personal_email_sync.py` | 5 |  | 1 | 1 |
 | `prospecting.py` |  |  |  | 2 |
@@ -31,8 +31,7 @@
 | `reminders.py` | 3 |  |  | 2 |
 | `sales_reports.py` | 1 |  |  | 6 |
 | `sales_resources.py` |  |  |  | 8 |
-| `sequences.py` | 8 |  |  | 2 |
-| `settings.py` | 33 |  | 1 | 9 |
+| `settings.py` | 29 |  | 1 | 9 |
 | `signals.py` | 1 |  |  | 3 |
 | `tasks.py` | 6 |  |  | 3 |
 | `tldv.py` |  |  |  | 3 |
@@ -122,12 +121,6 @@
 | `meetings.py` | GET | `/api/v1/meetings/prep-monitor` |
 | `meetings.py` | POST | `/api/v1/meetings/relink-unlinked` |
 | `meetings.py` | POST | `/api/v1/meetings/backfill-call-levels` |
-| `outreach.py` | POST | `/api/v1/outreach/instantly/bulk-add` |
-| `outreach.py` | POST | `/api/v1/outreach/bulk/{company_id}` |
-| `outreach.py` | GET | `/api/v1/outreach/contacts/{contact_id}/sequence` |
-| `outreach.py` | GET | `/api/v1/outreach/company/{company_id}` |
-| `outreach.py` | POST | `/api/v1/outreach/launch-contacts` |
-| `outreach.py` | GET | `/api/v1/outreach/launch-status/{sequence_id}` |
 | `performance.py` | GET | `/api/v1/performance/leaderboards` |
 | `performance.py` | GET | `/api/v1/performance/reps` |
 | `personal_email_sync.py` | GET | `/api/v1/personal-email-sync/threads/{deal_id}` |
@@ -149,8 +142,6 @@
 | `sales_resources.py` | GET | `/api/v1/resources/{resource_id}` |
 | `sales_resources.py` | PUT | `/api/v1/resources/{resource_id}` |
 | `sales_resources.py` | DELETE | `/api/v1/resources/{resource_id}` |
-| `sequences.py` | GET | `/api/v1/sequences/{sequence_id}/steps` |
-| `sequences.py` | GET | `/api/v1/sequences/contacts/{contact_id}/enrollment` |
 | `settings.py` | GET | `/api/v1/settings/workspace` |
 | `settings.py` | GET | `/api/v1/settings/deal-funnel` |
 | `settings.py` | PATCH | `/api/v1/settings/deal-funnel` |

@@ -11,12 +11,8 @@ from uuid import uuid4
 
 import pytest
 
-from app.api.v1.endpoints import sequences as seq_endpoint
 from app.clients.instantly import InstantlyClient
-from app.core.exceptions import ValidationError
 from app.models.contact import Contact
-from app.models.sequence import SequenceStep
-from app.models.task import Task
 from app.services import disposition_effects
 from app.services.disposition_effects import outreach_stop_reason
 
@@ -197,29 +193,3 @@ async def test_linkedin_meeting_stops_outreach(monkeypatch, no_side_systems):
     fake.remove_lead_from_campaigns.assert_awaited_once()
     fake.blocklist_email.assert_not_awaited()
     no_side_systems.assert_awaited_once()
-
-
-# ── Sequences "Add to Instantly" step ─────────────────────────────────────
-
-async def test_add_to_instantly_refuses_a_terminal_prospect(monkeypatch):
-    contact = Contact(id=uuid4(), first_name="Pat", last_name="Prospect", email="pat@acme.com",
-                      account_status="dnd")
-    step = SequenceStep(id=uuid4(), sequence_id=uuid4(), order=0, type="email", send_via="instantly",
-                        instantly_campaign_id="camp-1")
-    task = Task(id=uuid4(), entity_type="contact", entity_id=contact.id, title="Step 1/2: Email",
-                status="open", source="cadence", enrollment_id=uuid4(), step_id=step.id)
-    monkeypatch.setattr(seq_endpoint, "get_actionable_contact", AsyncMock(return_value=contact))
-    stop = AsyncMock(return_value=1)
-    monkeypatch.setattr(seq_endpoint, "stop_contact_enrollments", stop)
-    add_lead = AsyncMock()
-    monkeypatch.setattr("app.clients.instantly.InstantlyClient.add_lead", add_lead)
-
-    async def get(model, key):
-        return task if model is Task else step
-
-    session = SimpleNamespace(get=get, commit=AsyncMock())
-    with pytest.raises(ValidationError, match="do not contact"):
-        await seq_endpoint.add_task_contact_to_instantly(task.id, session, SimpleNamespace(id=uuid4()))
-    add_lead.assert_not_awaited()
-    stop.assert_awaited_once_with(session, contact_id=contact.id, reason="do not contact")
-    session.commit.assert_awaited_once()

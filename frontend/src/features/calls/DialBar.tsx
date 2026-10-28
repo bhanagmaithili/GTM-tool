@@ -3,7 +3,7 @@ import { BellRing, Linkedin, Mail, MessageCircle, PhoneCall, Settings2, Smartpho
 import { gmailCompose, safeLinkedIn, telHref } from "@/features/prospects/links";
 import type { ProspectDetail } from "@/shared/api/generated/model";
 import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Select, Tooltip } from "@/shared/ui";
-import type { TouchChannel } from "@/features/outreach/LogTouchDialog";
+import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { ringMyPhone, testMyPhone, whatsappHref } from "./dial";
 
 export interface DialSettings {

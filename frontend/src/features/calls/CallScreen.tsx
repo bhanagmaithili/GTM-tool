@@ -2,7 +2,7 @@ import { ArrowRight, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { LogTouchDialog, type TouchChannel } from "@/features/outreach/LogTouchDialog";
+import { LogTouchDialog, type TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { canEditProspect } from "@/features/prospects/access";
 import { LocalTime, OptionTag } from "@/features/prospects/ProspectCells";
 import { useGetCallOptions } from "@/shared/api/generated/calls/calls";

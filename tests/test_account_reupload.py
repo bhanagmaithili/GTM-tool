@@ -61,9 +61,7 @@ def env(monkeypatch):
     monkeypatch.setattr(account_sourcing, "_auto_create_angel_records", AsyncMock())
     apply = AsyncMock()
     monkeypatch.setattr(assignments, "_apply_company_assignment", apply)
-    plans: list = []
-    monkeypatch.setattr(account_sourcing, "refresh_contact_sequence_plan", lambda contact, company: plans.append(contact))
-    return SimpleNamespace(apply=apply, plans=plans, monkeypatch=monkeypatch)
+    return SimpleNamespace(apply=apply, monkeypatch=monkeypatch)
 
 
 def _existing_company(**extra):
@@ -124,7 +122,7 @@ async def test_conflicting_prospect_is_reported_and_left_untouched(env):
 
     assert existing.company_id == other.id
     assert existing.title is None
-    assert env.plans == []
+    assert not any(obj is existing for obj in session.added)
     account_sourcing._auto_create_angel_records.assert_not_awaited()
     assert any("conflict" in entry["error"] for entry in (session.batch.error_log or []))
 

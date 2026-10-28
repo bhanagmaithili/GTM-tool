@@ -1,5 +1,5 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Sparkles, UserSearch } from "lucide-react";
+import { ListPlus, UserSearch } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -24,12 +24,12 @@ const SHOWN = ["name_asc", "status", "persona", "call", "phone", "email", "local
 
 interface Props {
   account: { id: string; name: string };
-  /** Opens AI drafting for everyone here without a sequence; absent when the viewer can't edit the account. */
-  onDraftEmails?: () => void;
+  /** Adds everyone here to a sequence together; absent when the viewer can't edit the account. */
+  onSequence?: () => void;
 }
 
 /** Everyone at the account, including role mailboxes the main list hides: pick some to sequence, assign or enrich, or find more. */
-export function AccountProspects({ account, onDraftEmails }: Props) {
+export function AccountProspects({ account, onSequence }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const now = useNow();
@@ -67,9 +67,9 @@ export function AccountProspects({ account, onDraftEmails }: Props) {
           {prospects.data ? `${formatNumber(prospects.data.total)} ${prospects.data.total === 1 ? "person" : "people"} at ${account.name}` : " "}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {onDraftEmails && total ? (
-            <Button size="sm" onClick={onDraftEmails}>
-              <Sparkles /> Draft AI emails
+          {onSequence && total ? (
+            <Button size="sm" onClick={onSequence}>
+              <ListPlus /> Add everyone to a sequence
             </Button>
           ) : null}
           {canFindPeople(me) ? (

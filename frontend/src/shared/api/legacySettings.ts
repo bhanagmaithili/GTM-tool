@@ -1,7 +1,7 @@
 /**
  * Workspace settings still served by the classic /api/v1/settings and
  * /api/v1/performance/settings endpoints: pipeline lanes and funnel groups,
- * analytics targets and stage limits, outreach AI, meeting prep. Role
+ * analytics targets and stage limits, meeting prep. Role
  * permissions moved to /api/v2/access. The server checks who may change each one.
  */
 import { apiFetch } from "./http";
@@ -63,37 +63,6 @@ export const analyticsSettings = () => apiFetch<AnalyticsSettings>("/api/v1/perf
 /** Admins. The server merges top-level keys, so send each changed key whole. */
 export const setAnalyticsSettings = (changes: Partial<AnalyticsSettings>) =>
   apiFetch<AnalyticsSettings>("/api/v1/performance/settings", { method: "PUT", body: JSON.stringify(changes) });
-
-// ── Outreach AI ─────────────────────────────────────────────────────────────
-
-export type Channel = "email" | "call" | "linkedin";
-
-export interface StepTemplate {
-  step_number: number;
-  channel: Channel;
-  label: string;
-  goal: string;
-  subject_hint?: string | null;
-  body_template?: string | null;
-  prompt_hint?: string | null;
-}
-
-export interface OutreachContent {
-  general_prompt: string;
-  linkedin_prompt: string;
-  step_templates: StepTemplate[];
-}
-
-export interface OutreachTiming {
-  step_delays: number[];
-  steps_count: number;
-  steps: { step_number: number; day: number; channel: Channel }[];
-}
-
-export const outreachContent = () => apiFetch<OutreachContent>("/api/v1/settings/outreach-content");
-export const setOutreachContent = (content: OutreachContent) => apiFetch<OutreachContent>("/api/v1/settings/outreach-content", patch(content));
-export const outreachTiming = () => apiFetch<OutreachTiming>("/api/v1/settings/outreach");
-export const setOutreachTiming = (steps: OutreachTiming["steps"]) => apiFetch<OutreachTiming>("/api/v1/settings/outreach", patch({ steps }));
 
 // ── Meeting prep ────────────────────────────────────────────────────────────
 

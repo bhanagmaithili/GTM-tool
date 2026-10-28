@@ -18,10 +18,9 @@ engine. Celery tasks must also use ``task_session()`` rather than
 to whichever loop first used them, so a shared engine breaks on the second
 task run.
 
-Four variants in this package deliberately skip the orderly shutdown
-(``enrichment._run_async``, ``job_health_signals._run``,
-``transcribe_call._run_reaper``, and the inline loop in
-``cadence_scheduler``). They are left alone on purpose — switching them would
+Three variants in this package deliberately skip the orderly shutdown
+(``enrichment._run_async``, ``job_health_signals._run`` and
+``transcribe_call._run_reaper``). They are left alone on purpose — switching them would
 change shutdown behavior, which is a separate change needing its own testing.
 """
 from __future__ import annotations

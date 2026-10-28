@@ -117,6 +117,7 @@ def _build_raw_message(
     in_reply_to: str | None = None,
     references: str | None = None,
     include_footer: bool = True,
+    plain_only: bool = False,
 ) -> str:
     message = EmailMessage()
     message["To"] = to
@@ -130,6 +131,9 @@ def _build_raw_message(
         message["In-Reply-To"] = in_reply_to
         message["References"] = references or in_reply_to
     message.set_content(body)
+    if plain_only:
+        # Sequence emails: plain text only, as a person writes; no HTML part or footer for filters to weigh.
+        return base64.urlsafe_b64encode(message.as_bytes()).decode().rstrip("=")
     inner_html = html_body if html_body else _plain_text_to_html(body)
     footer = (
         '<hr style="border:none;border-top:1px solid #e5ebf3;margin:28px 0;">'
@@ -164,6 +168,7 @@ async def send_gmail_email(
     thread_id: str | None = None,
     include_footer: bool = True,
     want_message_id: bool = False,
+    plain_only: bool = False,
 ) -> tuple[dict[str, Any], dict]:
     if not _has_send_scope(token_data):
         return (
@@ -207,6 +212,7 @@ async def send_gmail_email(
         in_reply_to=in_reply_to,
         references=references,
         include_footer=include_footer,
+        plain_only=plain_only,
     )
 
     payload: dict[str, Any] = {"raw": raw}

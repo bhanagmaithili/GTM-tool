@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { TaskStepEmailMode } from './taskStepEmailMode';
 import type { TaskStepLinkedinCategory } from './taskStepLinkedinCategory';
 import type { TaskStepSendVia } from './taskStepSendVia';
 
@@ -11,12 +12,14 @@ import type { TaskStepSendVia } from './taskStepSendVia';
  * A sequence step this task stands for.
  */
 export interface TaskStep {
+  /** An email step: auto (sent for you) or review (you check it, then send). */
+  email_mode?: TaskStepEmailMode;
   linkedin_category: TaskStepLinkedinCategory;
   number: number;
   send_via: TaskStepSendVia;
   sequence_id: string;
   sequence_name: string;
   total: number;
-  /** email, call or linkedin */
+  /** email, call, linkedin, whatsapp, task or instantly */
   type: string;
 }

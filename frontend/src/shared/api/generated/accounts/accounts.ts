@@ -24,7 +24,6 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  AccountAiOutreach,
   AccountDetail,
   AccountEngagement,
   AccountExport,
@@ -642,107 +641,6 @@ export const useUpdateAccount = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Who still needs an AI email draft, and how many drafts are ready to launch.
- * @summary Get Account Ai Outreach
- */
-export const getGetAccountAiOutreachUrl = (accountId: string,) => {
-
-
-  
-
-  return `/api/v2/accounts/${accountId}/ai-outreach`
-}
-
-export const getAccountAiOutreach = async (accountId: string, options?: RequestInit): Promise<AccountAiOutreach> => {
-  
-  return apiFetch<AccountAiOutreach>(getGetAccountAiOutreachUrl(accountId),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-
-
-export const getGetAccountAiOutreachQueryKey = (accountId?: string,) => {
-    return [
-    `/api/v2/accounts/${accountId}/ai-outreach`
-    ] as const;
-    }
-
-    
-export const getGetAccountAiOutreachQueryOptions = <TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetAccountAiOutreachQueryKey(accountId);
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountAiOutreach>>> = ({ signal }) => getAccountAiOutreach(accountId, { signal, ...requestOptions });
-
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetAccountAiOutreachQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountAiOutreach>>>
-export type GetAccountAiOutreachQueryError = HTTPValidationError
-
-
-export function useGetAccountAiOutreach<TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(
- accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAccountAiOutreach>>,
-          TError,
-          Awaited<ReturnType<typeof getAccountAiOutreach>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAccountAiOutreach<TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(
- accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAccountAiOutreach>>,
-          TError,
-          Awaited<ReturnType<typeof getAccountAiOutreach>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAccountAiOutreach<TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(
- accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Account Ai Outreach
- */
-
-export function useGetAccountAiOutreach<TData = Awaited<ReturnType<typeof getAccountAiOutreach>>, TError = HTTPValidationError>(
- accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAiOutreach>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetAccountAiOutreachQueryOptions(accountId,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
-
-
-
-
-/**
  * The AI-written account brief the team shares, or null until someone writes one.
  * @summary Get Account Brief
  */

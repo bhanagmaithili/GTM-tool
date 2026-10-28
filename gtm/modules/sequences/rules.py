@@ -1,0 +1,177 @@
+"""Who may be enrolled, and when someone must leave a sequence. One set of rules, checked on enrolling and again
+right before every send and every task, so nobody gets an email after they replied, booked or opted out.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import Boolean, String, column, func, select, table
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
+from gtm.modules.deals import stages
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
+from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
+from gtm.platform.identity import UserRecord
+
+_deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String),
+               column("assigned_to_id", UUID), column("created_at"), column("deleted_at"))  # fmt: skip
+_deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
+_meetings = table("meetings", column("id", UUID), column("company_id", UUID), column("created_at"), column("status", String),
+                  column("is_internal", Boolean))  # fmt: skip
+_activities = table("activities", column("contact_id", UUID), column("created_by_id", UUID), column("created_at"), column("type", String))
+
+MEETING_DISPOSITIONS = {"demo_scheduled_booked", "meeting_confirmed"}
+STOP_DISPOSITIONS = {"do_not_contact_dnc", "contact_poor_fit", "connected_not_interested"}
+MEETING_FUNNEL = {"meeting_booked", "meeting_completed", "closed"}
+MEETING_STATUSES = {"meeting_booked", "meeting_done", "in_pipeline"}
+TOUCHES = ("email", "call", "linkedin", "whatsapp")
+
+
+def contact_stop(row: Any) -> str | None:
+    """Why this prospect must get no more outreach (a STOP_REASONS key), from their own record."""
+    disposition, status = (row.call_disposition or "").lower(), (row.account_status or "").lower()
+    funnel, email, linkedin = (row.sequence_status or "").lower(), (row.instantly_status or "").lower(), (row.linkedin_status or "").lower()
+    if disposition == "do_not_contact_dnc" or status == "dnd":
+        return "do_not_contact"
+    if "unsubscribed" in (funnel, email):
+        return "unsubscribed"
+    if "bounced" in (funnel, email):
+        return "bounced"
+    if disposition in MEETING_DISPOSITIONS or funnel in MEETING_FUNNEL or status in MEETING_STATUSES or linkedin == "meeting_booked":
+        return "meeting_booked"
+    if disposition in STOP_DISPOSITIONS or "not_interested" in (funnel, status, email) or linkedin == "meeting_rejected":
+        return "not_interested"
+    if funnel == "replied":
+        return "replied"
+    return None
+
+
+async def stop_now(session: AsyncSession, enrollment: EnrollmentRecord, settings: dict) -> str | None:
+    """Why ``enrollment`` must end now, or None. Checked before every send and every new task."""
+    contact = await session.get(ProspectRecord, enrollment.contact_id)
+    if contact is None:
+        return "removed"
+    if enrollment.replied_at:
+        return "replied"
+    if reason := contact_stop(contact):
+        return reason
+    if contact.company_id is None:
+        return None
+    account = await session.get(AccountRecord, contact.company_id)
+    if account is None or account.deleted_at is not None or (account.account_status or "").lower() in INACTIVE_STATUSES:
+        return "account_disabled"
+    since = enrollment.enrolled_at
+    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+    stops = {**settings, **((sequence.settings or {}) if sequence else {})}
+    if stops.get("stop_on_meeting", True):
+        booked = await session.scalar(select(func.count()).where(
+            _meetings.c.company_id == contact.company_id, _meetings.c.created_at > since, _meetings.c.is_internal.is_not(True),
+            func.coalesce(_meetings.c.status, "scheduled") != "cancelled",
+        ))  # fmt: skip
+        if booked:
+            return "meeting_booked"
+    if stops.get("stop_on_deal", True):
+        opened = await session.scalar(select(func.count()).where(
+            _deals.c.company_id == contact.company_id, _deals.c.created_at > since, _deals.c.deleted_at.is_(None)))  # fmt: skip
+        if opened:
+            return "deal_opened"
+    return None
+
+
+@dataclass
+class Check:
+    prospect_id: uuid.UUID
+    name: str
+    ok: bool
+    reason: str | None = None
+
+
+def may_enroll(actor_id: uuid.UUID, is_admin: bool, contact: ProspectRecord, account: AccountRecord | None) -> bool:
+    """Admins, or the prospect's or its account's AE or SDR: enrolling changes the prospect's outreach."""
+    owners = {contact.assigned_to_id, contact.sdr_id, *((account.assigned_to_id, account.sdr_id) if account else ())}
+    return is_admin or actor_id in owners
+
+
+async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, prospect_ids: list[uuid.UUID], emails: bool,
+                 settings: dict) -> list[Check]:  # fmt: skip
+    """Whether each person can join a sequence now, and if not, why, in plain words."""
+    contacts = {c.id: c for c in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(prospect_ids)))).all()}
+    account_ids = {c.company_id for c in contacts.values() if c.company_id}
+    accounts = {a.id: a for a in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(account_ids)))).all()} if account_ids else {}
+    busy = dict((await session.execute(
+        select(EnrollmentRecord.contact_id, SequenceRecord.name).join(SequenceRecord, SequenceRecord.id == EnrollmentRecord.sequence_id)
+        .where(EnrollmentRecord.contact_id.in_(prospect_ids), EnrollmentRecord.status.in_(OPEN_ENROLLMENT))
+    )).all())  # fmt: skip
+    pipeline = await stages.load(session)
+    open_deals = (await session.execute(
+        select(_deals.c.company_id, _deals.c.assigned_to_id, _deals.c.name).where(
+            _deals.c.company_id.in_(account_ids), _deals.c.deleted_at.is_(None), _deals.c.stage.not_in(pipeline.closed_ids))
+    )).all() if account_ids else []  # fmt: skip
+    deals_by_account: dict[uuid.UUID, list[Any]] = {}
+    for row in open_deals:
+        deals_by_account.setdefault(row.company_id, []).append(row)
+    days = int(settings.get("recent_contact_days") or 0)
+    recent: dict[uuid.UUID, Any] = {}
+    if days > 0:
+        since = datetime.utcnow() - timedelta(days=days)
+        rows = (await session.execute(
+            select(_activities.c.contact_id, _activities.c.created_by_id, func.max(_activities.c.created_at).label("at"))
+            .where(_activities.c.contact_id.in_(prospect_ids), _activities.c.created_at > since, _activities.c.type.in_(TOUCHES),
+                   _activities.c.created_by_id.is_not(None), _activities.c.created_by_id != actor_id)
+            .group_by(_activities.c.contact_id, _activities.c.created_by_id)
+        )).all()  # fmt: skip
+        for row in rows:
+            recent.setdefault(row.contact_id, row)
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(
+        UserRecord.id.in_({r.created_by_id for r in recent.values()})))).all()) if recent else {}  # fmt: skip
+
+    out = []
+    for prospect_id in prospect_ids:
+        contact = contacts.get(prospect_id)
+        if contact is None:
+            out.append(Check(prospect_id, "Unknown prospect", False, "This prospect doesn't exist any more."))
+            continue
+        name = " ".join(p for p in (contact.first_name, contact.last_name) if p) or contact.email or "Prospect"
+        account = accounts.get(contact.company_id) if contact.company_id else None
+        deals = deals_by_account.get(contact.company_id, []) if contact.company_id else []
+        reason = None
+        if not may_enroll(actor_id, is_admin, contact, account):
+            reason = "Only their AE or SDR, or an admin, can add them."
+        elif prospect_id in busy:
+            reason = f"Already in “{busy[prospect_id]}”."
+        elif stop := contact_stop(contact):
+            reason = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
+                      "meeting_booked": "A meeting is already booked.", "not_interested": "Marked not interested.",
+                      "replied": "They've already replied."}[stop]  # fmt: skip
+        elif emails and not (contact.email or "").strip():
+            reason = "No email address, and this sequence sends email."
+        elif (contact.instantly_status or "").lower() == "pushed":
+            reason = "In an Instantly campaign."
+        elif account is not None and (account.account_status or "").lower() in INACTIVE_STATUSES:
+            reason = "Their account is set aside."
+        elif deals and not any(d.assigned_to_id == actor_id for d in deals):
+            reason = f"Their account has an open deal ({deals[0].name})."
+        elif prospect_id in recent:
+            who = names.get(recent[prospect_id].created_by_id, "A teammate")
+            reason = f"{who} contacted them on {recent[prospect_id].at:%d %b}."
+        out.append(Check(prospect_id, name, reason is None, reason))
+    return out
+
+
+def owners_of(contact: ProspectRecord, account: AccountRecord | None) -> list[uuid.UUID]:
+    """Who works this prospect, SDR first: the default sender when a manager enrolls someone else's prospect."""
+    ordered = [contact.sdr_id, contact.assigned_to_id, *((account.sdr_id, account.assigned_to_id) if account else ())]
+    return [owner for owner in dict.fromkeys(ordered) if owner]
+
+
+def is_reply_from_company(sender_domain: str, account_domain: str | None) -> bool:
+    domain = (account_domain or "").lower().removeprefix("www.")
+    return bool(domain) and (sender_domain == domain or sender_domain.endswith(f".{domain}"))
+

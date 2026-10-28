@@ -8,7 +8,7 @@ import { isApiError } from "@/shared/api/http";
 import { humanize } from "@/shared/lib/format";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast, Tooltip } from "@/shared/ui";
-import type { TouchChannel } from "@/features/outreach/LogTouchDialog";
+import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { AskZippy } from "@/features/zippy/AskZippy";
 import { LocalTime, OptionTag } from "./ProspectCells";
 import { gmailCompose, safeLinkedIn, telHref } from "./links";

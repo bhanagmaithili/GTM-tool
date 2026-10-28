@@ -44,7 +44,8 @@ const ProspectRecordPage = lazy(
 );
 const DealsPage = lazy(() => import("@/features/deals/DealsPage"));
 const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
-const SequencesPage = lazy(() => import("@/features/outreach/SequencesPage"));
+const SequencesPage = lazy(() => import("@/features/sequences/SequencesPage"));
+const SequencePage = lazy(() => import("@/features/sequences/SequencePage"));
 const LeadInboxPage = lazy(() => import("@/features/intake/LeadInboxPage"));
 const NotFoundPage = lazy(() => import("@/app/NotFoundPage"));
 const MarketingPage = lazy(() => import("@/features/marketing/MarketingPage"));
@@ -149,6 +150,7 @@ export default function App() {
                     <Route path="contacts" element={<ProspectsRedirect />} />
                     <Route path="prospecting" element={<ProspectsRedirect />} />
                     <Route path="sequences" element={<SequencesPage />} />
+                    <Route path="sequences/:id" element={<SequencePage />} />
                     <Route
                       path="marketing-inbound"
                       element={<MarketingPage />}

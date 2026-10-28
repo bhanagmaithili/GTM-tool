@@ -1,10 +1,5 @@
 """
 Settings endpoints — workspace-level configuration.
-
-GET  /settings/outreach  → current outreach sequence defaults
-PATCH /settings/outreach → update step delays
-GET  /settings/outreach-content → current outreach AI templates and guidance
-PATCH /settings/outreach-content → update outreach AI templates and guidance
 """
 from datetime import datetime
 from urllib.parse import urlencode
@@ -27,11 +22,6 @@ from app.models.settings import (
     DealFunnelSettingsRead,
     DealFunnelSettingsUpdate,
     GmailConnectUrlRead,
-    OutreachContentSettingsRead,
-    OutreachContentSettingsUpdate,
-    OutreachSettingsRead,
-    OutreachSettingsUpdate,
-    OutreachTimingStep,
     PipelineSummarySettingsRead,
     PipelineSummarySettingsUpdate,
     PreMeetingAutomationSettingsRead,
@@ -95,54 +85,6 @@ from app.services.team_activity_report import (
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
-_DEFAULTS = [0, 3, 7]
-_DEFAULT_OUTREACH_CONTENT = {
-    "general_prompt": (
-        "Write concise enterprise outbound emails for Beacon.li. Personalize to the contact and company, "
-        "avoid hype, avoid fluff, and keep the CTA low-friction."
-    ),
-    "linkedin_prompt": (
-        "Keep LinkedIn notes conversational and specific to the person's role or recent company context."
-    ),
-    "step_templates": [
-        {
-            "step_number": 1,
-            "channel": "email",
-            "label": "Initial email",
-            "goal": "Start a personalized conversation with a specific reason for reaching out.",
-            "subject_hint": "Quick question about {{company_name}}",
-            "body_template": (
-                "Hi {{first_name}},\n\n"
-                "Noticed {{company_name}} is pushing on {{reason_to_reach_out}}. Beacon helps teams reduce "
-                "implementation drag without replacing the systems they already run.\n\n"
-                "Worth a quick compare?"
-            ),
-            "prompt_hint": "Open with a strong personalization point and end with a simple CTA.",
-        },
-        {
-            "step_number": 2,
-            "channel": "linkedin",
-            "label": "Follow-up",
-            "goal": "Make a light LinkedIn touch so the rep can stay visible between emails.",
-            "subject_hint": None,
-            "body_template": (
-                "Reference the contact's role, the first email, and one concrete reason to connect on LinkedIn."
-            ),
-            "prompt_hint": "Keep it short and human. This is a LinkedIn touch, not a full email.",
-        },
-        {
-            "step_number": 3,
-            "channel": "call",
-            "label": "Final touch",
-            "goal": "Give the SDR a concise call step with context and a reason to reach out live.",
-            "subject_hint": None,
-            "body_template": (
-                "Call this contact and reference the latest company signal plus the most relevant implementation pain Beacon can solve."
-            ),
-            "prompt_hint": "Make this feel like a live talk track the SDR can use during the call, not an email.",
-        },
-    ],
-}
 _DEFAULT_DEAL_FUNNEL = {
     "active": [
         "reprospect",
@@ -180,8 +122,6 @@ async def _get_or_create(session) -> WorkspaceSettings:
     if row is None:
         row = WorkspaceSettings(
             id=1,
-            outreach_step_delays=_DEFAULTS,
-            outreach_content_settings=_DEFAULT_OUTREACH_CONTENT,
             deal_funnel_config=_DEFAULT_DEAL_FUNNEL,
             deal_stage_settings=[dict(item) for item in DEFAULT_DEAL_STAGE_SETTINGS],
             prospect_funnel_config=_DEFAULT_PROSPECT_FUNNEL,
@@ -261,45 +201,6 @@ def _normalized_bucket_config(value: dict | None, default: dict[str, list[str]])
     )
 
 
-def _normalized_outreach_content(value: dict | None, step_count: int | None = None) -> OutreachContentSettingsRead:
-    raw = value if isinstance(value, dict) else {}
-    raw_steps = raw.get("step_templates")
-    steps = raw_steps if isinstance(raw_steps, list) and raw_steps else _DEFAULT_OUTREACH_CONTENT["step_templates"]
-    normalized_steps = []
-    for idx, step in enumerate(steps, start=1):
-        if not isinstance(step, dict):
-            continue
-        normalized_steps.append(
-            {
-                "step_number": int(step.get("step_number") or idx),
-                "channel": str(step.get("channel") or "email").strip().lower() or "email",
-                "label": str(step.get("label") or f"Step {idx}"),
-                "goal": str(step.get("goal") or ""),
-                "subject_hint": str(step.get("subject_hint") or "") or None,
-                "body_template": str(step.get("body_template") or "") or None,
-                "prompt_hint": str(step.get("prompt_hint") or "") or None,
-            }
-        )
-    if not normalized_steps:
-        normalized_steps = _DEFAULT_OUTREACH_CONTENT["step_templates"]
-    normalized_steps.sort(key=lambda step: step["step_number"])
-    target_steps = step_count or len(normalized_steps)
-    while len(normalized_steps) < target_steps:
-        last = normalized_steps[-1]
-        normalized_steps.append(
-            {
-                **last,
-                "step_number": len(normalized_steps) + 1,
-                "label": f"Step {len(normalized_steps) + 1}",
-            }
-        )
-    return OutreachContentSettingsRead(
-        general_prompt=str(raw.get("general_prompt") or _DEFAULT_OUTREACH_CONTENT["general_prompt"]),
-        linkedin_prompt=str(raw.get("linkedin_prompt") or _DEFAULT_OUTREACH_CONTENT["linkedin_prompt"]),
-        step_templates=normalized_steps,
-    )
-
-
 def _normalized_deal_funnel_config(value: dict | None) -> DealFunnelSettingsRead:
     normalized = _normalized_bucket_config(value, _DEFAULT_DEAL_FUNNEL)
     return DealFunnelSettingsRead(tofu=normalized.tofu, mofu=normalized.mofu, bofu=normalized.bofu)
@@ -348,11 +249,6 @@ async def get_workspace_settings(session: DBSession, _user: CurrentUser):
     normalized_deal_stages = normalize_deal_stage_settings(row.deal_stage_settings)
     return {
         "id": row.id,
-        "outreach_step_delays": row.outreach_step_delays or _DEFAULTS,
-        "outreach_content_settings": _normalized_outreach_content(
-            row.outreach_content_settings,
-            step_count=len(row.outreach_step_delays or _DEFAULTS),
-        ).model_dump(),
         "deal_stage_settings": normalized_deal_stages,
         "pipeline_summary": _normalized_pipeline_summary_settings(row).model_dump(),
         "pre_meeting_automation_settings": _normalized_pre_meeting_settings(
@@ -486,173 +382,6 @@ async def _report_sender_status(session: DBSession) -> ReportSenderSettingsRead:
         last_error=row.report_sender_last_error,
         has_send_scope=_has_scope(row.report_sender_token_data, GMAIL_SEND_SCOPE),
     )
-
-
-@router.get("/outreach", response_model=OutreachSettingsRead)
-async def get_outreach_settings(session: DBSession, _user: CurrentUser):
-    """Return the global outreach sequence timing defaults."""
-    row = await _get_or_create(session)
-    delays = row.outreach_step_delays or _DEFAULTS
-    content = _normalized_outreach_content(row.outreach_content_settings, step_count=len(delays))
-    steps = [
-        OutreachTimingStep(
-            step_number=index,
-            day=delay,
-            channel=(content.step_templates[index - 1].channel if index - 1 < len(content.step_templates) else "email"),
-        )
-        for index, delay in enumerate(delays, start=1)
-    ]
-    return OutreachSettingsRead(step_delays=delays, steps_count=len(delays), steps=steps)
-
-
-@router.patch("/outreach", response_model=OutreachSettingsRead)
-async def update_outreach_settings(body: OutreachSettingsUpdate, session: DBSession, _user: CurrentUser):
-    """
-    Update global outreach step delays.
-    Accepts a list of integers — one per step, in days from sequence start.
-    E.g. [0, 4, 10] → send on Day 0, Day 4, Day 10.
-    """
-    raw_steps = body.steps or [
-        OutreachTimingStep(step_number=index, day=delay, channel="email")
-        for index, delay in enumerate(body.step_delays, start=1)
-    ]
-
-    if len(raw_steps) < 1 or len(raw_steps) > 20:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=422, detail="steps must have 1–20 entries")
-
-    normalized_steps: list[OutreachTimingStep] = []
-    last_day = -1
-    for index, step in enumerate(sorted(raw_steps, key=lambda item: item.step_number), start=1):
-        channel = step.channel.strip().lower() if step.channel else "email"
-        if channel not in {"email", "call", "linkedin"}:
-            raise HTTPException(status_code=422, detail="step channel must be email, call, or linkedin")
-        if step.day < 0:
-            raise HTTPException(status_code=422, detail="step day must be 0 or greater")
-        if step.day < last_day:
-            raise HTTPException(status_code=422, detail="step days must be in ascending order")
-        normalized_steps.append(OutreachTimingStep(step_number=index, day=step.day, channel=channel))
-        last_day = step.day
-
-    row = await _get_or_create(session)
-    row.outreach_step_delays = [step.day for step in normalized_steps]
-    content = _normalized_outreach_content(row.outreach_content_settings, step_count=len(normalized_steps))
-    updated_templates = []
-    for index, step in enumerate(normalized_steps, start=1):
-        template = content.step_templates[index - 1]
-        updated_templates.append(
-            {
-                "step_number": index,
-                "channel": step.channel,
-                "label": template.label,
-                "goal": template.goal,
-                "subject_hint": template.subject_hint,
-                "body_template": template.body_template,
-                "prompt_hint": template.prompt_hint,
-            }
-        )
-    row.outreach_content_settings = {
-        **(row.outreach_content_settings or {}),
-        "step_templates": updated_templates,
-    }
-    session.add(row)
-    await session.commit()
-    await session.refresh(row)
-
-    # Propagate the new cadence to every prospect that hasn't started a
-    # sequence yet — their progress tracker renders from sequence_plan.steps,
-    # so without this refresh they'd still show the old channel labels.
-    # Contacts already in flight (launched / replied / meeting_booked / etc.)
-    # are protected by the guard inside refresh_contact_sequence_plan.
-    from app.models.contact import Contact
-    from app.models.company import Company
-    from app.repositories.contact import ContactRepository
-    from app.services.account_sourcing import (
-        _workspace_step_schedule,
-        refresh_contact_sequence_plan,
-    )
-
-    ws_schedule = _workspace_step_schedule(
-        row.outreach_step_delays, row.outreach_content_settings
-    )
-    refreshed_count = 0
-    if ws_schedule:
-        stmt = ContactRepository.unscoped_for_background_job(
-            "workspace cadence change refreshes every not-yet-started prospect"
-        ).where(
-            Contact.instantly_campaign_id.is_(None),
-            (Contact.sequence_status.is_(None) | Contact.sequence_status.in_(["ready", "research_needed", ""])),
-        )
-        contacts_to_refresh = (await session.execute(stmt)).scalars().all()
-        company_cache: dict = {}
-        for contact in contacts_to_refresh:
-            if not contact.company_id:
-                continue
-            company = company_cache.get(contact.company_id)
-            if company is None:
-                company = await session.get(Company, contact.company_id)
-                company_cache[contact.company_id] = company
-            if not company:
-                continue
-            refresh_contact_sequence_plan(contact, company, workspace_schedule=ws_schedule)
-            session.add(contact)
-            refreshed_count += 1
-        if refreshed_count:
-            await session.commit()
-
-    delays = row.outreach_step_delays
-    return OutreachSettingsRead(step_delays=delays, steps_count=len(delays), steps=normalized_steps)
-
-
-@router.get("/outreach-content", response_model=OutreachContentSettingsRead)
-async def get_outreach_content_settings(session: DBSession, _user: CurrentUser):
-    row = await _get_or_create(session)
-    step_count = len(row.outreach_step_delays or _DEFAULTS)
-    return _normalized_outreach_content(row.outreach_content_settings, step_count=step_count)
-
-
-@router.patch("/outreach-content", response_model=OutreachContentSettingsRead)
-async def update_outreach_content_settings(
-    body: OutreachContentSettingsUpdate,
-    session: DBSession,
-    _user: CurrentUser,
-):
-    if len(body.step_templates) < 1 or len(body.step_templates) > 20:
-        raise HTTPException(status_code=422, detail="step_templates must have 1–20 entries")
-
-    seen_numbers: set[int] = set()
-    normalized_steps = []
-    for idx, step in enumerate(sorted(body.step_templates, key=lambda item: item.step_number), start=1):
-        if step.step_number < 1 or step.step_number > 10:
-            raise HTTPException(status_code=422, detail="step_number must be between 1 and 10")
-        if step.step_number in seen_numbers:
-            raise HTTPException(status_code=422, detail="step_numbers must be unique")
-        seen_numbers.add(step.step_number)
-        channel = (step.channel or "email").strip().lower()
-        if channel not in {"email", "call", "linkedin"}:
-            raise HTTPException(status_code=422, detail="step channel must be email, call, or linkedin")
-        normalized_steps.append(
-            {
-                "step_number": step.step_number,
-                "channel": channel,
-                "label": step.label.strip() or f"Step {idx}",
-                "goal": step.goal.strip(),
-                "subject_hint": (step.subject_hint or "").strip() or None,
-                "body_template": (step.body_template or "").strip() or None,
-                "prompt_hint": (step.prompt_hint or "").strip() or None,
-            }
-        )
-
-    row = await _get_or_create(session)
-    row.outreach_content_settings = {
-        "general_prompt": body.general_prompt.strip(),
-        "linkedin_prompt": body.linkedin_prompt.strip(),
-        "step_templates": normalized_steps,
-    }
-    session.add(row)
-    await session.commit()
-    await session.refresh(row)
-    return _normalized_outreach_content(row.outreach_content_settings)
 
 
 @router.get("/deal-funnel", response_model=DealFunnelSettingsRead)

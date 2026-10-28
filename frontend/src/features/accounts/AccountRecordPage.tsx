@@ -109,7 +109,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
               <AccountTimeline accountId={account.id} />
             </TabsContent>
             <TabsContent value="prospects" className="py-5">
-              <AccountProspects account={{ id: account.id, name: account.name }} onDraftEmails={canEdit ? () => setDialog("draft") : undefined} />
+              <AccountProspects account={{ id: account.id, name: account.name }} onSequence={canEdit ? () => setDialog("sequence") : undefined} />
             </TabsContent>
             <TabsContent value="deals" className="flex flex-col gap-5 py-5">
               <AccountDeals account={{ id: account.id, name: account.name }} />
@@ -133,7 +133,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
           <StatusDialog account={account} options={options} open={changingStatus} onOpenChange={setChangingStatus} />
         </>
       ) : null}
-      {dialog ? <AccountDialogs account={{ id: account.id, name: account.name }} dialog={dialog} onClose={() => setDialog(null)} onSwitch={setDialog} /> : null}
+      {dialog ? <AccountDialogs account={{ id: account.id, name: account.name }} dialog={dialog} onClose={() => setDialog(null)} /> : null}
     </Page>
   );
 }

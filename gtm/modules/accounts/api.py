@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
 from gtm.modules.accounts import opportunity, service
-from gtm.modules.accounts.briefing import AccountAiOutreach, AccountBrief, account_brief, ai_outreach
+from gtm.modules.accounts.briefing import AccountBrief, account_brief
 from gtm.modules.accounts.engagement import account_engagement
 from gtm.modules.accounts.export import MAX_ROWS, export_csv
 from gtm.modules.accounts.facets import CONTINENT_LABELS, VERDICT_LABELS
@@ -209,12 +209,6 @@ async def get_account_brief(account_id: uuid.UUID, session: DbSession, _actor: C
 async def get_account_research(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountResearch | None:
     """The AI research's playbook: opener, approach, next steps, implementation cycle, competitors; null until researched."""
     return await account_research(session, account_id)
-
-
-@router.get("/{account_id}/ai-outreach", response_model=AccountAiOutreach)
-async def get_account_ai_outreach(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountAiOutreach:
-    """Who still needs an AI email draft, and how many drafts are ready to launch."""
-    return await ai_outreach(session, account_id)
 
 
 @router.get("/{account_id}/opportunity", response_model=opportunity.AccountOpportunity)

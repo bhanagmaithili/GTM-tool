@@ -1,4 +1,4 @@
-import type { TouchChannel } from "@/features/outreach/LogTouchDialog";
+import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { TaskRow } from "@/features/tasks/TaskRow";
 import type { TaskActions } from "@/features/tasks/useTaskActions";
 import type { FollowUp, TaskItem } from "@/shared/api/generated/model";

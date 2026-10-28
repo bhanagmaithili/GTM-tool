@@ -25,8 +25,10 @@ class WorkspaceSettings(SQLModel, table=True):
     # the built-in default list in app/services/event_options.py.
     event_options: Optional[list] = Field(default=None, sa_column=Column(JSON, nullable=True))
 
-    # Outreach sequence defaults
-    # e.g. [0, 3, 7] means Step 1 on Day 0, Step 2 on Day 3, Step 3 on Day 7
+    # Legacy classic outreach cadence ([0, 3, 7] = Day 0 / 3 / 7) and AI
+    # templates. Nothing reads them since Settings → Sequences
+    # (/api/v2/sequences/settings) replaced them; retained only to preserve
+    # existing DB rows.
     outreach_step_delays: list[int] = Field(
         default=[0, 3, 7],
         sa_column=Column(JSON, nullable=False, server_default="[0, 3, 7]"),
@@ -277,44 +279,6 @@ class ZippySystemPromptRead(SQLModel):
 
 class ZippySystemPromptUpdate(SQLModel):
     prompt: str
-
-class OutreachSettingsRead(SQLModel):
-    step_delays: list[int]
-    steps_count: int
-    steps: list["OutreachTimingStep"] = Field(default_factory=list)
-
-
-class OutreachSettingsUpdate(SQLModel):
-    step_delays: list[int] = Field(default_factory=list)
-    steps: list["OutreachTimingStep"] = Field(default_factory=list)
-
-
-class OutreachTimingStep(SQLModel):
-    step_number: int
-    day: int
-    channel: str = "email"
-
-
-class OutreachTemplateStep(SQLModel):
-    step_number: int
-    channel: str = "email"
-    label: str
-    goal: str
-    subject_hint: Optional[str] = None
-    body_template: Optional[str] = None
-    prompt_hint: Optional[str] = None
-
-
-class OutreachContentSettingsRead(SQLModel):
-    general_prompt: str
-    linkedin_prompt: str
-    step_templates: list[OutreachTemplateStep]
-
-
-class OutreachContentSettingsUpdate(SQLModel):
-    general_prompt: str
-    linkedin_prompt: str
-    step_templates: list[OutreachTemplateStep]
 
 
 class DealFunnelSettingsRead(SQLModel):

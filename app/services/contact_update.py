@@ -49,14 +49,10 @@ async def apply_contact_update(
 ) -> Contact:
     """Apply a ContactUpdate payload (``model_dump(exclude_unset=True)``) and commit.
 
-    ``refresh_sourcing_fields`` additionally rebuilds the prospect's sequence
-    plan and the account's prospecting aggregates — what the account-sourcing
-    page reads back after the edit.
+    ``refresh_sourcing_fields`` additionally rebuilds the account's prospecting
+    aggregates — what the account-sourcing page reads back after the edit.
     """
-    from app.services.account_sourcing import (
-        refresh_company_prospecting_fields,
-        refresh_contact_sequence_plan,
-    )
+    from app.services.account_sourcing import refresh_company_prospecting_fields
     from app.services.contact_disposition_history import record_disposition_change
     from app.services.contact_status_reason import resolve_contact_status_reason, status_reason_note
     from app.services.disposition_effects import (
@@ -105,9 +101,6 @@ async def apply_contact_update(
         )
         if inferred:
             contact.timezone = inferred
-
-    if refresh_sourcing_fields and company is not None:
-        refresh_contact_sequence_plan(contact, company)
 
     contact.updated_at = datetime.utcnow()
     if status_reason:

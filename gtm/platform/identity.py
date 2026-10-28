@@ -42,6 +42,8 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("prospect_migration", "Import prospects", "Upload a spreadsheet or CSV of prospects and map its columns.", "Data", ("ae", "sdr")),
     Permission("run_pre_meeting_intel", "Run meeting prep", "Generate a meeting's research, pre-brief and demo strategy on demand.", "Selling", ("ae",)),
     Permission("approve_leads", "Approve inbound leads", "Accept or reject leads in the lead inbox.", "Selling"),
+    Permission("manage_sequences", "Set sending rules", "Each mailbox's daily email limit, sending hours and holidays, and turning a mailbox "
+               "back on after bounces.", "Selling"),
     Permission("manage_users", "Manage teammates", "Add teammates, change their role and deactivate them. Only admins make admins.", "Team"),
     Permission("view_team_scorecards", "See everyone's scorecard", "Read every person's sales-plan points and attainment, and get alerts that quote them.",
                "Team"),

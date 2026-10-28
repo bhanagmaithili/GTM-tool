@@ -21,10 +21,8 @@ from app.schemas.common import PaginatedResponse
 from app.models.user import User
 from app.services.account_sourcing import (
     _find,
-    load_workspace_sequence_schedule,
     parse_prospect_upload_file,
     refresh_company_prospecting_fields,
-    refresh_contact_sequence_plan,
     row_to_company_fields,
     row_to_contact_fields,
 )
@@ -541,16 +539,9 @@ async def create_contact(
     if not contact.persona:
         contact.persona = classify_persona(contact)
 
-    # Seed the prospect's progress tracker using the workspace's current
-    # Sequence Settings (Email D0 / LinkedIn D3 / Call D7 etc). This only
-    # runs for fresh prospects — the refresh helper refuses to overwrite
-    # the plan once the sequence has started.
     company_for_tz = None
     if contact.company_id:
         company_for_tz = company
-        if company_for_tz:
-            ws_schedule = await load_workspace_sequence_schedule(session)
-            refresh_contact_sequence_plan(contact, company_for_tz, workspace_schedule=ws_schedule)
 
     # Infer timezone from phone country-code + company HQ when the rep
     # didn't supply one. Saves the "where are they / when should I call"
@@ -935,10 +926,6 @@ async def import_contacts_csv(
     if not rows:
         raise HTTPException(status_code=400, detail="No rows found in the upload")
 
-    # Load the workspace sequence schedule once so every imported prospect's
-    # progress tracker reflects the current Email/Call/LinkedIn cadence.
-    ws_schedule = await load_workspace_sequence_schedule(session)
-
     created_count = 0
     updated_count = 0
     skipped_count = 0
@@ -1263,8 +1250,6 @@ async def import_contacts_csv(
             if changed or not existing.persona:
                 existing.persona = classify_persona(existing)
                 existing.updated_at = datetime.utcnow()
-                if company:
-                    refresh_contact_sequence_plan(existing, company, workspace_schedule=ws_schedule)
                 session.add(existing)
                 updated_count += 1
             else:
@@ -1335,8 +1320,6 @@ async def import_contacts_csv(
                     continue
             if was_created:
                 contact.persona = classify_persona(contact)
-                if company:
-                    refresh_contact_sequence_plan(contact, company, workspace_schedule=ws_schedule)
                 created_count += 1
                 if marketing_mode:
                     mkt_new_prospects.append({
@@ -1368,8 +1351,6 @@ async def import_contacts_csv(
                     setattr(contact, key, value)
                 contact.persona = classify_persona(contact)
                 contact.updated_at = datetime.utcnow()
-                if company:
-                    refresh_contact_sequence_plan(contact, company, workspace_schedule=ws_schedule)
                 updated_count += 1
             session.add(contact)
             if email:

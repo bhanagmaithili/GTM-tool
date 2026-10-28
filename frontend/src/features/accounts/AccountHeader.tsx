@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BrainCircuit, ChevronRight, Combine, Copy, ExternalLink, Flag, MoreHorizontal, Pencil, RefreshCw, Rocket, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, BrainCircuit, ChevronRight, Combine, Copy, ExternalLink, Flag, ListPlus, MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model";
@@ -122,11 +122,8 @@ export function AccountHeader({ account, options, canEdit, isAdmin, backTo, onCh
                   <MenuItem disabled={enrich.isPending} onSelect={() => enrich.mutate({ accountId: account.id })}>
                     <RefreshCw /> Enrich from Apollo (1 credit)
                   </MenuItem>
-                  <MenuItem onSelect={() => onDialog("draft")}>
-                    <Sparkles /> Draft AI emails (1 AI call each)
-                  </MenuItem>
-                  <MenuItem onSelect={() => onDialog("launch")}>
-                    <Rocket /> Launch email campaign
+                  <MenuItem onSelect={() => onDialog("sequence")}>
+                    <ListPlus /> Add everyone to a sequence
                   </MenuItem>
                   <MenuSeparator />
                 </>

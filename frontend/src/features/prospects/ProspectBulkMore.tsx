@@ -2,19 +2,16 @@ import { BellPlus, CalendarDays, ListPlus, MoreHorizontal, Trash2 } from "lucide
 import { useState } from "react";
 
 import { defaultFollowUp, fromLocalInput } from "@/features/calls/callRules";
-import { useListSequences } from "@/shared/api/generated/outreach/outreach";
+import { EnrollDialog } from "@/features/sequences/EnrollDialog";
 import type { MeRead, ProspectListItem, ProspectOptions } from "@/shared/api/generated/model";
 import { createReminders } from "@/shared/api/legacyCalls";
-import { enrollProspect } from "@/shared/api/legacyOutreach";
 import { deleteProspects, tagEvent } from "@/shared/api/legacyProspects";
 import { formatNumber } from "@/shared/lib/format";
 import type { Selection } from "@/shared/lib/useRowSelection";
-import { Button, Dialog, Field, Input, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Select, toast } from "@/shared/ui";
+import { Button, Dialog, Field, Input, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, toast } from "@/shared/ui";
 import { useRefreshProspects } from "./useRefreshProspects";
 
 type Action = "sequence" | "followup" | "event" | "delete";
-const MAX_ENROLL = 500;
-const PARALLEL = 5;
 
 function chunks<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, index * size + size));
@@ -31,10 +28,8 @@ interface Props {
 /** The rarer bulk actions: start a sequence, set follow-ups, tag an event, delete. */
 export function ProspectBulkMore({ selection, options, me }: Props) {
   const refresh = useRefreshProspects();
-  const sequences = useListSequences({ query: { staleTime: 60_000 } });
   const [action, setAction] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sequenceId, setSequenceId] = useState("");
   const [followUp, setFollowUp] = useState(() => defaultFollowUp(10));
   const [note, setNote] = useState("Follow-up");
   const [event, setEvent] = useState("");
@@ -54,19 +49,6 @@ export function ProspectBulkMore({ selection, options, me }: Props) {
       setBusy(false);
     }
   };
-
-  const enroll = () =>
-    run(async (ids) => {
-      if (ids.length > MAX_ENROLL) throw new Error(`Enroll at most ${MAX_ENROLL} at a time; narrow the filters first`);
-      let added = 0;
-      const failed: string[] = [];
-      for (const batch of chunks(ids, PARALLEL)) {
-        const results = await Promise.allSettled(batch.map((id) => enrollProspect(id, sequenceId)));
-        results.forEach((result) => (result.status === "fulfilled" ? (added += 1) : failed.push(result.reason instanceof Error ? result.reason.message : "failed")));
-      }
-      const reasons = [...new Set(failed)].slice(0, 2).join("; ");
-      return `${plural(added, "prospect")} added to the sequence${failed.length ? `; ${formatNumber(failed.length)} skipped (${reasons})` : ""}`;
-    });
 
   const remind = () =>
     run(async (ids) => {
@@ -120,16 +102,22 @@ export function ProspectBulkMore({ selection, options, me }: Props) {
           ) : null}
         </MenuContent>
       </Menu>
+      {action === "sequence" ? (
+        <EnrollDialog
+          resolve={async () => (await selection.resolve()).map((row) => row.id)}
+          onClose={() => setAction(null)}
+          onDone={() => {
+            selection.clear();
+            refresh();
+          }}
+        />
+      ) : null}
       <Dialog
-        open={action !== null}
+        open={action !== null && action !== "sequence"}
         onOpenChange={(open) => !open && !busy && setAction(null)}
-        title={
-          action === "sequence" ? `Add ${count} to a sequence` : action === "followup" ? `Set a follow-up for ${count}` : action === "event" ? `Tag ${count} with an event` : `Delete ${count} prospects?`
-        }
+        title={action === "followup" ? `Set a follow-up for ${count}` : action === "event" ? `Tag ${count} with an event` : `Delete ${count} prospects?`}
         description={
-          action === "sequence"
-            ? "Each gets step 1 in Tasks. Anyone already in a sequence, or marked DNC, booked or bounced, is skipped."
-            : action === "followup"
+          action === "followup"
               ? "One reminder per prospect, for whoever owns them."
               : action === "event"
                 ? "Their accounts are tagged too, for event reporting."
@@ -141,23 +129,14 @@ export function ProspectBulkMore({ selection, options, me }: Props) {
           <Button
             variant={action === "delete" ? "danger" : "primary"}
             loading={busy}
-            disabled={(action === "sequence" && !sequenceId) || (action === "event" && !event.trim())}
-            onClick={() => void (action === "sequence" ? enroll() : action === "followup" ? remind() : action === "event" ? tag() : remove())}
+            disabled={action === "event" && !event.trim()}
+            onClick={() => void (action === "followup" ? remind() : action === "event" ? tag() : remove())}
           >
             {action === "delete" ? "Delete" : "Apply"}
           </Button>
         }
       >
-        {action === "sequence" ? (
-          <Select aria-label="Sequence" value={sequenceId} onChange={(e) => setSequenceId(e.target.value)}>
-            <option value="">Pick a sequence…</option>
-            {sequences.data?.map((sequence) => (
-              <option key={sequence.id} value={sequence.id} disabled={!sequence.step_count}>
-                {sequence.name} · {sequence.step_count} steps
-              </option>
-            ))}
-          </Select>
-        ) : action === "followup" ? (
+        {action === "followup" ? (
           <div className="flex flex-col gap-3">
             <Field label="When">
               <Input type="datetime-local" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />

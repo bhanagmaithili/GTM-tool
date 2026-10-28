@@ -50,7 +50,6 @@ from app.services.account_sourcing import (
     append_company_activity_log,
     merge_company_from_upload,
     parse_tabular_file,
-    refresh_contact_sequence_plan,
     refresh_company_prospecting_fields,
     row_to_company_fields,
     row_to_contact_fields,
@@ -774,9 +773,6 @@ def _contact_export_row(company: Company, contact: Contact) -> dict[str, str]:
     profile = company.prospecting_profile if isinstance(company.prospecting_profile, dict) else {}
     warm_path = contact.warm_intro_path if isinstance(contact.warm_intro_path, dict) else {}
     talking_points = contact.talking_points if isinstance(contact.talking_points, list) else []
-    enrichment = contact.enrichment_data if isinstance(contact.enrichment_data, dict) else {}
-    sequence_plan = enrichment.get("sequence_plan") if isinstance(enrichment.get("sequence_plan"), dict) else {}
-    sequence_steps = sequence_plan.get("steps") if isinstance(sequence_plan.get("steps"), list) else []
     return {
         "company_id": str(company.id),
         "company_name": company.name,
@@ -809,14 +805,6 @@ def _contact_export_row(company: Company, contact: Contact) -> dict[str, str]:
         "account_thesis": company.account_thesis or "",
         "why_now": company.why_now or "",
         "beacon_angle": company.beacon_angle or "",
-        "sequence_family": str(sequence_plan.get("sequence_family") or ""),
-        "sequence_goal": str(sequence_plan.get("goal") or ""),
-        "sequence_hooks": " | ".join(str(item).strip() for item in sequence_plan.get("personalization_hooks", []) if str(item).strip()) if isinstance(sequence_plan.get("personalization_hooks"), list) else "",
-        "sequence_step_1": str(sequence_steps[0].get("objective") or "") if len(sequence_steps) > 0 and isinstance(sequence_steps[0], dict) else "",
-        "sequence_step_2": str(sequence_steps[1].get("objective") or "") if len(sequence_steps) > 1 and isinstance(sequence_steps[1], dict) else "",
-        "sequence_step_3": str(sequence_steps[2].get("objective") or "") if len(sequence_steps) > 2 and isinstance(sequence_steps[2], dict) else "",
-        "sequence_step_4": str(sequence_steps[3].get("objective") or "") if len(sequence_steps) > 3 and isinstance(sequence_steps[3], dict) else "",
-        "sequence_step_5": str(sequence_steps[4].get("objective") or "") if len(sequence_steps) > 4 and isinstance(sequence_steps[4], dict) else "",
     }
 
 
@@ -1408,8 +1396,8 @@ async def _process_uploaded_rows(
                     # the row is linked to a DIFFERENT one: a conflict the
                     # uploader must see (the old fill-only merge silently left
                     # wrong links in place forever). Not moved means not
-                    # touched at all — this row's owners, sequence plan, events
-                    # and angel mappings all belong to the sheet's account.
+                    # touched at all — this row's owners, events and angel
+                    # mappings all belong to the sheet's account.
                     other = await session.get(Company, existing_contact.company_id)
                     errors.append({
                         "name": name,
@@ -1431,12 +1419,10 @@ async def _process_uploaded_rows(
                     for key, value in contact_fields.items():
                         if value and not getattr(existing_contact, key, None):
                             setattr(existing_contact, key, value)
-                    refresh_contact_sequence_plan(existing_contact, company)
                     session.add(existing_contact)
                     resolved_contact = existing_contact
                 else:
                     contact = Contact(**contact_fields, company_id=company.id)
-                    refresh_contact_sequence_plan(contact, company)
                     session.add(contact)
                     resolved_contact = contact
                     if marketing_mode:
@@ -2510,7 +2496,6 @@ async def update_sourced_company(company_id: UUID, payload: CompanyUpdate, curre
             contact.assigned_rep_email = company.assigned_rep_email
         if company.recommended_outreach_lane and not contact.outreach_lane:
             contact.outreach_lane = company.recommended_outreach_lane
-        refresh_contact_sequence_plan(contact, company)
         session.add(contact)
 
     refresh_company_prospecting_fields(company, contacts)

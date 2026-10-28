@@ -1,0 +1,193 @@
+"""Sequences: the library and builder, enrolling people, one person's sequence, and Settings → Sequences.
+
+Everyone sees the team's shared sequences and their own; their owner or an admin changes one. Adding someone needs
+their AE or SDR, or an admin. Emails go out from the classic worker (app/tasks/sequence_runner.py), never from here.
+"""
+from __future__ import annotations
+
+import uuid
+from typing import Literal
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
+
+from gtm.modules.sequences import actions, drafts, enroll, manage, service, views
+from gtm.modules.sequences.preview import preview
+from gtm.modules.sequences.schemas import (
+    DraftEstimate, DraftRequest, DraftSave, EnrollCheck, EnrollCheckIn, EnrollIn, EnrollmentView, PeoplePage, Preview, PreviewIn,
+    ProspectSequences, Publish, Results, RunEdit, SendingSettings, SendingView, SequenceCreate, SequenceDetail, SequencePatch,
+    SequenceSummary, Template,
+)  # fmt: skip
+from gtm.platform.ai import Claude
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+
+router = APIRouter(prefix="/sequences", tags=["sequences"])
+
+
+class StatusChange(BaseModel):
+    status: Literal["active", "paused", "archived"]
+
+
+class ToneChange(BaseModel):
+    tone: Literal["positive", "neutral", "negative"] | None
+
+
+@router.get("", response_model=list[SequenceSummary])
+async def list_sequences(session: DbSession, actor: CurrentActor, scope: Literal["all", "mine", "archived"] = "all") -> list[SequenceSummary]:
+    """The team's shared sequences and yours, most recently changed first."""
+    return await service.list_sequences(session, actor, scope)
+
+
+@router.get("/templates", response_model=list[Template])
+async def list_sequence_templates(_actor: CurrentActor) -> list[Template]:
+    return service.templates()
+
+
+@router.post("", response_model=SequenceDetail, status_code=201)
+async def create_sequence(body: SequenceCreate, session: DbSession, actor: CurrentActor) -> SequenceDetail:
+    return await service.create(session, actor, name=body.name, template=body.template, description=body.description, shared=body.shared)
+
+
+@router.get("/settings", response_model=SendingView)
+async def get_sending_settings(session: DbSession, actor: CurrentActor) -> SendingView:
+    """The workspace's sending rules and each mailbox's health over the last 7 days."""
+    return await manage.sending_view(session, actor)
+
+
+@router.put("/settings", response_model=SendingView)
+async def save_sending_settings(body: SendingSettings, session: DbSession, actor: CurrentActor) -> SendingView:
+    return await manage.save_sending(session, actor, body)
+
+
+@router.post("/settings/mailboxes/{user_id}/resume", response_model=SendingView)
+async def resume_mailbox(user_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SendingView:
+    return await manage.resume_sender(session, actor, user_id)
+
+
+@router.get("/prospects/{prospect_id}", response_model=ProspectSequences)
+async def get_prospect_sequences(prospect_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ProspectSequences:
+    """One prospect's sequence: each step done, now and next; earlier sequences; and whether they can join one."""
+    return await views.prospect(session, actor, prospect_id)
+
+
+@router.post("/enrollments/{enrollment_id}/pause", response_model=EnrollmentView)
+async def pause_enrollment(enrollment_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> EnrollmentView:
+    return await actions.pause(session, actor, enrollment_id)
+
+
+@router.post("/enrollments/{enrollment_id}/resume", response_model=EnrollmentView)
+async def resume_enrollment(enrollment_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> EnrollmentView:
+    return await actions.resume(session, actor, enrollment_id)
+
+
+@router.post("/enrollments/{enrollment_id}/remove", response_model=EnrollmentView)
+async def remove_enrollment(enrollment_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> EnrollmentView:
+    return await actions.remove(session, actor, enrollment_id)
+
+
+@router.put("/enrollments/{enrollment_id}/tone", response_model=EnrollmentView)
+async def set_reply_tone(enrollment_id: uuid.UUID, body: ToneChange, session: DbSession, actor: CurrentActor) -> EnrollmentView:
+    return await actions.tone(session, actor, enrollment_id, body.tone)
+
+
+@router.put("/runs/{run_id}", response_model=EnrollmentView)
+async def edit_step_email(run_id: uuid.UUID, body: RunEdit, session: DbSession, actor: CurrentActor) -> EnrollmentView:
+    return await actions.edit(session, actor, run_id, body)
+
+
+@router.post("/runs/{run_id}/send", response_model=EnrollmentView)
+async def send_step_email(run_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> EnrollmentView:
+    """Approve the email: it goes within a minute, through the same checks as every send."""
+    return await actions.send(session, actor, run_id)
+
+
+@router.post("/runs/{run_id}/skip", response_model=EnrollmentView)
+async def skip_step(run_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> EnrollmentView:
+    return await actions.skip(session, actor, run_id)
+
+
+@router.post("/runs/{run_id}/retry", response_model=EnrollmentView)
+async def retry_step(run_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> EnrollmentView:
+    return await actions.retry(session, actor, run_id)
+
+
+@router.post("/drafts/estimate", response_model=DraftEstimate)
+async def estimate_drafts(body: DraftRequest, _actor: CurrentActor) -> DraftEstimate:
+    """What drafting these emails with Zippy would cost, before anyone clicks."""
+    return drafts.estimate(len(body.run_ids))
+
+
+@router.post("/drafts", response_model=list[EnrollmentView])
+async def draft_with_zippy(body: DraftRequest, session: DbSession, actor: CurrentActor, client: Claude) -> list[EnrollmentView]:
+    """Zippy writes each email from its step's instructions. Paid: only on a click, with the cost shown first."""
+    return await drafts.draft(session, actor, client, body.run_ids)
+
+
+@router.get("/{sequence_id}", response_model=SequenceDetail)
+async def get_sequence_detail(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SequenceDetail:
+    return await service.detail(session, actor, sequence_id)
+
+
+@router.patch("/{sequence_id}", response_model=SequenceDetail)
+async def update_sequence(sequence_id: uuid.UUID, body: SequencePatch, session: DbSession, actor: CurrentActor) -> SequenceDetail:
+    return await manage.patch(session, actor, sequence_id, body)
+
+
+@router.post("/{sequence_id}/draft", response_model=SequenceDetail)
+async def start_sequence_draft(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SequenceDetail:
+    """Start editing: a draft copy of the live steps. People already in it keep their version."""
+    return await service.start_draft(session, actor, sequence_id)
+
+
+@router.put("/{sequence_id}/draft", response_model=SequenceDetail)
+async def save_sequence_draft(sequence_id: uuid.UUID, body: DraftSave, session: DbSession, actor: CurrentActor) -> SequenceDetail:
+    return await service.save_draft(session, actor, sequence_id, body.steps)
+
+
+@router.delete("/{sequence_id}/draft", response_model=SequenceDetail)
+async def discard_sequence_draft(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SequenceDetail:
+    return await service.discard_draft(session, actor, sequence_id)
+
+
+@router.post("/{sequence_id}/publish", response_model=SequenceDetail)
+async def publish_sequence(sequence_id: uuid.UUID, body: Publish, session: DbSession, actor: CurrentActor) -> SequenceDetail:
+    """The draft becomes the version new people join."""
+    return await service.publish(session, actor, sequence_id, body.note)
+
+
+@router.post("/{sequence_id}/clone", response_model=SequenceDetail, status_code=201)
+async def clone_sequence(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SequenceDetail:
+    return await manage.clone(session, actor, sequence_id)
+
+
+@router.post("/{sequence_id}/status", response_model=SequenceDetail)
+async def set_sequence_status(sequence_id: uuid.UUID, body: StatusChange, session: DbSession, actor: CurrentActor) -> SequenceDetail:
+    return await manage.set_status(session, actor, sequence_id, body.status)
+
+
+@router.get("/{sequence_id}/people", response_model=PeoplePage)
+async def list_sequence_people(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor, status: str | None = None,
+                               q: str | None = Query(None, max_length=200)) -> PeoplePage:  # fmt: skip
+    return await views.people(session, actor, sequence_id, status, q)
+
+
+@router.get("/{sequence_id}/results", response_model=Results)
+async def get_sequence_results(sequence_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> Results:
+    return await views.results(session, actor, sequence_id)
+
+
+@router.post("/{sequence_id}/preview", response_model=Preview)
+async def preview_sequence(sequence_id: uuid.UUID, body: PreviewIn, session: DbSession, actor: CurrentActor) -> Preview:
+    """How it plays out for one person (or an example), in their time zone."""
+    return await preview(session, actor, sequence_id, body)
+
+
+@router.post("/{sequence_id}/enroll/check", response_model=list[EnrollCheck])
+async def check_enrollment(sequence_id: uuid.UUID, body: EnrollCheckIn, session: DbSession, actor: CurrentActor) -> list[EnrollCheck]:
+    return await enroll.check(session, actor, sequence_id, body.prospect_ids)
+
+
+@router.post("/{sequence_id}/enroll", response_model=enroll.EnrollResult)
+async def enroll_people(sequence_id: uuid.UUID, body: EnrollIn, session: DbSession, actor: CurrentActor) -> enroll.EnrollResult:
+    return await enroll.enroll(session, actor, sequence_id, body)

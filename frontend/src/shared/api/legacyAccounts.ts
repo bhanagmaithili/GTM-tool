@@ -143,24 +143,9 @@ export function tagAccounts(event: string, accountIds: string[], action: "add" |
   });
 }
 
-export interface CampaignLaunch {
-  pushed: number;
-  failed: number;
-  skipped_terminal?: number;
-  instantly_campaign_id: string;
-}
-
-/** One Instantly campaign for every prospect on the account with a drafted sequence; the emails start sending. */
 /** Writes the sales brief with AI (one Claude call) and keeps it on the account, so the team reads it without paying again. */
 export function writeAccountBrief(accountId: string) {
   return apiFetch<AccountBrief>(`/api/v1/intelligence/${accountId}/brief`, { method: "POST" });
-}
-
-export function launchAccountCampaign(accountId: string, sendingAccount: string, campaignName?: string) {
-  return apiFetch<CampaignLaunch>(`/api/v1/outreach/launch-company/${accountId}`, {
-    method: "POST",
-    body: JSON.stringify({ sending_account: sendingAccount, campaign_name: campaignName || null }),
-  });
 }
 
 export interface SdrConflict {

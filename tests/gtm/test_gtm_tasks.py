@@ -67,7 +67,13 @@ async def test_the_kind_filter_splits_sequence_steps_from_tasks(api, db_session)
     prospect = await make_prospect(db_session, None, first_name="Bo")
     now = utc_now_naive()
     sequence = await insert_row(db_session, "sequences", name="Outbound", shared=True, owner_id=me, created_at=now, updated_at=now)
-    steps = [await insert_row(db_session, "sequence_steps", sequence_id=sequence, order=index, type=kind, delay_minutes=0) for index, kind in enumerate(("email", "call"))]
+    # "Step 2 of 2" counts the steps of the version the person is on, not a later draft's.
+    version = await insert_row(db_session, "sequence_versions", sequence_id=sequence, number=1, status="published", created_at=now)
+    draft = await insert_row(db_session, "sequence_versions", sequence_id=sequence, number=2, status="draft", created_at=now)
+    steps = [await insert_row(db_session, "sequence_steps", sequence_id=sequence, version_id=version, order=index, type=kind, delay_minutes=0)
+             for index, kind in enumerate(("email", "call"))]  # fmt: skip
+    for index in range(3):
+        await insert_row(db_session, "sequence_steps", sequence_id=sequence, version_id=draft, order=index, type="task", delay_minutes=0)
     about = {"entity_type": "contact", "entity_id": prospect, "assigned_to_id": me}
     step = await _task(db_session, "Call Bo", source="cadence", step_id=steps[1], due_at=now - timedelta(minutes=5), **about)
     todo = await _task(db_session, "Send the deck", due_at=now + timedelta(days=2), **about)

@@ -778,47 +778,6 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
         if not contact.instantly_campaign_id:
             contact.instantly_campaign_id = campaign_id
             session.add(contact)
-        if not sequence and contact.company_id:
-            from app.repositories.outreach import latest_sequence_first
-
-            now_for_seq = datetime.utcnow()
-            # Reuse the contact's row instead of inserting one per campaign:
-            # duplicates made every "the contact's sequence" reader raise
-            # MultipleResultsFound (Outreach drawer, Generate, /sequences).
-            existing_seq = (
-                await session.execute(
-                    latest_sequence_first(
-                        select(OutreachSequence).where(OutreachSequence.contact_id == contact.id)
-                    ).limit(1)
-                )
-            ).scalars().first()
-            if existing_seq is None:
-                sequence = OutreachSequence(
-                    contact_id=contact.id,
-                    company_id=contact.company_id,
-                    persona=contact.persona,
-                    status="launched",
-                    instantly_campaign_id=campaign_id,
-                    instantly_campaign_status="active",
-                    launched_at=now_for_seq,
-                )
-                session.add(sequence)
-                await session.flush()
-            elif not existing_seq.instantly_campaign_id or event_type == "email_sent":
-                # Not linked yet (generated, then bulk-added), or this campaign
-                # is now the one emailing them: point the row here so the sync
-                # poller and the drawer follow the live campaign. An event from
-                # some other campaign leaves it alone (no flip-flopping); the
-                # contact-level updates below still apply.
-                existing_seq.instantly_campaign_id = campaign_id
-                existing_seq.instantly_campaign_status = "active"
-                existing_seq.instantly_sync_fingerprint = None
-                existing_seq.launched_at = existing_seq.launched_at or now_for_seq
-                if existing_seq.status in (None, "", "draft", "approved"):
-                    existing_seq.status = "launched"
-                existing_seq.updated_at = now_for_seq
-                session.add(existing_seq)
-                sequence = existing_seq
 
     now = datetime.utcnow()
 
@@ -829,40 +788,6 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
     # ── Route by event type ────────────────────────────────────────────────────
 
     if event_type == "email_sent":
-        # Outreach Sequence: an Instantly-routed Email step doesn't complete
-        # on a rep's click (unlike Personal) — it completes HERE, whenever
-        # Instantly confirms the send. Find any still-open cadence task for
-        # this contact whose step is an Instantly email step on this exact
-        # campaign, and advance it. Best-effort: never let this block the
-        # rest of the (unrelated) webhook processing below.
-        if contact_id and campaign_id:
-            try:
-                from app.models.sequence import SequenceStep
-                from app.models.task import Task
-                from app.services.sequences import complete_cadence_step
-
-                pending_task = (
-                    await session.execute(
-                        select(Task)
-                        .join(SequenceStep, SequenceStep.id == Task.step_id)
-                        .where(
-                            Task.entity_type == "contact",
-                            Task.entity_id == contact_id,
-                            Task.source == "cadence",
-                            Task.status == "open",
-                            SequenceStep.type == "email",
-                            SequenceStep.send_via == "instantly",
-                            SequenceStep.instantly_campaign_id == str(campaign_id),
-                        )
-                        .order_by(Task.created_at)
-                        .limit(1)
-                    )
-                ).scalars().first()
-                if pending_task:
-                    await complete_cadence_step(session, task_id=pending_task.id, contact_id=contact_id)
-            except Exception:
-                logger.exception("instantly webhook: cadence step completion failed for contact %s", contact_id)
-
         step_note = f" (step {step_number})" if step_number else ""
         # Use the actual email body if Instantly includes it in the payload;
         # fall back to a short log line so the activity still has a description.

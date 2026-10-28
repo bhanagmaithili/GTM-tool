@@ -790,6 +790,9 @@ async def process_personal_emails(
     async def _handle(msg: EmailMessage) -> None:
         """Match one message and log it. The caller commits or rolls back."""
         user_domain = _domain_from_email(connection_email)
+        # Bounces of, and out-of-office answers to, sequence emails move the sequence (stop, or pause until they're back).
+        if await mailbox_capture.sequence_mail(session, msg):
+            return
         if _is_automated_email(msg):
             return
         if mailbox_capture.not_exchanged(msg, from_team=_is_internal_address(msg.from_addr, user_domain)):

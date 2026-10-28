@@ -14,7 +14,7 @@ celery_app = Celery(
         "app.tasks.personal_email_sync",
         "app.tasks.alert_rules",
         "app.tasks.knowledge_sources",
-        "app.tasks.cadence_scheduler",
+        "app.tasks.sequence_runner",
         "app.tasks.sales_reports",
         "app.tasks.weekly_digest",
         "app.tasks.team_activity_report",
@@ -151,9 +151,10 @@ celery_app.conf.update(
         # non-email steps when their day_offset has arrived. Runs once every
         # 30 min — tight enough for a call step to appear the same day, loose
         # enough to avoid thrashing the task table.
-        "advance-multichannel-cadence": {
-            "task": "app.tasks.cadence_scheduler.advance_multichannel_cadence",
-            "schedule": 1800,  # every 30 minutes
+        # Sequences: send what's due from each rep's own Gmail (gtm.modules.sequences decides; this job sends).
+        "run-sequences": {
+            "task": "app.tasks.sequence_runner.run_sequences",
+            "schedule": 60,
         },
         "send-us-pod-call-report-daily": {
             "task": "app.tasks.sales_reports.send_us_pod_call_report",

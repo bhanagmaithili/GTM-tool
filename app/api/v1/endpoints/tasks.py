@@ -33,7 +33,7 @@ from app.repositories.company import CompanyRepository
 from app.repositories.contact import ContactRepository
 from app.repositories.deal import DealRepository
 from app.services.deal_stages import get_stage_label_map, stage_display_label
-from app.services.sequences import complete_cadence_step, remove_enrollment
+from app.services.sequences import complete_cadence_step, skip_cadence_step
 from app.services.tasks import (
     backfill_open_task_assignments,
     complete_system_task,
@@ -616,8 +616,9 @@ async def update_task(task_id: UUID, payload: TaskUpdate, session: DBSession, cu
         await session.flush()
         await complete_cadence_step(session, task_id=task.id)
     elif cadence_close == "dismissed":
+        # Dismissing one step skips it; the person carries on with the next step.
         await session.flush()
-        await remove_enrollment(session, enrollment_id=task.enrollment_id)
+        await skip_cadence_step(session, task_id=task.id)
     else:
         await session.commit()
     await session.refresh(task)
@@ -682,10 +683,10 @@ async def delete_task(task_id: UUID, session: DBSession, current_user: CurrentUs
         session, current_user, task.entity_type, task.entity_id
     )
 
-    # Deleting an open sequence step ends its enrollment, same as dismissing
-    # it; otherwise the enrollment stays active with no task to advance it.
+    # Deleting an open sequence step skips that step, same as dismissing it;
+    # the person carries on with the next one.
     if task.source == "cadence" and task.enrollment_id and task.status == "open":
-        await remove_enrollment(session, enrollment_id=task.enrollment_id)
+        await skip_cadence_step(session, task_id=task.id)
 
     # Delete dependent comments first to satisfy FK constraints reliably.
     await session.execute(delete(TaskComment).where(TaskComment.task_id == task_id))

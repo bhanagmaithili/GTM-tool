@@ -1,0 +1,180 @@
+"""What a sequence looks like from the outside: one prospect's timeline (done, now, next), the people in a sequence,
+and how each step is doing."""
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy import Integer, String, Text, column, func, or_, select, table
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import engine, rules
+from gtm.modules.sequences.engagement import engagement, manual_email
+from gtm.modules.sequences.merge import render
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord, VersionRecord
+from gtm.modules.sequences.schemas import (
+    EnrollmentView, LegacyDraft, PeopleCounts, PeoplePage, PersonRow, ProspectSequences, Results, RunView, StepResult,
+)  # fmt: skip
+from gtm.modules.sequences.service import get, summarize
+from gtm.modules.sequences.vocabulary import ENROLLMENT_STATUSES, KINDS, OPEN_RUN, RUN_STATUSES, STOP_REASONS
+from gtm.platform.auth import Actor
+from gtm.platform.errors import NotFound
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+_ai = table("outreach_sequences", column("id", UUID), column("contact_id", UUID), column("created_at"), column("subject_1", Text),
+            column("email_1", Text), column("subject_2", Text), column("email_2", Text), column("subject_3", Text), column("email_3", Text))  # fmt: skip
+_ai_steps = table("outreach_steps", column("sequence_id", UUID), column("step_number", Integer), column("subject", Text), column("body", Text),
+                  column("status", String))  # fmt: skip
+
+
+def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, values: dict[str, str]) -> RunView:
+    kind = run.kind if run else step.kind if step else "task"
+    status = run.status if run else "planned"
+    subject = body = None
+    if kind == "email":
+        if run and (run.body or run.subject):
+            subject, body = run.subject, run.body
+        elif step is not None:
+            content = step.variant_b if run and run.variant == "B" and step.variant_b else {"subject": step.subject, "body": step.body}
+            subject, body = render(content.get("subject"), values)[0] or None, render(content.get("body"), values)[0] or None
+    elif step is not None:
+        subject, body = render(step.title, values)[0] or None, render(step.notes, values)[0] or None
+    open_email = kind == "email" and status in ("scheduled", "waiting", "attention", "planned")
+    return RunView(
+        id=run.id if run else None, number=number, kind=kind, kind_label=KINDS.get(kind, kind), status=status,
+        status_label=RUN_STATUSES.get(status, "Coming up"), summary=summarize(step, number == 1) if step else KINDS.get(kind, kind),
+        due_at=run.due_at if run else None, done_at=run.done_at if run else None, subject=subject, body=body, attention=run.attention if run else None,
+        outcome=run.outcome if run else None, task_id=run.task_id if run else None, can_edit=bool(run) and open_email,
+        can_send=bool(run) and kind == "email" and status in ("waiting", "attention"),
+        can_draft=bool(run) and open_email and bool(step and step.ai_instructions) and not (run and run.drafted_by_ai),
+    )  # fmt: skip
+
+
+async def enrollment_view(session: AsyncSession, enrollment: EnrollmentRecord) -> EnrollmentView:
+    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+    version = await session.get(VersionRecord, enrollment.version_id) if enrollment.version_id else None
+    steps = await engine.steps_of(session, enrollment.version_id)
+    runs = {r.step_number: r for r in (await session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id)
+                                                             .order_by(RunRecord.created_at))).all()}  # fmt: skip
+    contact, account, sender = await engine.person(session, enrollment)
+    values = engine.merge_values(contact, account, sender) if contact else {}
+    numbers = sorted({*range(1, len(steps) + 1), *runs})
+    open_ = enrollment.status in ("active", "paused")
+    views = [_run_view(runs.get(n), steps[n - 1] if n <= len(steps) else None, n, values) for n in numbers if n in runs or open_]
+    return EnrollmentView(
+        id=enrollment.id, sequence_id=enrollment.sequence_id, sequence_name=sequence.name if sequence else "Sequence", version=version.number if version else None,
+        status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status), stop_reason=enrollment.stop_reason,
+        stop_label=STOP_REASONS.get(enrollment.stop_reason or "") if enrollment.status in ("stopped", "removed", "completed") else None,
+        paused_until=enrollment.paused_until, pause_reason=enrollment.pause_reason,
+        sender=PersonRef(id=sender.id, name=sender.name) if sender else None, enrolled_at=enrollment.enrolled_at,
+        replied_at=enrollment.replied_at, reply_tone=enrollment.reply_tone, runs=views,
+    )  # fmt: skip
+
+
+async def _legacy(session: AsyncSession, prospect_id: uuid.UUID) -> list[LegacyDraft]:
+    row = (await session.execute(select(_ai).where(_ai.c.contact_id == prospect_id).order_by(_ai.c.created_at.desc()).limit(1))).first()
+    if row is None:
+        return []
+    steps = (await session.execute(select(_ai_steps).where(_ai_steps.c.sequence_id == row.id).order_by(_ai_steps.c.step_number))).all()
+    pairs = [(s.subject, s.body) for s in steps] or [(row.subject_1, row.email_1), (row.subject_2, row.email_2), (row.subject_3, row.email_3)]
+    return [LegacyDraft(subject=subject, body=body) for subject, body in pairs if (body or "").strip()]
+
+
+async def prospect(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) -> ProspectSequences:
+    contact = await session.get(ProspectRecord, prospect_id)
+    if contact is None:
+        raise NotFound("No such prospect.")
+    account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
+    rows = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.contact_id == prospect_id).order_by(EnrollmentRecord.enrolled_at.desc()))).all()
+    current = next((e for e in rows if e.status in ("active", "paused")), None)
+    reason = rules.contact_stop(contact)
+    blocked = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
+               "meeting_booked": "A meeting is booked.", "not_interested": "Marked not interested.", "replied": "They replied."}.get(reason or "")  # fmt: skip
+    return ProspectSequences(
+        current=await enrollment_view(session, current) if current else None,
+        past=[await enrollment_view(session, e) for e in rows if e is not current][:10], blocked=blocked,
+        can_enroll=current is None and blocked is None and not actor.impersonated_by and rules.may_enroll(actor.user_id, actor.is_admin, contact, account),
+        engagement=await engagement(session, contact), manual_email=manual_email(contact.enrichment_data),
+        earlier_ai_drafts=await _legacy(session, prospect_id),
+    )  # fmt: skip
+
+
+async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, status: str | None, q: str | None) -> PeoplePage:
+    sequence = await get(session, actor, sequence_id)
+    base = select(EnrollmentRecord, ProspectRecord, AccountRecord).join(ProspectRecord, ProspectRecord.id == EnrollmentRecord.contact_id) \
+        .outerjoin(AccountRecord, AccountRecord.id == ProspectRecord.company_id).where(EnrollmentRecord.sequence_id == sequence.id)  # fmt: skip
+    if status:
+        base = base.where(EnrollmentRecord.status == status)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        base = base.where(or_(ProspectRecord.first_name.ilike(like), ProspectRecord.last_name.ilike(like), ProspectRecord.email.ilike(like), AccountRecord.name.ilike(like)))
+    rows = (await session.execute(base.order_by(EnrollmentRecord.enrolled_at.desc()).limit(500))).all()
+    ids = [e.id for e, _c, _a in rows]
+    upcoming: dict[uuid.UUID, Any] = {}
+    if ids:
+        for run in (await session.scalars(select(RunRecord).where(RunRecord.enrollment_id.in_(ids), RunRecord.status.in_(OPEN_RUN)))).all():
+            upcoming.setdefault(run.enrollment_id, run)
+    totals = dict((await session.execute(select(StepRecord.version_id, func.count()).where(
+        StepRecord.version_id.in_({e.version_id for e, _c, _a in rows if e.version_id})).group_by(StepRecord.version_id))).all()) if rows else {}  # fmt: skip
+    senders = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({e.sender_id for e, _c, _a in rows if e.sender_id})))).all()) if rows else {}
+    counts = PeopleCounts(**{k: v for k, v in (await _tally(session, sequence.id)).items() if k in PeopleCounts.model_fields})
+    items = []
+    for enrollment, contact, account in rows:
+        nxt = upcoming.get(enrollment.id)
+        items.append(PersonRow(
+            enrollment_id=enrollment.id, prospect=PersonRef(id=contact.id, name=" ".join(p for p in (contact.first_name, contact.last_name) if p) or contact.email or "Prospect"),
+            title=contact.title, account=account.name if account else None, status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status),
+            step=enrollment.current_step, total=totals.get(enrollment.version_id, 0), next_label=f"{KINDS.get(nxt.kind, nxt.kind)} · {RUN_STATUSES.get(nxt.status, '')}" if nxt else None,
+            next_at=nxt.due_at if nxt else None, sender=PersonRef(id=enrollment.sender_id, name=senders.get(enrollment.sender_id, "Former teammate")) if enrollment.sender_id else None,
+            stop_label=STOP_REASONS.get(enrollment.stop_reason or "") if enrollment.status not in ("active", "paused") else None,
+            replied_at=enrollment.replied_at, reply_tone=enrollment.reply_tone, enrolled_at=enrollment.enrolled_at,
+        ))  # fmt: skip
+    return PeoplePage(items=items, counts=counts)
+
+
+async def _tally(session: AsyncSession, sequence_id: uuid.UUID) -> dict[str, int]:
+    return dict((await session.execute(select(EnrollmentRecord.status, func.count()).where(EnrollmentRecord.sequence_id == sequence_id)
+                                       .group_by(EnrollmentRecord.status))).all())  # fmt: skip
+
+
+async def results(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -> Results:
+    sequence = await get(session, actor, sequence_id)
+    enrollments = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.sequence_id == sequence.id))).all()
+    runs = (await session.execute(select(RunRecord, StepRecord.email_mode).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
+                                  .join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id).where(EnrollmentRecord.sequence_id == sequence.id))).all()  # fmt: skip
+    last_done: dict[uuid.UUID, int] = {}
+    for run, _mode in runs:
+        if run.status in ("sent", "done"):
+            last_done[run.enrollment_id] = max(last_done.get(run.enrollment_id, 0), run.step_number)
+    reasons = {e.id: e.stop_reason for e in enrollments}
+    live_steps = await engine.steps_of(session, sequence.current_version_id)
+    by_step: dict[int, StepResult] = {}
+    for run, _mode in runs:
+        n = run.step_number
+        item = by_step.setdefault(n, StepResult(number=n, kind=run.kind, summary=summarize(live_steps[n - 1], n == 1) if n <= len(live_steps) else KINDS.get(run.kind, run.kind),
+                                                reached=0, done=0, skipped=0, replies=0, meetings=0, bounced=0, variants={}))  # fmt: skip
+        item.reached += 1
+        item.done += run.status in ("sent", "done")
+        item.skipped += run.status == "skipped"
+        item.bounced += run.status == "bounced"
+        replied_here = reasons.get(run.enrollment_id) == "replied" and last_done.get(run.enrollment_id) == n
+        item.replies += replied_here
+        item.meetings += reasons.get(run.enrollment_id) == "meeting_booked" and last_done.get(run.enrollment_id) == n
+        if run.variant and run.status in ("sent", "bounced"):
+            stats = item.variants.setdefault(run.variant, {"sent": 0, "replies": 0})
+            stats["sent"] += 1
+            stats["replies"] += replied_here
+    counted = [e.status for e in enrollments]
+    automatic = sum(1 for r, mode in runs if r.status == "sent" and r.kind == "email" and mode != "review")
+    manual = sum(1 for r, mode in runs if (r.status == "done" and r.kind != "email") or (r.status == "sent" and mode == "review"))
+    return Results(
+        enrolled=len(enrollments), people=PeopleCounts(**{s: counted.count(s) for s in PeopleCounts.model_fields}),
+        replied=sum(1 for e in enrollments if e.stop_reason == "replied" or e.replied_at), positive=sum(1 for e in enrollments if e.reply_tone == "positive"),
+        meetings=sum(1 for e in enrollments if e.stop_reason == "meeting_booked"), bounced=sum(1 for e in enrollments if e.stop_reason == "bounced"),
+        opted_out=sum(1 for e in enrollments if e.stop_reason == "unsubscribed"), automatic_touches=automatic, manual_touches=manual,
+        steps=[by_step[n] for n in sorted(by_step)],
+    )  # fmt: skip

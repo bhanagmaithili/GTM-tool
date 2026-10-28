@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { CallTarget } from "@/features/calls/CallScreen";
-import type { TouchChannel, TouchProspect } from "@/features/outreach/LogTouchDialog";
+import type { TouchChannel, TouchProspect } from "@/features/sequences/LogTouchDialog";
 import type { TaskItem } from "@/shared/api/generated/model";
 
 export interface PendingTouch {

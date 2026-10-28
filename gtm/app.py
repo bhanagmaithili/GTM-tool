@@ -21,12 +21,12 @@ from gtm.modules.marketing.api import router as marketing_router
 from gtm.modules.me.api import router as me_router
 from gtm.modules.meetings.api import router as meetings_router
 from gtm.modules.myday.api import router as myday_router
-from gtm.modules.outreach.api import router as outreach_router
 from gtm.modules.plan.api import router as plan_router
 from gtm.modules.prospecting.api import router as prospecting_router
 from gtm.modules.prospecting.people_api import router as people_router
 from gtm.modules.prospects.api import router as prospects_router
 from gtm.modules.reports.api import router as reports_router
+from gtm.modules.sequences.api import router as sequences_router
 from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.team.api import router as team_router
 from gtm.modules.timeline.api import router as timeline_router
@@ -41,7 +41,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     deals_router,
     timeline_router,
     calls_router,
-    outreach_router,
+    sequences_router,
     tasks_router,
     myday_router,
     meetings_router,

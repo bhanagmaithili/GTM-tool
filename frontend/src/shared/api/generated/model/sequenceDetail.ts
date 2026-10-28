@@ -4,20 +4,38 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SequenceDetailDescription } from './sequenceDetailDescription';
+import type { SequenceDetailDraftSteps } from './sequenceDetailDraftSteps';
 import type { SequenceDetailOwner } from './sequenceDetailOwner';
-import type { SequenceStep } from './sequenceStep';
+import type { PeopleCounts } from './peopleCounts';
+import type { SequenceSettings } from './sequenceSettings';
+import type { Step } from './step';
+import type { SequenceDetailVersion } from './sequenceDetailVersion';
+import type { VersionRef } from './versionRef';
 
 export interface SequenceDetail {
-  active_enrollments: number;
   can_edit: boolean;
-  /** Each step's channel, in order. */
-  channels: string[];
+  description: SequenceDetailDescription;
+  /** The draft being edited, when there is one. */
+  draft_steps: SequenceDetailDraftSteps;
+  has_draft: boolean;
   id: string;
+  /** The live version's step kinds, in order. */
+  kinds: string[];
+  meetings: number;
+  mine: boolean;
   name: string;
   owner: SequenceDetailOwner;
+  people: PeopleCounts;
+  replied: number;
+  settings: SequenceSettings;
   shared: boolean;
+  status: string;
+  status_label: string;
   step_count: number;
-  steps: SequenceStep[];
-  total_enrollments: number;
+  /** The live version, or the draft when nothing is live yet. */
+  steps: Step[];
   updated_at: string;
+  version: SequenceDetailVersion;
+  versions: VersionRef[];
 }

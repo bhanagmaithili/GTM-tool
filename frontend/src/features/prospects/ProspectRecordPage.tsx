@@ -10,8 +10,8 @@ import { useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
 import { CallHistory } from "@/features/calls/CallHistory";
 import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
-import { LogTouchDialog, type TouchChannel } from "@/features/outreach/LogTouchDialog";
-import { OutreachTab } from "@/features/outreach/OutreachTab";
+import { LogTouchDialog, type TouchChannel } from "@/features/sequences/LogTouchDialog";
+import { ProspectSequence } from "@/features/sequences/ProspectSequence";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
 import { canAssignProspect, canEditProspect, canFindPeople, canLogCall, isRep } from "./access";
 import { ConvertToDeal } from "./ConvertToDeal";
@@ -130,7 +130,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
               />
             </TabsContent>
             <TabsContent value="outreach" className="py-5">
-              <OutreachTab
+              <ProspectSequence
                 prospect={prospect}
                 now={now}
                 onCallStep={(taskId) => setCall({ prospectId: prospect.id, cadenceTaskId: taskId, dialOnOpen: true })}

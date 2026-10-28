@@ -5,7 +5,7 @@ import { useRefreshDeals } from "@/features/deals/useRefreshDeals";
 import { useRefreshProspects } from "@/features/prospects/useRefreshProspects";
 import { getListCallsQueryKey } from "@/shared/api/generated/calls/calls";
 import { getGetMyDayCountQueryKey, getGetMyDayQueryKey } from "@/shared/api/generated/my-day/my-day";
-import { getGetProspectOutreachQueryKey } from "@/shared/api/generated/outreach/outreach";
+import { getGetProspectSequencesQueryKey } from "@/shared/api/generated/sequences/sequences";
 import { getGetTaskQueueQueryKey, getListRecordTasksQueryKey } from "@/shared/api/generated/tasks/tasks";
 
 /** After a call or a touch: the prospect, their outreach, the call history, tasks and My day, and any deal it touched. */
@@ -20,7 +20,7 @@ export function useRefreshTouches() {
         void queryClient.invalidateQueries({ queryKey: key });
       }
       if (prospectId) {
-        void queryClient.invalidateQueries({ queryKey: getGetProspectOutreachQueryKey(prospectId) });
+        void queryClient.invalidateQueries({ queryKey: getGetProspectSequencesQueryKey(prospectId) });
         refreshProspects(prospectId);
       }
       // A booked meeting can link the prospect to a deal and move its account.

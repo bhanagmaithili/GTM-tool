@@ -41,9 +41,10 @@ class TaskStep(BaseModel):
     sequence_name: str
     number: int
     total: int
-    type: str = Field(description="email, call or linkedin")
+    type: str = Field(description="email, call, linkedin, whatsapp, task or instantly")
     send_via: str | None
     linkedin_category: str | None
+    email_mode: str | None = Field(None, description="An email step: auto (sent for you) or review (you check it, then send).")
 
 
 class TaskItem(BaseModel):

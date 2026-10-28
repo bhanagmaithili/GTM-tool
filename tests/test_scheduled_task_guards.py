@@ -6,10 +6,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.sql.dml import Update
 
 from app.config import settings
-from app.tasks import ae_meeting_reminder, cadence_scheduler
+from app.tasks import ae_meeting_reminder
 
 _WEBHOOK = "https://chat.googleapis.com/v1/spaces/AAAAteam/messages?key=k&token=t"
 
@@ -92,38 +91,3 @@ class _SessionContext:
 
     async def __aexit__(self, *_exc):
         return False
-
-
-async def test_scheduler_is_off_without_system_tasks_and_closes_its_hidden_tasks(monkeypatch):
-    monkeypatch.setattr(settings, "ENABLE_SYSTEM_TASKS", False)
-    statements = []
-
-    async def execute(stmt):
-        statements.append(stmt)
-        return SimpleNamespace(rowcount=7)
-
-    session = SimpleNamespace(execute=execute, commit=AsyncMock())
-    monkeypatch.setattr(cadence_scheduler, "task_session", lambda: _SessionContext(session))
-    upsert = AsyncMock()
-    monkeypatch.setattr(cadence_scheduler, "_upsert_system_task", upsert)
-
-    result = await cadence_scheduler._run()
-
-    assert result == {"status": "skipped", "reason": "system_tasks_disabled", "closed_hidden_tasks": 7}
-    assert len(statements) == 1 and isinstance(statements[0], Update)
-    sql = _sql(statements[0])
-    assert "tasks.source = 'cadence_scheduler'" in sql and "tasks.status = 'open'" in sql
-    assert "status='dismissed'" in sql.replace(" ", "")
-    session.commit.assert_awaited_once()
-    upsert.assert_not_awaited()
-
-
-async def test_scheduler_still_runs_with_system_tasks_on(monkeypatch):
-    monkeypatch.setattr(settings, "ENABLE_SYSTEM_TASKS", True)
-    session = SimpleNamespace(
-        execute=AsyncMock(return_value=SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: []), all=lambda: [])),
-        commit=AsyncMock(),
-    )
-    monkeypatch.setattr(cadence_scheduler, "task_session", lambda: _SessionContext(session))
-    result = await cadence_scheduler._run()
-    assert result == {"scanned": 0, "tasks_upserted": 0, "skipped": 0}

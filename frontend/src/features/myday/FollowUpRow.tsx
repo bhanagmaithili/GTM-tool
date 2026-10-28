@@ -1,7 +1,7 @@
 import { AlarmClock, Check, Linkedin, Mail, Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import type { TouchChannel } from "@/features/outreach/LogTouchDialog";
+import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { LocalTime } from "@/features/prospects/ProspectCells";
 import { bucketOf, dueLabel, SNOOZES, snoozeTo } from "@/features/tasks/taskDue";
 import type { FollowUp } from "@/shared/api/generated/model";

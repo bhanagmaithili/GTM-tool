@@ -2,8 +2,8 @@ import { AlarmClock, Building2, Check, Handshake, MessageSquare, RotateCcw, Spar
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { StepActionButton } from "@/features/outreach/StepActionButton";
-import type { TouchChannel } from "@/features/outreach/LogTouchDialog";
+import { StepActionButton } from "@/features/sequences/StepActionButton";
+import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
 import type { TaskItem } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime } from "@/shared/lib/format";
@@ -105,7 +105,7 @@ export function TaskRow({ task, now, actions, onOpen, onCall, onTouch, selection
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {open && task.kind === "sequence" && task.step ? (
-          <StepActionButton step={task.step} taskId={task.id} onCall={() => onCall(task)} onTouch={(channel, _id, initial) => onTouch(channel, task, initial)} onChanged={() => refresh(task.id)} />
+          <StepActionButton step={task.step} taskId={task.id} prospectId={task.prospect?.id} onCall={() => onCall(task)} onTouch={(channel, _id, initial) => onTouch(channel, task, initial)} onChanged={() => refresh(task.id)} />
         ) : null}
         {open && task.kind === "suggested" && task.recommended_action && task.can_manage ? (
           <Button size="sm" onClick={() => void actions.accept(task.id)}>

@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { fromLocalInput, toLocalInput } from "@/features/calls/callRules";
-import type { TouchChannel } from "@/features/outreach/LogTouchDialog";
-import { StepActionButton } from "@/features/outreach/StepActionButton";
+import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
+import { StepActionButton } from "@/features/sequences/StepActionButton";
 import { useGetTask } from "@/shared/api/generated/tasks/tasks";
 import type { TaskItem, TeamMember } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
@@ -94,8 +94,11 @@ export function TaskDetailSheet({ taskId, team, actions, onClose, onCall, onTouc
 
           {t.status === "open" && t.kind === "sequence" && t.step ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-raised p-2.5">
-              <span className="flex-1 text-fg-muted">Logging the touch completes this step and schedules the next one.</span>
-              <StepActionButton step={t.step} taskId={t.id} onCall={() => onCall(t)} onTouch={(channel, _id, initial) => onTouch(channel, t, initial)} onChanged={() => refresh(t.id)} />
+              <span className="flex-1 text-fg-muted">
+                {t.step.type === "email" ? "Sending the email" : t.step.type === "task" ? "Marking it done" : "Logging the touch"} completes this step and schedules the
+                next one.
+              </span>
+              <StepActionButton step={t.step} taskId={t.id} prospectId={t.prospect?.id} onCall={() => onCall(t)} onTouch={(channel, _id, initial) => onTouch(channel, t, initial)} onChanged={() => refresh(t.id)} />
             </div>
           ) : null}
 

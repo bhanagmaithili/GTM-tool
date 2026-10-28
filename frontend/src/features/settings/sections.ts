@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, Bell, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Clock, Layers, ListChecks, Mail, Plug, Route, ScrollText, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, Bell, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Clock, Layers, ListChecks, Mail, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -13,7 +13,7 @@ export type SectionKey =
   | "plan"
   | "alerts"
   | "routing"
-  | "outreach"
+  | "sequences"
   | "knowledge"
   | "meetings"
   | "reports"
@@ -149,13 +149,14 @@ export const SECTIONS: SectionInfo[] = [
     capability: "manage_routing",
   },
   {
-    key: "outreach",
-    label: "Outreach AI",
+    key: "sequences",
+    label: "Sequences",
     group: "Workspace",
-    icon: Sparkles,
-    summary: "The shared prompts, step templates and timing AI outreach writes from.",
-    keywords: "prompt templates sequence steps timing linkedin email cadence",
-    access: "team",
+    icon: Repeat,
+    summary: "When sequences send and how fast: sending hours and days, the daily cap per mailbox, holidays, and each mailbox's bounces.",
+    keywords: "sequence cadence outreach sending window hours days cap limit throttle gap holidays bounce mailbox deliverability reply company stop",
+    access: "read",
+    capability: "manage_sequences",
   },
   {
     key: "knowledge",

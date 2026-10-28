@@ -1368,7 +1368,6 @@ async def research_company_and_update(
         _build_committee_coverage,
         _build_prospecting_priorities,
         refresh_company_prospecting_fields,
-        refresh_contact_sequence_plan,
     )
     from app.models.contact import Contact
     from app.services.icp_scorer import score_company
@@ -1696,9 +1695,6 @@ async def research_company_and_update(
         await session.execute(unscoped_for_background_job(Contact, "icp intelligence system work").where(Contact.company_id == company.id))
     ).scalars().all()
     company = refresh_company_prospecting_fields(company, contacts)
-    for contact in contacts:
-        refresh_contact_sequence_plan(contact, company)
-        session.add(contact)
 
     company.icp_score, company.icp_tier = score_company(company)
     company.enriched_at = datetime.utcnow()
@@ -1875,7 +1871,6 @@ async def research_company_and_update_free(
         _build_committee_coverage,
         _build_prospecting_priorities,
         refresh_company_prospecting_fields,
-        refresh_contact_sequence_plan,
     )
     from app.services.icp_scorer import score_company
 
@@ -2121,9 +2116,6 @@ async def research_company_and_update_free(
         await session.execute(unscoped_for_background_job(Contact, "icp intelligence system work").where(Contact.company_id == company.id))
     ).scalars().all()
     company = refresh_company_prospecting_fields(company, contacts_all)
-    for contact in contacts_all:
-        refresh_contact_sequence_plan(contact, company)
-        session.add(contact)
 
     company.icp_score, company.icp_tier = score_company(company)
     company.enriched_at = datetime.utcnow()

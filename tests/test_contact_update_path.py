@@ -40,6 +40,8 @@ def effects(monkeypatch):
     monkeypatch.setattr(disposition_effects, "link_contact_as_meeting_booked", stubs.meeting)
     monkeypatch.setattr(disposition_history, "record_disposition_change", stubs.history)
     monkeypatch.setattr(contact_update, "_contact_company", AsyncMock(return_value=None))
+    # A hand-off moves the prospect's sequence (gtm.modules.sequences, tested there); a side effect here.
+    monkeypatch.setattr("app.services.sequences.follow_owner_change", AsyncMock(return_value=0))
     return stubs
 
 

@@ -1,0 +1,96 @@
+"""The words sequences use, in one place: step kinds, timing, conditions, statuses and why a person left."""
+from __future__ import annotations
+
+KINDS: dict[str, str] = {
+    "email": "Email",
+    "call": "Call",
+    "linkedin": "LinkedIn",
+    "whatsapp": "WhatsApp",
+    "task": "Task",
+    "instantly": "Instantly campaign",
+}
+# Done by a person: each becomes a task on the sender's My day when it's due.
+MANUAL_KINDS = frozenset({"call", "linkedin", "whatsapp", "task"})
+# Done by the engine when due (an email it sends itself, or a hand-off to Instantly).
+AUTOMATIC_KINDS = frozenset({"instantly"})
+
+EMAIL_MODES: dict[str, str] = {"auto": "Sent automatically", "review": "Reviewed before sending"}
+WAIT_UNITS: dict[str, str] = {"business_days": "business days", "days": "days", "hours": "hours"}
+
+# "Only if" on a step: when it doesn't hold for the person, the step is skipped and the next one follows.
+CONDITIONS: dict[str, str] = {
+    "has_phone": "they have a phone number",
+    "has_linkedin": "they have a LinkedIn profile",
+    "linkedin_connected": "their LinkedIn status says they accepted your invite",
+    "no_linkedin_connection": "they haven't accepted your LinkedIn invite yet",
+}
+# The LinkedIn statuses a rep logs once someone has accepted (gtm.modules.prospects.vocabulary LINKEDIN_STATUSES).
+LINKEDIN_CONNECTED = frozenset({"accepted", "follow_up", "meeting_booked"})
+
+SEQUENCE_STATUSES: dict[str, str] = {"draft": "Draft", "active": "Live", "paused": "Paused", "archived": "Archived"}
+ENROLLMENT_STATUSES: dict[str, str] = {
+    "active": "In progress",
+    "paused": "Paused",
+    "completed": "Finished",
+    "stopped": "Stopped",
+    "removed": "Taken out",
+}
+OPEN_ENROLLMENT = ("active", "paused")
+
+# A step run: what happened to one person at one step.
+RUN_STATUSES: dict[str, str] = {
+    "scheduled": "Scheduled",
+    "waiting": "Waiting on you",
+    "queued": "Sending now",
+    "sending": "Sending",
+    "attention": "Needs you",
+    "sent": "Sent",
+    "done": "Done",
+    "skipped": "Skipped",
+    "failed": "Failed",
+    "bounced": "Bounced",
+    "cancelled": "Not reached",
+}
+OPEN_RUN = ("scheduled", "waiting", "queued", "sending", "attention")
+
+STOP_REASONS: dict[str, str] = {
+    "replied": "Replied",
+    "colleague_replied": "Someone at their company replied",
+    "meeting_booked": "Meeting booked",
+    "deal_opened": "Deal opened on the account",
+    "bounced": "Email bounced",
+    "unsubscribed": "Opted out",
+    "do_not_contact": "Do not contact",
+    "not_interested": "Not interested",
+    "account_disabled": "Account set aside",
+    "removed": "Taken out",
+    "out_of_steps": "Finished every step",
+}
+
+REPLY_TONES: dict[str, str] = {"positive": "Positive", "neutral": "Neutral", "negative": "Not interested"}
+
+MERGE_FIELDS: dict[str, str] = {
+    "first_name": "First name",
+    "last_name": "Last name",
+    "company": "Company",
+    "title": "Title",
+    "sender_first_name": "Your first name",
+    "sender_name": "Your name",
+}
+
+# The workspace's sending rules until Settings → Sequences changes them.
+DEFAULT_SETTINGS: dict = {
+    "daily_cap": 40,
+    "window_start": "09:00",
+    "window_end": "17:00",
+    "days": [0, 1, 2, 3, 4],
+    "min_gap_minutes": 2,
+    "max_gap_minutes": 6,
+    "recent_contact_days": 14,
+    "reply_scope": "person",
+    "bounce_pause_rate": 0.03,
+    "holidays": [],
+    "paused_senders": [],
+}
+REPLY_SCOPES: dict[str, str] = {"person": "Only that person stops", "company": "Everyone at their company stops"}
+HOLIDAY_REGIONS: dict[str, str] = {"all": "Everywhere", "americas": "The Americas", "europe": "Europe", "india": "India", "apac": "Asia-Pacific"}

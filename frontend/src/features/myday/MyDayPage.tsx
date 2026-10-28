@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ListChecks, PhoneCall, Plus, Sun } from "lucide-react";
+import { Footprints, ListChecks, PhoneCall, Plus, Sun } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -23,6 +23,7 @@ import { MailboxNudge } from "./MailboxNudge";
 import { MeetingsToClose } from "./MeetingsToClose";
 import { MyNumbers } from "./MyNumbers";
 import { DealsNeedingYou, NewLeads, Replies } from "./WorkLists";
+import { StepRunner } from "./StepRunner";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const TWO_MINUTES = 2 * 60_000;
@@ -54,10 +55,12 @@ export function MyDayPage() {
   const [morningHour] = usePreference("tasks.morning_hour", 9);
   const [openId, setOpenId] = useState<string | null>(null);
   const [newTask, setNewTask] = useState(false);
+  const [stepping, setStepping] = useState(false);
   const [queue, setQueue] = useState<Dial[]>([]);
   const d = day.data;
   const items = useMemo(() => (d ? mergeDay(d.followups, d.tasks) : []), [d]);
   const canAct = isMe && !me?.impersonated_by;
+  const steps = items.flatMap((item) => (item.kind === "task" && item.task.kind === "sequence" && item.task.step && item.task.status === "open" ? [item.task] : []));
 
   // Every callback and call step due today, in the order the list shows them.
   const dials = items.flatMap((item): Dial[] => {
@@ -122,6 +125,11 @@ export function MyDayPage() {
             {canAct ? (
               <Button size="sm" onClick={() => setNewTask(true)}>
                 <Plus /> New task
+              </Button>
+            ) : null}
+            {canAct && steps.length ? (
+              <Button size="sm" onClick={() => setStepping(true)}>
+                <Footprints /> Work through steps ({steps.length})
               </Button>
             ) : null}
             {canAct && dials.length ? (
@@ -207,6 +215,7 @@ export function MyDayPage() {
         </div>
       )}
       {openId ? <TaskDetailSheet taskId={openId} team={team} actions={actions} onClose={() => setOpenId(null)} onCall={work.callTask} onTouch={work.touchTask} morningHour={morningHour} /> : null}
+      {stepping ? <StepRunner due={steps} work={work} actions={actions} onClose={() => setStepping(false)} /> : null}
       {newTask ? <NewTaskDialog team={team} meId={me?.id} morningHour={morningHour} onClose={() => setNewTask(false)} /> : null}
       <TaskWork
         work={work}

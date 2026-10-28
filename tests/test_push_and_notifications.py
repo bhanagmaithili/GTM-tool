@@ -148,8 +148,8 @@ def test_queue_push_never_raises(monkeypatch):
 
 
 def test_push_task_is_registered_for_the_worker():
-    """app.tasks.push is not in celery_app.include yet; cadence_scheduler (which
+    """app.tasks.push is not in celery_app.include yet; sequence_runner (which
     is) imports it so a worker can run queued pushes."""
-    from app.tasks import cadence_scheduler
+    from app.tasks import sequence_runner
 
-    assert "app.tasks.push.send_push_notification" in cadence_scheduler.celery_app.tasks
+    assert "app.tasks.push.send_push_notification" in sequence_runner.celery_app.tasks

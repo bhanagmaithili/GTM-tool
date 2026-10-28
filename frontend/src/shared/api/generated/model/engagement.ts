@@ -7,7 +7,12 @@
 import type { EngagementLastOpenedAt } from './engagementLastOpenedAt';
 import type { EngagementLastTouchAt } from './engagementLastTouchAt';
 
+/**
+ * Every touch so far, by anyone; emails a sequence sent count, and are also shown on their own.
+ */
 export interface Engagement {
+  /** Of emails_sent, the ones a sequence sent. */
+  automatic_emails: number;
   calls: number;
   connected_calls: number;
   email_opens: number;

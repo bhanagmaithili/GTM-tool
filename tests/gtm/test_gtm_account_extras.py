@@ -9,8 +9,7 @@ import uuid
 
 from sqlalchemy import text
 
-from gtm.platform.types import utc_now_naive
-from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
+from tests.gtm.factories import bearer, make_account, make_deal, make_prospect, make_user, token_for
 
 
 async def _set_json(db_session, account, column: str, value) -> None:
@@ -100,23 +99,6 @@ async def test_the_brief_is_null_until_written_then_shared(api, db_session):
     assert body["generated_at"].startswith("2026-10-27T09:00:00")
     assert (await api.get(f"/api/v2/accounts/{uuid.uuid4()}/brief", headers=bearer(token))).status_code == 404
 
-
-async def test_ai_outreach_lists_who_still_needs_a_draft(api, db_session):
-    token = token_for(await make_user(db_session))
-    account = await make_account(db_session, name="Draft Co")
-    fresh = await make_prospect(db_session, account, first_name="Fresh", title="CFO", persona="economic_buyer")
-    no_email = await make_prospect(db_session, account, first_name="Nomail", email=None)
-    drafted = await make_prospect(db_session, account, first_name="Drafted")
-    sent = await make_prospect(db_session, account, first_name="Sent")
-    await make_prospect(db_session, account, first_name="Dnc", call_disposition="do_not_contact_dnc")
-    await insert_row(db_session, "outreach_sequences", contact_id=drafted, company_id=account, status="draft")
-    await insert_row(db_session, "outreach_sequences", contact_id=sent, company_id=account, status="draft", launched_at=utc_now_naive())
-
-    body = (await api.get(f"/api/v2/accounts/{account}/ai-outreach", headers=bearer(token))).json()
-
-    assert [(p["id"], p["has_email"]) for p in body["to_draft"]] == [(str(fresh), True), (str(no_email), False)]
-    assert body["to_draft"][0]["persona"] == "economic_buyer"
-    assert (body["ready"], body["launched"], body["stopped"]) == (1, 1, 1)
 
 
 async def test_opportunity_details_parse_by_kind_and_guard_the_version(api, db_session):

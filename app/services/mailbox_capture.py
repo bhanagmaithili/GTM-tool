@@ -135,3 +135,20 @@ async def record_reply(session: AsyncSession, contact_id: UUID) -> int:
         contact.updated_at = datetime.now(UTC).replace(tzinfo=None)
         session.add(contact)
     return stopped
+
+
+async def sequence_mail(session: AsyncSession, msg: EmailMessage) -> bool:
+    """A bounce of, or an out-of-office answer to, one of our sequence emails: the sequence reacts (stopped and the
+    address marked, or paused until they're back) and the notice itself isn't logged. False for anything else."""
+    from gtm.modules.sequences import inbound
+
+    if inbound.is_bounce(msg.from_addr, msg.subject):
+        await inbound.on_bounce(session, message_ids=inbound.original_ids(msg.in_reply_to, msg.references, msg.body_text),
+                                addresses=inbound.bounced_addresses(msg.body_text))  # fmt: skip
+        return True
+    if inbound.is_auto_reply(msg.subject, msg.bulk_reason):
+        contact_id = await inbound.our_contact_for(session, thread_ids(msg))
+        if contact_id is not None:
+            await inbound.on_auto_reply(session, contact_id, back=inbound.return_date(f"{msg.subject}\n{msg.body_text}", datetime.now(UTC).date()))
+            return True
+    return False

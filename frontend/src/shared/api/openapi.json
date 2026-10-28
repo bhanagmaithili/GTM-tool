@@ -154,40 +154,6 @@
         "title": "AccessView",
         "type": "object"
       },
-      "AccountAiOutreach": {
-        "properties": {
-          "launched": {
-            "title": "Launched",
-            "type": "integer"
-          },
-          "ready": {
-            "description": "Drafted, not sent, with an email: what Launch email campaign sends.",
-            "title": "Ready",
-            "type": "integer"
-          },
-          "stopped": {
-            "description": "Do not contact, unsubscribed, bounced, not interested or meeting booked.",
-            "title": "Stopped",
-            "type": "integer"
-          },
-          "to_draft": {
-            "description": "Prospects with no AI sequence yet who may still be contacted.",
-            "items": {
-              "$ref": "#/components/schemas/DraftCandidate"
-            },
-            "title": "To Draft",
-            "type": "array"
-          }
-        },
-        "required": [
-          "to_draft",
-          "ready",
-          "launched",
-          "stopped"
-        ],
-        "title": "AccountAiOutreach",
-        "type": "object"
-      },
       "AccountBrief": {
         "properties": {
           "generated_at": {
@@ -2469,109 +2435,6 @@
         "title": "AeDeal",
         "type": "object"
       },
-      "AiSequence": {
-        "description": "The per-prospect AI sequence that launches as its own Instantly campaign.",
-        "properties": {
-          "generated_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Generated At"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "instantly_campaign_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Instantly Campaign Id"
-          },
-          "instantly_campaign_status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Instantly Campaign Status"
-          },
-          "launched_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Launched At"
-          },
-          "linkedin_message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linkedin Message"
-          },
-          "persona": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Persona"
-          },
-          "status": {
-            "description": "draft, approved, launched, paused or completed",
-            "title": "Status",
-            "type": "string"
-          },
-          "steps": {
-            "items": {
-              "$ref": "#/components/schemas/AiStep"
-            },
-            "title": "Steps",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "persona",
-          "generated_at",
-          "launched_at",
-          "instantly_campaign_id",
-          "instantly_campaign_status",
-          "linkedin_message",
-          "steps"
-        ],
-        "title": "AiSequence",
-        "type": "object"
-      },
       "AiSettingsRead": {
         "properties": {
           "company_context": {
@@ -2670,70 +2533,6 @@
           }
         },
         "title": "AiSettingsWrite",
-        "type": "object"
-      },
-      "AiStep": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "channel": {
-            "title": "Channel",
-            "type": "string"
-          },
-          "delay_unit": {
-            "title": "Delay Unit",
-            "type": "string"
-          },
-          "delay_value": {
-            "title": "Delay Value",
-            "type": "integer"
-          },
-          "id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "None for a legacy three-email draft with no step rows.",
-            "title": "Id"
-          },
-          "number": {
-            "title": "Number",
-            "type": "integer"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "subject": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subject"
-          }
-        },
-        "required": [
-          "id",
-          "number",
-          "channel",
-          "subject",
-          "body",
-          "delay_value",
-          "delay_unit",
-          "status"
-        ],
-        "title": "AiStep",
         "type": "object"
       },
       "AlertRule": {
@@ -6330,52 +6129,58 @@
         "title": "DigestReport",
         "type": "object"
       },
-      "DraftCandidate": {
+      "DraftEstimate": {
         "properties": {
-          "has_email": {
-            "title": "Has Email",
-            "type": "boolean"
+          "estimate_usd": {
+            "title": "Estimate Usd",
+            "type": "number"
           },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "persona": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Persona"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
           }
         },
         "required": [
-          "id",
-          "name",
-          "title",
-          "persona",
-          "has_email"
+          "runs",
+          "estimate_usd"
         ],
-        "title": "DraftCandidate",
+        "title": "DraftEstimate",
+        "type": "object"
+      },
+      "DraftRequest": {
+        "properties": {
+          "run_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Run Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_ids"
+        ],
+        "title": "DraftRequest",
+        "type": "object"
+      },
+      "DraftSave": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepIn"
+            },
+            "maxItems": 30,
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "DraftSave",
         "type": "object"
       },
       "DueCount": {
@@ -6564,7 +6369,13 @@
         "type": "object"
       },
       "Engagement": {
+        "description": "Every touch so far, by anyone; emails a sequence sent count, and are also shown on their own.",
         "properties": {
+          "automatic_emails": {
+            "description": "Of emails_sent, the ones a sequence sent.",
+            "title": "Automatic Emails",
+            "type": "integer"
+          },
           "calls": {
             "title": "Calls",
             "type": "integer"
@@ -6620,6 +6431,7 @@
         },
         "required": [
           "emails_sent",
+          "automatic_emails",
           "email_opens",
           "last_opened_at",
           "replies",
@@ -6781,9 +6593,104 @@
         "title": "EnrichmentRunRead",
         "type": "object"
       },
-      "Enrollment": {
+      "EnrollCheck": {
         "properties": {
-          "completed_at": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "prospect_id": {
+            "format": "uuid",
+            "title": "Prospect Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "prospect_id",
+          "name",
+          "ok",
+          "reason"
+        ],
+        "title": "EnrollCheck",
+        "type": "object"
+      },
+      "EnrollCheckIn": {
+        "properties": {
+          "prospect_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Prospect Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prospect_ids"
+        ],
+        "title": "EnrollCheckIn",
+        "type": "object"
+      },
+      "EnrollIn": {
+        "properties": {
+          "as_account": {
+            "default": false,
+            "description": "Enrolled together: a reply from one pauses the others.",
+            "title": "As Account",
+            "type": "boolean"
+          },
+          "prospect_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Prospect Ids",
+            "type": "array"
+          },
+          "send_as": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send from my mailbox, or from each prospect's own SDR or AE. Unset: mine, or their SDR or AE when an admin adds people they don't own.",
+            "title": "Send As"
+          },
+          "stagger_days": {
+            "default": 0,
+            "description": "Whole account: start each next person this many business days later.",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Stagger Days",
+            "type": "integer"
+          },
+          "start_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -6793,69 +6700,102 @@
                 "type": "null"
               }
             ],
-            "title": "Completed At"
-          },
-          "current_step": {
-            "title": "Current Step",
+            "title": "Start At"
+          }
+        },
+        "required": [
+          "prospect_ids"
+        ],
+        "title": "EnrollIn",
+        "type": "object"
+      },
+      "EnrollResult": {
+        "properties": {
+          "enrolled": {
+            "title": "Enrolled",
             "type": "integer"
           },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/EnrollCheck"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enrolled",
+          "skipped"
+        ],
+        "title": "EnrollResult",
+        "type": "object"
+      },
+      "EnrollmentView": {
+        "properties": {
           "enrolled_at": {
             "format": "date-time",
             "title": "Enrolled At",
             "type": "string"
-          },
-          "enrolled_by": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "sequence": {
-            "$ref": "#/components/schemas/SequenceRef"
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
           },
-          "status": {
-            "description": "active, completed, removed (taken out) or stopped (a terminal outcome)",
-            "title": "Status",
-            "type": "string"
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
           },
-          "steps": {
+          "replied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replied At"
+          },
+          "reply_tone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Tone"
+          },
+          "runs": {
             "items": {
-              "$ref": "#/components/schemas/EnrollmentStep"
+              "$ref": "#/components/schemas/RunView"
             },
-            "title": "Steps",
+            "title": "Runs",
             "type": "array"
           },
-          "total_steps": {
-            "title": "Total Steps",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "sequence",
-          "status",
-          "current_step",
-          "total_steps",
-          "enrolled_at",
-          "completed_at",
-          "enrolled_by",
-          "steps"
-        ],
-        "title": "Enrollment",
-        "type": "object"
-      },
-      "EnrollmentStep": {
-        "properties": {
-          "assignee": {
+          "sender": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PersonRef"
@@ -6865,102 +6805,75 @@
               }
             ]
           },
-          "completed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Completed At"
-          },
-          "delay_minutes": {
-            "title": "Delay Minutes",
-            "type": "integer"
-          },
-          "due_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Due At"
-          },
-          "linkedin_category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linkedin Category"
-          },
-          "number": {
-            "description": "1-based, as reps count steps.",
-            "title": "Number",
-            "type": "integer"
-          },
-          "send_via": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Send Via"
-          },
-          "state": {
-            "enum": [
-              "done",
-              "due",
-              "overdue",
-              "upcoming",
-              "skipped"
-            ],
-            "title": "State",
+          "sequence_id": {
+            "format": "uuid",
+            "title": "Sequence Id",
             "type": "string"
           },
-          "task_id": {
+          "sequence_name": {
+            "title": "Sequence Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          },
+          "stop_label": {
             "anyOf": [
               {
-                "format": "uuid",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Task Id"
+            "title": "Stop Label"
           },
-          "type": {
-            "title": "Type",
-            "type": "string"
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
-          "number",
-          "type",
-          "linkedin_category",
-          "send_via",
-          "delay_minutes",
-          "state",
-          "task_id",
-          "due_at",
-          "completed_at",
-          "assignee"
+          "id",
+          "sequence_id",
+          "sequence_name",
+          "version",
+          "status",
+          "status_label",
+          "stop_reason",
+          "stop_label",
+          "paused_until",
+          "pause_reason",
+          "sender",
+          "enrolled_at",
+          "replied_at",
+          "reply_tone",
+          "runs"
         ],
-        "title": "EnrollmentStep",
+        "title": "EnrollmentView",
         "type": "object"
       },
       "Exit": {
@@ -7912,6 +7825,38 @@
           "kind"
         ],
         "title": "HistoryEntry",
+        "type": "object"
+      },
+      "Holiday": {
+        "properties": {
+          "date": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Date",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "region": {
+            "default": "all",
+            "enum": [
+              "all",
+              "americas",
+              "europe",
+              "india",
+              "apac"
+            ],
+            "title": "Region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "name"
+        ],
+        "title": "Holiday",
         "type": "object"
       },
       "ImplementationCycle": {
@@ -10043,6 +9988,31 @@
         "title": "LeadMatch",
         "type": "object"
       },
+      "LegacyDraft": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ],
+        "title": "LegacyDraft",
+        "type": "object"
+      },
       "LevelSuggestion": {
         "description": "What the attendee list implies, and how much of it could be seen.",
         "properties": {
@@ -10441,6 +10411,43 @@
           "connected_at"
         ],
         "title": "Mailbox",
+        "type": "object"
+      },
+      "MailboxHealth": {
+        "properties": {
+          "bounce_rate": {
+            "title": "Bounce Rate",
+            "type": "number"
+          },
+          "bounced_7d": {
+            "title": "Bounced 7D",
+            "type": "integer"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "sender": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "sent_7d": {
+            "title": "Sent 7D",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sender",
+          "connected",
+          "sent_7d",
+          "bounced_7d",
+          "bounce_rate",
+          "paused"
+        ],
+        "title": "MailboxHealth",
         "type": "object"
       },
       "ManualEmail": {
@@ -13185,6 +13192,57 @@
         "title": "PastMeeting",
         "type": "object"
       },
+      "PeopleCounts": {
+        "properties": {
+          "active": {
+            "default": 0,
+            "title": "Active",
+            "type": "integer"
+          },
+          "completed": {
+            "default": 0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "paused": {
+            "default": 0,
+            "title": "Paused",
+            "type": "integer"
+          },
+          "removed": {
+            "default": 0,
+            "title": "Removed",
+            "type": "integer"
+          },
+          "stopped": {
+            "default": 0,
+            "title": "Stopped",
+            "type": "integer"
+          }
+        },
+        "title": "PeopleCounts",
+        "type": "object"
+      },
+      "PeoplePage": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/PeopleCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonRow"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ],
+        "title": "PeoplePage",
+        "type": "object"
+      },
       "PeopleSearchRequest": {
         "additionalProperties": false,
         "properties": {
@@ -13498,6 +13556,147 @@
           "name"
         ],
         "title": "PersonRef",
+        "type": "object"
+      },
+      "PersonRow": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "enrolled_at": {
+            "format": "date-time",
+            "title": "Enrolled At",
+            "type": "string"
+          },
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "next_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Label"
+          },
+          "prospect": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "replied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replied At"
+          },
+          "reply_tone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Tone"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "stop_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Label"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enrollment_id",
+          "prospect",
+          "title",
+          "account",
+          "status",
+          "status_label",
+          "step",
+          "total",
+          "next_label",
+          "next_at",
+          "sender",
+          "stop_label",
+          "replied_at",
+          "reply_tone",
+          "enrolled_at"
+        ],
+        "title": "PersonRow",
         "type": "object"
       },
       "PersonUsage": {
@@ -14874,6 +15073,162 @@
         "title": "PreferenceWrite",
         "type": "object"
       },
+      "Preview": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "person": {
+            "title": "Person",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person",
+          "timezone",
+          "items"
+        ],
+        "title": "Preview",
+        "type": "object"
+      },
+      "PreviewIn": {
+        "properties": {
+          "draft": {
+            "default": true,
+            "description": "Preview the draft being edited (when there is one) rather than the live version.",
+            "title": "Draft",
+            "type": "boolean"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "start_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start At"
+          }
+        },
+        "title": "PreviewIn",
+        "type": "object"
+      },
+      "PreviewItem": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When, in their time: \"Tue 4 Nov, 10:12\".",
+            "title": "Local"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this step wouldn't happen for them.",
+            "title": "Skipped"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "kind",
+          "summary",
+          "at",
+          "local",
+          "subject",
+          "body",
+          "skipped",
+          "missing"
+        ],
+        "title": "PreviewItem",
+        "type": "object"
+      },
       "ProspectDetail": {
         "properties": {
           "account": {
@@ -15631,79 +15986,6 @@
         "title": "ProspectOptions",
         "type": "object"
       },
-      "ProspectOutreach": {
-        "properties": {
-          "ai_sequence": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AiSequence"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "can_edit": {
-            "description": "Owner, SDR or admin: may enroll, launch or change the AI sequence.",
-            "title": "Can Edit",
-            "type": "boolean"
-          },
-          "engagement": {
-            "$ref": "#/components/schemas/Engagement"
-          },
-          "enrollment": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Enrollment"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The active enrollment, or the latest one."
-          },
-          "manual_email": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ManualEmail"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "past_enrollments": {
-            "items": {
-              "$ref": "#/components/schemas/Enrollment"
-            },
-            "title": "Past Enrollments",
-            "type": "array"
-          },
-          "stop_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why this prospect must not get more outreach (DNC, booked, \u2026), if any.",
-            "title": "Stop Reason"
-          }
-        },
-        "required": [
-          "enrollment",
-          "past_enrollments",
-          "ai_sequence",
-          "engagement",
-          "manual_email",
-          "stop_reason",
-          "can_edit"
-        ],
-        "title": "ProspectOutreach",
-        "type": "object"
-      },
       "ProspectPatch": {
         "additionalProperties": false,
         "description": "Fields edited in place on the prospect page. Status and owners have their own actions.",
@@ -15831,6 +16113,76 @@
         "title": "ProspectPatch",
         "type": "object"
       },
+      "ProspectSequences": {
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why they can't be enrolled now (do not contact, opted out, \u2026), if so.",
+            "title": "Blocked"
+          },
+          "can_enroll": {
+            "title": "Can Enroll",
+            "type": "boolean"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnrollmentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "earlier_ai_drafts": {
+            "description": "AI drafts written before sequences were rebuilt; read-only.",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDraft"
+            },
+            "title": "Earlier Ai Drafts",
+            "type": "array"
+          },
+          "engagement": {
+            "$ref": "#/components/schemas/Engagement"
+          },
+          "manual_email": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManualEmail"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last email a rep logged by hand, and how many they've logged."
+          },
+          "past": {
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentView"
+            },
+            "title": "Past",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "past",
+          "blocked",
+          "can_enroll",
+          "engagement",
+          "manual_email",
+          "earlier_ai_drafts"
+        ],
+        "title": "ProspectSequences",
+        "type": "object"
+      },
       "ProspectSummary": {
         "description": "Counts over every prospect matching the filters, not just one page.",
         "properties": {
@@ -15878,6 +16230,24 @@
           "missing_email"
         ],
         "title": "ProspectSummary",
+        "type": "object"
+      },
+      "Publish": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "Publish",
         "type": "object"
       },
       "QualificationIn": {
@@ -16777,6 +17147,66 @@
         "title": "ResearchSignals",
         "type": "object"
       },
+      "Results": {
+        "properties": {
+          "automatic_touches": {
+            "title": "Automatic Touches",
+            "type": "integer"
+          },
+          "bounced": {
+            "title": "Bounced",
+            "type": "integer"
+          },
+          "enrolled": {
+            "title": "Enrolled",
+            "type": "integer"
+          },
+          "manual_touches": {
+            "title": "Manual Touches",
+            "type": "integer"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "opted_out": {
+            "title": "Opted Out",
+            "type": "integer"
+          },
+          "people": {
+            "$ref": "#/components/schemas/PeopleCounts"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepResult"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enrolled",
+          "people",
+          "replied",
+          "positive",
+          "meetings",
+          "bounced",
+          "opted_out",
+          "automatic_touches",
+          "manual_touches",
+          "steps"
+        ],
+        "title": "Results",
+        "type": "object"
+      },
       "RiskCount": {
         "properties": {
           "code": {
@@ -17341,6 +17771,189 @@
         "title": "RoutingView",
         "type": "object"
       },
+      "RunEdit": {
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "RunEdit",
+        "type": "object"
+      },
+      "RunView": {
+        "properties": {
+          "attention": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attention"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "can_draft": {
+            "description": "A step Zippy writes, not drafted yet.",
+            "title": "Can Draft",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "description": "An email not sent yet: its words can change for this person.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_send": {
+            "description": "An email waiting for review, or one needing a fix that's now ready.",
+            "title": "Can Send",
+            "type": "boolean"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for a step not reached yet.",
+            "title": "Id"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kind_label": {
+            "title": "Kind Label",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "kind_label",
+          "status",
+          "status_label",
+          "summary",
+          "due_at",
+          "done_at",
+          "subject",
+          "body",
+          "attention",
+          "outcome",
+          "task_id",
+          "can_edit",
+          "can_send",
+          "can_draft"
+        ],
+        "title": "RunView",
+        "type": "object"
+      },
       "Scorecard": {
         "properties": {
           "ae": {
@@ -17531,28 +18144,213 @@
         "title": "SendMessage",
         "type": "object"
       },
-      "SequenceDetail": {
+      "SendingSettings": {
         "properties": {
-          "active_enrollments": {
-            "title": "Active Enrollments",
+          "bounce_pause_rate": {
+            "maximum": 0.5,
+            "minimum": 0.005,
+            "title": "Bounce Pause Rate",
+            "type": "number"
+          },
+          "daily_cap": {
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Daily Cap",
             "type": "integer"
           },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/Holiday"
+            },
+            "title": "Holidays",
+            "type": "array"
+          },
+          "max_gap_minutes": {
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Max Gap Minutes",
+            "type": "integer"
+          },
+          "min_gap_minutes": {
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Min Gap Minutes",
+            "type": "integer"
+          },
+          "recent_contact_days": {
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Recent Contact Days",
+            "type": "integer"
+          },
+          "reply_scope": {
+            "enum": [
+              "person",
+              "company"
+            ],
+            "title": "Reply Scope",
+            "type": "string"
+          },
+          "window_end": {
+            "pattern": "^\\d{2}:\\d{2}$",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "pattern": "^\\d{2}:\\d{2}$",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "daily_cap",
+          "window_start",
+          "window_end",
+          "days",
+          "min_gap_minutes",
+          "max_gap_minutes",
+          "recent_contact_days",
+          "reply_scope",
+          "bounce_pause_rate",
+          "holidays"
+        ],
+        "title": "SendingSettings",
+        "type": "object"
+      },
+      "SendingView": {
+        "properties": {
           "can_edit": {
             "title": "Can Edit",
             "type": "boolean"
           },
-          "channels": {
-            "description": "Each step's channel, in order.",
+          "mailboxes": {
             "items": {
+              "$ref": "#/components/schemas/MailboxHealth"
+            },
+            "title": "Mailboxes",
+            "type": "array"
+          },
+          "paused_senders": {
+            "items": {
+              "format": "uuid",
               "type": "string"
             },
-            "title": "Channels",
+            "title": "Paused Senders",
             "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SendingSettings"
+          }
+        },
+        "required": [
+          "settings",
+          "paused_senders",
+          "mailboxes",
+          "can_edit"
+        ],
+        "title": "SendingView",
+        "type": "object"
+      },
+      "SequenceCreate": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "shared": {
+            "default": true,
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "template": {
+            "default": "blank",
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SequenceCreate",
+        "type": "object"
+      },
+      "SequenceDetail": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "draft_steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Step"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The draft being edited, when there is one.",
+            "title": "Draft Steps"
+          },
+          "has_draft": {
+            "title": "Has Draft",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "kinds": {
+            "description": "The live version's step kinds, in order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -17568,156 +18366,249 @@
               }
             ]
           },
+          "people": {
+            "$ref": "#/components/schemas/PeopleCounts"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SequenceSettings"
+          },
           "shared": {
             "title": "Shared",
             "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
           },
           "step_count": {
             "title": "Step Count",
             "type": "integer"
           },
           "steps": {
+            "description": "The live version, or the draft when nothing is live yet.",
             "items": {
-              "$ref": "#/components/schemas/SequenceStep"
+              "$ref": "#/components/schemas/Step"
             },
             "title": "Steps",
             "type": "array"
-          },
-          "total_enrollments": {
-            "title": "Total Enrollments",
-            "type": "integer"
           },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionRef"
+            },
+            "title": "Versions",
+            "type": "array"
           }
         },
         "required": [
           "id",
           "name",
+          "description",
+          "status",
+          "status_label",
           "shared",
           "owner",
+          "mine",
+          "kinds",
           "step_count",
-          "channels",
-          "active_enrollments",
-          "total_enrollments",
-          "can_edit",
+          "version",
+          "has_draft",
+          "people",
+          "replied",
+          "meetings",
           "updated_at",
-          "steps"
+          "steps",
+          "draft_steps",
+          "settings",
+          "versions",
+          "can_edit"
         ],
         "title": "SequenceDetail",
         "type": "object"
       },
-      "SequenceRef": {
+      "SequencePatch": {
         "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
           },
           "name": {
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SequenceSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared"
           }
         },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "SequenceRef",
+        "title": "SequencePatch",
         "type": "object"
       },
-      "SequenceStep": {
+      "SequenceSettings": {
+        "description": "A sequence's own rules; empty ones use the workspace's (Settings \u2192 Sequences).",
         "properties": {
-          "delay_minutes": {
-            "description": "Minutes after the previous step is done (after enrolling, for step 1).",
-            "title": "Delay Minutes",
-            "type": "integer"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "instantly_campaign_id": {
+          "days": {
             "anyOf": [
               {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "reply_scope": {
+            "anyOf": [
+              {
+                "enum": [
+                  "person",
+                  "company"
+                ],
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Instantly Campaign Id"
+            "title": "Reply Scope"
           },
-          "linkedin_category": {
+          "stop_on_deal": {
+            "default": true,
+            "title": "Stop On Deal",
+            "type": "boolean"
+          },
+          "stop_on_meeting": {
+            "default": true,
+            "title": "Stop On Meeting",
+            "type": "boolean"
+          },
+          "window_end": {
             "anyOf": [
               {
+                "pattern": "^\\d{2}:\\d{2}$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "LinkedIn steps: dm, follow_up or inmail.",
-            "title": "Linkedin Category"
+            "title": "Window End"
           },
-          "order": {
-            "title": "Order",
-            "type": "integer"
-          },
-          "send_via": {
+          "window_start": {
             "anyOf": [
               {
+                "pattern": "^\\d{2}:\\d{2}$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Email steps: personal (the rep sends it) or instantly.",
-            "title": "Send Via"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
+            "title": "Window Start"
           }
         },
-        "required": [
-          "id",
-          "order",
-          "type",
-          "delay_minutes",
-          "send_via",
-          "instantly_campaign_id",
-          "linkedin_category"
-        ],
-        "title": "SequenceStep",
+        "title": "SequenceSettings",
         "type": "object"
       },
       "SequenceSummary": {
         "properties": {
-          "active_enrollments": {
-            "title": "Active Enrollments",
-            "type": "integer"
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
           },
-          "can_edit": {
-            "title": "Can Edit",
+          "has_draft": {
+            "title": "Has Draft",
             "type": "boolean"
-          },
-          "channels": {
-            "description": "Each step's channel, in order.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Channels",
-            "type": "array"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "kinds": {
+            "description": "The live version's step kinds, in order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -17733,34 +18624,62 @@
               }
             ]
           },
+          "people": {
+            "$ref": "#/components/schemas/PeopleCounts"
+          },
+          "replied": {
+            "title": "Replied",
+            "type": "integer"
+          },
           "shared": {
             "title": "Shared",
             "type": "boolean"
           },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          },
           "step_count": {
             "title": "Step Count",
-            "type": "integer"
-          },
-          "total_enrollments": {
-            "title": "Total Enrollments",
             "type": "integer"
           },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
           "id",
           "name",
+          "description",
+          "status",
+          "status_label",
           "shared",
           "owner",
+          "mine",
+          "kinds",
           "step_count",
-          "channels",
-          "active_enrollments",
-          "total_enrollments",
-          "can_edit",
+          "version",
+          "has_draft",
+          "people",
+          "replied",
+          "meetings",
           "updated_at"
         ],
         "title": "SequenceSummary",
@@ -18233,6 +19152,430 @@
           "ask"
         ],
         "title": "Starter",
+        "type": "object"
+      },
+      "StatusChange": {
+        "properties": {
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "StatusChange",
+        "type": "object"
+      },
+      "Step": {
+        "properties": {
+          "ai_instructions": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Instructions"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "has_phone",
+                  "has_linkedin",
+                  "linkedin_connected",
+                  "no_linkedin_connection"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "email_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "review"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Mode"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instantly_campaign_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instantly Campaign Id"
+          },
+          "kind": {
+            "enum": [
+              "email",
+              "call",
+              "linkedin",
+              "whatsapp",
+              "task",
+              "instantly"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "problems": {
+            "description": "What stops this version going live, e.g. a first email with no subject.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "summary": {
+            "description": "In plain words, e.g. \"Wait 2 business days, then email (sent automatically)\".",
+            "title": "Summary",
+            "type": "string"
+          },
+          "thread_reply": {
+            "default": true,
+            "title": "Thread Reply",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "variant_b": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Variant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wait_amount": {
+            "default": 0,
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Wait Amount",
+            "type": "integer"
+          },
+          "wait_unit": {
+            "default": "business_days",
+            "enum": [
+              "business_days",
+              "days",
+              "hours"
+            ],
+            "title": "Wait Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "number",
+          "summary",
+          "problems"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "StepIn": {
+        "description": "One step as the builder saves it; steps are saved whole, in order.",
+        "properties": {
+          "ai_instructions": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Instructions"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "has_phone",
+                  "has_linkedin",
+                  "linkedin_connected",
+                  "no_linkedin_connection"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "email_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "review"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Mode"
+          },
+          "instantly_campaign_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instantly Campaign Id"
+          },
+          "kind": {
+            "enum": [
+              "email",
+              "call",
+              "linkedin",
+              "whatsapp",
+              "task",
+              "instantly"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "thread_reply": {
+            "default": true,
+            "title": "Thread Reply",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "variant_b": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Variant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wait_amount": {
+            "default": 0,
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Wait Amount",
+            "type": "integer"
+          },
+          "wait_unit": {
+            "default": "business_days",
+            "enum": [
+              "business_days",
+              "days",
+              "hours"
+            ],
+            "title": "Wait Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "StepIn",
+        "type": "object"
+      },
+      "StepResult": {
+        "properties": {
+          "bounced": {
+            "title": "Bounced",
+            "type": "integer"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "variants": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "description": "{\"A\": {\"sent\": \u2026, \"replies\": \u2026}, \"B\": \u2026} when the step tests two versions.",
+            "title": "Variants",
+            "type": "object"
+          }
+        },
+        "required": [
+          "number",
+          "kind",
+          "summary",
+          "reached",
+          "done",
+          "skipped",
+          "replies",
+          "meetings",
+          "bounced",
+          "variants"
+        ],
+        "title": "StepResult",
         "type": "object"
       },
       "Suggestion": {
@@ -18859,6 +20202,18 @@
       "TaskStep": {
         "description": "A sequence step this task stands for.",
         "properties": {
+          "email_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An email step: auto (sent for you) or review (you check it, then send).",
+            "title": "Email Mode"
+          },
           "linkedin_category": {
             "anyOf": [
               {
@@ -18899,7 +20254,7 @@
             "type": "integer"
           },
           "type": {
-            "description": "email, call or linkedin",
+            "description": "email, call, linkedin, whatsapp, task or instantly",
             "title": "Type",
             "type": "string"
           }
@@ -19010,6 +20365,37 @@
           "waiting"
         ],
         "title": "TeamPlan",
+        "type": "object"
+      },
+      "Template": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "summary",
+          "kinds"
+        ],
+        "title": "Template",
         "type": "object"
       },
       "ThreadCreate": {
@@ -19256,6 +20642,31 @@
         "title": "TimelinePage",
         "type": "object"
       },
+      "ToneChange": {
+        "properties": {
+          "tone": {
+            "anyOf": [
+              {
+                "enum": [
+                  "positive",
+                  "neutral",
+                  "negative"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          }
+        },
+        "required": [
+          "tone"
+        ],
+        "title": "ToneChange",
+        "type": "object"
+      },
       "UsageReport": {
         "properties": {
           "by_day": {
@@ -19368,6 +20779,101 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Variant": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "title": "Variant",
+        "type": "object"
+      },
+      "VersionRef": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "published_at",
+          "by",
+          "note",
+          "people"
+        ],
+        "title": "VersionRef",
         "type": "object"
       },
       "WarmIntro": {
@@ -21110,50 +22616,6 @@
           }
         },
         "summary": "Update Account",
-        "tags": [
-          "accounts"
-        ]
-      }
-    },
-    "/api/v2/accounts/{account_id}/ai-outreach": {
-      "get": {
-        "description": "Who still needs an AI email draft, and how many drafts are ready to launch.",
-        "operationId": "get_account_ai_outreach",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "account_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Account Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountAiOutreach"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Account Ai Outreach",
         "tags": [
           "accounts"
         ]
@@ -25664,50 +27126,6 @@
         ]
       }
     },
-    "/api/v2/outreach/prospects/{prospect_id}": {
-      "get": {
-        "description": "Where the prospect's outreach stands: enrollment and step tasks, the AI sequence, engagement and the stop rule.",
-        "operationId": "get_prospect_outreach",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "prospect_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Prospect Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProspectOutreach"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Prospect Outreach",
-        "tags": [
-          "outreach"
-        ]
-      }
-    },
     "/api/v2/plan/deals/{deal_id}/credit": {
       "put": {
         "description": "First-year ACV: the deal's AE, admins and the Head of Sales. Founder credit: admins and the Head of Sales, who agree it with the CEO.",
@@ -27845,8 +29263,25 @@
     },
     "/api/v2/sequences": {
       "get": {
-        "description": "Your sequences and the team's shared ones, most recently changed first.",
+        "description": "The team's shared sequences and yours, most recently changed first.",
         "operationId": "list_sequences",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "mine",
+                "archived"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -27861,17 +29296,692 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Sequences",
         "tags": [
-          "outreach"
+          "sequences"
+        ]
+      },
+      "post": {
+        "operationId": "create_sequence",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SequenceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/drafts": {
+      "post": {
+        "description": "Zippy writes each email from its step's instructions. Paid: only on a click, with the cost shown first.",
+        "operationId": "draft_with_zippy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EnrollmentView"
+                  },
+                  "title": "Response Draft With Zippy",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft With Zippy",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/drafts/estimate": {
+      "post": {
+        "description": "What drafting these emails with Zippy would cost, before anyone clicks.",
+        "operationId": "estimate_drafts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftEstimate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate Drafts",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/enrollments/{enrollment_id}/pause": {
+      "post": {
+        "operationId": "pause_enrollment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Enrollment",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/enrollments/{enrollment_id}/remove": {
+      "post": {
+        "operationId": "remove_enrollment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Enrollment",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/enrollments/{enrollment_id}/resume": {
+      "post": {
+        "operationId": "resume_enrollment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Enrollment",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/enrollments/{enrollment_id}/tone": {
+      "put": {
+        "operationId": "set_reply_tone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToneChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Reply Tone",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/prospects/{prospect_id}": {
+      "get": {
+        "description": "One prospect's sequence: each step done, now and next; earlier sequences; and whether they can join one.",
+        "operationId": "get_prospect_sequences",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectSequences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Sequences",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/runs/{run_id}": {
+      "put": {
+        "operationId": "edit_step_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Step Email",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/runs/{run_id}/retry": {
+      "post": {
+        "operationId": "retry_step",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Step",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/runs/{run_id}/send": {
+      "post": {
+        "description": "Approve the email: it goes within a minute, through the same checks as every send.",
+        "operationId": "send_step_email",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Step Email",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/runs/{run_id}/skip": {
+      "post": {
+        "operationId": "skip_step",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Step",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/settings": {
+      "get": {
+        "description": "The workspace's sending rules and each mailbox's health over the last 7 days.",
+        "operationId": "get_sending_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Sending Settings",
+        "tags": [
+          "sequences"
+        ]
+      },
+      "put": {
+        "operationId": "save_sending_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendingSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Sending Settings",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/settings/mailboxes/{user_id}/resume": {
+      "post": {
+        "operationId": "resume_mailbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Mailbox",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/templates": {
+      "get": {
+        "operationId": "list_sequence_templates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Template"
+                  },
+                  "title": "Response List Sequence Templates",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sequence Templates",
+        "tags": [
+          "sequences"
         ]
       }
     },
     "/api/v2/sequences/{sequence_id}": {
       "get": {
-        "operationId": "get_sequence",
+        "operationId": "get_sequence_detail",
         "parameters": [
           {
             "in": "path",
@@ -27906,9 +30016,629 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Get Sequence",
+        "summary": "Get Sequence Detail",
         "tags": [
-          "outreach"
+          "sequences"
+        ]
+      },
+      "patch": {
+        "operationId": "update_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SequencePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/clone": {
+      "post": {
+        "operationId": "clone_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clone Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/draft": {
+      "delete": {
+        "operationId": "discard_sequence_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Sequence Draft",
+        "tags": [
+          "sequences"
+        ]
+      },
+      "post": {
+        "description": "Start editing: a draft copy of the live steps. People already in it keep their version.",
+        "operationId": "start_sequence_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Sequence Draft",
+        "tags": [
+          "sequences"
+        ]
+      },
+      "put": {
+        "operationId": "save_sequence_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Sequence Draft",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/enroll": {
+      "post": {
+        "operationId": "enroll_people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enroll People",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/enroll/check": {
+      "post": {
+        "operationId": "check_enrollment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EnrollCheck"
+                  },
+                  "title": "Response Check Enrollment",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Enrollment",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/people": {
+      "get": {
+        "operationId": "list_sequence_people",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeoplePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Sequence People",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/preview": {
+      "post": {
+        "description": "How it plays out for one person (or an example), in their time zone.",
+        "operationId": "preview_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/publish": {
+      "post": {
+        "description": "The draft becomes the version new people join.",
+        "operationId": "publish_sequence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Publish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Sequence",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/results": {
+      "get": {
+        "operationId": "get_sequence_results",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Results"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sequence Results",
+        "tags": [
+          "sequences"
+        ]
+      }
+    },
+    "/api/v2/sequences/{sequence_id}/status": {
+      "post": {
+        "operationId": "set_sequence_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sequence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sequence Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Sequence Status",
+        "tags": [
+          "sequences"
         ]
       }
     },

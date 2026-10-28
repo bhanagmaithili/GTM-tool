@@ -1,0 +1,250 @@
+"""Moving people through a sequence: what comes next and when, tasks for steps a person does, and pausing,
+resuming, skipping and stopping. Sending itself is ``sending``; replies, out-of-office and bounces are ``inbound``.
+
+Every transition goes through here, whichever app triggers it (the classic call and task endpoints call in through
+``app.services.sequences``), so a step is never done twice and nobody moves on after they should have stopped.
+"""
+from __future__ import annotations
+
+import hashlib
+import random
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import String, Text, column, select, table, update
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import rules, timing
+from gtm.modules.sequences.merge import render, values_for
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
+from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, OPEN_RUN
+from gtm.platform.identity import UserRecord
+
+tasks = table(
+    "tasks", column("id", UUID), column("entity_type", String), column("entity_id", UUID), column("task_type", String),
+    column("title", Text), column("description", Text), column("status", String), column("priority", String), column("source", String),
+    column("due_at"), column("enrollment_id", UUID), column("step_id", UUID), column("created_by_id", UUID),
+    column("assigned_to_id", UUID), column("completed_at"), column("created_at"), column("updated_at"),
+)  # fmt: skip
+_workspace = table("workspace_settings", column("id"), column("analytics_settings"))
+
+
+def now_utc() -> datetime:
+    return datetime.utcnow()
+
+
+async def settings(session: AsyncSession) -> dict[str, Any]:
+    """The workspace's sending rules (Settings → Sequences), with the workspace time zone for cap counting."""
+    row = await session.get(SettingsRecord, 1)
+    stored = row.settings if row and isinstance(row.settings, dict) else {}
+    analytics = await session.scalar(select(_workspace.c.analytics_settings).where(_workspace.c.id == 1))
+    tz = analytics.get("workspace_timezone") if isinstance(analytics, dict) else None
+    return {**DEFAULT_SETTINGS, **stored, "workspace_timezone": tz or "UTC"}
+
+
+async def steps_of(session: AsyncSession, version_id: uuid.UUID | None) -> list[StepRecord]:
+    if version_id is None:
+        return []
+    return list((await session.scalars(select(StepRecord).where(StepRecord.version_id == version_id).order_by(StepRecord.order))).all())
+
+
+def condition_holds(step: StepRecord, contact: ProspectRecord) -> bool:
+    match step.condition:
+        case "has_phone":
+            return bool((contact.phone or "").strip())
+        case "has_linkedin":
+            return bool((contact.linkedin_url or "").strip())
+        case "linkedin_connected":
+            return (contact.linkedin_status or "").lower() in LINKEDIN_CONNECTED
+        case "no_linkedin_connection":
+            return (contact.linkedin_status or "").lower() not in LINKEDIN_CONNECTED
+    return True
+
+
+def variant_for(enrollment_id: uuid.UUID, step: StepRecord) -> str | None:
+    """Half the people get the step's B version, chosen once and kept."""
+    if not step.variant_b:
+        return None
+    return "B" if int(hashlib.sha1(f"{enrollment_id}{step.id}".encode()).hexdigest(), 16) % 2 else "A"
+
+
+async def person(session: AsyncSession, enrollment: EnrollmentRecord) -> tuple[ProspectRecord | None, AccountRecord | None, UserRecord | None]:
+    contact = await session.get(ProspectRecord, enrollment.contact_id)
+    account = await session.get(AccountRecord, contact.company_id) if contact and contact.company_id else None
+    sender = await session.get(UserRecord, enrollment.sender_id) if enrollment.sender_id else None
+    return contact, account, sender
+
+
+def merge_values(contact: ProspectRecord, account: AccountRecord | None, sender: UserRecord | None) -> dict[str, str]:
+    return values_for(first_name=contact.first_name, last_name=contact.last_name, title=contact.title,
+                      company=account.name if account else None, sender_name=sender.name if sender else None)  # fmt: skip
+
+
+async def _task(session: AsyncSession, enrollment: EnrollmentRecord, step: StepRecord | None, run: RunRecord, title: str,
+                description: str | None, now: datetime) -> uuid.UUID:  # fmt: skip
+    task_id = uuid.uuid4()
+    await session.execute(tasks.insert().values(
+        id=task_id, entity_type="contact", entity_id=enrollment.contact_id, task_type="manual", title=title[:500], description=description,
+        status="open", priority="medium", source="cadence", due_at=run.due_at, enrollment_id=enrollment.id, step_id=step.id if step else None,
+        created_by_id=enrollment.enrolled_by, assigned_to_id=enrollment.sender_id or enrollment.enrolled_by, created_at=now, updated_at=now,
+    ))  # fmt: skip
+    return task_id
+
+
+async def task_for(session: AsyncSession, enrollment: EnrollmentRecord, step: StepRecord | None, run: RunRecord, now: datetime) -> uuid.UUID:
+    """The task a person does for this step: the step's own title (merged), or a plain one."""
+    contact, account, sender = await person(session, enrollment)
+    name = " ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else "them"
+    values = merge_values(contact, account, sender) if contact else {}
+    if run.kind == "email":
+        title = f"Review and send the email to {name}" if not run.attention else f"Fix the email to {name}"
+        description = run.attention
+    else:
+        title = render(step.title, values)[0] if step and step.title else f"{KINDS.get(run.kind, 'Task')}: {name}"
+        description = render(step.notes, values)[0] if step and step.notes else None
+    return await _task(session, enrollment, step, run, title, description, now)
+
+
+async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, after: int, base: datetime, conf: dict) -> RunRecord | None:
+    """Create the run for the first step after step ``after`` whose "only if" holds; finish the enrollment if none is left."""
+    steps = await steps_of(session, enrollment.version_id)
+    contact, _account, _sender = await person(session, enrollment)
+    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+    tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
+    window = timing.window_for(conf, sequence.settings if sequence else None, enrollment.timezone)
+    now = now_utc()
+    for index in range(after, len(steps)):
+        step, number = steps[index], index + 1
+        if contact is None or not condition_holds(step, contact):
+            session.add(RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind,
+                                  status="skipped", outcome="condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
+            continue
+        jitter = random.randint(0, 25) if step.kind in ("email", "instantly") else 0
+        due = timing.due_after(base, step.wait_amount, step.wait_unit, tz, window, jitter)
+        review = step.kind == "email" and step.email_mode == "review"
+        run = RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind,
+                        status="waiting" if step.kind in MANUAL_KINDS or review else "scheduled", due_at=due,
+                        variant=variant_for(enrollment.id, step), created_at=now, updated_at=now)  # fmt: skip
+        session.add(run)
+        await session.flush()
+        if run.status == "waiting":
+            run.task_id = await task_for(session, enrollment, step, run, now)
+        enrollment.current_step = number
+        return run
+    enrollment.status, enrollment.completed_at, enrollment.stop_reason = "completed", base, "out_of_steps"
+    return None
+
+
+async def _dismiss_tasks(session: AsyncSession, enrollment_id: uuid.UUID, now: datetime) -> None:
+    await session.execute(update(tasks).where(tasks.c.enrollment_id == enrollment_id, tasks.c.status == "open")
+                          .values(status="dismissed", completed_at=now, updated_at=now))  # fmt: skip
+
+
+async def end(session: AsyncSession, enrollment: EnrollmentRecord, reason: str, *, now: datetime | None = None) -> None:
+    """Stop (or take out, for reason "removed") an enrollment: nothing more is sent, its open tasks go."""
+    now = now or now_utc()
+    if enrollment.status not in ("active", "paused"):
+        return
+    enrollment.status = "removed" if reason == "removed" else "stopped"
+    enrollment.stop_reason, enrollment.stopped_at, enrollment.paused_until = reason, now, None
+    await session.execute(update(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.status.in_(OPEN_RUN))
+                          .values(status="cancelled", updated_at=now))  # fmt: skip
+    await _dismiss_tasks(session, enrollment.id, now)
+    handed = await session.scalar(select(RunRecord.id).where(RunRecord.enrollment_id == enrollment.id, RunRecord.kind == "instantly",
+                                                             RunRecord.status == "sent").limit(1))  # fmt: skip
+    enrollment.instantly_cleanup = handed is not None
+
+
+async def pause(session: AsyncSession, enrollment: EnrollmentRecord, *, until: datetime | None, reason: str) -> None:
+    """Hold someone where they are; their open task leaves My day until they resume."""
+    if enrollment.status != "active":
+        return
+    now = now_utc()
+    enrollment.status, enrollment.paused_until, enrollment.pause_reason = "paused", until, reason
+    await _dismiss_tasks(session, enrollment.id, now)
+    await session.execute(update(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.status == "waiting")
+                          .values(task_id=None, updated_at=now))  # fmt: skip
+
+
+async def resume(session: AsyncSession, enrollment: EnrollmentRecord, conf: dict) -> None:
+    """Carry on from where they paused: anything already due happens at the next sending window."""
+    if enrollment.status != "paused":
+        return
+    now = now_utc()
+    enrollment.status, enrollment.paused_until, enrollment.pause_reason = "active", None, None
+    if (reason := await rules.stop_now(session, enrollment, conf)) is not None:
+        await end(session, enrollment, reason, now=now)
+        return
+    tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
+    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+    window = timing.window_for(conf, sequence.settings if sequence else None, enrollment.timezone)
+    for run in (await session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.status.in_(OPEN_RUN)))).all():
+        if run.due_at is None or run.due_at < now:
+            run.due_at = timing.next_open(now, tz, window, random.randint(0, 25))
+        if run.status == "waiting" and run.task_id is None:
+            step = await session.get(StepRecord, run.step_id) if run.step_id else None
+            run.task_id = await task_for(session, enrollment, step, run, now)
+
+
+async def resume_due(session: AsyncSession) -> int:
+    """People whose pause had an end date (an out-of-office return) carry on."""
+    conf = await settings(session)
+    due = (await session.scalars(select(EnrollmentRecord).where(
+        EnrollmentRecord.status == "paused", EnrollmentRecord.paused_until.is_not(None), EnrollmentRecord.paused_until <= now_utc()))).all()  # fmt: skip
+    for enrollment in due:
+        await resume(session, enrollment, conf)
+    return len(due)
+
+
+async def advance(session: AsyncSession, run: RunRecord, *, status: str, outcome: str | None = None, at: datetime | None = None) -> None:
+    """A step is over (done, sent or skipped): unless the person must stop now, schedule what comes next."""
+    at = at or now_utc()
+    run.status, run.done_at, run.outcome, run.updated_at = status, at, outcome or run.outcome, at
+    enrollment = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.id == run.enrollment_id).with_for_update())).first()
+    if enrollment is None or enrollment.status != "active":
+        return
+    conf = await settings(session)
+    if (reason := await rules.stop_now(session, enrollment, conf)) is not None:
+        await end(session, enrollment, reason, now=at)
+        return
+    await schedule_next(session, enrollment, after=run.step_number, base=at, conf=conf)
+
+
+async def complete_task(session: AsyncSession, task_id: uuid.UUID, *, contact_id: uuid.UUID | None = None, outcome: str | None = None) -> bool:
+    """A step's task was done (a call logged, a LinkedIn touch, marked done). Claimed once, so a double save advances once."""
+    now = now_utc()
+    claim = (update(tasks).where(tasks.c.id == task_id, tasks.c.status == "open", tasks.c.source == "cadence", tasks.c.enrollment_id.is_not(None))
+             .values(status="completed", completed_at=now, updated_at=now).returning(tasks.c.id))  # fmt: skip
+    if contact_id is not None:
+        claim = claim.where(tasks.c.entity_type == "contact", tasks.c.entity_id == contact_id)
+    if (await session.execute(claim)).first() is None:
+        return False
+    run = (await session.scalars(select(RunRecord).where(RunRecord.task_id == task_id, RunRecord.status.in_(OPEN_RUN)))).first()
+    if run is not None:
+        await advance(session, run, status="done", outcome=outcome, at=now)
+    return True
+
+
+async def skip(session: AsyncSession, run: RunRecord) -> None:
+    now = now_utc()
+    if run.task_id:
+        await session.execute(update(tasks).where(tasks.c.id == run.task_id, tasks.c.status == "open")
+                              .values(status="dismissed", completed_at=now, updated_at=now))  # fmt: skip
+    await advance(session, run, status="skipped", outcome="skipped", at=now)
+
+
+async def follow_owner_change(session: AsyncSession, contact_id: uuid.UUID, new_owner: uuid.UUID, old_owner: uuid.UUID | None) -> int:
+    """A prospect changed hands: their sequence now sends as, and gives tasks to, the new owner."""
+    query = select(EnrollmentRecord).where(EnrollmentRecord.contact_id == contact_id, EnrollmentRecord.status.in_(("active", "paused")))
+    if old_owner is not None:
+        query = query.where(EnrollmentRecord.sender_id == old_owner)
+    moved = (await session.scalars(query)).all()
+    for enrollment in moved:
+        enrollment.sender_id = new_owner
+        await session.execute(update(tasks).where(tasks.c.enrollment_id == enrollment.id, tasks.c.status == "open")
+                              .values(assigned_to_id=new_owner, updated_at=now_utc()))  # fmt: skip
+    return len(moved)

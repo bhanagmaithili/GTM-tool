@@ -1,0 +1,351 @@
+"""Sequences as the builder, the sequence page, a prospect's Outreach tab and Settings → Sequences see them."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import UtcDatetime
+
+Kind = Literal["email", "call", "linkedin", "whatsapp", "task", "instantly"]
+WaitUnit = Literal["business_days", "days", "hours"]
+Condition = Literal["has_phone", "has_linkedin", "linkedin_connected", "no_linkedin_connection"]
+
+
+class Variant(BaseModel):
+    subject: str | None = Field(None, max_length=300)
+    body: str | None = Field(None, max_length=20000)
+
+
+class StepIn(BaseModel):
+    """One step as the builder saves it; steps are saved whole, in order."""
+
+    kind: Kind
+    wait_amount: int = Field(0, ge=0, le=365)
+    wait_unit: WaitUnit = "business_days"
+    email_mode: Literal["auto", "review"] | None = None
+    subject: str | None = Field(None, max_length=300)
+    body: str | None = Field(None, max_length=20000)
+    thread_reply: bool = True
+    ai_instructions: str | None = Field(None, max_length=4000)
+    title: str | None = Field(None, max_length=300)
+    notes: str | None = Field(None, max_length=4000)
+    condition: Condition | None = None
+    variant_b: Variant | None = None
+    instantly_campaign_id: str | None = Field(None, max_length=100)
+
+
+class Step(StepIn):
+    id: uuid.UUID
+    number: int
+    summary: str = Field(description='In plain words, e.g. "Wait 2 business days, then email (sent automatically)".')
+    problems: list[str] = Field(description="What stops this version going live, e.g. a first email with no subject.")
+
+
+class SequenceSettings(BaseModel):
+    """A sequence's own rules; empty ones use the workspace's (Settings → Sequences)."""
+
+    window_start: str | None = Field(None, pattern=r"^\d{2}:\d{2}$")
+    window_end: str | None = Field(None, pattern=r"^\d{2}:\d{2}$")
+    days: list[int] | None = None
+    reply_scope: Literal["person", "company"] | None = None
+    stop_on_meeting: bool = True
+    stop_on_deal: bool = True
+
+
+class PeopleCounts(BaseModel):
+    active: int = 0
+    paused: int = 0
+    completed: int = 0
+    stopped: int = 0
+    removed: int = 0
+
+
+class SequenceSummary(BaseModel):
+    id: uuid.UUID
+    name: str
+    description: str | None
+    status: str
+    status_label: str
+    shared: bool
+    owner: PersonRef | None
+    mine: bool
+    kinds: list[str] = Field(description="The live version's step kinds, in order.")
+    step_count: int
+    version: int | None
+    has_draft: bool
+    people: PeopleCounts
+    replied: int
+    meetings: int
+    updated_at: UtcDatetime
+
+
+class VersionRef(BaseModel):
+    id: uuid.UUID
+    number: int
+    status: str
+    published_at: UtcDatetime | None
+    by: PersonRef | None
+    note: str | None
+    people: int
+
+
+class SequenceDetail(SequenceSummary):
+    steps: list[Step] = Field(description="The live version, or the draft when nothing is live yet.")
+    draft_steps: list[Step] | None = Field(description="The draft being edited, when there is one.")
+    settings: SequenceSettings
+    versions: list[VersionRef]
+    can_edit: bool
+
+
+class Template(BaseModel):
+    key: str
+    name: str
+    summary: str
+    kinds: list[str]
+
+
+class SequenceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    template: str = "blank"
+    description: str | None = Field(None, max_length=1000)
+    shared: bool = True
+
+
+class SequencePatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=200)
+    description: str | None = Field(None, max_length=1000)
+    shared: bool | None = None
+    settings: SequenceSettings | None = None
+
+
+class DraftSave(BaseModel):
+    steps: list[StepIn] = Field(max_length=30)
+
+
+class Publish(BaseModel):
+    note: str | None = Field(None, max_length=300)
+
+
+class EnrollCheckIn(BaseModel):
+    prospect_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+
+
+class EnrollCheck(BaseModel):
+    prospect_id: uuid.UUID
+    name: str
+    ok: bool
+    reason: str | None
+
+
+class EnrollIn(EnrollCheckIn):
+    send_as: Literal["me", "owner"] | None = Field(
+        None, description="Send from my mailbox, or from each prospect's own SDR or AE. Unset: mine, or their SDR or AE when an admin adds people they don't own."
+    )
+    start_at: datetime | None = None
+    stagger_days: int = Field(0, ge=0, le=10, description="Whole account: start each next person this many business days later.")
+    as_account: bool = Field(False, description="Enrolled together: a reply from one pauses the others.")
+
+
+class EnrollResult(BaseModel):
+    enrolled: int
+    skipped: list[EnrollCheck]
+
+
+class RunView(BaseModel):
+    id: uuid.UUID | None = Field(description="None for a step not reached yet.")
+    number: int
+    kind: str
+    kind_label: str
+    status: str
+    status_label: str
+    summary: str
+    due_at: UtcDatetime | None
+    done_at: UtcDatetime | None
+    subject: str | None
+    body: str | None
+    attention: str | None
+    outcome: str | None
+    task_id: uuid.UUID | None
+    can_edit: bool = Field(description="An email not sent yet: its words can change for this person.")
+    can_send: bool = Field(description="An email waiting for review, or one needing a fix that's now ready.")
+    can_draft: bool = Field(description="A step Zippy writes, not drafted yet.")
+
+
+class EnrollmentView(BaseModel):
+    id: uuid.UUID
+    sequence_id: uuid.UUID
+    sequence_name: str
+    version: int | None
+    status: str
+    status_label: str
+    stop_reason: str | None
+    stop_label: str | None
+    paused_until: UtcDatetime | None
+    pause_reason: str | None
+    sender: PersonRef | None
+    enrolled_at: UtcDatetime
+    replied_at: UtcDatetime | None
+    reply_tone: str | None
+    runs: list[RunView]
+
+
+class LegacyDraft(BaseModel):
+    subject: str | None
+    body: str
+
+
+class Engagement(BaseModel):
+    """Every touch so far, by anyone; emails a sequence sent count, and are also shown on their own."""
+
+    emails_sent: int
+    automatic_emails: int = Field(description="Of emails_sent, the ones a sequence sent.")
+    email_opens: int
+    last_opened_at: UtcDatetime | None
+    replies: int
+    calls: int
+    connected_calls: int
+    linkedin_touches: int
+    whatsapp_touches: int
+    last_touch_at: UtcDatetime | None
+
+
+class ManualEmail(BaseModel):
+    status: str | None
+    last_at: UtcDatetime | None
+    count: int
+
+
+class ProspectSequences(BaseModel):
+    current: EnrollmentView | None
+    past: list[EnrollmentView]
+    blocked: str | None = Field(description="Why they can't be enrolled now (do not contact, opted out, …), if so.")
+    can_enroll: bool
+    engagement: Engagement
+    manual_email: ManualEmail | None = Field(description="The last email a rep logged by hand, and how many they've logged.")
+    earlier_ai_drafts: list[LegacyDraft] = Field(description="AI drafts written before sequences were rebuilt; read-only.")
+
+
+class PersonRow(BaseModel):
+    enrollment_id: uuid.UUID
+    prospect: PersonRef
+    title: str | None
+    account: str | None
+    status: str
+    status_label: str
+    step: int
+    total: int
+    next_label: str | None
+    next_at: UtcDatetime | None
+    sender: PersonRef | None
+    stop_label: str | None
+    replied_at: UtcDatetime | None
+    reply_tone: str | None
+    enrolled_at: UtcDatetime
+
+
+class PeoplePage(BaseModel):
+    items: list[PersonRow]
+    counts: PeopleCounts
+
+
+class StepResult(BaseModel):
+    number: int
+    kind: str
+    summary: str
+    reached: int
+    done: int
+    skipped: int
+    replies: int
+    meetings: int
+    bounced: int
+    variants: dict[str, dict[str, int]] = Field(description='{"A": {"sent": …, "replies": …}, "B": …} when the step tests two versions.')
+
+
+class Results(BaseModel):
+    enrolled: int
+    people: PeopleCounts
+    replied: int
+    positive: int
+    meetings: int
+    bounced: int
+    opted_out: int
+    automatic_touches: int
+    manual_touches: int
+    steps: list[StepResult]
+
+
+class PreviewIn(BaseModel):
+    prospect_id: uuid.UUID | None = None
+    start_at: datetime | None = None
+    draft: bool = Field(True, description="Preview the draft being edited (when there is one) rather than the live version.")
+
+
+class PreviewItem(BaseModel):
+    number: int
+    kind: str
+    summary: str
+    at: UtcDatetime | None
+    local: str | None = Field(description='When, in their time: "Tue 4 Nov, 10:12".')
+    subject: str | None
+    body: str | None
+    skipped: str | None = Field(description="Why this step wouldn't happen for them.")
+    missing: list[str]
+
+
+class Preview(BaseModel):
+    person: str
+    timezone: str
+    items: list[PreviewItem]
+
+
+class RunEdit(BaseModel):
+    subject: str | None = Field(None, max_length=300)
+    body: str = Field(max_length=20000)
+
+
+class DraftRequest(BaseModel):
+    run_ids: list[uuid.UUID] = Field(min_length=1, max_length=50)
+
+
+class DraftEstimate(BaseModel):
+    runs: int
+    estimate_usd: float
+
+
+class Holiday(BaseModel):
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    name: str = Field(max_length=100)
+    region: Literal["all", "americas", "europe", "india", "apac"] = "all"
+
+
+class SendingSettings(BaseModel):
+    daily_cap: int = Field(ge=1, le=500)
+    window_start: str = Field(pattern=r"^\d{2}:\d{2}$")
+    window_end: str = Field(pattern=r"^\d{2}:\d{2}$")
+    days: list[int]
+    min_gap_minutes: int = Field(ge=1, le=60)
+    max_gap_minutes: int = Field(ge=1, le=120)
+    recent_contact_days: int = Field(ge=0, le=90)
+    reply_scope: Literal["person", "company"]
+    bounce_pause_rate: float = Field(ge=0.005, le=0.5)
+    holidays: list[Holiday]
+
+
+class MailboxHealth(BaseModel):
+    sender: PersonRef
+    connected: bool
+    sent_7d: int
+    bounced_7d: int
+    bounce_rate: float
+    paused: bool
+
+
+class SendingView(BaseModel):
+    settings: SendingSettings
+    paused_senders: list[uuid.UUID]
+    mailboxes: list[MailboxHealth]
+    can_edit: bool

@@ -1,0 +1,170 @@
+import { useQueryClient } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
+import { MoreHorizontal, Pause, Play, UserMinus } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+
+import type { PersonRow, SequenceDetail } from "@/shared/api/generated/model";
+import {
+  getGetSequenceDetailQueryKey,
+  getListSequencePeopleQueryKey,
+  usePauseEnrollment,
+  useRemoveEnrollment,
+  useResumeEnrollment,
+  useListSequencePeople,
+} from "@/shared/api/generated/sequences/sequences";
+import { isApiError } from "@/shared/api/http";
+import { formatDateTime, formatNumber, formatRelative } from "@/shared/lib/format";
+import { useDebounced } from "@/shared/lib/useDebounced";
+import { useNow } from "@/shared/lib/useNow";
+import { Button, DataTable, EmptyState, Menu, MenuContent, MenuItem, MenuTrigger, Person, SearchInput, Segmented, Tag, toast } from "@/shared/ui";
+import { ENROLLMENT_COLOR, toneOf } from "./labels";
+
+const FILTERS = [
+  { value: "all", label: "All" },
+  { value: "active", label: "In progress" },
+  { value: "paused", label: "Paused" },
+  { value: "completed", label: "Finished" },
+  { value: "stopped", label: "Stopped" },
+  { value: "removed", label: "Taken out" },
+] as const;
+type Filter = (typeof FILTERS)[number]["value"];
+
+function RowActions({ row, onDone }: { row: PersonRow; onDone: () => void }) {
+  const options = { mutation: { onSuccess: onDone, onError: (error: unknown) => toast.error(isApiError(error) ? error.message : "That didn't work") } };
+  const pause = usePauseEnrollment(options);
+  const resume = useResumeEnrollment(options);
+  const remove = useRemoveEnrollment(options);
+  if (row.status !== "active" && row.status !== "paused") return null;
+  const name = row.prospect.name;
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${name}`}>
+          <MoreHorizontal />
+        </Button>
+      </MenuTrigger>
+      <MenuContent>
+        {row.status === "active" ? (
+          <MenuItem onSelect={() => pause.mutate({ enrollmentId: row.enrollment_id }, { onSuccess: () => toast.success(`Paused ${name}`) })}>
+            <Pause /> Pause
+          </MenuItem>
+        ) : (
+          <MenuItem onSelect={() => resume.mutate({ enrollmentId: row.enrollment_id }, { onSuccess: () => toast.success(`Resumed ${name}`) })}>
+            <Play /> Resume
+          </MenuItem>
+        )}
+        <MenuItem className="text-danger" onSelect={() => remove.mutate({ enrollmentId: row.enrollment_id }, { onSuccess: () => toast.success(`Took ${name} out`) })}>
+          <UserMinus /> Take out of the sequence
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** Everyone who has been in the sequence: where they are, what's next, who sends, and how they replied. */
+export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnroll?: () => void }) {
+  const queryClient = useQueryClient();
+  const now = useNow();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  const search = useDebounced(query.trim(), 300);
+  const params = { status: filter === "all" ? undefined : filter, q: search || undefined };
+  const people = useListSequencePeople(detail.id, params);
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: getListSequencePeopleQueryKey(detail.id) });
+    void queryClient.invalidateQueries({ queryKey: getGetSequenceDetailQueryKey(detail.id) });
+  }, [queryClient, detail.id]);
+  const counts = people.data?.counts ?? detail.people;
+  const countOf = (value: Filter) => (value === "all" ? Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0) : (counts[value] ?? 0));
+
+  const columns = useMemo<ColumnDef<PersonRow, unknown>[]>(
+    () => [
+      {
+        id: "person",
+        header: "Person",
+        meta: { sticky: true, className: "min-w-56" },
+        cell: ({ row: { original: r } }) => (
+          <span className="flex min-w-0 flex-col py-1">
+            <Link to={`/prospects/${r.prospect.id}?tab=outreach`} className="truncate font-medium text-fg hover:underline">
+              {r.prospect.name}
+            </Link>
+            <span className="truncate text-xs text-fg-subtle">{[r.title, r.account].filter(Boolean).join(" · ") || " "}</span>
+          </span>
+        ),
+      },
+      {
+        id: "status",
+        header: "Status",
+        cell: ({ row: { original: r } }) => (
+          <span className="flex flex-col items-start gap-0.5">
+            <Tag color={ENROLLMENT_COLOR[r.status] ?? "gray"} dot>
+              {r.status_label}
+            </Tag>
+            {r.stop_label ? <span className="text-xs text-fg-subtle">{r.stop_label}</span> : null}
+          </span>
+        ),
+      },
+      { id: "step", header: "Step", meta: { className: "whitespace-nowrap tabular-nums" }, cell: ({ row: { original: r } }) => (r.total ? `${r.step} of ${r.total}` : "—") },
+      {
+        id: "next",
+        header: "Next",
+        meta: { className: "min-w-40" },
+        cell: ({ row: { original: r } }) =>
+          r.next_label ? (
+            <span className="flex flex-col">
+              <span className="truncate text-fg">{r.next_label}</span>
+              <span className="text-xs text-fg-subtle">{formatDateTime(r.next_at)}</span>
+            </span>
+          ) : (
+            <span className="text-fg-subtle">—</span>
+          ),
+      },
+      { id: "sender", header: "Sends as", cell: ({ row: { original: r } }) => <Person name={r.sender?.name} /> },
+      {
+        id: "reply",
+        header: "Reply",
+        cell: ({ row: { original: r } }) => {
+          const tone = toneOf(r.reply_tone);
+          if (!r.replied_at) return <span className="text-fg-subtle">—</span>;
+          return tone ? <Tag color={tone.color}>{tone.label}</Tag> : <span className="text-fg-muted">{formatRelative(r.replied_at, now)}</span>;
+        },
+      },
+      { id: "added", header: "Added", cell: ({ row: { original: r } }) => <span className="text-fg-muted">{formatRelative(r.enrolled_at, now)}</span> },
+      { id: "actions", header: "", meta: { className: "w-10" }, cell: ({ row: { original: r } }) => <RowActions row={r} onDone={refresh} /> },
+    ],
+    [now, refresh],
+  );
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:px-6">
+        <div className="max-w-full overflow-x-auto">
+          <Segmented
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS.map((option) => ({ value: option.value, label: `${option.label} ${formatNumber(countOf(option.value))}` }))}
+          />
+        </div>
+        <SearchInput value={query} onChange={setQuery} placeholder="Search people or companies" aria-label="Search people" className="w-full sm:w-64" />
+      </div>
+      <DataTable
+        columns={columns}
+        rows={people.data?.items}
+        getRowId={(row) => row.enrollment_id}
+        isLoading={people.isLoading}
+        error={people.error}
+        onRetry={() => void people.refetch()}
+        skeletonRows={6}
+        empty={
+          <EmptyState
+            title={search || filter !== "all" ? "No one matches" : "No one's in this sequence yet"}
+            description={search || filter !== "all" ? undefined : "Add people from here, from a prospect's page, or pick several on Prospects and use Add to a sequence."}
+            action={!search && filter === "all" && onEnroll ? <Button onClick={onEnroll}>Add people</Button> : undefined}
+          />
+        }
+      />
+    </div>
+  );
+}

@@ -4,18 +4,27 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SequenceSummaryDescription } from './sequenceSummaryDescription';
 import type { SequenceSummaryOwner } from './sequenceSummaryOwner';
+import type { PeopleCounts } from './peopleCounts';
+import type { SequenceSummaryVersion } from './sequenceSummaryVersion';
 
 export interface SequenceSummary {
-  active_enrollments: number;
-  can_edit: boolean;
-  /** Each step's channel, in order. */
-  channels: string[];
+  description: SequenceSummaryDescription;
+  has_draft: boolean;
   id: string;
+  /** The live version's step kinds, in order. */
+  kinds: string[];
+  meetings: number;
+  mine: boolean;
   name: string;
   owner: SequenceSummaryOwner;
+  people: PeopleCounts;
+  replied: number;
   shared: boolean;
+  status: string;
+  status_label: string;
   step_count: number;
-  total_enrollments: number;
   updated_at: string;
+  version: SequenceSummaryVersion;
 }

@@ -1,5 +1,4 @@
-"""The Instantly webhook reuses a contact's OutreachSequence row instead of
-inserting one per campaign, and terminal outcomes end the CRM sequence."""
+"""The Instantly webhook never invents an AI sequence row, and terminal outcomes end the CRM sequence."""
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -64,35 +63,11 @@ def _row(contact, campaign_id):
                             instantly_campaign_id=campaign_id)
 
 
-async def test_first_event_for_a_contact_without_a_row_creates_one(hook):
+async def test_an_event_for_someone_without_an_ai_sequence_creates_none(hook):
+    # AI sequences were retired with the sequences rebuild: the webhook no longer invents a row for anyone in a campaign.
     session = _Session([])
-    await webhooks.instantly_webhook(_request("email_opened"), session)
-    created = [o for o in session.added if isinstance(o, OutreachSequence)]
-    assert len(created) == 1 and created[0].instantly_campaign_id == "camp-b"
-
-
-async def test_unlinked_row_is_reused_and_linked(hook):
-    row = _row(hook.contact, None)
-    session = _Session([row])
-    await webhooks.instantly_webhook(_request("email_opened"), session)
-    assert not [o for o in session.added if isinstance(o, OutreachSequence) and o is not row]
-    assert row.instantly_campaign_id == "camp-b" and row.status == "launched"
-
-
-async def test_event_from_another_campaign_neither_duplicates_nor_flips_the_row(hook):
-    row = _row(hook.contact, "camp-a")
-    session = _Session([row])
-    await webhooks.instantly_webhook(_request("email_opened"), session)
-    assert not [o for o in session.added if isinstance(o, OutreachSequence) and o is not row]
-    assert row.instantly_campaign_id == "camp-a"
-
-
-async def test_send_from_a_new_campaign_repoints_the_row(hook):
-    row = _row(hook.contact, "camp-a")
-    session = _Session([row])
     await webhooks.instantly_webhook(_request("email_sent"), session)
-    assert not [o for o in session.added if isinstance(o, OutreachSequence) and o is not row]
-    assert row.instantly_campaign_id == "camp-b" and row.instantly_campaign_status == "active"
+    assert not any(isinstance(obj, OutreachSequence) for obj in session.added)
 
 
 @pytest.mark.parametrize("event_type", ["lead_unsubscribed", "email_bounced", "lead_not_interested",

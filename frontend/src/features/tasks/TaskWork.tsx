@@ -1,5 +1,5 @@
 import { CallScreen } from "@/features/calls/CallScreen";
-import { LogTouchDialog } from "@/features/outreach/LogTouchDialog";
+import { LogTouchDialog } from "@/features/sequences/LogTouchDialog";
 import type { TaskWork as Work } from "./useTaskWork";
 
 /** The call screen and touch logger a task opens; one of each per page. */

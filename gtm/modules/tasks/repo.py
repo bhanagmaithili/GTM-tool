@@ -36,8 +36,8 @@ _companies = table("companies", column("id", UUID), column("name", String), colu
 _enrollments = table("enrollments", column("id", UUID), column("sequence_id", UUID))
 _sequences = table("sequences", column("id", UUID), column("name", String))
 _steps = table(
-    "sequence_steps", column("id", UUID), column("sequence_id", UUID), column("order", Integer), column("type", String),
-    column("send_via", String), column("linkedin_category", String),
+    "sequence_steps", column("id", UUID), column("sequence_id", UUID), column("version_id", UUID), column("order", Integer), column("type", String),
+    column("send_via", String), column("linkedin_category", String), column("email_mode", String),
 )  # fmt: skip
 
 OPEN = "open"
@@ -113,13 +113,15 @@ async def _steps_for(session: AsyncSession, rows: list[Any]) -> dict[uuid.UUID, 
             .where(_steps.c.id.in_(list(step_ids)))
         )
     ).all()
+    # "Step 2 of 5" counts the steps of the version the person is on.
     totals = dict(
-        (await session.execute(select(_steps.c.sequence_id, func.count()).where(_steps.c.sequence_id.in_(list({r.sequence_id for r in found}))).group_by(_steps.c.sequence_id))).all()
+        (await session.execute(select(_steps.c.version_id, func.count()).where(_steps.c.version_id.in_(list({r.version_id for r in found if r.version_id})))
+                               .group_by(_steps.c.version_id))).all()  # fmt: skip
     )
     return {
         row.id: TaskStep(
-            sequence_id=row.sequence_id, sequence_name=row.sequence_name, number=row.order + 1, total=totals.get(row.sequence_id, 0),
-            type=row.type, send_via=row.send_via, linkedin_category=row.linkedin_category,
+            sequence_id=row.sequence_id, sequence_name=row.sequence_name, number=row.order + 1, total=totals.get(row.version_id, 0),
+            type=row.type, send_via=row.send_via, linkedin_category=row.linkedin_category, email_mode=row.email_mode,
         )  # fmt: skip
         for row in found
     }
