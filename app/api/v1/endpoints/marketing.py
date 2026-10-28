@@ -16,7 +16,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
 from app.core.dependencies import AdminUser, CurrentUser, DBSession
@@ -24,7 +24,7 @@ from app.models.company import Company
 from app.models.company_stage_milestone import CompanyStageMilestone
 from app.models.contact import Contact
 from app.models.contact import ContactCreate, ContactRead
-from app.models.deal import Deal
+from app.models.deal import Deal, DealContact
 from app.models.sourcing_batch import SourcingBatch
 from app.models.user import User
 from app.repositories.contact import ContactRepository
@@ -313,6 +313,25 @@ class OverallDealRow(BaseModel):
     events: list[str] = []
 
 
+def _marketing_deal_clause():
+    """A deal counts as marketing when it is flagged, sits on a marketing-only account,
+    or sits on a SHARED account and is tied to a prospect that carries the marketing mark.
+
+    A shared account keeps its sourcing deals, so the account alone is not enough.
+    """
+    marketing_stakeholder = exists(
+        select(1)
+        .select_from(DealContact)
+        .join(Contact, Contact.id == DealContact.contact_id)
+        .where(DealContact.deal_id == Deal.id, Contact.lead_origin == "marketing")
+    )
+    return or_(
+        Deal.is_marketing_lead.is_(True),
+        Company.lead_origin == "marketing",
+        and_(Company.marketing_shared_at.is_not(None), marketing_stakeholder),
+    )
+
+
 def _overall_stmt(days: int, keys: list[str]):
     ae = aliased(User)
     stmt = (
@@ -337,7 +356,7 @@ def _overall_stmt(days: int, keys: list[str]):
             CompanyStageMilestone.milestone_key.in_(keys),
             Deal.pipeline_type == "deal",
             Deal.deleted_at.is_(None),
-            or_(Deal.is_marketing_lead.is_(True), Company.lead_origin == "marketing"),
+            _marketing_deal_clause(),
         )
     )
     if days > 0:

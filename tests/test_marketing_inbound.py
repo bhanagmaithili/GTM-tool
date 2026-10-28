@@ -256,3 +256,25 @@ def test_channel_option_only_required_when_the_channel_has_options():
     assert is_complete_channel("", opts) is False
     assert is_complete_channel("unknown_channel", opts) is False
     assert is_complete_channel("reddit_ads") is False                         # no option list given -> strict
+
+
+def test_overall_report_counts_shared_account_deals_only_with_a_marketing_prospect():
+    from sqlalchemy.dialects import postgresql
+
+    from app.api.v1.endpoints.marketing import _marketing_deal_clause
+
+    sql = str(_marketing_deal_clause().compile(dialect=postgresql.dialect()))
+    # flagged deals and marketing-only accounts still count...
+    assert "is_marketing_lead IS true" in sql and "lead_origin" in sql
+    # ...a shared account's deal needs a marketing-marked stakeholder prospect
+    assert "marketing_shared_at IS NOT NULL" in sql
+    assert "deal_contacts" in sql
+
+
+def test_overall_report_statement_compiles_with_the_new_clause():
+    from sqlalchemy.dialects import postgresql
+
+    from app.api.v1.endpoints.marketing import _overall_stmt
+
+    sql = str(_overall_stmt(30, ["demo_done"]).compile(dialect=postgresql.dialect()))
+    assert "deal_contacts" in sql and "company_stage_milestones" in sql
