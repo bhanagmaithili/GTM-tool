@@ -13,6 +13,11 @@ __pycache__
 .mypy_cache
 .ruff_cache
 .env
+# Local env files hold live keys and tokens (.env.claude.local, .env.rewrite.local, frontend/.env.*.local).
+**/.env.*
+!.env.example
+**/*.local
+compose.*.yml
 dist
 build
 .claude
