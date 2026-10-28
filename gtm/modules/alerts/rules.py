@@ -13,8 +13,12 @@ from gtm.modules.alerts.models import AlertRuleRecord
 from gtm.modules.alerts.schemas import AlertRule, AlertRules, AlertRuleUpdate, AlertSettingField
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
-from gtm.platform.identity import UserRecord
+from gtm.platform.identity import ADMIN_ROLES, UserRecord, capabilities_for
 from gtm.platform.schemas import PersonRef
+
+
+# Rules whose alerts quote someone's scorecard: only people who may see every scorecard can be told.
+SCORECARD_RULES = frozenset({"pipeline_coverage_low", "sdr_behind_pace", "plan_milestone", "plan_watch"})
 
 
 def can_edit(actor: Actor) -> bool:
@@ -27,6 +31,11 @@ def merged(rule: RuleDef, stored: dict[str, Any] | None) -> dict[str, Any]:
         if stored and f.key in stored:
             out[f.key] = stored[f.key]
     return out
+
+
+async def _managers(session: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    rows = (await session.execute(select(UserRecord.id, UserRecord.role).where(UserRecord.id.in_(ids)))).all() if ids else []
+    return {r.id for r in rows if r.role in ADMIN_ROLES or "manage_team" in await capabilities_for(session, r.role)}
 
 
 async def _active(session: AsyncSession) -> dict[uuid.UUID, str]:
@@ -78,7 +87,12 @@ async def save(session: AsyncSession, actor: Actor, key: str, body: AlertRuleUpd
     rule = BY_KEY.get(key)
     if rule is None:
         raise NotFound("No such alert rule.")
-    settings = _clean(rule, body.settings, await _active(session))
+    active = await _active(session)
+    settings = _clean(rule, body.settings, active)
+    if key in SCORECARD_RULES:
+        chosen = [uuid.UUID(v) for f in rule.fields if f.kind == "people" for v in settings[f.key]]
+        if outsiders := [active[i] for i in chosen if i not in await _managers(session, chosen)]:
+            raise Unprocessable(f"These alerts show people's scorecards, so only admins and whoever manages the team can get them: {outsiders[0]} can't.")
     row = await session.get(AlertRuleRecord, key)
     if row is None:
         row = AlertRuleRecord(key=key)

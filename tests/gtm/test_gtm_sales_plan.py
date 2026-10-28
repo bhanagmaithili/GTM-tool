@@ -173,3 +173,29 @@ async def test_zippy_reads_your_own_plan_and_only_managers_read_someone_elses(ap
     assert "error" in await get_plan(context(sdr, "sdr"), PlanParams(person="Sandeep"))
     theirs = await get_plan(context(ae, "admin"), PlanParams(person="sandeep"))
     assert theirs["person"] == "Sandeep Sinha" and theirs["ae"]["year"]["quota_usd"] == 1400000
+
+
+async def test_an_ae_sets_first_year_acv_only_on_an_open_deal_and_never_above_its_value(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae_id = await make_user(db_session, role="ae")
+    ae = token_for(ae_id, "ae")
+    account = await make_account(db_session, name="Wayne", domain="wayne.example", assigned_to_id=ae_id)
+    open_deal = await make_deal(db_session, account, stage="poc_wip", assigned_to_id=ae_id, value=300000)
+    won = await make_deal(db_session, account, name="Wayne won", stage="closed_won", assigned_to_id=ae_id, value=300000)
+    credit = "/api/v2/plan/deals/{}/credit"
+    assert (await api.put(credit.format(open_deal), json={"first_year_acv": 100000}, headers=bearer(ae))).status_code == 200
+    assert (await api.put(credit.format(open_deal), json={"first_year_acv": 900000}, headers=bearer(ae))).status_code == 422
+    assert (await api.put(credit.format(won), json={"first_year_acv": 250000}, headers=bearer(ae))).status_code == 403
+    assert (await api.put(credit.format(won), json={"first_year_acv": 250000}, headers=bearer(admin))).status_code == 200
+    assert (await api.put(credit.format(open_deal), json={"first_year_acv": 100000, "founder_role": "closed"}, headers=bearer(ae))).status_code == 403
+
+
+async def test_scorecard_alerts_only_go_to_people_who_may_see_every_scorecard(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    sdr = await make_user(db_session, role="sdr", name="Jacob")
+    john = await make_user(db_session, role="admin", name="John")
+    pace = {"from_day": 10, "pace_line": 70}
+    rule = "/api/v2/alerts/rules/sdr_behind_pace"
+    refused = await api.put(rule, json={"enabled": True, "settings": {**pace, "notify": [str(sdr)]}}, headers=bearer(admin))
+    assert refused.status_code == 422 and "Jacob" in refused.text
+    assert (await api.put(rule, json={"enabled": True, "settings": {**pace, "notify": [str(john)]}}, headers=bearer(admin))).status_code == 200
