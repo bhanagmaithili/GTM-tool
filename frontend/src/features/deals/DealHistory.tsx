@@ -1,6 +1,6 @@
 import type { DealOptions, HistoryEntry } from "@/shared/api/generated/model";
 import { useGetDealHistory } from "@/shared/api/generated/deals/deals";
-import { formatDateTime, humanize } from "@/shared/lib/format";
+import { formatDateTime, formatStoredTime, humanize } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
 import { Button, EmptyState, ErrorState, Skeleton } from "@/shared/ui";
 
@@ -32,6 +32,7 @@ function show(field: string, value: unknown, options: DealOptions | undefined): 
   if (Array.isArray(value)) return value.length ? value.join(", ") : "empty";
   if (typeof value === "boolean") return value ? "yes" : "no";
   if (field === "source" && typeof value === "string") return labelOf(options?.sources, value) ?? value;
+  if (typeof value === "string") return formatStoredTime(value) ?? value;
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 

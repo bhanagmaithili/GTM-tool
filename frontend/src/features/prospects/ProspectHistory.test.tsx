@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ProspectHistoryEntry } from "@/shared/api/generated/model";
+import { formatDateTime } from "@/shared/lib/format";
 import { ProspectHistory } from "./ProspectHistory";
 
 const entries: ProspectHistoryEntry[] = [
@@ -27,7 +28,12 @@ vi.mock("@/shared/api/generated/prospects/prospects", () => ({
   useGetProspectHistory: (id: string) => ({
     isLoading: false,
     error: null,
-    data: id === "unknown" ? [{ occurred_at: "2025-03-01T09:00:00Z", actor: null, kind: "created", via: "backfill" }] : entries,
+    data:
+      id === "unknown"
+        ? [{ occurred_at: "2025-03-01T09:00:00Z", actor: null, kind: "created", via: "backfill" }]
+        : id === "call"
+          ? [{ occurred_at: "2026-10-28T23:18:40Z", actor: { id: "u2", name: "Rae Rep" }, kind: "changed", changes: { next_followup_at: { from: null, to: "2026-10-29T17:00:00" } } }]
+          : entries,
   }),
 }));
 
@@ -45,6 +51,13 @@ describe("ProspectHistory", () => {
     expect(screen.getByText("Before the log started")).toBeInTheDocument();
     expect(screen.getByText(/Going by who uploaded the batch file "accounts_sg.csv"/)).toBeInTheDocument();
     expect(screen.getByText(/2025/)).toBeInTheDocument();
+  });
+
+  it("shows a changed follow-up as a time in the reader's zone, not the stored UTC string", () => {
+    render(<ProspectHistory prospectId="call" options={undefined} />);
+
+    expect(document.body.textContent).toContain(`Next follow-up: empty → ${formatDateTime("2026-10-29T17:00:00Z")}`);
+    expect(document.body.textContent).not.toContain("2026-10-29T17");
   });
 
   it("says so when the backfill couldn't tell who added the prospect", () => {

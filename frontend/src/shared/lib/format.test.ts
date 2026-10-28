@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDay, formatMoney, formatNumber, formatRelative, humanize, initials } from "./format";
+import { formatDateTime, formatDay, formatMoney, formatNumber, formatRelative, formatStoredTime, humanize, initials } from "./format";
 
 describe("format helpers", () => {
+  it("reads a change log's stored times as UTC and its days as days", () => {
+    expect(formatStoredTime("2026-10-29T17:00:00")).toBe(formatDateTime("2026-10-29T17:00:00Z"));
+    expect(formatStoredTime("2026-10-29T17:00:00.123456+00:00")).toBe(formatDateTime("2026-10-29T17:00:00Z"));
+    expect(formatStoredTime("2027-02-12")).toBe(formatDay("2027-02-12"));
+    expect(formatStoredTime("Rae Rep")).toBeNull();
+    expect(formatStoredTime("2026-10-29 was the day")).toBeNull();
+  });
+
   it("shows a dash for missing values", () => {
     expect(formatNumber(null)).toBe("—");
     expect(formatMoney(undefined)).toBe("—");

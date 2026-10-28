@@ -1,6 +1,6 @@
 import type { ProspectHistoryEntry, ProspectOptions } from "@/shared/api/generated/model";
 import { useGetProspectHistory } from "@/shared/api/generated/prospects/prospects";
-import { formatDate, formatDateTime, humanize } from "@/shared/lib/format";
+import { formatDate, formatDateTime, formatStoredTime, humanize } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
 import { Button, EmptyState, ErrorState, Skeleton, Tag } from "@/shared/ui";
 
@@ -47,6 +47,7 @@ function show(field: string, value: unknown, options: ProspectOptions | undefine
   if (Array.isArray(value)) return value.length ? value.map((item) => (typeof item === "object" ? JSON.stringify(item) : String(item))).join(", ") : "empty";
   const list = LABELLED[field];
   if (list && typeof value === "string") return labelOf(options?.[list], value) ?? value;
+  if (typeof value === "string") return formatStoredTime(value) ?? value;
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 

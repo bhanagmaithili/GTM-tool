@@ -1,6 +1,6 @@
 import { useGetAccountHistory } from "@/shared/api/generated/accounts/accounts";
 import type { AccountOptions, HistoryEntry } from "@/shared/api/generated/model";
-import { formatDateTime, humanize } from "@/shared/lib/format";
+import { formatDateTime, formatStoredTime, humanize } from "@/shared/lib/format";
 import { Button, EmptyState, ErrorState, Skeleton } from "@/shared/ui";
 import { labelFor } from "./labels";
 
@@ -21,6 +21,7 @@ function show(field: string, value: unknown, options: AccountOptions | undefined
   if (Array.isArray(value)) return value.length ? value.join(", ") : "empty";
   const list = LABELLED[field];
   if (list && typeof value === "string") return labelFor(options?.[list], value) ?? value;
+  if (typeof value === "string") return formatStoredTime(value) ?? value;
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 

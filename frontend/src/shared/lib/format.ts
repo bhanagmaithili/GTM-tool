@@ -16,6 +16,16 @@ export function formatDay(value: string | null | undefined): string {
   return formatDate(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
+const STORED_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/** A date or time as a change log stored it: a day ("2027-02-12") as that day, a time in the reader's zone. The server
+ * stores times in UTC without saying so, so one with no offset is read as UTC. Anything else isn't one: null. */
+export function formatStoredTime(value: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDay(value);
+  const match = STORED_TIME.exec(value);
+  return match ? formatDateTime(match[1] ? value : `${value}Z`) : null;
+}
+
 export function formatDateTime(value: string | Date | null | undefined): string {
   if (!value) return EMPTY;
   const date = typeof value === "string" ? new Date(value) : value;
