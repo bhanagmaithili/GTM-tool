@@ -141,6 +141,34 @@ async def test_the_report_counts_a_shared_account_with_its_marketing_pair_and_ma
     assert sorted(d["name"] for d in deals) == ["Flagged deal", "Marketing deal"]
 
 
+async def test_the_funnel_credits_a_shared_account_only_with_marketings_deals_since_the_lead_came_in(api, db_session):
+    m_sdr = await make_user(db_session, role="sdr", name="Marketing SDR")
+    added = NOW - timedelta(days=2)
+    # Sales demoed this account two months ago; marketing's lead only came in this week.
+    sold = await make_account(db_session, name="Sold Co", marketing_shared_at=added, marketing_added_at=added)
+    await _milestone(db_session, sold, await make_deal(db_session, sold, name="Sourcing deal"), "demo_done", NOW - timedelta(days=60))
+    # The new marketing prospect joined an old deal: the stages it reached before still aren't marketing's.
+    joined = await make_account(db_session, name="Joined Co", marketing_shared_at=added, marketing_added_at=added)
+    old = await make_deal(db_session, joined, name="Old deal")
+    await link_stakeholder(db_session, old, await make_prospect(db_session, joined, lead_origin="marketing"))
+    await _milestone(db_session, joined, old, "demo_scheduled", NOW - timedelta(days=40))
+    # The sourcing team's own deal moving on since then is still theirs.
+    busy = await make_account(db_session, name="Busy Co", marketing_shared_at=added, marketing_added_at=added)
+    await _milestone(db_session, busy, await make_deal(db_session, busy, name="Their deal"), "demo_scheduled", NOW - timedelta(days=1))
+    # Marketing's own deal on a shared account, won since the lead came in, counts all the way.
+    won = await make_account(db_session, name="Won Co", marketing_shared_at=added, marketing_added_at=added)
+    theirs = await make_deal(db_session, won, name="Marketing deal")
+    await link_stakeholder(db_session, theirs, await make_prospect(db_session, won, lead_origin="marketing"))
+    await _milestone(db_session, won, theirs, "closed_won", NOW - timedelta(days=1))
+    # A marketing account's stages all count, even one backfilled with a date before the account was added.
+    inbound = await make_account(db_session, name="Inbound Co", lead_origin="marketing", marketing_added_at=added)
+    await _milestone(db_session, inbound, await make_deal(db_session, inbound, name="Inbound deal"), "demo_scheduled", added - timedelta(days=3))
+
+    body = (await api.get("/api/v2/marketing/summary", params={"days": 30}, headers=bearer(token_for(m_sdr, "sdr")))).json()
+    steps = {step["key"]: step["count"] for step in body["funnel"]}
+    assert (steps["added"], steps["demo_scheduled"], steps["demo_done"], steps["closed_won"]) == (5, 2, 1, 1)
+
+
 async def test_the_pickup_rule_follows_a_shared_accounts_marketing_pair_and_people(db_session):
     rule = pickup.Rules(pickup_hours=4, escalate_hours=1, approver_ids=(), default=Schedule())
     rep = await make_user(db_session, role="sdr", name="Priya", email="priya@beacon.test")

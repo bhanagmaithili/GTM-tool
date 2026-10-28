@@ -7,7 +7,8 @@ least this far", so the funnel never narrows the wrong way.
 
 A shared account (a regular account with a marketing prospect) counts as a lead
 too, worked by its own marketing AE and SDR; only its marketing prospects' touches
-count as the pickup, as in the classic 24-hour reminder.
+count as the pickup, as in the classic 24-hour reminder, and only its marketing
+deals' stages reached since the lead came in count as demo and won.
 """
 from __future__ import annotations
 
@@ -98,7 +99,14 @@ def _first_touch(start: ColumnElement) -> ColumnElement:
 
 
 def _reached(*keys: str) -> ColumnElement:
-    return exists().where(milestones.c.company_id == companies.c.id, milestones.c.milestone_key.in_(keys))
+    """Got at least this far. A shared account's sourcing team had worked it before marketing's lead came in, so there
+    only a marketing deal's stages, reached since the lead was added, are marketing's."""
+    m, deal = milestones, deals.alias("reached_deals")
+    marketings = and_(m.c.first_reached_at >= added_at(), marketing_deal(deal))
+    return exists(
+        select(1).select_from(m.outerjoin(deal, deal.c.id == m.c.deal_id))
+        .where(m.c.company_id == companies.c.id, m.c.milestone_key.in_(keys), or_(marketing_only(), marketings))
+    )  # fmt: skip
 
 
 async def leads(session: AsyncSession, days: int) -> list[Lead]:
