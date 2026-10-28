@@ -35,7 +35,7 @@ interface AuthState {
   setViewAsRole: (role: RoleView | null) => void;
   isImpersonating: boolean;       // true while viewing as a specific person
   impersonatedUser: User | null;  // the person being viewed (for the banner)
-  impersonate: (userId: string) => Promise<void>;
+  impersonate: (userId: string, reason: string) => Promise<void>;
   stopImpersonating: () => void;
   /** Store a fresh token; resolves once /me has answered (null if it was rejected). */
   login: (token: string) => Promise<User | null>;
@@ -247,9 +247,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Switch into a specific teammate's view. Must be invoked with the real
   // (non-impersonation) token active. A full reload guarantees every screen
   // refetches as the target user with no stale superadmin data lingering.
-  const impersonate = useCallback(async (userId: string) => {
+  const impersonate = useCallback(async (userId: string, reason: string) => {
     const myToken = localStorage.getItem(TOKEN_KEY);
-    const resp = await authApi.impersonate(userId);
+    const resp = await authApi.impersonate(userId, reason);
     if (myToken) localStorage.setItem(IMPERSONATOR_TOKEN_KEY, myToken);
     localStorage.setItem(TOKEN_KEY, resp.token);
     localStorage.removeItem(VIEW_AS_KEY); // role-view and impersonation are mutually exclusive

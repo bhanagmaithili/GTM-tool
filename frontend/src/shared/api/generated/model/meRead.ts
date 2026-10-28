@@ -12,6 +12,8 @@ export interface MeRead {
   flags: string[];
   id: string;
   impersonated_by: MeReadImpersonatedBy;
+  /** False for the agency: it sees only its own accounts and prospects, and never deals or team pages. */
+  in_team: boolean;
   is_admin: boolean;
   name: string;
   role: string;

@@ -44,7 +44,7 @@ def _decider(row) -> uuid.UUID | None:
 
 def can_decide(actor: Actor, row) -> bool:
     """The meeting's AE decides; admins and the Head of Sales can too. View-as is read-only."""
-    return not actor.impersonated_by and (actor.user_id == _decider(row) or actor.can("manage_team"))
+    return not actor.impersonated_by and (actor.user_id == _decider(row) or actor.can("manage_plan"))
 
 
 async def _first(session: AsyncSession, ctx: Context, meeting_id: uuid.UUID, account_id: uuid.UUID | None, since: datetime) -> FirstMeeting | None:

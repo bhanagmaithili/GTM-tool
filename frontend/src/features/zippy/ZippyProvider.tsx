@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import { createZippyThread, getGetZippyStatusQueryKey, getGetZippyThreadQueryKey, getListZippyThreadsQueryKey } from "@/shared/api/generated/assistant/assistant";
 import { apiStream, isApiError } from "@/shared/api/http";
+import { useMe } from "@/shared/session/me";
 import { ZippyContext, type ZippyState } from "./context";
 import { usePageContext } from "./pageContext";
 import type { Ask, LiveTurn, ZippyEvent } from "./types";
@@ -13,6 +14,8 @@ const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 export function ZippyProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const page = usePageContext();
+  // Zippy reads deals and the team's numbers, so it isn't for the agency (the API refuses it too).
+  const allowed = useMe().data?.in_team !== false;
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"chat" | "history">("chat");
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -22,14 +25,14 @@ export function ZippyProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "j") {
+      if (allowed && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "j") {
         event.preventDefault();
         setOpen((current) => !current);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [allowed]);
 
   const onEvent = useCallback((event: ZippyEvent) => {
     setLive((turn) => {
@@ -87,8 +90,8 @@ export function ZippyProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ZippyState>(
     () => ({
-      open,
-      setOpen,
+      open: open && allowed,
+      setOpen: (next) => allowed && setOpen(next),
       view,
       setView,
       threadId,
@@ -99,11 +102,11 @@ export function ZippyProvider({ children }: { children: ReactNode }) {
       },
       live,
       busy: live !== null && !live.error,
-      ask: (request) => void ask(request),
+      ask: (request) => void (allowed && ask(request)),
       stop: () => abort.current?.abort(),
       page,
     }),
-    [ask, live, open, page, threadId, view],
+    [allowed, ask, live, open, page, threadId, view],
   );
   return <ZippyContext.Provider value={value}>{children}</ZippyContext.Provider>;
 }

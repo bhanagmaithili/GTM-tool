@@ -51,14 +51,14 @@ async def my_scorecard(session: DbSession, actor: CurrentActor, on: date | None 
 
 @router.get("/people/{user_id}", response_model=Scorecard)
 async def person_scorecard(user_id: uuid.UUID, session: DbSession, actor: CurrentActor, on: date | None = Query(None)) -> Scorecard:
-    if user_id != actor.user_id and not actor.can("manage_team"):
+    if user_id != actor.user_id and not actor.can("view_team_scorecards"):
         raise Forbidden("Only admins and the Head of Sales see other people's scorecards.")
     return await service.for_person(session, user_id, on)
 
 
 @router.get("/team", response_model=TeamPlan)
 async def team_plan(session: DbSession, actor: CurrentActor, on: date | None = Query(None)) -> TeamPlan:
-    if not actor.can("manage_team"):
+    if not actor.can("view_team_scorecards"):
         raise Forbidden("Only admins and the Head of Sales see the team plan.")
     return await service.team(session, on)
 

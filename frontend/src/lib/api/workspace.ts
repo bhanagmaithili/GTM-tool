@@ -12,10 +12,10 @@ export const globalSearchApi = {
 
 export const authApi = {
   // Superadmin-only: returns a read-only token + the target user record.
-  impersonate: (userId: string) =>
+  impersonate: (userId: string, reason: string) =>
     request<{ token: string; user: User }>("/api/v1/auth/impersonate", {
       method: "POST",
-      body: JSON.stringify({ user_id: userId }),
+      body: JSON.stringify({ user_id: userId, reason }),
     }),
   googleLoginUrl: () => `${BASE}/api/v1/auth/google/login`,
   listAllUsers: () => request<User[]>("/api/v1/auth/users/all"),

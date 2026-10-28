@@ -135,11 +135,11 @@ async def save(session: AsyncSession, actor: Actor, body: RoutingSettings) -> Ro
 
 
 async def is_approver(session: AsyncSession, actor: Actor) -> bool:
-    """Admins always; then the named approvers, or (before any are named) anyone who can import into the CRM."""
-    if actor.is_admin:
+    """Whoever holds "Approve inbound leads" (admins always do), and the approvers named in lead routing."""
+    if actor.can("approve_leads"):
         return True
     _, settings = await load(session)
-    return actor.user_id in settings.approver_ids if settings.approver_ids else actor.can("crm_import")
+    return actor.user_id in settings.approver_ids
 
 
 async def _account(session: AsyncSession, lead: InboundLeadRecord) -> AccountRecord | None:

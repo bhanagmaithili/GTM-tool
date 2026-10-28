@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
-from sqlalchemy import Select, String, Text, column, func, or_, select, table, tuple_
+from sqlalchemy import Select, String, Text, column, false, func, or_, select, table, tuple_
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import aliased
 
@@ -17,6 +17,7 @@ from gtm.platform.db import DbSession
 from gtm.platform.errors import BadRequest
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform.scope import in_team
 from gtm.platform.types import UtcDatetime
 
 router = APIRouter(prefix="/timeline", tags=["timeline"])
@@ -189,14 +190,16 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
 async def get_account_timeline(
     account_id: uuid.UUID,
     session: DbSession,
-    _actor: CurrentActor,
+    actor: CurrentActor,
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
 ) -> TimelinePage:
-    """Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log."""
+    """Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log.
+    Outside the team (the agency), the deals' activities are left out."""
     contact_ids = select(_contacts.c.id).where(_contacts.c.company_id == account_id)
     deal_ids = select(_deals.c.id).where(_deals.c.company_id == account_id, _deals.c.deleted_at.is_(None))
-    acts = _activities_query(or_(_activities.c.contact_id.in_(contact_ids), _activities.c.deal_id.in_(deal_ids)))
+    on_deals = _activities.c.deal_id.in_(deal_ids) if in_team(actor) else false()
+    acts = _activities_query(or_(_activities.c.contact_id.in_(contact_ids), on_deals))
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.company_id == account_id)
     cache = await session.scalar(select(_companies.c.enrichment_cache).where(_companies.c.id == account_id))

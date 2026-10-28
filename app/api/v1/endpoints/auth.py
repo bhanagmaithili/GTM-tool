@@ -16,7 +16,7 @@ from sqlmodel import SQLModel, func, select
 
 from app.config import settings
 from app.core.dependencies import CurrentUser, DBSession
-from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
+from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from app.core.one_time import OneTimeStoreUnavailable
 from app.models.user import User, UserRead, UserUpdate
 from app.models.user_alias import UserAlias
@@ -184,6 +184,15 @@ async def google_callback(
         )
         error_url = f"{settings.FRONTEND_URL}/login?{urlencode({'error': 'domain_not_allowed'})}"
         return RedirectResponse(error_url)
+    # Beacon's own domains (beacon.li, beaconli.com, beaconli.co) are Google Workspace domains Beacon controls
+    # (owner, 2026-10-27): an address on them must be verified and managed by that Workspace, so a personal Google
+    # account registered with such an address can't sign in or be linked to someone's beacon.li account.
+    if settings.REQUIRE_WORKSPACE_SIGN_IN and email_domain in _ALIAS_DOMAINS | {_PRIMARY_DOMAIN} and "hosted_domain" in google_info and (
+        not google_info.get("email_verified") or google_info.get("hosted_domain") != email_domain
+    ):
+        logger.warning("Rejected sign-in for %s: not a verified %s Workspace account", email, email_domain)
+        error_url = f"{settings.FRONTEND_URL}/login?{urlencode({'error': 'domain_not_allowed'})}"
+        return RedirectResponse(error_url)
 
     # We treat Google as the source of truth for identity, so the lookup is keyed
     # by Google's stable user id rather than by email.
@@ -251,6 +260,10 @@ async def google_callback(
                     email=email,
                 )
                 session.add(alias_row)
+                from gtm.platform import access_log
+
+                await access_log.record(session, actor_id=primary_user.id, action="domain_link",
+                                        summary=f"Linked the sign-in {email} to {primary_user.email}", target_type="user", target_id=primary_user.id)
                 await session.commit()
                 await session.refresh(primary_user)
                 user = primary_user
@@ -354,8 +367,14 @@ async def get_me(user: CurrentUser):
     return user
 
 
+# A view-as session ends after this long; starting another is one click.
+VIEW_AS_MINUTES = 60
+
+
 class ImpersonateRequest(SQLModel):
     user_id: UUID
+    # Why; it goes in the access log with the session.
+    reason: str = ""
 
 
 class ImpersonateResponse(SQLModel):
@@ -384,7 +403,19 @@ async def impersonate_user(payload: ImpersonateRequest, session: DBSession, curr
         raise NotFoundError("User not found or inactive.")
     if target.id == current_user.id:
         raise ForbiddenError("You are already signed in as this user.")
-    token = create_impersonation_token(target.id, target.role, current_user.id)
+    if target.role == "superadmin" and current_user.role != "superadmin":
+        raise ForbiddenError("Only a superadmin can view as a superadmin.")
+    reason = (payload.reason or "").strip()
+    if len(reason) < 3:
+        raise ValidationError("Say why you're viewing as them; it goes in the audit log.")
+    token = create_impersonation_token(target.id, target.role, current_user.id, expires_minutes=VIEW_AS_MINUTES)
+    from gtm.platform import access_log
+
+    await access_log.record(
+        session, actor_id=current_user.id, action="view_as", summary=f"Viewed as {target.name or target.email}: {reason}"[:2000],
+        target_type="user", target_id=target.id, detail={"reason": reason[:500], "minutes": VIEW_AS_MINUTES},
+    )
+    await session.commit()
     logging.getLogger(__name__).info(
         "impersonation: %s now viewing as %s (%s)", current_user.email, target.email, target.id
     )
@@ -414,7 +445,7 @@ def _validate_seed_user(email: str, name: str, role: str) -> tuple[str, str, str
 @router.get("/users", response_model=List[UserRead])
 async def list_users(session: DBSession, current_user: CurrentUser):
     """List all users for teammates allowed to manage team permissions."""
-    await require_workspace_permission(session, current_user, "manage_team")
+    await require_workspace_permission(session, current_user, "manage_users")
     result = await session.execute(select(User).order_by(User.name))
     return result.scalars().all()
 
@@ -436,7 +467,7 @@ async def update_user(
     current_user: CurrentUser,
 ):
     """Update a user's role or active status."""
-    await require_workspace_permission(session, current_user, "manage_team")
+    await require_workspace_permission(session, current_user, "manage_users")
     user = (
         await session.execute(select(User).where(User.id == user_id))
     ).scalar_one_or_none()
@@ -494,7 +525,7 @@ async def delete_user(
     current_user: CurrentUser,
 ):
     """Delete a user account from the workspace (admin/team-managers only)."""
-    await require_workspace_permission(session, current_user, "manage_team")
+    await require_workspace_permission(session, current_user, "manage_users")
     user = (
         await session.execute(select(User).where(User.id == user_id))
     ).scalar_one_or_none()
@@ -546,7 +577,7 @@ class SeedUsersResponse(SQLModel):
 @router.post("/users", response_model=UserRead)
 async def create_user(payload: SeedUserPayload, session: DBSession, current_user: CurrentUser):
     """Create a placeholder CRM user before their first Google sign-in."""
-    await require_workspace_permission(session, current_user, "manage_team")
+    await require_workspace_permission(session, current_user, "manage_users")
     email, name, role = _validate_seed_user(payload.email, payload.name, payload.role)
     if not current_user.is_admin and role in {"admin", "superadmin"}:
         raise ForbiddenError("Only admins can create administrator accounts")
@@ -577,7 +608,7 @@ async def create_user(payload: SeedUserPayload, session: DBSession, current_user
 @router.post("/users/seed", response_model=SeedUsersResponse)
 async def seed_users(payload: SeedUsersRequest, session: DBSession, current_user: CurrentUser):
     """Bulk-create team members so they can be matched during imports (ClickUp, CSV, etc.)."""
-    await require_workspace_permission(session, current_user, "manage_team")
+    await require_workspace_permission(session, current_user, "manage_users")
     created = 0
     skipped = 0
     all_users: list[User] = []

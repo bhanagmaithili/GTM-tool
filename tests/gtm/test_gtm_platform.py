@@ -11,6 +11,7 @@ from sqlalchemy import text
 from gtm.platform import errors
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import CurrentActor
+from gtm.platform.identity import CAPABILITIES
 from tests.gtm.factories import bearer, make_user, token_for
 
 PROBLEM_JSON = "application/problem+json"
@@ -67,8 +68,8 @@ async def test_me_returns_identity_role_capabilities_and_flags(api, db_session):
     assert body["name"] == "Avery AE"
     assert body["role"] == "ae"
     assert body["is_admin"] is False
-    # Configured overrides win; unset keys keep the role default.
-    assert body["capabilities"] == ["crm_import", "prospect_migration"]
+    # Configured overrides win; unset keys keep the role default (an AE exports and imports prospects).
+    assert body["capabilities"] == ["crm_import", "export_data", "prospect_migration"]
     assert body["flags"] == ["accounts_v2"]
 
 
@@ -78,13 +79,7 @@ async def test_admins_get_every_capability(api, db_session):
     body = (await api.get("/api/v2/me", headers=bearer(token_for(user_id, "admin")))).json()
 
     assert body["is_admin"] is True
-    assert set(body["capabilities"]) == {
-        "crm_import",
-        "prospect_migration",
-        "manage_team",
-        "run_pre_meeting_intel",
-        "manage_reports",
-    }
+    assert set(body["capabilities"]) == set(CAPABILITIES)
 
 
 async def test_unknown_roles_get_no_capabilities(api, db_session):

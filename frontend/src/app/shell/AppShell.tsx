@@ -1,17 +1,18 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Menu as MenuIcon, Search } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { Navigate, Outlet, useLocation, useNavigationType } from "react-router-dom";
 
 import { PageLoading } from "@/app/BootScreen";
 import { cn } from "@/shared/lib/cn";
+import { useInTeam } from "@/shared/session/me";
 import { useTheme } from "@/shared/session/theme";
 import { Button } from "@/shared/ui";
 import { BeaconWordmark } from "./BeaconWordmark";
 import { CommandPalette } from "./CommandPalette";
 import { ZippyDock } from "@/features/zippy/ZippyPanel";
 import { ZippyProvider } from "@/features/zippy/ZippyProvider";
-import { isRebuiltPath } from "./nav";
+import { isRebuiltPath, isTeamOnlyPath } from "./nav";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
 import { Sidebar } from "./Sidebar";
@@ -70,6 +71,7 @@ export default function AppShell() {
     if (navigationType === "PUSH") scroller.current?.scrollTo({ top: 0 });
   }, [pathname, navigationType]);
 
+  const inTeam = useInTeam();
   const rebuilt = isRebuiltPath(pathname);
   const pipeline = pathname === "/pipeline";
   const openSearch = () => {
@@ -98,7 +100,10 @@ export default function AppShell() {
           </header>
 
           <main className="flex min-h-0 flex-1 flex-col">
-            {rebuilt ? (
+            {!inTeam && isTeamOnlyPath(pathname) ? (
+              // The agency never sees deals or the team's pages: links to them land on My day.
+              <Navigate to="/my-day" replace />
+            ) : rebuilt ? (
               <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
                 <Suspense fallback={<PageLoading />}>
                   <Outlet />

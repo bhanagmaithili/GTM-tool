@@ -401,7 +401,7 @@ export function useGetZippyStatus<TData = Awaited<ReturnType<typeof getZippyStat
 
 
 /**
- * Your conversations, pinned first, then the most recent.
+ * Your conversations, pinned first, then the most recent. Private: an admin viewing as you sees none.
  * @summary List Zippy Threads
  */
 export const getListZippyThreadsUrl = () => {

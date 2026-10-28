@@ -88,7 +88,7 @@ _ORDER = {"none": 0, "attention": 1, "ok": 2}
 
 
 async def team(session: AsyncSession, actor: Actor) -> TeamMailboxes:
-    if not actor.can("manage_team"):
+    if not actor.can("view_team_mailboxes"):
         raise Forbidden("The team's mailboxes are for admins and whoever can manage the team.")
     users = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True)))).all()
     boxes = await _mailboxes(session, [u.id for u in users])
@@ -111,7 +111,7 @@ async def never_log(session: AsyncSession, actor: Actor) -> NeverLogList:
     ids = {r.created_by_id for r in rows if r.created_by_id}
     names = {u.id: u.name or u.email for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_(ids)))).all()} if ids else {}
     return NeverLogList(everyone=[_entry(r, names) for r in rows if r.user_id is None], mine=[_entry(r, names) for r in rows if r.user_id is not None],
-                        can_edit_everyone=actor.can("manage_team"))  # fmt: skip
+                        can_edit_everyone=actor.can("view_team_mailboxes"))  # fmt: skip
 
 
 async def normalized(session: AsyncSession, raw: str) -> str:
@@ -126,7 +126,7 @@ async def normalized(session: AsyncSession, raw: str) -> str:
 
 
 async def add_never_log(session: AsyncSession, actor: Actor, body: NeverLogCreate) -> NeverLogEntry:
-    if body.everyone and not actor.can("manage_team"):
+    if body.everyone and not actor.can("view_team_mailboxes"):
         raise Forbidden("The list for everyone's mailbox is for admins and whoever can manage the team. Add it to your own list instead.")
     row = NeverLogRecord(value=await normalized(session, body.value), user_id=None if body.everyone else actor.user_id, created_by_id=actor.user_id)
     session.add(row)
@@ -143,7 +143,7 @@ async def remove_never_log(session: AsyncSession, actor: Actor, entry_id: uuid.U
     row = await session.get(NeverLogRecord, entry_id)
     if row is None or (row.user_id is not None and row.user_id != actor.user_id):
         raise NotFound("That entry isn't on your lists.")
-    if row.user_id is None and not actor.can("manage_team"):
+    if row.user_id is None and not actor.can("view_team_mailboxes"):
         raise Forbidden("The list for everyone's mailbox is for admins and whoever can manage the team.")
     await session.delete(row)
     await session.commit()

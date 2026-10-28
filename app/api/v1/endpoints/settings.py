@@ -844,8 +844,11 @@ async def update_role_permissions(
     _admin: AdminUser,
 ):
     row = await _get_or_create(session)
-    # Merge over the stored roles: a role the client didn't send keeps its flags.
-    row.role_permissions = {**(row.role_permissions or {}), **body.model_dump(exclude_none=True)}
+    # Merge flag by flag: a role the client didn't send keeps its flags, and so do the permissions this older
+    # form doesn't know (the rebuilt Settings → Roles & permissions keeps the full list).
+    stored = row.role_permissions or {}
+    sent = body.model_dump(exclude_none=True)
+    row.role_permissions = {**stored, **{role: {**(stored.get(role) or {}), **flags} for role, flags in sent.items()}}
     session.add(row)
     await session.commit()
     await session.refresh(row)

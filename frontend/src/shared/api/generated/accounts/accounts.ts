@@ -167,7 +167,7 @@ export function useListAccounts<TData = Awaited<ReturnType<typeof listAccounts>>
 
 
 /**
- * The filtered list as CSV, in list order, with each imported account's own file columns at the end.
+ * The filtered list as CSV, in list order, with each imported account's own file columns at the end. Needs "Export lists"; logged.
  * @summary Export Accounts
  */
 export const getExportAccountsUrl = (params?: ExportAccountsParams,) => {

@@ -11,6 +11,7 @@ from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
 from gtm.platform.flags import enabled_flags
 from gtm.platform.preferences import KEY_PATTERN, MAX_BYTES, get_preference, set_preference
+from gtm.platform.scope import in_team
 
 PreferenceKey = Annotated[str, Path(pattern=KEY_PATTERN, description='Namespaced by screen, e.g. "prospects.list".')]
 
@@ -19,6 +20,7 @@ router = APIRouter(prefix="/me", tags=["me"])
 
 @router.get("", response_model=MeRead)
 async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
+    flags = await enabled_flags(session, actor)
     return MeRead(
         id=actor.user_id,
         email=actor.email,
@@ -27,7 +29,9 @@ async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
         is_admin=actor.is_admin,
         impersonated_by=actor.impersonated_by,
         capabilities=sorted(actor.capabilities),
-        flags=await enabled_flags(session, actor),
+        # The classic app can't keep the agency to its book, so it always gets the rebuilt one.
+        flags=sorted({*flags, "shell_v2"}) if not in_team(actor) else flags,
+        in_team=in_team(actor),
     )
 
 

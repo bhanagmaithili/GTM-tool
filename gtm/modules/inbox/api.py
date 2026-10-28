@@ -29,11 +29,16 @@ async def _change(session: DbSession, actor: Actor, item_id: uuid.UUID, **values
 
 @router.get("", response_model=InboxPage)
 async def get_inbox(session: DbSession, actor: CurrentActor, box: InboxBox = Query("action")) -> InboxPage:
+    # Someone's inbox is private: an admin viewing as them sees it empty.
+    if actor.impersonated_by:
+        return InboxPage(items=[], counts=InboxCounts(action=0, updates=0, snoozed=0))
     return await service.page(session, actor.user_id, box)
 
 
 @router.get("/counts", response_model=InboxCounts)
 async def get_inbox_counts(session: DbSession, actor: CurrentActor) -> InboxCounts:
+    if actor.impersonated_by:
+        return InboxCounts(action=0, updates=0, snoozed=0)
     return await service.counts(session, actor.user_id)
 
 

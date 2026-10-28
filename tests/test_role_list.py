@@ -39,6 +39,9 @@ class _Session:
             def scalar_one(self):
                 return 2
 
+            def all(self):
+                return []  # no personal permissions
+
         return _Result()
 
 

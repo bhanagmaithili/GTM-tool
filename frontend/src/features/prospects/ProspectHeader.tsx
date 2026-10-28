@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/model";
 import { getListProspectEnrichmentRunsQueryKey, useEnrichProspect } from "@/shared/api/generated/prospecting/prospecting";
+import { useInTeam } from "@/shared/session/me";
 import { isApiError } from "@/shared/api/http";
 import { humanize } from "@/shared/lib/format";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
@@ -34,6 +35,8 @@ interface Props {
 /** Who they are, where they stand, and one click to call, email or message them. */
 export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFindPeople, back, accountHref, now, onChangeStatus, onFindPeople, onCall, onTouch, onConvert, onDelete }: Props) {
   const queryClient = useQueryClient();
+  // Enrichment spends provider credits and is the team's (the agency is refused it).
+  const inTeam = useInTeam();
   const enrich = useEnrichProspect({
     mutation: {
       onSuccess: () => {
@@ -162,7 +165,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
                   <MenuSeparator />
                 </>
               ) : null}
-              {canEdit ? (
+              {canEdit && inTeam ? (
                 <MenuItem disabled={enrich.isPending} onSelect={() => enrich.mutate({ prospectId: p.id })}>
                   <RefreshCw /> Enrich now
                 </MenuItem>

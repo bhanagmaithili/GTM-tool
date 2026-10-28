@@ -26,7 +26,7 @@ from gtm.platform import ai
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.config import get_settings
 from gtm.platform.db import BackgroundSessions, DbSession
-from gtm.platform.errors import BadRequest, Forbidden, Problem
+from gtm.platform.errors import NotFound, BadRequest, Forbidden, Problem
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 TimeZone = Annotated[str, Query(max_length=64, description="Your time zone, for 'today'.")]
@@ -68,7 +68,9 @@ async def get_zippy_status(session: DbSession, actor: CurrentActor, client: ai.C
 
 @router.get("/threads", response_model=list[ThreadSummary])
 async def list_zippy_threads(session: DbSession, actor: CurrentActor) -> list[ThreadSummary]:
-    """Your conversations, pinned first, then the most recent."""
+    """Your conversations, pinned first, then the most recent. Private: an admin viewing as you sees none."""
+    if actor.impersonated_by:
+        return []
     return await service.threads(session, actor.user_id)
 
 
@@ -79,6 +81,8 @@ async def create_zippy_thread(body: ThreadCreate, session: DbSession, actor: Cur
 
 @router.get("/threads/{thread_id}", response_model=ThreadDetail)
 async def get_zippy_thread(thread_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ThreadDetail:
+    if actor.impersonated_by:
+        raise NotFound("Conversations are private: they aren't shown while viewing as someone.")
     return await service.detail(session, actor.user_id, thread_id)
 
 

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, Bell, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, Bell, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, ScrollText, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -21,6 +21,7 @@ export type SectionKey =
   | "ai"
   | "health"
   | "trash"
+  | "audit"
   | "danger";
 
 /**
@@ -39,6 +40,10 @@ export interface SectionInfo {
   /** Words people search for that the label doesn't say. */
   keywords: string;
   access: Access;
+  /** read: the permission that lets someone besides admins change it. admin: the one that lets someone else open it. */
+  capability?: string;
+  /** Hidden from the agency, which isn't in-team (its API refuses these too). */
+  teamOnly?: boolean;
 }
 
 export const SECTIONS: SectionInfo[] = [
@@ -77,6 +82,7 @@ export const SECTIONS: SectionInfo[] = [
     summary: "Who's on the team, their roles, who counts in Sales Analytics, and whose mailbox is connected.",
     keywords: "members users people roles add invite deactivate delete roster pods mailbox gmail connected sync never log exclude",
     access: "read",
+    capability: "manage_users",
   },
   {
     key: "permissions",
@@ -113,6 +119,7 @@ export const SECTIONS: SectionInfo[] = [
     summary: "Activity targets, the SDR qualified-lead target, scorecard colours and the time zone every number uses.",
     keywords: "targets quota goals incentive sql qualified timezone time zone analytics week month scorecard rag colours",
     access: "read",
+    teamOnly: true,
   },
   {
     key: "plan",
@@ -122,6 +129,8 @@ export const SECTIONS: SectionInfo[] = [
     summary: "The FY27 plan's numbers: SDR points and quota, AE quota and ramp, the activity and pipeline gates, and who it covers.",
     keywords: "comp plan compensation quota points m1 m2 m4 motion attainment ramp gate activity pipeline coverage acv fiscal year incentive",
     access: "read",
+    capability: "manage_plan",
+    teamOnly: true,
   },
   {
     key: "alerts",
@@ -131,6 +140,8 @@ export const SECTIONS: SectionInfo[] = [
     summary: "Which alerts the CRM sends, who hears, and who it goes to next: unmarked first meetings, stalled deals, thin pipeline, pace.",
     keywords: "alerts rules reminders escalation notify notifications inbox stalled deal review first meeting qualify pace pipeline coverage milestone pip",
     access: "read",
+    capability: "manage_alerts",
+    teamOnly: true,
   },
   {
     key: "routing",
@@ -140,6 +151,8 @@ export const SECTIONS: SectionInfo[] = [
     summary: "Who approves inbound leads, who gets each one, and how fast they must reach out.",
     keywords: "round robin assignment assign approve approver annie sdr rotation territory us pickup sla working hours inbound leads",
     access: "read",
+    capability: "manage_routing",
+    teamOnly: true,
   },
   {
     key: "outreach",
@@ -149,6 +162,7 @@ export const SECTIONS: SectionInfo[] = [
     summary: "The shared prompts, step templates and timing AI outreach writes from.",
     keywords: "prompt templates sequence steps timing linkedin email cadence",
     access: "team",
+    teamOnly: true,
   },
   {
     key: "knowledge",
@@ -158,6 +172,7 @@ export const SECTIONS: SectionInfo[] = [
     summary: "The team's documents Zippy works from: the sales SOP, training, the comp plan, battlecards and call scripts.",
     keywords: "zippy knowledge documents sop playbook training manual bdr comp plan battlecards objections scripts personas google doc pdf brief context",
     access: "read",
+    capability: "manage_knowledge",
   },
   {
     key: "meetings",
@@ -176,6 +191,8 @@ export const SECTIONS: SectionInfo[] = [
     summary: "Pod call reports, the weekly digest, the team activity report and stage alerts.",
     keywords: "reports email schedule recipients digest pod call team activity alerts preview send",
     access: "read",
+    capability: "manage_reports",
+    teamOnly: true,
   },
   {
     key: "integrations",
@@ -205,6 +222,16 @@ export const SECTIONS: SectionInfo[] = [
     access: "admin",
   },
   { key: "trash", label: "Trash", group: "Admin tools", icon: Trash2, summary: "Restore deleted accounts and deals.", keywords: "deleted restore trash undo", access: "admin" },
+  {
+    key: "audit",
+    label: "Access log",
+    group: "Admin tools",
+    icon: ScrollText,
+    summary: "Who viewed as whom, changed a permission or a teammate, exported, deleted in bulk or wiped.",
+    keywords: "audit log access history view as impersonate export wipe security permissions",
+    access: "admin",
+    capability: "view_audit_log",
+  },
   {
     key: "danger",
     label: "Danger zone",

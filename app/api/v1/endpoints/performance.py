@@ -1268,6 +1268,11 @@ async def get_incentives(
         select(User).where(User.is_active == True, User.role == "sdr")  # noqa: E712
     )).scalars().all()
     sdr_users = [u for u in sdr_users if (u.email or "").strip().lower() in roster_emails]
+    # Reps see only their own attainment (owner decision, 2026-10-27); everyone's needs "See everyone's scorecard".
+    from app.services.permissions import user_has_permission
+
+    if not await user_has_permission(session, current_user, "view_team_scorecards"):
+        sdr_users = [u for u in sdr_users if u.id == current_user.id]
     filter_rep_ids = [r for r in rep_id if r]
     if filter_rep_ids:
         sdr_users = [u for u in sdr_users if u.id in filter_rep_ids]

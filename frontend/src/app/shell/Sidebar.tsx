@@ -4,12 +4,12 @@ import { NavLink, useLocation } from "react-router-dom";
 
 import { useGetMyDayCount } from "@/shared/api/generated/my-day/my-day";
 import { cn } from "@/shared/lib/cn";
-import { useCan } from "@/shared/session/me";
+import { useCan, useMe } from "@/shared/session/me";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
 import { AccountMenu } from "./AccountMenu";
 import { BeaconWordmark } from "./BeaconWordmark";
 import { useZippy } from "@/features/zippy/context";
-import { NAV, isActive } from "./nav";
+import { isActive, navFor } from "./nav";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
 
@@ -69,7 +69,8 @@ interface SidebarProps {
 export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, onNavigate, className }: SidebarProps) {
   const { pathname } = useLocation();
   const zippy = useZippy();
-  const canManageTeam = useCan("manage_team");
+  const canManageTeam = useCan("manage_users");
+  const inTeam = useMe().data?.in_team !== false;
   // What "Do now" lists (due by tonight, up to a week late), not every open task: a number worth acting on.
   const due = useGetMyDayCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000, refetchOnWindowFocus: true, staleTime: 30_000 } });
 
@@ -120,7 +121,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       </div>
 
       <nav aria-label="Main" className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", collapsed && "px-2")}>
-        {NAV.map((group, index) => (
+        {navFor(inTeam).map((group, index) => (
           <div key={group.label ?? index} className={cn(index > 0 && "mt-4")}>
             {group.label && !collapsed ? <p className="mb-1 px-2 text-2xs font-medium text-fg-subtle">{group.label}</p> : null}
             <div className="flex flex-col gap-px">
@@ -142,15 +143,17 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       </nav>
 
       <div className={cn("flex shrink-0 flex-col gap-px border-t border-line p-3", collapsed && "items-center px-2")}>
-        <Row
-          icon={Sparkles}
-          label="Ask Zippy"
-          collapsed={collapsed}
-          onClick={() => {
-            onNavigate?.();
-            zippy.setOpen(true);
-          }}
-        />
+        {inTeam ? (
+          <Row
+            icon={Sparkles}
+            label="Ask Zippy"
+            collapsed={collapsed}
+            onClick={() => {
+              onNavigate?.();
+              zippy.setOpen(true);
+            }}
+          />
+        ) : null}
         {canManageTeam ? (
           <Row icon={UsersRound} label="Team" collapsed={collapsed} to="/settings/team" active={pathname.startsWith("/settings/team")} onClick={onNavigate} />
         ) : null}

@@ -47,6 +47,6 @@ export const restoreAccount = (id: string) =>
   apiFetch<{ id: string; name: string; deals_restored: number; tasks_reopened: number; was_merged_into_id: string | null }>(`/api/v1/companies/${id}/restore`, { method: "POST" });
 export const restoreDeal = (id: string) => apiFetch<{ id: string; name: string; tasks_reopened: number }>(`/api/v1/deals/${id}/restore`, { method: "POST" });
 
-/** Permanent: nothing goes to Trash. */
-export const wipe = (scope: "account-sourcing" | "workspace") =>
-  apiFetch<{ scope: string; summary: Record<string, number> }>(`/api/v1/account-sourcing/reset/${scope}`, { method: "POST" });
+/** Permanent: nothing goes to Trash. Superadmins only; the server checks the typed phrase too. */
+export const wipe = (scope: "account-sourcing" | "workspace", confirm: string) =>
+  apiFetch<{ scope: string; summary: Record<string, number> }>(`/api/v1/account-sourcing/reset/${scope}`, { method: "POST", body: JSON.stringify({ confirm }) });

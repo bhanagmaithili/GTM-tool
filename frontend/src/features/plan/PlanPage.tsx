@@ -14,7 +14,7 @@ export function PlanPage({ view }: { view: "mine" | "team" | "person" }) {
   const navigate = useNavigate();
   const { id = "" } = useParams();
   const { data: me } = useMe();
-  const manager = Boolean(me && (me.is_admin || me.capabilities.includes("manage_team")));
+  const manager = Boolean(me && (me.is_admin || me.capabilities.includes("view_team_scorecards")));
   const plan = useGetPlan({ query: { staleTime: FIVE_MINUTES } });
   const mine = useMyScorecard(undefined, { query: { enabled: view === "mine" } });
   const person = usePersonScorecard(id, undefined, { query: { enabled: view === "person" && Boolean(id) } });

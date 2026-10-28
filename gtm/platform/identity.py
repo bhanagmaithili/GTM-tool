@@ -1,10 +1,19 @@
-"""Users as gtm sees them, and the workspace-level capabilities of each role."""
+"""Users as gtm sees them, and what each person may do: their role's permissions, plus any granted to them personally.
+
+The one list of permissions is ``PERMISSIONS``; the legacy app reads it through ``capabilities_for`` too, so both apps
+always agree. Admins can do everything. Record access inside the team stays open by owner decision (anyone edits or
+deletes meetings, deletes prospects and completes a teammate's sequence tasks; deals are workspace-wide), so none of
+these gate a record; they gate workspace-level powers.
+"""
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, String, select
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, func, select
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,41 +21,44 @@ from gtm.platform.db import Base
 
 ROLES = ("superadmin", "admin", "ae", "sdr", "marketing", "agency")
 ADMIN_ROLES = frozenset({"admin", "superadmin"})
+TEAM_ROLES = ("ae", "sdr", "marketing")  # the agency isn't in-team (owner decision, 2026-10-27)
+EDITABLE_ROLES = (*TEAM_ROLES, "agency")
 
-# Workspace-level powers, configurable per role in Settings (same keys and
-# defaults as the legacy app). Record-level actions are deliberately absent:
-# access inside the team stays open by owner decision, so there is nothing to gate.
-CAPABILITY_DEFAULTS: dict[str, dict[str, bool]] = {
-    "ae": {
-        "crm_import": False,
-        "prospect_migration": True,
-        "manage_team": False,
-        "run_pre_meeting_intel": True,
-        "manage_reports": False,
-    },
-    "sdr": {
-        "crm_import": False,
-        "prospect_migration": True,
-        "manage_team": False,
-        "run_pre_meeting_intel": False,
-        "manage_reports": False,
-    },
-    "marketing": {
-        "crm_import": False,
-        "prospect_migration": False,
-        "manage_team": False,
-        "run_pre_meeting_intel": False,
-        "manage_reports": False,
-    },
-    "agency": {
-        "crm_import": False,
-        "prospect_migration": False,
-        "manage_team": False,
-        "run_pre_meeting_intel": False,
-        "manage_reports": False,
-    },
-}
-CAPABILITIES = tuple(CAPABILITY_DEFAULTS["ae"])
+
+@dataclass(frozen=True)
+class Permission:
+    key: str
+    label: str
+    does: str
+    group: str
+    # Which non-admin roles have it until Settings says otherwise.
+    roles: tuple[str, ...] = field(default=())
+
+
+PERMISSIONS: tuple[Permission, ...] = (
+    Permission("export_data", "Export lists", "Download accounts, prospects and the pipeline as CSV. Every export is logged.", "Data",
+               ("ae", "sdr", "marketing")),
+    Permission("prospect_migration", "Import prospects", "Upload a spreadsheet or CSV of prospects and map its columns.", "Data", ("ae", "sdr")),
+    Permission("crm_import", "Replace deals from ClickUp", "Overwrite the deal pipeline from the ClickUp Sales CRM board. Rarely needed.", "Data"),
+    Permission("run_pre_meeting_intel", "Run meeting prep", "Generate a meeting's research, pre-brief and demo strategy on demand.", "Selling", ("ae",)),
+    Permission("approve_leads", "Approve inbound leads", "Accept or reject leads in the lead inbox.", "Selling"),
+    Permission("manage_users", "Manage teammates", "Add teammates, change their role and deactivate them. Only admins make admins.", "Team"),
+    Permission("view_team_scorecards", "See everyone's scorecard", "Read every person's sales-plan points and attainment, and get alerts that quote them.",
+               "Team"),
+    Permission("manage_plan", "Run the sales plan", "Change the plan's numbers and who it covers, mark any first meeting, set the CEO's part in a deal.",
+               "Team"),
+    Permission("manage_alerts", "Set alert rules", "Turn alert rules on and choose who hears and who it goes to next.", "Team"),
+    Permission("manage_routing", "Set lead routing", "Choose who leads go to, working hours and the pickup rule.", "Team"),
+    Permission("view_team_mailboxes", "See team mailboxes", "See who has connected a mailbox, and keep the never-log list for everyone.", "Team"),
+    Permission("manage_knowledge", "Keep team knowledge", "Add and change the documents Zippy works from.", "Team"),
+    Permission("manage_reports", "Manage pod reports", "Preview, send and schedule the US and India pod call reports.", "Team"),
+    Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),
+)
+CAPABILITIES = tuple(p.key for p in PERMISSIONS)
+BY_KEY = {p.key: p for p in PERMISSIONS}
+CAPABILITY_DEFAULTS: dict[str, dict[str, bool]] = {role: {p.key: role in p.roles for p in PERMISSIONS} for role in EDITABLE_ROLES}
+# The old all-in-one "manage the team" power, split on 2026-10-27; a role that still only has it gets every part.
+LEGACY_MANAGE_TEAM = ("manage_users", "view_team_scorecards", "manage_plan", "manage_alerts", "manage_routing", "view_team_mailboxes", "manage_knowledge")
 
 
 class UserRecord(Base):
@@ -67,17 +79,56 @@ class WorkspaceSettingsRecord(Base):
     role_permissions: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
-async def capabilities_for(session: AsyncSession, role: str) -> frozenset[str]:
+class UserPermissionRecord(Base):
+    """A permission given to, or taken from, one person on top of their role."""
+
+    __tablename__ = "user_permissions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    capability: Mapped[str] = mapped_column(String(40), primary_key=True)
+    allowed: Mapped[bool] = mapped_column(Boolean)
+    updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+def resolve_role(role: str, configured: Any) -> frozenset[str]:
+    """A role's permissions: the defaults, with whatever Settings changed (the stored role permissions)."""
     if role in ADMIN_ROLES:
         return frozenset(CAPABILITIES)
     defaults = CAPABILITY_DEFAULTS.get(role)
     if defaults is None:
         # Unknown or blank roles get nothing, as in the legacy app.
         return frozenset()
-    configured = await session.scalar(
-        select(WorkspaceSettingsRecord.role_permissions).where(WorkspaceSettingsRecord.id == 1)
-    )
-    overrides = configured.get(role) if isinstance(configured, dict) else None
-    if not isinstance(overrides, dict):
-        overrides = {}
-    return frozenset(key for key, default in defaults.items() if bool(overrides.get(key, default)))
+    stored = configured.get(role) if isinstance(configured, dict) else None
+    stored = stored if isinstance(stored, dict) else {}
+    granted = {key for key, default in defaults.items() if bool(stored.get(key, default))}
+    if stored.get("manage_team") and not any(key in stored for key in LEGACY_MANAGE_TEAM):
+        granted |= set(LEGACY_MANAGE_TEAM)
+    return frozenset(granted)
+
+
+async def role_permissions(session: AsyncSession) -> dict[str, Any]:
+    configured = await session.scalar(select(WorkspaceSettingsRecord.role_permissions).where(WorkspaceSettingsRecord.id == 1))
+    return configured if isinstance(configured, dict) else {}
+
+
+async def personal(session: AsyncSession, user_id: uuid.UUID) -> dict[str, bool]:
+    rows = (await session.execute(select(UserPermissionRecord.capability, UserPermissionRecord.allowed).where(UserPermissionRecord.user_id == user_id))).all()
+    return {cap: allowed for cap, allowed in rows if cap in BY_KEY}
+
+
+def resolve_person(role: str, configured: Any, grants: dict[str, bool]) -> frozenset[str]:
+    """Everything for admins; otherwise the role's permissions, then what's given to (true) or taken from (false) the person."""
+    if role in ADMIN_ROLES:
+        return frozenset(CAPABILITIES)
+    granted = set(resolve_role(role, configured))
+    for cap, allowed in grants.items():
+        (granted.add if allowed else granted.discard)(cap)
+    return frozenset(granted)
+
+
+async def capabilities_for(session: AsyncSession, role: str, user_id: uuid.UUID | None = None) -> frozenset[str]:
+    """What someone may do (see ``resolve_person``)."""
+    if role in ADMIN_ROLES:
+        return frozenset(CAPABILITIES)
+    return resolve_person(role, await role_permissions(session), await personal(session, user_id) if user_id is not None else {})

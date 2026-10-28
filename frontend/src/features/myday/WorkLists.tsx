@@ -130,7 +130,7 @@ const REASONS: Record<string, { label: (d: DealAttention) => string; color: TagC
 export function DealsNeedingYou({ deals, canAct }: { deals: DealAttention[]; canAct: boolean }) {
   const queryClient = useQueryClient();
   const { data: options } = useGetDealOptions({
-    query: { staleTime: 5 * 60_000 },
+    query: { staleTime: 5 * 60_000, enabled: deals.length > 0 },
   });
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const { shown, more } = useFirstFew(deals);

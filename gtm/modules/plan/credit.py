@@ -19,7 +19,7 @@ async def save(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, body: De
     deal = await session.get(DealRecord, deal_id)
     if deal is None or deal.deleted_at is not None:
         raise NotFound("Deal not found.")
-    manager = actor.can("manage_team") and not actor.impersonated_by
+    manager = actor.can("manage_plan") and not actor.impersonated_by
     if not manager and (actor.impersonated_by or actor.user_id != deal.assigned_to_id):
         raise Forbidden("The deal's AE, admins and the Head of Sales set its first-year ACV.")
     if body.founder_role != deal.founder_role and not manager:

@@ -30,7 +30,7 @@ def _meetings(meetings: list[FirstMeeting]) -> list[dict[str, Any]]:
 async def get_plan(ctx: ToolContext, p: PlanParams) -> dict[str, Any]:
     user_id = ctx.actor.user_id
     if p.person:
-        if not ctx.actor.can("manage_team"):
+        if not ctx.actor.can("view_team_scorecards"):
             return {"error": "Only admins and the Head of Sales read other people's plans. You can read your own."}
         found = (await ctx.session.execute(
             select(UserRecord.id, UserRecord.name).where(UserRecord.is_active.is_(True), func.lower(UserRecord.name).contains(p.person.strip().lower())).limit(5)

@@ -22,7 +22,7 @@ SCORECARD_RULES = frozenset({"pipeline_coverage_low", "sdr_behind_pace", "plan_m
 
 
 def can_edit(actor: Actor) -> bool:
-    return actor.can("manage_team") and not actor.impersonated_by
+    return actor.can("manage_alerts") and not actor.impersonated_by
 
 
 def merged(rule: RuleDef, stored: dict[str, Any] | None) -> dict[str, Any]:
@@ -35,7 +35,7 @@ def merged(rule: RuleDef, stored: dict[str, Any] | None) -> dict[str, Any]:
 
 async def _managers(session: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.UUID]:
     rows = (await session.execute(select(UserRecord.id, UserRecord.role).where(UserRecord.id.in_(ids)))).all() if ids else []
-    return {r.id for r in rows if r.role in ADMIN_ROLES or "manage_team" in await capabilities_for(session, r.role)}
+    return {r.id for r in rows if r.role in ADMIN_ROLES or "view_team_scorecards" in await capabilities_for(session, r.role, r.id)}
 
 
 async def _active(session: AsyncSession) -> dict[uuid.UUID, str]:

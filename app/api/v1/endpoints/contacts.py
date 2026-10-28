@@ -12,7 +12,7 @@ from sqlmodel import SQLModel, select
 
 from app.services.record_access import can_edit_record, authorize_prospect_delete
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.company import Company
 from app.models.contact import Contact, ContactBoardCard, ContactCreate, ContactRead, ContactUpdate
 from app.repositories.company import CompanyRepository
@@ -291,7 +291,14 @@ async def export_contacts_csv(
     own and unassigned prospects. Filters can narrow what the caller already
     sees, never widen it — this endpoint emits names, emails and LinkedIn URLs,
     so an ungated version would be a full-identity workspace dump.
+
+    Needs the "Export lists" permission, and every export goes in the access log.
     """
+    from app.services.permissions import user_has_permission
+    from gtm.platform import access_log
+
+    if not await user_has_permission(session, current_user, "export_data"):
+        raise ForbiddenError("Exports aren't part of your role.")
     repo = ContactRepository(session)
     restrict_to_owner_id = (
         None if await can_view_all_prospects(session, current_user) else str(current_user.id)
@@ -303,6 +310,9 @@ async def export_contacts_csv(
         limit=CONTACT_EXPORT_MAX_ROWS,
         **filters.as_repo_kwargs(),
     )
+    await access_log.record(session, actor_id=current_user.id, action="export", summary=f"Exported {len(items)} prospects",
+                            detail={"rows": len(items), "filters": {k: str(v) for k, v in filters.as_repo_kwargs().items() if v not in (None, [], "")}})
+    await session.commit()
 
     columns = [
         ("first_name", "First Name"),
@@ -708,11 +718,18 @@ async def update_contact(contact_id: UUID, payload: ContactUpdate, session: DBSe
 
 
 @router.delete("/bulk", status_code=204)
-async def bulk_delete_contacts(session: DBSession, _admin: AdminUser):
-    """Delete ALL contacts. Admin only.
+async def bulk_delete_contacts(session: DBSession, _admin: AdminUser, confirm: str = ""):
+    """Delete ALL contacts: superadmins only, with ?confirm=DELETE ALL PROSPECTS, checked here, not just in the browser.
 
     For deleting a *selected* set of prospects, use POST /contacts/bulk-delete.
     """
+    from gtm.platform import access_log
+
+    if _admin.role != "superadmin":
+        raise ForbiddenError("Only a superadmin deletes every prospect.")
+    if confirm.strip() != "DELETE ALL PROSPECTS":
+        raise HTTPException(status_code=422, detail="Type DELETE ALL PROSPECTS to confirm.")
+    await access_log.record(session, actor_id=_admin.id, action="wipe", summary="Deleted every prospect")
     repo = ContactRepository(session)
     await repo.delete_all()
 
@@ -751,6 +768,13 @@ async def bulk_delete_selected_contacts(
         ids = await get_visible_contact_ids(session, _user, ids)
         skipped_not_owned = requested - len(ids)
     deleted = await repo.delete_many(ids) if ids else 0
+    if deleted:
+        # Anyone may delete prospects (owner decision); a bulk delete is logged so it can be traced.
+        from gtm.platform import access_log
+
+        await access_log.record(session, actor_id=_user.id, action="bulk_delete", summary=f"Deleted {deleted} prospects",
+                                detail={"deleted": deleted, "requested": requested})
+        await session.commit()
     return {"deleted": deleted, "requested": requested, "skipped_not_owned": skipped_not_owned}
 
 

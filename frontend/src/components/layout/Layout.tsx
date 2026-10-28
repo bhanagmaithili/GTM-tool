@@ -77,9 +77,12 @@ function Layout() {
   }, [showUserMenu, canImpersonate, isImpersonating, people.length]);
 
   const handleImpersonate = async (userId: string) => {
+    // View-as needs a reason: it goes in the access log.
+    const reason = window.prompt("Why are you viewing as them? This goes in the access log.")?.trim() ?? "";
+    if (reason.length < 3) return;
     setImpersonatingId(userId);
     try {
-      await impersonate(userId); // reloads the app on success
+      await impersonate(userId, reason); // reloads the app on success
     } catch {
       setImpersonatingId(null);
     }

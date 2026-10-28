@@ -35,19 +35,19 @@ PREVIEW = 4_000
 
 
 def can_edit(actor: Actor) -> bool:
-    return actor.can("manage_team") and not actor.impersonated_by
+    return actor.can("manage_knowledge") and not actor.impersonated_by
 
 
 def require_editor(actor: Actor) -> None:
     if actor.impersonated_by:
         raise Forbidden("Viewing as someone else is read-only.")
-    if not actor.can("manage_team"):
+    if not actor.can("manage_knowledge"):
         raise Forbidden("Admins and whoever manages the team change team knowledge.")
 
 
 def audiences(actor: Actor) -> frozenset[str]:
     """Whose material a person's Zippy reads: everyone's, plus their role's; leadership reads it all."""
-    if actor.can("manage_team"):
+    if actor.can("manage_knowledge") or actor.can("view_team_scorecards"):
         return frozenset(AUDIENCES)
     if actor.role in ("sdr", "agency"):
         return frozenset({"everyone", "sdr"})

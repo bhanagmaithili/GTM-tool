@@ -1,6 +1,159 @@
 {
   "components": {
     "schemas": {
+      "AccessEvent": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "action_label": {
+            "title": "Action Label",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "impersonated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Type"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "action",
+          "action_label",
+          "actor",
+          "impersonated_by",
+          "summary",
+          "target_type",
+          "target_id",
+          "detail"
+        ],
+        "title": "AccessEvent",
+        "type": "object"
+      },
+      "AccessLog": {
+        "properties": {
+          "actions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AccessEvent"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "actions"
+        ],
+        "title": "AccessLog",
+        "type": "object"
+      },
+      "AccessView": {
+        "properties": {
+          "can_edit": {
+            "description": "Only admins change permissions.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonAccess"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionInfo"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "roles": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "What each non-admin role may do. Admins may do everything.",
+            "title": "Roles",
+            "type": "object"
+          }
+        },
+        "required": [
+          "permissions",
+          "roles",
+          "people",
+          "can_edit"
+        ],
+        "title": "AccessView",
+        "type": "object"
+      },
       "AccountAiOutreach": {
         "properties": {
           "launched": {
@@ -6844,6 +6997,28 @@
         "title": "Exit",
         "type": "object"
       },
+      "ExportNote": {
+        "properties": {
+          "rows": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Rows",
+            "type": "integer"
+          },
+          "what": {
+            "description": "The file, e.g. pipeline-deals-visible-2026-10-27.csv.",
+            "maxLength": 200,
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "rows"
+        ],
+        "title": "ExportNote",
+        "type": "object"
+      },
       "FieldRead": {
         "properties": {
           "customized": {
@@ -10636,6 +10811,11 @@
             ],
             "title": "Impersonated By"
           },
+          "in_team": {
+            "description": "False for the agency: it sees only its own accounts and prospects, and never deals or team pages.",
+            "title": "In Team",
+            "type": "boolean"
+          },
           "is_admin": {
             "title": "Is Admin",
             "type": "boolean"
@@ -10657,7 +10837,8 @@
           "is_admin",
           "impersonated_by",
           "capabilities",
-          "flags"
+          "flags",
+          "in_team"
         ],
         "title": "MeRead",
         "type": "object"
@@ -13123,6 +13304,69 @@
         "title": "PeopleSearchResult",
         "type": "object"
       },
+      "PermissionInfo": {
+        "properties": {
+          "does": {
+            "title": "Does",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "does",
+          "group"
+        ],
+        "title": "PermissionInfo",
+        "type": "object"
+      },
+      "PersonAccess": {
+        "properties": {
+          "effective": {
+            "description": "Everything this person may do now.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Effective",
+            "type": "array"
+          },
+          "personal": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Permissions given (true) or taken away (false) on top of the role.",
+            "title": "Personal",
+            "type": "object"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "user",
+          "role",
+          "personal",
+          "effective"
+        ],
+        "title": "PersonAccess",
+        "type": "object"
+      },
       "PersonCandidateRead": {
         "properties": {
           "first_name": {
@@ -13324,6 +13568,32 @@
           "last_used"
         ],
         "title": "PersonUsage",
+        "type": "object"
+      },
+      "PersonalUpdate": {
+        "properties": {
+          "allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true gives it, false takes it away, null goes back to the role's setting.",
+            "title": "Allowed"
+          },
+          "capability": {
+            "title": "Capability",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability",
+          "allowed"
+        ],
+        "title": "PersonalUpdate",
         "type": "object"
       },
       "PhoneNumber": {
@@ -16733,6 +17003,26 @@
         "title": "Risks",
         "type": "object"
       },
+      "RolesUpdate": {
+        "properties": {
+          "roles": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "type": "object"
+            },
+            "description": "role \u2192 permission \u2192 on/off; roles and permissions left out keep theirs.",
+            "title": "Roles",
+            "type": "object"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "title": "RolesUpdate",
+        "type": "object"
+      },
       "RoutingMember": {
         "properties": {
           "covers": {
@@ -19323,6 +19613,217 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v2/access/exports": {
+      "post": {
+        "description": "Before a list is saved as CSV in the browser: needs \"Export lists\", and the export is logged.",
+        "operationId": "note_export",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Note Export",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/api/v2/access/log": {
+      "get": {
+        "operationId": "get_access_log",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessLog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Access Log",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/api/v2/access/people/{user_id}": {
+      "put": {
+        "operationId": "save_personal_permission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Personal Permission",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/api/v2/access/permissions": {
+      "get": {
+        "operationId": "get_permissions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Permissions",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/api/v2/access/roles": {
+      "put": {
+        "operationId": "save_role_permissions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Role Permissions",
+        "tags": [
+          "access"
+        ]
+      }
+    },
     "/api/v2/accounts": {
       "get": {
         "operationId": "list_accounts",
@@ -19738,7 +20239,7 @@
     },
     "/api/v2/accounts/export": {
       "post": {
-        "description": "The filtered list as CSV, in list order, with each imported account's own file columns at the end.",
+        "description": "The filtered list as CSV, in list order, with each imported account's own file columns at the end. Needs \"Export lists\"; logged.",
         "operationId": "export_accounts",
         "parameters": [
           {
@@ -21832,7 +22333,7 @@
     },
     "/api/v2/assistant/threads": {
       "get": {
-        "description": "Your conversations, pinned first, then the most recent.",
+        "description": "Your conversations, pinned first, then the most recent. Private: an admin viewing as you sees none.",
         "operationId": "list_zippy_threads",
         "responses": {
           "200": {
@@ -27942,7 +28443,7 @@
     },
     "/api/v2/timeline/accounts/{account_id}": {
       "get": {
-        "description": "Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log.",
+        "description": "Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log.\nOutside the team (the agency), the deals' activities are left out.",
         "operationId": "get_account_timeline",
         "parameters": [
           {

@@ -11,7 +11,7 @@ export function useInboxAccess() {
   const { data: me } = useMe();
   const real = Boolean(me && !me.impersonated_by);
   const admin = real && Boolean(me?.is_admin);
-  return { admin, triage: admin || (real && Boolean(me?.capabilities.includes("crm_import"))) };
+  return { admin, triage: admin || (real && Boolean(me?.capabilities.includes("approve_leads"))) };
 }
 
 /** After a decision or an import: the inbox, its counts and marketing's numbers. */

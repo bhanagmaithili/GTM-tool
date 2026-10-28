@@ -82,7 +82,7 @@ async def current_actor(request: Request, session: DbSession) -> Actor:
         email=user.email,
         name=user.name,
         role=user.role,
-        capabilities=await capabilities_for(session, user.role),
+        capabilities=await capabilities_for(session, user.role, user.id),
         impersonated_by=impersonator_id,
     )
     request.state.actor = actor

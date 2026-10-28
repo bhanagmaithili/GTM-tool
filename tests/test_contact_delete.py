@@ -1,7 +1,7 @@
 """Delete authorization and real PostgreSQL cadence dependency regression."""
 import os
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
@@ -47,9 +47,13 @@ async def test_bulk_delete_keeps_visibility_scope(monkeypatch, role):
     monkeypatch.setattr(contacts, "get_visible_contact_ids", AsyncMock(return_value=[visible]))
     remove = AsyncMock(return_value=1)
     monkeypatch.setattr(ContactRepository, "delete_many", remove)
-    result = await contacts.bulk_delete_selected_contacts(contacts.BulkDeleteRequest(ids=[visible, hidden]), SimpleNamespace(), SimpleNamespace(role=role))
+    session = SimpleNamespace(add=MagicMock(), commit=AsyncMock())
+    result = await contacts.bulk_delete_selected_contacts(contacts.BulkDeleteRequest(ids=[visible, hidden]), session, SimpleNamespace(id=uuid4(), role=role))
     remove.assert_awaited_once_with([visible])
     assert result == {"deleted": 1, "requested": 2, "skipped_not_owned": 1}
+    # Anyone may delete prospects, and a bulk delete goes in the access log.
+    (entry,), _ = session.add.call_args
+    assert entry.action == "bulk_delete" and entry.summary == "Deleted 1 prospects"
 
 
 @pytest.mark.skipif(os.environ.get("CONTACT_DELETE_DB_TESTS") != "1", reason="Opt-in local/staging PostgreSQL test")

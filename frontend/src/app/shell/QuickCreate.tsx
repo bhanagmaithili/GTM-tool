@@ -9,7 +9,7 @@ import { createActionsFor } from "./nav";
 export function QuickCreate({ variant = "icon" }: { variant?: "icon" | "full" }) {
   const navigate = useNavigate();
   const { data: me } = useMe();
-  const actions = createActionsFor(Boolean(me?.is_admin));
+  const actions = createActionsFor(Boolean(me?.is_admin), me?.in_team !== false);
   return (
     <Menu>
       <Tooltip content="Create" side="bottom">

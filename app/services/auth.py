@@ -204,4 +204,7 @@ async def exchange_google_code(code: str, redirect_uri: str) -> dict:
         "email": info["email"],
         "name": info.get("name", info["email"].split("@")[0]),
         "avatar_url": info.get("picture"),
+        # Google says the address is verified, and (for a Google Workspace account) which domain manages it.
+        "email_verified": bool(info.get("verified_email", info.get("email_verified", False))),
+        "hosted_domain": (info.get("hd") or "").lower(),
     }

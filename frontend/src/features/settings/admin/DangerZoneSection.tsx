@@ -23,7 +23,7 @@ const WIPES = [
   },
 ];
 
-function Wipe({ scope, title, phrase, removes }: (typeof WIPES)[number]) {
+function Wipe({ scope, title, phrase, removes, allowed }: (typeof WIPES)[number] & { allowed: boolean }) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -32,7 +32,7 @@ function Wipe({ scope, title, phrase, removes }: (typeof WIPES)[number]) {
     if (!armed || busy) return;
     setBusy(true);
     try {
-      const { summary } = await wipe(scope);
+      const { summary } = await wipe(scope, typed.trim());
       const counts = Object.entries(summary)
         .filter(([, n]) => n)
         .map(([key, n]) => `${n} ${humanize(key).toLowerCase()}`);
@@ -56,9 +56,10 @@ function Wipe({ scope, title, phrase, removes }: (typeof WIPES)[number]) {
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && void run()}
+          disabled={!allowed}
           className="h-8 w-72 font-mono text-xs"
         />
-        <Button size="sm" variant="danger" disabled={!armed || busy} onClick={() => void run()}>
+        <Button size="sm" variant="danger" disabled={!allowed || !armed || busy} onClick={() => void run()}>
           {busy ? "Deleting…" : title}
         </Button>
       </div>
@@ -67,16 +68,18 @@ function Wipe({ scope, title, phrase, removes }: (typeof WIPES)[number]) {
   );
 }
 
-/** Team-wide, permanent wipes. Each needs its phrase typed exactly. */
-export function DangerZoneSection(_props: SectionProps) {
+/** Team-wide, permanent wipes: superadmins only, each with its phrase typed exactly, and each one logged. */
+export function DangerZoneSection({ me }: SectionProps) {
+  const allowed = me.role === "superadmin" && !me.impersonated_by;
   return (
     <SettingsCard
       title="Danger zone"
       icon={<AlertTriangle aria-hidden className="size-4 text-danger" />}
-      description="These delete data for everyone, permanently. Use them only to start over, never to tidy up."
+      description="These delete data for everyone, permanently. Use them only to start over, never to tidy up. Each one goes in the access log."
+      readOnlyNote={allowed ? undefined : "Only a superadmin can wipe data."}
     >
       {WIPES.map((item) => (
-        <Wipe key={item.scope} {...item} />
+        <Wipe key={item.scope} {...item} allowed={allowed} />
       ))}
     </SettingsCard>
   );

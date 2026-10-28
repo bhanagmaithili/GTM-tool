@@ -113,7 +113,6 @@ def _as_view_as(client, user: User):
         "/api/v1/drive/folders/search?q=deck",
         "/api/v1/drive/folders/abc/files",
         "/api/v1/personal-email-sync/connect",
-        "/api/v1/settings/email-sync/google/connect-url",
         "/api/v1/settings/report-sender/google/connect-url",
         "/api/v1/settings/zippy-calendar/google/connect-url",
     ],

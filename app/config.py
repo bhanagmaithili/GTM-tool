@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # rejected (fail-closed). Defaults off so local/dev keeps working; enable in
     # prod via env.
     REQUIRE_WEBHOOK_SECRETS: bool = False
+    # Sign-ins on Beacon's own domains must be verified accounts managed by Beacon's Google Workspace
+    # (Google's `hd` claim). Switch off only if Google stops sending `hd` and nobody can sign in.
+    REQUIRE_WORKSPACE_SIGN_IN: bool = True
     # Per-source webhook shared secrets. INSTANTLY_/AIRCALL_ equivalents already
     # exist further down; these cover the previously-unverified sources. A
     # caller proves it knows the secret with an X-Beacon-Webhook-Secret header

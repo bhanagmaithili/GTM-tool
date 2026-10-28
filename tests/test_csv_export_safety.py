@@ -3,7 +3,7 @@ import csv
 import io
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
@@ -38,7 +38,10 @@ async def test_prospect_export_neutralises_cells(monkeypatch):
     monkeypatch.setattr(contacts.ContactRepository, "list_with_company_name", AsyncMock(return_value=([item], 1)))
     filters = SimpleNamespace(as_repo_kwargs=lambda: {})
 
-    response = await contacts.export_contacts_csv(SimpleNamespace(), SimpleNamespace(id=uuid4(), role="admin"), filters)
+    session = SimpleNamespace(add=MagicMock(), commit=AsyncMock())
+    response = await contacts.export_contacts_csv(session, SimpleNamespace(id=uuid4(), role="admin", is_admin=True), filters)
+    (entry,), _ = session.add.call_args
+    assert entry.action == "export"  # every export is logged
     body = "".join([chunk async for chunk in response.body_iterator])
     rows = list(csv.reader(io.StringIO(body)))
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
+from gtm.modules.access.api import router as access_router
 from gtm.modules.accounts.api import router as accounts_router
 from gtm.modules.admin.api import router as admin_router
 from gtm.modules.alerts.api import router as alerts_router
@@ -30,6 +31,7 @@ from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.team.api import router as team_router
 from gtm.modules.timeline.api import router as timeline_router
 from gtm.platform import errors
+from gtm.platform.scope import TeamOnly, WithinBook
 from gtm.platform.errors import API_PREFIX
 
 MODULE_ROUTERS: tuple[APIRouter, ...] = (
@@ -55,10 +57,18 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     plan_router,
     inbox_router,
     alerts_router,
+    access_router,
     mailboxes_router,
     knowledge_router,
     reports_router,
 )
+
+
+# The agency isn't in-team (gtm.platform.scope): these areas are the team's alone, and everywhere else it reaches only
+# the records in its book. Intake guards its own routes, since senders post leads there without signing in.
+TEAM_ONLY_ROUTERS = (deals_router, analytics_router, marketing_router, plan_router, reports_router, prospecting_router, people_router,
+                     alerts_router, assistant_router)  # fmt: skip
+SELF_GUARDED = (intake_router,)
 
 
 def operation_id(route: APIRoute) -> str:
@@ -70,7 +80,8 @@ def operation_id(route: APIRoute) -> str:
 def build_router() -> APIRouter:
     router = APIRouter(prefix=API_PREFIX, generate_unique_id_function=operation_id)
     for module_router in MODULE_ROUTERS:
-        router.include_router(module_router)
+        guard = [] if module_router in SELF_GUARDED else [TeamOnly if module_router in TEAM_ONLY_ROUTERS else WithinBook]
+        router.include_router(module_router, dependencies=guard)
     return router
 
 

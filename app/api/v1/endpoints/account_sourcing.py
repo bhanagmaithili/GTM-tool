@@ -26,7 +26,7 @@ from pydantic import BaseModel
 from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, case, func, literal_column, null, or_
 from sqlalchemy.orm import aliased, load_only
-from sqlmodel import select
+from sqlmodel import SQLModel, select
 
 from app.services.record_access import authorize_account_owner_update, authorize_company_edit
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
@@ -622,11 +622,27 @@ async def _auto_create_angel_records(
     return mappings_created
 
 
+# What a superadmin types to wipe each scope; the server checks it, not just the browser.
+WIPE_PHRASES = {"account-sourcing": "CLEAR ACCOUNT SOURCING", "prospecting": "CLEAR PROSPECTING", "workspace": "CLEAR WORKSPACE"}
+
+
+class WipeConfirm(SQLModel):
+    confirm: str = ""
+
+
 @router.post("/reset/{scope}")
-async def reset_sourcing_data(scope: str, _admin: AdminUser, session: DBSession = None):
+async def reset_sourcing_data(scope: str, _admin: AdminUser, body: WipeConfirm | None = None, session: DBSession = None):
     # These reset scopes intentionally target different slices of the GTM app so
-    # admins can clear one workflow without wiping unrelated work.
+    # admins can clear one workflow without wiping unrelated work. Permanent, so
+    # superadmins only, with the scope's phrase typed, and every wipe is logged.
+    from gtm.platform import access_log
+
     normalized = (scope or "").strip().lower()
+    if _admin.role != "superadmin":
+        raise HTTPException(status_code=403, detail="Only a superadmin wipes workspace data.")
+    phrase = WIPE_PHRASES.get(normalized)
+    if phrase and (body.confirm if body else "").strip() != phrase:
+        raise HTTPException(status_code=422, detail=f"Type {phrase} to confirm.")
     if normalized == "account-sourcing":
         summary = await reset_account_sourcing_data(session)
     elif normalized == "prospecting":
@@ -635,6 +651,9 @@ async def reset_sourcing_data(scope: str, _admin: AdminUser, session: DBSession 
         summary = await reset_workspace_data(session)
     else:
         raise HTTPException(status_code=400, detail="Unsupported reset scope")
+    await access_log.record(session, actor_id=_admin.id, action="wipe", summary=f"Wiped {normalized}", target_type="scope", target_id=normalized,
+                            detail={"summary": summary})
+    await session.commit()
     return {"scope": normalized, "summary": summary}
 
 

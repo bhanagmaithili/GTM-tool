@@ -17,7 +17,7 @@ from gtm.platform.schemas import PersonRef
 
 def can_edit(actor: Actor) -> bool:
     """Admins and whoever can manage the team (the Head of Sales) set the plan's numbers."""
-    return actor.can("manage_team")
+    return actor.can("manage_plan")
 
 
 def require_edit(actor: Actor) -> None:

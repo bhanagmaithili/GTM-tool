@@ -74,10 +74,19 @@ async def get_role_permissions(session: AsyncSession) -> dict[str, dict[str, boo
 
 
 async def user_has_permission(session: AsyncSession, user: User, permission_key: str) -> bool:
+    """The rebuilt app's rule, so both apps agree: the role's permissions (gtm.platform.identity's one list), then
+    what's given to or taken from the person in Settings → Roles & permissions."""
+    from sqlmodel import select
+
+    from gtm.platform.identity import UserPermissionRecord, resolve_person
+
     if user.is_admin:
         return True
-    permissions = await get_role_permissions(session)
-    return bool(permissions.get(user.role, {}).get(permission_key, False))
+    row = await get_workspace_settings_row(session)
+    personal = await session.execute(
+        select(UserPermissionRecord.capability, UserPermissionRecord.allowed).where(UserPermissionRecord.user_id == user.id)
+    )
+    return permission_key in resolve_person(user.role or "", row.role_permissions, dict(personal.all()))
 
 
 async def require_workspace_permission(session: AsyncSession, user: User, permission_key: str) -> None:

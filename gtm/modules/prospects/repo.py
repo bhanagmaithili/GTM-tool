@@ -42,6 +42,8 @@ _activities = table(
 class ProspectFilters:
     q: str | None = None
     mine_for: uuid.UUID | None = None
+    # Outside the team (the agency): only prospects assigned to this person, or on an account that is.
+    book: uuid.UUID | None = None
     owner_ids: tuple[str, ...] = ()  # either slot, AE or SDR
     ae_ids: tuple[str, ...] = ()
     sdr_ids: tuple[str, ...] = ()
@@ -194,6 +196,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         stmt = stmt.where(_hygiene())
     # A deleted account's prospects are out everywhere.
     stmt = stmt.where(or_(P.company_id.is_(None), A.deleted_at.is_(None)))
+    if f.book:
+        stmt = stmt.where(or_(P.assigned_to_id == f.book, P.sdr_id == f.book, A.assigned_to_id == f.book, A.sdr_id == f.book))
 
     if f.q and f.q.strip():
         stmt = stmt.where(_search(f.q.strip())[0])

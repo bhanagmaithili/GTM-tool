@@ -40,8 +40,10 @@ from gtm.modules.accounts.vocabulary import (
 from gtm.platform.schemas import HistoryEntry
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.errors import Unprocessable
+from gtm.platform import access_log
+from gtm.platform.errors import Forbidden, Unprocessable
 from gtm.platform.pagination import Page, Paging
+from gtm.platform.scope import TeamOnly, book_of
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
@@ -106,6 +108,7 @@ def account_filters(
         verdicts=tuple(verdict),
         researched=researched,
         domain_unresolved=domain_unresolved,
+        book=book_of(actor),
     )
 
 
@@ -152,11 +155,16 @@ class AccountExport(BaseModel):
 
 
 @router.post("/export", response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}})
-async def export_accounts(session: DbSession, filters: Filters, body: AccountExport, sort: AccountSort = "recent") -> Response:
-    """The filtered list as CSV, in list order, with each imported account's own file columns at the end."""
+async def export_accounts(session: DbSession, actor: CurrentActor, filters: Filters, body: AccountExport, sort: AccountSort = "recent") -> Response:
+    """The filtered list as CSV, in list order, with each imported account's own file columns at the end. Needs "Export lists"; logged."""
+    if not actor.can("export_data"):
+        raise Forbidden("Exports aren't part of your role.")
     if body.ids:
         filters = replace(filters, ids=tuple(body.ids))
     content = await export_csv(session, filters, sort)
+    await access_log.record(session, actor_id=actor.user_id, action="export", summary=f"Exported {max(0, content.count(chr(10)) - 1)} accounts",
+                            detail={"ids": len(body.ids), "sort": sort})  # fmt: skip
+    await session.commit()
     name = f"accounts-{utc_now_naive():%Y-%m-%d}.csv"
     return Response(content="\ufeff" + content, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
@@ -211,13 +219,13 @@ async def get_account_ai_outreach(account_id: uuid.UUID, session: DbSession, _ac
     return await ai_outreach(session, account_id)
 
 
-@router.get("/{account_id}/opportunity", response_model=opportunity.AccountOpportunity)
+@router.get("/{account_id}/opportunity", response_model=opportunity.AccountOpportunity, dependencies=[TeamOnly])
 async def get_account_opportunity(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> opportunity.AccountOpportunity:
     """The deal facts and MEDDPICC notes kept on the account itself."""
     return await opportunity.get_opportunity(session, account_id)
 
 
-@router.patch("/{account_id}/opportunity", response_model=opportunity.AccountOpportunity)
+@router.patch("/{account_id}/opportunity", response_model=opportunity.AccountOpportunity, dependencies=[TeamOnly])
 async def update_account_opportunity(
     account_id: uuid.UUID,
     patch: opportunity.OpportunityPatch,

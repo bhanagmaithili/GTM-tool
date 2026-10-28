@@ -1,8 +1,8 @@
 /**
  * Workspace settings still served by the classic /api/v1/settings and
  * /api/v1/performance/settings endpoints: pipeline lanes and funnel groups,
- * analytics targets and stage limits, role permissions, outreach AI, meeting
- * prep. The server checks who may change each one.
+ * analytics targets and stage limits, outreach AI, meeting prep. Role
+ * permissions moved to /api/v2/access. The server checks who may change each one.
  */
 import { apiFetch } from "./http";
 
@@ -64,14 +64,6 @@ export const analyticsSettings = () => apiFetch<AnalyticsSettings>("/api/v1/perf
 /** Admins. The server merges top-level keys, so send each changed key whole. */
 export const setAnalyticsSettings = (changes: Partial<AnalyticsSettings>) =>
   apiFetch<AnalyticsSettings>("/api/v1/performance/settings", { method: "PUT", body: JSON.stringify(changes) });
-
-// ── Roles ───────────────────────────────────────────────────────────────────
-
-export type Power = "crm_import" | "prospect_migration" | "manage_team" | "run_pre_meeting_intel" | "manage_reports";
-export type RolePowers = Record<"ae" | "sdr" | "marketing" | "agency", Record<Power, boolean>>;
-
-export const rolePowers = () => apiFetch<RolePowers>("/api/v1/settings/role-permissions");
-export const setRolePowers = (powers: RolePowers) => apiFetch<RolePowers>("/api/v1/settings/role-permissions", patch(powers));
 
 // ── Outreach AI ─────────────────────────────────────────────────────────────
 

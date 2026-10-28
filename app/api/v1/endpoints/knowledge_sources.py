@@ -19,7 +19,7 @@ router = APIRouter(prefix="/knowledge-sources", tags=["knowledge-sources"])
 @router.post("/{source_id}/fetch")
 async def fetch_knowledge_source(source_id: UUID, session: DBSession, current_user: DirectUser) -> dict:
     """Fetch the file with the signed-in person's connected Google account; returns fetched, unchanged or error."""
-    if current_user.role not in ADMIN_ROLES and "manage_team" not in await capabilities_for(session, current_user.role):
+    if current_user.role not in ADMIN_ROLES and "manage_knowledge" not in await capabilities_for(session, current_user.role, current_user.id):
         raise ForbiddenError("Admins and whoever manages the team change team knowledge.")
     sources = await knowledge.google_sources(session, source_id)
     if not sources:

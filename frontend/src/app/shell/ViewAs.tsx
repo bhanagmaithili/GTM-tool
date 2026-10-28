@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Eye } from "lucide-react";
 import { useState } from "react";
 
-import { Avatar, Button, Dialog, EmptyState, SearchInput, Skeleton } from "@/shared/ui";
+import { Avatar, Button, Dialog, EmptyState, Input, SearchInput, Skeleton } from "@/shared/ui";
 import { getCachedUsers, useAuth } from "./legacy";
 
 /** Pick a teammate to see the CRM exactly as they do, read-only. */
@@ -10,6 +10,8 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
   const { realUser, impersonate } = useAuth();
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const explained = reason.trim().length >= 3;
   const people = useQuery({ queryKey: ["shell", "people"], queryFn: getCachedUsers, enabled: open, staleTime: 5 * 60_000 });
   const needle = query.trim().toLowerCase();
   const matches = (people.data ?? [])
@@ -22,9 +24,10 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
       open={open}
       onOpenChange={onOpenChange}
       title="View as a teammate"
-      description="See their pipeline, meetings and tasks exactly as they do. It's read-only: you can't act as them."
+      description="See their pipeline, meetings and tasks exactly as they do for an hour. It's read-only, and their private Zippy chats and inbox stay private."
     >
-      <SearchInput value={query} onChange={setQuery} placeholder="Search by name or email" autoFocus />
+      <Input aria-label="Why are you viewing as them?" placeholder="Why? (goes in the audit log)" value={reason} onChange={(e) => setReason(e.target.value)} className="mb-2" autoFocus />
+      <SearchInput value={query} onChange={setQuery} placeholder="Search by name or email" />
       <div className="mt-2 max-h-80 overflow-y-auto">
         {people.isLoading ? (
           <div className="flex flex-col gap-2 py-2">
@@ -38,11 +41,11 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
             <button
               key={person.id}
               type="button"
-              disabled={pending !== null}
+              disabled={pending !== null || !explained}
               onClick={() => {
                 setPending(person.id);
                 // Reloads the app on success.
-                impersonate(person.id).catch(() => setPending(null));
+                impersonate(person.id, reason.trim()).catch(() => setPending(null));
               }}
               className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-surface-overlay disabled:opacity-60"
             >

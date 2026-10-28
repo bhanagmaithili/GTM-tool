@@ -36,6 +36,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
  * Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log.
+Outside the team (the agency), the deals' activities are left out.
  * @summary Get Account Timeline
  */
 export const getGetAccountTimelineUrl = (accountId: string,

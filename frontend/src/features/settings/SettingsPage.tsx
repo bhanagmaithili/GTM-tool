@@ -7,6 +7,7 @@ import { useMe } from "@/shared/session/me";
 import { ErrorState, IconMark, Page, PageHeader, SearchInput, Select, Skeleton, toast } from "@/shared/ui";
 import { DangerZoneSection } from "./admin/DangerZoneSection";
 import { HealthSection } from "./admin/HealthSection";
+import { AccessLogSection } from "./admin/AccessLogSection";
 import { AiUsageSection } from "./admin/AiUsageSection";
 import { TrashSection } from "./admin/TrashSection";
 import { FieldsSection } from "./fields/FieldsSection";
@@ -49,16 +50,20 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   ai: AiUsageSection,
   health: HealthSection,
   trash: TrashSection,
+  audit: AccessLogSection,
   danger: DangerZoneSection,
 };
 
-/** Who may change what: your own settings always; workspace ones as admin, or with the power a section needs. */
+/** Who may change what: your own settings always; workspace ones as admin, or with the permission a section names. */
 function editableBy(section: SectionInfo, isAdmin: boolean, capabilities: string[]): boolean {
   if (section.access === "everyone" || section.access === "team") return true;
-  if (section.key === "team" || section.key === "routing" || section.key === "plan" || section.key === "alerts") return isAdmin || capabilities.includes("manage_team");
-  if (section.key === "knowledge") return isAdmin || capabilities.includes("manage_team");
-  if (section.key === "reports") return isAdmin || capabilities.includes("manage_reports");
-  return isAdmin;
+  return isAdmin || Boolean(section.capability && capabilities.includes(section.capability));
+}
+
+/** Admin tools open to admins, or to whoever holds the permission one names; the agency doesn't see the team's sections. */
+function shownTo(section: SectionInfo, isAdmin: boolean, capabilities: string[], inTeam: boolean): boolean {
+  if (section.teamOnly && !inTeam) return false;
+  return section.access !== "admin" || isAdmin || Boolean(section.capability && capabilities.includes(section.capability));
 }
 
 /** All settings in one place: yours, the workspace's, and the admin tools, findable by search. */
@@ -85,7 +90,9 @@ export function SettingsPage() {
   if (error || !me) return <ErrorState title="Couldn't load your settings" />;
   // Viewing as someone else, you see what they see and change nothing.
   const isAdmin = me.is_admin && !me.impersonated_by;
-  const visible = SECTIONS.filter((section) => section.access !== "admin" || isAdmin);
+  // While viewing as someone, their permissions decide what you see, never what you can change.
+  const canChange = me.impersonated_by ? [] : me.capabilities;
+  const visible = SECTIONS.filter((section) => shownTo(section, isAdmin, me.capabilities, me.in_team));
   const current = visible.find((section) => section.key === raw);
   if (!current) return <Navigate to="/settings/email" replace />;
   const found = searchSections(visible, query);
@@ -155,7 +162,7 @@ export function SettingsPage() {
           </div>
         </aside>
         <div className="min-w-0 flex-1 px-4 py-5 md:px-6">
-          <Section me={me} canEdit={editableBy(current, isAdmin, me.capabilities)} />
+          <Section me={me} canEdit={editableBy(current, isAdmin, canChange)} />
         </div>
       </div>
     </Page>

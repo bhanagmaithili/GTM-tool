@@ -200,4 +200,6 @@ def test_whose_material_each_role_reads():
 
     assert service.audiences(actor("sdr")) == {"everyone", "sdr"} and service.audiences(actor("agency")) == {"everyone", "sdr"}
     assert service.audiences(actor("ae")) == {"everyone", "ae"} and service.audiences(actor("marketing")) == {"everyone"}
-    assert service.audiences(actor("ae", ("manage_team",))) == {"everyone", "sdr", "ae", "leadership"}
+    # Leadership reads it all: whoever keeps the knowledge or sees every scorecard.
+    assert service.audiences(actor("ae", ("manage_knowledge",))) == {"everyone", "sdr", "ae", "leadership"}
+    assert service.audiences(actor("marketing", ("view_team_scorecards",))) == {"everyone", "sdr", "ae", "leadership"}
