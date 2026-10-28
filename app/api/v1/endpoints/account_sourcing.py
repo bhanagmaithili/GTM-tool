@@ -3220,7 +3220,10 @@ async def export_sourced_contacts(
         .where(
             or_(Company.lead_origin == "marketing", Contact.lead_origin == "marketing")
             if origin == "marketing"
-            else not_marketing_only_account()
+            else and_(
+                not_marketing_only_account(),
+                or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"),
+            )
         )
         .order_by(Company.created_at.desc(), Contact.created_at.desc())
     )

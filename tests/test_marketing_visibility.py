@@ -20,3 +20,19 @@ def test_account_lists_keep_regular_accounts_and_worked_marketing_accounts_only(
     assert "companies.lead_origin IS NULL" in sql
     assert "companies.lead_origin != 'marketing'" in sql
     assert "companies.sdr_id IS NOT NULL" in sql          # the SDR-involvement exception is attached
+
+
+def test_marked_prospects_never_show_in_default_prospect_lists_but_do_in_the_marketing_view():
+    from app.repositories.contact import ContactRepository
+
+    repo = ContactRepository(session=None)
+    _base, default_count, _ = repo._filtered_statements()
+    default_sql = _sql(default_count.whereclause)
+    # Default (Prospecting): a prospect with its own marketing mark is left out.
+    assert "contacts.lead_origin IS NULL OR contacts.lead_origin != 'marketing'" in default_sql
+
+    _base, marketing_count, _ = repo._filtered_statements(origin="marketing")
+    assert "contacts.lead_origin != 'marketing'" not in _sql(marketing_count.whereclause)
+
+    _base, all_count, _ = repo._filtered_statements(origin="all")
+    assert "contacts.lead_origin != 'marketing'" not in _sql(all_count.whereclause)

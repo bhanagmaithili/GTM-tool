@@ -488,14 +488,19 @@ class ContactRepository(BaseRepository[Contact]):
                 Contact.lead_origin == "marketing",
                 Company.lead_origin == "marketing",
             )
-            # Default lists leave marketing leads out, except those on a marketing account
-            # an SDR has already worked: that account shows in both views.
+            # Default lists leave marketing-marked prospects out. An UNMARKED prospect on a
+            # marketing account an SDR has already worked still shows (the account shows in both views).
             origin_gate = (
                 is_marketing
                 if origin == "marketing"
-                else or_(
-                    ~func.coalesce(is_marketing, False),
-                    and_(Company.lead_origin == "marketing", company_has_sdr_involvement()),
+                else and_(
+                    # A prospect with its own marketing mark (or event-tag mark) lives
+                    # ONLY in Marketing Inbound, even when its account has been worked.
+                    or_(Contact.lead_origin.is_(None), Contact.lead_origin != "marketing"),
+                    or_(
+                        ~func.coalesce(is_marketing, False),
+                        and_(Company.lead_origin == "marketing", company_has_sdr_involvement()),
+                    ),
                 )
             )
             base_stmt = base_stmt.where(origin_gate)
