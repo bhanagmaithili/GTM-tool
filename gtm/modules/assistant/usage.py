@@ -4,6 +4,7 @@ Amounts only: what people asked stays in their own conversations.
 """
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -18,8 +19,13 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
 
-MODELS = {"claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-opus-5-5": "Claude Opus 5.5", "claude-haiku-5-5": "Claude Haiku 5.5",
-          "claude-sonnet-4-6": "Claude Sonnet 4.6"}  # fmt: skip
+def model_label(key: str) -> str:
+    """ "claude-opus-4-6" → "Claude Opus 4.6"; a dated id ("claude-haiku-4-5-20251001") drops its date. Others stay as they are."""
+    match = re.fullmatch(r"claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?", key)
+    if not match:
+        return key
+    family, major, minor = match.groups()
+    return f"Claude {family.capitalize()} {major}" + (f".{minor}" if minor else "")
 
 
 def _money(value: Decimal | float | None) -> float:
@@ -85,9 +91,10 @@ async def report(session: AsyncSession, days: int) -> UsageReport:
                 cost_usd=_money(c.cost_usd), outcome=c.outcome)
         for c, name in recent_rows
     ]  # fmt: skip
-    total = sum((p.cost_usd for p in by_person), 0.0)
+    # The totals count every call, as the breakdowns do: those no one asked for directly (an account's research) cost too.
+    total = sum((float(spent or 0) for *_, spent, _last in people_rows), 0.0)
     month = await session.scalar(select(cost).where(AiCall.created_at >= func.date_trunc("month", func.now())))
     return UsageReport(
-        days=days, total_usd=round(total, 5), calls=sum(p.calls for p in by_person), people=len(by_person), month_usd=_money(month),
-        by_person=by_person, by_feature=await lines(AiCall.feature, feature_label), by_model=await lines(AiCall.model, lambda key: MODELS.get(key, key)), by_day=by_day, recent=recent,
+        days=days, total_usd=round(total, 5), calls=sum(row[3] for row in people_rows), people=len(by_person), month_usd=_money(month),
+        by_person=by_person, by_feature=await lines(AiCall.feature, feature_label), by_model=await lines(AiCall.model, model_label), by_day=by_day, recent=recent,
     )  # fmt: skip

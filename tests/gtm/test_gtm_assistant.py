@@ -213,6 +213,21 @@ async def test_spend_is_tracked_limited_and_shown_to_admins_only(api, db_session
     assert (await api.get("/api/v2/assistant/usage", headers=bearer(rep))).status_code == 403
 
 
+async def test_the_spend_totals_count_calls_no_one_asked_for_directly(api, db_session):
+    admin = await make_user(db_session, role="admin", name="Ada Admin")
+    db_session.add_all([
+        ai.AiCall(user_id=admin, feature="zippy", model="claude-haiku-5-5", cost_usd=Decimal("0.01"), outcome="end_turn"),
+        # An account's research when it's added runs for the account, not for anyone.
+        ai.AiCall(user_id=None, feature="accounts.research", model="claude-opus-4-6", cost_usd=Decimal("0.02"), outcome="end_turn"),
+    ])  # fmt: skip
+    await db_session.commit()
+    report = (await api.get("/api/v2/assistant/usage", headers=bearer(token_for(admin, "admin")))).json()
+
+    assert (report["total_usd"], report["calls"], report["people"]) == (pytest.approx(0.03), 2, 1)
+    assert report["total_usd"] == pytest.approx(sum(line["cost_usd"] for line in report["by_feature"])) == pytest.approx(report["month_usd"])
+    assert {line["label"] for line in report["by_model"]} == {"Claude Haiku 5.5", "Claude Opus 4.6"}
+
+
 class _Usage:
     input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens = 20000, 4000, 5000, 0
 
