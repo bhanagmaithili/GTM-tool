@@ -150,6 +150,13 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
   - a shared account's marketing AE and SDR get their edit tools on the account page, not yet in the Accounts list;
   - History pairs the two logs' rows by database transaction, which a restored dump renumbers: after a restore, older entries lose their "via" tag;
   - nobody's name is kept for a channel-list edit (main kept none either).
+- **From the CRM-wide bug sweep (2026-10-28), owner decisions:**
+  - closing a deal in a stage other than Won or Lost drops its close reason (classic `_normalize_close_reason`), though Settings can require one;
+  - an AE can still mark a lapsed first meeting qualified, earning SDR points the screen says it no longer earns;
+  - anyone enrolling can send from a teammate's Gmail ("each person's SDR or AE"): confirm that's intended;
+  - "Claim as SDR/AE" never claims an empty slot (the classic bulk assign skips prospects the rep doesn't own);
+  - any signed-in user can email themselves the team activity report's test send.
+- **Also found, not yet fixed:** a sequence step left "sending" by a worker crash, or a run with no sender, waits forever with no alert; forecast totals add deals across currencies (as classic does); accepting a lead can half-fail and create a second prospect on retry; a Zippy turn that errors rolls back its cost log and cards, and a second tab can apply an applied card again.
 - **Owner decisions still open:**
   - a lifecycle/MQL model, and an MQL deal per account or per person;
   - a pickup clock for leads that land in an account a rep already owns (classic never had one there);
