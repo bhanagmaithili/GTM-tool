@@ -33,7 +33,8 @@ interface Props {
 /** What the deal is worth, where it stands, and the move to make next. */
 export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, save, onMove, onDelete, onLogCall }: Props) {
   const stage = options?.stages.find((s) => s.id === deal.stage);
-  const forecast = FORECAST[deal.forecast_category];
+  // A forecast is a bet on an open deal: a won or lost one already has its answer.
+  const forecast = stage?.group === "closed" ? undefined : FORECAST[deal.forecast_category];
   return (
     <header className="border-b border-line px-4 pt-3 pb-4 md:px-6">
       {toolbar ?? (
