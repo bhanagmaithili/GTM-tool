@@ -10,6 +10,7 @@ import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { useNow } from "@/shared/lib/useNow";
 import { Button, EmptyState, ErrorState, Skeleton, Tag, toast } from "@/shared/ui";
+import { DebriefWithZippy } from "./DebriefWithZippy";
 import { Transcript } from "./Transcript";
 
 const FIVE_MINUTES = 5 * 60_000;
@@ -19,7 +20,7 @@ function minutes(seconds: number | null): string | null {
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
-function RecordingBlock({ recording, options }: { recording: Recording; options: CallOptions | undefined }) {
+function RecordingBlock({ recording, options, who = null }: { recording: Recording; options: CallOptions | undefined; who?: string | null }) {
   const queryClient = useQueryClient();
   const remove = async () => {
     if (!window.confirm("Delete this recording? It disappears from the CRM; the audit log keeps who deleted it.")) return;
@@ -45,6 +46,7 @@ function RecordingBlock({ recording, options }: { recording: Recording; options:
           </Tag>
         ) : null}
         <span className="flex-1" />
+        <DebriefWithZippy recording={recording} who={who} />
         {recording.mine ? (
           <Button size="icon" variant="ghost" aria-label="Delete recording" onClick={() => void remove()}>
             <Trash2 />
@@ -94,7 +96,7 @@ function CallRow({ call, options, now, showProspect }: { call: CallEntry; option
             </a>
           ) : null}
         </div>
-        {call.recording ? <RecordingBlock recording={call.recording} options={options} /> : null}
+        {call.recording ? <RecordingBlock recording={call.recording} options={options} who={call.prospect?.name ?? null} /> : null}
       </div>
     </li>
   );

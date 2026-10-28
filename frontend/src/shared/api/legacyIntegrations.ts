@@ -123,3 +123,8 @@ export const indexStatus = (scope: Scope) => apiFetch<IndexStatus>(`/api/v1/know
 export const reindex = (scope: Scope, force: boolean) =>
   apiFetch<{ ok: boolean; report: { status?: string } }>(`/api/v1/knowledge/${scope === "admin" ? "reindex-admin" : "reindex"}?force=${force}`, post);
 export const resetIndex = (scope: Scope) => apiFetch<{ ok: boolean }>(`/api/v1/knowledge/${scope === "admin" ? "reset-admin" : "reset"}`, post);
+
+// ── Team knowledge: a Google source is fetched with your connected account ──
+
+/** Fetch a team knowledge source from Google now; the source itself lives in /api/v2/knowledge. */
+export const fetchKnowledgeSource = (id: string) => apiFetch<{ status: "fetched" | "unchanged" | "error" }>(`/api/v1/knowledge-sources/${id}/fetch`, post);

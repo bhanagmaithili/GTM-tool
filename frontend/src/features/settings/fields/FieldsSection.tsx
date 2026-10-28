@@ -15,6 +15,7 @@ const ENTITIES: { key: string; label: string }[] = [
   { key: "meeting", label: "Meetings" },
   { key: "call", label: "Calls" },
   { key: "touch", label: "Email and WhatsApp touches" },
+  { key: "knowledge", label: "Team knowledge" },
 ];
 
 const keyOf = (field: FieldRead) => `${field.entity}.${field.field}`;

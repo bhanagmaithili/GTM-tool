@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, Bell, BellRing, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, Bell, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -14,6 +14,7 @@ export type SectionKey =
   | "alerts"
   | "routing"
   | "outreach"
+  | "knowledge"
   | "meetings"
   | "reports"
   | "integrations"
@@ -148,6 +149,15 @@ export const SECTIONS: SectionInfo[] = [
     summary: "The shared prompts, step templates and timing AI outreach writes from.",
     keywords: "prompt templates sequence steps timing linkedin email cadence",
     access: "team",
+  },
+  {
+    key: "knowledge",
+    label: "Team knowledge",
+    group: "Workspace",
+    icon: BookOpen,
+    summary: "The team's documents Zippy works from: the sales SOP, training, the comp plan, battlecards and call scripts.",
+    keywords: "zippy knowledge documents sop playbook training manual bdr comp plan battlecards objections scripts personas google doc pdf brief context",
+    access: "read",
   },
   {
     key: "meetings",

@@ -27,6 +27,10 @@ MAX_ITEMS = 25  # items per list
 MAX_RESULT = 24_000  # characters per tool result, about 6k tokens
 
 
+class Verbatim(str):
+    """Text a tool hands over whole (a transcript, a playbook passage) instead of clipped, within the result cap."""
+
+
 @dataclass
 class ToolContext:
     """What a tool run can see: the database, who's asking, and what this turn has produced so far."""
@@ -94,6 +98,8 @@ def compact(value: Any, depth: int = 0) -> Any:
         if len(value) > MAX_ITEMS:
             items.append(f"…and {len(value) - MAX_ITEMS} more")
         return items
+    if isinstance(value, Verbatim):
+        return value.strip()
     if isinstance(value, str):
         text = value.strip()
         return text if len(text) <= MAX_TEXT else text[:MAX_TEXT].rstrip() + "…"

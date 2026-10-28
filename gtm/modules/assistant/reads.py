@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from gtm.modules.accounts import service as accounts
 from gtm.modules.accounts.repo import AccountFilters
 from gtm.modules.assistant import lookup
-from gtm.modules.assistant.toolkit import Tool, ToolContext
+from gtm.modules.assistant.toolkit import Tool, ToolContext, Verbatim
 from gtm.modules.deals import board, files, record
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.filters import DealFilters
@@ -268,7 +268,7 @@ async def get_meeting(ctx: ToolContext, p: MeetingParams) -> dict[str, Any]:
         account={"name": m.account.name, "url": ctx.ref("account", m.account.id, m.account.name)} if m.account else None,
         deal={"name": m.deal.name, "url": ctx.ref("deal", m.deal.id, m.deal.name)} if m.deal else None,
         recording=recording or None, brief=_clip(m.brief, 2500), story=_clip(m.story, 1500),
-        transcript=_clip(str(transcript), 12000) if p.include_transcript and transcript else ("available" if transcript else None),
+        transcript=Verbatim(_clip(str(transcript), 12000)) if p.include_transcript and transcript else ("available" if transcript else None),
     )  # fmt: skip
     return out
 

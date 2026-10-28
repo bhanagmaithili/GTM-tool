@@ -14,6 +14,7 @@ celery_app = Celery(
         "app.tasks.crm_import",
         "app.tasks.personal_email_sync",
         "app.tasks.alert_rules",
+        "app.tasks.knowledge_sources",
         "app.tasks.cadence_scheduler",
         "app.tasks.sales_reports",
         "app.tasks.weekly_digest",
@@ -131,6 +132,11 @@ celery_app.conf.update(
         "sync-tldv-meetings": {
             "task": "app.tasks.tldv_sync.sync_tldv_meetings",
             "schedule": 300,  # every 5 min — matches tldv_sync_interval_minutes default; task self-throttles internally
+        },
+        # Team knowledge: fetch pending Google sources and re-fetch changed ones (an unchanged file isn't downloaded).
+        "resync-knowledge-sources": {
+            "task": "app.tasks.knowledge_sources.resync_knowledge_sources",
+            "schedule": 1800,  # every 30 minutes
         },
         # The alert rules the Head of Sales switches on (Settings → Alerts). Hourly:
         # each alert says itself once, so a run that finds nothing new sends nothing.

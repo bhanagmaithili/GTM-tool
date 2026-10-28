@@ -36,6 +36,7 @@ from app.api.v1.endpoints import (
     global_search,
     intelligence,
     knowledge,
+    knowledge_sources,
     meetings,
     notifications,
     outreach,
@@ -99,6 +100,7 @@ router.include_router(call_recordings.router)
 router.include_router(notifications.router)
 router.include_router(workspace.router)
 router.include_router(knowledge.router)
+router.include_router(knowledge_sources.router)
 router.include_router(zippy.router)
 router.include_router(zippy_documents.router)
 router.include_router(marketing.router)

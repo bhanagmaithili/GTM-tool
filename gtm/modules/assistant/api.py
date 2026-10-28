@@ -21,6 +21,7 @@ from gtm.modules.assistant.schemas import (
     UsageReport,
     ZippyStatus,
 )
+from gtm.modules.knowledge import retrieval as team_knowledge
 from gtm.platform import ai
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.config import get_settings
@@ -108,7 +109,8 @@ async def send_zippy_message(
     if not question:
         raise BadRequest("Ask Zippy something.")
     _, company = await service.limits(session)
-    stream = chat.turn(sessions, client, actor, thread_id, question, playbook, body.context, tz, company)
+    brief = await team_knowledge.standing_brief(session, actor)
+    stream = chat.turn(sessions, client, actor, thread_id, question, playbook, body.context, tz, company, brief)
     return StreamingResponse(stream, media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 

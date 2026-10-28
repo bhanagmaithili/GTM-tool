@@ -11,7 +11,7 @@ from gtm.platform.types import UtcDatetime
 
 
 class PageContext(BaseModel):
-    type: Literal["deal", "account", "prospect", "meeting"]
+    type: Literal["deal", "account", "prospect", "meeting", "call"]
     id: uuid.UUID
     label: str | None = Field(None, max_length=200)
 

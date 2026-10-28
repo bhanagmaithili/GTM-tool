@@ -13,6 +13,7 @@ from gtm.modules.calls.api import router as calls_router
 from gtm.modules.deals.api import router as deals_router
 from gtm.modules.inbox.api import router as inbox_router
 from gtm.modules.intake.api import router as intake_router
+from gtm.modules.knowledge.api import router as knowledge_router
 from gtm.modules.library.api import router as library_router
 from gtm.modules.mailboxes.api import router as mailboxes_router
 from gtm.modules.marketing.api import router as marketing_router
@@ -55,6 +56,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     inbox_router,
     alerts_router,
     mailboxes_router,
+    knowledge_router,
     reports_router,
 )
 

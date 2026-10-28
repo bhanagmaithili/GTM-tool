@@ -15,13 +15,24 @@ class Playbook:
     label: str
     ask: str  # what appears as the person's message
     instructions: str
-    where: str  # "deal", "account", "prospect", "meeting" or "home"
+    where: str  # "deal", "account", "prospect", "meeting", "call" or "home"
     roles: tuple[str, ...] = ()  # empty: everyone
     deep: bool = False  # more effort: reads more and drafts several changes
 
 
 SALES = ("ae", "sdr", "admin", "superadmin", "agency")
 LEADS = ("admin", "superadmin")
+
+# A phone call checked against the team's own bar, as the comp plan and the BDR Training Manual set it. Kept tight: the
+# answer and its cards share one output budget with the model's thinking.
+DEBRIEF = ("Read the call with get_call (with its transcript), then the prospect, and the deal if there is one. Use search_knowledge "
+           "once, for the team's qualification bar, and again only if an objection came up that the team has an answer for. Write at "
+           "most 15 lines: what happened, in two lines; the qualification check, one line each, met, missing or unclear with a few quoted "
+           "words (someone at VP level or above on the call, the economic buyer known, real pain, a plan to act within 6-8 months, ROI "
+           "visible from their numbers, and the motion the account fits: M1, M2 or M4); then two coaching notes for the rep, one line "
+           "each, tied to the training manual or the SOP. Propose at most four cards: the prospect's disposition and next follow-up, the "
+           "deal's next step with any MEDDPICC evidence (only when there's a deal), one task for what was promised, and a short "
+           "follow-up email.")
 
 PLAYBOOKS = [
     # Home: the person's own work.
@@ -60,16 +71,22 @@ PLAYBOOKS = [
              "follow-up email. Say what you couldn't find.", "deal", deep=True),
     # Meeting page.
     Playbook("meeting_prep", "Prep me", "Prep me for this meeting.",
-             "Use get_meeting, then the account or deal. Give: who's coming and their roles, what they care about, where the deal stands, "
-             "what happened last time, three questions to ask, and how to run it for its level. Link the Data room's deck or battlecard for "
-             "it if search_library has one. Keep it to one screen.", "meeting"),
+             "Use get_meeting, then the account or deal, and search_knowledge for how the team runs this meeting (the SOP, the persona, the "
+             "motion's qualification bar). Give: who's coming and their roles, what they care about, where the deal stands, what happened "
+             "last time, the qualification gaps to close (economic buyer, pain, a plan within 6-8 months, ROI), three questions to ask, and "
+             "how to run it for its level. Link the Data room's deck or battlecard for it if search_library has one. Keep it to one screen.",
+             "meeting"),
     Playbook("meeting_debrief", "Log it and update the deal", "Log this meeting and update the deal.",
              "Use get_meeting (with what tl;dv captured) and its deal. Propose, as cards: the outcome, notes and next steps; the deal's next "
              "step and MEDDPICC evidence; tasks for commitments; a follow-up email. Say what you couldn't find.", "meeting", deep=True),
     # Prospect page.
     Playbook("prospect_call", "Prep a call", "Prep me for a call with this prospect.",
-             "Use get_prospect and their account. Give a two-line opener tied to their role and company, three discovery questions, and "
-             "the two objections most likely here with short answers. Mention their local time.", "prospect", SALES),
+             "Use get_prospect and their account, and search_knowledge for this persona's talking points, the must-ask qualifying "
+             "questions and the proof point for their vertical. Give a two-line opener tied to their role and company, the qualifying "
+             "questions to ask (the team's must-asks first), the two objections most likely here with the team's answers, and the proof "
+             "point to use. Mention their local time.", "prospect", SALES),
+    Playbook("prospect_last_call", "Debrief my last call", "Debrief my last call with this prospect.",
+             f"Use get_call with this prospect's id for their latest recorded call. {DEBRIEF}", "prospect", SALES),
     Playbook("prospect_email", "Write a first email", "Write a first email to this prospect.",
              "Use get_prospect and their account. Under 120 words: a specific reason for writing, one line on how Beacon helps teams like "
              "theirs, one easy ask. As a propose_email card.", "prospect", SALES),
@@ -81,6 +98,8 @@ PLAYBOOKS = [
     Playbook("account_people", "Who to target", "Who should we be talking to at this account?",
              "Use get_account. Compare the people we have with Beacon's buyer personas, name the gaps by role, and suggest who to work "
              "first and through which lane.", "account"),
+    # A recorded call, from the call history.
+    Playbook("call_debrief", "Debrief this call", "Debrief this call.", DEBRIEF, "call", SALES),
 ]
 
 BY_KEY = {playbook.key: playbook for playbook in PLAYBOOKS}

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import dataclass
 from typing import Any, Optional
 
 import httpx
@@ -577,6 +578,56 @@ async def download_file_bytes(
             return None, effective, updated_token
         resp.raise_for_status()
         return resp.content, effective, updated_token
+
+
+@dataclass
+class KnowledgeFile:
+    """A Drive file fetched for team knowledge. ``data`` is None when it hasn't changed, or when ``status`` says why it failed."""
+
+    status: int  # 0 when fetched; Google's HTTP status (403, 404...) when it refused
+    updated_token: dict
+    name: str = ""
+    modified_time: Optional[str] = None  # RFC 3339, as Drive reports it
+    mime_type: str = ""
+    data: Optional[bytes] = None
+
+
+async def fetch_knowledge_file(
+    *, file_id: str, token_data: dict, client_id: str, client_secret: str, known_modified: Optional[str] = None
+) -> KnowledgeFile:
+    """A Google Doc, Sheet or Slides deck (or any Drive file) for team knowledge, skipping the download when it hasn't changed.
+
+    Docs come as Markdown, so headings survive and passages keep their section; Sheets as CSV, Slides as text.
+    """
+    access_token, updated_token = await _ensure_token(token_data, client_id, client_secret)
+    headers = {"Authorization": f"Bearer {access_token}"}
+    async with httpx.AsyncClient(timeout=60) as http:
+        meta = await http.get(f"{DRIVE_API_BASE}/files/{file_id}", headers=headers,
+                              params={"fields": "name,mimeType,modifiedTime", "supportsAllDrives": "true"})  # fmt: skip
+        if meta.status_code in {401, 403, 404}:
+            return KnowledgeFile(status=meta.status_code, updated_token=updated_token)
+        meta.raise_for_status()
+        info = meta.json()
+        found = KnowledgeFile(status=0, updated_token=updated_token, name=info.get("name", ""), modified_time=info.get("modifiedTime"),
+                              mime_type=info.get("mimeType", ""))  # fmt: skip
+        if known_modified and found.modified_time == known_modified:
+            return found
+        if found.mime_type == GDOC_MIME:
+            resp = await http.get(f"{DRIVE_API_BASE}/files/{file_id}/export", headers=headers, params={"mimeType": "text/markdown"})
+            if resp.status_code == 400:  # older Docs API deployments don't export Markdown
+                resp = await http.get(f"{DRIVE_API_BASE}/files/{file_id}/export", headers=headers, params={"mimeType": "text/plain"})
+            found.mime_type = "text/markdown"
+        elif found.mime_type in GOOGLE_EXPORT_MAP:
+            export_mime = GOOGLE_EXPORT_MAP[found.mime_type][0]
+            resp = await http.get(f"{DRIVE_API_BASE}/files/{file_id}/export", headers=headers, params={"mimeType": export_mime})
+            found.mime_type = export_mime
+        else:
+            resp = await http.get(f"{DRIVE_API_BASE}/files/{file_id}", headers=headers, params={"alt": "media", "supportsAllDrives": "true"})
+        if resp.status_code in {401, 403, 404}:
+            return KnowledgeFile(status=resp.status_code, updated_token=updated_token)
+        resp.raise_for_status()
+        found.data = resp.content
+        return found
 
 
 class DriveFileTooLarge(Exception):

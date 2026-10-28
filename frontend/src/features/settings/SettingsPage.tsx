@@ -11,6 +11,7 @@ import { AiUsageSection } from "./admin/AiUsageSection";
 import { TrashSection } from "./admin/TrashSection";
 import { FieldsSection } from "./fields/FieldsSection";
 import { IntegrationsSection } from "./integrations/IntegrationsSection";
+import { KnowledgeSection } from "./knowledge/KnowledgeSection";
 import { oauthReturn } from "./oauthReturn";
 import { EmailSection } from "./personal/EmailSection";
 import { NotificationsSection } from "./personal/NotificationsSection";
@@ -41,6 +42,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   alerts: AlertRulesSection,
   routing: LeadRoutingSection,
   outreach: OutreachSection,
+  knowledge: KnowledgeSection,
   meetings: MeetingsSection,
   reports: ReportsSection,
   integrations: IntegrationsSection,
@@ -54,6 +56,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
 function editableBy(section: SectionInfo, isAdmin: boolean, capabilities: string[]): boolean {
   if (section.access === "everyone" || section.access === "team") return true;
   if (section.key === "team" || section.key === "routing" || section.key === "plan" || section.key === "alerts") return isAdmin || capabilities.includes("manage_team");
+  if (section.key === "knowledge") return isAdmin || capabilities.includes("manage_team");
   if (section.key === "reports") return isAdmin || capabilities.includes("manage_reports");
   return isAdmin;
 }
