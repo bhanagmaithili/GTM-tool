@@ -25,7 +25,6 @@ from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
-from gtm.platform.scope import in_team
 
 router = APIRouter(prefix="/my-day", tags=["my day"])
 
@@ -113,7 +112,7 @@ async def get_my_day(
         tasks=await repo.to_items(session, actor, task_rows),
         meetings=meetings,
         to_close=await sources.to_close(session, me, day),
-        deals=await _deals(session, me, tz, day.now) if in_team(actor) else [],
+        deals=await _deals(session, me, tz, day.now),
         new_leads=await sources.new_leads(session, me, day),
         replies=await sources.replies(session, me, day),
         suggestions=await sources.suggestions(session, me, day),

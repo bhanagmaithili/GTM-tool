@@ -13,11 +13,6 @@ export function useFlag(flag: string): boolean {
   return Boolean(data?.flags.includes(flag));
 }
 
-/** False for the agency, which sees only its own accounts and prospects and never deals; true while loading. */
-export function useInTeam(): boolean {
-  return useMe().data?.in_team !== false;
-}
-
 /** Fail-safe: false while loading or on error. Admins can do everything. */
 export function useCan(capability: string): boolean {
   const { data } = useMe();

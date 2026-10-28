@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class MeRead(BaseModel):
@@ -15,7 +15,6 @@ class MeRead(BaseModel):
     impersonated_by: uuid.UUID | None
     capabilities: list[str]
     flags: list[str]
-    in_team: bool = Field(description="False for the agency: it sees only its own accounts and prospects, and never deals or team pages.")
 
 
 class Preference(BaseModel):

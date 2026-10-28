@@ -10811,11 +10811,6 @@
             ],
             "title": "Impersonated By"
           },
-          "in_team": {
-            "description": "False for the agency: it sees only its own accounts and prospects, and never deals or team pages.",
-            "title": "In Team",
-            "type": "boolean"
-          },
           "is_admin": {
             "title": "Is Admin",
             "type": "boolean"
@@ -10837,8 +10832,7 @@
           "is_admin",
           "impersonated_by",
           "capabilities",
-          "flags",
-          "in_team"
+          "flags"
         ],
         "title": "MeRead",
         "type": "object"
@@ -28443,7 +28437,7 @@
     },
     "/api/v2/timeline/accounts/{account_id}": {
       "get": {
-        "description": "Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log.\nOutside the team (the agency), the deals' activities are left out.",
+        "description": "Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log.",
         "operationId": "get_account_timeline",
         "parameters": [
           {

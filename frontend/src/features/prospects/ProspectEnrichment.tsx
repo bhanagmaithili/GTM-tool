@@ -9,7 +9,6 @@ import {
 } from "@/shared/api/generated/prospecting/prospecting";
 import { isApiError } from "@/shared/api/http";
 import { formatRelative, humanize } from "@/shared/lib/format";
-import { useInTeam } from "@/shared/session/me";
 import { Button, Spinner, toast } from "@/shared/ui";
 import { useRefreshProspects } from "./useRefreshProspects";
 
@@ -17,11 +16,8 @@ import { useRefreshProspects } from "./useRefreshProspects";
 export function ProspectEnrichment({ prospectId, canEdit }: { prospectId: string; canEdit: boolean }) {
   const queryClient = useQueryClient();
   const refresh = useRefreshProspects();
-  // Enrichment spends provider credits and is the team's (the agency is refused it).
-  const inTeam = useInTeam();
   const runs = useListProspectEnrichmentRuns(prospectId, {
     query: {
-      enabled: inTeam,
       refetchInterval: (query) => {
         const latest = query.state.data?.[0];
         return latest && (latest.status === "queued" || latest.status === "running") ? 2000 : false;
@@ -54,7 +50,6 @@ export function ProspectEnrichment({ prospectId, canEdit }: { prospectId: string
     },
   });
 
-  if (!inTeam) return null;
   return (
     <div className="flex flex-col gap-2 text-sm">
       <div className="text-fg-muted">

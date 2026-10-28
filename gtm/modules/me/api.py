@@ -11,7 +11,6 @@ from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
 from gtm.platform.flags import enabled_flags
 from gtm.platform.preferences import KEY_PATTERN, MAX_BYTES, get_preference, set_preference
-from gtm.platform.scope import in_team
 
 PreferenceKey = Annotated[str, Path(pattern=KEY_PATTERN, description='Namespaced by screen, e.g. "prospects.list".')]
 
@@ -29,7 +28,6 @@ async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
         impersonated_by=actor.impersonated_by,
         capabilities=sorted(actor.capabilities),
         flags=await enabled_flags(session, actor),
-        in_team=in_team(actor),
     )
 
 

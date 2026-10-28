@@ -42,8 +42,6 @@ export interface SectionInfo {
   access: Access;
   /** read: the permission that lets someone besides admins change it. admin: the one that lets someone else open it. */
   capability?: string;
-  /** Hidden from the agency, which isn't in-team (its API refuses these too). */
-  teamOnly?: boolean;
 }
 
 export const SECTIONS: SectionInfo[] = [
@@ -129,7 +127,6 @@ export const SECTIONS: SectionInfo[] = [
     keywords: "comp plan compensation quota points m1 m2 m4 motion attainment ramp gate activity pipeline coverage acv fiscal year incentive targets analytics weekly monthly scorecard colours rag green amber red calls emails demos pocs",
     access: "read",
     capability: "manage_plan",
-    teamOnly: true,
   },
   {
     key: "alerts",
@@ -140,7 +137,6 @@ export const SECTIONS: SectionInfo[] = [
     keywords: "alerts rules reminders escalation notify notifications inbox stalled deal review first meeting qualify pace pipeline coverage milestone pip",
     access: "read",
     capability: "manage_alerts",
-    teamOnly: true,
   },
   {
     key: "routing",
@@ -151,7 +147,6 @@ export const SECTIONS: SectionInfo[] = [
     keywords: "round robin assignment assign approve approver annie sdr rotation territory us pickup sla working hours inbound leads",
     access: "read",
     capability: "manage_routing",
-    teamOnly: true,
   },
   {
     key: "outreach",
@@ -161,7 +156,6 @@ export const SECTIONS: SectionInfo[] = [
     summary: "The shared prompts, step templates and timing AI outreach writes from.",
     keywords: "prompt templates sequence steps timing linkedin email cadence",
     access: "team",
-    teamOnly: true,
   },
   {
     key: "knowledge",
@@ -191,7 +185,6 @@ export const SECTIONS: SectionInfo[] = [
     keywords: "reports email schedule recipients digest pod call team activity alerts preview send",
     access: "read",
     capability: "manage_reports",
-    teamOnly: true,
   },
   {
     key: "integrations",

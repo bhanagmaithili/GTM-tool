@@ -72,6 +72,7 @@ const LOGIN_ERRORS: Record<string, string> = {
   login_link_expired: "That sign-in link has expired. Please sign in again.",
   google_failed: "Google sign-in didn't complete. Please try again.",
   account_disabled: "Your account has been deactivated. Ask a workspace admin to reactivate it.",
+  agency_no_signin: "Agency accounts are tracked in the CRM but don't sign in. Ask a Beacon admin if you need access.",
   signin_unavailable: "Sign-in is temporarily unavailable. Please try again in a minute.",
   session_check_failed: "We couldn't confirm your account after signing in. Please try again.",
 };

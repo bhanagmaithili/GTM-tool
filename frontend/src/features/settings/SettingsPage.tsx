@@ -63,9 +63,8 @@ function editableBy(section: SectionInfo, isAdmin: boolean, capabilities: string
   return isAdmin || Boolean(section.capability && capabilities.includes(section.capability));
 }
 
-/** Admin tools open to admins, or to whoever holds the permission one names; the agency doesn't see the team's sections. */
-function shownTo(section: SectionInfo, isAdmin: boolean, capabilities: string[], inTeam: boolean): boolean {
-  if (section.teamOnly && !inTeam) return false;
+/** Admin tools open to admins, or to whoever holds the permission one names. */
+function shownTo(section: SectionInfo, isAdmin: boolean, capabilities: string[]): boolean {
   return section.access !== "admin" || isAdmin || Boolean(section.capability && capabilities.includes(section.capability));
 }
 
@@ -95,7 +94,7 @@ export function SettingsPage() {
   const isAdmin = me.is_admin && !me.impersonated_by;
   // While viewing as someone, their permissions decide what you see, never what you can change.
   const canChange = me.impersonated_by ? [] : me.capabilities;
-  const visible = SECTIONS.filter((section) => shownTo(section, isAdmin, me.capabilities, me.in_team));
+  const visible = SECTIONS.filter((section) => shownTo(section, isAdmin, me.capabilities));
   if (MOVED[raw]) return <Navigate to={`/settings/${MOVED[raw]}`} replace />;
   const current = visible.find((section) => section.key === raw);
   if (!current) return <Navigate to="/settings/email" replace />;

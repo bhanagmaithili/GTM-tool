@@ -21,8 +21,9 @@ from gtm.platform.db import Base
 
 ROLES = ("superadmin", "admin", "ae", "sdr", "marketing", "agency")
 ADMIN_ROLES = frozenset({"admin", "superadmin"})
-TEAM_ROLES = ("ae", "sdr", "marketing")  # the agency isn't in-team (owner decision, 2026-10-27)
-EDITABLE_ROLES = (*TEAM_ROLES, "agency")
+TEAM_ROLES = ("ae", "sdr", "marketing")
+# The agency is an owner label for prospects an outside partner works; its members never sign in (owner, 2026-10-28).
+EDITABLE_ROLES = TEAM_ROLES
 
 
 @dataclass(frozen=True)

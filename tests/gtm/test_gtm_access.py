@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import text
 
 from gtm.platform.identity import LEGACY_MANAGE_TEAM, capabilities_for, resolve_role
-from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
+from tests.gtm.factories import bearer, insert_row, make_user, token_for
 
 
 def test_a_role_with_the_old_manage_team_power_gets_every_part_of_it():
@@ -67,14 +67,15 @@ async def test_lead_approval_is_a_permission_anyone_can_be_given(api, db_session
     assert (await api.post(url, json=decision, headers=bearer(token_for(annie, "marketing")))).status_code == 204
 
 
-async def test_exports_need_the_permission_and_are_logged_and_the_agency_cannot_export(api, db_session):
+async def test_exports_need_the_permission_and_are_logged(api, db_session):
     admin = token_for(await make_user(db_session, role="admin"), "admin")
     ae = token_for(await make_user(db_session, role="ae"), "ae")
-    agency = token_for(await make_user(db_session, role="agency"), "agency")
+    marketer = await make_user(db_session, role="marketing")
     note = {"what": "pipeline-deals-visible-2026-10-27.csv", "rows": 128}
     assert (await api.post("/api/v2/access/exports", json=note, headers=bearer(ae))).status_code == 204
-    assert (await api.post("/api/v2/access/exports", json=note, headers=bearer(agency))).status_code == 403
-    assert (await api.post("/api/v2/accounts/export", json={"ids": []}, headers=bearer(agency))).status_code == 403
+    await api.put(f"/api/v2/access/people/{marketer}", json={"capability": "export_data", "allowed": False}, headers=bearer(admin))
+    assert (await api.post("/api/v2/access/exports", json=note, headers=bearer(token_for(marketer, "marketing")))).status_code == 403
+    assert (await api.post("/api/v2/accounts/export", json={"ids": []}, headers=bearer(token_for(marketer, "marketing")))).status_code == 403
     exports = (await api.get("/api/v2/access/log?action=export", headers=bearer(admin))).json()["items"]
     assert exports and exports[0]["summary"] == "Exported 128 rows: pipeline-deals-visible-2026-10-27.csv"
 
@@ -89,78 +90,17 @@ async def test_removing_a_teammate_keeps_their_access_log_entries(api, db_sessio
     assert entry["summary"] == "Exported 12 rows: prospects-2026-10-27.csv" and entry["actor"]["name"] == "Former teammate"
 
 
-async def test_the_agency_works_only_its_own_accounts_and_prospects_and_never_sees_deals(api, db_session):
-    agency_id = await make_user(db_session, role="agency", name="Outside SDR")
-    agency = bearer(token_for(agency_id, "agency"))
-    ae = bearer(token_for(await make_user(db_session, role="ae"), "ae"))
-    ours = await make_account(db_session, name="Ours Inc", sdr_id=agency_id)
-    theirs = await make_account(db_session, name="Theirs Inc")
-    on_ours = await make_prospect(db_session, ours, first_name="Ada")
-    given = await make_prospect(db_session, theirs, first_name="Cy", assigned_to_id=agency_id)
-    elsewhere = await make_prospect(db_session, theirs, first_name="Bo")
-    deal = await make_deal(db_session, theirs)
-
-    assert [a["name"] for a in (await api.get("/api/v2/accounts", headers=agency)).json()["items"]] == ["Ours Inc"]
-    assert {"Ours Inc", "Theirs Inc"} <= {a["name"] for a in (await api.get("/api/v2/accounts", headers=ae)).json()["items"]}
-    assert (await api.get(f"/api/v2/accounts/{ours}", headers=agency)).status_code == 200
-    assert (await api.get(f"/api/v2/accounts/{theirs}", headers=agency)).status_code == 404
-    assert (await api.get(f"/api/v2/accounts/{ours}/opportunity", headers=agency)).status_code == 403
-    prospects = {p["id"] for p in (await api.get("/api/v2/prospects?q=", headers=agency)).json()["items"]}
-    assert prospects == {str(on_ours), str(given)}
-    assert (await api.get(f"/api/v2/timeline/prospects/{elsewhere}", headers=agency)).status_code == 404
-    assert (await api.get(f"/api/v2/calls?prospect_id={elsewhere}", headers=agency)).status_code == 404
-    assert (await api.get(f"/api/v2/tasks?entity_type=contact&entity_id={given}", headers=agency)).status_code == 200
-    # Deals, the team's views and the team's areas are refused.
-    for url in ("/api/v2/deals", f"/api/v2/timeline/deals/{deal}", f"/api/v2/calls?deal_id={deal}", "/api/v2/tasks/queue?scope=team",
-                "/api/v2/meetings?scope=team", "/api/v2/plan/me", "/api/v2/analytics/outcomes", "/api/v2/intake/leads", "/api/v2/assistant/threads"):
-        assert (await api.get(url, headers=agency)).status_code == 403, url
-    assert (await api.get("/api/v2/intake/leads", headers=ae)).status_code == 200
-    me = (await api.get("/api/v2/me", headers=agency)).json()
-    assert me["in_team"] is False
-    assert (await api.get("/api/v2/me", headers=ae)).json()["in_team"] is True
-
-
-async def test_the_classic_api_refuses_the_agency_the_team_areas_and_other_peoples_records(db_session):
+async def test_agency_accounts_are_tracked_but_never_sign_in(api, db_session):
+    from app.core.dependencies import get_current_user
+    from app.core.exceptions import UnauthorizedError
     from starlette.requests import Request
 
-    from app.core import agency_gate
-    from app.core.exceptions import ForbiddenError, NotFoundError
-    from app.models.user import User
-
     agency_id = await make_user(db_session, role="agency")
-    agency = User(id=agency_id, email="outside@agency.example", name="Outside", role="agency", is_active=True)
-    ae = User(id=await make_user(db_session, role="ae"), email="ae@beacon.li", name="AE", role="ae", is_active=True)
-    ours = await make_account(db_session, sdr_id=agency_id)
-    elsewhere = await make_prospect(db_session, await make_account(db_session))
-
-    def request(method: str, path: str, query: str = "", **path_params: str) -> Request:
-        return Request({"type": "http", "method": method, "path": path, "query_string": query.encode(), "headers": [], "path_params": path_params})
-
-    for refused in (request("GET", "/api/v1/deals/"), request("GET", "/api/v1/companies/"), request("GET", "/api/v1/meetings/"),
-                    request("GET", "/api/v1/search/global", "q=acme"), request("POST", "/api/v1/zippy/chat"), request("GET", "/api/v1/contacts/"),
-                    request("GET", "/api/v1/account-sourcing/export"), request("DELETE", f"/api/v1/contacts/{elsewhere}", contact_id=str(elsewhere))):
-        try:
-            await agency_gate.check(refused, db_session, agency)
-            raise AssertionError(f"{refused.url.path} let the agency in")
-        except ForbiddenError:
-            pass
-    try:
-        await agency_gate.check(request("POST", f"/api/v1/outreach/generate/{elsewhere}", contact_id=str(elsewhere)), db_session, agency)
-        raise AssertionError("another rep's prospect let the agency in")
-    except NotFoundError:
-        pass
-    await agency_gate.check(request("GET", f"/api/v1/signals/company/{ours}", company_id=str(ours)), db_session, agency)
-    # Its own work saves through the classic record routes: a logged call, a status, a follow-up.
-    mine = await make_prospect(db_session, ours)
-    await agency_gate.check(request("PUT", f"/api/v1/contacts/{mine}", contact_id=str(mine)), db_session, agency)
-    await agency_gate.check(request("PUT", f"/api/v1/account-sourcing/contacts/{mine}", contact_id=str(mine)), db_session, agency)
-    try:
-        await agency_gate.check(request("PUT", f"/api/v1/contacts/{elsewhere}", contact_id=str(elsewhere)), db_session, agency)
-        raise AssertionError("another rep's prospect let the agency in")
-    except NotFoundError:
-        pass
-    await agency_gate.check(request("GET", "/api/v1/activities/me/calls-today"), db_session, agency)
-    await agency_gate.check(request("GET", "/api/v1/deals/"), db_session, ae)
+    token = token_for(agency_id, "agency")
+    assert (await api.get("/api/v2/me", headers=bearer(token))).status_code == 401
+    request = Request({"type": "http", "method": "GET", "path": "/api/v1/auth/me", "query_string": b"", "headers": []})
+    with pytest.raises(UnauthorizedError):
+        await get_current_user(request, db_session, f"Bearer {token}")
 
 
 async def test_whoever_runs_the_plan_sets_the_scorecard_targets_but_only_admins_change_the_rest(db_session):

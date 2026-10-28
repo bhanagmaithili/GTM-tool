@@ -2,7 +2,6 @@ import { FileText, MessageSquare } from "lucide-react";
 
 import { useGetZippyStatus } from "@/shared/api/generated/assistant/assistant";
 import type { PageContext } from "@/shared/api/generated/model";
-import { useInTeam } from "@/shared/session/me";
 import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/shared/ui";
 import { useZippy } from "./context";
 import { ZippyMark } from "./ZippyMark";
@@ -16,12 +15,9 @@ export interface DocumentStarter {
 /** Zippy on a record: the starters for this page, documents to draft from it, or an open question. */
 export function AskZippy({ page, documents = [] }: { page: PageContext; documents?: DocumentStarter[] }) {
   const zippy = useZippy();
-  // Zippy reads the team's data, so the agency doesn't get it.
-  const inTeam = useInTeam();
-  const status = useGetZippyStatus({ page: page.type }, { query: { staleTime: 60_000, enabled: inTeam } });
+  const status = useGetZippyStatus({ page: page.type }, { query: { staleTime: 60_000 } });
   const starters = status.data?.starters ?? [];
   const off = status.data ? !status.data.available : false;
-  if (!inTeam) return null;
   return (
     <Menu>
       <MenuTrigger asChild>

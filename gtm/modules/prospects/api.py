@@ -17,7 +17,6 @@ from gtm.modules.prospects.schemas import (
 )
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
-from gtm.platform.scope import book_of
 from gtm.platform.pagination import Page, Paging
 from gtm.platform.schemas import HistoryEntry
 
@@ -53,7 +52,6 @@ def prospect_filters(
     return ProspectFilters(
         q=q,
         mine_for=actor.user_id if mine else None,
-        book=book_of(actor),
         owner_ids=tuple(owner),
         ae_ids=tuple(ae),
         sdr_ids=tuple(sdr),

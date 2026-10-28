@@ -31,7 +31,6 @@ from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.team.api import router as team_router
 from gtm.modules.timeline.api import router as timeline_router
 from gtm.platform import errors
-from gtm.platform.scope import TeamOnly, WithinBook
 from gtm.platform.errors import API_PREFIX
 
 MODULE_ROUTERS: tuple[APIRouter, ...] = (
@@ -64,13 +63,6 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
 )
 
 
-# The agency isn't in-team (gtm.platform.scope): these areas are the team's alone, and everywhere else it reaches only
-# the records in its book. Intake guards its own routes, since senders post leads there without signing in.
-TEAM_ONLY_ROUTERS = (deals_router, analytics_router, marketing_router, plan_router, reports_router, prospecting_router, people_router,
-                     alerts_router, assistant_router)  # fmt: skip
-SELF_GUARDED = (intake_router,)
-
-
 def operation_id(route: APIRoute) -> str:
     # Route function names become the generated client's hook names
     # (get_me -> useGetMe), so they must be unique across modules.
@@ -80,8 +72,7 @@ def operation_id(route: APIRoute) -> str:
 def build_router() -> APIRouter:
     router = APIRouter(prefix=API_PREFIX, generate_unique_id_function=operation_id)
     for module_router in MODULE_ROUTERS:
-        guard = [] if module_router in SELF_GUARDED else [TeamOnly if module_router in TEAM_ONLY_ROUTERS else WithinBook]
-        router.include_router(module_router, dependencies=guard)
+        router.include_router(module_router)
     return router
 
 

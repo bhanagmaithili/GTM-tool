@@ -31,7 +31,7 @@ import {
   Spinner,
 } from "@/shared/ui";
 import { useZippy } from "@/features/zippy/context";
-import { MORE_PAGES, createActionsFor, navFor, preferRebuilt } from "./nav";
+import { MORE_PAGES, NAV, createActionsFor, preferRebuilt } from "./nav";
 
 function iconFor(kind: string): LucideIcon {
   const k = kind.toLowerCase();
@@ -59,8 +59,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const search = useQuery({
     queryKey: ["shell", "search", term],
     queryFn: ({ signal }) => globalSearch(term, signal),
-    // Search reaches every record, so it's the team's; the agency finds its own from its lists.
-    enabled: open && term.length >= 2 && me?.in_team !== false,
+    enabled: open && term.length >= 2,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });
@@ -75,9 +74,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   };
 
   const q = query.trim();
-  const inTeam = me?.in_team !== false;
-  const pages = [...navFor(inTeam).flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
-  const creates = createActionsFor(Boolean(me?.is_admin), inTeam).filter((action) => matches(`New ${action.label}`, q));
+  const pages = [...NAV.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
+  const creates = createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));
   const sections = term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];
 
   return (
@@ -129,7 +127,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         ) : null}
         {matches("Ask Zippy dark light theme", q) ? (
           <CommandGroup heading="Actions">
-            {inTeam && matches("Ask Zippy", q) ? (
+            {matches("Ask Zippy", q) ? (
               <CommandItem
                 value="action:zippy"
                 onSelect={() => {

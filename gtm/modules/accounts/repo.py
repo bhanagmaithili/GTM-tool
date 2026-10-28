@@ -65,8 +65,6 @@ class AccountFilters:
     # True: still on a placeholder domain; False: a real one.
     domain_unresolved: bool | None = None
     ids: tuple[uuid.UUID, ...] = field(default_factory=tuple)
-    # Outside the team (the agency): only accounts this person is the AE or SDR for (gtm.platform.scope).
-    book: uuid.UUID | None = None
 
 
 class ListRow(NamedTuple):
@@ -148,8 +146,6 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         )
     if filters.mine_for:
         stmt = stmt.where(or_(a.assigned_to_id == filters.mine_for, a.sdr_id == filters.mine_for))
-    if filters.book:
-        stmt = stmt.where(or_(a.assigned_to_id == filters.book, a.sdr_id == filters.book))
     for clause in (
         _ids_or_unassigned(a.assigned_to_id, filters.ae_ids),
         _ids_or_unassigned(a.sdr_id, filters.sdr_ids),

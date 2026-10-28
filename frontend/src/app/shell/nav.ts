@@ -26,21 +26,19 @@ export interface CreateAction {
   to: string;
   /** Only for admins (company search spends provider credits). */
   adminOnly?: boolean;
-  /** Not for the agency, which never sees deals. */
-  teamOnly?: boolean;
 }
 
 // The classic pages open their create forms from these query parameters.
 export const CREATE_ACTIONS: CreateAction[] = [
-  { label: "Deal", hint: "Add a pipeline opportunity", icon: BriefcaseBusiness, to: "/deals?new=deal", teamOnly: true },
+  { label: "Deal", hint: "Add a pipeline opportunity", icon: BriefcaseBusiness, to: "/deals?new=deal" },
   { label: "Prospect", hint: "Add a person to work", icon: UserPlus, to: "/prospects?new=prospect" },
   { label: "Meeting", hint: "Log or schedule a call", icon: CalendarPlus, to: "/meetings?new=meeting" },
   { label: "Task", hint: "Assign a follow-up", icon: CheckSquare, to: "/tasks?new=task" },
   { label: "Companies", hint: "Find companies and add them as accounts", icon: Sparkles, to: "/accounts/find", adminOnly: true },
 ];
 
-export function createActionsFor(isAdmin: boolean, inTeam = true): CreateAction[] {
-  return CREATE_ACTIONS.filter((action) => (!action.adminOnly || isAdmin) && (!action.teamOnly || inTeam));
+export function createActionsFor(isAdmin: boolean): CreateAction[] {
+  return CREATE_ACTIONS.filter((action) => !action.adminOnly || isAdmin);
 }
 
 export interface NavItem {
@@ -51,8 +49,6 @@ export interface NavItem {
   also?: string[];
   /** "due": what My day's "Do now" lists. */
   badge?: "due";
-  /** The team's alone: off the agency's sidebar (gtm.platform.scope). */
-  teamOnly?: boolean;
 }
 
 export interface NavGroup {
@@ -65,7 +61,7 @@ export const NAV: NavGroup[] = [
     items: [
       // Tasks opens from My day ("All tasks"), so My day stays lit there.
       { label: "My day", icon: Sun, to: "/my-day", also: ["/tasks"], badge: "due" },
-      { label: "Pipeline", icon: KanbanSquare, to: "/deals", also: ["/pipeline"], teamOnly: true },
+      { label: "Pipeline", icon: KanbanSquare, to: "/deals", also: ["/pipeline"] },
       { label: "Meetings", icon: CalendarDays, to: "/meetings", also: ["/pre-meeting-assistance"] },
     ],
   },
@@ -81,14 +77,14 @@ export const NAV: NavGroup[] = [
     label: "Engage",
     items: [
       { label: "Sequences", icon: Repeat, to: "/sequences" },
-      { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound", teamOnly: true },
+      { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound" },
     ],
   },
   {
     label: "Insights",
     items: [
-      { label: "Analytics", icon: ChartColumnBig, to: "/sales-analytics", teamOnly: true },
-      { label: "Sales plan", icon: Target, to: "/plan", teamOnly: true },
+      { label: "Analytics", icon: ChartColumnBig, to: "/sales-analytics" },
+      { label: "Sales plan", icon: Target, to: "/plan" },
       { label: "Data room", icon: Database, to: "/data-room" },
     ],
   },
@@ -99,18 +95,6 @@ export const MORE_PAGES: NavItem[] = [
   { label: "Tasks", icon: ListChecks, to: "/tasks" },
   { label: "Inbox", icon: Inbox, to: "/inbox" },
 ];
-
-/** The sidebar as someone sees it: the agency loses the team's pages, and a group left empty goes. */
-export function navFor(inTeam: boolean): NavGroup[] {
-  return NAV.map((group) => ({ ...group, items: group.items.filter((item) => inTeam || !item.teamOnly) })).filter((group) => group.items.length);
-}
-
-/** A team-only page (or one of its records), which the agency is sent away from. */
-export function isTeamOnlyPath(pathname: string): boolean {
-  return NAV.flatMap((group) => group.items)
-    .filter((item) => item.teamOnly)
-    .some((item) => [item.to, ...(item.also ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`)));
-}
 
 export function isActive(item: NavItem, pathname: string): boolean {
   const paths = [item.to, ...(item.also ?? [])];

@@ -86,11 +86,9 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
               <TabsTrigger value="prospects">
                 Prospects <span className="text-fg-subtle tabular-nums">{formatNumber(account.prospect_count)}</span>
               </TabsTrigger>
-              {me?.in_team !== false ? (
-                <TabsTrigger value="deals">
-                  Deals <span className="text-fg-subtle tabular-nums">{formatNumber(account.deal_count)}</span>
-                </TabsTrigger>
-              ) : null}
+              <TabsTrigger value="deals">
+                Deals <span className="text-fg-subtle tabular-nums">{formatNumber(account.deal_count)}</span>
+              </TabsTrigger>
               <TabsTrigger value="tasks">Tasks</TabsTrigger>
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
@@ -113,12 +111,10 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
             <TabsContent value="prospects" className="py-5">
               <AccountProspects account={{ id: account.id, name: account.name }} onDraftEmails={canEdit ? () => setDialog("draft") : undefined} />
             </TabsContent>
-            {me?.in_team !== false ? (
-              <TabsContent value="deals" className="flex flex-col gap-5 py-5">
-                <AccountDeals account={{ id: account.id, name: account.name }} />
-                <AccountOpportunity account={{ id: account.id, version: account.version }} canEdit={canEdit} />
-              </TabsContent>
-            ) : null}
+            <TabsContent value="deals" className="flex flex-col gap-5 py-5">
+              <AccountDeals account={{ id: account.id, name: account.name }} />
+              <AccountOpportunity account={{ id: account.id, version: account.version }} canEdit={canEdit} />
+            </TabsContent>
             <TabsContent value="tasks" className="py-5">
               <RecordTasks entityType="company" entityId={account.id} name={account.name} team={team} meId={me?.id} canEdit={Boolean(me && !me.impersonated_by)} />
             </TabsContent>

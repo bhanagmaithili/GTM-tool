@@ -17,7 +17,7 @@ from app.models.settings import WorkspaceSettings
 from app.models.user import User, UserUpdate
 from app.services import permissions
 from app.services.permissions import user_has_permission
-from gtm.platform.identity import CAPABILITIES, CAPABILITY_DEFAULTS
+from gtm.platform.identity import CAPABILITIES, resolve_role
 
 
 class _Session:
@@ -56,7 +56,7 @@ def test_agency_is_an_allowed_role():
 
 
 def test_agency_defaults_are_least_privileged():
-    assert CAPABILITY_DEFAULTS["agency"] == {key: False for key in CAPABILITIES}
+    assert resolve_role("agency", {}) == frozenset()
 
 
 @pytest.mark.parametrize("role", ["", "agency", "contractor"])

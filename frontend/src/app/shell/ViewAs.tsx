@@ -16,7 +16,7 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
   const people = useListTeamMembers({ query: { enabled: open, staleTime: 5 * 60_000 } });
   const needle = query.trim().toLowerCase();
   const matches = (people.data ?? [])
-    .filter((person) => person.id !== realUser?.id)
+    .filter((person) => person.id !== realUser?.id && person.role !== "agency")
     .filter((person) => !needle || `${person.name ?? ""} ${person.email ?? ""}`.toLowerCase().includes(needle))
     .slice(0, 40);
 

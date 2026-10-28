@@ -15,7 +15,6 @@ from sqlmodel import select
 from app.database import bind_audit_actor, get_session
 from app.models.user import User
 from app.services.auth import decode_access_token
-from app.core import agency_gate
 from app.core.exceptions import UnauthorizedError, ForbiddenError
 
 # ── Typed shorthand ──────────────────────────────────────────────────────────
@@ -80,6 +79,9 @@ async def get_current_user(
     user = await _load_user(session, user_id)
     if not user or not user.is_active:
         raise UnauthorizedError("User not found or deactivated")
+    # Agency members are tracked as owners of the prospects they work; they never sign in (owner, 2026-10-28).
+    if getattr(user, "role", None) == "agency":
+        raise UnauthorizedError("Agency accounts don't sign in to the CRM.")
 
     if impersonator_id:
         # A view-as token is only as good as the admin behind it: once they are
@@ -94,8 +96,6 @@ async def get_current_user(
     # that stub the session with a mock skip it.
     if isinstance(session, AsyncSession):
         await bind_audit_actor(session, user.id)
-        # The agency isn't in-team: keep it to its own accounts and prospects.
-        await agency_gate.check(request, session, user)
 
     return user
 

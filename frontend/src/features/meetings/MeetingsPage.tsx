@@ -33,7 +33,7 @@ export function MeetingsPage() {
   const { state, update } = list;
   const meetings = useListMeetings(list.query, { query: { placeholderData: keepPreviousData, refetchInterval: 60_000 } });
   const { data: options } = useGetMeetingOptions({ query: { staleTime: FIVE_MINUTES } });
-  const { data: dealOptions } = useGetDealOptions({ query: { staleTime: FIVE_MINUTES, enabled: me?.in_team !== false } });
+  const { data: dealOptions } = useGetDealOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const actions = useMeetingActions();
   const canAct = Boolean(me && !me.impersonated_by);

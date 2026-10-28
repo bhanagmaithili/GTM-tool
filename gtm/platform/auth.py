@@ -72,6 +72,9 @@ async def current_actor(request: Request, session: DbSession) -> Actor:
     user = await session.get(UserRecord, user_id)
     if user is None or not user.is_active:
         raise Unauthorized("Your account isn't active. Sign in again.")
+    # Agency members are tracked as owners of the prospects they work; they never sign in (owner, 2026-10-28).
+    if user.role == "agency":
+        raise Unauthorized("Agency accounts don't sign in to the CRM.")
     if impersonator_id:
         impersonator = await session.get(UserRecord, impersonator_id)
         if impersonator is None or not impersonator.is_active or impersonator.role not in ADMIN_ROLES:

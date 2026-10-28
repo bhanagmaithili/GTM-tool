@@ -97,7 +97,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
         onFindPeople={() => setFinding(true)}
         onCall={() => setCall({ prospectId: prospect.id, dialOnOpen: true })}
         onTouch={(channel) => setTouch({ channel })}
-        onConvert={canAct && me?.in_team !== false ? () => void actions.convert() : undefined}
+        onConvert={canAct ? () => void actions.convert() : undefined}
         onDelete={canAct ? () => setDeleting(true) : undefined}
       />
       <div className="flex flex-1 flex-col lg:flex-row">

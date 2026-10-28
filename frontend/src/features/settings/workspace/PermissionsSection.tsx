@@ -13,14 +13,14 @@ import { SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
 import { PersonalPermissions } from "./PersonalPermissions";
 
-const ROLES = ["ae", "sdr", "marketing", "agency"] as const;
+const ROLES = ["ae", "sdr", "marketing"] as const;
 type Roles = Record<string, string[]>;
 
 const OPEN = [
   "Everyone on the team (AEs, SDRs and marketing) sees every account, prospect and deal.",
   "Anyone on the team can edit or delete meetings, delete prospects and complete a teammate's sequence tasks.",
   "Everyone on the team can change the shared Outreach AI prompts and step templates.",
-  "The agency isn't on the team: it sees only the accounts and prospects assigned to it, and never deals, the sales plan, analytics, reports or Zippy.",
+  "Agency members don't sign in: they're the owners of the prospects an outside partner works, so the team can track them.",
 ];
 
 /** Only what changed, role by role: the server merges it into what's stored. */

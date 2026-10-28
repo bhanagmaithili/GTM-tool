@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { callsToday, scorecard, type ScorecardMetric } from "@/shared/api/legacyAnalytics";
-import { useInTeam } from "@/shared/session/me";
 import { cn } from "@/shared/lib/cn";
 import { Skeleton, Tooltip } from "@/shared/ui";
 
@@ -41,10 +40,8 @@ const WIDTHS = ["w-0", "w-[10%]", "w-[20%]", "w-[30%]", "w-[40%]", "w-1/2", "w-[
 
 /** Your week against your role's targets, as the reports count it, and today's dials so far. */
 export function MyNumbers({ personId, isMe }: { personId: string; isMe: boolean }) {
-  // The scorecards are the team's: the agency has no role targets and isn't shown them.
-  const inTeam = useInTeam();
-  const week = useQuery({ queryKey: ["scorecard", personId, "week"], queryFn: () => scorecard(personId, "week"), staleTime: 60_000, enabled: inTeam });
-  const before = useQuery({ queryKey: ["scorecard", personId, "last-week"], queryFn: () => scorecard(personId, "week", lastWeek()), staleTime: 10 * 60_000, enabled: inTeam });
+  const week = useQuery({ queryKey: ["scorecard", personId, "week"], queryFn: () => scorecard(personId, "week"), staleTime: 60_000 });
+  const before = useQuery({ queryKey: ["scorecard", personId, "last-week"], queryFn: () => scorecard(personId, "week", lastWeek()), staleTime: 10 * 60_000 });
   // The daily-report count is your own; it's left out when an admin opens someone else's day.
   const today = useQuery({ queryKey: ["calls-today"], queryFn: callsToday, staleTime: 60_000, enabled: isMe });
 

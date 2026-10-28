@@ -4,7 +4,7 @@ import { CalendarDays, Video } from "lucide-react";
 import { isApiError } from "@/shared/api/http";
 import { setSyncSchedule, syncSchedule, syncTldvNow, zippyCalendarConnectUrl, type SyncSchedule } from "@/shared/api/legacyIntegrations";
 import { formatRelative } from "@/shared/lib/format";
-import { Button, Input, Skeleton, Switch, Tag, toast } from "@/shared/ui";
+import { Button, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import { NumberField } from "../ui/fields";
 import { SettingRow, SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";

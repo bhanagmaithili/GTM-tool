@@ -309,6 +309,9 @@ async def google_callback(
     # able to complete sign-in and receive a new application token.
     if not user.is_active:
         return _login_error_redirect("account_disabled")
+    # Agency members are tracked as owners of the prospects they work; they never sign in.
+    if user.role == "agency":
+        return _login_error_redirect("agency_no_signin")
 
     # After Google auth succeeds, this app issues its own JWT. It never goes in
     # a URL (browser history, Referer, proxy access logs): the redirect carries
