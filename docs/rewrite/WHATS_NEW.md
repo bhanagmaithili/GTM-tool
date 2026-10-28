@@ -136,5 +136,5 @@ Changes take effect without a release.
 
 ## Not here yet
 
-- There's no page yet to manage custom demos, angel-investor mappings, battlecards or sales resources. The old CRM didn't show these either; they're planned. Battlecards and warm intros already appear on meetings and accounts.
+- There's no page yet for battlecards, custom demos or sales resources. The old CRM didn't show these either; battlecards come next.
 - The lead inbox has no automatic assignment yet: someone accepts each lead and the usual owner rules apply. Assignment rules and the pickup SLA are waiting on a decision.

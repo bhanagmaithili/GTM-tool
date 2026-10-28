@@ -13,7 +13,7 @@ Read it with three limits in mind:
 - Only this repo is searched. Before deleting a "nothing" route, check two weeks of production access logs for it: an admin script, a Studio workflow or another client may call it.
 - "Classic shell" routes stay until the `shell_v2` flag is on for everyone and the classic layout (`frontend/src/components/layout`) is deleted.
 
-Nothing here has been deleted from the backend. Several "nothing" routes belong to tools classic never showed either (custom demos, the execution tracker, sales resources, battlecards, and angel mapping, whose tab classic never routed); PLAN §8 phase 5 rebuilds those. Others are admin one-offs (backfills, seeds, re-indexes) that someone may still run by hand.
+Nothing here has been deleted from the backend. Several "nothing" routes belong to tools classic never showed either. Custom demos, sales resources and battlecards wait for PLAN §8 phase 5. Angel mapping (whose tab classic never routed) and the execution tracker are dropped by the owner, so their routes simply go with the classic backend. Others are admin one-offs (backfills, seeds, re-indexes) that someone may still run by hand.
 
 **390 classic routes: 196 rebuilt, 170 nothing, 12 classic shell + rebuilt, 9 external, 3 classic shell.**
 

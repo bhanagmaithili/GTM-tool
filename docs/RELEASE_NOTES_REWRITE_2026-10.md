@@ -102,7 +102,9 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
 - **Classic backend routes are not deleted.**
   - [rewrite/research/classic-callers.md](rewrite/research/classic-callers.md) lists every route with its callers: 170 have no caller in this repo.
   - PLAN §7.4 deletes a module's routes only after its pilot is signed off. Before deleting one, check two weeks of production access logs.
-- **Phase 5 long tail:** pages to manage custom demos, angel-investor mappings, battlecards, sales resources and the execution tracker. Classic showed none of these either.
+- **Phase 5 long tail:** pages to manage custom demos and sales resources. Classic showed neither.
+- **Battlecards** are redesigned and partly built, and parked on the local branch `claude/battlecards-wip` until the owner picks them up again; nothing of them is in this branch.
+- **Dropped by the owner (2026-10-27):** angel-investor mapping and the execution tracker. Their classic routes go when the classic backend does.
 - **Lead inbox senders:** nothing posts to `POST /api/v2/intake/leads` yet. The website form handler (the external Netlify app) and a LinkedIn Lead Gen bridge each need a key from Settings → Integrations.
 - **Owner decisions still open:**
   - lead assignment rules;

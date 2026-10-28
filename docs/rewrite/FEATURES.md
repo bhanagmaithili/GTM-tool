@@ -216,7 +216,7 @@ The URLs stay the same. Each webhook gets provider-native verification, the inbo
   - Stage playbooks and prospect hygiene.
   - `services/ai_task_emitter.py`, `critical_task_rules.py`, `deal_stage_playbook.py`, `prospect_hygiene.py`, `system_task_store.py`.
   - **tasks, phase 4, behind the same switch**
-- [ ] SYS-34: **Execution tracker.** Assignment updates per account or prospect, with a summary (`endpoints/execution_tracker.py`). **accounts, phase 2**
+- [ ] SYS-34: **Execution tracker.** Assignment updates per account or prospect, with a summary (`endpoints/execution_tracker.py`). **Dropped by the owner on 2026-10-27; not rebuilt.**
 
 **Calls and meetings**
 - [ ] SYS-15: **Call classification.** AI call disposition from transcripts (`services/call_disposition_ai.py`), and L1/L2/L3 call levels (`call_levels.py`). **calls, phase 3; meetings, phase 4**
