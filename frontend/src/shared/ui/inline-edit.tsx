@@ -5,6 +5,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Spinner } from "./feedback";
 import { Input, Textarea } from "./form";
+import { floatingSurface } from "./overlay";
 
 interface Option {
   value: string;
@@ -29,7 +30,8 @@ interface InlineEditProps {
 
 const view =
   "group/edit -mx-1.5 flex min-h-7 w-[calc(100%+0.75rem)] items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm " +
-  "hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
+  "transition-colors duration-(--ui-duration-base) hover:bg-surface-overlay hover:duration-0 " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 
 /** Click to edit in place: Enter or leaving the field saves, Escape cancels. */
 export function InlineEdit({ label, value, display, kind = "text", options = [], emptyLabel, readOnly, onSave, className }: InlineEditProps) {
@@ -74,12 +76,12 @@ export function InlineEdit({ label, value, display, kind = "text", options = [],
           {saving ? <Spinner className="size-3.5" /> : null}
         </PopoverPrimitive.Trigger>
         <PopoverPrimitive.Portal>
-          <PopoverPrimitive.Content align="start" sideOffset={4} className="z-[310] w-56 rounded-lg border border-line bg-surface p-1 font-ui text-fg shadow-pop">
+          <PopoverPrimitive.Content align="start" sideOffset={4} className={cn(floatingSurface, "w-56 p-1")}>
             {[{ value: "", label: emptyLabel ?? "None" }, ...options].map((option) => (
               <button
                 key={option.value || "none"}
                 type="button"
-                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-surface-overlay"
+                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-surface-overlay active:bg-line focus-visible:bg-surface-overlay focus-visible:outline-none"
                 onClick={() => {
                   void commit(option.value);
                   setEditingState(false);
@@ -99,7 +101,7 @@ export function InlineEdit({ label, value, display, kind = "text", options = [],
     return (
       <button type="button" className={cn(view, kind === "textarea" && "items-start", className)} aria-label={`Edit ${label}`} onClick={() => setEditing(true)}>
         <span className="min-w-0 flex-1">{shown ?? placeholder}</span>
-        <Pencil aria-hidden className="size-3 shrink-0 text-fg-subtle opacity-0 group-hover/edit:opacity-100" />
+        <Pencil aria-hidden className="size-3 shrink-0 text-fg-subtle opacity-0 transition-opacity duration-(--ui-duration-fast) group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100" />
       </button>
     );
   }

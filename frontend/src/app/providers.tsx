@@ -21,7 +21,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
               closeButton
               toastOptions={{
                 classNames: {
-                  toast: "!rounded-lg !border-line !bg-surface !font-ui !text-sm !text-fg !shadow-pop",
+                  toast: "!rounded-lg !border-line !bg-surface-floating !font-ui !text-sm !text-fg !shadow-pop",
                   description: "!text-fg-muted",
                   success: "[&_[data-icon]]:!text-success",
                   error: "[&_[data-icon]]:!text-danger",

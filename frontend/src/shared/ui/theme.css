@@ -4,12 +4,14 @@
  * data-dense scale. New components use only these utilities (bg-surface,
  * text-fg-muted, bg-tag-blue-bg, …); raw hex values and inline styles are lint
  * errors in src/app, src/shared and src/features. Dark mode follows the app's
- * existing theme toggle (data-theme on <html>).
+ * existing theme toggle (data-theme on <html>). Motion tokens are at the end of
+ * :root; the keyframes and motion utilities that use them are in motion.css.
  */
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
+  color-scheme: light;
   --ui-surface: #ffffff;
   /* Chart series in a fixed order, validated for colour-vision deficiency on this surface
      (the dataviz palette: blue, orange, aqua, yellow, magenta, green). Never cycled. */
@@ -21,13 +23,18 @@
   --ui-series-6: #008300;
   --ui-surface-raised: #fafaf9;
   --ui-surface-overlay: #f3f3f1;
+  /* Menus, popovers, dialogs and toasts: white here, a step lighter than the page in dark mode. */
+  --ui-surface-floating: #ffffff;
+  /* A row or list item under the pointer: visible, but quieter than a selection. */
+  --ui-surface-hover: #f6f6f4;
   --ui-sidebar: #f7f7f5;
   --ui-selected: #eef3ff;
   --ui-border: #e7e6e3;
   --ui-border-subtle: #efeeeb;
   --ui-fg: #1b1b18;
   --ui-fg-muted: #66655f;
-  --ui-fg-subtle: #9a9891;
+  /* The quietest text still reads at 4.5:1 (WCAG AA) on the page, the sidebar and menus. */
+  --ui-fg-subtle: #737269;
   --ui-ink: #1b1b18;
   --ui-ink-hover: #3a3934;
   --ui-ink-fg: #ffffff;
@@ -41,9 +48,21 @@
   --ui-warning-soft: #fdf3e2;
   --ui-danger: #c93636;
   --ui-danger-soft: #fceeee;
+  --ui-danger-hover: #b02c2c;
   --ui-info: #2f5fe0;
   --ui-info-soft: #edf2fe;
-  --ui-ring: rgb(47 95 224 / 0.35);
+  /* The focus ring: at least 3:1 against the page (WCAG 1.4.11). The soft halo sits under a focused field's accent border. */
+  --ui-ring: rgb(47 95 224 / 0.75);
+  --ui-ring-soft: rgb(47 95 224 / 0.16);
+  /* The light sweep across a skeleton. */
+  --ui-shimmer: rgb(255 255 255 / 0.65);
+  /* Elevation, lowest to highest: resting card, hovered card, menus and popovers, dialogs and sheets. */
+  --ui-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --ui-shadow-raised: 0 1px 2px 0 rgb(0 0 0 / 0.05), 0 6px 16px -6px rgb(0 0 0 / 0.1);
+  --ui-shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.18), 0 2px 6px -2px rgb(0 0 0 / 0.08);
+  --ui-shadow-modal: 0 24px 64px -16px rgb(0 0 0 / 0.3), 0 4px 12px -4px rgb(0 0 0 / 0.1);
+  /* Under a sticky header once rows scroll beneath it. */
+  --ui-shadow-lift: 0 6px 10px -8px rgb(0 0 0 / 0.18);
   /* The beacon.li logo: a near-black tile and a leaf-green square. Zippy wears it. */
   --ui-brand: #9ace3d;
   --ui-brand-soft: #f1f9e2;
@@ -68,9 +87,28 @@
   --ui-tag-teal-fg: #16736c;
   --ui-tag-orange-bg: #fdeee2;
   --ui-tag-orange-fg: #b2531a;
+
+  /*
+   * Motion: short and calm. Things ease out as they arrive and ease in as they leave; only
+   * transform and opacity move. --ui-motion is 1, or 0 when the reader asks for reduced motion
+   * (motion.css), which turns every distance and scale to nothing and leaves fades alone.
+   */
+  --ui-duration-instant: 80ms;
+  --ui-duration-fast: 120ms;
+  --ui-duration-base: 180ms;
+  --ui-duration-slow: 240ms;
+  --ui-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ui-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ui-ease-move: cubic-bezier(0.32, 0.72, 0, 1);
+  --ui-stagger-step: 24ms;
+  --ui-motion: 1;
+  /* Looping, decorative motion (skeleton shimmer, the beacon pulse) pauses with reduced motion. */
+  --ui-motion-decor: running;
+  --ui-press-scale: calc(1 - 0.03 * var(--ui-motion));
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --ui-surface: #131312;
   --ui-series-1: #3987e5;
   --ui-series-2: #d95926;
@@ -80,13 +118,15 @@
   --ui-series-6: #008300;
   --ui-surface-raised: #191918;
   --ui-surface-overlay: #232321;
+  --ui-surface-floating: #1c1c1b;
+  --ui-surface-hover: #1b1b1a;
   --ui-sidebar: #0f0f0e;
   --ui-selected: #1a2240;
   --ui-border: #2c2c29;
   --ui-border-subtle: #232321;
   --ui-fg: #ededea;
   --ui-fg-muted: #a3a29b;
-  --ui-fg-subtle: #6f6e68;
+  --ui-fg-subtle: #87867f;
   --ui-ink: #ededea;
   --ui-ink-hover: #ffffff;
   --ui-ink-fg: #131312;
@@ -100,9 +140,18 @@
   --ui-warning-soft: #2e220e;
   --ui-danger: #f0716b;
   --ui-danger-soft: #331716;
+  --ui-danger-hover: #f38a85;
   --ui-info: #6d93f2;
   --ui-info-soft: #1a2440;
-  --ui-ring: rgb(109 147 242 / 0.45);
+  --ui-ring: rgb(109 147 242 / 0.75);
+  --ui-ring-soft: rgb(109 147 242 / 0.24);
+  --ui-shimmer: rgb(255 255 255 / 0.05);
+  /* Black shadows barely read on a dark page, so each level is deeper and carries a faint top edge. */
+  --ui-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --ui-shadow-raised: 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 8px 20px -8px rgb(0 0 0 / 0.7);
+  --ui-shadow-pop: inset 0 1px 0 0 rgb(255 255 255 / 0.04), 0 16px 40px -8px rgb(0 0 0 / 0.75), 0 2px 8px -2px rgb(0 0 0 / 0.5);
+  --ui-shadow-modal: inset 0 1px 0 0 rgb(255 255 255 / 0.05), 0 28px 72px -16px rgb(0 0 0 / 0.85), 0 4px 16px -4px rgb(0 0 0 / 0.6);
+  --ui-shadow-lift: 0 8px 12px -8px rgb(0 0 0 / 0.7);
   --ui-brand: #9ace3d;
   --ui-brand-soft: #1c2612;
   --ui-brand-strong: #b4e06a;
@@ -140,6 +189,8 @@
   --color-surface: var(--ui-surface);
   --color-surface-raised: var(--ui-surface-raised);
   --color-surface-overlay: var(--ui-surface-overlay);
+  --color-surface-floating: var(--ui-surface-floating);
+  --color-surface-hover: var(--ui-surface-hover);
   --color-sidebar: var(--ui-sidebar);
   --color-selected: var(--ui-selected);
   --color-line: var(--ui-border);
@@ -166,9 +217,11 @@
   --color-warning-soft: var(--ui-warning-soft);
   --color-danger: var(--ui-danger);
   --color-danger-soft: var(--ui-danger-soft);
+  --color-danger-hover: var(--ui-danger-hover);
   --color-info: var(--ui-info);
   --color-info-soft: var(--ui-info-soft);
   --color-ring: var(--ui-ring);
+  --color-ring-soft: var(--ui-ring-soft);
   --color-brand: var(--ui-brand);
   --color-brand-soft: var(--ui-brand-soft);
   --color-brand-strong: var(--ui-brand-strong);
@@ -193,8 +246,15 @@
   --color-tag-orange-bg: var(--ui-tag-orange-bg);
   --color-tag-orange-fg: var(--ui-tag-orange-fg);
 
-  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.04);
-  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.18), 0 2px 6px -2px rgb(0 0 0 / 0.08);
+  --shadow-card: var(--ui-shadow-card);
+  --shadow-raised: var(--ui-shadow-raised);
+  --shadow-pop: var(--ui-shadow-pop);
+  --shadow-modal: var(--ui-shadow-modal);
+
+  /* ease-enter, ease-exit and ease-move, for transitions written as utilities. */
+  --ease-enter: var(--ui-ease-out);
+  --ease-exit: var(--ui-ease-in);
+  --ease-move: var(--ui-ease-move);
 
   /* Inlined like everything here: the classic stylesheet sets its own
      --radius-lg on :root, which would otherwise win over Tailwind's. */

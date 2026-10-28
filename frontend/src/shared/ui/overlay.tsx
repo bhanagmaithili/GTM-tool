@@ -4,14 +4,20 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { X } from "lucide-react";
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { useRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
+import { useSlidingIndicator } from "./motion";
 
 /*
  * Dialogs, side sheets, menus, popovers, tabs and tooltips on Radix primitives,
  * so focus trapping, Escape, aria-modal and keyboard navigation come built in.
+ * Each one animates in and out with the motion-* utilities (motion.css); Radix
+ * waits for the closing animation before it unmounts.
  */
+
+// The floating surface every menu, popover and picker shares.
+export const floatingSurface = "z-[310] rounded-lg border border-line bg-surface-floating font-ui text-fg shadow-pop motion-float";
 
 interface DialogProps {
   open: boolean;
@@ -28,29 +34,32 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ink/25 backdrop-blur-[1px] dark:bg-black/50" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ink/25 backdrop-blur-[1px] motion-overlay dark:bg-black/55" />
         <DialogPrimitive.Content
           className={cn(
-            "fixed z-[301] flex flex-col border-line bg-surface font-ui text-fg shadow-pop focus:outline-none",
+            "fixed z-[301] flex flex-col border-line bg-surface-floating font-ui text-fg shadow-modal focus:outline-none",
             side === "center"
-              ? "top-1/2 left-1/2 max-h-[85vh] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border"
-              : "top-0 right-0 h-full w-[min(34rem,100vw)] border-l",
+              ? "top-1/2 left-1/2 max-h-[85vh] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border motion-dialog"
+              : "top-0 right-0 h-full w-[min(34rem,100vw)] border-l motion-sheet",
             className,
           )}
         >
           <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
             <div className="min-w-0">
-              <DialogPrimitive.Title className="text-base font-semibold tracking-tight">{title}</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="text-base font-semibold tracking-tight text-balance">{title}</DialogPrimitive.Title>
               {description ? (
-                <DialogPrimitive.Description className="mt-1 text-sm text-fg-muted">{description}</DialogPrimitive.Description>
+                <DialogPrimitive.Description className="mt-1 text-sm text-pretty text-fg-muted">{description}</DialogPrimitive.Description>
               ) : null}
             </div>
-            <DialogPrimitive.Close className="-mr-1 grid size-7 place-items-center rounded-md text-fg-muted hover:bg-surface-overlay hover:text-fg" aria-label="Close">
+            <DialogPrimitive.Close
+              className="-mt-0.5 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-fg-muted motion-press hover:bg-surface-overlay hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              aria-label="Close"
+            >
               <X className="size-4" />
             </DialogPrimitive.Close>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
-          {footer ? <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div> : null}
+          {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{footer}</div> : null}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -66,7 +75,7 @@ export function MenuContent({ className, align = "end", ...props }: ComponentPro
       <MenuPrimitive.Content
         sideOffset={4}
         align={align}
-        className={cn("z-[310] min-w-48 rounded-lg border border-line bg-surface p-1 font-ui text-fg shadow-pop", className)}
+        className={cn(floatingSurface, "min-w-48 p-1", className)}
         {...props}
       />
     </MenuPrimitive.Portal>
@@ -78,7 +87,7 @@ export function MenuItem({ className, ...props }: ComponentPropsWithoutRef<typeo
     <MenuPrimitive.Item
       className={cn(
         "flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-fg outline-none select-none " +
-          "data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-overlay [&_svg]:size-4 [&_svg]:text-fg-muted",
+          "data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-overlay active:bg-line [&_svg]:size-4 [&_svg]:text-fg-muted",
         className,
       )}
       {...props}
@@ -104,7 +113,7 @@ export function PopoverContent({ className, align = "start", ...props }: Compone
       <PopoverPrimitive.Content
         align={align}
         sideOffset={4}
-        className={cn("z-[310] rounded-lg border border-line bg-surface font-ui text-fg shadow-pop focus:outline-none", className)}
+        className={cn(floatingSurface, "focus:outline-none", className)}
         {...props}
       />
     </PopoverPrimitive.Portal>
@@ -113,21 +122,32 @@ export function PopoverContent({ className, align = "start", ...props }: Compone
 
 export const Tabs = TabsPrimitive.Root;
 
+const TAB_INDICATOR = "[role='tab'][data-state='active'] > [data-tab-indicator]";
+
+/** The row of tabs; the active tab's underline slides to the next one. */
 export function TabsList({ className, ...props }: ComponentPropsWithoutRef<typeof TabsPrimitive.List>) {
-  return <TabsPrimitive.List className={cn("flex items-center gap-5 border-b border-line", className)} {...props} />;
+  const list = useRef<HTMLDivElement>(null);
+  useSlidingIndicator(list, TAB_INDICATOR);
+  return <TabsPrimitive.List ref={list} className={cn("flex items-center gap-5 border-b border-line", className)} {...props} />;
 }
 
-export function TabsTrigger({ className, ...props }: ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>) {
+export function TabsTrigger({ className, children, ...props }: ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "relative inline-flex h-9 items-center gap-1.5 text-sm text-fg-muted hover:text-fg focus-visible:outline-none " +
-          "after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-fg " +
-          "data-[state=active]:font-medium data-[state=active]:text-fg data-[state=inactive]:after:hidden",
+        "group/tab relative inline-flex h-9 items-center gap-1.5 rounded-sm text-sm text-fg-muted transition-colors duration-(--ui-duration-fast) hover:text-fg " +
+          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=active]:font-medium data-[state=active]:text-fg",
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      <span
+        aria-hidden
+        data-tab-indicator
+        className="pointer-events-none absolute inset-x-0 -bottom-px h-0.5 origin-left rounded-full bg-fg opacity-0 group-data-[state=active]/tab:opacity-100"
+      />
+    </TabsPrimitive.Trigger>
   );
 }
 
@@ -143,7 +163,7 @@ export function Tooltip({ content, children, side }: { content: ReactNode; child
         <TooltipPrimitive.Content
           side={side}
           sideOffset={6}
-          className="z-[320] max-w-xs rounded-md bg-ink px-2 py-1 font-ui text-xs text-ink-fg shadow-pop"
+          className="z-[320] max-w-xs rounded-md bg-ink px-2 py-1 font-ui text-xs text-pretty text-ink-fg shadow-pop motion-float [--ui-float-duration:var(--ui-duration-fast)]"
         >
           {content}
         </TooltipPrimitive.Content>

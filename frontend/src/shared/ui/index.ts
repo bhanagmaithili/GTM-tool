@@ -12,8 +12,9 @@ export {
   CommandLoading,
   CommandSeparator,
 } from "./command";
+export { CountUp } from "./count-up";
 export { DataTable, Pagination, type RowSelection } from "./data-table";
-export { Badge, EmptyState, ErrorState, Kbd, Skeleton, Spinner, Tag, type BadgeTone, type TagColor } from "./feedback";
+export { Badge, Beacon, EmptyState, ErrorState, Kbd, Skeleton, Spinner, Tag, type BadgeTone, type TagColor } from "./feedback";
 export { Field, Input, SearchInput, Select, Textarea } from "./form";
 export { InlineEdit } from "./inline-edit";
 export { Card, CardBody, CardHeader, IconMark, KeyValue, Page, PageHeader, Toolbar } from "./layout";
@@ -23,6 +24,7 @@ export { Segmented } from "./segmented";
 export { SortableList } from "./sortable-list";
 export { SortMenu } from "./sort-menu";
 export { SourceNote } from "./source-note";
+export { Stagger } from "./stagger";
 export { Switch } from "./switch";
 export {
   Dialog,

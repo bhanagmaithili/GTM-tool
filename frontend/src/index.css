@@ -2,6 +2,7 @@
 @import "tailwindcss";
 
 @import "./shared/ui/theme.css";
+@import "./shared/ui/motion.css";
 
 /* The page itself; everything else is the design system's tokens and Tailwind. */
 html,

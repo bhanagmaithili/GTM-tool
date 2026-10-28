@@ -102,7 +102,7 @@ export default function AppShell() {
 
       <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ink/25 md:hidden" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ink/25 motion-overlay md:hidden dark:bg-black/55" />
           <DialogPrimitive.Content
             aria-describedby={undefined}
             // Focus the drawer itself, not its first button (which would pop that button's tooltip).
@@ -110,7 +110,7 @@ export default function AppShell() {
               event.preventDefault();
               (event.currentTarget as HTMLElement | null)?.focus();
             }}
-            className="fixed inset-y-0 left-0 z-[301] w-72 max-w-[85vw] border-r border-line shadow-pop focus:outline-none md:hidden"
+            className="fixed inset-y-0 left-0 z-[301] w-72 max-w-[85vw] border-r border-line shadow-modal motion-drawer focus:outline-none md:hidden"
           >
             <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
             <Sidebar className="w-full" onOpenSearch={openSearch} onNavigate={() => setDrawerOpen(false)} />

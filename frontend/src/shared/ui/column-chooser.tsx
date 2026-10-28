@@ -48,10 +48,10 @@ export function ColumnChooser({ columns, onChange }: Props) {
               </label>
               {column.locked ? null : (
                 <span className="flex opacity-0 group-hover/col:opacity-100 focus-within:opacity-100">
-                  <button type="button" aria-label={`Move ${column.label} up`} onClick={() => move(index, -1)} className="rounded p-0.5 text-fg-muted hover:bg-surface hover:text-fg">
+                  <button type="button" aria-label={`Move ${column.label} up`} onClick={() => move(index, -1)} className="rounded p-0.5 text-fg-muted hover:bg-surface hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                     <ArrowUp className="size-3.5" />
                   </button>
-                  <button type="button" aria-label={`Move ${column.label} down`} onClick={() => move(index, 1)} className="rounded p-0.5 text-fg-muted hover:bg-surface hover:text-fg">
+                  <button type="button" aria-label={`Move ${column.label} down`} onClick={() => move(index, 1)} className="rounded p-0.5 text-fg-muted hover:bg-surface hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                     <ArrowDown className="size-3.5" />
                   </button>
                 </span>

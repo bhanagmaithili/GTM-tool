@@ -1,4 +1,7 @@
+import { useRef } from "react";
+
 import { cn } from "@/shared/lib/cn";
+import { useSlidingIndicator } from "./motion";
 
 interface SegmentedProps<Value extends string> {
   label: string;
@@ -9,10 +12,19 @@ interface SegmentedProps<Value extends string> {
   className?: string;
 }
 
-/** Two or three mutually exclusive choices, e.g. My accounts | All accounts. */
+const PILL = "[role='radio'][aria-checked='true'] > [data-segment-pill]";
+
+/** Two or three mutually exclusive choices, e.g. My accounts | All accounts. The pill slides to the new choice. */
 export function Segmented<Value extends string>({ label, options, value, onChange, disabled, className }: SegmentedProps<Value>) {
+  const group = useRef<HTMLDivElement>(null);
+  useSlidingIndicator(group, PILL);
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex h-7 shrink-0 items-center rounded-md bg-surface-overlay p-0.5", className)}>
+    <div
+      ref={group}
+      role="radiogroup"
+      aria-label={label}
+      className={cn("inline-flex h-7 shrink-0 items-center rounded-md bg-surface-overlay p-0.5", disabled && "opacity-60", className)}
+    >
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -24,10 +36,16 @@ export function Segmented<Value extends string>({ label, options, value, onChang
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "h-6 rounded-[5px] px-2.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
-              active ? "bg-surface font-medium text-fg shadow-card" : "text-fg-muted hover:text-fg",
+              "relative isolate h-6 rounded-sm px-2.5 text-sm whitespace-nowrap transition-colors duration-(--ui-duration-fast)",
+              "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default",
+              active ? "font-medium text-fg" : "text-fg-muted enabled:hover:text-fg",
             )}
           >
+            <span
+              aria-hidden
+              data-segment-pill
+              className={cn("absolute inset-0 -z-10 origin-left rounded-sm bg-surface shadow-card dark:bg-line", !active && "opacity-0")}
+            />
             {option.label}
           </button>
         );

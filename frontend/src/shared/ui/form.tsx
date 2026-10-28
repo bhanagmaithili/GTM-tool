@@ -12,11 +12,13 @@ import {
 
 import { cn } from "@/shared/lib/cn";
 
-// 16px on phones keeps iOS from zooming into a focused field.
+// 16px on phones keeps iOS from zooming into a focused field. Focus: the accent border carries the contrast, a soft halo the glow.
 const control =
   "w-full rounded-md border border-line bg-surface px-2.5 text-base text-fg shadow-card sm:text-sm " +
+  "transition-[border-color,box-shadow] duration-(--ui-duration-fast) ease-enter " +
   "placeholder:text-fg-subtle hover:border-fg-subtle/40 focus:border-accent focus:outline-none " +
-  "focus:ring-2 focus:ring-ring disabled:opacity-60 aria-[invalid=true]:border-danger";
+  "focus:ring-3 focus:ring-ring-soft disabled:cursor-not-allowed disabled:opacity-60 " +
+  "aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/15";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => <input ref={ref} className={cn(control, "h-8", className)} {...props} />,
@@ -66,7 +68,7 @@ export function SearchInput({ value, onChange, className, onKeyDown, ...props }:
           type="button"
           aria-label="Clear search"
           onClick={() => onChange("")}
-          className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-fg-subtle hover:bg-surface-overlay hover:text-fg"
+          className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-fg-subtle motion-fade hover:bg-surface-overlay hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <X className="size-3.5" />
         </button>

@@ -13,6 +13,7 @@ import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
 import { Button } from "./button";
 import { EmptyState, ErrorState, Skeleton } from "./feedback";
+import { useFirstPaint } from "./motion";
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -23,6 +24,9 @@ declare module "@tanstack/react-table" {
     sticky?: boolean;
   }
 }
+
+// Uneven skeleton bars read as text still loading, not as a grid.
+const SKELETON_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-2/5"];
 
 // Clicks on controls inside a row (inline editors, links, checkboxes) don't open the row.
 const INTERACTIVE = "a, button, input, select, textarea, label, [role='checkbox'], [role='combobox'], [data-row-action]";
@@ -89,6 +93,7 @@ export function DataTable<Row>({
     onSortingChange: (updater) => onSortingChange?.(typeof updater === "function" ? updater(sorting) : updater),
     getCoreRowModel: getCoreRowModel(),
   });
+  const entering = useFirstPaint(!isLoading && !error && Boolean(rows?.length));
 
   if (error) {
     return (
@@ -130,7 +135,7 @@ export function DataTable<Row>({
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {selection ? (
-                <th scope="col" className="sticky left-0 z-20 w-9 border-b border-line bg-surface py-0 pr-1 pl-4 text-left">
+                <th scope="col" className="sticky left-0 z-20 w-9 border-b border-line bg-surface py-0 pr-1 pl-4 text-left motion-scroll-lift">
                   <Checkbox
                     label="Select all rows on this page"
                     checked={ids.length > 0 && selectedHere === ids.length}
@@ -148,7 +153,7 @@ export function DataTable<Row>({
                     scope="col"
                     aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
                     className={cn(
-                      "h-8 border-b border-line bg-surface px-3 text-left text-xs font-medium whitespace-nowrap text-fg-muted",
+                      "h-8 border-b border-line bg-surface px-3 text-left text-xs font-medium whitespace-nowrap text-fg-muted motion-scroll-lift",
                       header.column.columnDef.meta?.sticky && cn("sticky z-20", selection ? "left-9" : "left-0"),
                       header.column.columnDef.meta?.className,
                     )}
@@ -157,7 +162,7 @@ export function DataTable<Row>({
                       <button
                         type="button"
                         onClick={header.column.getToggleSortingHandler()}
-                        className="-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-surface-overlay hover:text-fg"
+                        className="-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors duration-(--ui-duration-fast) hover:bg-surface-overlay hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
                         {label}
                         {sorted === "asc" ? <ArrowUp className="size-3" /> : null}
@@ -172,14 +177,15 @@ export function DataTable<Row>({
             </tr>
           ))}
         </thead>
-        <tbody>
+        {/* Rows rise in on the table's first paint with data; a refetch, a filter or a new page just swaps them. */}
+        <tbody className={entering ? "motion-stagger" : undefined}>
           {isLoading
             ? Array.from({ length: skeletonRows }, (_, index) => (
                 <tr key={index}>
                   {selection ? <td className="h-10 border-b border-line-subtle pl-4" /> : null}
                   {columns.map((_, cell) => (
                     <td key={cell} className="h-10 border-b border-line-subtle px-3">
-                      <Skeleton className="h-3.5 w-3/4" />
+                      <Skeleton className={cn("h-3.5", SKELETON_WIDTHS[(index + cell) % SKELETON_WIDTHS.length])} />
                     </td>
                   ))}
                 </tr>
@@ -192,8 +198,9 @@ export function DataTable<Row>({
                     aria-selected={selection ? isSelected : undefined}
                     onClick={onRowClick ? handleRowClick(row.original) : undefined}
                     className={cn(
-                      "group/row bg-surface",
-                      isSelected ? "bg-selected" : onRowClick && "hover:bg-surface-raised",
+                      // Hover lands at once and fades as the pointer leaves.
+                      "group/row bg-surface transition-colors duration-(--ui-duration-base) hover:duration-0",
+                      isSelected ? "bg-selected" : onRowClick && "hover:bg-surface-hover",
                       onRowClick && "cursor-pointer",
                     )}
                   >

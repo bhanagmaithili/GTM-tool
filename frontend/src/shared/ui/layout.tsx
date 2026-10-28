@@ -2,9 +2,9 @@ import type { HTMLAttributes, ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 
-/** Root of every page: a full-bleed canvas the page lays out itself. */
+/** Root of every page: a full-bleed canvas the page lays out itself. It fades in as you arrive, so pages and loaded records don't snap in. */
 export function Page({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex min-h-full flex-col bg-surface font-ui text-sm text-fg", className)} {...props} />;
+  return <div className={cn("flex min-h-full flex-col bg-surface font-ui text-sm text-fg motion-fade", className)} {...props} />;
 }
 
 interface PageHeaderProps {
@@ -32,7 +32,7 @@ export function PageHeader({ title, icon, meta, eyebrow, description, actions, c
             <h1 className="truncate text-base font-semibold tracking-tight text-fg">{title}</h1>
             {meta ? <span className="shrink-0 text-sm text-fg-subtle tabular-nums">{meta}</span> : null}
           </div>
-          {description ? <p className="mt-0.5 text-sm text-fg-muted">{description}</p> : null}
+          {description ? <p className="mt-0.5 text-sm text-pretty text-fg-muted">{description}</p> : null}
         </div>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

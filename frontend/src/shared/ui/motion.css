@@ -1,0 +1,297 @@
+/*
+ * Beacon's motion: the keyframes and motion-* utilities the UI kit uses. Durations and easings are
+ * tokens in theme.css. Everything moves with transform and opacity only, and every distance is
+ * multiplied by --ui-motion, so reduced motion keeps the fades and drops the movement.
+ *
+ *   motion-press    buttons: a quick press-in
+ *   motion-float    menus, popovers, tooltips: fade and travel a few px from the trigger
+ *   motion-overlay  the scrim behind a dialog or sheet
+ *   motion-dialog   a centred dialog: fades up and grows into place
+ *   motion-sheet    a panel on the right edge; motion-drawer, the left edge
+ *   motion-fade     a page or panel arriving; motion-rise, an element that rises in
+ *   motion-grow     a progress bar filling once; motion-appear, a placeholder fading in late
+ *   motion-scroll-lift  a sticky header that gains a shadow once content scrolls under it
+ *   motion-stagger  a list whose children rise in one after another (the Stagger component and the
+ *                   data table apply it for a list's first paint only, never on a refetch)
+ *   motion-shimmer  a skeleton's light sweep
+ *   motion-beacon   Beacon's signature: a soft pulse for something live (put it on a positioned element)
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-motion: 0;
+    --ui-motion-decor: paused;
+  }
+}
+
+/* The UI kit gallery can preview reduced motion without changing the system setting. */
+:root[data-motion="reduce"] {
+  --ui-motion: 0;
+  --ui-motion-decor: paused;
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--ui-rise, 6px) * var(--ui-motion)));
+  }
+}
+
+@keyframes ui-float-in {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--ui-float-x, 0px) * var(--ui-motion)), calc(var(--ui-float-y, 0px) * var(--ui-motion)))
+      scale(calc(1 - 0.03 * var(--ui-motion)));
+  }
+}
+
+@keyframes ui-float-out {
+  to {
+    opacity: 0;
+    transform: scale(calc(1 - 0.03 * var(--ui-motion)));
+  }
+}
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--ui-dialog-rise, 8px) * var(--ui-motion))) scale(calc(1 - 0.03 * var(--ui-motion)));
+  }
+}
+
+@keyframes ui-dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(calc(1 - 0.02 * var(--ui-motion)));
+  }
+}
+
+@keyframes ui-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--ui-sheet-from, 2.5rem) * var(--ui-motion)));
+  }
+}
+
+@keyframes ui-sheet-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--ui-sheet-from, 2.5rem) * var(--ui-motion)));
+  }
+}
+
+@keyframes ui-grow {
+  from {
+    transform: scaleX(calc(1 - var(--ui-motion)));
+  }
+}
+
+@keyframes ui-lift {
+  to {
+    box-shadow: var(--ui-shadow-lift);
+  }
+}
+
+@keyframes ui-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ui-beacon {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--ui-beacon-scale, 2.75));
+  }
+}
+
+@utility motion-press {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: var(--ui-duration-fast);
+  transition-timing-function: var(--ui-ease-out);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: var(--ui-press-scale);
+    transition-duration: var(--ui-duration-instant);
+  }
+}
+
+@utility motion-float {
+  transform-origin: var(--radix-popper-transform-origin, top center);
+  animation: ui-float-in var(--ui-float-duration, var(--ui-duration-base)) var(--ui-ease-out) backwards;
+  &[data-side="top"] {
+    --ui-float-y: 4px;
+  }
+  &[data-side="bottom"] {
+    --ui-float-y: -4px;
+  }
+  &[data-side="left"] {
+    --ui-float-x: 4px;
+  }
+  &[data-side="right"] {
+    --ui-float-x: -4px;
+  }
+  &[data-state="closed"] {
+    animation: ui-float-out var(--ui-duration-fast) var(--ui-ease-in) forwards;
+  }
+}
+
+@utility motion-overlay {
+  animation: ui-fade-in var(--ui-duration-slow) var(--ui-ease-out) backwards;
+  &[data-state="closed"] {
+    animation: ui-fade-out var(--ui-duration-base) var(--ui-ease-in) forwards;
+  }
+}
+
+@utility motion-dialog {
+  animation: ui-dialog-in var(--ui-duration-slow) var(--ui-ease-out) backwards;
+  &[data-state="closed"] {
+    animation: ui-dialog-out var(--ui-duration-fast) var(--ui-ease-in) forwards;
+  }
+}
+
+@utility motion-sheet {
+  animation: ui-sheet-in var(--ui-duration-slow) var(--ui-ease-out) backwards;
+  &[data-state="closed"] {
+    animation: ui-sheet-out var(--ui-duration-base) var(--ui-ease-in) forwards;
+  }
+}
+
+@utility motion-drawer {
+  --ui-sheet-from: -2.5rem;
+  animation: ui-sheet-in var(--ui-duration-slow) var(--ui-ease-out) backwards;
+  &[data-state="closed"] {
+    animation: ui-sheet-out var(--ui-duration-base) var(--ui-ease-in) forwards;
+  }
+}
+
+@utility motion-fade {
+  animation: ui-fade-in var(--ui-duration-base) var(--ui-ease-out) backwards;
+}
+
+@utility motion-rise {
+  animation: ui-rise var(--ui-duration-slow) var(--ui-ease-out) backwards;
+}
+
+/* A progress bar filling from its start (give it origin-left), as its number counts up. */
+@utility motion-grow {
+  animation: ui-grow 600ms var(--ui-ease-out) backwards;
+}
+
+/*
+ * A sticky header that lifts once rows scroll under it: tied to the scroll position, not a clock,
+ * and only where the browser has scroll-driven animations (elsewhere the hairline border stays).
+ */
+@utility motion-scroll-lift {
+  @supports (animation-timeline: scroll()) {
+    animation: ui-lift linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0 1.5rem;
+  }
+}
+
+/* A placeholder that waits a beat before fading in, so a quick load never flashes it. */
+@utility motion-appear {
+  animation: ui-fade-in var(--ui-duration-slow) var(--ui-ease-out) 150ms backwards;
+}
+
+/*
+ * Children rise in one after another, 24ms apart, the ninth and later together. Only children
+ * inserted while the class is on animate, which is why it's set for a list's first paint only.
+ */
+@utility motion-stagger {
+  & > * {
+    animation: ui-rise var(--ui-duration-slow) var(--ui-ease-out) backwards;
+    animation-delay: calc(var(--ui-stagger-index, 0) * var(--ui-stagger-step));
+  }
+  & > :nth-child(2) {
+    --ui-stagger-index: 1;
+  }
+  & > :nth-child(3) {
+    --ui-stagger-index: 2;
+  }
+  & > :nth-child(4) {
+    --ui-stagger-index: 3;
+  }
+  & > :nth-child(5) {
+    --ui-stagger-index: 4;
+  }
+  & > :nth-child(6) {
+    --ui-stagger-index: 5;
+  }
+  & > :nth-child(7) {
+    --ui-stagger-index: 6;
+  }
+  & > :nth-child(8) {
+    --ui-stagger-index: 7;
+  }
+  & > :nth-child(n + 9) {
+    --ui-stagger-index: 8;
+  }
+}
+
+@utility motion-shimmer {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--ui-shimmer), transparent);
+    transform: translateX(-100%);
+    animation: ui-shimmer 1.8s var(--ui-ease-move) infinite;
+    animation-play-state: var(--ui-motion-decor);
+  }
+}
+
+/*
+ * Two soft rings leave the element in turn, in --ui-beacon-color (its text colour by default),
+ * grow to --ui-beacon-scale and repeat --ui-beacon-count times (forever by default). The rings sit
+ * under the element's own content.
+ */
+@utility motion-beacon {
+  isolation: isolate;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--ui-beacon-color, currentColor);
+    pointer-events: none;
+    animation: ui-beacon 2.4s var(--ui-ease-out) both;
+    animation-iteration-count: var(--ui-beacon-count, infinite);
+    animation-play-state: var(--ui-motion-decor);
+  }
+  &::after {
+    animation-delay: 1.2s;
+  }
+}
+
+/* Toasts (sonner) on the same clock: in on ease-out, out on ease-in. */
+[data-sonner-toast] {
+  transition-duration: var(--ui-duration-slow);
+  transition-timing-function: var(--ui-ease-out);
+}
+
+[data-sonner-toast][data-removed="true"] {
+  transition-duration: var(--ui-duration-base);
+  transition-timing-function: var(--ui-ease-in);
+}

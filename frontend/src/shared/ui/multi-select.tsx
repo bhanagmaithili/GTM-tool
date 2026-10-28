@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import type { TagColor } from "./feedback";
+import { floatingSurface } from "./overlay";
 
 export interface MultiSelectOption {
   value: string;
@@ -31,6 +32,11 @@ const DOT: Record<TagColor, string> = {
   orange: "bg-tag-orange-fg",
 };
 
+// One row in a filter's list: the pointer and the keyboard highlight it the same way.
+const OPTION =
+  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-fg hover:bg-surface-overlay active:bg-line " +
+  "focus-visible:bg-surface-overlay focus-visible:outline-none";
+
 interface SelectChipProps {
   label: string;
   /** The first option is the default; choosing it shows the chip as unused. */
@@ -49,8 +55,8 @@ export function SelectChip({ label, options, value, onChange }: SelectChipProps)
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
       <PopoverPrimitive.Trigger
         className={cn(
-          "inline-flex h-7 items-center gap-1 rounded-md border px-2 text-sm whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          active ? "border-line bg-surface-raised text-fg" : "border-dashed border-line text-fg-muted hover:border-fg-subtle hover:text-fg",
+          "inline-flex h-7 items-center gap-1 rounded-md border px-2 text-sm whitespace-nowrap motion-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          active ? "border-line bg-surface-raised text-fg hover:border-fg-subtle/50" : "border-dashed border-line text-fg-muted hover:border-fg-subtle hover:text-fg",
         )}
       >
         <span className={cn(active && "text-fg-muted")}>{label}</span>
@@ -61,7 +67,7 @@ export function SelectChip({ label, options, value, onChange }: SelectChipProps)
         <PopoverPrimitive.Content
           align="start"
           sideOffset={4}
-          className="z-[310] w-56 rounded-lg border border-line bg-surface p-1 font-ui text-fg shadow-pop"
+          className={cn(floatingSurface, "w-56 p-1")}
         >
           {options.map((option) => (
             <button
@@ -73,7 +79,7 @@ export function SelectChip({ label, options, value, onChange }: SelectChipProps)
                 onChange(option.value);
                 setOpen(false);
               }}
-              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-fg hover:bg-surface-overlay"
+              className={OPTION}
             >
               <Check className={cn("size-3.5", option.value !== current.value && "invisible")} />
               <span className="truncate">{option.label}</span>
@@ -98,8 +104,8 @@ export function MultiSelect({ label, options, value, onChange }: MultiSelectProp
     <PopoverPrimitive.Root onOpenChange={(open) => !open && setQuery("")}>
       <div
         className={cn(
-          "inline-flex h-7 max-w-72 items-center rounded-md border text-sm whitespace-nowrap",
-          active ? "border-line bg-surface-raised text-fg" : "border-dashed border-line text-fg-muted hover:border-fg-subtle hover:text-fg",
+          "inline-flex h-7 max-w-72 items-center rounded-md border text-sm whitespace-nowrap transition-colors duration-(--ui-duration-fast)",
+          active ? "border-line bg-surface-raised text-fg hover:border-fg-subtle/50" : "border-dashed border-line text-fg-muted hover:border-fg-subtle hover:text-fg",
         )}
       >
         <PopoverPrimitive.Trigger className="inline-flex h-full min-w-0 items-center gap-1 rounded-md px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -111,7 +117,7 @@ export function MultiSelect({ label, options, value, onChange }: MultiSelectProp
             type="button"
             aria-label={`Clear ${label} filter`}
             onClick={() => onChange([])}
-            className="mr-1 grid size-5 shrink-0 place-items-center rounded text-fg-subtle hover:bg-surface-overlay hover:text-fg"
+            className="mr-1 grid size-5 shrink-0 place-items-center rounded text-fg-subtle hover:bg-surface-overlay hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <X className="size-3" />
           </button>
@@ -121,7 +127,7 @@ export function MultiSelect({ label, options, value, onChange }: MultiSelectProp
         <PopoverPrimitive.Content
           align="start"
           sideOffset={4}
-          className="z-[310] w-64 rounded-lg border border-line bg-surface p-1 font-ui text-fg shadow-pop"
+          className={cn(floatingSurface, "w-64 p-1")}
         >
           {options.length > 7 ? (
             <input
@@ -129,7 +135,7 @@ export function MultiSelect({ label, options, value, onChange }: MultiSelectProp
               onChange={(event) => setQuery(event.target.value)}
               placeholder={`Search ${label.toLowerCase()}…`}
               aria-label={`Search ${label}`}
-              className="mb-1 h-8 w-full rounded-md border border-line bg-surface px-2 text-base outline-none placeholder:text-fg-subtle focus:border-accent sm:text-sm"
+              className="mb-1 h-8 w-full rounded-md border border-line bg-surface px-2 text-base transition-[border-color,box-shadow] outline-none placeholder:text-fg-subtle focus:border-accent focus:ring-3 focus:ring-ring-soft sm:text-sm"
             />
           ) : null}
           <div className="max-h-72 overflow-y-auto">
@@ -143,11 +149,11 @@ export function MultiSelect({ label, options, value, onChange }: MultiSelectProp
                   role="menuitemcheckbox"
                   aria-checked={checked}
                   onClick={() => toggle(option.value)}
-                  className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-fg hover:bg-surface-overlay"
+                  className={OPTION}
                 >
                   <span
                     className={cn(
-                      "grid size-3.5 shrink-0 place-items-center rounded-[4px] border",
+                      "grid size-3.5 shrink-0 place-items-center rounded-[4px] border transition-colors duration-(--ui-duration-fast)",
                       checked ? "border-ink bg-ink text-ink-fg" : "border-fg-subtle/50",
                     )}
                   >

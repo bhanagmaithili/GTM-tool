@@ -59,6 +59,9 @@ const MeetingRecordPage = lazy(
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const PlanPage = lazy(() => import("@/features/plan/PlanPage"));
 const InboxPage = lazy(() => import("@/features/inbox/InboxPage"));
+// The UI kit gallery, in development only: a production build replaces import.meta.env.DEV with
+// false, so this import is dead code and the gallery's chunk is never emitted.
+const UiGallery = import.meta.env.DEV ? lazy(() => import("@/app/gallery/GalleryPage")) : null;
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -98,6 +101,8 @@ export default function App() {
                   outside ProtectedRoute so a rep can still dial even if
                   their session expired since the push was issued. */}
                 <Route path="/dial" element={<Dial />} />
+                {/* No sign-in: the gallery shows the UI kit with made-up data and calls no API. */}
+                {UiGallery ? <Route path="/dev/ui" element={<UiGallery />} /> : null}
 
                 <Route
                   path="/"

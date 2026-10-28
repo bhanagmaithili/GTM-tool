@@ -5,9 +5,10 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Spinner } from "./feedback";
 
+// Pressing scales the button in a touch (motion-press); the focus ring stands 2px off it, so it shows on ink and blue too.
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap select-none " +
-    "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring " +
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap select-none motion-press " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface " +
     "disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0",
   {
     variants: {
@@ -18,7 +19,7 @@ const buttonVariants = cva(
         accent: "bg-accent text-accent-fg shadow-card hover:bg-accent-hover",
         secondary: "border border-line bg-surface text-fg shadow-card hover:bg-surface-overlay",
         ghost: "text-fg-muted hover:bg-surface-overlay hover:text-fg",
-        danger: "bg-danger text-ink-fg shadow-card hover:opacity-90",
+        danger: "bg-danger text-ink-fg shadow-card hover:bg-danger-hover",
       },
       size: {
         xs: "h-6 px-2 text-xs [&_svg]:size-3",

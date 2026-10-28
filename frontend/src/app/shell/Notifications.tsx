@@ -31,8 +31,13 @@ export function Notifications({ className }: { className?: string }) {
         <PopoverTrigger asChild>
           <Button variant="ghost" size="icon" aria-label={unread ? `${unread} in your inbox` : "Inbox"} className={cn("relative", className)}>
             <Bell />
+            {/* A new count pulses twice (keyed on it), then rests: the beacon for an unread alert. */}
             {unread ? (
-              <span aria-hidden className="absolute top-0.5 right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-danger px-0.5 text-[9px] font-semibold text-ink-fg">
+              <span
+                key={unread}
+                aria-hidden
+                className="absolute top-0.5 right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-danger px-0.5 text-[9px] font-semibold text-ink-fg motion-beacon [--ui-beacon-color:var(--ui-danger)] [--ui-beacon-count:2] [--ui-beacon-scale:2]"
+              >
                 {unread > 99 ? "99+" : unread}
               </span>
             ) : null}

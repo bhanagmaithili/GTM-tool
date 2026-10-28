@@ -25,7 +25,8 @@ export function PersonPicker({ people, currentId, onPick, allowUnassigned = true
   const needle = query.trim().toLowerCase();
   const matches = (people ?? []).filter((person) => !needle || person.name.toLowerCase().includes(needle));
   const ordered = preferRole ? [...matches].sort((a, b) => Number(b.role === preferRole) - Number(a.role === preferRole)) : matches;
-  const row = "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-fg hover:bg-surface-overlay";
+  const row =
+    "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-fg hover:bg-surface-overlay active:bg-line focus-visible:bg-surface-overlay focus-visible:outline-none";
   return (
     <div className="flex flex-col">
       <input
@@ -34,7 +35,7 @@ export function PersonPicker({ people, currentId, onPick, allowUnassigned = true
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search teammates…"
         aria-label="Search teammates"
-        className="m-1 h-8 rounded-md border border-line bg-surface px-2 text-base outline-none placeholder:text-fg-subtle focus:border-accent sm:text-sm"
+        className="m-1 h-8 rounded-md border border-line bg-surface px-2 text-base transition-[border-color,box-shadow] outline-none placeholder:text-fg-subtle focus:border-accent focus:ring-3 focus:ring-ring-soft sm:text-sm"
       />
       <div className="max-h-64 overflow-y-auto p-1 pt-0">
         {allowUnassigned && !needle ? (
