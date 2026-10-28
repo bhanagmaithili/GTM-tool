@@ -13,8 +13,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import String, Text, column, select, table
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import String, Text, bindparam, column, select, table, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.deals.engagement_text import infer_reason, signal_label
@@ -174,3 +174,39 @@ async def load(session: AsyncSession, deal_ids: list[uuid.UUID]) -> dict[uuid.UU
             setattr(result, side, Engagement(rows[0].created_at, signal, reason))
         out[deal_id] = result
     return out
+
+
+# The board's signals per deal, kept beside a fingerprint of the touch rows they were read from. The board reloads
+# for every open tab on each deal edit, and reading every touch of every live deal costs about a second of the API's
+# CPU, so only deals whose touches changed are read again. Each API process keeps its own.
+_SIGNALS: dict[uuid.UUID, tuple[tuple[int, int], DealEngagement]] = {}
+_NO_TOUCHES = (0, 0)
+# How many touch rows feed a deal's signals, and the sum of their row versions (xmin): any touch added, edited, moved
+# or deleted, and any stakeholder with touches joining or leaving, changes one or the other. The same two sets load reads.
+_FINGERPRINTS = text("""
+    SELECT deal_id, count(*) AS n, coalesce(sum(v), 0) AS v FROM (
+        SELECT a.deal_id, a.xmin::text::bigint AS v FROM activities a WHERE a.deal_id = ANY(:ids)
+        UNION ALL
+        SELECT dc.deal_id, a.xmin::text::bigint FROM deal_contacts dc JOIN activities a ON a.contact_id = dc.contact_id
+        WHERE dc.deal_id = ANY(:ids) AND a.type = ANY(:types)
+    ) touches GROUP BY deal_id
+""").bindparams(bindparam("ids", type_=ARRAY(UUID(as_uuid=True))), bindparam("types", type_=ARRAY(String)))
+
+
+async def fingerprints(session: AsyncSession, deal_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, int]]:
+    rows = await session.execute(_FINGERPRINTS, {"ids": deal_ids, "types": list(ENGAGEMENT_TYPES)})
+    return {row.deal_id: (int(row.n), int(row.v)) for row in rows}
+
+
+async def signals(session: AsyncSession, deal_ids: list[uuid.UUID]) -> dict[uuid.UUID, DealEngagement]:
+    """The seller's and client's latest touch per deal, as load gives them, reading again only deals whose touches changed."""
+    if not deal_ids:
+        return {}
+    prints = await fingerprints(session, deal_ids)
+    stale = [deal_id for deal_id in deal_ids if (kept := _SIGNALS.get(deal_id)) is None or kept[0] != prints.get(deal_id, _NO_TOUCHES)]
+    if stale:
+        fresh = await load(session, stale)
+        for deal_id in stale:
+            found = fresh.get(deal_id)
+            _SIGNALS[deal_id] = (prints.get(deal_id, _NO_TOUCHES), DealEngagement(seller=found.seller, client=found.client) if found else DealEngagement())
+    return {deal_id: _SIGNALS[deal_id][1] for deal_id in deal_ids}

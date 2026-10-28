@@ -130,7 +130,7 @@ async def load_cards(session: AsyncSession, settings: PipelineSettings, *, accou
 
 
 async def attach_engagement(session: AsyncSession, cards: list[Card]) -> None:
-    signals = await engagement.load(session, [card.deal.id for card in cards])
+    signals = await engagement.signals(session, [card.deal.id for card in cards])
     for card in cards:
         found = signals.get(card.deal.id)
         if found:
