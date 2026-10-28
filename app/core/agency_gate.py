@@ -18,15 +18,26 @@ from gtm.platform.identity import TEAM_ROLES
 from gtm.platform.scope import OUTSIDE, TEAM_ONLY, outside_book
 
 PREFIX = "/api/v1"
-# The team's alone: deals and the numbers, Zippy, search across everything, and the account and prospect lists,
-# imports and exports (the rebuilt app reads the agency's own through /api/v2).
+# The team's alone: deals and the numbers, Zippy, search across everything, and the classic company pages.
 TEAM_AREAS = (
     "/deals", "/analytics", "/performance", "/sales-reports", "/marketing", "/search", "/zippy", "/intelligence",
-    "/account-sourcing", "/companies", "/contacts", "/prospecting", "/enrichment", "/custom-demos", "/knowledge",
-    "/sales-resources", "/tldv", "/admin",
+    "/companies", "/prospecting", "/enrichment", "/custom-demos", "/knowledge", "/sales-resources", "/tldv", "/admin",
 )  # fmt: skip
-# Whole-team lists on the routers the agency keeps for its own work (the rebuilt app only writes through them).
-TEAM_LISTS = ("/activities", "/tasks", "/tasks/workspace", "/meetings", "/meetings/prep-monitor", "/calls/recordings")
+# Lists, imports, exports and bulk actions on prospects and accounts: the team's. A single record in the agency's book
+# passes (the rebuilt app saves a logged call, a status or a follow-up through these routers), checked below.
+TEAM_PATHS = (
+    "/contacts/board", "/contacts/stats", "/contacts/export.csv", "/contacts/import-csv", "/contacts/bulk-delete", "/contacts/bulk",
+    "/account-sourcing/summary", "/account-sourcing/batches", "/account-sourcing/export", "/account-sourcing/export-contacts",
+    "/account-sourcing/upload", "/account-sourcing/reset", "/account-sourcing/data-health", "/account-sourcing/recotap",
+    "/account-sourcing/companies/manual", "/account-sourcing/companies/bulk-icp-research", "/account-sourcing/companies/bulk-enrich",
+)  # fmt: skip
+# Whole-team lists on the routers the agency keeps for its own work.
+TEAM_LISTS = (
+    "/activities", "/tasks", "/tasks/workspace", "/meetings", "/meetings/prep-monitor", "/calls/recordings", "/contacts",
+    "/account-sourcing/companies", "/account-sourcing/contacts",
+)  # fmt: skip
+# Deleting or merging records is the team's call, even in the agency's book.
+TEAM_RECORD_ACTIONS = ("/merge",)
 
 
 def in_team(user: User) -> bool:
@@ -38,9 +49,11 @@ async def check(request: Request, session: AsyncSession, user: User) -> None:
     if in_team(user):
         return
     path = request.url.path.removeprefix(PREFIX)
-    if any(path == area or path.startswith(f"{area}/") for area in TEAM_AREAS):
+    if any(path == area or path.startswith(f"{area}/") for area in (*TEAM_AREAS, *TEAM_PATHS)):
         raise ForbiddenError(TEAM_ONLY)
     if request.method == "GET" and path.rstrip("/") in TEAM_LISTS:
+        raise ForbiddenError(TEAM_ONLY)
+    if request.method == "DELETE" or path.endswith(TEAM_RECORD_ACTIONS):
         raise ForbiddenError(TEAM_ONLY)
     named = {key: request.query_params.getlist(key) for key in request.query_params}
     named.update({key: [str(value)] for key, value in request.path_params.items()})

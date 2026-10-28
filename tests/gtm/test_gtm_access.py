@@ -137,7 +137,8 @@ async def test_the_classic_api_refuses_the_agency_the_team_areas_and_other_peopl
         return Request({"type": "http", "method": method, "path": path, "query_string": query.encode(), "headers": [], "path_params": path_params})
 
     for refused in (request("GET", "/api/v1/deals/"), request("GET", "/api/v1/companies/"), request("GET", "/api/v1/meetings/"),
-                    request("GET", "/api/v1/search/global", "q=acme"), request("POST", "/api/v1/zippy/chat")):
+                    request("GET", "/api/v1/search/global", "q=acme"), request("POST", "/api/v1/zippy/chat"), request("GET", "/api/v1/contacts/"),
+                    request("GET", "/api/v1/account-sourcing/export"), request("DELETE", f"/api/v1/contacts/{elsewhere}", contact_id=str(elsewhere))):
         try:
             await agency_gate.check(refused, db_session, agency)
             raise AssertionError(f"{refused.url.path} let the agency in")
@@ -149,6 +150,15 @@ async def test_the_classic_api_refuses_the_agency_the_team_areas_and_other_peopl
     except NotFoundError:
         pass
     await agency_gate.check(request("GET", f"/api/v1/signals/company/{ours}", company_id=str(ours)), db_session, agency)
+    # Its own work saves through the classic record routes: a logged call, a status, a follow-up.
+    mine = await make_prospect(db_session, ours)
+    await agency_gate.check(request("PUT", f"/api/v1/contacts/{mine}", contact_id=str(mine)), db_session, agency)
+    await agency_gate.check(request("PUT", f"/api/v1/account-sourcing/contacts/{mine}", contact_id=str(mine)), db_session, agency)
+    try:
+        await agency_gate.check(request("PUT", f"/api/v1/contacts/{elsewhere}", contact_id=str(elsewhere)), db_session, agency)
+        raise AssertionError("another rep's prospect let the agency in")
+    except NotFoundError:
+        pass
     await agency_gate.check(request("GET", "/api/v1/activities/me/calls-today"), db_session, agency)
     await agency_gate.check(request("GET", "/api/v1/deals/"), db_session, ae)
 
