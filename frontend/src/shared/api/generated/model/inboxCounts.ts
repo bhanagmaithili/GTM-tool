@@ -5,7 +5,10 @@
  * OpenAPI spec version: 2
  */
 
-/**
- * Leads in each status.
- */
-export type InboxCounts = {[key: string]: number};
+export interface InboxCounts {
+  /** Things to do, not done and not snoozed. */
+  action: number;
+  snoozed: number;
+  /** Unread news. */
+  updates: number;
+}

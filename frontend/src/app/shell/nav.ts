@@ -6,6 +6,7 @@ import {
   ChartColumnBig,
   CheckSquare,
   Database,
+  Inbox,
   KanbanSquare,
   ListChecks,
   Megaphone,
@@ -90,10 +91,13 @@ export const NAV: NavGroup[] = [
 ];
 
 /** Pages off the sidebar, opened from inside another page; search's "Go to" still offers them. */
-export const MORE_PAGES: NavItem[] = [{ label: "Tasks", icon: ListChecks, to: "/tasks" }];
+export const MORE_PAGES: NavItem[] = [
+  { label: "Tasks", icon: ListChecks, to: "/tasks" },
+  { label: "Inbox", icon: Inbox, to: "/inbox" },
+];
 
 /** Paths whose pages are rebuilt: they lay themselves out instead of sitting in the classic content frame. */
-const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences", "/my-day", "/tasks", "/meetings", "/marketing-inbound", "/sales-analytics", "/settings", "/plan"];
+const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences", "/my-day", "/tasks", "/meetings", "/marketing-inbound", "/sales-analytics", "/settings", "/plan", "/inbox"];
 
 export function isRebuiltPath(pathname: string): boolean {
   return REBUILT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

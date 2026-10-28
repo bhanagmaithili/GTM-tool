@@ -1,0 +1,136 @@
+"""Reading and working someone's inbox. Alerts are the legacy app's notification rows; done is ``dismissed_at``.
+
+Needs action lists the kinds that ask something of the person, urgent first; Updates lists the rest. A snoozed item
+stays out of both until its time, then comes back unread. Every item links to the record it's about.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import DateTime, String, Text, and_, case, column, func, or_, select, table, update
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.inbox.kinds import kind_of, kinds_in
+from gtm.modules.inbox.schemas import InboxBox, InboxCounts, InboxItem, InboxPage, InboxRecord
+
+NOTIFICATIONS = table(
+    "notifications", column("id", UUID), column("user_id", UUID), column("type", String), column("title", String), column("body", Text),
+    column("action_payload", JSONB), column("read_at", DateTime), column("dismissed_at", DateTime), column("accepted_at", DateTime),
+    column("snoozed_until", DateTime(timezone=True)), column("created_at", DateTime), column("updated_at", DateTime),
+)  # fmt: skip
+_deals = table("deals", column("id", UUID), column("name", String))
+_contacts = table("contacts", column("id", UUID), column("first_name", String), column("last_name", String))
+_companies = table("companies", column("id", UUID), column("name", String))
+_meetings = table("meetings", column("id", UUID), column("title", String))
+SUGGEST_DEAL = "meeting_booked_suggest_deal"
+RECORD_KEYS = (("deal_id", "deal", "/deals/"), ("contact_id", "prospect", "/prospects/"), ("company_id", "account", "/accounts/"),
+               ("meeting_id", "meeting", "/meetings/"))  # fmt: skip
+LIMIT = 100
+
+
+def naive_now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def _awake(n):
+    return or_(n.c.snoozed_until.is_(None), n.c.snoozed_until <= datetime.now(UTC))
+
+
+def _open(n):
+    return and_(n.c.dismissed_at.is_(None), n.c.accepted_at.is_(None))
+
+
+def _uuid(value: Any) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def _record_of(payload: Any) -> tuple[str, uuid.UUID, str] | None:
+    data = payload if isinstance(payload, dict) else {}
+    for key, kind, path in RECORD_KEYS:
+        if record_id := _uuid(data.get(key)):
+            return kind, record_id, path
+    return None
+
+
+async def _names(session: AsyncSession, refs: list[tuple[str, uuid.UUID, str]]) -> dict[uuid.UUID, str]:
+    wanted: dict[str, set[uuid.UUID]] = {}
+    for kind, record_id, _ in refs:
+        wanted.setdefault(kind, set()).add(record_id)
+    names: dict[uuid.UUID, str] = {}
+    if ids := wanted.get("deal"):
+        names.update({i: n for i, n in (await session.execute(select(_deals.c.id, _deals.c.name).where(_deals.c.id.in_(ids))))})
+    if ids := wanted.get("prospect"):
+        rows = await session.execute(select(_contacts.c.id, _contacts.c.first_name, _contacts.c.last_name).where(_contacts.c.id.in_(ids)))
+        names.update({i: f"{f or ''} {lname or ''}".strip() for i, f, lname in rows})
+    if ids := wanted.get("account"):
+        names.update({i: n for i, n in (await session.execute(select(_companies.c.id, _companies.c.name).where(_companies.c.id.in_(ids))))})
+    if ids := wanted.get("meeting"):
+        names.update({i: n for i, n in (await session.execute(select(_meetings.c.id, _meetings.c.title).where(_meetings.c.id.in_(ids))))})
+    return names
+
+
+def _link(row: Any, ref: tuple[str, uuid.UUID, str] | None) -> str | None:
+    if row.type == SUGGEST_DEAL:
+        return None
+    payload = row.action_payload if isinstance(row.action_payload, dict) else {}
+    if ref is not None:
+        return f"{ref[2]}{ref[1]}"
+    url = payload.get("url")
+    return url if isinstance(url, str) and url.startswith("/") and not url.startswith("//") else None
+
+
+async def counts(session: AsyncSession, user_id: uuid.UUID) -> InboxCounts:
+    n = NOTIFICATIONS
+    action = n.c.type.in_(kinds_in("action"))
+    row = (await session.execute(
+        select(func.count().filter(_open(n), _awake(n), action), func.count().filter(_open(n), _awake(n), ~action, n.c.read_at.is_(None)),
+               func.count().filter(_open(n), ~_awake(n)))
+        .where(n.c.user_id == user_id)
+    )).one()  # fmt: skip
+    return InboxCounts(action=row[0], updates=row[1], snoozed=row[2])
+
+
+async def page(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> InboxPage:
+    n = NOTIFICATIONS
+    action = n.c.type.in_(kinds_in("action"))
+    query = select(n).where(n.c.user_id == user_id)
+    if box == "done":
+        query = query.where(~_open(n)).order_by(func.coalesce(n.c.dismissed_at, n.c.accepted_at).desc())
+    else:
+        urgent = case((n.c.type.in_([k for k in kinds_in("action") if kind_of(k).priority == "urgent"]), 0), else_=1)
+        query = query.where(_open(n), _awake(n), action if box == "action" else ~action).order_by(urgent, n.c.created_at.desc())
+    rows = (await session.execute(query.limit(LIMIT))).all()
+    refs = {row.id: _record_of(row.action_payload) for row in rows}
+    names = await _names(session, [r for r in refs.values() if r])
+    items = []
+    for row in rows:
+        kind, ref = kind_of(row.type), refs[row.id]
+        items.append(InboxItem(
+            id=row.id, kind=row.type, kind_label=kind.label, box=kind.box, priority=kind.priority, title=row.title, body=row.body, link=_link(row, ref),
+            record=InboxRecord(type=ref[0], id=ref[1], name=names.get(ref[1])) if ref else None,  # type: ignore[arg-type]
+            created_at=row.created_at, read=row.read_at is not None, done_at=row.dismissed_at or row.accepted_at, snoozed_until=row.snoozed_until,
+            can_accept=row.type == SUGGEST_DEAL and row.accepted_at is None and row.dismissed_at is None,
+        ))  # fmt: skip
+    return InboxPage(items=items, counts=await counts(session, user_id))
+
+
+async def change(session: AsyncSession, user_id: uuid.UUID, item_id: uuid.UUID, **values: Any) -> bool:
+    n = NOTIFICATIONS
+    result = await session.execute(update(n).where(n.c.id == item_id, n.c.user_id == user_id).values(**values, updated_at=naive_now()))
+    await session.commit()
+    return bool(result.rowcount)
+
+
+async def read_all(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> int:
+    n = NOTIFICATIONS
+    action = n.c.type.in_(kinds_in("action"))
+    where = [n.c.user_id == user_id, n.c.read_at.is_(None), _open(n), _awake(n), action if box == "action" else ~action]
+    result = await session.execute(update(n).where(*where).values(read_at=naive_now(), updated_at=naive_now()))
+    await session.commit()
+    return result.rowcount or 0

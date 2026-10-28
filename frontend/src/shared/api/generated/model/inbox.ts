@@ -4,12 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { InboxCounts } from './inboxCounts';
+import type { InboxCountsProperty } from './inboxCountsProperty';
 import type { InboundLead } from './inboundLead';
 
 export interface Inbox {
   /** Leads in each status. */
-  counts: InboxCounts;
+  counts: InboxCountsProperty;
   items: InboundLead[];
   total: number;
 }

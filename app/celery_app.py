@@ -13,6 +13,7 @@ celery_app = Celery(
         "app.tasks.tldv_sync",
         "app.tasks.crm_import",
         "app.tasks.personal_email_sync",
+        "app.tasks.alert_rules",
         "app.tasks.cadence_scheduler",
         "app.tasks.sales_reports",
         "app.tasks.weekly_digest",
@@ -130,6 +131,12 @@ celery_app.conf.update(
         "sync-tldv-meetings": {
             "task": "app.tasks.tldv_sync.sync_tldv_meetings",
             "schedule": 300,  # every 5 min — matches tldv_sync_interval_minutes default; task self-throttles internally
+        },
+        # The alert rules the Head of Sales switches on (Settings → Alerts). Hourly:
+        # each alert says itself once, so a run that finds nothing new sends nothing.
+        "run-alert-rules-hourly": {
+            "task": "app.tasks.alert_rules.run_alert_rules",
+            "schedule": crontab(minute=7),
         },
         "sync-all-personal-inboxes": {
             "task": "app.tasks.personal_email_sync.sync_all_personal_inboxes",

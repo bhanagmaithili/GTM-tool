@@ -1,0 +1,74 @@
+"""The built-in alert rules and the settings each one takes. Every rule starts off; nothing about who gets one is hard-coded."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+FieldKind = Literal["number", "people", "weekday"]
+
+
+@dataclass(frozen=True)
+class SettingField:
+    key: str
+    label: str
+    kind: FieldKind
+    default: Any
+    hint: str | None = None
+    unit: str | None = None
+    min: int | None = None
+    max: int | None = None
+
+
+@dataclass(frozen=True)
+class RuleDef:
+    key: str
+    label: str
+    description: str
+    who: str
+    fields: list[SettingField] = field(default_factory=list)
+
+    def defaults(self) -> dict[str, Any]:
+        return {f.key: f.default for f in self.fields}
+
+
+def _people(key: str, label: str, hint: str | None = None) -> SettingField:
+    return SettingField(key, label, "people", [], hint)
+
+
+RULES: list[RuleDef] = [
+    RuleDef("first_meeting_unmarked", "A first meeting isn't marked",
+            "A held first meeting the AE hasn't marked qualified, not qualified or a no-show. Points depend on it.",
+            "The meeting's AE; once the AE's deadline passes, the people below and the meeting's SDR too.",
+            [SettingField("remind_after_hours", "Remind the AE after", "number", 24, unit="hours", min=1, max=168),
+             _people("escalate_to", "Then tell", "Once the AE's deadline passes. The meeting's SDR is told as well.")]),
+    RuleDef("meeting_follow_up_missing", "A deal isn't updated after a meeting",
+            "A held client meeting whose deal hasn't had its next step or stage updated since.",
+            "The deal's AE.",
+            [SettingField("after_hours", "Remind after", "number", 24, unit="hours", min=1, max=168)]),
+    RuleDef("deal_review_due", "A deal has no stage progress",
+            "An opportunity (a deal in the plan's qualified stages) that has sat in one stage this long goes to a deal review, as the comp plan says. Deals already past it when the rule"
+            " is switched on aren't sent in one go; the pipeline's Stalled filter lists them.",
+            "The deal's AE, and a review task for each person below.",
+            [SettingField("days", "After", "number", 30, unit="days", min=1, max=365),
+             SettingField("catch_up_days", "Only deals that passed it in the last", "number", 7, unit="days", min=1, max=365),
+             _people("reviewers", "Review with")]),
+    RuleDef("pipeline_coverage_low", "An AE's pipeline is thin",
+            "Open qualified pipeline under the plan's multiple of next quarter's quota.",
+            "The AE, and the people below. Checked once a week.",
+            [SettingField("weekday", "Check on", "weekday", 0), _people("notify", "Also tell")]),
+    RuleDef("sdr_behind_pace", "An SDR is behind pace",
+            "Points this month under a share of where the pace says they should be by now.",
+            "The SDR, and the people below. At most once a week.",
+            [SettingField("from_day", "Start checking on day", "number", 10, unit="of the month", min=1, max=28),
+             SettingField("pace_line", "When under", "number", 70, unit="% of pace", min=10, max=100), _people("notify", "Also tell")]),
+    RuleDef("plan_milestone", "Someone crosses a plan line",
+            "An SDR passing the plan's monthly lines, or an AE passing the year's lines. Good news, sent once each.",
+            "The person, and the people below.",
+            [_people("notify", "Also tell")]),
+    RuleDef("plan_watch", "Targets missed in a row",
+            "The comp plan's review triggers for SDRs: under the points quota, or under the activity gate, so many months running.",
+            "Only the people below.",
+            [SettingField("quota_months", "Points quota missed", "number", 3, unit="months in a row", min=2, max=12),
+             SettingField("activity_months", "Activity gate missed", "number", 2, unit="months in a row", min=2, max=12), _people("notify", "Tell")]),
+]
+BY_KEY = {rule.key: rule for rule in RULES}

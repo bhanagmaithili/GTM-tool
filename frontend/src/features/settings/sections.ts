@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, Bell, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, Bell, BellRing, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -11,6 +11,7 @@ export type SectionKey =
   | "fields"
   | "targets"
   | "plan"
+  | "alerts"
   | "routing"
   | "outreach"
   | "meetings"
@@ -119,6 +120,15 @@ export const SECTIONS: SectionInfo[] = [
     icon: Target,
     summary: "The FY27 plan's numbers: SDR points and quota, AE quota and ramp, the activity and pipeline gates, and who it covers.",
     keywords: "comp plan compensation quota points m1 m2 m4 motion attainment ramp gate activity pipeline coverage acv fiscal year incentive",
+    access: "read",
+  },
+  {
+    key: "alerts",
+    label: "Alerts",
+    group: "Workspace",
+    icon: BellRing,
+    summary: "Which alerts the CRM sends, who hears, and who it goes to next: unmarked first meetings, stalled deals, thin pipeline, pace.",
+    keywords: "alerts rules reminders escalation notify notifications inbox stalled deal review first meeting qualify pace pipeline coverage milestone pip",
     access: "read",
   },
   {
