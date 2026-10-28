@@ -7,9 +7,11 @@ Branch `claude/rewrite-impl`, built on `claude/crm-fixes` at c044107. Production
 - **Local only.** Not pushed, not on staging, not on production. Each deploy needs the owner's explicit go-ahead (CLAUDE.md, Production safety).
 - **Merge order:** `claude/prod-capture-2026-10-26` and `claude/crm-fixes` reach `main` first; another session owns both. This branch goes on top of them.
 
-Verification on 2026-10-27, local Docker stack:
-- **Backend:** 1,741 tests pass, 2 skipped. That covers the classic suite plus `tests/gtm` on a real, migrated Postgres. `ruff check` is clean.
-- **Frontend:** `tsc` is clean, 242 vitest tests pass, and the build is OK. ESLint has 0 errors and 6 warnings; the CI cap drops from 27 to 6.
+Verification on 2026-10-28, local Docker stack, after main was merged in:
+- **Backend:** 1,850 tests pass, 3 skipped: the classic suite (1,527) plus `tests/gtm` (323) on a real Postgres migrated through the whole chain. `ruff check` is clean.
+- **Frontend:** `tsc` is clean, 289 vitest tests pass, and the build is OK. ESLint has 0 errors and 1 warning.
+- **Migrations:** rehearsed up and back down on a copy of staging's database (see Migrations).
+- **Review:** two independent reviews of the merge, the migrations and main's ported rules; every finding that changes behaviour is fixed, and the rest are listed under Not in this branch.
 - **Browser:** each module was checked against local data at desktop and 375 px.
 - **Zippy:** tested live on Haiku 5.5; the whole test spent about $0.17 of Claude.
 
@@ -19,10 +21,7 @@ Verification on 2026-10-27, local Docker stack:
   - Writes with side effects still go through the classic `/api/v1` endpoints. That covers stage history, alerts, sequences, Instantly, owners and notifications, so all of it behaves as before.
   - New writes live in `gtm`: preferences, picklists, pipeline settings, Zippy, the Data room's new fields, and the lead inbox.
 - **Every page is rebuilt on one design system:** My day, Tasks, Prospects, Calls, Sequences, Accounts, Pipeline and deals, Meetings, Marketing inbound, the new Lead inbox, Sales Analytics, Data room, Zippy, Settings and Team, Login and /dial. Old URLs redirect to the new pages.
-- **Classic frontend.**
-  - The pages folder is gone.
-  - The classic API client keeps only the 15 calls the classic layout makes.
-  - The classic layout itself stays for anyone without the `shell_v2` flag.
+- **Classic frontend: deleted.** Everyone gets the one rebuilt shell. The rebuilt screens reach the classic API only through `src/shared/api/legacy*.ts`.
 - **Classic backend.** All 390 routes are still mounted. These classic behaviours changed:
   - A no-show or reschedule no longer counts as a meeting held.
   - Calendar sync keeps a rep's meeting type unless the invite title changes.
@@ -62,16 +61,18 @@ Main's own three come first (152–154: the marketing channel list, marketing ow
 | 164 | `data_room_items`: description, stages, tags, internal, pinned, uses, last_used_at | Knowledge-pool docs and demo recordings start internal |
 | 165 | `integration_keys`, `inbound_leads` | No |
 | 166 | `lead_routing`; who each accepted lead went to; the pickup reminder's first stage | No |
-| 167 | `report_settings`: which version each scheduled report sends (all start on classic), and the pod rosters, seeded from `app/core/pods.py` | No |
+| 167 | `report_settings`: which version each scheduled report sends (all start on classic), and the pod rosters, seeded from `app/core/pods.py` and the classic call report (who it leaves out of its rows) | No |
 | 168 | `email_never_log`: addresses and domains whose email is never logged | No |
 | 169 | the FY27 sales plan: plan versions, the people it covers, credit records | No |
 | 170 | `notifications.snoozed_until`, `alert_rules` | No |
 | 171 | team knowledge sources and their searchable passages | No |
-| 172 | named permissions, `user_permissions` (seeded for John, Raghav and Annie), the append-only `access_events` log | Roles keep exactly what they had |
+| 172 | named permissions, `user_permissions` (seeded for John, Raghav and Annie), the append-only `access_events` log | Roles keep exactly what they had; the downgrade takes back exactly what it added |
 | 173 | sequences rebuilt: versions, step runs, sending settings | Every sequence becomes version 1; enrollments get their version and sender; open step tasks become runs |
 | 174 | — | Still-open inbox items of retired alert kinds move to Done (kept, marked read) |
 
-**Rehearse these on a restored copy of production first (PLAN §7.3).** The audit triggers write an `audit_log` row for every change to an account, prospect or deal, from either app; the columns jobs rewrite constantly are left out. Measure two things there:
+**Rehearsed on a copy of staging (2026-10-28):** main's 154 with 7,000 prospects of sample data. 154 → 174 took under a second and left every existing table with exactly its rows; 174 → 154 then restored every schema object and every row value. Staging had no sequences, so 173's downgrade still needs a run on real sequence data.
+
+**Rehearse these on a restored copy of production too (PLAN §7.3).** The audit triggers write an `audit_log` row for every change to an account, prospect or deal, from either app; the columns jobs rewrite constantly are left out. Measure two things there:
 - how long the nightly jobs take with the triggers on;
 - how fast `audit_log` grows.
 
@@ -79,8 +80,7 @@ The `ALTER TABLE … ADD COLUMN … DEFAULT` steps on `companies` and `contacts`
 
 ## Feature flags
 
-- `shell_v2`: the new sidebar, command palette and account menu. It's the only flag the app still reads, and it's on for nobody until someone enables it. Enable it per person (`feature_flags.user_ids`) for the pilot, then for everyone (`enabled_for_all`). Turning it off brings back the classic layout around the same pages.
-- `accounts_v2`, `prospects_v2` and `deals_v2` rows exist but nothing reads them; those modules are live for everyone.
+- None the app reads. The `shell_v2`, `accounts_v2`, `prospects_v2` and `deals_v2` rows exist, but the classic screens they switched between are deleted, so everything is live for everyone.
 
 ## Settings and environment
 
@@ -145,6 +145,11 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
   - A lead goes to whoever already works its account; otherwise it rotates by the account's country, with US-only reps (Mahesh, Dyuthith) skipping accounts outside the US.
   - Picked up means the rep's own first call, email, LinkedIn or WhatsApp message, within 4 working hours of their own hours; then the rep is reminded and, a working hour later, Annie.
   - John sets all of it in Settings → Lead routing. The pickup rule replaces the classic 24-hour reminder only once he switches it on.
+- **From the 2026-10-28 reviews, left for later:**
+  - accepting an inbox lead onto a regular or shared account adds a plain sales prospect, while Add lead marks it and shares the account (main's rule): the owner decides which;
+  - a shared account's marketing AE and SDR get their edit tools on the account page, not yet in the Accounts list;
+  - History pairs the two logs' rows by database transaction, which a restored dump renumbers: after a restore, older entries lose their "via" tag;
+  - nobody's name is kept for a channel-list edit (main kept none either).
 - **Owner decisions still open:**
   - a lifecycle/MQL model, and an MQL deal per account or per person;
   - a pickup clock for leads that land in an account a rep already owns (classic never had one there);
@@ -152,17 +157,19 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
 
 ## Deploy plan (only on the owner's instruction)
 
-1. **Build.** Build both images from one commit of this branch, after the merges above. Check the live image's contents, not just its tag; FE and BE have shipped from different trees before.
+1. **Build.** Build both images from one commit of this branch, after the merges above, in a clean worktree of that commit (`git worktree add --detach`). A working tree would bake in untracked local files and other work in progress. Check the live image's contents, not just its tag; FE and BE have shipped from different trees before.
 2. **Staging.**
-   - Run `helm upgrade` with `--reset-then-reuse-values`, as in [RELEASE_NOTES_CRM_FIXES_2026-10.md](RELEASE_NOTES_CRM_FIXES_2026-10.md); Alembic goes to 174: from 154 when production already has main's migrations, otherwise from 151.
-   - Smoke-test the flows in WHATS_NEW.md, with `shell_v2` on for one test user.
-3. **Rehearsal.** Run the migrations on a restored production copy, recording timings, `audit_log` growth and record counts.
+   - Staging runs the repo's `helm/beacon-crm` chart: pass `values-staging.yaml` and the staging secrets file, and set all five workloads' images (the crm-deployment skill has the command). Alembic goes to 174: from 154 when the database already has main's migrations, otherwise from 151.
+   - Staging is shared: whoever deploys main there next needs it rolled back first (step 6).
+   - Smoke-test the flows in WHATS_NEW.md.
+3. **Rehearsal.** Done on a staging copy (see Migrations). On a restored production copy, record timings, `audit_log` growth and record counts, and round-trip 173 on real sequences.
 4. **Production.**
    - Take a fresh `pg_dump -Fc`, restore it and check it.
    - Upgrade the same way as staging.
    - Compare record counts before and after, and check the logs for errors.
-5. **Pilot.** Turn on `shell_v2` for the owner and two or three reps for at least three business days (PLAN §7.4 step 4), then for everyone.
+5. **Pilot.** There's no per-person switch any more: the classic screens are deleted, so a release reaches everyone at once. Pilot on staging with the owner and two or three reps first (PLAN §7.4 step 4).
 6. **Rollback.**
-   - Redeploy the `crmfixes2` images (backend and frontend `v0.261026-0987804-crmfixes2`).
-   - The migrations are additive and their columns have defaults, so that build runs on the new schema; no downgrade is needed.
-   - Turning `shell_v2` off alone restores the classic layout.
+   - **Downgrade first, then redeploy.** The backend's start-up step runs `alembic upgrade head`, and a build that doesn't know revision 174 stops there on a database at 174. Redeploying an older image alone leaves the backend unable to start.
+   - From the rewrite's image, run `alembic downgrade 154` (`151` where main's three never ran), then redeploy the previous images (`crmfixes2` on production: backend and frontend `v0.261026-0987804-crmfixes2`).
+   - The downgrade drops the rewrite's tables, and with them everything written only there since the deploy: change history, alert rules, sequence versions and runs, Zippy threads.
+   - Don't run an older build on the new schema instead: 173 changed existing sequence steps, which that build's sequence runner can't read.

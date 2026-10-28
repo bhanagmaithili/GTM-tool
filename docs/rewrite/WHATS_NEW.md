@@ -33,7 +33,7 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 - The filters you use daily are always visible. The counts (due today, overdue, never called, called 3+, meetings, opened email, no email) filter the list when you click them.
 - Choose, hide and reorder your columns; the CRM remembers them for you on any device.
 - Change status and owner right in the list. Select everything that matches a filter, then enrich, claim (reps), assign (admins), export, or add to a sequence.
-- **The prospect page** has Call, Email and LinkedIn at the top and call prep before you dial. Details are edited in place, and every enriched value says where it came from and when. The timeline has a comment box, and History shows who changed what and why.
+- **The prospect page** has Call, Email and LinkedIn at the top and call prep before you dial. Details are edited in place, and every enriched value says where it came from and when. The timeline has a comment box, and History shows who added, changed or deleted the prospect, when, and how (an upload, a bulk change, an assignment), including what the old activity log recorded before this release.
 - **Find people** on an account searches by title, seniority and location, shows who's already a prospect, and adds the ones worth working.
 
 ## Calls
@@ -105,6 +105,9 @@ During the pilot, some people still see the old sidebar around the new pages. Th
   - marketing's pipeline.
 
   Every number opens its records and exports to CSV.
+- **Shared accounts**: when a regular account gets a Marketing Inbound lead, it stays in Accounts with its sales AE and SDR, and also shows in Marketing Inbound with its own marketing AE and SDR. Assigning it from Marketing Inbound sets the marketing pair, and moves only the marketing prospects.
+- **The marketing role** works Marketing Inbound with admin-level rights (adding, importing and assigning leads, editing and deleting marketing records), and only there.
+- **Channels and their options**: when you add a lead or a deal, a channel with options (a campaign, an ad set) asks which one. Anyone can add or rename a channel or an option from **Edit channels and their options** beside the dropdown; renaming an option updates every lead and deal using it.
 - **Lead inbox** (new): website forms, LinkedIn lead forms and event lists land here first. Each lead shows whether it's already a prospect, which account it matches, or that its company is new. **Accept** adds it the same way as adding a prospect by hand; **Reject** keeps it with a reason. **Import a list** takes any CSV from an event tool. Nothing reaches the CRM until someone accepts it. The approvers named in Lead routing can work it, and an alert (off until an admin switches it on) tells them when a lead is waiting.
 
 ## Sales Analytics
@@ -130,14 +133,14 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 
 Settings is one searchable page, grouped by job: your account, sales process, team and access, AI and knowledge, data and delivery, and admin tools.
 - **Pipeline**: each stage's funnel step, stall limit, win odds and rules. Closed Won can ask for the first-year ACV, which the AE plan counts.
-- **Fields & options**: every picklist (statuses, sources, dispositions, templates, Data room categories).
+- **Fields & options**: every picklist (statuses, sources, dispositions, templates, Data room categories, marketing channels and their options).
 - **Sales plan**: every target, from SDR points and quotas to the weekly and monthly scorecard targets and colours. **General** holds the workspace time zone.
 - **Sequences**: sending hours and days, the daily cap per mailbox, holidays, and each mailbox's bounces (a mailbox that bounces too much pauses until someone resumes it).
-- **Reports**: preview any report, send a test to yourself, then the team. Each report has a rebuilt version that counts calls, meetings booked and emails the same way everywhere; **Compare** shows it beside the classic one for the same period, and its switch makes the scheduled email the rebuilt one. The pod rosters are edited here too.
+- **Reports**: preview any report, send a test to yourself, then the team. Each report has a rebuilt version that counts calls, meetings booked and emails the same way everywhere; **Compare** shows it beside the classic one for the same period, and its switch makes the scheduled email the rebuilt one. The pod rosters are edited here too, including who stays on a pod but out of its call report (an AE who doesn't call).
 - **Integrations**: the report sender, tl;dv, Zippy's calendar, and **Inbound leads** keys for the website and LinkedIn senders.
 - **Roles & permissions**.
 - **AI usage**: spend by person, feature and day, plus the monthly limit.
-- **Team**, with **Team mailboxes** (whose Gmail is connected and syncing) and the never-log list for everyone's mailbox; **Trash**, job health and the danger zone.
+- **Team**, with **Team mailboxes** (whose Gmail is connected and syncing) and the never-log list for everyone's mailbox; **Trash** (now with deleted prospects and their history), job health and the danger zone.
 
 Changes take effect without a release.
 
