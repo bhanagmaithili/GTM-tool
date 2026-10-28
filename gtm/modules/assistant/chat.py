@@ -14,6 +14,7 @@ import anthropic
 from gtm.modules.assistant import engine, prompt, service
 from gtm.modules.assistant.insights import TOOLS as INSIGHTS
 from gtm.modules.assistant.knowledge_reads import TOOLS as KNOWLEDGE
+from gtm.modules.assistant.plan_reads import TOOLS as PLAN
 from gtm.modules.assistant.lookup import local_now
 from gtm.modules.assistant.models import ActionRecord, MessageRecord
 from gtm.modules.assistant.playbooks import Playbook
@@ -28,7 +29,7 @@ from gtm.platform.db import SessionFactory
 
 logger = logging.getLogger(__name__)
 
-TOOLS = {tool.name: tool for tool in [*READS, *INSIGHTS, *KNOWLEDGE, *WRITES]}
+TOOLS = {tool.name: tool for tool in [*READS, *INSIGHTS, *KNOWLEDGE, *PLAN, *WRITES]}
 # Declared once, in a fixed order, so the cached prefix never changes.
 DECLARED = [declare(tool) for tool in TOOLS.values()]
 PROBLEM = "Zippy hit a problem answering. Try again."

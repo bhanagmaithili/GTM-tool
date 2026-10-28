@@ -50,10 +50,15 @@ async def test_editors_add_sources_and_each_role_searches_only_its_own(api, db_s
     admin, sdr, ae = await _people(db_session)
     assert (await _add(api, sdr, title="Mine", text=SOP)).status_code == 403
     assert (await _add(api, admin, title="Sales SOP", text=SOP)).status_code == 201
-    assert (await _add(api, admin, title="AE discovery", text=AE_ONLY, audience=["ae"])).status_code == 201
+    ae_only = await _add(api, admin, title="AE discovery", text=AE_ONLY, audience=["ae"])
+    assert ae_only.status_code == 201
 
+    # The page shows each person the sources their Zippy reads, and no others.
     listing = (await api.get("/api/v2/knowledge/sources", headers=bearer(sdr))).json()
-    assert {s["title"] for s in listing["items"]} == {"Sales SOP", "AE discovery"} and listing["can_edit"] is False
+    assert {s["title"] for s in listing["items"]} == {"Sales SOP"} and listing["can_edit"] is False
+    assert (await api.get(f"/api/v2/knowledge/sources/{ae_only.json()['id']}", headers=bearer(sdr))).status_code == 404
+    assert (await api.get(f"/api/v2/knowledge/sources/{ae_only.json()['id']}", headers=bearer(ae))).status_code == 200
+    assert {s["title"] for s in (await api.get("/api/v2/knowledge/sources", headers=bearer(admin))).json()["items"]} == {"Sales SOP", "AE discovery"}
 
     async def titles(token, q):
         return [hit["title"] for hit in (await api.get("/api/v2/knowledge/search", params={"q": q}, headers=bearer(token))).json()]

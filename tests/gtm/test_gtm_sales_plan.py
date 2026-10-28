@@ -150,3 +150,26 @@ async def test_only_admins_and_the_sales_head_change_the_plan_or_see_the_team(ap
     assert (await api.get("/api/v2/plan/team", headers=bearer(admin))).status_code == 200
     bad = {**body, "settings": {**changed, "qualify_cutoff_days": 1}}
     assert (await api.put("/api/v2/plan/settings", json=bad, headers=bearer(admin))).status_code == 422
+
+
+async def test_zippy_reads_your_own_plan_and_only_managers_read_someone_elses(api, db_session):
+    import uuid as _uuid
+
+    from gtm.modules.assistant.plan_reads import PlanParams, get_plan
+    from gtm.modules.assistant.toolkit import ToolContext
+    from gtm.platform.auth import Actor
+
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    sdr = await make_user(db_session, role="sdr", name="Mahesh Rao")
+    ae = await make_user(db_session, role="ae", name="Sandeep Sinha")
+    await _on_plan(api, admin, (sdr, "sdr", None), (ae, "ae", None))
+
+    def context(user, role, capabilities=frozenset()):
+        return ToolContext(session=db_session, actor=Actor(user_id=user, email="x@beacon.test", name="X", role=role, capabilities=capabilities),
+                           tz="UTC", thread_id=_uuid.uuid4())  # fmt: skip
+
+    mine = await get_plan(context(sdr, "sdr"), PlanParams())
+    assert mine["measured_as"] == "sdr" and mine["sdr"]["quota"] == 15 and mine["plan"]["points_per_motion"] == {"M1": 2, "M2": 1, "M4": 1}
+    assert "error" in await get_plan(context(sdr, "sdr"), PlanParams(person="Sandeep"))
+    theirs = await get_plan(context(ae, "admin"), PlanParams(person="sandeep"))
+    assert theirs["person"] == "Sandeep Sinha" and theirs["ae"]["year"]["quota_usd"] == 1400000

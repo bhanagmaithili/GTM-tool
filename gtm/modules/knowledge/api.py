@@ -44,8 +44,8 @@ async def upload_knowledge_pdf(body: KnowledgePdfUpload, session: DbSession, act
 
 
 @router.get("/sources/{source_id}", response_model=KnowledgeSourceDetail)
-async def get_knowledge_source(source_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> KnowledgeSourceDetail:
-    return await service.detail(session, source_id)
+async def get_knowledge_source(source_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> KnowledgeSourceDetail:
+    return await service.detail(session, actor, source_id)
 
 
 @router.patch("/sources/{source_id}", response_model=KnowledgeSource)

@@ -39,6 +39,11 @@ PLAYBOOKS = [
     Playbook("plan_day", "Plan my day", "What should I focus on today?",
              "Use my_day. Give the five things that matter most today in order, each with why and a link; then anything overdue worth "
              "dropping. Offer tasks for anything missing, as cards.", "home"),
+    Playbook("plan_standing", "Where do I stand?", "Where do I stand on my plan this month, and what do I need to hit the next line?",
+             "Use get_plan. Lead with the number that matters (an SDR's points against quota, an AE's first-year ACV against the quarter) and "
+             "the next line to reach. Say what it takes in plain counts (e.g. two M1 meetings or three M2s), using the plan's points per motion. "
+             "Flag first meetings waiting on an AE's call, and which activity target is furthest behind the gate. Never mention pay or money "
+             "a rep earns; the CRM counts attainment only.", "home", ("ae", "sdr", "admin", "superadmin")),
     Playbook("call_first", "Who should I call first?", "Who should I call first right now?",
              "Use list_prospects (my follow-ups due today or overdue, then ones never called with a phone). Prefer people whose time zone "
              "is in business hours now. Give up to eight, each with one line on why and what to open with.", "home", ("sdr", "agency", "admin", "superadmin")),

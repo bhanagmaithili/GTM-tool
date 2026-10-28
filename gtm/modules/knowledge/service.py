@@ -56,6 +56,11 @@ def audiences(actor: Actor) -> frozenset[str]:
     return frozenset({"everyone"})
 
 
+def can_see(actor: Actor, row: SourceRecord) -> bool:
+    """A source is only for its audience: the page shows a person the same sources their Zippy reads."""
+    return bool(audiences(actor) & set(row.audience or []))
+
+
 def _audience(values: list[str]) -> list[str]:
     picked = [value for value in AUDIENCES if value in values]
     return ["everyone"] if "everyone" in picked else picked
@@ -136,7 +141,7 @@ def brief_used(rows: list[SourceRecord]) -> dict[str, int]:
 
 
 async def library(session: AsyncSession, actor: Actor) -> KnowledgeLibrary:
-    rows = list(await session.scalars(select(SourceRecord).order_by(SourceRecord.created_at.desc())))
+    rows = [row for row in await session.scalars(select(SourceRecord).order_by(SourceRecord.created_at.desc())) if can_see(actor, row)]
     people = await _people(session, rows)
     return KnowledgeLibrary(
         items=[_view(row, people) for row in rows], can_edit=can_edit(actor), kinds=await picklists.options(session, ENTITY, "kind"),
@@ -144,8 +149,10 @@ async def library(session: AsyncSession, actor: Actor) -> KnowledgeLibrary:
     )  # fmt: skip
 
 
-async def detail(session: AsyncSession, source_id: uuid.UUID) -> KnowledgeSourceDetail:
+async def detail(session: AsyncSession, actor: Actor, source_id: uuid.UUID) -> KnowledgeSourceDetail:
     row = await get_source(session, source_id)
+    if not can_see(actor, row):
+        raise NotFound("That source doesn't exist, or it was removed.")
     base = await view(session, row)
     return KnowledgeSourceDetail(**base.model_dump(), brief=row.brief, preview=row.content[:PREVIEW], text=row.content if row.origin == "text" else None)
 
