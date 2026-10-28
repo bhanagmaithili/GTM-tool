@@ -1,5 +1,4 @@
 """Prospect activity log: what the mapper listeners record."""
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 from uuid import uuid4
 

@@ -1,4 +1,4 @@
-"""Inbound leads and the keys their senders use (migration 162)."""
+"""Inbound leads and the keys their senders use (migration 165)."""
 from __future__ import annotations
 
 import uuid
@@ -54,6 +54,6 @@ class InboundLeadRecord(Base):
     imported_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     decided_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Who an accepted lead went to, and why (migration 163): works_account, works_prospects, rotation or chosen.
+    # Who an accepted lead went to, and why (migration 166): works_account, works_prospects, rotation or chosen.
     assigned_to_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     routing_reason: Mapped[str | None] = mapped_column(String(40))

@@ -117,4 +117,4 @@ How it was checked:
    - It skips a reply that came into their own Gmail, where they already have it.
    - Instantly replies land outside Gmail, so those always reach them.
    - Opens and clicks never alert. Apple Mail opens every email and link scanners click every link, so both fire without a person, and sequences send plain text without tracking anyway.
-5. **Old inbox items of retired types: moved to Done.** Migration 171 marks any still-open ones done and read, without deleting them, so they stop sitting in Needs action. Its downgrade reopens them.
+5. **Old inbox items of retired types: moved to Done.** Migration 174 marks any still-open ones done and read, without deleting them, so they stop sitting in Needs action. Its downgrade reopens them.

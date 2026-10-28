@@ -6,16 +6,16 @@
   order, behaviour flags). A field without a row uses the defaults in code, so
   nothing has to be configured before the CRM is useful.
 
-Revision ID: 156
-Revises: 155
+Revision ID: 159
+Revises: 158
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "156"
-down_revision = "155"
+revision = "159"
+down_revision = "158"
 branch_labels = None
 depends_on = None
 

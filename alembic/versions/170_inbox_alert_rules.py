@@ -7,16 +7,16 @@
   and who it escalates to. Every rule starts switched off, so nobody gets a new alert until the
   Head of Sales turns it on in Settings.
 
-Revision ID: 167
-Revises: 166
+Revision ID: 170
+Revises: 169
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "167"
-down_revision = "166"
+revision = "170"
+down_revision = "169"
 branch_labels = None
 depends_on = None
 

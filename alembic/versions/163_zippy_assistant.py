@@ -15,16 +15,16 @@
 The classic ``zippy_conversations`` and ``zippy_messages`` tables stay as they
 are for the classic app.
 
-Revision ID: 160
-Revises: 159
+Revision ID: 163
+Revises: 162
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "160"
-down_revision = "159"
+revision = "163"
+down_revision = "162"
 branch_labels = None
 depends_on = None
 

@@ -3,14 +3,14 @@
 The new navigation, command palette and account menu wrap every page, classic
 ones included, so they roll out on their own flag rather than with a module.
 
-Revision ID: 155
-Revises: 154
+Revision ID: 158
+Revises: 157
 Create Date: 2026-10-27
 """
 from alembic import op
 
-revision = "155"
-down_revision = "154"
+revision = "158"
+down_revision = "157"
 branch_labels = None
 depends_on = None
 

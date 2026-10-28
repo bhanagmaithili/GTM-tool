@@ -13,16 +13,16 @@ a call, debrief one, or answer with the team's own playbook instead of general a
 - ``knowledge_chunks``: each document cut into passages with a full-text index, which is how Zippy
   searches them. Postgres does the matching, so a search costs nothing.
 
-Revision ID: 168
-Revises: 167
+Revision ID: 171
+Revises: 170
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "168"
-down_revision = "167"
+revision = "171"
+down_revision = "170"
 branch_labels = None
 depends_on = None
 

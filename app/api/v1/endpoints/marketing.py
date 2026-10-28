@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import aliased
 
-from app.core.dependencies import AdminOrMarketingUser, AdminUser, CurrentUser, DBSession
+from app.core.dependencies import AdminOrMarketingUser, CurrentUser, DBSession
 from app.models.company import Company
 from app.models.company_stage_milestone import CompanyStageMilestone
 from app.models.contact import Contact

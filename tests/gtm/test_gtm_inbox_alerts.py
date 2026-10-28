@@ -175,12 +175,12 @@ async def test_the_deal_review_waits_as_long_as_the_sales_plan_says(api, db_sess
     assert "for 20 days" in rule["description"] and [f["key"] for f in rule["fields"]] == ["catch_up_days", "reviewers"]
 
 
-def _migration_171():
+def _migration_174():
     import importlib.util
     from pathlib import Path
 
-    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "171_retired_alerts_done.py"
-    spec = importlib.util.spec_from_file_location("migration_171", path)
+    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "174_retired_alerts_done.py"
+    spec = importlib.util.spec_from_file_location("migration_174", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)  # type: ignore[union-attr]
     return module
@@ -189,7 +189,7 @@ def _migration_171():
 async def test_items_of_retired_kinds_move_to_done_and_nothing_else_does(api, db_session):
     from gtm.modules.inbox.kinds import RETIRED
 
-    migration = _migration_171()
+    migration = _migration_174()
     assert set(migration.RETIRED) == set(RETIRED)  # the frozen list is every retired kind
     me = await make_user(db_session, role="ae")
     old = await _note(db_session, me, "hot_prospect", "Hot prospect: Ada")

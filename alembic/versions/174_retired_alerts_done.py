@@ -4,8 +4,8 @@ The types are the classic home page's insight cards and events that are activity
 gtm/modules/inbox/kinds.py; the list here is frozen as it was). Every row stays, unread ones are marked read, and Done
 shows them under this migration's date, which the downgrade uses to open them again.
 
-Revision ID: 171
-Revises: 170
+Revision ID: 174
+Revises: 173
 Create Date: 2026-10-28
 """
 from datetime import datetime
@@ -13,8 +13,8 @@ from datetime import datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "171"
-down_revision = "170"
+revision = "174"
+down_revision = "173"
 branch_labels = None
 depends_on = None
 

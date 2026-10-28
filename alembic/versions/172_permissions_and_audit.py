@@ -11,8 +11,8 @@
   wipes and integration keys. A trigger refuses updates and deletes, and the people it names aren't foreign keys,
   so removing a teammate leaves their entries as they were.
 
-Revision ID: 169
-Revises: 168
+Revision ID: 172
+Revises: 171
 Create Date: 2026-10-27
 """
 import json
@@ -21,8 +21,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "169"
-down_revision = "168"
+revision = "172"
+down_revision = "171"
 branch_labels = None
 depends_on = None
 

@@ -10,16 +10,16 @@ old ``zippy_only_email_sync`` key stays in the sync settings JSON, which nothing
   mailbox and is kept by admins and the sales head; a row with one applies only to that person's
   mailbox, so anyone can keep a personal correspondent out of the CRM.
 
-Revision ID: 165
-Revises: 164
+Revision ID: 168
+Revises: 167
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "165"
-down_revision = "164"
+revision = "168"
+down_revision = "167"
 branch_labels = None
 depends_on = None
 

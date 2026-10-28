@@ -18,8 +18,8 @@ the plan counts and shows each person their points and attainment.
   (a multi-year contract), and ``deals.founder_role``: whether the CEO sourced the deal (the AE
   keeps the credit) or closed it himself (no quota credit).
 
-Revision ID: 166
-Revises: 165
+Revision ID: 169
+Revises: 168
 Create Date: 2026-10-27
 """
 import json
@@ -28,8 +28,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "166"
-down_revision = "165"
+revision = "169"
+down_revision = "168"
 branch_labels = None
 depends_on = None
 

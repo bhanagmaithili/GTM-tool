@@ -6,8 +6,8 @@
 - ``pods``: the pod rosters, by email, seeded from the hard-coded lists in app/core/pods.py so the
   rebuilt pod reports cover exactly the same reps.
 
-Revision ID: 164
-Revises: 163
+Revision ID: 167
+Revises: 166
 Create Date: 2026-10-27
 """
 import json
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "164"
-down_revision = "163"
+revision = "167"
+down_revision = "166"
 branch_labels = None
 depends_on = None
 

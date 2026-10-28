@@ -3,16 +3,16 @@
 The UI polls a run until it finishes; failed runs keep their error so they
 can be retried and inspected.
 
-Revision ID: 154
-Revises: 153
+Revision ID: 157
+Revises: 156
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "154"
-down_revision = "153"
+revision = "157"
+down_revision = "156"
 branch_labels = None
 depends_on = None
 

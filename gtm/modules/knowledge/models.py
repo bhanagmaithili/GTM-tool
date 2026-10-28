@@ -1,4 +1,4 @@
-"""Team knowledge sources and their searchable passages (migration 168)."""
+"""Team knowledge sources and their searchable passages (migration 171)."""
 from __future__ import annotations
 
 import uuid

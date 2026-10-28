@@ -11,16 +11,16 @@
 
 Nothing existing changes: no company, prospect or deal is written until a person accepts a lead.
 
-Revision ID: 162
-Revises: 161
+Revision ID: 165
+Revises: 164
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "162"
-down_revision = "161"
+revision = "165"
+down_revision = "164"
 branch_labels = None
 depends_on = None
 

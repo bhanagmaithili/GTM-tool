@@ -8,16 +8,16 @@ sequence plan in enrichment_data) stay out of the history.
 
 ``enrichment_runs`` now records runs for a prospect as well as an account.
 
-Revision ID: 157
-Revises: 156
+Revision ID: 160
+Revises: 159
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "157"
-down_revision = "156"
+revision = "160"
+down_revision = "159"
 branch_labels = None
 depends_on = None
 

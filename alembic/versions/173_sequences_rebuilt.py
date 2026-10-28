@@ -16,8 +16,8 @@
 Existing sequences become version 1. Their steps move onto it unchanged, except that personal email steps become
 "review before sending" and Instantly email steps become Instantly hand-offs. Each enrollment's step tasks become runs.
 
-Revision ID: 170
-Revises: 169
+Revision ID: 173
+Revises: 172
 Create Date: 2026-10-28
 """
 import json
@@ -28,8 +28,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "170"
-down_revision = "169"
+revision = "173"
+down_revision = "172"
 branch_labels = None
 depends_on = None
 

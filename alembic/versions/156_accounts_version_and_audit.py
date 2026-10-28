@@ -5,15 +5,15 @@ whenever any writer changes the row, legacy code included, so the rebuilt
 record page can detect a conflicting edit and answer 409.
 Bulky machine-written JSON columns stay out of the audit diff.
 
-Revision ID: 153
-Revises: 152
+Revision ID: 156
+Revises: 155
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "153"
-down_revision = "152"
+revision = "156"
+down_revision = "155"
 branch_labels = None
 depends_on = None
 

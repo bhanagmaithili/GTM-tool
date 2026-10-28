@@ -22,7 +22,7 @@ class MarketingAssignmentReminder(SQLModel, table=True):
     # pending | sent | cancelled
     status: str = Field(default="pending", index=True)
     sent_at: Optional[datetime] = None
-    # The lead pickup rule's first stage (the rep's own reminder), before the approvers' alert (migration 163).
+    # The lead pickup rule's first stage (the rep's own reminder), before the approvers' alert (migration 166).
     rep_reminded_at: Optional[datetime] = None
     cancelled_reason: Optional[str] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)

@@ -4,14 +4,14 @@ Every change to a deal, from either app, lands in ``audit_log`` with who made
 it, so the rebuilt deal page can show its history. Columns that jobs rewrite on
 a schedule (health, stage age, last activity, AI task bookkeeping) stay out.
 
-Revision ID: 159
-Revises: 158
+Revision ID: 162
+Revises: 161
 Create Date: 2026-10-27
 """
 from alembic import op
 
-revision = "159"
-down_revision = "158"
+revision = "162"
+down_revision = "161"
 branch_labels = None
 depends_on = None
 

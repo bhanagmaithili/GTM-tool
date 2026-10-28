@@ -130,7 +130,7 @@ _SET_AUDIT_ACTOR = text("SELECT set_config('gtm.actor_id', :actor, true)")
 
 
 def _name_audit_actor(sess, transaction, connection):
-    """Tell the audit trigger (alembic 152) who is writing.
+    """Tell the audit trigger (alembic 155) who is writing.
 
     set_config(..., true) lasts one transaction, so it is re-applied each time
     a signed-in request's session begins one; record history then names the

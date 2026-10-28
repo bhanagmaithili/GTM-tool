@@ -10,16 +10,16 @@
 - ``marketing_assignment_reminders.rep_reminded_at``: the new rule's first stage (the rep's own
   reminder) before the approvers' alert, which keeps using ``status``/``sent_at``.
 
-Revision ID: 163
-Revises: 162
+Revision ID: 166
+Revises: 165
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "163"
-down_revision = "162"
+revision = "166"
+down_revision = "165"
 branch_labels = None
 depends_on = None
 

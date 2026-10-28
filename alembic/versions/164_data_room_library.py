@@ -13,16 +13,16 @@ category, thumbnail and creator):
 - ``pinned``: shown first.
 - ``uses`` and ``last_used_at``: opened or copied, to rank what people reach for.
 
-Revision ID: 161
-Revises: 160
+Revision ID: 164
+Revises: 163
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "161"
-down_revision = "160"
+revision = "164"
+down_revision = "163"
 branch_labels = None
 depends_on = None
 

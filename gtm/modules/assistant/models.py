@@ -1,4 +1,4 @@
-"""Zippy's own tables: conversations, their turns, and the changes Zippy proposes (migration 160)."""
+"""Zippy's own tables: conversations, their turns, and the changes Zippy proposes (migration 163)."""
 from __future__ import annotations
 
 import uuid

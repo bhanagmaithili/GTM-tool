@@ -36,7 +36,7 @@ def test_pasted_links_preview_the_way_each_service_allows(url, kind, preview, th
 async def test_the_page_reads_classic_items_with_their_categories_and_the_pipeline(api, db_session):
     maithili = await make_user(db_session, role="ae", name="Maithili Rao")
     added = dt.datetime(2026, 8, 17, 10, 0)
-    # A row as the classic app wrote it, before migration 161's columns existed.
+    # A row as the classic app wrote it, before migration 164's columns existed.
     await insert_row(db_session, "data_room_items", category="decks", title="Beacon pitch deck", embed_url="https://docs.google.com/presentation/d/1PitchDeck123/preview",
                      created_by_id=maithili, created_at=added, updated_at=added)  # fmt: skip
 

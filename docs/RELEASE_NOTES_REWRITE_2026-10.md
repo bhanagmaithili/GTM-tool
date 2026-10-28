@@ -41,26 +41,35 @@ Verification on 2026-10-27, local Docker stack:
     - a prospect answering an email we sent counts as a reply (`event_type: reply_received`, `reply_via: mailbox`) and ends their sequence;
     - email sent from the CRM is stored under its real Message-ID, and the sync adopts older rows, so it is no longer logged twice.
 
-## Migrations 152–165
+## Migrations 152–174
 
-Every upgrade step only adds things, and existing rows keep their values; every new column has a database default.
+Main's own three come first (152–154: the marketing channel list, marketing owners on shared accounts, and the prospect activity log); production may already be on 154. The rewrite's twenty follow, renumbered after them on 2026-10-28 (they were 152–171 before main took those numbers). Every step only adds things, and existing rows keep their values, except where the last column says otherwise; every new column has a database default.
 
 | # | Adds | Touches existing data |
 |---|---|---|
-| 152 | `feature_flags`, `audit_log`, `gtm_audit_row()`, `gtm_bump_version()` | No |
-| 153 | `companies.version`, version and audit triggers on `companies` | Every account gets version 1 |
-| 154 | `enrichment_runs` | No |
-| 155 | the `shell_v2` flag (enabled for nobody) | No |
-| 156 | `user_preferences`, `picklists` | No |
-| 157 | `contacts.version`, version and audit triggers on `contacts`; prospect enrichment runs | Every prospect gets version 1 |
-| 158 | the `prospects_v2` flag (no longer read) | No |
-| 159 | audit trigger on `deals`; the `deals_v2` flag (no longer read) | No |
-| 160 | `assistant_threads`, `assistant_messages`, `assistant_actions`, `ai_calls`, `ai_settings` | No |
-| 161 | `data_room_items`: description, stages, tags, internal, pinned, uses, last_used_at | Knowledge-pool docs and demo recordings start internal |
-| 162 | `integration_keys`, `inbound_leads` | No |
-| 163 | `lead_routing`; who each accepted lead went to; the pickup reminder's first stage | No |
-| 164 | `report_settings`: which version each scheduled report sends (all start on classic), and the pod rosters, seeded from `app/core/pods.py` | No |
-| 165 | `email_never_log`: addresses and domains whose email is never logged | No |
+| 152 | (main) the editable marketing channel list | No |
+| 153 | (main) separate marketing AE and SDR on shared accounts, and the shared-account marker | See main's release notes |
+| 154 | (main) the prospect activity log | Backfills one "Added" entry per prospect |
+| 155 | `feature_flags`, `audit_log`, `gtm_audit_row()`, `gtm_bump_version()` | No |
+| 156 | `companies.version`, version and audit triggers on `companies` | Every account gets version 1 |
+| 157 | `enrichment_runs` | No |
+| 158 | the `shell_v2` flag (no longer read) | No |
+| 159 | `user_preferences`, `picklists` | No |
+| 160 | `contacts.version`, version and audit triggers on `contacts`; prospect enrichment runs | Every prospect gets version 1 |
+| 161 | the `prospects_v2` flag (no longer read) | No |
+| 162 | audit trigger on `deals`; the `deals_v2` flag (no longer read) | No |
+| 163 | `assistant_threads`, `assistant_messages`, `assistant_actions`, `ai_calls`, `ai_settings` | No |
+| 164 | `data_room_items`: description, stages, tags, internal, pinned, uses, last_used_at | Knowledge-pool docs and demo recordings start internal |
+| 165 | `integration_keys`, `inbound_leads` | No |
+| 166 | `lead_routing`; who each accepted lead went to; the pickup reminder's first stage | No |
+| 167 | `report_settings`: which version each scheduled report sends (all start on classic), and the pod rosters, seeded from `app/core/pods.py` | No |
+| 168 | `email_never_log`: addresses and domains whose email is never logged | No |
+| 169 | the FY27 sales plan: plan versions, the people it covers, credit records | No |
+| 170 | `notifications.snoozed_until`, `alert_rules` | No |
+| 171 | team knowledge sources and their searchable passages | No |
+| 172 | named permissions, `user_permissions` (seeded for John, Raghav and Annie), the append-only `access_events` log | Roles keep exactly what they had |
+| 173 | sequences rebuilt: versions, step runs, sending settings | Every sequence becomes version 1; enrollments get their version and sender; open step tasks become runs |
+| 174 | — | Still-open inbox items of retired alert kinds move to Done (kept, marked read) |
 
 **Rehearse these on a restored copy of production first (PLAN §7.3).** The audit triggers write an `audit_log` row for every change to an account, prospect or deal, from either app; the columns jobs rewrite constantly are left out. Measure two things there:
 - how long the nightly jobs take with the triggers on;
@@ -145,7 +154,7 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
 
 1. **Build.** Build both images from one commit of this branch, after the merges above. Check the live image's contents, not just its tag; FE and BE have shipped from different trees before.
 2. **Staging.**
-   - Run `helm upgrade` with `--reset-then-reuse-values`, as in [RELEASE_NOTES_CRM_FIXES_2026-10.md](RELEASE_NOTES_CRM_FIXES_2026-10.md); Alembic goes 151 → 164.
+   - Run `helm upgrade` with `--reset-then-reuse-values`, as in [RELEASE_NOTES_CRM_FIXES_2026-10.md](RELEASE_NOTES_CRM_FIXES_2026-10.md); Alembic goes to 174: from 154 when production already has main's migrations, otherwise from 151.
    - Smoke-test the flows in WHATS_NEW.md, with `shell_v2` on for one test user.
 3. **Rehearsal.** Run the migrations on a restored production copy, recording timings, `audit_log` growth and record counts.
 4. **Production.**

@@ -8,16 +8,16 @@ Additive only; the legacy app keeps working unchanged.
 - ``gtm_bump_version()`` increments a ``version`` column when a row changes, so
   edits from any writer can be detected with optimistic concurrency.
 
-Revision ID: 152
-Revises: 151
+Revision ID: 155
+Revises: 154
 Create Date: 2026-10-27
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "152"
-down_revision = "151"
+revision = "155"
+down_revision = "154"
 branch_labels = None
 depends_on = None
 

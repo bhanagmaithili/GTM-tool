@@ -1,4 +1,4 @@
-"""Sequences, their versions and steps, who's in one, and what happened at each step (migration 170)."""
+"""Sequences, their versions and steps, who's in one, and what happened at each step (migration 173)."""
 from __future__ import annotations
 
 import uuid
@@ -106,7 +106,7 @@ class RunRecord(Base):
     due_at: Mapped[datetime | None] = mapped_column(DateTime)
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime)
     done_at: Mapped[datetime | None] = mapped_column(DateTime)
-    # A foreign key in the database (migration 170); tasks aren't mapped here.
+    # A foreign key in the database (migration 173); tasks aren't mapped here.
     task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     activity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     subject: Mapped[str | None] = mapped_column(Text)
