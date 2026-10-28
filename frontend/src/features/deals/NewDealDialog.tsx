@@ -94,7 +94,7 @@ export function NewDealDialog({ open, onOpenChange, options, team, me, stage, ac
       className="w-[min(40rem,calc(100vw-2rem))]"
       footer={
         <>
-          {tried && missing.length ? <span className="mr-auto self-center text-xs text-danger">Complete: {missing.join(", ")}</span> : null}
+          {tried && missing.length ? <span className="min-w-0 flex-1 self-center text-xs text-danger">Complete: {missing.join(", ")}</span> : null}
           <Button onClick={() => onOpenChange(false)} disabled={create.isPending}>
             Cancel
           </Button>

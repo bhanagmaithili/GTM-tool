@@ -67,7 +67,7 @@ export function NewTaskDialog({ onClose, team, meId, record: fixed, morningHour 
       title="New task"
       footer={
         <>
-          {tried && problem ? <span className="mr-auto self-center text-sm text-danger">{problem}</span> : null}
+          {tried && problem ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{problem}</span> : null}
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" loading={saving} onClick={() => void save()}>
             Add task

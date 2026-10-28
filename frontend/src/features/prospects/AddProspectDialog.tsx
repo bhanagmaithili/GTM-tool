@@ -111,7 +111,7 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
       description="Persona and time zone are worked out for you; enrich them afterwards for the rest."
       footer={
         <>
-          {tried && blocker ? <span className="mr-auto self-center text-sm text-danger">{blocker}</span> : null}
+          {tried && blocker ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{blocker}</span> : null}
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" loading={saving} onClick={() => void save()}>
             Add
