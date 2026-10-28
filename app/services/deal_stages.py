@@ -132,7 +132,7 @@ async def resolve_valid_deal_stage(session, stage: Any, *, default: str | None =
 async def get_closed_deal_stage_ids(session) -> set[str]:
     """Stage ids whose settings group is "closed" — the ONE definition of a
     finished deal. Three hardcoded, mutually disagreeing "closed" sets used to
-    live in health checks, ClickUp import, and stale-deal notifications."""
+    live in health checks and stale-deal notifications."""
     return {s["id"] for s in await get_configured_deal_stages(session) if s["group"] == "closed"}
 
 

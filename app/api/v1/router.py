@@ -15,24 +15,18 @@ from app.api.v1.endpoints import (
     account_sourcing,
     activities,
     admin_health,
-    aircall,
     analytics,
-    angel_mapping,
     assignments,
     auth,
-    battlecards,
     call_recordings,
     companies,
     contacts,
     events,
     marketing,
-    crm_imports,
     custom_demo,
-    data_room,
     deals,
     drive,
     enrichment,
-    execution_tracker,
     global_search,
     intelligence,
     knowledge,
@@ -53,7 +47,6 @@ from app.api.v1.endpoints import (
     tasks,
     tldv,
     webhooks,
-    workspace,
     zippy,
     zippy_documents,
 )
@@ -69,8 +62,6 @@ router.include_router(events.router)
 router.include_router(deals.router)
 router.include_router(analytics.router)
 router.include_router(performance.router)
-router.include_router(crm_imports.router)
-router.include_router(execution_tracker.router)
 router.include_router(activities.router)
 router.include_router(enrichment.router)
 router.include_router(global_search.router)
@@ -82,23 +73,18 @@ router.include_router(sequences.router)
 router.include_router(tasks.router)
 router.include_router(tldv.router)
 router.include_router(meetings.router)
-router.include_router(battlecards.router)
 router.include_router(webhooks.router)
 router.include_router(custom_demo.router)
-router.include_router(data_room.router)
 router.include_router(sales_resources.router)
 router.include_router(sales_reports.router)
 router.include_router(account_sourcing.router)
-router.include_router(angel_mapping.router)
 router.include_router(settings.router)
-router.include_router(aircall.router)
 router.include_router(personal_email_sync.router)
 router.include_router(drive.router)
 router.include_router(push.router)
 router.include_router(reminders.router)
 router.include_router(call_recordings.router)
 router.include_router(notifications.router)
-router.include_router(workspace.router)
 router.include_router(knowledge.router)
 router.include_router(knowledge_sources.router)
 router.include_router(zippy.router)

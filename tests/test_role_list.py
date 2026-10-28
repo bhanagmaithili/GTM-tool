@@ -16,7 +16,8 @@ from app.core.exceptions import ForbiddenError
 from app.models.settings import WorkspaceSettings
 from app.models.user import User, UserUpdate
 from app.services import permissions
-from app.services.permissions import DEFAULT_ROLE_PERMISSIONS, normalize_role_permissions, user_has_permission
+from app.services.permissions import user_has_permission
+from gtm.platform.identity import CAPABILITIES, CAPABILITY_DEFAULTS
 
 
 class _Session:
@@ -55,8 +56,7 @@ def test_agency_is_an_allowed_role():
 
 
 def test_agency_defaults_are_least_privileged():
-    assert DEFAULT_ROLE_PERMISSIONS["agency"] == {key: False for key in DEFAULT_ROLE_PERMISSIONS["sdr"]}
-    assert normalize_role_permissions({})["agency"] == DEFAULT_ROLE_PERMISSIONS["agency"]
+    assert CAPABILITY_DEFAULTS["agency"] == {key: False for key in CAPABILITIES}
 
 
 @pytest.mark.parametrize("role", ["", "agency", "contractor"])
@@ -64,7 +64,7 @@ async def test_blank_unknown_and_agency_roles_get_no_workspace_permissions(role)
     session = _Session()
     user = _user(role)
     assert user.is_admin is False
-    for key in DEFAULT_ROLE_PERMISSIONS["ae"]:
+    for key in CAPABILITIES:
         assert await user_has_permission(session, user, key) is False
 
 

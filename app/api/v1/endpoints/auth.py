@@ -607,7 +607,7 @@ async def create_user(payload: SeedUserPayload, session: DBSession, current_user
 
 @router.post("/users/seed", response_model=SeedUsersResponse)
 async def seed_users(payload: SeedUsersRequest, session: DBSession, current_user: CurrentUser):
-    """Bulk-create team members so they can be matched during imports (ClickUp, CSV, etc.)."""
+    """Bulk-create team members so they can be matched during imports (CSV and similar)."""
     await require_workspace_permission(session, current_user, "manage_users")
     created = 0
     skipped = 0

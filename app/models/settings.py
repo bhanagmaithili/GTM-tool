@@ -137,21 +137,18 @@ class WorkspaceSettings(SQLModel, table=True):
     role_permissions: dict = Field(
         default={
             "ae": {
-                "crm_import": False,
                 "prospect_migration": True,
                 "manage_team": False,
                 "run_pre_meeting_intel": True,
                 "manage_reports": False,
             },
             "sdr": {
-                "crm_import": False,
                 "prospect_migration": True,
                 "manage_team": False,
                 "run_pre_meeting_intel": False,
                 "manage_reports": False,
             },
             "marketing": {
-                "crm_import": False,
                 "prospect_migration": False,
                 "manage_team": False,
                 "run_pre_meeting_intel": False,
@@ -161,7 +158,7 @@ class WorkspaceSettings(SQLModel, table=True):
         sa_column=Column(
             JSON,
             nullable=False,
-            server_default='{"ae":{"crm_import":false,"prospect_migration":true,"manage_team":false,"run_pre_meeting_intel":true,"manage_reports":false},"sdr":{"crm_import":false,"prospect_migration":true,"manage_team":false,"run_pre_meeting_intel":false,"manage_reports":false},"marketing":{"crm_import":false,"prospect_migration":false,"manage_team":false,"run_pre_meeting_intel":false,"manage_reports":false}}',
+            server_default='{"ae":{"prospect_migration":true,"manage_team":false,"run_pre_meeting_intel":true,"manage_reports":false},"sdr":{"prospect_migration":true,"manage_team":false,"run_pre_meeting_intel":false,"manage_reports":false},"marketing":{"prospect_migration":false,"manage_team":false,"run_pre_meeting_intel":false,"manage_reports":false}}',
         ),
     )
     pre_meeting_automation_settings: dict = Field(
@@ -204,7 +201,6 @@ class WorkspaceSettings(SQLModel, table=True):
             server_default='{"tldv_sync_enabled":true,"tldv_sync_interval_minutes":5,"tldv_page_size":10,"tldv_max_pages":2,"tldv_last_synced_at":null,"email_sync_interval_seconds":180,"deal_health_hour":2}',
         ),
     )
-    clickup_crm_settings: Optional[dict] = Field(default=None, sa_column=Column(JSON, nullable=True))
     # Performance analytics — targets, RAG bands, stuck thresholds, stage probabilities.
     # Defaults live in app.core.analytics_defaults.build_default_analytics_settings();
     # the settings endpoint fills it in lazily on first read.
@@ -378,29 +374,6 @@ class PipelineSummarySettingsUpdate(SQLModel):
     prospect: PipelineSummarySectionSettings
 
 
-class RolePermissionFlags(SQLModel):
-    crm_import: bool
-    prospect_migration: bool
-    manage_team: bool
-    run_pre_meeting_intel: bool
-    manage_reports: bool
-
-
-class RolePermissionsRead(SQLModel):
-    ae: RolePermissionFlags
-    sdr: RolePermissionFlags
-    marketing: RolePermissionFlags
-    agency: RolePermissionFlags
-
-
-class RolePermissionsUpdate(SQLModel):
-    ae: RolePermissionFlags
-    sdr: RolePermissionFlags
-    marketing: RolePermissionFlags
-    # Optional so a client that predates the agency role can't wipe its row.
-    agency: Optional[RolePermissionFlags] = None
-
-
 class PreMeetingAutomationSettingsRead(SQLModel):
     enabled: bool
     send_mode: str = "hours_before"
@@ -419,18 +392,6 @@ class PreMeetingAutomationSettingsUpdate(SQLModel):
     send_hours_before: int
     generate_hours_before: int
     auto_generate_if_missing: bool
-
-
-class ClickUpCrmSettingsRead(SQLModel):
-    team_id: Optional[str] = None
-    space_id: Optional[str] = None
-    deals_list_id: Optional[str] = None
-
-
-class ClickUpCrmSettingsUpdate(SQLModel):
-    team_id: Optional[str] = None
-    space_id: Optional[str] = None
-    deals_list_id: Optional[str] = None
 
 
 class SyncScheduleSettingsRead(SQLModel):

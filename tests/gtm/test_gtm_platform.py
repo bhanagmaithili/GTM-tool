@@ -57,7 +57,7 @@ async def test_me_returns_identity_role_capabilities_and_flags(api, db_session):
             "INSERT INTO workspace_settings (id, role_permissions) VALUES (1, CAST(:perms AS json)) "
             "ON CONFLICT (id) DO UPDATE SET role_permissions = EXCLUDED.role_permissions"
         ),
-        {"perms": '{"ae": {"crm_import": true, "run_pre_meeting_intel": false}}'},
+        {"perms": '{"ae": {"prospect_migration": false, "run_pre_meeting_intel": true}}'},
     )
     await db_session.execute(text("UPDATE feature_flags SET roles = '{ae}' WHERE key = 'accounts_v2'"))
 
@@ -68,8 +68,8 @@ async def test_me_returns_identity_role_capabilities_and_flags(api, db_session):
     assert body["name"] == "Avery AE"
     assert body["role"] == "ae"
     assert body["is_admin"] is False
-    # Configured overrides win; unset keys keep the role default (an AE exports and imports prospects).
-    assert body["capabilities"] == ["crm_import", "export_data", "prospect_migration"]
+    # Configured overrides win; unset keys keep the role default (an AE exports lists).
+    assert body["capabilities"] == ["export_data", "run_pre_meeting_intel"]
     assert body["flags"] == ["accounts_v2"]
 
 

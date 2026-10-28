@@ -1,17 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Kanban, Video } from "lucide-react";
+import { CalendarDays, Video } from "lucide-react";
 
 import { isApiError } from "@/shared/api/http";
-import {
-  clickUpSource,
-  setClickUpSource,
-  setSyncSchedule,
-  syncSchedule,
-  syncTldvNow,
-  zippyCalendarConnectUrl,
-  type ClickUpSource,
-  type SyncSchedule,
-} from "@/shared/api/legacyIntegrations";
+import { setSyncSchedule, syncSchedule, syncTldvNow, zippyCalendarConnectUrl, type SyncSchedule } from "@/shared/api/legacyIntegrations";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, Input, Skeleton, Switch, Tag, toast } from "@/shared/ui";
 import { NumberField } from "../ui/fields";
@@ -88,54 +79,6 @@ export function TldvCard({ canEdit }: { canEdit: boolean }) {
           onChange={(tldv_page_size) => patch({ tldv_page_size })}
         />
       </SettingRow>
-    </SettingsCard>
-  );
-}
-
-const CLICKUP: { key: keyof ClickUpSource; label: string }[] = [
-  { key: "team_id", label: "Workspace (team) ID" },
-  { key: "space_id", label: "Space ID" },
-  { key: "deals_list_id", label: "Deals list ID" },
-];
-
-/** Where a ClickUp deal import reads from. */
-export function ClickUpCard({ canEdit }: { canEdit: boolean }) {
-  const queryClient = useQueryClient();
-  const source = useQuery({ queryKey: ["settings-clickup"], queryFn: clickUpSource });
-  const { draft, patch, dirty, discard, commit } = useDraft<ClickUpSource>(source.data);
-  if (source.isLoading || !draft) return <Skeleton className="h-40" />;
-  const onSave = async () => {
-    try {
-      const cleaned = Object.fromEntries(CLICKUP.map(({ key }) => [key, draft[key]?.trim() || null])) as ClickUpSource;
-      const saved = await setClickUpSource(cleaned);
-      queryClient.setQueryData(["settings-clickup"], saved);
-      commit(saved);
-      toast.success("ClickUp source saved");
-    } catch (error) {
-      toast.error(isApiError(error) ? error.message : "Couldn't save the ClickUp source");
-    }
-  };
-  return (
-    <SettingsCard
-      title="ClickUp deal source"
-      icon={<Kanban aria-hidden className="size-4 text-fg-muted" />}
-      description="The ClickUp board a deal import reads from. Leave a box empty to use the server's default."
-      save={{ dirty, onSave: () => void onSave(), onDiscard: discard, label: "Save source" }}
-      readOnlyNote={canEdit ? undefined : "Only admins can change the ClickUp source."}
-    >
-      {CLICKUP.map(({ key, label }) => (
-        <SettingRow key={key} label={label}>
-          <Input
-            aria-label={label}
-            inputMode="numeric"
-            value={draft[key] ?? ""}
-            disabled={!canEdit}
-            placeholder="Server default"
-            onChange={(event) => patch({ [key]: event.target.value })}
-            className="h-8 w-56 tabular-nums"
-          />
-        </SettingRow>
-      ))}
     </SettingsCard>
   );
 }

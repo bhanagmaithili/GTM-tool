@@ -433,41 +433,6 @@ async def get_contact_stats(
     return ContactEngagementStats(**stats)
 
 
-@router.post("/admin/purge-all")
-async def purge_all_prospects(
-    session: DBSession,
-    current_user: CurrentUser,
-    confirm: str = Query(default="", description="Must equal 'DELETE ALL PROSPECTS' to proceed"),
-):
-    """Admin-only: delete every contact and their FK dependents.
-
-    Explicitly hard-to-invoke: caller must be an admin AND supply the exact
-    confirmation phrase. Intended for migration resets, not day-to-day use.
-    Deals themselves survive; only deal_contacts (stakeholder links) go away.
-    """
-    if not current_user.is_admin:
-        raise HTTPException(status_code=403, detail="Admin only")
-    if confirm != "DELETE ALL PROSPECTS":
-        raise HTTPException(
-            status_code=400,
-            detail="Pass ?confirm=DELETE+ALL+PROSPECTS to confirm. This is irreversible.",
-        )
-
-    # One transaction through the shared purge, which also clears cadence
-    # enrollments and contact tasks: enrollments.contact_id is NO ACTION, so
-    # the old hand-rolled delete 500'd once anyone had been enrolled.
-    from app.services.record_purge import purge_contacts
-
-    stats = await purge_contacts(session, None, keep_activity_history=True)
-    await session.commit()
-    pre_count = stats["contacts_deleted"]
-
-    return {
-        "deleted_contacts": pre_count,
-        "message": f"Purged {pre_count} prospects and their sequences, cadence enrollments, tasks, stakeholder links, reminders, and angel mappings. Deals and activity history retained.",
-    }
-
-
 @router.post("/", response_model=ContactRead, status_code=201)
 async def create_contact(
     payload: ContactCreate,

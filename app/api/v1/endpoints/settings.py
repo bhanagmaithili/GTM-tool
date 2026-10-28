@@ -7,7 +7,6 @@ GET  /settings/outreach-content → current outreach AI templates and guidance
 PATCH /settings/outreach-content → update outreach AI templates and guidance
 """
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -21,8 +20,6 @@ from app.core.dependencies import AdminUser, CurrentUser, DBSession, DirectAdmin
 from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.analytics_defaults import build_default_analytics_settings
 from app.models.settings import (
-    ClickUpCrmSettingsRead,
-    ClickUpCrmSettingsUpdate,
     DealVisibilityRead,
     DealVisibilityUpdate,
     DealStageSettingsRead,
@@ -47,8 +44,6 @@ from app.models.settings import (
     ProspectStageSettingsRead,
     ProspectStageSettingsUpdate,
     PreMeetingAutomationSettingsUpdate,
-    RolePermissionsRead,
-    RolePermissionsUpdate,
     StageBucketSettings,
     ProspectVisibilityRead,
     ProspectVisibilityUpdate,
@@ -83,7 +78,7 @@ from app.services.gmail_oauth import (
     set_connect_cookie,
 )
 from app.services.meeting_automation import normalize_pre_meeting_settings, run_due_pre_meeting_intel_once
-from app.services.permissions import normalize_role_permissions, require_workspace_permission
+from app.services.permissions import require_workspace_permission
 from app.services.sync_settings import (
     merge_sync_settings_block,
     merge_sync_settings_keys,
@@ -175,34 +170,6 @@ _DEFAULT_PROSPECT_FUNNEL = {
     "visible_cards": ["active", "inactive", "tofu", "mofu", "bofu", "total"],
 }
 _SUMMARY_CARD_KEYS = {"active", "inactive", "tofu", "mofu", "bofu", "total"}
-_DEFAULT_ROLE_PERMISSIONS = {
-    "ae": {
-        "crm_import": False,
-        "prospect_migration": True,
-        "manage_team": False,
-        "run_pre_meeting_intel": True,
-        "manage_reports": False,
-    },
-    "sdr": {
-        "crm_import": False,
-        "prospect_migration": True,
-        "manage_team": False,
-        "run_pre_meeting_intel": False,
-        "manage_reports": False,
-    },
-    "marketing": {
-        "crm_import": False,
-        "prospect_migration": False,
-        "manage_team": False,
-        "run_pre_meeting_intel": False,
-        "manage_reports": False,
-    },
-}
-_DEFAULT_CLICKUP_CRM_SETTINGS = {
-    "team_id": settings.CLICKUP_TEAM_ID or None,
-    "space_id": settings.CLICKUP_SPACE_ID or None,
-    "deals_list_id": settings.CLICKUP_DEALS_LIST_ID or None,
-}
 _PROSPECT_STAGES = {"outreach", "in_progress", "meeting_booked", "negative_response", "no_response", "not_a_fit"}
 _DEFAULT_SALES_ANALYTICS_EMAILS = ["jacob@beacon.li"]
 
@@ -217,7 +184,6 @@ async def _get_or_create(session) -> WorkspaceSettings:
             outreach_content_settings=_DEFAULT_OUTREACH_CONTENT,
             deal_funnel_config=_DEFAULT_DEAL_FUNNEL,
             deal_stage_settings=[dict(item) for item in DEFAULT_DEAL_STAGE_SETTINGS],
-            role_permissions=_DEFAULT_ROLE_PERMISSIONS,
             prospect_funnel_config=_DEFAULT_PROSPECT_FUNNEL,
         )
         session.add(row)
@@ -229,25 +195,14 @@ async def _get_or_create(session) -> WorkspaceSettings:
         await session.commit()
         await session.refresh(row)
     changed = False
-    if not row.role_permissions:
-        row.role_permissions = _DEFAULT_ROLE_PERMISSIONS
-        changed = True
     if not row.pre_meeting_automation_settings:
         row.pre_meeting_automation_settings = normalize_pre_meeting_settings(None)
-        changed = True
-    if not row.clickup_crm_settings:
-        row.clickup_crm_settings = dict(_DEFAULT_CLICKUP_CRM_SETTINGS)
         changed = True
     if changed:
         session.add(row)
         await session.commit()
         await session.refresh(row)
     return row
-
-
-def _normalized_role_permissions(value: dict | None) -> RolePermissionsRead:
-    normalized = normalize_role_permissions(value)
-    return RolePermissionsRead(**normalized)
 
 
 def _normalized_pre_meeting_settings(value: dict | None) -> PreMeetingAutomationSettingsRead:
@@ -293,34 +248,6 @@ async def _normalized_sales_analytics_roster(session, row: WorkspaceSettings) ->
                 user_ids.append(user_id)
                 seen.add(user_id)
     return SalesAnalyticsRosterRead(user_ids=user_ids, default_emails=default_emails)
-
-
-def _normalized_clickup_crm_settings(value: dict | None) -> ClickUpCrmSettingsRead:
-    raw = value if isinstance(value, dict) else {}
-
-    def _normalize_clickup_id(v: object) -> str | None:
-        if v in (None, ""):
-            return None
-        text = str(v).strip()
-        if not text:
-            return None
-
-        # Accept scientific notation / float-like values and normalize to digits.
-        try:
-            numeric = Decimal(text)
-            if numeric == numeric.to_integral_value():
-                return str(int(numeric))
-        except (InvalidOperation, ValueError):
-            pass
-
-        digits = "".join(ch for ch in text if ch.isdigit())
-        return digits or text
-
-    return ClickUpCrmSettingsRead(
-        team_id=_normalize_clickup_id(raw.get("team_id") or _DEFAULT_CLICKUP_CRM_SETTINGS["team_id"]),
-        space_id=_normalize_clickup_id(raw.get("space_id") or _DEFAULT_CLICKUP_CRM_SETTINGS["space_id"]),
-        deals_list_id=_normalize_clickup_id(raw.get("deals_list_id") or _DEFAULT_CLICKUP_CRM_SETTINGS["deals_list_id"]),
-    )
 
 
 def _normalized_bucket_config(value: dict | None, default: dict[str, list[str]]) -> StageBucketSettings:
@@ -428,12 +355,10 @@ async def get_workspace_settings(session: DBSession, _user: CurrentUser):
         ).model_dump(),
         "deal_stage_settings": normalized_deal_stages,
         "pipeline_summary": _normalized_pipeline_summary_settings(row).model_dump(),
-        "role_permissions": _normalized_role_permissions(row.role_permissions).model_dump(),
         "pre_meeting_automation_settings": _normalized_pre_meeting_settings(
             row.pre_meeting_automation_settings
         ).model_dump(),
         "sync_schedule_settings": _normalized_sync_schedule(row.sync_schedule_settings).model_dump(),
-        "clickup_crm_settings": _normalized_clickup_crm_settings(row.clickup_crm_settings).model_dump(),
         "updated_at": datetime.utcnow().isoformat(),
     }
 
@@ -537,39 +462,6 @@ async def update_prospect_stage_settings(body: ProspectStageSettingsUpdate, sess
     await session.commit()
     await session.refresh(row)
     return ProspectStageSettingsRead(stages=_normalize_prospect_stage_settings(row.prospect_stage_settings))
-
-
-@router.get("/clickup-crm", response_model=ClickUpCrmSettingsRead)
-async def get_clickup_crm_settings(session: DBSession, _user: CurrentUser):
-    row = await _get_or_create(session)
-    return _normalized_clickup_crm_settings(row.clickup_crm_settings)
-
-
-@router.patch("/clickup-crm", response_model=ClickUpCrmSettingsRead)
-async def update_clickup_crm_settings(body: ClickUpCrmSettingsUpdate, session: DBSession, _admin: AdminUser):
-    def _normalize_clickup_id(v: str | None) -> str | None:
-        text = (v or "").strip()
-        if not text:
-            return None
-        try:
-            numeric = Decimal(text)
-            if numeric == numeric.to_integral_value():
-                return str(int(numeric))
-        except (InvalidOperation, ValueError):
-            pass
-        digits = "".join(ch for ch in text if ch.isdigit())
-        return digits or text
-
-    row = await _get_or_create(session)
-    row.clickup_crm_settings = {
-        "team_id": _normalize_clickup_id(body.team_id),
-        "space_id": _normalize_clickup_id(body.space_id),
-        "deals_list_id": _normalize_clickup_id(body.deals_list_id),
-    }
-    session.add(row)
-    await session.commit()
-    await session.refresh(row)
-    return _normalized_clickup_crm_settings(row.clickup_crm_settings)
 
 
 def _has_scope(token_data: dict | None, scope: str) -> bool:
@@ -829,30 +721,6 @@ async def update_pipeline_summary_settings(
     await session.commit()
     await session.refresh(row)
     return _normalized_pipeline_summary_settings(row)
-
-
-@router.get("/role-permissions", response_model=RolePermissionsRead)
-async def get_role_permissions(session: DBSession, _user: CurrentUser):
-    row = await _get_or_create(session)
-    return _normalized_role_permissions(row.role_permissions)
-
-
-@router.patch("/role-permissions", response_model=RolePermissionsRead)
-async def update_role_permissions(
-    body: RolePermissionsUpdate,
-    session: DBSession,
-    _admin: AdminUser,
-):
-    row = await _get_or_create(session)
-    # Merge flag by flag: a role the client didn't send keeps its flags, and so do the permissions this older
-    # form doesn't know (the rebuilt Settings → Roles & permissions keeps the full list).
-    stored = row.role_permissions or {}
-    sent = body.model_dump(exclude_none=True)
-    row.role_permissions = {**stored, **{role: {**(stored.get(role) or {}), **flags} for role, flags in sent.items()}}
-    session.add(row)
-    await session.commit()
-    await session.refresh(row)
-    return _normalized_role_permissions(row.role_permissions)
 
 
 @router.get("/pre-meeting-automation", response_model=PreMeetingAutomationSettingsRead)

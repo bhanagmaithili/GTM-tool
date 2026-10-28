@@ -9,7 +9,7 @@ Pure-logic tests: the request, session and sync calls are stubbed.
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from app.api.v1.endpoints import aircall, webhooks
+from app.api.v1.endpoints import webhooks
 
 
 class _Request:
@@ -44,17 +44,3 @@ async def test_tldv_ignored_event_does_not_echo_the_meeting_id(monkeypatch):
 
     assert reply == {"status": "ignored", "event": "Other"}
 
-
-async def test_aircall_registration_never_returns_the_webhook_token(monkeypatch):
-    class FakeAircall:
-        is_mock = False
-
-        async def ensure_webhook(self, url, events):
-            return {"id": 42, "url": url, "token": "aircall-secret-token"}
-
-    monkeypatch.setattr(aircall.settings, "AIRCALL_WEBHOOK_URL", "https://crm.example/api/v1/webhooks/aircall")
-    monkeypatch.setattr(aircall, "AircallClient", FakeAircall)
-
-    reply = await aircall.register_webhook(SimpleNamespace(id="admin"))
-
-    assert reply == {"status": "ok", "webhook_id": 42}

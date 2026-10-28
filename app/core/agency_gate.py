@@ -21,10 +21,9 @@ PREFIX = "/api/v1"
 # The team's alone: deals and the numbers, Zippy, search across everything, and the account and prospect lists,
 # imports and exports (the rebuilt app reads the agency's own through /api/v2).
 TEAM_AREAS = (
-    "/deals", "/analytics", "/performance", "/sales-reports", "/marketing", "/crm-imports", "/execution-tracker",
-    "/angel-mapping", "/search", "/zippy", "/intelligence", "/account-sourcing", "/companies", "/contacts",
-    "/prospecting", "/enrichment", "/battlecards", "/custom-demo", "/data-room", "/knowledge", "/sales-resources",
-    "/tldv", "/workspace", "/admin",
+    "/deals", "/analytics", "/performance", "/sales-reports", "/marketing", "/search", "/zippy", "/intelligence",
+    "/account-sourcing", "/companies", "/contacts", "/prospecting", "/enrichment", "/custom-demos", "/knowledge",
+    "/sales-resources", "/tldv", "/admin",
 )  # fmt: skip
 # Whole-team lists on the routers the agency keeps for its own work (the rebuilt app only writes through them).
 TEAM_LISTS = ("/activities", "/tasks", "/tasks/workspace", "/meetings", "/meetings/prep-monitor", "/calls/recordings")

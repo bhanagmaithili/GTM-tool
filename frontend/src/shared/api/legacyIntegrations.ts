@@ -1,7 +1,7 @@
 /**
- * Connections and syncs on the classic backend: the report sender, tl;dv and
- * ClickUp (workspace), and each person's Gmail, Google Calendar, Drive folder
- * and Zippy knowledge index (personal).
+ * Connections and syncs on the classic backend: the report sender and tl;dv
+ * (workspace), and each person's Gmail, Google Calendar, Drive folder and Zippy
+ * knowledge index (personal).
  */
 import { apiFetch } from "./http";
 
@@ -42,15 +42,6 @@ export const syncSchedule = () => apiFetch<SyncSchedule>("/api/v1/settings/sync-
 export const setSyncSchedule = (changes: Partial<SyncSchedule>) => apiFetch<SyncSchedule>("/api/v1/settings/sync-schedule", patch(changes));
 export const syncTldvNow = () => apiFetch<{ status: string }>("/api/v1/settings/sync-schedule/tldv-now", post);
 export const stopTldv = () => apiFetch<{ status: string; tldv_sync_enabled: boolean }>("/api/v1/settings/sync-schedule/tldv-stop", post);
-
-export interface ClickUpSource {
-  team_id?: string | null;
-  space_id?: string | null;
-  deals_list_id?: string | null;
-}
-
-export const clickUpSource = () => apiFetch<ClickUpSource>("/api/v1/settings/clickup-crm");
-export const setClickUpSource = (source: ClickUpSource) => apiFetch<ClickUpSource>("/api/v1/settings/clickup-crm", patch(source));
 
 // ── Your Gmail, calendar and Drive ──────────────────────────────────────────
 

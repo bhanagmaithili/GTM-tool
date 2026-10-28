@@ -198,8 +198,8 @@ export const SECTIONS: SectionInfo[] = [
     label: "Integrations & sync",
     group: "Workspace",
     icon: Plug,
-    summary: "The report sender, lead senders, tl;dv, ClickUp and how often things sync.",
-    keywords: "gmail report sender tldv clickup sync schedule interval calendar zippy keys",
+    summary: "The report sender, lead senders, tl;dv and how often things sync.",
+    keywords: "gmail report sender tldv sync schedule interval calendar zippy keys",
     access: "read",
   },
   {

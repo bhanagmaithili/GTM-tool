@@ -39,7 +39,6 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("export_data", "Export lists", "Download accounts, prospects and the pipeline as CSV. Every export is logged.", "Data",
                ("ae", "sdr", "marketing")),
     Permission("prospect_migration", "Import prospects", "Upload a spreadsheet or CSV of prospects and map its columns.", "Data", ("ae", "sdr")),
-    Permission("crm_import", "Replace deals from ClickUp", "Overwrite the deal pipeline from the ClickUp Sales CRM board. Rarely needed.", "Data"),
     Permission("run_pre_meeting_intel", "Run meeting prep", "Generate a meeting's research, pre-brief and demo strategy on demand.", "Selling", ("ae",)),
     Permission("approve_leads", "Approve inbound leads", "Accept or reject leads in the lead inbox.", "Selling"),
     Permission("manage_users", "Manage teammates", "Add teammates, change their role and deactivate them. Only admins make admins.", "Team"),

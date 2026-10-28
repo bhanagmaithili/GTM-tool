@@ -1,7 +1,7 @@
 """FK-safe hard deletes for prospects, deals and accounts.
 
 Every wipe path (admin "Clear" resets, delete-all / bulk prospect deletes,
-the account-sourcing reset, the ClickUp re-import's purge) goes through these
+the account-sourcing reset) goes through these
 helpers, so the dependent cleanup lives in one place. They only stage
 statements on the session; the caller commits ONCE, so a wipe either happens
 completely or not at all.

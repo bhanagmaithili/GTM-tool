@@ -11,7 +11,6 @@ celery_app = Celery(
         "app.tasks.enrichment",
         "app.tasks.health",
         "app.tasks.tldv_sync",
-        "app.tasks.crm_import",
         "app.tasks.personal_email_sync",
         "app.tasks.alert_rules",
         "app.tasks.knowledge_sources",

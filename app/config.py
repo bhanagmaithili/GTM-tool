@@ -257,13 +257,6 @@ class Settings(BaseSettings):
     TLDV_API_KEY: str = ""
     TLDV_SYNC_LOOKBACK_DAYS: int = 365
 
-    # ClickUp migration
-    CLICKUP_API_BASE: str = "https://api.clickup.com/api/v2"
-    CLICKUP_API_TOKEN: str = ""
-    CLICKUP_TEAM_ID: str = ""
-    CLICKUP_SPACE_ID: str = ""
-    CLICKUP_DEALS_LIST_ID: str = ""
-
     # Qdrant vector DB (Zippy knowledge base)
     QDRANT_URL: str = "http://localhost:6333"
     QDRANT_API_KEY: str = ""

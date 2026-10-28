@@ -1,61 +1,10 @@
 from __future__ import annotations
 
-from typing import Any
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ForbiddenError
 from app.models.settings import WorkspaceSettings
 from app.models.user import User
-
-
-DEFAULT_ROLE_PERMISSIONS: dict[str, dict[str, bool]] = {
-    "ae": {
-        "crm_import": False,
-        "prospect_migration": True,
-        "manage_team": False,
-        "run_pre_meeting_intel": True,
-        "manage_reports": False,
-    },
-    "sdr": {
-        "crm_import": False,
-        "prospect_migration": True,
-        "manage_team": False,
-        "run_pre_meeting_intel": False,
-        "manage_reports": False,
-    },
-    "marketing": {
-        "crm_import": False,
-        "prospect_migration": False,
-        "manage_team": False,
-        "run_pre_meeting_intel": False,
-        "manage_reports": False,
-    },
-    # Outsourced prospecting partners. They can own accounts/prospects as the
-    # AE or SDR (assignments.py) but get none of the workspace-level powers:
-    # no CRM/prospect imports, team management, paid pre-meeting intel runs or
-    # report settings. Any role not listed here (including a blank one) gets
-    # nothing, via user_has_permission's fallback.
-    "agency": {
-        "crm_import": False,
-        "prospect_migration": False,
-        "manage_team": False,
-        "run_pre_meeting_intel": False,
-        "manage_reports": False,
-    },
-}
-
-
-def normalize_role_permissions(value: Any) -> dict[str, dict[str, bool]]:
-    raw = value if isinstance(value, dict) else {}
-    normalized: dict[str, dict[str, bool]] = {}
-    for role, defaults in DEFAULT_ROLE_PERMISSIONS.items():
-        current = raw.get(role) if isinstance(raw.get(role), dict) else {}
-        normalized[role] = {
-            key: bool(current.get(key, default))
-            for key, default in defaults.items()
-        }
-    return normalized
 
 
 async def get_workspace_settings_row(session: AsyncSession) -> WorkspaceSettings:
@@ -66,11 +15,6 @@ async def get_workspace_settings_row(session: AsyncSession) -> WorkspaceSettings
         await session.commit()
         await session.refresh(row)
     return row
-
-
-async def get_role_permissions(session: AsyncSession) -> dict[str, dict[str, bool]]:
-    row = await get_workspace_settings_row(session)
-    return normalize_role_permissions(row.role_permissions)
 
 
 async def user_has_permission(session: AsyncSession, user: User, permission_key: str) -> bool:

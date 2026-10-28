@@ -93,7 +93,7 @@ CurrentActor = Annotated[Actor, Depends(current_actor)]
 
 
 def require_capability(capability: str) -> Any:
-    """Route dependency for workspace-level powers such as ``crm_import``."""
+    """Route dependency for workspace-level powers such as ``prospect_migration``."""
 
     async def dependency(actor: CurrentActor) -> Actor:
         if not actor.can(capability):
