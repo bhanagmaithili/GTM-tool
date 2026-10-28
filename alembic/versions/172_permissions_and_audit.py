@@ -28,6 +28,8 @@ depends_on = None
 
 UUID = postgresql.UUID(as_uuid=True)
 SPLIT = ("manage_users", "view_team_scorecards", "manage_plan", "manage_alerts", "manage_routing", "view_team_mailboxes", "manage_knowledge")
+ROLES = ("ae", "sdr", "marketing", "agency")
+ADDED = (*SPLIT, "export_data", "approve_leads", "view_audit_log")  # the classic app reads none of these
 GRANTS = {
     "john@beacon.li": ("manage_users", "approve_leads"),
     "raghav@beacon.li": ("manage_users", "approve_leads"),
@@ -69,17 +71,7 @@ def upgrade() -> None:
     bind = op.get_bind()
     row = bind.execute(sa.text("SELECT role_permissions FROM workspace_settings WHERE id = 1")).first()
     if row is not None:
-        data = dict(row[0] or {})
-        for role in ("ae", "sdr", "marketing", "agency"):
-            flags = dict(data.get(role) or {})
-            team = bool(flags.get("manage_team"))
-            for key in SPLIT:
-                flags.setdefault(key, team)
-            flags.setdefault("export_data", role != "agency")
-            flags.setdefault("approve_leads", False)
-            flags.setdefault("view_audit_log", False)
-            data[role] = flags
-        bind.execute(sa.text("UPDATE workspace_settings SET role_permissions = CAST(:d AS json) WHERE id = 1"), {"d": json.dumps(data)})
+        bind.execute(sa.text("UPDATE workspace_settings SET role_permissions = CAST(:d AS json) WHERE id = 1"), {"d": json.dumps(with_new_permissions(row[0]))})
     for email, caps in GRANTS.items():
         user = bind.execute(sa.text("SELECT id FROM users WHERE lower(email) = :e"), {"e": email}).first()
         if user is None:
@@ -95,3 +87,34 @@ def downgrade() -> None:
     op.drop_index("ix_access_events_occurred_at", table_name="access_events")
     op.drop_table("access_events")
     op.drop_table("user_permissions")
+    bind = op.get_bind()
+    row = bind.execute(sa.text("SELECT role_permissions FROM workspace_settings WHERE id = 1")).first()
+    if row is not None and isinstance(row[0], dict):
+        bind.execute(sa.text("UPDATE workspace_settings SET role_permissions = CAST(:d AS json) WHERE id = 1"), {"d": json.dumps(without_new_permissions(row[0]))})
+
+
+def with_new_permissions(saved: dict | None) -> dict:
+    """Each role keeps exactly what it had: manage_team's parts follow it; export_data is on for in-team roles."""
+    data = dict(saved or {})
+    for role in ROLES:
+        flags = dict(data.get(role) or {})
+        team = bool(flags.get("manage_team"))
+        for key in SPLIT:
+            flags.setdefault(key, team)
+        flags.setdefault("export_data", role != "agency")
+        flags.setdefault("approve_leads", False)
+        flags.setdefault("view_audit_log", False)
+        data[role] = flags
+    return data
+
+
+def without_new_permissions(saved: dict) -> dict:
+    """Takes back exactly what with_new_permissions added, including the entries of roles that had none."""
+    data = dict(saved)
+    for role in ROLES:
+        flags = {key: value for key, value in (data.get(role) or {}).items() if key not in ADDED}
+        if flags:
+            data[role] = flags
+        else:
+            data.pop(role, None)
+    return data
