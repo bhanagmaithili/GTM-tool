@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # (low, medium, high). Measured live on 2026-10-27, Haiku 5.5 at medium matched
     # Sonnet 5.5 at low on deals, day plans and follow-ups at about a sixteenth of the
     # cost (≈ $0.003 an answer); the heavier starters (meeting debriefs) think one level harder.
+    # Where the app is, for links in emails (the legacy app reads the same name).
+    frontend_url: str = "http://localhost:5173"
     zippy_model: str = "claude-haiku-5-5"
     zippy_effort: str = "medium"
     # The Drive knowledge index the legacy app builds (Qdrant + OpenAI embeddings).
