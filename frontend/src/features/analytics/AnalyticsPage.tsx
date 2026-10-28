@@ -10,7 +10,6 @@ import { IconMark, Page, PageHeader } from "@/shared/ui";
 import { ForecastTab } from "./ForecastTab";
 import { FunnelTab } from "./FunnelTab";
 import { HowWeCount } from "./HowWeCount";
-import { IncentivesTab } from "./IncentivesTab";
 import { OverviewTab } from "./OverviewTab";
 import { PipelineTab } from "./PipelineTab";
 import { ScopeBar } from "./ScopeBar";
@@ -23,13 +22,14 @@ const TABS = [
   { key: "forecast", label: "Forecast" },
   { key: "funnel", label: "Funnel" },
   { key: "team", label: "Team" },
-  { key: "incentives", label: "Incentives" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
 // The classic page's tab paths, kept working for old links and bookmarks. Outreach
 // Analysis listed reps, not accounts; its numbers are in Team's rep spotlight now.
-const RENAMED: Record<string, TabKey> = { risk: "pipeline", "outreach-analysis": "team", incentive: "incentives" };
+const RENAMED: Record<string, TabKey> = { risk: "pipeline", "outreach-analysis": "team" };
+// The SDR incentive board was retired for the sales plan's points (owner decision, 2026-10-28).
+const MOVED: Record<string, string> = { incentives: "/plan/team", incentive: "/plan/team" };
 const OURS = (key: unknown) => String(key).startsWith("analytics-") || String(key).startsWith("/api/v2/analytics");
 // The classic dashboard payload is heavy; only the views that read it fetch it.
 const NEEDS_DASHBOARD = new Set<TabKey>(["overview", "pipeline", "funnel", "team"]);
@@ -50,6 +50,7 @@ export function AnalyticsPage() {
     enabled: needsDashboard,
   });
 
+  if (MOVED[raw]) return <Navigate to={MOVED[raw]} replace />;
   if (RENAMED[raw]) return <Navigate to={`/sales-analytics/${RENAMED[raw]}${search ? `?${search}` : ""}`} replace />;
 
   const refresh = async () => {
@@ -101,7 +102,6 @@ export function AnalyticsPage() {
         {tab === "forecast" ? <ForecastTab {...props} /> : null}
         {tab === "funnel" ? <FunnelTab {...props} /> : null}
         {tab === "team" ? <TeamTab {...props} /> : null}
-        {tab === "incentives" ? <IncentivesTab {...props} /> : null}
       </div>
     </Page>
   );

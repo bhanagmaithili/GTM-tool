@@ -1,6 +1,7 @@
 """Role-based access, rebuilt (owner decisions, 2026-10-27): one permission list, personal grants, and the access log."""
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import text
 
 from gtm.platform.identity import LEGACY_MANAGE_TEAM, capabilities_for, resolve_role
@@ -150,3 +151,21 @@ async def test_the_classic_api_refuses_the_agency_the_team_areas_and_other_peopl
     await agency_gate.check(request("GET", f"/api/v1/signals/company/{ours}", company_id=str(ours)), db_session, agency)
     await agency_gate.check(request("GET", "/api/v1/activities/me/calls-today"), db_session, agency)
     await agency_gate.check(request("GET", "/api/v1/deals/"), db_session, ae)
+
+
+async def test_whoever_runs_the_plan_sets_the_scorecard_targets_but_only_admins_change_the_rest(db_session):
+    from app.api.v1.endpoints.performance import write_settings
+    from app.core.exceptions import ForbiddenError
+    from app.models.user import User
+
+    john_id = await make_user(db_session, role="ae", name="John")
+    john = User(id=john_id, email="john@beacon.li", name="John", role="ae", is_active=True)
+    bands = {"rag_bands": {"green_min": 0.9, "amber_min": 0.6}}
+    with pytest.raises(ForbiddenError):
+        await write_settings(bands, db_session, john)
+    await db_session.execute(text("INSERT INTO user_permissions (user_id, capability, allowed) VALUES (:u, 'manage_plan', true)"), {"u": john_id})
+    assert (await write_settings(bands, db_session, john))["rag_bands"]["green_min"] == 0.9
+    # The time zone is in Settings → General, an admin's call; one key outside the plan refuses the whole change.
+    for change in ({"workspace_timezone": "Asia/Kolkata"}, {**bands, "workspace_timezone": "Asia/Kolkata"}):
+        with pytest.raises(ForbiddenError):
+            await write_settings(change, db_session, john)

@@ -90,7 +90,7 @@ MEETING_WITH = register(ENTITY, "meeting_booked_with", [
     O(value="VP", label="VP"),
     O(value="SVP", label="SVP"),
     O(value="Head/Chief", label="Head / Chief"),
-], FieldMeta(title="Meeting booked with", description="Who a demo was booked with. VP, SVP and Head / Chief count as a Direct SQL on the incentive board; Director, S. Director and AVP as a Qualified SQL.", values_from_label=True))  # fmt: skip
+], FieldMeta(title="Meeting booked with", description="Who a demo was booked with: the most senior person on the buyer's side.", values_from_label=True))  # fmt: skip
 
 MEETING_FROM = register(ENTITY, "meeting_booked_from", [
     O(value="Email", label="Email"),

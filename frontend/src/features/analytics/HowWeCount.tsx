@@ -60,7 +60,7 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
     ],
   },
   {
-    title: "Team and incentives",
+    title: "Team",
     items: [
       ["Touches", "Calls + emails sent + LinkedIn touches. Meetings are counted separately."],
       ["Calls", "One per call, early-stage deals only. Connected uses the call's outcome, or a talk time of a minute or more."],
@@ -71,8 +71,8 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
       ],
       ["Meetings", "Meetings with prospects from the calendar, tl;dv or logged by hand, duplicates merged. Cancelled ones are left out; no-shows still count."],
       [
-        "SDR incentive",
-        "An SQL is a Direct SQL (a demo done with a VP, SVP or Head/Chief) or a Qualified SQL (qualified with a Director, Senior Director or AVP), each deal once, against the SDR's target for the calendar week, month or quarter.",
+        "SDR points",
+        "The sales plan counts them: qualified first meetings by motion, against the monthly quota. My plan and Team plan show them; the old SQL incentive board was retired for them.",
       ],
     ],
   },

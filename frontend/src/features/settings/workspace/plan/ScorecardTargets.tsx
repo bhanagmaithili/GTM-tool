@@ -1,14 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, Gauge, Palette, Trophy } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Gauge, Palette } from "lucide-react";
 
 import { isApiError } from "@/shared/api/http";
 import { analyticsSettings, setAnalyticsSettings, type AnalyticsSettings, type TargetMetric, type Targets } from "@/shared/api/legacySettings";
 import { ErrorState, Skeleton, Tag, toast } from "@/shared/ui";
-import type { SectionProps } from "../sectionProps";
-import { NumberField, TimezoneSelect } from "../ui/fields";
-import { SettingRow, SettingsCard } from "../ui/SettingsCard";
-import { useDraft } from "../useDraft";
+import { NumberField } from "@/features/settings/ui/fields";
+import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+import { useDraft } from "@/features/settings/useDraft";
 
 const KEY = ["settings-analytics"];
 
@@ -28,7 +26,6 @@ const COLUMNS = [
 ] as const;
 
 type TargetSets = Pick<AnalyticsSettings, "weekly_targets" | "monthly_targets">;
-type Incentive = { week: number; month: number; quarter: number; per_rep: Record<string, unknown> };
 type Bands = { green_min: number; amber_min: number };
 
 /** Saves some analytics keys whole (the server merges top-level keys only) and refreshes the numbers that use them. */
@@ -38,7 +35,7 @@ function useSaver() {
     try {
       const saved = await setAnalyticsSettings(changes);
       queryClient.setQueryData(KEY, saved);
-      await queryClient.invalidateQueries({ predicate: (query) => /analytics|performance|dashboard/.test(String(query.queryKey[0])) });
+      await queryClient.invalidateQueries({ predicate: (query) => /analytics|performance|dashboard|scorecard/.test(String(query.queryKey[0])) });
       toast.success(done);
       return true;
     } catch (error) {
@@ -48,43 +45,30 @@ function useSaver() {
   };
 }
 
-/** The numbers every scorecard and report measures against, and the clock they run on. */
-export function TargetsSection({ canEdit }: SectionProps) {
+/**
+ * The weekly and monthly numbers My day, Sales analytics and the pod reports measure against, and how close to them
+ * shows green or amber. Each card saves on its own and holds for every period, unlike the dated plan numbers above.
+ */
+export function ScorecardTargets({ editable }: { editable: boolean }) {
   const settings = useQuery({ queryKey: KEY, queryFn: analyticsSettings });
   const data = settings.data;
-  const zone = useDraft<{ workspace_timezone: string }>(data ? { workspace_timezone: data.workspace_timezone || "UTC" } : undefined);
   const targets = useDraft<TargetSets>(data ? { weekly_targets: data.weekly_targets, monthly_targets: data.monthly_targets } : undefined);
-  const incentive = useDraft<Incentive>(data ? { week: 2, month: 7, quarter: 21, per_rep: {}, ...data.incentive_targets } : undefined);
   const bands = useDraft<Bands>(data ? { green_min: 1, amber_min: 0.7, ...data.rag_bands } : undefined);
   const save = useSaver();
-  if (settings.isLoading) return <Skeleton className="h-96" />;
-  if (settings.error || !zone.draft || !targets.draft || !incentive.draft || !bands.draft) return <ErrorState title="Couldn't load the targets" />;
-  const note = canEdit ? undefined : "Only admins can change targets.";
-  const z = zone.draft;
+  if (settings.isLoading) return <Skeleton className="h-64" />;
+  if (settings.error || !targets.draft || !bands.draft) return <ErrorState title="Couldn't load the scorecard targets" />;
+  const note = editable ? undefined : "Only admins and the Head of Sales change the targets.";
   const t = targets.draft;
   const setTarget = (period: keyof TargetSets, role: string, metric: TargetMetric, n: number) =>
     targets.patch({ [period]: { ...t[period], [role]: { ...t[period][role], [metric]: n } as Targets } });
-  const inc = incentive.draft;
   const b = bands.draft;
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <SettingsCard
-        title="Workspace time zone"
-        icon={<Clock aria-hidden className="size-4 text-fg-muted" />}
-        description="Days, weeks and months in every dashboard and report start and end in this zone."
-        save={{ dirty: zone.dirty, onSave: () => void save(z, "Time zone saved").then((ok) => ok && zone.commit(z)), onDiscard: zone.discard }}
-        readOnlyNote={note}
-      >
-        <SettingRow label="Time zone" description="Pick where most of the team works; reps elsewhere still see their own local times on records.">
-          <TimezoneSelect label="Workspace time zone" value={z.workspace_timezone} disabled={!canEdit} onChange={(workspace_timezone) => zone.patch({ workspace_timezone })} />
-        </SettingRow>
-      </SettingsCard>
-
-      <SettingsCard
-        title="Activity targets"
+        title="Weekly and monthly targets"
         icon={<Gauge aria-hidden className="size-4 text-fg-muted" />}
-        description="What each SDR and AE aims for. Scorecards colour each number by how close it is."
+        description="What My day, Sales analytics and the pod reports measure each SDR and AE against. Saved on its own, and it holds for every week and month, past ones included."
         save={{ dirty: targets.dirty, onSave: () => void save(t, "Targets saved").then((ok) => ok && targets.commit(t)), onDiscard: targets.discard, label: "Save targets" }}
         readOnlyNote={note}
       >
@@ -112,7 +96,7 @@ export function TargetsSection({ canEdit }: SectionProps) {
                           value={t[column.period]?.[column.role]?.[metric.key] ?? 0}
                           min={0}
                           max={100000}
-                          disabled={!canEdit}
+                          disabled={!editable}
                           onChange={(n) => setTarget(column.period, column.role, metric.key, n)}
                         />
                       ) : (
@@ -128,44 +112,9 @@ export function TargetsSection({ canEdit }: SectionProps) {
       </SettingsCard>
 
       <SettingsCard
-        title="SDR qualified-lead target"
-        icon={<Trophy aria-hidden className="size-4 text-fg-muted" />}
-        description={
-          <>
-            {"Qualified leads each SDR should source; the SDR incentive pays out against it. Set a different number for one SDR in "}
-            <Link to="/sales-analytics/incentives" className="text-fg underline-offset-2 hover:underline">
-              Sales Analytics → Incentive
-            </Link>
-            .
-          </>
-        }
-        status={Object.keys(inc.per_rep ?? {}).length ? <Tag color="blue">{`${Object.keys(inc.per_rep).length} SDRs set individually`}</Tag> : undefined}
-        save={{
-          dirty: incentive.dirty,
-          onSave: () => void save({ incentive_targets: inc }, "Incentive target saved").then((ok) => ok && incentive.commit(inc)),
-          onDiscard: incentive.discard,
-        }}
-        readOnlyNote={note}
-      >
-        {(["week", "month", "quarter"] as const).map((period) => (
-          <SettingRow key={period} label={`Per ${period}`}>
-            <NumberField
-              label={`Qualified leads per ${period}`}
-              value={inc[period]}
-              min={0}
-              max={1000}
-              unit="qualified leads"
-              disabled={!canEdit}
-              onChange={(n) => incentive.patch({ [period]: n })}
-            />
-          </SettingRow>
-        ))}
-      </SettingsCard>
-
-      <SettingsCard
         title="Scorecard colours"
         icon={<Palette aria-hidden className="size-4 text-fg-muted" />}
-        description="How close to target a number must be to show green or amber; anything lower is red."
+        description="How close to its weekly or monthly target a number must be to show green or amber on My day, in Sales analytics and in the pod reports; anything lower is red."
         save={{
           dirty: bands.dirty,
           onSave: () => void save({ rag_bands: b }, "Scorecard colours saved").then((ok) => ok && bands.commit(b)),
@@ -181,7 +130,7 @@ export function TargetsSection({ canEdit }: SectionProps) {
             min={1}
             max={200}
             unit="% of target or more"
-            disabled={!canEdit}
+            disabled={!editable}
             onChange={(n) => bands.patch({ green_min: n / 100 })}
           />
         </SettingRow>
@@ -192,11 +141,11 @@ export function TargetsSection({ canEdit }: SectionProps) {
             min={0}
             max={200}
             unit="% of target or more"
-            disabled={!canEdit}
+            disabled={!editable}
             onChange={(n) => bands.patch({ amber_min: n / 100 })}
           />
         </SettingRow>
       </SettingsCard>
-    </div>
+    </>
   );
 }

@@ -22,23 +22,23 @@ import { ReportsSection } from "./reports/ReportsSection";
 import type { SectionProps } from "./sectionProps";
 import { GROUPS, SECTIONS, searchSections, type SectionInfo, type SectionKey } from "./sections";
 import { TeamSection } from "./team/TeamSection";
+import { GeneralSection } from "./workspace/GeneralSection";
 import { PermissionsSection } from "./workspace/PermissionsSection";
 import { MeetingsSection } from "./workspace/MeetingsSection";
 import { OutreachSection } from "./workspace/OutreachSection";
 import { AlertRulesSection } from "./workspace/alerts/AlertRulesSection";
 import { SalesPlanSection } from "./workspace/plan/SalesPlanSection";
 import { LeadRoutingSection } from "./workspace/routing/LeadRoutingSection";
-import { TargetsSection } from "./workspace/TargetsSection";
 
 const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   email: EmailSection,
   notifications: NotificationsSection,
   zippy: ZippySection,
+  general: GeneralSection,
   team: TeamSection,
   permissions: PermissionsSection,
   pipeline: PipelineSection,
   fields: FieldsSection,
-  targets: TargetsSection,
   plan: SalesPlanSection,
   alerts: AlertRulesSection,
   routing: LeadRoutingSection,
@@ -53,6 +53,9 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   audit: AccessLogSection,
   danger: DangerZoneSection,
 };
+
+// Sections that moved: old links and bookmarks land where the settings went.
+const MOVED: Record<string, SectionKey> = { targets: "plan" };
 
 /** Who may change what: your own settings always; workspace ones as admin, or with the permission a section names. */
 function editableBy(section: SectionInfo, isAdmin: boolean, capabilities: string[]): boolean {
@@ -93,6 +96,7 @@ export function SettingsPage() {
   // While viewing as someone, their permissions decide what you see, never what you can change.
   const canChange = me.impersonated_by ? [] : me.capabilities;
   const visible = SECTIONS.filter((section) => shownTo(section, isAdmin, me.capabilities, me.in_team));
+  if (MOVED[raw]) return <Navigate to={`/settings/${MOVED[raw]}`} replace />;
   const current = visible.find((section) => section.key === raw);
   if (!current) return <Navigate to="/settings/email" replace />;
   const found = searchSections(visible, query);

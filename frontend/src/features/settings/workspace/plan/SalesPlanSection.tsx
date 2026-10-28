@@ -11,11 +11,15 @@ import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import { AeNumbers, PlanRules, SdrNumbers } from "./PlanNumbers";
 import { PlanPeople } from "./PlanPeople";
+import { ScorecardTargets } from "./ScorecardTargets";
 import { fullPlan, type FullPlan } from "./planDefaults";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** The sales plan's numbers, each change applying from a date the Head of Sales picks, and who the plan measures. */
+/**
+ * Every target in one place: the plan's numbers (each change applying from a date the Head of Sales picks), the weekly
+ * and monthly scorecard targets with their colours, and who the plan measures.
+ */
 export function SalesPlanSection({ canEdit }: SectionProps) {
   const queryClient = useQueryClient();
   const query = useGetPlan();
@@ -85,6 +89,7 @@ export function SalesPlanSection({ canEdit }: SectionProps) {
       </SettingsCard>
       <SdrNumbers plan={plan} set={draft.setDraft} disabled={!editable} />
       <AeNumbers plan={plan} set={draft.setDraft} disabled={!editable} />
+      <ScorecardTargets editable={editable} />
       <PlanRules plan={plan} set={draft.setDraft} disabled={!editable} />
       <PlanPeople people={view.people} canEdit={editable} />
       {editable && draft.dirty ? (

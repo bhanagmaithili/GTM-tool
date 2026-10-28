@@ -53,7 +53,6 @@ export interface AnalyticsSettings {
   stuck_thresholds_days: Record<string, number>;
   stage_probabilities: Record<string, number>;
   workspace_timezone: string;
-  incentive_targets?: { week?: number; month?: number; quarter?: number; per_rep?: Record<string, unknown> };
   /** Scorecard colours, as shares of target: green from green_min, amber from amber_min. */
   rag_bands?: { green_min: number; amber_min: number };
   stage_change_alert_emails?: string[];

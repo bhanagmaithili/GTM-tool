@@ -1,5 +1,5 @@
 /**
- * Funnel, pipeline health, close-date forecast and the SDR incentive board
+ * Funnel, pipeline health and close-date forecast
  * from the classic /api/v1/performance endpoints: the metric dictionary the
  * reports share (see legacyDashboard.ts). Non-admins get their own deals only;
  * the server enforces it.
@@ -139,45 +139,3 @@ export function closeDateDeals(period: CloseDatePeriod, filter: { stage?: string
   return apiFetch<PerformanceDeal[]>(`/api/v1/performance/close-date-deals?${query({ period, stage: filter.stage, rep_id: filter.repId })}`);
 }
 
-export interface IncentiveRow {
-  sdr_id: string;
-  sdr_name: string;
-  direct_sql: number;
-  converted: number;
-  sql_total: number;
-  target: number;
-  attainment: number | null;
-}
-
-export interface Incentives {
-  period_label: string;
-  period_start: string;
-  period_end: string;
-  target: number;
-  rows: IncentiveRow[];
-}
-
-export function incentives(period: Period, repIds: string[], anchor?: string) {
-  return apiFetch<Incentives>(`/api/v1/performance/incentives?${query({ period, rep_id: repIds, anchor })}`);
-}
-
-export interface IncentiveDeal {
-  deal_id: string;
-  deal_name: string;
-  ae_name: string;
-  sdr_name: string;
-  date: string | null;
-  source: "direct_sql" | "converted";
-  meeting_booked_with: string | null;
-  deal_source: string | null;
-  current_stage: string | null;
-}
-
-export function incentiveDeals(sdrId: string, period: Period, bucket: "direct_sql" | "converted", anchor?: string) {
-  return apiFetch<{ sdr_name: string; period_label: string; rows: IncentiveDeal[] }>(`/api/v1/performance/incentives/deals?${query({ sdr_id: sdrId, period, bucket, anchor })}`);
-}
-
-/** Admins: one SDR's SQL target for a period; null puts them back on the workspace's base target. */
-export function setIncentiveTarget(sdrId: string, period: Period, target: number | null) {
-  return apiFetch<{ target: number; is_override: boolean }>(`/api/v1/performance/incentives/targets/${sdrId}`, { method: "PUT", body: JSON.stringify({ period, target }) });
-}

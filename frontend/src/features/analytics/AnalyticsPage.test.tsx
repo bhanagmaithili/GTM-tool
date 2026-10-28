@@ -19,7 +19,6 @@ vi.mock("./PipelineTab", () => ({ PipelineTab: () => <div>pipeline view</div> })
 vi.mock("./ForecastTab", () => ({ ForecastTab: () => <div>forecast view</div> }));
 vi.mock("./FunnelTab", () => ({ FunnelTab: () => <div>funnel view</div> }));
 vi.mock("./TeamTab", () => ({ TeamTab: () => <div>team view</div> }));
-vi.mock("./IncentivesTab", () => ({ IncentivesTab: () => <div>incentives view</div> }));
 
 let search = "";
 let path = "";
@@ -44,6 +43,7 @@ function renderAt(url: string) {
           <Routes>
             <Route path="/sales-analytics" element={page} />
             <Route path="/sales-analytics/:tab" element={page} />
+            <Route path="/plan/team" element={<Probe />} />
           </Routes>
         </MemoryRouter>
       </TooltipProvider>
@@ -93,5 +93,11 @@ describe("AnalyticsPage", () => {
     expect(await screen.findByText("team view")).toBeInTheDocument();
     expect(path).toBe("/sales-analytics/team");
     expect(search).toBe("?window=30");
+  });
+
+  it("sends the retired incentive board to the team plan, whose points replaced it", async () => {
+    renderAt("/sales-analytics/incentives");
+    await waitFor(() => expect(path).toBe("/plan/team"));
+    expect(screen.queryByRole("link", { name: "Incentives" })).not.toBeInTheDocument();
   });
 });

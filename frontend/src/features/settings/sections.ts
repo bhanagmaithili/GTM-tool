@@ -1,15 +1,15 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, Bell, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, ScrollText, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, Bell, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Clock, Layers, ListChecks, Mail, Plug, Route, ScrollText, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
   | "notifications"
   | "zippy"
+  | "general"
   | "team"
   | "permissions"
   | "pipeline"
   | "fields"
-  | "targets"
   | "plan"
   | "alerts"
   | "routing"
@@ -75,6 +75,15 @@ export const SECTIONS: SectionInfo[] = [
     access: "everyone",
   },
   {
+    key: "general",
+    label: "General",
+    group: "Workspace",
+    icon: Clock,
+    summary: "The workspace time zone every dashboard, scorecard and report counts days, weeks and months in.",
+    keywords: "time zone timezone clock day week month start general workspace",
+    access: "read",
+  },
+  {
     key: "team",
     label: "Team",
     group: "Workspace",
@@ -112,22 +121,12 @@ export const SECTIONS: SectionInfo[] = [
     access: "read",
   },
   {
-    key: "targets",
-    label: "Targets & analytics",
-    group: "Workspace",
-    icon: Gauge,
-    summary: "Activity targets, the SDR qualified-lead target, scorecard colours and the time zone every number uses.",
-    keywords: "targets quota goals incentive sql qualified timezone time zone analytics week month scorecard rag colours",
-    access: "read",
-    teamOnly: true,
-  },
-  {
     key: "plan",
     label: "Sales plan",
     group: "Workspace",
     icon: Target,
-    summary: "The FY27 plan's numbers: SDR points and quota, AE quota and ramp, the activity and pipeline gates, and who it covers.",
-    keywords: "comp plan compensation quota points m1 m2 m4 motion attainment ramp gate activity pipeline coverage acv fiscal year incentive",
+    summary: "Every target: SDR points and quota, AE quota and ramp, the gates, the weekly and monthly scorecard targets and colours, and who the plan covers.",
+    keywords: "comp plan compensation quota points m1 m2 m4 motion attainment ramp gate activity pipeline coverage acv fiscal year incentive targets analytics weekly monthly scorecard colours rag green amber red calls emails demos pocs",
     access: "read",
     capability: "manage_plan",
     teamOnly: true,

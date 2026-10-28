@@ -1,7 +1,7 @@
 import type { DealLine, ForecastDeal, RiskDeal } from "@/shared/api/generated/model";
 import type { MilestoneDeal } from "@/shared/api/legacyDashboard";
 import type { BookedFromDeal, BucketDeal, OpenDeal } from "@/shared/api/legacyDrilldowns";
-import type { BucketedDeal, IncentiveDeal, PerformanceDeal } from "@/shared/api/legacyPerformance";
+import type { BucketedDeal, PerformanceDeal } from "@/shared/api/legacyPerformance";
 import { FORECAST_LABELS, stageLabel, tidyCaps } from "./labels";
 
 /** One deal as every analytics drill-down shows it; each source's rows are mapped into this. */
@@ -123,17 +123,3 @@ export const fromBookedFrom = (d: BookedFromDeal): DealRow => ({
   meetingWith: d.meeting_booked_with,
   source: d.meeting_booked_from,
 });
-
-export const fromIncentive =
-  (label: (stage: string | null) => string) =>
-  (d: IncentiveDeal): DealRow => ({
-    id: d.deal_id,
-    name: d.deal_name,
-    ae: d.ae_name || null,
-    sdr: d.sdr_name || null,
-    // A Direct SQL's date is its meeting; a Qualified SQL's is when it qualified.
-    ...(d.source === "direct_sql" ? { meetingDate: d.date } : { reachedOn: d.date }),
-    meetingWith: d.meeting_booked_with,
-    source: d.deal_source,
-    stage: d.current_stage ? label(d.current_stage) : null,
-  });
