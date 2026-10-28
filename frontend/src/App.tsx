@@ -1,18 +1,26 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigationType } from "react-router-dom";
-import { AuthProvider } from "./lib/AuthContext";
-import ProtectedRoute from "./components/layout/ProtectedRoute";
-import Layout from "./components/layout/Layout";
-import { ToastProvider } from "./lib/ToastContext";
-import ErrorBoundary from "./components/ErrorBoundary";
+import { lazy, Suspense, useEffect } from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  Outlet,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
 import { AppProviders } from "@/app/providers";
 import { BootScreen } from "@/app/BootScreen";
-import { AccountRedirect, AccountsRedirect, MeetingsRedirect, PipelineRedirect, ProspectRedirect, ProspectsRedirect } from "@/app/redirects";
-import { useMe } from "@/shared/session/me";
-
-// Lazy — the aircall-everywhere SDK is heavy and only ~a few reps enable the
-// dialer. Keeping it out of the main bundle speeds up boot for everyone else.
-const AircallPhonePanel = lazy(() => import("./components/AircallPhone"));
+import { ErrorBoundary } from "@/app/ErrorBoundary";
+import ProtectedRoute from "@/app/ProtectedRoute";
+import {
+  AccountRedirect,
+  AccountsRedirect,
+  MeetingsRedirect,
+  PipelineRedirect,
+  ProspectRedirect,
+  ProspectsRedirect,
+} from "@/app/redirects";
+import { AuthProvider } from "@/shared/session/auth";
 
 const Login = lazy(() => import("@/features/auth/LoginPage"));
 const AuthCallback = lazy(() => import("@/features/auth/AuthCallbackPage"));
@@ -21,11 +29,19 @@ const Dial = lazy(() => import("@/features/dial/DialPage"));
 // Rebuilt modules (src/features), loaded on demand.
 const AppShell = lazy(() => import("@/app/shell/AppShell"));
 const AccountsPage = lazy(() => import("@/features/accounts/AccountsPage"));
-const AccountRecordPage = lazy(() => import("@/features/accounts/AccountRecordPage"));
-const NeedsReviewPage = lazy(() => import("@/features/accounts/review/NeedsReviewPage"));
-const FindCompaniesPage = lazy(() => import("@/features/prospecting/FindCompaniesPage"));
+const AccountRecordPage = lazy(
+  () => import("@/features/accounts/AccountRecordPage"),
+);
+const NeedsReviewPage = lazy(
+  () => import("@/features/accounts/review/NeedsReviewPage"),
+);
+const FindCompaniesPage = lazy(
+  () => import("@/features/prospecting/FindCompaniesPage"),
+);
 const ProspectsPage = lazy(() => import("@/features/prospects/ProspectsPage"));
-const ProspectRecordPage = lazy(() => import("@/features/prospects/ProspectRecordPage"));
+const ProspectRecordPage = lazy(
+  () => import("@/features/prospects/ProspectRecordPage"),
+);
 const DealsPage = lazy(() => import("@/features/deals/DealsPage"));
 const DealRecordPage = lazy(() => import("@/features/deals/DealRecordPage"));
 const SequencesPage = lazy(() => import("@/features/outreach/SequencesPage"));
@@ -36,7 +52,9 @@ const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const MyDayPage = lazy(() => import("@/features/myday/MyDayPage"));
 const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
 const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage"));
-const MeetingRecordPage = lazy(() => import("@/features/meetings/MeetingRecordPage"));
+const MeetingRecordPage = lazy(
+  () => import("@/features/meetings/MeetingRecordPage"),
+);
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const PlanPage = lazy(() => import("@/features/plan/PlanPage"));
 const InboxPage = lazy(() => import("@/features/inbox/InboxPage"));
@@ -64,113 +82,145 @@ function RouteErrorBoundary() {
   );
 }
 
-// The rebuilt shell for users on its pilot flag; the classic one for everyone
-// else, and as the fallback if /api/v2 can't be reached.
-function ShellSwitch() {
-  const me = useMe();
-  if (me.isLoading) return <BootScreen />;
-  return me.data?.flags.includes("shell_v2") ? <AppShell /> : <Layout />;
-}
-
-const AIRCALL_STORAGE_KEY = "crm.aircall.enabled";
-
-function AircallToggleListener() {
-  const [enabled, setEnabled] = useState<boolean>(() => {
-    return localStorage.getItem(AIRCALL_STORAGE_KEY) === "true";
-  });
-
-  useEffect(() => {
-    function handleToggle() {
-      setEnabled(localStorage.getItem(AIRCALL_STORAGE_KEY) === "true");
-    }
-    window.addEventListener("crm:aircall:toggle", handleToggle);
-    return () => window.removeEventListener("crm:aircall:toggle", handleToggle);
-  }, []);
-
-  if (!enabled) return null;
-  return (
-    <Suspense fallback={null}>
-      <AircallPhonePanel />
-    </Suspense>
-  );
-}
-
 export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
         <AppProviders>
-        <AuthProvider>
-          <ToastProvider>
+          <AuthProvider>
             <ScrollToTop />
-            <AircallToggleListener />
             <Suspense fallback={<BootScreen />}>
-            <Routes>
-              <Route path="/login" element={<Login />} />
-              <Route path="/auth/callback" element={<AuthCallback />} />
-              {/* /dial is reached only via push notification taps — kept
+              <Routes>
+                <Route path="/login" element={<Login />} />
+                <Route path="/auth/callback" element={<AuthCallback />} />
+                {/* /dial is reached only via push notification taps — kept
                   outside ProtectedRoute so a rep can still dial even if
                   their session expired since the push was issued. */}
-              <Route path="/dial" element={<Dial />} />
+                <Route path="/dial" element={<Dial />} />
 
-              <Route
-                path="/"
-                element={
-                  <ProtectedRoute>
-                    <ShellSwitch />
-                  </ProtectedRoute>
-                }
-              >
-                <Route element={<RouteErrorBoundary />}>
-                  <Route index element={<Navigate to="/my-day" replace />} />
-                  <Route path="my-day" element={<MyDayPage />} />
-                  <Route path="pipeline" element={<PipelineRedirect />} />
-                  <Route path="import" element={<AccountsRedirect importing />} />
-                  <Route path="companies" element={<AccountsRedirect />} />
-                  <Route path="account-sourcing" element={<AccountsRedirect />} />
-                  <Route path="account-sourcing/:id" element={<AccountRedirect />} />
-                  <Route path="account-sourcing/contacts/:id" element={<ProspectRedirect />} />
-                  <Route path="companies/:id" element={<AccountRedirect />} />
-                  <Route path="accounts" element={<AccountsPage />} />
-                  <Route path="accounts/find" element={<FindCompaniesPage />} />
-                  <Route path="accounts/review" element={<NeedsReviewPage />} />
-                  <Route path="accounts/:id" element={<AccountRecordPage />} />
-                  <Route path="prospects" element={<ProspectsPage />} />
-                  <Route path="prospects/:id" element={<ProspectRecordPage />} />
-                  <Route path="contacts" element={<ProspectsRedirect />} />
-                  <Route path="prospecting" element={<ProspectsRedirect />} />
-                  <Route path="sequences" element={<SequencesPage />} />
-                  <Route path="marketing-inbound" element={<MarketingPage />} />
-                  <Route path="marketing-inbound/inbox" element={<LeadInboxPage />} />
-                  <Route path="marketing-inbound/overall" element={<Navigate to="/marketing-inbound" replace />} />
-                  <Route path="marketing-inbound/funnel" element={<Navigate to="/marketing-inbound" replace />} />
-                  <Route path="marketing-inbound/accounts" element={<AccountsRedirect origin="marketing" />} />
-                  <Route path="marketing-inbound/prospects" element={<ProspectsRedirect origin="marketing" />} />
-                  <Route path="contacts/:id" element={<ProspectRedirect />} />
-                  <Route path="meetings" element={<MeetingsPage />} />
-                  <Route path="meetings/manage" element={<MeetingsRedirect />} />
-                  <Route path="pre-meeting-assistance" element={<MeetingsRedirect />} />
-                  <Route path="meetings/:id" element={<MeetingRecordPage />} />
-                  <Route path="deals" element={<DealsPage />} />
-                  <Route path="deals/:id" element={<DealRecordPage />} />
-                  <Route path="sales-analytics" element={<AnalyticsPage />} />
-                  <Route path="sales-analytics/:tab" element={<AnalyticsPage />} />
-                  <Route path="plan" element={<PlanPage view="mine" />} />
-                  <Route path="plan/team" element={<PlanPage view="team" />} />
-                  <Route path="plan/people/:id" element={<PlanPage view="person" />} />
-                  <Route path="inbox" element={<InboxPage />} />
-                  <Route path="tasks" element={<TasksPage />} />
-                  <Route path="data-room" element={<DataRoomPage />} />
-                  <Route path="team" element={<Navigate to="/settings/team" replace />} />
-                  <Route path="settings" element={<SettingsPage />} />
-                  <Route path="settings/:section" element={<SettingsPage />} />
-                  <Route path="*" element={<NotFoundPage />} />
+                <Route
+                  path="/"
+                  element={
+                    <ProtectedRoute>
+                      <AppShell />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route element={<RouteErrorBoundary />}>
+                    <Route index element={<Navigate to="/my-day" replace />} />
+                    <Route path="my-day" element={<MyDayPage />} />
+                    <Route path="pipeline" element={<PipelineRedirect />} />
+                    <Route
+                      path="import"
+                      element={<AccountsRedirect importing />}
+                    />
+                    <Route path="companies" element={<AccountsRedirect />} />
+                    <Route
+                      path="account-sourcing"
+                      element={<AccountsRedirect />}
+                    />
+                    <Route
+                      path="account-sourcing/:id"
+                      element={<AccountRedirect />}
+                    />
+                    <Route
+                      path="account-sourcing/contacts/:id"
+                      element={<ProspectRedirect />}
+                    />
+                    <Route path="companies/:id" element={<AccountRedirect />} />
+                    <Route path="accounts" element={<AccountsPage />} />
+                    <Route
+                      path="accounts/find"
+                      element={<FindCompaniesPage />}
+                    />
+                    <Route
+                      path="accounts/review"
+                      element={<NeedsReviewPage />}
+                    />
+                    <Route
+                      path="accounts/:id"
+                      element={<AccountRecordPage />}
+                    />
+                    <Route path="prospects" element={<ProspectsPage />} />
+                    <Route
+                      path="prospects/:id"
+                      element={<ProspectRecordPage />}
+                    />
+                    <Route path="contacts" element={<ProspectsRedirect />} />
+                    <Route path="prospecting" element={<ProspectsRedirect />} />
+                    <Route path="sequences" element={<SequencesPage />} />
+                    <Route
+                      path="marketing-inbound"
+                      element={<MarketingPage />}
+                    />
+                    <Route
+                      path="marketing-inbound/inbox"
+                      element={<LeadInboxPage />}
+                    />
+                    <Route
+                      path="marketing-inbound/overall"
+                      element={<Navigate to="/marketing-inbound" replace />}
+                    />
+                    <Route
+                      path="marketing-inbound/funnel"
+                      element={<Navigate to="/marketing-inbound" replace />}
+                    />
+                    <Route
+                      path="marketing-inbound/accounts"
+                      element={<AccountsRedirect origin="marketing" />}
+                    />
+                    <Route
+                      path="marketing-inbound/prospects"
+                      element={<ProspectsRedirect origin="marketing" />}
+                    />
+                    <Route path="contacts/:id" element={<ProspectRedirect />} />
+                    <Route path="meetings" element={<MeetingsPage />} />
+                    <Route
+                      path="meetings/manage"
+                      element={<MeetingsRedirect />}
+                    />
+                    <Route
+                      path="pre-meeting-assistance"
+                      element={<MeetingsRedirect />}
+                    />
+                    <Route
+                      path="meetings/:id"
+                      element={<MeetingRecordPage />}
+                    />
+                    <Route path="deals" element={<DealsPage />} />
+                    <Route path="deals/:id" element={<DealRecordPage />} />
+                    <Route path="sales-analytics" element={<AnalyticsPage />} />
+                    <Route
+                      path="sales-analytics/:tab"
+                      element={<AnalyticsPage />}
+                    />
+                    <Route path="plan" element={<PlanPage view="mine" />} />
+                    <Route
+                      path="plan/team"
+                      element={<PlanPage view="team" />}
+                    />
+                    <Route
+                      path="plan/people/:id"
+                      element={<PlanPage view="person" />}
+                    />
+                    <Route path="inbox" element={<InboxPage />} />
+                    <Route path="tasks" element={<TasksPage />} />
+                    <Route path="data-room" element={<DataRoomPage />} />
+                    <Route
+                      path="team"
+                      element={<Navigate to="/settings/team" replace />}
+                    />
+                    <Route path="settings" element={<SettingsPage />} />
+                    <Route
+                      path="settings/:section"
+                      element={<SettingsPage />}
+                    />
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Route>
                 </Route>
-              </Route>
-            </Routes>
+              </Routes>
             </Suspense>
-          </ToastProvider>
-        </AuthProvider>
+          </AuthProvider>
         </AppProviders>
       </BrowserRouter>
     </ErrorBoundary>

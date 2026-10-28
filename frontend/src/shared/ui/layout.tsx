@@ -2,13 +2,9 @@ import type { HTMLAttributes, ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 
-/**
- * Root of every rebuilt page: a full-bleed canvas the page lays out itself.
- * data-ui opts the subtree out of the classic app's global element styles
- * (see index.css).
- */
+/** Root of every page: a full-bleed canvas the page lays out itself. */
 export function Page({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div data-ui="" className={cn("flex min-h-full flex-col bg-surface font-ui text-sm text-fg", className)} {...props} />;
+  return <div className={cn("flex min-h-full flex-col bg-surface font-ui text-sm text-fg", className)} {...props} />;
 }
 
 interface PageHeaderProps {

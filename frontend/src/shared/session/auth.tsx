@@ -1,10 +1,9 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
-import type { User } from "../types";
-import { authApi } from "./api";
-import { SESSION_EXPIRED_EVENT } from "./api/core";
-import { checkSession } from "./authSession";
-import SessionExpiredPrompt from "../components/SessionExpiredPrompt";
+import { apiFetch, SESSION_EXPIRED_EVENT } from "@/shared/api/http";
+import { checkSession, type SessionUser as User } from "./session";
+import { SessionExpired } from "./SessionExpired";
+import { googleLoginUrl } from "./signin";
 
 export type RoleView = "admin" | "ae" | "sdr" | "marketing";
 
@@ -192,7 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [resolveSession]);
 
   useEffect(() => {
-    // Any API 401 (lib/api/core.ts). Ignored before anyone is signed in — the
+    // Any API 401 (shared/api/http.ts). Ignored before anyone is signed in — the
     // startup check decides then — and while the prompt is already up.
     const onExpired = () => {
       if (!effectiveIdRef.current || expiredRef.current) return;
@@ -249,7 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // refetches as the target user with no stale superadmin data lingering.
   const impersonate = useCallback(async (userId: string, reason: string) => {
     const myToken = localStorage.getItem(TOKEN_KEY);
-    const resp = await authApi.impersonate(userId, reason);
+    const resp = await apiFetch<{ token: string; user: User }>("/api/v1/auth/impersonate", { method: "POST", body: JSON.stringify({ user_id: userId, reason }) });
     if (myToken) localStorage.setItem(IMPERSONATOR_TOKEN_KEY, myToken);
     localStorage.setItem(TOKEN_KEY, resp.token);
     localStorage.removeItem(VIEW_AS_KEY); // role-view and impersonation are mutually exclusive
@@ -304,11 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     >
       {children}
       {sessionNotice && (
-        <SessionExpiredPrompt
-          status={sessionNotice}
-          loginUrl={authApi.googleLoginUrl()}
-          onDismiss={dismissSessionNotice}
-        />
+        <SessionExpired status={sessionNotice} loginUrl={googleLoginUrl()} onDismiss={dismissSessionNotice} />
       )}
     </AuthContext.Provider>
   );

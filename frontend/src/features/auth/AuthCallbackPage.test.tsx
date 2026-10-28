@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AuthProvider } from "@/app/shell/legacy";
+import { AuthProvider } from "@/shared/session/auth";
 import AuthCallback from "./AuthCallbackPage";
 
 /**

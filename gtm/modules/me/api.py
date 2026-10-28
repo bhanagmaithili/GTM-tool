@@ -20,7 +20,6 @@ router = APIRouter(prefix="/me", tags=["me"])
 
 @router.get("", response_model=MeRead)
 async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
-    flags = await enabled_flags(session, actor)
     return MeRead(
         id=actor.user_id,
         email=actor.email,
@@ -29,8 +28,7 @@ async def get_me(actor: CurrentActor, session: DbSession) -> MeRead:
         is_admin=actor.is_admin,
         impersonated_by=actor.impersonated_by,
         capabilities=sorted(actor.capabilities),
-        # The classic app can't keep the agency to its book, so it always gets the rebuilt one.
-        flags=sorted({*flags, "shell_v2"}) if not in_team(actor) else flags,
+        flags=await enabled_flags(session, actor),
         in_team=in_team(actor),
     )
 

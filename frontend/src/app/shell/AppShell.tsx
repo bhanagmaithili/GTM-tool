@@ -4,7 +4,6 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigationType } from "react-router-dom";
 
 import { PageLoading } from "@/app/BootScreen";
-import { cn } from "@/shared/lib/cn";
 import { useInTeam } from "@/shared/session/me";
 import { useTheme } from "@/shared/session/theme";
 import { Button } from "@/shared/ui";
@@ -12,7 +11,7 @@ import { BeaconWordmark } from "./BeaconWordmark";
 import { CommandPalette } from "./CommandPalette";
 import { ZippyDock } from "@/features/zippy/ZippyPanel";
 import { ZippyProvider } from "@/features/zippy/ZippyProvider";
-import { isRebuiltPath, isTeamOnlyPath } from "./nav";
+import { isTeamOnlyPath } from "./nav";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
 import { Sidebar } from "./Sidebar";
@@ -41,11 +40,7 @@ function useCollapsed(): [boolean, () => void] {
   return [collapsed, toggle];
 }
 
-/**
- * The rebuilt app frame: sidebar, command palette, notifications and account
- * menu around every page. Classic pages keep their own content frame (the
- * crm-content classes their CSS expects); rebuilt pages get the whole canvas.
- */
+/** The app frame: sidebar, command palette, notifications and account menu around every page. */
 export default function AppShell() {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
@@ -72,8 +67,6 @@ export default function AppShell() {
   }, [pathname, navigationType]);
 
   const inTeam = useInTeam();
-  const rebuilt = isRebuiltPath(pathname);
-  const pipeline = pathname === "/pipeline";
   const openSearch = () => {
     setDrawerOpen(false);
     setPaletteOpen(true);
@@ -87,7 +80,7 @@ export default function AppShell() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header data-ui="" className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-sidebar px-2 font-ui md:hidden">
+          <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-sidebar px-2 font-ui md:hidden">
             <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setDrawerOpen(true)}>
               <MenuIcon />
             </Button>
@@ -103,20 +96,12 @@ export default function AppShell() {
             {!inTeam && isTeamOnlyPath(pathname) ? (
               // The agency never sees deals or the team's pages: links to them land on My day.
               <Navigate to="/my-day" replace />
-            ) : rebuilt ? (
+            ) : (
               <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
                 <Suspense fallback={<PageLoading />}>
                   <Outlet />
                 </Suspense>
               </div>
-            ) : (
-              <section ref={scroller} className={cn("crm-content", pipeline && "crm-content--pipeline")}>
-                <div className={cn("crm-content-inner", pipeline && "crm-content-inner--pipeline")}>
-                  <Suspense fallback={<PageLoading />}>
-                    <Outlet />
-                  </Suspense>
-                </div>
-              </section>
             )}
           </main>
         </div>
@@ -125,9 +110,8 @@ export default function AppShell() {
 
       <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay data-ui="" className="fixed inset-0 z-[300] bg-ink/25 md:hidden" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ink/25 md:hidden" />
           <DialogPrimitive.Content
-            data-ui=""
             aria-describedby={undefined}
             // Focus the drawer itself, not its first button (which would pop that button's tooltip).
             onOpenAutoFocus={(event) => {

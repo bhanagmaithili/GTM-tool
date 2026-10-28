@@ -2,38 +2,9 @@ import { ringMobile, sendTestPush, type RingResult } from "@/shared/api/legacyCa
 import { toast } from "@/shared/ui";
 
 /*
- * Dialling is per rep: the Aircall softphone in the browser (opt-in per
- * browser, the classic toggle), the Beacon app on their phone (a push that
- * opens the dialler), or the phone's own dialler through a tel: link.
+ * Dialling is per rep: the Beacon app on their phone (a push that opens the dialler), or the phone's own dialler
+ * through a tel: link. (The Aircall softphone was removed: the team doesn't use Aircall.)
  */
-
-const AIRCALL_KEY = "crm.aircall.enabled";
-const AIRCALL_EVENT = "crm:aircall:toggle";
-
-export function aircallEnabled(): boolean {
-  try {
-    return window.localStorage.getItem(AIRCALL_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-/** Shows or hides the Aircall softphone on every page (the app root listens for the event). */
-export function setAircallEnabled(enabled: boolean) {
-  try {
-    window.localStorage.setItem(AIRCALL_KEY, String(enabled));
-  } catch {
-    // Without storage the softphone can't be remembered; the event still applies it now.
-  }
-  window.dispatchEvent(new Event(AIRCALL_EVENT));
-}
-
-/** Dial through the Aircall softphone; false when it isn't switched on or hasn't loaded. */
-export function dialAircall(phone: string, name: string): boolean {
-  if (!aircallEnabled() || !window.__aircallDial) return false;
-  window.__aircallDial(phone, name);
-  return true;
-}
 
 function describeRing(result: RingResult, automatic: boolean): void {
   // Ringing on every call is a setting; when the workspace has no push set up, say so only when asked.

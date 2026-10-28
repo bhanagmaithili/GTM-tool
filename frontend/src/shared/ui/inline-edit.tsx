@@ -74,7 +74,7 @@ export function InlineEdit({ label, value, display, kind = "text", options = [],
           {saving ? <Spinner className="size-3.5" /> : null}
         </PopoverPrimitive.Trigger>
         <PopoverPrimitive.Portal>
-          <PopoverPrimitive.Content data-ui="" align="start" sideOffset={4} className="z-[310] w-56 rounded-lg border border-line bg-surface p-1 font-ui text-fg shadow-pop">
+          <PopoverPrimitive.Content align="start" sideOffset={4} className="z-[310] w-56 rounded-lg border border-line bg-surface p-1 font-ui text-fg shadow-pop">
             {[{ value: "", label: emptyLabel ?? "None" }, ...options].map((option) => (
               <button
                 key={option.value || "none"}

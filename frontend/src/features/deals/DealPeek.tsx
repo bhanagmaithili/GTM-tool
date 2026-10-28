@@ -121,7 +121,6 @@ export function DealPeek({ dealId, position, pipeline, options, team, onStep, on
 
   return (
     <aside
-      data-ui=""
       aria-label="Deal preview"
       className="absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-line bg-surface font-ui text-fg shadow-pop md:w-[min(46rem,calc(100%_-_18rem))]"
     >

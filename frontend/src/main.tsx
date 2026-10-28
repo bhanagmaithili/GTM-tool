@@ -2,7 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
-import { installChunkRecovery } from "./lib/chunkRecovery";
+import { installChunkRecovery } from "@/app/chunkRecovery";
 
 // Every deploy ships lazy-loaded chunks (each page, the Zippy panel, etc.)
 // under a NEW content hash, and the old hashed files stop existing on the

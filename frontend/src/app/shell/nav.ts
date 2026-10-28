@@ -100,13 +100,6 @@ export const MORE_PAGES: NavItem[] = [
   { label: "Inbox", icon: Inbox, to: "/inbox" },
 ];
 
-/** Paths whose pages are rebuilt: they lay themselves out instead of sitting in the classic content frame. */
-const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences", "/my-day", "/tasks", "/meetings", "/marketing-inbound", "/sales-analytics", "/settings", "/plan", "/inbox"];
-
-export function isRebuiltPath(pathname: string): boolean {
-  return REBUILT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-}
-
 /** The sidebar as someone sees it: the agency loses the team's pages, and a group left empty goes. */
 export function navFor(inTeam: boolean): NavGroup[] {
   return NAV.map((group) => ({ ...group, items: group.items.filter((item) => inTeam || !item.teamOnly) })).filter((group) => group.items.length);
@@ -126,7 +119,7 @@ export function isActive(item: NavItem, pathname: string): boolean {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
-/** Send links (search results, notifications) into the rebuilt pages: the classic ones are gone. */
+/** Old classic links (search results, notifications, bookmarks) land on the pages that replaced them. */
 export function preferRebuilt(link: string): string {
   const deal = /^\/(?:pipeline\?(?:.*&)?deal=|deals\/)([0-9a-f-]{36})(?:[&#].*)?$/i.exec(link);
   if (deal) return `/deals/${deal[1]}`;

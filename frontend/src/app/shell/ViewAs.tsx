@@ -1,9 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { Eye } from "lucide-react";
 import { useState } from "react";
 
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { useAuth } from "@/shared/session/auth";
 import { Avatar, Button, Dialog, EmptyState, Input, SearchInput, Skeleton } from "@/shared/ui";
-import { getCachedUsers, useAuth } from "./legacy";
 
 /** Pick a teammate to see the CRM exactly as they do, read-only. */
 export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -12,7 +12,8 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
   const [pending, setPending] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const explained = reason.trim().length >= 3;
-  const people = useQuery({ queryKey: ["shell", "people"], queryFn: getCachedUsers, enabled: open, staleTime: 5 * 60_000 });
+  // Active teammates; the server refuses a superadmin unless you're one.
+  const people = useListTeamMembers({ query: { enabled: open, staleTime: 5 * 60_000 } });
   const needle = query.trim().toLowerCase();
   const matches = (people.data ?? [])
     .filter((person) => person.id !== realUser?.id)
@@ -70,7 +71,6 @@ export function ViewAsBanner() {
   if (!isImpersonating && !roleViewing) return null;
   return (
     <div
-      data-ui=""
       role="status"
       className="fixed top-2 left-1/2 z-[290] inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink py-1 pr-1 pl-3 font-ui text-sm text-ink-fg shadow-pop"
     >

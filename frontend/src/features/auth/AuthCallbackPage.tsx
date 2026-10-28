@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { useAuth } from "@/app/shell/legacy";
+import { useAuth } from "@/shared/session/auth";
 import { exchangeLoginCode, LoginExchangeError, readLoginCode } from "@/shared/session/signin";
 import { Spinner } from "@/shared/ui";
 
@@ -38,7 +38,7 @@ export default function AuthCallbackPage() {
   }, [code, login, navigate]);
 
   return (
-    <main data-ui="" className="grid min-h-dvh place-items-center bg-surface-raised font-ui text-sm text-fg-muted">
+    <main className="grid min-h-dvh place-items-center bg-surface-raised font-ui text-sm text-fg-muted">
       <span className="flex items-center gap-2">
         <Spinner /> Signing you in…
       </span>

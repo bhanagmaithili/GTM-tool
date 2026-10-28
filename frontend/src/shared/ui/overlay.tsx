@@ -11,7 +11,6 @@ import { cn } from "@/shared/lib/cn";
 /*
  * Dialogs, side sheets, menus, popovers, tabs and tooltips on Radix primitives,
  * so focus trapping, Escape, aria-modal and keyboard navigation come built in.
- * Portalled content renders outside any Page, so it carries its own data-ui.
  */
 
 interface DialogProps {
@@ -29,9 +28,8 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay data-ui="" className="fixed inset-0 z-[300] bg-ink/25 backdrop-blur-[1px] dark:bg-black/50" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ink/25 backdrop-blur-[1px] dark:bg-black/50" />
         <DialogPrimitive.Content
-          data-ui=""
           className={cn(
             "fixed z-[301] flex flex-col border-line bg-surface font-ui text-fg shadow-pop focus:outline-none",
             side === "center"
@@ -66,7 +64,6 @@ export function MenuContent({ className, align = "end", ...props }: ComponentPro
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Content
-        data-ui=""
         sideOffset={4}
         align={align}
         className={cn("z-[310] min-w-48 rounded-lg border border-line bg-surface p-1 font-ui text-fg shadow-pop", className)}
@@ -105,7 +102,6 @@ export function PopoverContent({ className, align = "start", ...props }: Compone
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
-        data-ui=""
         align={align}
         sideOffset={4}
         className={cn("z-[310] rounded-lg border border-line bg-surface font-ui text-fg shadow-pop focus:outline-none", className)}
@@ -145,7 +141,6 @@ export function Tooltip({ content, children, side }: { content: ReactNode; child
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
-          data-ui=""
           side={side}
           sideOffset={6}
           className="z-[320] max-w-xs rounded-md bg-ink px-2 py-1 font-ui text-xs text-ink-fg shadow-pop"

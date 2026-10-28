@@ -116,7 +116,7 @@ async def test_the_agency_works_only_its_own_accounts_and_prospects_and_never_se
         assert (await api.get(url, headers=agency)).status_code == 403, url
     assert (await api.get("/api/v2/intake/leads", headers=ae)).status_code == 200
     me = (await api.get("/api/v2/me", headers=agency)).json()
-    assert me["in_team"] is False and "shell_v2" in me["flags"]
+    assert me["in_team"] is False
     assert (await api.get("/api/v2/me", headers=ae)).json()["in_team"] is True
 
 

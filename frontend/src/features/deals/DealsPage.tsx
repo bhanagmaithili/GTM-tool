@@ -3,7 +3,7 @@ import { Download, KanbanSquare, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { useBoardStream } from "@/app/shell/legacy";
+import { useBoardStream } from "./useBoardStream";
 import type { DealCard } from "@/shared/api/generated/model";
 import { useGetDealOptions, useListDeals } from "@/shared/api/generated/deals/deals";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";

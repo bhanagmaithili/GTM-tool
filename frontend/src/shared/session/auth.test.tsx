@@ -1,9 +1,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AuthProvider, useAuth } from "./AuthContext";
-import { SESSION_EXPIRED_EVENT } from "./api/core";
-import type { User } from "../types";
+import { SESSION_EXPIRED_EVENT } from "@/shared/api/http";
+import { AuthProvider, useAuth } from "./auth";
+import type { SessionUser as User } from "./session";
 
 /**
  * F10 session handling:

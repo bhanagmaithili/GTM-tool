@@ -1,8 +1,17 @@
-import type { User } from "../types";
-import { BASE, normalizeUtcDateStrings } from "./api/core";
+import { API_BASE } from "@/shared/api/http";
+
+/** The signed-in person, as /api/v1/auth/me returns them. */
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+  avatar_url?: string | null;
+  role: "superadmin" | "admin" | "ae" | "sdr" | "marketing" | "agency";
+  is_active: boolean;
+}
 
 /**
- * Session plumbing shared by AuthContext, AuthCallback and the login page.
+ * Session plumbing shared by the session provider (auth.tsx), AuthCallback and the login page.
  *
  * The rules this encodes (F10):
  * - Only a 401/403 from /me means "this token is no good". Being offline, or a
@@ -13,7 +22,7 @@ import { BASE, normalizeUtcDateStrings } from "./api/core";
  */
 
 export type MeResult =
-  | { kind: "ok"; user: User }
+  | { kind: "ok"; user: SessionUser }
   | { kind: "unauthorized" }
   | { kind: "unavailable" };
 
@@ -21,24 +30,24 @@ export type MeResult =
 export async function fetchMe(token: string): Promise<MeResult> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}/api/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+    res = await fetch(`${API_BASE}/api/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
   } catch {
     return { kind: "unavailable" };
   }
   if (res.status === 401 || res.status === 403) return { kind: "unauthorized" };
   if (!res.ok) return { kind: "unavailable" };
   try {
-    return { kind: "ok", user: normalizeUtcDateStrings(await res.json()) as User };
+    return { kind: "ok", user: (await res.json()) as SessionUser };
   } catch {
     return { kind: "unavailable" };
   }
 }
 
 export type SessionOutcome =
-  | { kind: "signed-in"; user: User }
-  | { kind: "impersonating"; user: User; realUser: User }
+  | { kind: "signed-in"; user: SessionUser }
+  | { kind: "impersonating"; user: SessionUser; realUser: SessionUser }
   /** The view-as token died (expired, or the admin lost admin); their own one still works. */
-  | { kind: "impersonation-ended"; realUser: User }
+  | { kind: "impersonation-ended"; realUser: SessionUser }
   | { kind: "signed-out" }
   | { kind: "unavailable" };
 
@@ -65,5 +74,3 @@ export async function checkSession(token: string, impersonatorToken: string | nu
   return decideSession(active, real);
 }
 
-// The sign-in pages' helpers moved to the rebuilt app; re-exported for classic callers.
-export { exchangeLoginCode, LoginExchangeError, loginErrorMessage, readLoginCode, type LoginFailure } from "../shared/session/signin";

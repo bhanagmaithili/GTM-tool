@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+// eslint-disable-next-line no-restricted-imports -- the service worker lives in public/, outside src
 import source from '../../public/sw.js?raw';
 function loadWorker(client?: { url: string; navigate: ReturnType<typeof vi.fn>; focus: ReturnType<typeof vi.fn> }) {
   const handlers: Record<string, (event: unknown) => void> = {};

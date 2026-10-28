@@ -16,7 +16,7 @@ import { CallBrief } from "./CallBrief";
 import { CallForm } from "./CallForm";
 import { CallRecorder } from "./CallRecorder";
 import { defaultFollowUp, groupDispositions, needsFollowUp, suggestedOutcome } from "./callRules";
-import { dialAircall, ringMyPhone } from "./dial";
+import { ringMyPhone } from "./dial";
 import { DialBar } from "./DialBar";
 import { useCountdown } from "./useCountdown";
 import { useLogCall, type CallDraft } from "./useLogCall";
@@ -77,7 +77,6 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
     dialled.current = true;
     const dialNumber = phone || p.phone;
     if (!dialNumber) return;
-    dialAircall(dialNumber, p.name);
     if (ringPhone) void ringMyPhone(p.id, dialNumber, true);
     if (autoRecord && recorder.consentAt) countdown.begin(10);
   }, [autoRecord, countdown, p, phone, recorder.consentAt, ringPhone, target.dialOnOpen]);

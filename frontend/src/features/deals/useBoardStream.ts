@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { BASE } from "../lib/api/core";
+import { API_BASE } from "@/shared/api/http";
 
 /**
  * Live board updates via Server-Sent Events.
@@ -48,7 +48,7 @@ export interface BoardChangeEvent {
   ts?: number;
 }
 
-// Must go through BASE like every other API call. A bare relative path is
+// Must go through API_BASE like every other API call. A bare relative path is
 // served by whatever hosts the frontend: locally that is nginx, which has no
 // /api proxy block, so the SPA fallback answers `index.html` with a 200 and
 // the "stream" ends after a few milliseconds.
@@ -177,7 +177,7 @@ export function useBoardStream(onChange: (event: BoardChangeEvent) => void, enab
 
       let res: Response;
       try {
-        res = await fetch(`${BASE}${STREAM_PATH}`, {
+        res = await fetch(`${API_BASE}${STREAM_PATH}`, {
           headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
           signal: controller.signal,
         });

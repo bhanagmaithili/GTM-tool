@@ -37,7 +37,6 @@ export function TaskBulkBar({ selected, team, onClear, morningHour }: Props) {
 
   return (
     <div
-      data-ui=""
       role="toolbar"
       aria-label="Bulk actions"
       className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1.5 pl-3 font-ui text-sm text-fg shadow-pop"

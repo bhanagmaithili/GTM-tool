@@ -205,21 +205,26 @@
   --radius-2xl: 1rem;
 }
 
-[data-ui] {
+body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-[data-ui] ::selection {
+::selection {
   background: var(--ui-accent-soft);
 }
 
-[data-ui] ::-webkit-scrollbar-thumb {
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
   background: var(--ui-border);
   border-radius: 999px;
 }
 
-[data-ui] ::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb:hover {
   background: var(--ui-fg-subtle);
 }

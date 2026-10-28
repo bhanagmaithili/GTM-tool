@@ -7,10 +7,11 @@
  * prompt instead of losing typed work.
  */
 
-const BASE = import.meta.env.VITE_API_URL ?? "";
+export const API_BASE = import.meta.env.VITE_API_URL ?? "";
 // The legacy session token. Cookie sessions replace it later (PLAN §4.8).
 const TOKEN_KEY = "beacon_token";
-const SESSION_EXPIRED_EVENT = "beacon:session-expired";
+/** Fired on `window` on any 401; the session provider re-checks and, if it really ended, asks to sign in again. */
+export const SESSION_EXPIRED_EVENT = "beacon:session-expired";
 
 export interface FieldError {
   loc: (string | number)[];
@@ -77,7 +78,7 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${BASE}${url}`, { ...options, headers });
+  const response = await fetch(`${API_BASE}${url}`, { ...options, headers });
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   if (response.status === 204) return undefined as T;
 
@@ -93,7 +94,7 @@ export async function apiBlob(url: string): Promise<Blob> {
   const token = readToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   headers.set("traceparent", traceparent());
-  const response = await fetch(`${BASE}${url}`, { headers });
+  const response = await fetch(`${API_BASE}${url}`, { headers });
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   if (!response.ok) throw ApiError.fromBody(response.status, await response.text());
   return response.blob();
@@ -111,7 +112,7 @@ export async function apiStream(url: string, body: unknown, onEvent: (event: unk
   const token = readToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   headers.set("traceparent", traceparent());
-  const response = await fetch(`${BASE}${url}`, { method: "POST", headers, body: JSON.stringify(body), signal });
+  const response = await fetch(`${API_BASE}${url}`, { method: "POST", headers, body: JSON.stringify(body), signal });
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   if (!response.ok || !response.body) {
     const isJson = (response.headers.get("content-type") ?? "").includes("json");

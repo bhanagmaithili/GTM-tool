@@ -59,7 +59,6 @@ export function SelectChip({ label, options, value, onChange }: SelectChipProps)
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
-          data-ui=""
           align="start"
           sideOffset={4}
           className="z-[310] w-56 rounded-lg border border-line bg-surface p-1 font-ui text-fg shadow-pop"
@@ -120,7 +119,6 @@ export function MultiSelect({ label, options, value, onChange }: MultiSelectProp
       </div>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
-          data-ui=""
           align="start"
           sideOffset={4}
           className="z-[310] w-64 rounded-lg border border-line bg-surface p-1 font-ui text-fg shadow-pop"

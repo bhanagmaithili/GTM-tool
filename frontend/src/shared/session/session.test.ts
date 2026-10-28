@@ -1,15 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  LoginExchangeError,
-  decideSession,
-  exchangeLoginCode,
-  fetchMe,
-  loginErrorMessage,
-  readLoginCode,
-  type MeResult,
-} from "./authSession";
-import type { User } from "../types";
+import { decideSession, fetchMe, type MeResult, type SessionUser as User } from "./session";
+import { LoginExchangeError, exchangeLoginCode, loginErrorMessage, readLoginCode } from "./signin";
 
 /**
  * F10 / S5: what counts as "signed out", how a dead view-as token is handled,

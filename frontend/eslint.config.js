@@ -69,9 +69,8 @@ export default tseslint.config(
   },
 
   {
-    // Rebuilt code (docs/rewrite/PLAN.md §4.10) starts at zero warnings: these
-    // rules are errors here, while legacy folders keep the ratchet above until
-    // they are deleted.
+    // The app's code (docs/rewrite/PLAN.md §4.10) holds to zero warnings: these
+    // rules are errors here; the entry files (App.tsx, main.tsx) keep the base above.
     files: ["src/app/**/*.{ts,tsx}", "src/shared/**/*.{ts,tsx}", "src/features/**/*.{ts,tsx}"],
     ignores: ["src/shared/api/generated/**"],
     rules: {
@@ -95,22 +94,10 @@ export default tseslint.config(
         {
           patterns: [
             { group: ["../../*"], message: "Import from outside this folder with '@/…'." },
-            {
-              group: ["@/pages/*", "@/components/*", "@/lib/*", "@/hooks/*", "@/types", "@/types/*"],
-              message: "Rebuilt code must not import legacy modules.",
-            },
           ],
         },
       ],
     },
   },
 
-  {
-    // The one seam where the rebuilt shell reaches classic modules it still
-    // wraps (session, Zippy). Everything else under src/app imports from here.
-    files: ["src/app/shell/legacy.ts"],
-    rules: {
-      "no-restricted-imports": "off",
-    },
-  },
 );

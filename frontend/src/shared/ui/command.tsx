@@ -24,9 +24,8 @@ export function CommandDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay data-ui="" className="fixed inset-0 z-[300] bg-ink/20 dark:bg-black/50" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ink/20 dark:bg-black/50" />
         <DialogPrimitive.Content
-          data-ui=""
           aria-describedby={undefined}
           className="fixed top-[12vh] left-1/2 z-[301] w-[min(40rem,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-xl border border-line bg-surface font-ui text-fg shadow-pop focus:outline-none"
         >

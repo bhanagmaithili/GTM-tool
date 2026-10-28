@@ -6,18 +6,16 @@ import { Toaster } from "sonner";
 import { createQueryClient } from "@/shared/api/queryClient";
 import { TooltipProvider } from "@/shared/ui";
 
-/** Providers the rebuilt pages need. They wrap the whole app, legacy pages included. */
+/** Providers every page needs: data fetching, tooltips and toasts. */
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={300}>
         {children}
-        {/* Bottom centre keeps toasts clear of the Zippy launcher in the corner.
-            In <body>, outside #root, so the classic dark-mode inversion skips it;
-            data-ui keeps the classic stylesheet's reset (padding: 0) off the toasts. */}
+        {/* Bottom centre keeps toasts clear of the Zippy launcher in the corner. */}
         {createPortal(
-          <div data-ui="">
+          <div>
             <Toaster
               position="bottom-center"
               closeButton

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MORE_PAGES, NAV, createActionsFor, isActive, isRebuiltPath, preferRebuilt } from "./nav";
+import { MORE_PAGES, NAV, createActionsFor, isActive, preferRebuilt } from "./nav";
 
 const accounts = NAV.flatMap((group) => group.items).find((item) => item.label === "Accounts")!;
 const prospects = NAV.flatMap((group) => group.items).find((item) => item.label === "Prospects")!;
@@ -32,9 +32,6 @@ describe("shell navigation", () => {
     expect(preferRebuilt(`/deals/${ID}`)).toBe(`/deals/${ID}`);
     expect(preferRebuilt("/pipeline?stalled=1")).toBe("/deals?stalled=1");
     expect(isActive(pipeline, `/deals/${ID}`)).toBe(true);
-    expect(isRebuiltPath(`/deals/${ID}`)).toBe(true);
-    expect(isRebuiltPath("/sequences")).toBe(true);
-    expect(isRebuiltPath("/sales-analytics/forecast")).toBe(true);
   });
 
   it("highlights Prospects, not Accounts, on a prospect record", () => {
@@ -53,12 +50,5 @@ describe("shell navigation", () => {
     expect(isActive(myDay, "/tasks")).toBe(true);
     expect(NAV.flatMap((group) => group.items).some((item) => item.to === "/tasks")).toBe(false);
     expect(MORE_PAGES.map((item) => item.to)).toContain("/tasks");
-    expect(isRebuiltPath("/tasks")).toBe(true);
-  });
-
-  it("lets only rebuilt pages lay themselves out", () => {
-    expect(isRebuiltPath("/accounts/find")).toBe(true);
-    expect(isRebuiltPath(`/prospects/${ID}`)).toBe(true);
-    expect(isRebuiltPath("/prospecting")).toBe(false);
   });
 });

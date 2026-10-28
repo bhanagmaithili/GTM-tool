@@ -1,11 +1,10 @@
-import { BellRing, Linkedin, Mail, MessageCircle, Phone, PhoneCall, Settings2, Smartphone } from "lucide-react";
-import { useState } from "react";
+import { BellRing, Linkedin, Mail, MessageCircle, PhoneCall, Settings2, Smartphone } from "lucide-react";
 
 import { gmailCompose, safeLinkedIn, telHref } from "@/features/prospects/links";
 import type { ProspectDetail } from "@/shared/api/generated/model";
 import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Select, Tooltip } from "@/shared/ui";
 import type { TouchChannel } from "@/features/outreach/LogTouchDialog";
-import { aircallEnabled, dialAircall, ringMyPhone, setAircallEnabled, testMyPhone, whatsappHref } from "./dial";
+import { ringMyPhone, testMyPhone, whatsappHref } from "./dial";
 
 export interface DialSettings {
   ringPhone: boolean;
@@ -23,17 +22,15 @@ interface Props {
   canTouch: boolean;
 }
 
-/** Every way to reach them from one bar: the softphone, the rep's phone, email, LinkedIn and WhatsApp. */
+/** Every way to reach them from one bar: this device's phone app, the rep's phone, email, LinkedIn and WhatsApp. */
 export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTouch }: Props) {
-  const [softphone, setSoftphone] = useState(aircallEnabled);
   const numbers = [...new Set([p.phone, ...p.additional_phones.map((extra) => extra.number)].filter((n): n is string => Boolean(n)))];
   const labels = new Map(p.additional_phones.map((extra) => [extra.number, extra.label]));
   const linkedin = safeLinkedIn(p.linkedin_url);
   const whatsapp = phone ? whatsappHref(phone) : null;
 
   const dial = () => {
-    if (!phone) return;
-    if (!dialAircall(phone, p.name)) window.location.href = telHref(phone);
+    if (phone) window.location.href = telHref(phone);
   };
 
   return (
@@ -50,9 +47,9 @@ export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTou
       ) : (
         <span className="text-sm font-medium text-fg tabular-nums">{phone || "No phone number"}</span>
       )}
-      <Tooltip content={softphone ? "Dial in the Aircall softphone" : "Dial with this device's phone app"}>
+      <Tooltip content="Dial with this device's phone app">
         <Button size="sm" variant="primary" disabled={!phone} onClick={dial}>
-          <PhoneCall /> {softphone ? "Dial in Aircall" : "Dial"}
+          <PhoneCall /> Dial
         </Button>
       </Tooltip>
       <Tooltip content="Send the number to the Beacon app on your phone">
@@ -68,14 +65,6 @@ export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTou
         </MenuTrigger>
         <MenuContent align="start">
           <MenuLabel>When I start a call</MenuLabel>
-          <MenuItem
-            onSelect={() => {
-              setAircallEnabled(!softphone);
-              setSoftphone(!softphone);
-            }}
-          >
-            <Phone /> {softphone ? "Turn off" : "Turn on"} the Aircall softphone
-          </MenuItem>
           <MenuItem onSelect={() => settings.setRingPhone(!settings.ringPhone)}>
             <Smartphone /> {settings.ringPhone ? "Stop ringing" : "Ring"} my phone automatically
           </MenuItem>

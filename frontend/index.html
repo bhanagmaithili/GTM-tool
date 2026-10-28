@@ -13,28 +13,6 @@
     <link rel="apple-touch-icon" href="/beacon-logo.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <style>
-      /* Rebuilt pages ([data-ui]) get this reset from Tailwind's preflight instead, so their spacing utilities apply. */
-      :not(:where([data-ui], [data-ui] *)),
-      :not(:where([data-ui], [data-ui] *))::before,
-      :not(:where([data-ui], [data-ui] *))::after { box-sizing: border-box; margin: 0; padding: 0; }
-      html { height: 100%; }
-      body, #root { height: 100%; min-height: 100%; }
-      body {
-        font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
-        background: #f4f7fb;
-        color: #142335;
-      }
-      /* Tabular numbers for data columns */
-      .tabular { font-variant-numeric: tabular-nums; }
-      /* Custom scrollbar */
-      ::-webkit-scrollbar { width: 6px; height: 6px; }
-      ::-webkit-scrollbar-track { background: transparent; }
-      ::-webkit-scrollbar-thumb { background: #D6D3D1; border-radius: 3px; }
-      ::-webkit-scrollbar-thumb:hover { background: #A8A29E; }
-    </style>
   </head>
   <body>
     <div id="root"></div>

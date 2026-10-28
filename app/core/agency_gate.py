@@ -1,9 +1,9 @@
 """The classic API's half of the agency rule (gtm.platform.scope has the rest).
 
 The agency, Beacon's outside prospecting partners, isn't in-team (owner decision, 2026-10-27): it works only the
-accounts and prospects assigned to it, and never sees deals or the team's numbers. The classic screens can't keep
-it to that book, so the agency always uses the rebuilt app (its /api/v2/me flags say so), and here it's refused
-the team's areas and the classic lists. Anything else that names an account, prospect or deal must be its own.
+accounts and prospects assigned to it, and never sees deals or the team's numbers. The app reads its own lists
+through /api/v2, which keeps it to that book; here it's refused the team's areas and the classic lists. Anything
+else that names an account, prospect or deal must be its own.
 """
 from __future__ import annotations
 

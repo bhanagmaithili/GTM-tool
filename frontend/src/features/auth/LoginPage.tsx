@@ -9,7 +9,7 @@ export default function LoginPage() {
   const [params] = useSearchParams();
   const error = loginErrorMessage(params.get("error"));
   return (
-    <main data-ui="" className="grid min-h-dvh place-items-center bg-surface-raised px-4 py-10 font-ui text-fg">
+    <main className="grid min-h-dvh place-items-center bg-surface-raised px-4 py-10 font-ui text-fg">
       <div className="flex w-full max-w-sm flex-col items-center gap-6 rounded-xl border border-line bg-surface px-6 py-10 shadow-pop sm:px-10">
         <span className="grid size-12 place-items-center overflow-hidden rounded-xl bg-brand-tile ring-1 ring-brand/30">
           <img src="/beacon-logo.jpg" alt="" className="size-[78%] object-contain" />

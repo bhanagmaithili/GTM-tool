@@ -30,7 +30,7 @@ export default function DialPage() {
   }, [tel]);
 
   return (
-    <main data-ui="" className="grid min-h-dvh place-items-center bg-surface-raised px-4 font-ui text-fg">
+    <main className="grid min-h-dvh place-items-center bg-surface-raised px-4 font-ui text-fg">
       <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-xl border border-line bg-surface px-6 py-8 text-center shadow-pop">
         <p className="text-xs font-medium tracking-wide text-fg-muted uppercase">{name ? `Calling ${name}` : "Calling"}</p>
         <p className="text-2xl font-semibold break-all tabular-nums">{tel || "No number"}</p>

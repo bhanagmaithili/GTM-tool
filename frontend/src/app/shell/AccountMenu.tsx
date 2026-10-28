@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { useTheme } from "@/shared/session/theme";
 import { Avatar, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/shared/ui";
-import { useAuth } from "./legacy";
+import { useAuth } from "@/shared/session/auth";
 import { ViewAsPersonDialog } from "./ViewAs";
 
 const ROLES = ["admin", "ae", "sdr", "marketing"] as const;

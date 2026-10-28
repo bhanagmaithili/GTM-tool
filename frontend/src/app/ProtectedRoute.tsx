@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { useAuth } from "../../lib/AuthContext";
+import { useAuth } from "@/shared/session/auth";
 import type { ReactNode } from "react";
 import { BootScreen } from "@/app/BootScreen";
 

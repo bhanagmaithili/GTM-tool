@@ -24,7 +24,7 @@ export function ZippyPanel({ className }: { className?: string }) {
   const empty = !messages.length && !zippy.live;
 
   return (
-    <aside data-ui="" aria-label="Zippy" className={cn("flex h-full min-h-0 flex-col bg-surface font-ui", className)}>
+    <aside aria-label="Zippy" className={cn("flex h-full min-h-0 flex-col bg-surface font-ui", className)}>
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
         <ZippyMark className="size-6" live={s?.available} />
         <div className="min-w-0 flex-1 leading-tight">
@@ -103,7 +103,6 @@ export function ZippyOverlay() {
     return (
       <button
         type="button"
-        data-ui=""
         aria-label="Ask Zippy (⌘J)"
         onClick={() => zippy.setOpen(true)}
         className="fixed right-4 bottom-20 z-[240] grid size-11 place-items-center rounded-2xl bg-brand-tile shadow-pop transition-transform hover:scale-105 md:bottom-5"
