@@ -1,0 +1,82 @@
+"""Putting a scorecard together: the plan in force, the first meetings, and each person's activity, loaded once per request."""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, date, datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.analytics.window import analytics_settings, midnight, zone
+from gtm.modules.plan import activity as activity_counts
+from gtm.modules.plan import ae, rules, sdr
+from gtm.modules.plan.calendar import fiscal_year_of, month_of, quarter_of
+from gtm.modules.plan.first_meetings import Context
+from gtm.modules.plan.first_meetings import load as load_first_meetings
+from gtm.modules.plan.models import PlanPersonRecord
+from gtm.modules.plan.schemas import FirstMeeting, Scorecard, TeamPlan
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+
+async def context(session: AsyncSession, day: date | None = None) -> tuple[Context, datetime]:
+    """The plan in force on ``day`` (today in the workspace's time zone by default), and when first meetings start counting."""
+    tz = zone(await analytics_settings(session))
+    today = datetime.now(UTC).astimezone(tz).date()
+    on = day or today
+    _, settings = await rules.in_force(session, on)
+    floor = await rules.first_effective(session) or fiscal_year_of(on, settings.fiscal_year_start_month).start
+    # A year back covers the re-earn window for meetings early in the plan.
+    since = midnight(min(floor, fiscal_year_of(on, settings.fiscal_year_start_month).start) - timedelta(days=365), tz)
+    return Context(settings=settings, tz=tz, today=today), since
+
+
+async def scorecards(session: AsyncSession, people: list[PlanPersonRecord], day: date | None = None) -> tuple[list[Scorecard], list[FirstMeeting], Context]:
+    ctx, since = await context(session, day)
+    on = day or ctx.today
+    floor = await rules.first_effective(session)
+    meetings = [m for m in await load_first_meetings(session, ctx, since) if floor is None or m.at.date() >= floor]
+    month = month_of(on)
+    month_lo, month_hi = midnight(month.start, ctx.tz), midnight(month.end + timedelta(days=1), ctx.tz)
+    users = {u.id: u for u in (await session.scalars(select(UserRecord).where(UserRecord.id.in_([p.user_id for p in people])))).all()}
+    cards: list[Scorecard] = []
+    sdrs = [p for p in people if p.plan_role == "sdr"]
+    aes = [p for p in people if p.plan_role == "ae"]
+    counts = await activity_counts.load(session, month_lo, month_hi) if sdrs else None
+    if aes:
+        year = fiscal_year_of(on, ctx.settings.fiscal_year_start_month)
+        won = await ae.won_deals(session, ctx.settings, year)
+        open_by, new_by = await ae.pipeline(session, ctx.settings, month_lo, month_hi)
+        held = await ae.follow_ups(session, ctx.settings, month_lo, month_hi)
+    for person in people:
+        user = users.get(person.user_id)
+        if user is None:
+            continue
+        ref = PersonRef(id=user.id, name=user.name or user.email)
+        if person.plan_role == "sdr" and counts is not None:
+            cards.append(Scorecard(person=ref, plan_role="sdr", sdr=sdr.card(ctx, user.id, person.starts_on, on, meetings, counts), ae=None))
+        elif person.plan_role == "ae":
+            cards.append(Scorecard(person=ref, plan_role="ae", sdr=None, ae=ae.card(
+                ctx, user.id, person.starts_on, on, meetings, won.get(user.id, []), open_by.get(user.id, 0.0), new_by.get(user.id, 0.0),
+                held.get(user.id, (0, 0, 0)))))  # fmt: skip
+    return cards, meetings, ctx
+
+
+async def for_person(session: AsyncSession, user_id: uuid.UUID, day: date | None = None) -> Scorecard:
+    person = await session.get(PlanPersonRecord, user_id)
+    if person is None or not person.active:
+        user = await session.get(UserRecord, user_id)
+        name = (user.name or user.email) if user else "Teammate"
+        return Scorecard(person=PersonRef(id=user_id, name=name), plan_role=None, sdr=None, ae=None)
+    cards, _, _ = await scorecards(session, [person], day)
+    return cards[0] if cards else Scorecard(person=PersonRef(id=user_id, name="Teammate"), plan_role=None, sdr=None, ae=None)
+
+
+async def team(session: AsyncSession, day: date | None = None) -> TeamPlan:
+    people = list((await rules.measured(session)).values())
+    cards, meetings, ctx = await scorecards(session, people, day)
+    on = day or ctx.today
+    order = {"sdr": 0, "ae": 1}
+    cards.sort(key=lambda c: (order.get(c.plan_role or "", 2), c.person.name.lower()))
+    _, quarter = quarter_of(on, ctx.settings.fiscal_year_start_month)
+    return TeamPlan(month_label=month_of(on).label, quarter_label=quarter.label, cards=cards, waiting=[m for m in meetings if m.status == "waiting"])

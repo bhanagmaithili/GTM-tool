@@ -97,6 +97,8 @@ async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
     return DealDetail(
         **to_card(card),
         description=d.description, qualification_reason=d.qualification_reason,
+        first_year_acv=float(d.first_year_acv) if d.first_year_acv is not None else None,
+        founder_role=d.founder_role if d.founder_role in ("sourced", "closed") else None,  # type: ignore[arg-type]
         meeting_booked_with=d.meeting_booked_with, meeting_booked_from=d.meeting_booked_from,
         external_source=d.external_source,
         close_reason=qualification.get("close_reason"), close_reason_detail=qualification.get("close_reason_detail"),

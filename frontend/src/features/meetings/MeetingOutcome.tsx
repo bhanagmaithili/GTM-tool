@@ -1,6 +1,7 @@
 import { Copy, Sparkles } from "lucide-react";
 import { useState } from "react";
 
+import { QualifyMeeting } from "@/features/plan/QualifyMeeting";
 import type { MeetingDetail, MeetingOptions, TeamMember } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { Button, Textarea, toast } from "@/shared/ui";
@@ -63,6 +64,8 @@ export function MeetingOutcome({ meeting: m, options, actions, ai, canEdit, now,
         </div>
         {m.status !== "scheduled" && canEdit ? <p className="text-xs text-fg-muted">Click the outcome again to clear it.</p> : null}
       </Block>
+
+      {held || m.status === "no_show" ? <QualifyMeeting meetingId={m.id} /> : null}
 
       <OutcomeNextMoves meeting={m} held={held} missed={missed} canEdit={canEdit} team={team} meId={meId} />
 

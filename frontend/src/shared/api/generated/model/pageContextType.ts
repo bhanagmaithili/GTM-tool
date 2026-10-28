@@ -14,4 +14,5 @@ export const PageContextType = {
   account: 'account',
   prospect: 'prospect',
   meeting: 'meeting',
+  call: 'call',
 } as const;

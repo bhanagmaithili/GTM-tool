@@ -1,0 +1,152 @@
+"""The FY27 sales plan in the CRM (owner decisions, 2026-10-27): attainment only, no pay.
+
+SDRs earn points for qualified first meetings (2 for M1, 1 for M2/M4), per account, outbound only. AEs mark
+each first meeting; a deal that reaches a POC counts it anyway. AEs are measured on first-year ACV won.
+"""
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+
+from sqlalchemy import text
+
+from gtm.modules.plan.calendar import add_business_days, fiscal_year_of, quarter_of
+from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_user, token_for
+
+ALL_CHECKS = {"vp_attended": True, "economic_buyer": True, "pain": True, "timeline": True, "roi": True}
+
+
+def days_ago(n: int) -> datetime:
+    return (datetime.now(UTC) - timedelta(days=n)).replace(tzinfo=None, hour=15, minute=0, second=0, microsecond=0)
+
+
+async def _meeting(db, account, deal=None, at: datetime | None = None, status: str = "completed", **columns) -> str:
+    row = await insert_row(db, "meetings", title=columns.pop("title", "Discovery call"), company_id=account, deal_id=deal, scheduled_at=at or days_ago(1),
+                           status=status, manually_linked=False, **columns)  # fmt: skip
+    return str(row)
+
+
+async def _on_plan(api, admin: str, *people: tuple[object, str, str | None]) -> None:
+    body = [{"user_id": str(uid), "plan_role": role, "starts_on": starts} for uid, role, starts in people]
+    response = await api.put("/api/v2/plan/people", json=body, headers=bearer(admin))
+    assert response.status_code == 200, response.text
+
+
+async def test_an_ae_marks_a_first_meeting_and_the_sdr_earns_points_by_the_accounts_motion(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae = await make_user(db_session, role="ae", name="Pravalika")
+    sdr = await make_user(db_session, role="sdr", name="Mahesh")
+    other_ae = token_for(await make_user(db_session, role="ae"), "ae")
+    await _on_plan(api, admin, (ae, "ae", None), (sdr, "sdr", None))
+    account = await make_account(db_session, name="Acme", domain="acme.example", assigned_to_id=ae, sdr_id=sdr)
+    deal = await make_deal(db_session, account, assigned_to_id=ae, sdr_id=sdr)
+    meeting = await _meeting(db_session, account, deal)
+
+    detail = (await api.get(f"/api/v2/plan/meetings/{meeting}", headers=bearer(token_for(ae, "ae")))).json()
+    assert detail["first_meeting"]["status"] == "waiting" and detail["can_decide"] is True
+    assert [m["key"] for m in detail["motions"]] == ["M1", "M2", "M4"]
+
+    mark = f"/api/v2/plan/meetings/{meeting}"
+    assert (await api.put(mark, json={"outcome": "qualified", "motion": "M1", "checks": ALL_CHECKS}, headers=bearer(other_ae))).status_code == 403
+    missing = await api.put(mark, json={"outcome": "qualified", "motion": "M1", "checks": {**ALL_CHECKS, "roi": False}}, headers=bearer(token_for(ae, "ae")))
+    assert missing.status_code == 422 and "ROI" in missing.text
+    assert (await api.put(mark, json={"outcome": "qualified", "checks": ALL_CHECKS}, headers=bearer(token_for(ae, "ae")))).status_code == 422
+    done = await api.put(mark, json={"outcome": "qualified", "motion": "M1", "checks": ALL_CHECKS, "note": "VP PS and CFO joined"}, headers=bearer(token_for(ae, "ae")))
+    assert done.status_code == 200, done.text
+    assert (done.json()["status"], done.json()["points"], done.json()["counted"]) == ("qualified", 2, True)
+    assert (await db_session.scalar(text("SELECT motion FROM companies WHERE id = :id"), {"id": account})) == "M1"
+
+    card = (await api.get("/api/v2/plan/me", headers=bearer(token_for(sdr, "sdr")))).json()
+    assert card["plan_role"] == "sdr"
+    assert (card["sdr"]["points"], card["sdr"]["quota"], card["sdr"]["attainment"]) == (2, 15, 13.3)
+    assert [m["key"] for m in card["sdr"]["activity"]] == ["accounts_scored", "touches", "dials", "qualified_meetings"]
+
+
+async def test_an_account_earns_once_in_its_window_and_a_no_show_or_a_no_leaves_room_for_the_next_meeting(api, db_session):
+    admin_id = await make_user(db_session, role="admin")
+    admin = token_for(admin_id, "admin")
+    sdr = await make_user(db_session, role="sdr")
+    await _on_plan(api, admin, (sdr, "sdr", None))
+    account = await make_account(db_session, name="Globex", domain="globex.example", sdr_id=sdr, motion="M2")
+    no_show = await _meeting(db_session, account, at=days_ago(3), status="no_show")
+    director = await _meeting(db_session, account, at=days_ago(2))
+    vp = await _meeting(db_session, account, at=days_ago(1))
+    later = await _meeting(db_session, account, at=days_ago(0))
+
+    assert (await api.get(f"/api/v2/plan/meetings/{no_show}", headers=bearer(admin))).json()["first_meeting"]["status"] == "no_show"
+    no = await api.put(f"/api/v2/plan/meetings/{director}", json={"outcome": "not_qualified", "note": "Director only"}, headers=bearer(admin))
+    assert no.status_code == 200 and no.json()["points"] == 0
+    assert (await api.get(f"/api/v2/plan/meetings/{vp}", headers=bearer(admin))).json()["first_meeting"]["status"] == "waiting"
+    # The next meeting isn't a first meeting while this one waits.
+    assert (await api.get(f"/api/v2/plan/meetings/{later}", headers=bearer(admin))).json()["first_meeting"] is None
+    yes = await api.put(f"/api/v2/plan/meetings/{vp}", json={"outcome": "qualified", "motion": "M2", "checks": ALL_CHECKS}, headers=bearer(admin))
+    assert yes.json()["points"] == 1
+    # Qualified: the account's other meetings in the next six months earn nothing.
+    assert (await api.get(f"/api/v2/plan/meetings/{later}", headers=bearer(admin))).json()["first_meeting"] is None
+    card = (await api.get(f"/api/v2/plan/people/{sdr}", headers=bearer(admin))).json()
+    assert card["sdr"]["points"] == 1
+
+
+async def test_a_poc_counts_an_unmarked_meeting_a_marketing_lead_earns_nothing_and_an_unmarked_one_lapses(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    sdr = await make_user(db_session, role="sdr")
+    await _on_plan(api, admin, (sdr, "sdr", None))
+    poc_account = await make_account(db_session, name="Initech", domain="initech.example", sdr_id=sdr, motion="M1")
+    poc_deal = await make_deal(db_session, poc_account, stage="demo_done", sdr_id=sdr)
+    poc_meeting = await _meeting(db_session, poc_account, poc_deal, at=days_ago(2))
+    await insert_row(db_session, "deal_stage_history", deal_id=poc_deal, from_stage="demo_done", to_stage="poc_agreed", changed_at=days_ago(1))
+    inbound_account = await make_account(db_session, name="Hooli", domain="hooli.example", sdr_id=sdr, motion="M1")
+    inbound_deal = await make_deal(db_session, inbound_account, is_marketing_lead=True, sdr_id=sdr)
+    inbound = await _meeting(db_session, inbound_account, inbound_deal)
+    old_account = await make_account(db_session, name="Umbrella", domain="umbrella.example", sdr_id=sdr, motion="M1")
+    first_of_plan = date(2026, 10, 1)
+    stale = await _meeting(db_session, old_account, at=datetime.combine(max(first_of_plan, date.today() - timedelta(days=20)), datetime.min.time()))
+
+    poc = (await api.get(f"/api/v2/plan/meetings/{poc_meeting}", headers=bearer(admin))).json()["first_meeting"]
+    assert (poc["status"], poc["points"], poc["counted"]) == ("converted", 2, True)
+    lead = (await api.get(f"/api/v2/plan/meetings/{inbound}", headers=bearer(admin))).json()["first_meeting"]
+    assert (lead["inbound"], lead["counted"]) == (True, False)
+    if add_business_days(date.today() - timedelta(days=20), 5) < date.today():
+        assert (await api.get(f"/api/v2/plan/meetings/{stale}", headers=bearer(admin))).json()["first_meeting"]["status"] == "lapsed"
+
+
+async def test_an_ae_is_measured_on_first_year_acv_won_and_ramp_and_founder_deals_are_respected(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae = await make_user(db_session, role="ae")
+    new_ae = await make_user(db_session, role="ae")
+    await _on_plan(api, admin, (ae, "ae", None), (new_ae, "ae", date.today().replace(day=1).isoformat()))
+    account = await make_account(db_session, name="Stark", domain="stark.example", assigned_to_id=ae)
+    today = date.today()
+    await make_deal(db_session, account, name="Stark - Beacon", stage="closed_won", assigned_to_id=ae, value=300000, currency_code="USD", close_date=today)
+    await make_deal(db_session, account, name="Stark UK", stage="closed_won", assigned_to_id=ae, value=500000, first_year_acv=100000, currency_code="GBP",
+                    close_date=today)  # fmt: skip
+    await make_deal(db_session, account, name="Stark founder", stage="closed_won", assigned_to_id=ae, value=900000, founder_role="closed", close_date=today)
+    await make_deal(db_session, account, name="Stark pipeline", stage="poc_wip", assigned_to_id=ae, value=500000, currency_code="USD")
+
+    card = (await api.get(f"/api/v2/plan/people/{ae}", headers=bearer(admin))).json()["ae"]
+    assert card["year_booked"] == 300000 + 127000  # the GBP deal counts at its first-year ACV; the founder-closed one doesn't count
+    _, quarter = quarter_of(today, 1)
+    index = quarter_of(today, 1)[0]
+    assert card["quarter_quota"] == [280000, 350000, 350000, 420000][index]
+    assert card["year_quota"] == 1400000 and card["year_label"] == fiscal_year_of(today, 1).label
+    assert next(m for m in card["pipeline"] if m["key"] == "open_qualified")["value"] == 500000
+    ramping = (await api.get(f"/api/v2/plan/people/{new_ae}", headers=bearer(admin))).json()["ae"]
+    assert ramping["quarter_quota"] == 0 and ramping["ramp"].startswith("Month 1 of ramp")
+
+
+async def test_only_admins_and_the_sales_head_change_the_plan_or_see_the_team(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    ae = token_for(await make_user(db_session, role="ae"), "ae")
+    view = (await api.get("/api/v2/plan/settings", headers=bearer(admin))).json()
+    assert view["can_edit"] is True and view["settings"]["sdr"]["monthly_points"] == 15
+    assert view["settings"]["sdr"]["activity"] == {"accounts_scored": 200, "touches": 1200, "dials": 800, "qualified_meetings": 10}
+    assert (await api.get("/api/v2/plan/settings", headers=bearer(ae))).json()["can_edit"] is False
+    changed = {**view["settings"], "sdr": {**view["settings"]["sdr"], "monthly_points": 16}}
+    body = {"settings": changed, "effective_from": (date.today() - timedelta(days=1)).isoformat(), "note": "Q4 bump"}
+    assert (await api.put("/api/v2/plan/settings", json=body, headers=bearer(ae))).status_code == 403
+    saved = await api.put("/api/v2/plan/settings", json=body, headers=bearer(admin))
+    assert saved.status_code == 200 and saved.json()["settings"]["sdr"]["monthly_points"] == 16
+    assert saved.json()["version"]["note"] == "Q4 bump" and len(saved.json()["versions"]) == 2
+    assert (await api.get("/api/v2/plan/team", headers=bearer(ae))).status_code == 403
+    assert (await api.get("/api/v2/plan/team", headers=bearer(admin))).status_code == 200
+    bad = {**body, "settings": {**changed, "qualify_cutoff_days": 1}}
+    assert (await api.put("/api/v2/plan/settings", json=bad, headers=bearer(admin))).status_code == 422

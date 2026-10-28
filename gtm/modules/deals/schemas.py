@@ -166,6 +166,8 @@ class StageVisit(BaseModel):
 
 class DealDetail(DealCard):
     description: str | None
+    first_year_acv: float | None = Field(description="What counts toward the AE's quota when it isn't the deal value; none means the value.")
+    founder_role: Literal["sourced", "closed"] | None = Field(description="The CEO sourced it (the AE keeps full credit) or closed it (no quota credit).")
     qualification_reason: str | None
     meeting_booked_with: str | None
     meeting_booked_from: str | None

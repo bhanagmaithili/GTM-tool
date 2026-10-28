@@ -24,6 +24,10 @@ class DealRecord(Base):
     stage: Mapped[str] = mapped_column(String)
     value: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
     currency_code: Mapped[str | None] = mapped_column(String(3), default="USD")
+    # What counts toward the AE's quota when it isn't the deal value (a multi-year contract), and whether the CEO
+    # sourced the deal (the AE keeps the credit) or closed it himself (no quota credit).
+    first_year_acv: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    founder_role: Mapped[str | None] = mapped_column(String(8))
     close_date_est: Mapped[date | None] = mapped_column(Date)
     close_date: Mapped[date | None] = mapped_column(Date)
     health: Mapped[str | None] = mapped_column(String, default="green")

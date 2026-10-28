@@ -12,6 +12,7 @@ import {
   Repeat,
   Sparkles,
   Sun,
+  Target,
   UserPlus,
   Users,
   type LucideIcon,
@@ -82,6 +83,7 @@ export const NAV: NavGroup[] = [
     label: "Insights",
     items: [
       { label: "Analytics", icon: ChartColumnBig, to: "/sales-analytics" },
+      { label: "Sales plan", icon: Target, to: "/plan" },
       { label: "Data room", icon: Database, to: "/data-room" },
     ],
   },
@@ -91,7 +93,7 @@ export const NAV: NavGroup[] = [
 export const MORE_PAGES: NavItem[] = [{ label: "Tasks", icon: ListChecks, to: "/tasks" }];
 
 /** Paths whose pages are rebuilt: they lay themselves out instead of sitting in the classic content frame. */
-const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences", "/my-day", "/tasks", "/meetings", "/marketing-inbound", "/sales-analytics", "/settings"];
+const REBUILT_PREFIXES = ["/accounts", "/prospects", "/deals", "/sequences", "/my-day", "/tasks", "/meetings", "/marketing-inbound", "/sales-analytics", "/settings", "/plan"];
 
 export function isRebuiltPath(pathname: string): boolean {
   return REBUILT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

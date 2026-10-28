@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, Bell, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, Send, ShieldCheck, Sparkles, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, Bell, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, Send, ShieldCheck, Sparkles, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -10,6 +10,7 @@ export type SectionKey =
   | "pipeline"
   | "fields"
   | "targets"
+  | "plan"
   | "routing"
   | "outreach"
   | "meetings"
@@ -109,6 +110,15 @@ export const SECTIONS: SectionInfo[] = [
     icon: Gauge,
     summary: "Activity targets, the SDR qualified-lead target, scorecard colours and the time zone every number uses.",
     keywords: "targets quota goals incentive sql qualified timezone time zone analytics week month scorecard rag colours",
+    access: "read",
+  },
+  {
+    key: "plan",
+    label: "Sales plan",
+    group: "Workspace",
+    icon: Target,
+    summary: "The FY27 plan's numbers: SDR points and quota, AE quota and ramp, the activity and pipeline gates, and who it covers.",
+    keywords: "comp plan compensation quota points m1 m2 m4 motion attainment ramp gate activity pipeline coverage acv fiscal year incentive",
     access: "read",
   },
   {

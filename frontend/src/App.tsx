@@ -38,6 +38,7 @@ const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
 const MeetingsPage = lazy(() => import("@/features/meetings/MeetingsPage"));
 const MeetingRecordPage = lazy(() => import("@/features/meetings/MeetingRecordPage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
+const PlanPage = lazy(() => import("@/features/plan/PlanPage"));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -153,6 +154,9 @@ export default function App() {
                   <Route path="deals/:id" element={<DealRecordPage />} />
                   <Route path="sales-analytics" element={<AnalyticsPage />} />
                   <Route path="sales-analytics/:tab" element={<AnalyticsPage />} />
+                  <Route path="plan" element={<PlanPage view="mine" />} />
+                  <Route path="plan/team" element={<PlanPage view="team" />} />
+                  <Route path="plan/people/:id" element={<PlanPage view="person" />} />
                   <Route path="tasks" element={<TasksPage />} />
                   <Route path="data-room" element={<DataRoomPage />} />
                   <Route path="team" element={<Navigate to="/settings/team" replace />} />

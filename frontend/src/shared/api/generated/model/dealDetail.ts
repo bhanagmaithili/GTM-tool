@@ -12,7 +12,9 @@ import type { DealDetailCloseReason } from './dealDetailCloseReason';
 import type { DealDetailCloseReasonDetail } from './dealDetailCloseReasonDetail';
 import type { DealDetailDescription } from './dealDetailDescription';
 import type { DealDetailExternalSource } from './dealDetailExternalSource';
+import type { DealDetailFirstYearAcv } from './dealDetailFirstYearAcv';
 import type { DealDetailForecastCategory } from './dealDetailForecastCategory';
+import type { DealDetailFounderRole } from './dealDetailFounderRole';
 import type { DealDetailGeography } from './dealDetailGeography';
 import type { DealDetailHealth } from './dealDetailHealth';
 import type { DealDetailHealthScore } from './dealDetailHealthScore';
@@ -52,7 +54,11 @@ export interface DealDetail {
   days_in_stage: number;
   description: DealDetailDescription;
   external_source: DealDetailExternalSource;
+  /** What counts toward the AE's quota when it isn't the deal value; none means the value. */
+  first_year_acv: DealDetailFirstYearAcv;
   forecast_category: DealDetailForecastCategory;
+  /** The CEO sourced it (the AE keeps full credit) or closed it (no quota credit). */
+  founder_role: DealDetailFounderRole;
   geography: DealDetailGeography;
   health: DealDetailHealth;
   health_score: DealDetailHealthScore;

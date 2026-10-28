@@ -15,6 +15,7 @@ TYPES = register(ENTITY, "type", [
     O(value="demo", label="Demo", color="purple"),
     O(value="poc", label="POC", color="teal"),
     O(value="qbr", label="QBR", color="amber"),
+    O(value="roi_review", label="ROI review", color="green"),
     O(value="other", label="Other", color="gray"),
 ], FieldMeta(title="Meeting types", description="The kind of meeting.", fixed=True))  # fmt: skip
 

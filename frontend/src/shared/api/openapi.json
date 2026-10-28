@@ -2112,6 +2112,210 @@
         "title": "AddPeopleResult",
         "type": "object"
       },
+      "AeCard": {
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/Measure"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "gate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The highest attainment line reached this year.",
+            "title": "Gate"
+          },
+          "gate_met": {
+            "title": "Gate Met",
+            "type": "boolean"
+          },
+          "month_label": {
+            "title": "Month Label",
+            "type": "string"
+          },
+          "next_gate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Gate"
+          },
+          "pipeline": {
+            "items": {
+              "$ref": "#/components/schemas/Measure"
+            },
+            "title": "Pipeline",
+            "type": "array"
+          },
+          "quarter_attainment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quarter Attainment"
+          },
+          "quarter_booked": {
+            "title": "Quarter Booked",
+            "type": "number"
+          },
+          "quarter_label": {
+            "title": "Quarter Label",
+            "type": "string"
+          },
+          "quarter_quota": {
+            "title": "Quarter Quota",
+            "type": "number"
+          },
+          "ramp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a new AE is in ramp, if they are.",
+            "title": "Ramp"
+          },
+          "waiting": {
+            "description": "First meetings waiting on this AE's call.",
+            "items": {
+              "$ref": "#/components/schemas/FirstMeeting"
+            },
+            "title": "Waiting",
+            "type": "array"
+          },
+          "won": {
+            "items": {
+              "$ref": "#/components/schemas/AeDeal"
+            },
+            "title": "Won",
+            "type": "array"
+          },
+          "year_attainment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Attainment"
+          },
+          "year_booked": {
+            "title": "Year Booked",
+            "type": "number"
+          },
+          "year_label": {
+            "title": "Year Label",
+            "type": "string"
+          },
+          "year_quota": {
+            "title": "Year Quota",
+            "type": "number"
+          }
+        },
+        "required": [
+          "quarter_label",
+          "year_label",
+          "month_label",
+          "quarter_booked",
+          "quarter_quota",
+          "quarter_attainment",
+          "year_booked",
+          "year_quota",
+          "year_attainment",
+          "gate",
+          "next_gate",
+          "activity",
+          "pipeline",
+          "gate_met",
+          "ramp",
+          "won",
+          "waiting"
+        ],
+        "title": "AeCard",
+        "type": "object"
+      },
+      "AeDeal": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "acv_usd": {
+            "title": "Acv Usd",
+            "type": "number"
+          },
+          "founder_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Founder Role"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "won_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Won On"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "account",
+          "acv_usd",
+          "won_on",
+          "founder_role"
+        ],
+        "title": "AeDeal",
+        "type": "object"
+      },
       "AiSequence": {
         "description": "The per-prospect AI sequence that launches as its own Instantly campaign.",
         "properties": {
@@ -4570,6 +4774,42 @@
         "title": "DealCard",
         "type": "object"
       },
+      "DealCredit": {
+        "description": "How a deal counts toward the AE's quota.",
+        "properties": {
+          "first_year_acv": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leave empty to count the deal value.",
+            "title": "First Year Acv"
+          },
+          "founder_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sourced",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only admins and the Head of Sales set this.",
+            "title": "Founder Role"
+          }
+        },
+        "title": "DealCredit",
+        "type": "object"
+      },
       "DealDetail": {
         "properties": {
           "account": {
@@ -4683,6 +4923,18 @@
             ],
             "title": "External Source"
           },
+          "first_year_acv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What counts toward the AE's quota when it isn't the deal value; none means the value.",
+            "title": "First Year Acv"
+          },
           "forecast_category": {
             "enum": [
               "commit",
@@ -4691,6 +4943,22 @@
             ],
             "title": "Forecast Category",
             "type": "string"
+          },
+          "founder_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sourced",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The CEO sourced it (the AE keeps full credit) or closed it (no quota credit).",
+            "title": "Founder Role"
           },
           "geography": {
             "anyOf": [
@@ -5004,6 +5272,8 @@
           "created_at",
           "updated_at",
           "description",
+          "first_year_acv",
+          "founder_role",
           "qualification_reason",
           "meeting_booked_with",
           "meeting_booked_from",
@@ -6533,6 +6803,194 @@
         "title": "FieldUpdate",
         "type": "object"
       },
+      "FirstMeeting": {
+        "description": "A held first meeting with an account, and where it stands for the plan.",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/PlanRecord"
+          },
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who decides: the deal's AE, else the account's."
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "counted": {
+            "description": "It counts for the plan: qualified, outbound, and the account's first in its window.",
+            "title": "Counted",
+            "type": "boolean"
+          },
+          "cutoff": {
+            "description": "After this, an unmarked meeting earns nothing.",
+            "format": "date",
+            "title": "Cutoff",
+            "type": "string"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due": {
+            "description": "The AE's own deadline to mark it.",
+            "format": "date",
+            "title": "Due",
+            "type": "string"
+          },
+          "inbound": {
+            "description": "A marketing lead: it goes to the AE and earns the SDR nothing.",
+            "title": "Inbound",
+            "type": "boolean"
+          },
+          "meeting_id": {
+            "format": "uuid",
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it earns the SDR; none while the motion isn't set.",
+            "title": "Points"
+          },
+          "qualification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualificationRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gets the points: the deal's SDR, else the account's."
+          },
+          "status": {
+            "description": "converted: never marked, but its deal reached a POC; lapsed: not marked within the cutoff.",
+            "enum": [
+              "qualified",
+              "converted",
+              "not_qualified",
+              "no_show",
+              "waiting",
+              "lapsed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "title",
+          "at",
+          "account",
+          "deal",
+          "ae",
+          "sdr",
+          "status",
+          "motion",
+          "points",
+          "counted",
+          "inbound",
+          "due",
+          "cutoff",
+          "qualification"
+        ],
+        "title": "FirstMeeting",
+        "type": "object"
+      },
+      "FirstMeetingDetail": {
+        "description": "The qualification panel on a meeting: whether it's a first meeting, and the AE's call on it.",
+        "properties": {
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "first_meeting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstMeeting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the meeting isn't a held first meeting with an account."
+          },
+          "motions": {
+            "items": {
+              "$ref": "#/components/schemas/PlanMotion"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "vp_attended_hint": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether someone at VP level or above was on the invite, when known.",
+            "title": "Vp Attended Hint"
+          }
+        },
+        "required": [
+          "first_meeting",
+          "motions",
+          "can_decide",
+          "vp_attended_hint"
+        ],
+        "title": "FirstMeetingDetail",
+        "type": "object"
+      },
       "FlagGroupRead": {
         "properties": {
           "flags": {
@@ -7969,6 +8427,788 @@
         "title": "KeyRead",
         "type": "object"
       },
+      "KnowledgeBriefWrite": {
+        "properties": {
+          "brief": {
+            "description": "What Zippy keeps in mind from this source; empty clears it.",
+            "maxLength": 12000,
+            "title": "Brief",
+            "type": "string"
+          }
+        },
+        "required": [
+          "brief"
+        ],
+        "title": "KnowledgeBriefWrite",
+        "type": "object"
+      },
+      "KnowledgeHit": {
+        "properties": {
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "source_id",
+          "title",
+          "kind",
+          "heading",
+          "text",
+          "url",
+          "score"
+        ],
+        "title": "KnowledgeHit",
+        "type": "object"
+      },
+      "KnowledgeLibrary": {
+        "properties": {
+          "brief_budget": {
+            "description": "Characters of standing brief Zippy keeps in mind per person.",
+            "title": "Brief Budget",
+            "type": "integer"
+          },
+          "brief_used": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Characters of brief each audience gets now (sdr, ae, leadership, everyone).",
+            "title": "Brief Used",
+            "type": "object"
+          },
+          "can_edit": {
+            "description": "Admins and people who manage the team add and change sources.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "direct_brief_limit": {
+            "description": "A source this short (characters) is its own brief; longer ones need a summary.",
+            "title": "Direct Brief Limit",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeSource"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/PicklistOption"
+            },
+            "title": "Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "can_edit",
+          "kinds",
+          "brief_budget",
+          "brief_used",
+          "direct_brief_limit"
+        ],
+        "title": "KnowledgeLibrary",
+        "type": "object"
+      },
+      "KnowledgePdfUpload": {
+        "properties": {
+          "audience": {
+            "items": {
+              "enum": [
+                "everyone",
+                "sdr",
+                "ae",
+                "leadership"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Audience",
+            "type": "array"
+          },
+          "data": {
+            "description": "The PDF, base64-encoded (up to 15 MB).",
+            "maxLength": 21000000,
+            "title": "Data",
+            "type": "string"
+          },
+          "file_name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "File Name",
+            "type": "string"
+          },
+          "kind": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "default": "lookup",
+            "enum": [
+              "always",
+              "lookup"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "audience",
+          "file_name",
+          "data"
+        ],
+        "title": "KnowledgePdfUpload",
+        "type": "object"
+      },
+      "KnowledgeSource": {
+        "properties": {
+          "added_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audience": {
+            "items": {
+              "enum": [
+                "everyone",
+                "sdr",
+                "ae",
+                "leadership"
+              ],
+              "type": "string"
+            },
+            "title": "Audience",
+            "type": "array"
+          },
+          "brief_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "text",
+                  "claude",
+                  "person"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "text: the source is short enough to be its own brief.",
+            "title": "Brief By"
+          },
+          "brief_chars": {
+            "title": "Brief Chars",
+            "type": "integer"
+          },
+          "brief_stale": {
+            "description": "The source changed since its brief was written.",
+            "title": "Brief Stale",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "has_brief": {
+            "title": "Has Brief",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "description": "always: in Zippy's standing brief and searched; lookup: only searched.",
+            "enum": [
+              "always",
+              "lookup"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "google",
+              "pdf",
+              "text"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "remote_modified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Google says the file last changed, as of the last check.",
+            "title": "Remote Modified At"
+          },
+          "status": {
+            "description": "pending: a Google file waiting to be fetched.",
+            "enum": [
+              "pending",
+              "ready",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "audience",
+          "mode",
+          "origin",
+          "url",
+          "file_name",
+          "status",
+          "error",
+          "words",
+          "synced_at",
+          "remote_modified_at",
+          "has_brief",
+          "brief_by",
+          "brief_stale",
+          "brief_chars",
+          "added_by",
+          "updated_at"
+        ],
+        "title": "KnowledgeSource",
+        "type": "object"
+      },
+      "KnowledgeSourceCreate": {
+        "properties": {
+          "audience": {
+            "items": {
+              "enum": [
+                "everyone",
+                "sdr",
+                "ae",
+                "leadership"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Audience",
+            "type": "array"
+          },
+          "kind": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "default": "lookup",
+            "enum": [
+              "always",
+              "lookup"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "google",
+              "text"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 400000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The document's text (origin text).",
+            "title": "Text"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A Google Docs, Sheets, Slides or Drive link (origin google).",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "audience",
+          "origin"
+        ],
+        "title": "KnowledgeSourceCreate",
+        "type": "object"
+      },
+      "KnowledgeSourceDetail": {
+        "properties": {
+          "added_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audience": {
+            "items": {
+              "enum": [
+                "everyone",
+                "sdr",
+                "ae",
+                "leadership"
+              ],
+              "type": "string"
+            },
+            "title": "Audience",
+            "type": "array"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief"
+          },
+          "brief_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "text",
+                  "claude",
+                  "person"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "text: the source is short enough to be its own brief.",
+            "title": "Brief By"
+          },
+          "brief_chars": {
+            "title": "Brief Chars",
+            "type": "integer"
+          },
+          "brief_stale": {
+            "description": "The source changed since its brief was written.",
+            "title": "Brief Stale",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "has_brief": {
+            "title": "Has Brief",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "description": "always: in Zippy's standing brief and searched; lookup: only searched.",
+            "enum": [
+              "always",
+              "lookup"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "google",
+              "pdf",
+              "text"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "preview": {
+            "description": "The start of the stored text.",
+            "title": "Preview",
+            "type": "string"
+          },
+          "remote_modified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Google says the file last changed, as of the last check.",
+            "title": "Remote Modified At"
+          },
+          "status": {
+            "description": "pending: a Google file waiting to be fetched.",
+            "enum": [
+              "pending",
+              "ready",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "All of a pasted source's text, to edit; None for Google files and PDFs.",
+            "title": "Text"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "audience",
+          "mode",
+          "origin",
+          "url",
+          "file_name",
+          "status",
+          "error",
+          "words",
+          "synced_at",
+          "remote_modified_at",
+          "has_brief",
+          "brief_by",
+          "brief_stale",
+          "brief_chars",
+          "added_by",
+          "updated_at",
+          "brief",
+          "preview",
+          "text"
+        ],
+        "title": "KnowledgeSourceDetail",
+        "type": "object"
+      },
+      "KnowledgeSourceUpdate": {
+        "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "everyone",
+                    "sdr",
+                    "ae",
+                    "leadership"
+                  ],
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "always",
+                  "lookup"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 400000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New text, for a pasted source.",
+            "title": "Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "KnowledgeSourceUpdate",
+        "type": "object"
+      },
+      "KnowledgeSummaryCost": {
+        "properties": {
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "usd": {
+            "description": "An estimate: the call is billed on what it actually uses.",
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model",
+          "input_tokens",
+          "output_tokens",
+          "usd"
+        ],
+        "title": "KnowledgeSummaryCost",
+        "type": "object"
+      },
       "LastTouch": {
         "properties": {
           "at": {
@@ -9014,6 +10254,71 @@
           "flags"
         ],
         "title": "MeRead",
+        "type": "object"
+      },
+      "Measure": {
+        "description": "One number against its target.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "tracked": {
+            "default": true,
+            "description": "False when the CRM can't measure it yet.",
+            "title": "Tracked",
+            "type": "boolean"
+          },
+          "unit": {
+            "default": "count",
+            "enum": [
+              "count",
+              "usd",
+              "percent",
+              "ratio"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value",
+          "target",
+          "percent"
+        ],
+        "title": "Measure",
         "type": "object"
       },
       "Meddpicc": {
@@ -11162,7 +12467,8 @@
               "deal",
               "account",
               "prospect",
-              "meeting"
+              "meeting",
+              "call"
             ],
             "title": "Type",
             "type": "string"
@@ -11796,6 +13102,695 @@
           "stages"
         ],
         "title": "PipelineWrite",
+        "type": "object"
+      },
+      "PlanAeActivity": {
+        "properties": {
+          "qualified_first_meetings": {
+            "default": 16,
+            "minimum": 0.0,
+            "title": "Qualified First Meetings",
+            "type": "integer"
+          },
+          "roi_reviews": {
+            "default": 3,
+            "minimum": 0.0,
+            "title": "Roi Reviews",
+            "type": "integer"
+          },
+          "self_sourced_meetings": {
+            "default": 4,
+            "description": "Of the qualified first meetings, how many the AE sourced.",
+            "minimum": 0.0,
+            "title": "Self Sourced Meetings",
+            "type": "integer"
+          }
+        },
+        "title": "PlanAeActivity",
+        "type": "object"
+      },
+      "PlanAePipeline": {
+        "properties": {
+          "coverage": {
+            "default": 3,
+            "description": "Open qualified pipeline as a multiple of next quarter's quota.",
+            "minimum": 0.0,
+            "title": "Coverage",
+            "type": "number"
+          },
+          "new_qualified_monthly": {
+            "default": 400000,
+            "description": "New qualified pipeline a month, in USD.",
+            "minimum": 0.0,
+            "title": "New Qualified Monthly",
+            "type": "number"
+          }
+        },
+        "title": "PlanAePipeline",
+        "type": "object"
+      },
+      "PlanAeRamp": {
+        "properties": {
+          "no_quota_months": {
+            "default": 3,
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "No Quota Months",
+            "type": "integer"
+          },
+          "ramp_quarter_quota": {
+            "default": 175000,
+            "description": "The quota for the quarter after the no-quota months.",
+            "minimum": 0.0,
+            "title": "Ramp Quarter Quota",
+            "type": "number"
+          }
+        },
+        "title": "PlanAeRamp",
+        "type": "object"
+      },
+      "PlanAeRules": {
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/PlanAeActivity",
+            "default": {
+              "qualified_first_meetings": 16,
+              "roi_reviews": 3,
+              "self_sourced_meetings": 4
+            }
+          },
+          "activity_gate": {
+            "default": 80,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Activity Gate",
+            "type": "integer"
+          },
+          "annual_quota": {
+            "default": 1400000,
+            "minimum": 0.0,
+            "title": "Annual Quota",
+            "type": "number"
+          },
+          "follow_up_hours": {
+            "default": 24,
+            "description": "How soon after a meeting its deal must be updated.",
+            "maximum": 168.0,
+            "minimum": 1.0,
+            "title": "Follow Up Hours",
+            "type": "integer"
+          },
+          "gates": {
+            "default": [
+              40,
+              70,
+              100,
+              200
+            ],
+            "description": "Attainment lines for the year, in percent.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Gates",
+            "type": "array"
+          },
+          "pipeline": {
+            "$ref": "#/components/schemas/PlanAePipeline",
+            "default": {
+              "coverage": 3.0,
+              "new_qualified_monthly": 400000.0
+            }
+          },
+          "quarter_quotas": {
+            "default": [
+              280000,
+              350000,
+              350000,
+              420000
+            ],
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Quarter Quotas",
+            "type": "array"
+          },
+          "ramp": {
+            "$ref": "#/components/schemas/PlanAeRamp",
+            "default": {
+              "no_quota_months": 3,
+              "ramp_quarter_quota": 175000.0
+            }
+          }
+        },
+        "title": "PlanAeRules",
+        "type": "object"
+      },
+      "PlanMotion": {
+        "properties": {
+          "key": {
+            "description": "M1, M2, M4\u2026",
+            "maxLength": 8,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "points": {
+            "description": "Points a qualified meeting at this kind of account earns.",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "points"
+        ],
+        "title": "PlanMotion",
+        "type": "object"
+      },
+      "PlanPerson": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "plan_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sdr",
+                  "ae"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the plan measures them; none when they aren't on it.",
+            "title": "Plan Role"
+          },
+          "role": {
+            "description": "Their CRM role.",
+            "title": "Role",
+            "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When their ramp started; none for someone past ramp.",
+            "title": "Starts On"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "user",
+          "role",
+          "plan_role",
+          "starts_on",
+          "active"
+        ],
+        "title": "PlanPerson",
+        "type": "object"
+      },
+      "PlanPersonUpdate": {
+        "properties": {
+          "plan_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sdr",
+                  "ae"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Role"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "plan_role"
+        ],
+        "title": "PlanPersonUpdate",
+        "type": "object"
+      },
+      "PlanRecord": {
+        "description": "An account or deal as a plan row links to it.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PlanRecord",
+        "type": "object"
+      },
+      "PlanSdrActivity": {
+        "properties": {
+          "accounts_scored": {
+            "default": 200,
+            "description": "Accounts researched and scored a month.",
+            "minimum": 0.0,
+            "title": "Accounts Scored",
+            "type": "integer"
+          },
+          "dials": {
+            "default": 800,
+            "description": "Call dials a month.",
+            "minimum": 0.0,
+            "title": "Dials",
+            "type": "integer"
+          },
+          "qualified_meetings": {
+            "default": 10,
+            "description": "Qualified meetings held a month.",
+            "minimum": 0.0,
+            "title": "Qualified Meetings",
+            "type": "integer"
+          },
+          "touches": {
+            "default": 1200,
+            "description": "Emails, calls, LinkedIn and WhatsApp touches a month.",
+            "minimum": 0.0,
+            "title": "Touches",
+            "type": "integer"
+          }
+        },
+        "title": "PlanSdrActivity",
+        "type": "object"
+      },
+      "PlanSdrRules": {
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/PlanSdrActivity",
+            "default": {
+              "accounts_scored": 200,
+              "dials": 800,
+              "qualified_meetings": 10,
+              "touches": 1200
+            }
+          },
+          "activity_gate": {
+            "default": 80,
+            "description": "Percent of the activity targets needed for the month to count.",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Activity Gate",
+            "type": "integer"
+          },
+          "bands": {
+            "default": [
+              20,
+              70,
+              100
+            ],
+            "description": "Attainment lines for the month, in percent.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "monthly_points": {
+            "default": 15,
+            "minimum": 1.0,
+            "title": "Monthly Points",
+            "type": "integer"
+          },
+          "quarter_bands": {
+            "default": [
+              100,
+              200
+            ],
+            "description": "Attainment lines for the quarter, in percent.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Quarter Bands",
+            "type": "array"
+          },
+          "ramp_months": {
+            "default": 1,
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Ramp Months",
+            "type": "integer"
+          },
+          "ramp_points": {
+            "default": 10,
+            "description": "The quota in a new SDR's ramp month(s).",
+            "minimum": 0.0,
+            "title": "Ramp Points",
+            "type": "integer"
+          },
+          "reearn_months": {
+            "default": 6,
+            "description": "How soon an account can earn points again when nothing came of it.",
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Reearn Months",
+            "type": "integer"
+          }
+        },
+        "title": "PlanSdrRules",
+        "type": "object"
+      },
+      "PlanSettings": {
+        "description": "Every number the plan uses; nothing about it is hard-coded.",
+        "properties": {
+          "ae": {
+            "$ref": "#/components/schemas/PlanAeRules",
+            "default": {
+              "activity": {
+                "qualified_first_meetings": 16,
+                "roi_reviews": 3,
+                "self_sourced_meetings": 4
+              },
+              "activity_gate": 80,
+              "annual_quota": 1400000.0,
+              "follow_up_hours": 24,
+              "gates": [
+                40,
+                70,
+                100,
+                200
+              ],
+              "pipeline": {
+                "coverage": 3.0,
+                "new_qualified_monthly": 400000.0
+              },
+              "quarter_quotas": [
+                280000.0,
+                350000.0,
+                350000.0,
+                420000.0
+              ],
+              "ramp": {
+                "no_quota_months": 3,
+                "ramp_quarter_quota": 175000.0
+              }
+            }
+          },
+          "converted_stages": {
+            "default": [
+              "poc_agreed",
+              "poc_wip",
+              "poc_done",
+              "commercial_negotiation",
+              "msa_review",
+              "closed_won"
+            ],
+            "description": "Reaching one of these counts a first meeting as qualified (it became a POC).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Converted Stages",
+            "type": "array"
+          },
+          "fiscal_year_start_month": {
+            "default": 1,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Fiscal Year Start Month",
+            "type": "integer"
+          },
+          "fx_to_usd": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {
+              "EUR": 1.08,
+              "GBP": 1.27,
+              "INR": 0.012,
+              "USD": 1.0
+            },
+            "description": "Rates for counting other currencies.",
+            "title": "Fx To Usd",
+            "type": "object"
+          },
+          "gate_rule": {
+            "default": "each",
+            "description": "Each target at the gate, or their average.",
+            "enum": [
+              "each",
+              "average"
+            ],
+            "title": "Gate Rule",
+            "type": "string"
+          },
+          "motions": {
+            "items": {
+              "$ref": "#/components/schemas/PlanMotion"
+            },
+            "minItems": 1,
+            "title": "Motions",
+            "type": "array"
+          },
+          "qualified_stages": {
+            "default": [
+              "qualified_lead",
+              "poc_agreed",
+              "poc_wip",
+              "poc_done",
+              "commercial_negotiation",
+              "msa_review"
+            ],
+            "description": "Stages that count as qualified pipeline.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Qualified Stages",
+            "type": "array"
+          },
+          "qualify_cutoff_days": {
+            "default": 5,
+            "description": "After this many business days an unmarked meeting earns nothing.",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Qualify Cutoff Days",
+            "type": "integer"
+          },
+          "qualify_within_days": {
+            "default": 3,
+            "description": "Business days the AE has to mark a first meeting.",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Qualify Within Days",
+            "type": "integer"
+          },
+          "sdr": {
+            "$ref": "#/components/schemas/PlanSdrRules",
+            "default": {
+              "activity": {
+                "accounts_scored": 200,
+                "dials": 800,
+                "qualified_meetings": 10,
+                "touches": 1200
+              },
+              "activity_gate": 80,
+              "bands": [
+                20,
+                70,
+                100
+              ],
+              "monthly_points": 15,
+              "quarter_bands": [
+                100,
+                200
+              ],
+              "ramp_months": 1,
+              "ramp_points": 10,
+              "reearn_months": 6
+            }
+          },
+          "stall_days": {
+            "default": 30,
+            "description": "Days without stage progress before a deal goes to review.",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Stall Days",
+            "type": "integer"
+          },
+          "won_stage": {
+            "default": "closed_won",
+            "title": "Won Stage",
+            "type": "string"
+          }
+        },
+        "title": "PlanSettings",
+        "type": "object"
+      },
+      "PlanUpdate": {
+        "properties": {
+          "effective_from": {
+            "description": "The first day these numbers apply.",
+            "format": "date",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PlanSettings"
+          }
+        },
+        "required": [
+          "settings",
+          "effective_from"
+        ],
+        "title": "PlanUpdate",
+        "type": "object"
+      },
+      "PlanVersion": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effective_from": {
+            "format": "date",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "id",
+          "effective_from",
+          "note",
+          "created_by",
+          "created_at"
+        ],
+        "title": "PlanVersion",
+        "type": "object"
+      },
+      "PlanView": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PlanPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PlanSettings"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/PlanVersion"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "settings",
+          "version",
+          "versions",
+          "people",
+          "can_edit"
+        ],
+        "title": "PlanView",
         "type": "object"
       },
       "PodMember": {
@@ -13215,6 +15210,123 @@
         "title": "ProspectSummary",
         "type": "object"
       },
+      "QualificationIn": {
+        "properties": {
+          "checks": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Keys: vp_attended, economic_buyer, pain, timeline, roi.",
+            "title": "Checks",
+            "type": "object"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "outcome": {
+            "enum": [
+              "qualified",
+              "not_qualified",
+              "no_show"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "QualificationIn",
+        "type": "object"
+      },
+      "QualificationRead": {
+        "properties": {
+          "checks": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Checks",
+            "type": "object"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "outcome": {
+            "enum": [
+              "qualified",
+              "not_qualified",
+              "no_show"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "motion",
+          "checks",
+          "note",
+          "decided_by",
+          "decided_at"
+        ],
+        "title": "QualificationRead",
+        "type": "object"
+      },
       "QueueCounts": {
         "description": "Open tasks in the view by when they're due (your time zone), plus the closed ones.",
         "properties": {
@@ -14537,6 +16649,155 @@
           "updated_at"
         ],
         "title": "RoutingView",
+        "type": "object"
+      },
+      "Scorecard": {
+        "properties": {
+          "ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AeCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "plan_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sdr",
+                  "ae"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Role"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SdrCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "person",
+          "plan_role",
+          "sdr",
+          "ae"
+        ],
+        "title": "Scorecard",
+        "type": "object"
+      },
+      "SdrCard": {
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/Measure"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "attainment": {
+            "title": "Attainment",
+            "type": "number"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The highest attainment line reached this month.",
+            "title": "Band"
+          },
+          "expected_by_now": {
+            "description": "Points on pace for today.",
+            "title": "Expected By Now",
+            "type": "number"
+          },
+          "gate_met": {
+            "title": "Gate Met",
+            "type": "boolean"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/FirstMeeting"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "month_label": {
+            "title": "Month Label",
+            "type": "string"
+          },
+          "pending_points": {
+            "description": "Meetings waiting on the AE's call, at the account's motion.",
+            "title": "Pending Points",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "quarter_attainment": {
+            "title": "Quarter Attainment",
+            "type": "number"
+          },
+          "quarter_label": {
+            "title": "Quarter Label",
+            "type": "string"
+          },
+          "quarter_points": {
+            "title": "Quarter Points",
+            "type": "integer"
+          },
+          "quarter_quota": {
+            "title": "Quarter Quota",
+            "type": "integer"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "integer"
+          },
+          "ramp": {
+            "title": "Ramp",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "month_label",
+          "points",
+          "pending_points",
+          "quota",
+          "attainment",
+          "band",
+          "expected_by_now",
+          "quarter_label",
+          "quarter_points",
+          "quarter_quota",
+          "quarter_attainment",
+          "activity",
+          "gate_met",
+          "ramp",
+          "meetings"
+        ],
+        "title": "SdrCard",
         "type": "object"
       },
       "SendMessage": {
@@ -16009,6 +18270,41 @@
           "role"
         ],
         "title": "TeamMember",
+        "type": "object"
+      },
+      "TeamPlan": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/Scorecard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "month_label": {
+            "title": "Month Label",
+            "type": "string"
+          },
+          "quarter_label": {
+            "title": "Quarter Label",
+            "type": "string"
+          },
+          "waiting": {
+            "description": "Every first meeting still waiting on an AE's call.",
+            "items": {
+              "$ref": "#/components/schemas/FirstMeeting"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "month_label",
+          "quarter_label",
+          "cards",
+          "waiting"
+        ],
+        "title": "TeamPlan",
         "type": "object"
       },
       "ThreadCreate": {
@@ -20572,6 +22868,441 @@
         ]
       }
     },
+    "/api/v2/knowledge/search": {
+      "get": {
+        "description": "What Zippy would find for a question, from the sources this person's Zippy reads.",
+        "operationId": "search_knowledge_sources",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KnowledgeHit"
+                  },
+                  "title": "Response Search Knowledge Sources",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Knowledge Sources",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/v2/knowledge/sources": {
+      "get": {
+        "description": "Every source, newest first, with how much standing brief each audience gets.",
+        "operationId": "list_knowledge_sources",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeLibrary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Knowledge Sources",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "post": {
+        "description": "Add pasted text (ready at once) or a Google link (pending until the legacy app fetches it: call its fetch next).",
+        "operationId": "create_knowledge_source",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeSourceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeSource"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Knowledge Source",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/v2/knowledge/sources/pdf": {
+      "post": {
+        "description": "Add a PDF: its text layer is read once, on upload.",
+        "operationId": "upload_knowledge_pdf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgePdfUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeSource"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Knowledge Pdf",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/v2/knowledge/sources/{source_id}": {
+      "delete": {
+        "operationId": "delete_knowledge_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Knowledge Source",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "get": {
+        "operationId": "get_knowledge_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeSourceDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Knowledge Source",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "patch": {
+        "operationId": "update_knowledge_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeSourceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeSource"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Knowledge Source",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/v2/knowledge/sources/{source_id}/brief": {
+      "put": {
+        "description": "Write what Zippy keeps in mind from a source by hand (free); empty goes back to the text itself when it's short.",
+        "operationId": "set_knowledge_brief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeBriefWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeSource"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Knowledge Brief",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/v2/knowledge/sources/{source_id}/summary": {
+      "post": {
+        "description": "Have Claude write the source's standing brief. A paid call, counted toward the person's Zippy allowance.",
+        "operationId": "summarise_knowledge_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeSource"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Summarise Knowledge Source",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/v2/knowledge/sources/{source_id}/summary-cost": {
+      "get": {
+        "description": "What a Claude summary of this source would cost, before anyone pays for it.",
+        "operationId": "estimate_knowledge_summary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeSummaryCost"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate Knowledge Summary",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
     "/api/v2/library": {
       "get": {
         "description": "Every item, with the categories and pipeline stages it's filed under.",
@@ -21714,6 +24445,421 @@
         "summary": "Get Prospect Outreach",
         "tags": [
           "outreach"
+        ]
+      }
+    },
+    "/api/v2/plan/deals/{deal_id}/credit": {
+      "put": {
+        "description": "First-year ACV: the deal's AE, admins and the Head of Sales. Founder credit: admins and the Head of Sales, who agree it with the CEO.",
+        "operationId": "set_deal_credit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DealCredit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealCredit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Deal Credit",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/me": {
+      "get": {
+        "operationId": "my_scorecard",
+        "parameters": [
+          {
+            "description": "A day in the month to show.",
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day in the month to show.",
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scorecard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Scorecard",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/meetings/{meeting_id}": {
+      "get": {
+        "operationId": "first_meeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstMeetingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "First Meeting",
+        "tags": [
+          "plan"
+        ]
+      },
+      "put": {
+        "operationId": "mark_first_meeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualificationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstMeeting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark First Meeting",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/people": {
+      "put": {
+        "operationId": "update_people",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/PlanPersonUpdate"
+                },
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update People",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/people/{user_id}": {
+      "get": {
+        "operationId": "person_scorecard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scorecard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Person Scorecard",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/settings": {
+      "get": {
+        "operationId": "get_plan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Plan",
+        "tags": [
+          "plan"
+        ]
+      },
+      "put": {
+        "operationId": "update_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Plan",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v2/plan/team": {
+      "get": {
+        "operationId": "team_plan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Team Plan",
+        "tags": [
+          "plan"
         ]
       }
     },

@@ -1,4 +1,5 @@
 import { AccountPicker } from "@/features/accounts/AccountPicker";
+import { DealCreditRows } from "@/features/plan/DealCreditRows";
 import type { DealDetail, DealOptions, TeamMember } from "@/shared/api/generated/model";
 import { CURRENCIES, money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
@@ -74,6 +75,7 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
             {deal.commit ? "Committed to close" : "Not committed"}
           </label>
         </Row>
+        <DealCreditRows deal={deal} canEdit={canEdit} />
       </Section>
 
       <Section title="Qualification">

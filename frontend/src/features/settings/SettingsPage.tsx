@@ -23,6 +23,7 @@ import { TeamSection } from "./team/TeamSection";
 import { PermissionsSection } from "./workspace/PermissionsSection";
 import { MeetingsSection } from "./workspace/MeetingsSection";
 import { OutreachSection } from "./workspace/OutreachSection";
+import { SalesPlanSection } from "./workspace/plan/SalesPlanSection";
 import { LeadRoutingSection } from "./workspace/routing/LeadRoutingSection";
 import { TargetsSection } from "./workspace/TargetsSection";
 
@@ -35,6 +36,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   pipeline: PipelineSection,
   fields: FieldsSection,
   targets: TargetsSection,
+  plan: SalesPlanSection,
   routing: LeadRoutingSection,
   outreach: OutreachSection,
   meetings: MeetingsSection,
@@ -49,7 +51,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
 /** Who may change what: your own settings always; workspace ones as admin, or with the power a section needs. */
 function editableBy(section: SectionInfo, isAdmin: boolean, capabilities: string[]): boolean {
   if (section.access === "everyone" || section.access === "team") return true;
-  if (section.key === "team" || section.key === "routing") return isAdmin || capabilities.includes("manage_team");
+  if (section.key === "team" || section.key === "routing" || section.key === "plan") return isAdmin || capabilities.includes("manage_team");
   if (section.key === "reports") return isAdmin || capabilities.includes("manage_reports");
   return isAdmin;
 }
