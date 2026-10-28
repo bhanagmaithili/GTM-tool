@@ -37,6 +37,7 @@ from app.models.meeting import Meeting
 from app.models.task import Task
 from app.services import mailbox_capture
 from app.services.activity_signal_classifier import detect_latest_intent_from_segments
+from app.services.reply_alerts import reply_key, tell_about_reply
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from app.models.user import User
 from app.models.user_email_connection import UserEmailConnection
@@ -1019,6 +1020,8 @@ async def process_personal_emails(
             )
             if logged and reply and sender_contact_id:
                 await mailbox_capture.record_reply(session, sender_contact_id)
+                await tell_about_reply(session, contact_id=sender_contact_id, received_by=sync_user.id, key=reply_key(msg, sender_contact_id),
+                                       subject=msg.subject, text=latest_message_text)  # fmt: skip
             return
 
         # ── Gap-fill: create missing contacts ────────────────────────────────
@@ -1111,6 +1114,8 @@ async def process_personal_emails(
             # never from inbox parsing.
         if logged_any and reply and sender_contact_id:
             await mailbox_capture.record_reply(session, sender_contact_id)
+            await tell_about_reply(session, contact_id=sender_contact_id, received_by=sync_user.id, key=reply_key(msg, sender_contact_id),
+                                   subject=msg.subject, text=latest_message_text)  # fmt: skip
 
     for msg in messages:
         if should_stop is not None and should_stop():

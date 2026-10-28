@@ -68,7 +68,7 @@ export function AlertRulesSection({ canEdit }: SectionProps) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-fg-muted">
-        Alerts land in each person&apos;s inbox (the bell) and on their phone. Every rule starts off. Each says the same thing once, and the check runs every hour.
+        Alerts land in each person&apos;s inbox (the bell) and on their phone. Rules start off, except replies. Each says the same thing once; the checks run every hour, and a reply alerts within minutes.
         {editable ? "" : " Only admins and the Head of Sales change these."}
       </p>
       {view.rules.map((rule) => (

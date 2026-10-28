@@ -107,10 +107,14 @@ How it was checked:
 5. **Log page use per role and week**, so later cuts rest on data rather than guesses.
 6. **Show a follow-up's note on My day.** The reminder now carries the note, but My day's follow-up row still shows only the last call's notes.
 
-## Questions for you
+## Your answers, and what followed
 
-1. **The account Opportunity / MEDDPICC panel:** remove it, given the deal carries these?
-2. **The closed-won ClickUp task** ("Create the ClickUp client account"): keep it, now that the ClickUp import is gone?
-3. **The fallback reminder list for unpicked leads** (used while the pickup rule is off) is four named people in code. Should it follow Lead routing's approvers instead?
-4. **Reply, open and click alerts:** do you want them? My day already lists unanswered replies, and opens are unreliable.
-5. **Retired alert types:** prod may hold old items with them. They still show correctly; nothing new will use them.
+1. **The account Opportunity / MEDDPICC panel: removed.** No account had any of it filled in, and each deal keeps its own MEDDPICC. The columns and any old values stay in the database, and History still names old changes to them.
+2. **The closed-won ClickUp task: kept.** It only appears when a won deal's own emails or notes say the client's ClickUp account still needs creating. That's the delivery team's workspace, not the dropped CRM import, and it has never fired on its own.
+3. **The fallback reminder list for unpicked leads: left as it is** for now. It's only used while Lead routing's pickup rule is off.
+4. **Alerts for replies, opens and clicks: replies only.** The new rule "A prospect replied" is on from the start and can be switched off in Settings → Alerts, along with who else hears.
+   - It tells the prospect's SDR (their AE when there's no SDR) within minutes.
+   - It skips a reply that came into their own Gmail, where they already have it.
+   - Instantly replies land outside Gmail, so those always reach them.
+   - Opens and clicks never alert. Apple Mail opens every email and link scanners click every link, so both fire without a person, and sequences send plain text without tracking anyway.
+5. **Old inbox items of retired types: moved to Done.** Migration 171 marks any still-open ones done and read, without deleting them, so they stop sitting in Needs action. Its downgrade reopens them.

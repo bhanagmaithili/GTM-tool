@@ -211,17 +211,3 @@ async def get_account_research(account_id: uuid.UUID, session: DbSession, _actor
     return await account_research(session, account_id)
 
 
-@router.get("/{account_id}/opportunity", response_model=opportunity.AccountOpportunity)
-async def get_account_opportunity(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> opportunity.AccountOpportunity:
-    """The deal facts and MEDDPICC notes kept on the account itself."""
-    return await opportunity.get_opportunity(session, account_id)
-
-
-@router.patch("/{account_id}/opportunity", response_model=opportunity.AccountOpportunity)
-async def update_account_opportunity(
-    account_id: uuid.UUID,
-    patch: opportunity.OpportunityPatch,
-    session: DbSession,
-    actor: Annotated[Actor, Depends(editable_account)],
-) -> opportunity.AccountOpportunity:
-    return await opportunity.update_opportunity(session, actor, account_id, patch)

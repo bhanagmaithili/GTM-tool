@@ -36,6 +36,8 @@ KINDS: dict[str, Kind] = {
     "pipeline_coverage_low": Kind("Pipeline coverage", "action"),
     "sdr_behind_pace": Kind("Behind pace", "action"),
     "plan_watch": Kind("Plan watch", "action"),
+    # The "A prospect replied" rule (key reply_received), sent as the reply arrives: app/services/reply_alerts.py.
+    "reply_received": Kind("Reply", "action", "urgent"),
     # News.
     "plan_milestone": Kind("Milestone", "updates", "fyi"),  # an alert rule
     "records_added": Kind("Records added", "updates", "fyi"),  # app/services/notifications.py, on an add or import
@@ -51,7 +53,6 @@ RETIRED: dict[str, Kind] = {
     "no_pre_brief": Kind("Meeting without prep", "action"),
     "research_blocker": Kind("Research blocked", "action"),
     "hot_prospect": Kind("Hot prospect", "action", "urgent"),
-    "reply_received": Kind("Reply", "action", "urgent"),
     "email_opened": Kind("Email opened", "updates", "fyi"),
     "email_link_clicked": Kind("Link clicked", "updates", "fyi"),
     "demo_scheduled": Kind("Demo booked", "updates"),

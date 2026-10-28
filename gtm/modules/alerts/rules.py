@@ -82,7 +82,7 @@ async def view(session: AsyncSession, actor: Actor) -> AlertRules:
         row = stored.get(rule.key)
         updated_by = PersonRef(id=row.updated_by_id, name=active[row.updated_by_id]) if row and row.updated_by_id in active else None
         rules.append(AlertRule(
-            key=rule.key, label=rule.label, description=described(rule, plan), who=rule.who, enabled=bool(row and row.enabled),
+            key=rule.key, label=rule.label, description=described(rule, plan), who=rule.who, enabled=row.enabled if row else rule.starts_on,
             settings=merged(rule, row.settings if row else None), updated_by=updated_by, updated_at=row.updated_at if row else None,
             fields=[AlertSettingField(key=f.key, label=f.label, kind=f.kind, hint=f.hint, unit=f.unit, min=f.min, max=f.max) for f in rule.fields],
         ))  # fmt: skip
@@ -111,5 +111,14 @@ async def save(session: AsyncSession, actor: Actor, key: str, body: AlertRuleUpd
 
 
 async def switched_on(session: AsyncSession) -> list[tuple[RuleDef, dict[str, Any]]]:
-    rows = (await session.scalars(select(AlertRuleRecord).where(AlertRuleRecord.enabled.is_(True)))).all()
-    return [(BY_KEY[r.key], merged(BY_KEY[r.key], r.settings)) for r in rows if r.key in BY_KEY]
+    """The rules the hourly run checks: switched on, or on from the start and never switched off."""
+    rows = {r.key: r for r in (await session.scalars(select(AlertRuleRecord))).all()}
+    return [(rule, merged(rule, rows[rule.key].settings if rule.key in rows else None)) for rule in RULES
+            if not rule.on_event and (rows[rule.key].enabled if rule.key in rows else rule.starts_on)]  # fmt: skip
+
+
+async def settings_if_on(session: AsyncSession, key: str) -> dict[str, Any] | None:
+    """A rule's settings when it's on, else None; for the rules sent as things happen."""
+    rule, row = BY_KEY[key], await session.get(AlertRuleRecord, key)
+    on = row.enabled if row else rule.starts_on
+    return merged(rule, row.settings if row else None) if on else None

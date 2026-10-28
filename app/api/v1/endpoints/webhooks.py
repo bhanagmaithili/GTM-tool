@@ -857,6 +857,7 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
             session.add(sequence)
 
     elif event_type == "reply_received":
+        suggested_to = None  # whoever the positive-reply suggestion below already tells
         content = (
             f"Reply from {lead_email}: {subject}"
             + (f"\n\n{reply_body[:1000]}" if reply_body else "")
@@ -956,10 +957,18 @@ async def instantly_webhook(request: Request, session: DBSession) -> dict:
                                 # Committed with the reply's activity below.
                                 commit=False,
                             )
+                            suggested_to = assignee_id
                         except Exception as exc:
                             logger.warning("notification create failed for reply %s: %s", event_external_id, exc)
         except Exception as exc:
             logger.warning("reply_sentiment classification failed: %s", exc)
+        # Instantly replies land in Instantly, not anyone's Gmail: their owner hears now (Settings → Alerts, "A prospect replied").
+        if contact:
+            from app.services.reply_alerts import tell_about_reply
+
+            fallback = hashlib.sha1(f"{lead_email}|{subject}|{reply_body}".encode()).hexdigest()
+            await tell_about_reply(session, contact_id=contact.id, received_by=None, key=f"instantly:{event_external_id or fallback}",
+                                   subject=subject, text=reply_body, skip=(suggested_to,) if suggested_to else ())  # fmt: skip
 
     elif event_type == "lead_unsubscribed":
         content = f"{lead_email} unsubscribed"

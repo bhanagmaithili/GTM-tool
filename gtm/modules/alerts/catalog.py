@@ -1,4 +1,5 @@
-"""The built-in alert rules and the settings each one takes. Every rule starts off; nothing about who gets one is hard-coded."""
+"""The built-in alert rules and the settings each one takes. Rules start off unless they say otherwise; nothing about who
+gets one is hard-coded."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -26,6 +27,10 @@ class RuleDef:
     description: str
     who: str
     fields: list[SettingField] = field(default_factory=list)
+    # On until someone switches it off (only for news people expect, like a reply).
+    starts_on: bool = False
+    # Sent the moment it happens (by the code that sees it), not by the hourly run.
+    on_event: bool = False
 
     def defaults(self) -> dict[str, Any]:
         return {f.key: f.default for f in self.fields}
@@ -36,6 +41,12 @@ def _people(key: str, label: str, hint: str | None = None) -> SettingField:
 
 
 RULES: list[RuleDef] = [
+    RuleDef("reply_received", "A prospect replied",
+            "A prospect answered an email, in a mailbox the CRM reads or in an Instantly campaign. Instantly replies land outside Gmail, so the prospect's owner"
+            " wouldn't see them otherwise. Sent within minutes, once per reply. Opens and link clicks never alert: Apple Mail opens every email and link"
+            " scanners click every link, so they fire without a person.",
+            "The prospect's SDR (their AE when they have no SDR), unless the reply came into their own mailbox, and the people below.",
+            [_people("notify", "Also tell")], starts_on=True, on_event=True),
     RuleDef("lead_waiting", "A lead is waiting for approval",
             "A lead from a sender (website forms, LinkedIn lead forms) that nobody has accepted or rejected this long after it came in. Each lead is told once. Imported lists"
             " aren't, since an approver imported them, and only leads from the last week count when the rule is switched on.",

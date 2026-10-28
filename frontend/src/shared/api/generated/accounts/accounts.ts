@@ -27,7 +27,6 @@ import type {
   AccountDetail,
   AccountEngagement,
   AccountExport,
-  AccountOpportunity,
   AccountOptions,
   AccountPatch,
   AccountSignals,
@@ -39,7 +38,6 @@ import type {
   HTTPValidationError,
   HistoryEntry,
   ListAccountsParams,
-  OpportunityPatch,
   PageAccountListItem
 } from '.././model';
 
@@ -943,179 +941,6 @@ export function useGetAccountHistory<TData = Awaited<ReturnType<typeof getAccoun
 
 
 /**
- * The deal facts and MEDDPICC notes kept on the account itself.
- * @summary Get Account Opportunity
- */
-export const getGetAccountOpportunityUrl = (accountId: string,) => {
-
-
-  
-
-  return `/api/v2/accounts/${accountId}/opportunity`
-}
-
-export const getAccountOpportunity = async (accountId: string, options?: RequestInit): Promise<AccountOpportunity> => {
-  
-  return apiFetch<AccountOpportunity>(getGetAccountOpportunityUrl(accountId),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-
-
-export const getGetAccountOpportunityQueryKey = (accountId?: string,) => {
-    return [
-    `/api/v2/accounts/${accountId}/opportunity`
-    ] as const;
-    }
-
-    
-export const getGetAccountOpportunityQueryOptions = <TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetAccountOpportunityQueryKey(accountId);
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountOpportunity>>> = ({ signal }) => getAccountOpportunity(accountId, { signal, ...requestOptions });
-
-      
-
-      
-
-   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetAccountOpportunityQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountOpportunity>>>
-export type GetAccountOpportunityQueryError = HTTPValidationError
-
-
-export function useGetAccountOpportunity<TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(
- accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAccountOpportunity>>,
-          TError,
-          Awaited<ReturnType<typeof getAccountOpportunity>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAccountOpportunity<TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(
- accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAccountOpportunity>>,
-          TError,
-          Awaited<ReturnType<typeof getAccountOpportunity>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetAccountOpportunity<TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(
- accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Account Opportunity
- */
-
-export function useGetAccountOpportunity<TData = Awaited<ReturnType<typeof getAccountOpportunity>>, TError = HTTPValidationError>(
- accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountOpportunity>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetAccountOpportunityQueryOptions(accountId,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
-
-
-
-
-/**
- * @summary Update Account Opportunity
- */
-export const getUpdateAccountOpportunityUrl = (accountId: string,) => {
-
-
-  
-
-  return `/api/v2/accounts/${accountId}/opportunity`
-}
-
-export const updateAccountOpportunity = async (accountId: string,
-    opportunityPatch: OpportunityPatch, options?: RequestInit): Promise<AccountOpportunity> => {
-  
-  return apiFetch<AccountOpportunity>(getUpdateAccountOpportunityUrl(accountId),
-  {      
-    ...options,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      opportunityPatch,)
-  }
-);}
-
-
-
-
-export const getUpdateAccountOpportunityMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccountOpportunity>>, TError,{accountId: string;data: OpportunityPatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateAccountOpportunity>>, TError,{accountId: string;data: OpportunityPatch}, TContext> => {
-
-const mutationKey = ['updateAccountOpportunity'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAccountOpportunity>>, {accountId: string;data: OpportunityPatch}> = (props) => {
-          const {accountId,data} = props ?? {};
-
-          return  updateAccountOpportunity(accountId,data,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdateAccountOpportunityMutationResult = NonNullable<Awaited<ReturnType<typeof updateAccountOpportunity>>>
-    export type UpdateAccountOpportunityMutationBody = OpportunityPatch
-    export type UpdateAccountOpportunityMutationError = HTTPValidationError
-
-    /**
- * @summary Update Account Opportunity
- */
-export const useUpdateAccountOpportunity = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccountOpportunity>>, TError,{accountId: string;data: OpportunityPatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateAccountOpportunity>>,
-        TError,
-        {accountId: string;data: OpportunityPatch},
-        TContext
-      > => {
-
-      const mutationOptions = getUpdateAccountOpportunityMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
  * The AI research's playbook: opener, approach, next steps, implementation cycle, competitors; null until researched.
  * @summary Get Account Research
  */

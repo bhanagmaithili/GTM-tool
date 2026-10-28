@@ -58,7 +58,7 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 - Add people from a prospect, from a selection on Prospects, or everyone at an account (spaced a few days apart; when one replies, the others pause). Each sequence has **People** (who's where, who sends, how they replied) and **Results** (replies, positive replies, meetings and bounces, step by step; automatic and manual touches shown apart).
 - A prospect's **Outreach** tab shows every touch so far and their sequence step by step: change an email for them, send one you're checking, skip a step, pause or take them out, and mark how their reply went.
 - Log email, LinkedIn and WhatsApp touches from the prospect page.
-- **Email logs itself from your connected Gmail; Zippy CC is gone.** Connect every mailbox you send from (your beacon.li one, and beaconli.com if you use it) in Settings → Email, calendar & phone. My day reminds you if one isn't connected or has stopped syncing. When a prospect answers your email, their sequence stops and the reply counts. Keep a personal correspondent out of the CRM with "Never log from my mailbox".
+- **Email logs itself from your connected Gmail; Zippy CC is gone.** Connect every mailbox you send from (your beacon.li one, and beaconli.com if you use it) in Settings → Email, calendar & phone. My day reminds you if one isn't connected or has stopped syncing. When a prospect answers your email, their sequence stops and the reply counts. If the reply lands where you wouldn't see it (an Instantly campaign, or a teammate's mailbox), you get an alert on the bell and your phone within minutes. Keep a personal correspondent out of the CRM with "Never log from my mailbox".
 
 ## Accounts
 

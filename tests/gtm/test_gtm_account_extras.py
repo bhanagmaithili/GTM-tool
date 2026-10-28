@@ -1,5 +1,5 @@
 """The rest of the classic account pages, on v2: continent, prospect-count, verdict and domain facets,
-the CSV export with the file's own columns, the kept AI brief, AI draft readiness and the opportunity panel."""
+the CSV export with the file's own columns, the kept AI brief."""
 from __future__ import annotations
 
 import csv
@@ -99,35 +99,6 @@ async def test_the_brief_is_null_until_written_then_shared(api, db_session):
     assert body["generated_at"].startswith("2026-10-27T09:00:00")
     assert (await api.get(f"/api/v2/accounts/{uuid.uuid4()}/brief", headers=bearer(token))).status_code == 404
 
-
-
-async def test_opportunity_details_parse_by_kind_and_guard_the_version(api, db_session):
-    owner = await make_user(db_session)
-    account = await make_account(db_session, name="Opp Co", assigned_to_id=owner)
-    token = token_for(owner)
-    path = f"/api/v2/accounts/{account}/opportunity"
-    current = (await api.get(path, headers=bearer(token))).json()
-    assert len(current["fields"]) == 35 and all(field["value"] is None for field in current["fields"])
-
-    values = {"opp_amount": "$1.2m", "opp_probability": "35%", "opp_close_date": "2026-12-15", "opp_aop_doc_link": "docs.example/aop", "medd_champion": " Priya "}
-    saved = await api.patch(path, json={"version": current["version"], "values": values}, headers=bearer(token))
-    assert saved.status_code == 200, saved.text
-    shown = {field["key"]: field["value"] for field in saved.json()["fields"]}
-    assert (shown["opp_amount"], shown["opp_probability"], shown["opp_close_date"]) == ("1200000", "35", "2026-12-15")
-    assert (shown["opp_aop_doc_link"], shown["medd_champion"]) == ("https://docs.example/aop", "Priya")
-
-    stale = await api.patch(path, json={"version": current["version"], "values": {"opp_stage": "POC"}}, headers=bearer(token))
-    assert stale.status_code == 409
-    version = saved.json()["version"]
-    for bad in ({"opp_probability": "140"}, {"opp_close_date": "next week"}, {"opp_amount": "lots"}, {"opp_nope": "x"}):
-        assert (await api.patch(path, json={"version": version, "values": bad}, headers=bearer(token))).status_code == 422, bad
-    cleared = await api.patch(path, json={"version": version, "values": {"medd_champion": ""}}, headers=bearer(token))
-    assert {f["key"]: f["value"] for f in cleared.json()["fields"]}["medd_champion"] is None
-
-    stranger = token_for(await make_user(db_session))
-    assert (await api.patch(path, json={"version": version, "values": {"opp_stage": "POC"}}, headers=bearer(stranger))).status_code == 403
-    history = (await api.get(f"/api/v2/accounts/{account}/history", headers=bearer(token))).json()
-    assert any("opp_amount" in (entry["changes"] or {}) for entry in history)
 
 
 async def test_the_research_playbook_reads_what_the_ai_research_left(api, db_session):

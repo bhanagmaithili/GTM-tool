@@ -59,12 +59,12 @@ async def test_the_inbox_splits_what_needs_you_from_news_and_snoozes_and_finishe
     assert (await api.post("/api/v2/inbox/read-all?box=updates", headers=bearer(token))).json()["updates"] == 0
 
 
-async def test_only_admins_and_the_sales_head_switch_rules_on_and_every_rule_starts_off(api, db_session):
+async def test_only_admins_and_the_sales_head_switch_rules_on_and_every_rule_but_replies_starts_off(api, db_session):
     admin = token_for(await make_user(db_session, role="admin"), "admin")
     john = await make_user(db_session, role="admin", name="John")
     ae = token_for(await make_user(db_session, role="ae"), "ae")
     rules = (await api.get("/api/v2/alerts/rules", headers=bearer(ae))).json()
-    assert rules["can_edit"] is False and not any(r["enabled"] for r in rules["rules"])
+    assert rules["can_edit"] is False and {r["key"] for r in rules["rules"] if r["enabled"]} == {"reply_received"}
     assert {r["key"] for r in rules["rules"]} >= {"first_meeting_unmarked", "deal_review_due", "pipeline_coverage_low", "plan_watch"}
     body = {"enabled": True, "settings": {"remind_after_hours": 24, "escalate_to": [str(john)]}}
     assert (await api.put("/api/v2/alerts/rules/first_meeting_unmarked", json=body, headers=bearer(ae))).status_code == 403
@@ -115,7 +115,7 @@ def test_every_alert_rule_has_an_inbox_kind_and_retired_kinds_still_label_old_ro
     from gtm.modules.inbox.kinds import KINDS, RETIRED, kind_of, kinds_in
 
     assert {rule.key for rule in RULES} <= set(KINDS)  # a new rule can't land in the inbox unlabelled
-    assert not set(KINDS) & set(RETIRED) and "lead_pickup_overdue" in KINDS and "reply_received" in RETIRED
+    assert not set(KINDS) & set(RETIRED) and {"lead_pickup_overdue", "reply_received"} <= set(KINDS) and "email_opened" in RETIRED
     assert kind_of("reply_received").label == "Reply" and "reply_received" in kinds_in("action")  # an old row reads as it did
     assert kind_of("something_new").box == "updates"
 
@@ -173,3 +173,35 @@ async def test_the_deal_review_waits_as_long_as_the_sales_plan_says(api, db_sess
     assert {a.payload["deal_id"] for a in await due_alerts(db_session) if a.kind == "deal_review_due"} == {str(deal)}
     rule = next(r for r in (await api.get("/api/v2/alerts/rules", headers=bearer(admin))).json()["rules"] if r["key"] == "deal_review_due")
     assert "for 20 days" in rule["description"] and [f["key"] for f in rule["fields"]] == ["catch_up_days", "reviewers"]
+
+
+def _migration_171():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "171_retired_alerts_done.py"
+    spec = importlib.util.spec_from_file_location("migration_171", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    return module
+
+
+async def test_items_of_retired_kinds_move_to_done_and_nothing_else_does(api, db_session):
+    from gtm.modules.inbox.kinds import RETIRED
+
+    migration = _migration_171()
+    assert set(migration.RETIRED) == set(RETIRED)  # the frozen list is every retired kind
+    me = await make_user(db_session, role="ae")
+    old = await _note(db_session, me, "hot_prospect", "Hot prospect: Ada")
+    read = await _note(db_session, me, "stale_deal", "Gone quiet", read_at=ago(days=3))
+    finished = await _note(db_session, me, "at_risk", "At risk", dismissed_at=ago(days=9))
+    live = await _note(db_session, me, "next_step_due", "Next step due")
+    await db_session.execute(migration.CLOSE, migration.PARAMS)
+    rows = {str(r.id): r for r in (await db_session.execute(text("select id, dismissed_at, read_at from notifications where user_id = :u"), {"u": me}))}
+    done = migration.DONE_AT
+    assert rows[old].dismissed_at == done and rows[old].read_at == done
+    assert rows[read].dismissed_at == done and rows[read].read_at < done  # already read: when they read it stays
+    assert rows[finished].dismissed_at < done and rows[live].dismissed_at is None  # done before, or still sent: untouched
+    await db_session.execute(migration.REOPEN, migration.PARAMS)
+    reopened = {str(r.id): r.dismissed_at for r in (await db_session.execute(text("select id, dismissed_at from notifications where user_id = :u"), {"u": me}))}
+    assert reopened[old] is None and reopened[read] is None and reopened[finished] is not None

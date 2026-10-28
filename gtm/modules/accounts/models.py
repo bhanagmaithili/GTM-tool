@@ -2,61 +2,18 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
 
-# The opportunity panel's columns load only when opportunity.py asks for them.
-OPPORTUNITY = "opportunity"
 
-
-class OpportunityColumns:
-    """Deal facts and MEDDPICC notes AEs keep on the account itself (the classic Opportunity Details panel)."""
-
-    opp_name: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_amount: Mapped[Decimal | None] = mapped_column(Numeric, deferred_group=OPPORTUNITY)
-    opp_arr: Mapped[Decimal | None] = mapped_column(Numeric, deferred_group=OPPORTUNITY)
-    opp_multiyear_license_fee: Mapped[Decimal | None] = mapped_column(Numeric, deferred_group=OPPORTUNITY)
-    opp_service_fee: Mapped[Decimal | None] = mapped_column(Numeric, deferred_group=OPPORTUNITY)
-    opp_type: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_sales_category: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_geolocation: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_owner: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_solution_engineer: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_close_date: Mapped[date | None] = mapped_column(Date, deferred_group=OPPORTUNITY)
-    opp_forecast_category: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_probability: Mapped[float | None] = mapped_column(Float, deferred_group=OPPORTUNITY)
-    opp_stage: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_poc_start_date: Mapped[date | None] = mapped_column(Date, deferred_group=OPPORTUNITY)
-    opp_poc_status: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_aop_doc_link: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_msp_doc_link: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    opp_current_deal_status: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_business_initiatives: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_business_pains: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_technical_pains: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_size_business_pain: Mapped[float | None] = mapped_column(Float, deferred_group=OPPORTUNITY)
-    medd_who_impacted_business: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_size_technical_pain: Mapped[float | None] = mapped_column(Float, deferred_group=OPPORTUNITY)
-    medd_who_impacted_technical: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_metrics: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_decision_criteria: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_economic_buyer: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    medd_eb_top_2_priorities: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_decision_process: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_paper_process: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_champion: Mapped[str | None] = mapped_column(String, deferred_group=OPPORTUNITY)
-    medd_champion_win: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-    medd_competition: Mapped[str | None] = mapped_column(Text, deferred_group=OPPORTUNITY)
-
-
-class AccountRecord(OpportunityColumns, Base):
+class AccountRecord(Base):
     __tablename__ = "companies"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
