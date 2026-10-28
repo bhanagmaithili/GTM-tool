@@ -9,6 +9,8 @@ import type { PodMemberUserId } from './podMemberUserId';
 export interface PodMember {
   email: string;
   name: string;
+  /** False when the call report leaves them out of its rows (someone on the pod who doesn't call, such as an AE). They stay on the roster for the team activity report. */
+  on_call_report: boolean;
   /** None when no active user has this address. */
   user_id: PodMemberUserId;
 }

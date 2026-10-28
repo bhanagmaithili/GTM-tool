@@ -111,6 +111,8 @@ class PodMember(BaseModel):
     email: str
     user_id: uuid.UUID | None = Field(description="None when no active user has this address.")
     name: str
+    on_call_report: bool = Field(description="False when the call report leaves them out of its rows (someone on the pod who doesn't call, "
+                                             "such as an AE). They stay on the roster for the team activity report.")  # fmt: skip
 
 
 class PodRoster(BaseModel):
@@ -132,6 +134,8 @@ class EngineChange(BaseModel):
 class PodRosterChange(BaseModel):
     label: str = Field(min_length=1, max_length=60)
     emails: list[str] = Field(max_length=40, description="The reps' work addresses, in the order the report lists them.")
+    call_report_skip: list[str] = Field(default_factory=list, max_length=40,
+                                        description="Addresses on the roster the call report leaves out of its rows. Any not on the roster are ignored.")  # fmt: skip
 
 
 class ActivityGoal(BaseModel):

@@ -1,6 +1,6 @@
 """The pod call reports (US and India), rebuilt on the one call-counting rule in calls.py.
 
-For each rep on the pod's roster (Settings → Reports), over a period of the pod's sales days:
+For each rep on the pod's roster (Settings → Reports) who calls, over a period of the pod's sales days:
 calls, then connected, voicemail, no answer and no outcome (which add up to the calls), prospects
 booked on a call (each counted once in the pod, for the first rep who booked them), talk minutes
 from finished recordings, prospects called, connected calls against the weekly target, and what
@@ -143,7 +143,8 @@ async def booked_list(session: AsyncSession, bookings: list[Call], names: dict[u
 
 
 async def build(session: AsyncSession, pod: str, period: Period) -> PodReport:
-    label, members = await report_settings.roster(session, pod)
+    label, roster = await report_settings.roster(session, pod)
+    members = [m for m in roster if m.on_call_report]  # an AE on the pod who doesn't call stays on the roster, not in these rows
     pod_clock = await clock(session, pod)
     targets = await report_settings.targets(session)
     trailing = set(business_days_before(period.start, AVERAGE_DAYS)) if period.single_day else set()

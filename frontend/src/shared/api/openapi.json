@@ -14581,6 +14581,11 @@
             "title": "Name",
             "type": "string"
           },
+          "on_call_report": {
+            "description": "False when the call report leaves them out of its rows (someone on the pod who doesn't call, such as an AE). They stay on the roster for the team activity report.",
+            "title": "On Call Report",
+            "type": "boolean"
+          },
           "user_id": {
             "anyOf": [
               {
@@ -14598,7 +14603,8 @@
         "required": [
           "email",
           "user_id",
-          "name"
+          "name",
+          "on_call_report"
         ],
         "title": "PodMember",
         "type": "object"
@@ -14703,6 +14709,15 @@
       },
       "PodRosterChange": {
         "properties": {
+          "call_report_skip": {
+            "description": "Addresses on the roster the call report leaves out of its rows. Any not on the roster are ignored.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Call Report Skip",
+            "type": "array"
+          },
           "emails": {
             "description": "The reps' work addresses, in the order the report lists them.",
             "items": {

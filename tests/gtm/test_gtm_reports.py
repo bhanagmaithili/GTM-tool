@@ -157,6 +157,30 @@ async def test_the_india_pod_says_so_and_a_weekly_report_has_no_usual_day(api, d
     assert "Usual day" not in body["email"]["text"] and "India time" in body["report"]["timezone"]
 
 
+async def test_someone_left_out_of_the_call_report_stays_on_the_pod(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    caller = await make_user(db_session, role="sdr", name="Dyuthith", email="dyuthith.k@beacon.test")
+    yash = await make_user(db_session, role="admin", name="Yash", email="yash.k@beacon.test")  # not a rep role: only the roster lists him for activity
+    body = {"label": "India Pod", "emails": ["dyuthith.k@beacon.test", "Yash.K@beacon.test"], "call_report_skip": ["YASH.k@beacon.test", "stray@beacon.test"]}
+    view = await _roster_with(api, admin, body)
+    assert [(m["name"], m["on_call_report"]) for m in view] == [("Dyuthith", True), ("Yash", False)]  # the address off the roster is ignored
+    for rep in (caller, yash):
+        await add_activity(db_session, type="call", source="manual", created_by_id=rep, call_outcome="connected", created_at=datetime(2026, 10, 20, 6, 0))
+
+    report = (await api.get("/api/v2/reports/pods/india/preview", params={"type": "weekly", "date": "2026-10-23"}, headers=bearer(admin))).json()["report"]
+    assert [r["name"] for r in report["rows"]] == ["Dyuthith"] and report["totals"]["calls"] == 1
+    activity = (await api.get("/api/v2/reports/activity/preview", params={"start": "2026-10-19", "end": "2026-10-25"}, headers=bearer(admin))).json()["report"]
+    assert "Yash" in [r["name"] for r in activity["rows"]]
+    # The roster is replaced whole: saved without the list, he's back in the rows.
+    assert all(m["on_call_report"] for m in await _roster_with(api, admin, {"label": "India Pod", "emails": body["emails"]}))
+
+
+async def _roster_with(api, token: str, body: dict) -> list[dict]:
+    response = await api.put("/api/v2/reports/settings/pods/india", json=body, headers=bearer(token))
+    assert response.status_code == 200, response.text
+    return next(p for p in response.json()["pods"] if p["key"] == "india")["members"]
+
+
 async def test_switching_a_report_sends_the_rebuilt_email_from_the_classic_job(api, db_session):
     admin = token_for(await make_user(db_session, role="admin"), "admin")
     ae = token_for(await make_user(db_session, role="ae"), "ae")

@@ -38,7 +38,7 @@ async def _view(session: DbSession, actor: Actor) -> ReportSettingsView:
     pods = []
     for key in ("us", "india"):
         label, members = await report_settings.roster(session, key)
-        pods.append(PodRoster(key=key, label=label, members=[PodMember(email=m.email, user_id=m.user_id, name=m.name) for m in members]))
+        pods.append(PodRoster(key=key, label=label, members=[PodMember(email=m.email, user_id=m.user_id, name=m.name, on_call_report=m.on_call_report) for m in members]))
     return ReportSettingsView(reports=switches, pods=pods, can_manage=actor.can("manage_reports"))
 
 
@@ -62,7 +62,7 @@ async def save_pod_roster(pod: PodKey, body: PodRosterChange, session: DbSession
     bad = [e for e in body.emails if "@" not in e.strip() or " " in e.strip()]
     if bad:
         raise Unprocessable(f"These aren't email addresses: {', '.join(bad)}.")
-    await report_settings.set_pod(session, actor.user_id, pod, body.label, body.emails)
+    await report_settings.set_pod(session, actor.user_id, pod, body.label, body.emails, body.call_report_skip)
     return await _view(session, actor)
 
 

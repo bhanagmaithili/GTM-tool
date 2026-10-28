@@ -7,6 +7,11 @@
 
 export interface PodRosterChange {
   /**
+   * Addresses on the roster the call report leaves out of its rows. Any not on the roster are ignored.
+   * @maxItems 40
+   */
+  call_report_skip?: string[];
+  /**
    * The reps' work addresses, in the order the report lists them.
    * @maxItems 40
    */

@@ -56,12 +56,15 @@ async def set_engine(session: AsyncSession, actor_id: uuid.UUID, report: str, en
     return row
 
 
-async def set_pod(session: AsyncSession, actor_id: uuid.UUID, pod_key: str, label: str, emails: list[str]) -> ReportSettingsRecord:
-    """Replace one pod's label and roster (by email, in the order given)."""
+async def set_pod(session: AsyncSession, actor_id: uuid.UUID, pod_key: str, label: str, emails: list[str],
+                  call_report_skip: list[str] | None = None) -> ReportSettingsRecord:  # fmt: skip
+    """Replace one pod's label and roster (by email, in the order given), and who on it the call report leaves out of its rows."""
     row = await record(session)
     unique = list(dict.fromkeys(e.strip().lower() for e in emails if e.strip()))
+    skipped = {e.strip().lower() for e in call_report_skip or []}
+    pod = {"key": pod_key, "label": label.strip(), "emails": unique, "call_report_skip": [e for e in unique if e in skipped]}
     pods = [p for p in row.pods or [] if p.get("key") != pod_key]
-    row.pods = sorted([*pods, {"key": pod_key, "label": label.strip(), "emails": unique}], key=lambda p: list(REPORTS).index(p["key"]) if p["key"] in REPORTS else 99)
+    row.pods = sorted([*pods, pod], key=lambda p: list(REPORTS).index(p["key"]) if p["key"] in REPORTS else 99)
     row.updated_by_id, row.updated_at = actor_id, datetime.now(UTC)
     session.add(row)
     await session.commit()
@@ -80,6 +83,7 @@ class Member:
     name: str
     role: str
     email: str
+    on_call_report: bool = True  # False for someone on the pod who doesn't call, such as an AE: the call report leaves them out
 
 
 async def roster(session: AsyncSession, pod_key: str) -> tuple[str, list[Member]]:
@@ -87,8 +91,10 @@ async def roster(session: AsyncSession, pod_key: str) -> tuple[str, list[Member]
     row = await record(session)
     pod = next((p for p in row.pods or [] if p.get("key") == pod_key), None) or {"label": f"{pod_key.title()} Pod", "emails": []}
     emails = [str(e).strip().lower() for e in pod.get("emails") or [] if str(e).strip()]
+    skipped = {str(e).strip().lower() for e in pod.get("call_report_skip") or []}
     users = {u.email.lower(): u for u in (await session.scalars(select(UserRecord).where(func.lower(UserRecord.email).in_(emails), UserRecord.is_active.is_(True)))).all()} if emails else {}
-    members = [Member(user_id=users[e].id, name=users[e].name or e, role=users[e].role, email=e) if e in users else Member(None, e.split("@")[0].title(), "", e) for e in emails]
+    members = [Member(users[e].id, users[e].name or e, users[e].role, e, e not in skipped) if e in users else Member(None, e.split("@")[0].title(), "", e, e not in skipped)
+               for e in emails]  # fmt: skip
     return str(pod.get("label") or pod_key), members
 
 

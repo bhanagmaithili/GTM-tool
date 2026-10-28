@@ -5,15 +5,21 @@ import { useState } from "react";
 import type { PodRosterKey as PodKey, ReportSettingsView } from "@/shared/api/generated/model";
 import { getGetReportSettingsQueryKey, savePodRoster } from "@/shared/api/generated/reports/reports";
 import { isApiError } from "@/shared/api/http";
-import { Input, toast } from "@/shared/ui";
+import { Input, MultiSelect, toast } from "@/shared/ui";
 import { EmailListField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 
-type Rosters = Record<PodKey, { label: string; emails: string[] }>;
+/** skip: who the call report leaves out of its rows (an AE who doesn't call); they stay on the pod. */
+type Rosters = Record<PodKey, { label: string; emails: string[]; skip: string[] }>;
 
 const rostersOf = (view: ReportSettingsView): Rosters =>
-  Object.fromEntries(view.pods.map((pod) => [pod.key, { label: pod.label, emails: pod.members.map((m) => m.email) }])) as Rosters;
+  Object.fromEntries(
+    view.pods.map((pod) => [pod.key, { label: pod.label, emails: pod.members.map((m) => m.email), skip: pod.members.filter((m) => !m.on_call_report).map((m) => m.email) }]),
+  ) as Rosters;
+
+const same = (a: Rosters[PodKey], b: Rosters[PodKey]) =>
+  a.label === b.label && a.emails.join(",") === b.emails.join(",") && [...a.skip].sort().join(",") === [...b.skip].sort().join(",");
 
 /** Who each rebuilt pod report lists, in order, by work address. */
 export function PodRosterCard({ view }: { view: ReportSettingsView }) {
@@ -32,7 +38,7 @@ export function PodRosterCard({ view }: { view: ReportSettingsView }) {
       let latest = view;
       for (const pod of view.pods) {
         const next = d[pod.key];
-        if (next.label !== saved[pod.key].label || next.emails.join(",") !== saved[pod.key].emails.join(",")) latest = await savePodRoster(pod.key, next);
+        if (!same(next, saved[pod.key])) latest = await savePodRoster(pod.key, { label: next.label, emails: next.emails, call_report_skip: next.skip });
       }
       queryClient.setQueryData(getGetReportSettingsQueryKey(), latest);
       draft.commit(rostersOf(latest));
@@ -65,6 +71,8 @@ export function PodRosterCard({ view }: { view: ReportSettingsView }) {
     >
       {view.pods.map((pod) => {
         const missing = pod.members.filter((m) => !m.user_id).map((m) => m.email);
+        const names = new Map(pod.members.map((m) => [m.email, m.name]));
+        const current = d[pod.key];
         return (
           <SettingRow
             key={pod.key}
@@ -72,7 +80,7 @@ export function PodRosterCard({ view }: { view: ReportSettingsView }) {
             label={
               <Input
                 aria-label={`${pod.label} name`}
-                value={d[pod.key].label}
+                value={current.label}
                 disabled={!view.can_manage}
                 maxLength={60}
                 onChange={(event) => edit(pod.key, { label: event.target.value })}
@@ -81,16 +89,27 @@ export function PodRosterCard({ view }: { view: ReportSettingsView }) {
             }
             description={missing.length ? `No active user has ${missing.join(", ")}, so that row stays empty.` : `${pod.members.length} reps.`}
           >
-            <EmailListField
-              label={`${pod.label} reps`}
-              value={d[pod.key].emails}
-              disabled={!view.can_manage}
-              placeholder="Nobody: the report lists no reps"
-              onChange={(emails, ok) => {
-                edit(pod.key, { emails });
-                setValid((v) => ({ ...v, [pod.key]: ok }));
-              }}
-            />
+            <div className="flex w-full flex-col gap-2">
+              <EmailListField
+                label={`${pod.label} reps`}
+                value={current.emails}
+                disabled={!view.can_manage}
+                placeholder="Nobody: the report lists no reps"
+                onChange={(emails, ok) => {
+                  edit(pod.key, { emails, skip: current.skip.filter((email) => emails.includes(email)) });
+                  setValid((v) => ({ ...v, [pod.key]: ok }));
+                }}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <MultiSelect
+                  label="Not in the call report"
+                  options={current.emails.map((email) => ({ value: email, label: names.get(email) ?? email }))}
+                  value={current.skip}
+                  onChange={(skip) => view.can_manage && edit(pod.key, { skip })}
+                />
+                <span className="text-xs text-fg-muted">For someone on the pod who doesn&apos;t call, such as an AE. The team activity report still lists them.</span>
+              </div>
+            </div>
           </SettingRow>
         );
       })}
