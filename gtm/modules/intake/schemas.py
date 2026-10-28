@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import uuid
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
@@ -93,6 +94,71 @@ class Decision(BaseModel):
     reason: str | None = Field(None, max_length=500)
     account_id: uuid.UUID | None = None
     prospect_id: uuid.UUID | None = None
+    assignee_id: uuid.UUID | None = Field(None, description="Who the accepted lead went to.")
+    routing_reason: Literal["works_account", "works_prospects", "rotation", "chosen"] | None = None
+    territory: Literal["us", "outside_us"] | None = Field(None, description="The rotation it came from, so the next lead goes to the next rep.")
+
+
+Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+Covers = Literal["all", "us", "outside_us"]
+
+
+class WorkingHours(BaseModel):
+    timezone: str = Field(min_length=1, max_length=64)
+    start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    days: list[Day] = Field(min_length=1)
+
+    @field_validator("timezone")
+    @classmethod
+    def known_zone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise ValueError(f"{value} isn't a time zone") from error
+        return value
+
+
+class RoutingMember(BaseModel):
+    user_id: uuid.UUID
+    rotation: bool = Field(True, description="Takes turns for fresh leads (companies nobody works yet).")
+    covers: Covers = Field("all", description="Which accounts they take, by where the account is based.")
+    hours: WorkingHours | None = Field(None, description="Their working hours; empty means the team's.")
+
+
+class RoutingSettings(BaseModel):
+    """Lead routing, as the sales head sets it."""
+
+    approver_ids: list[uuid.UUID] = Field(description="Who accepts or rejects leads; empty means anyone who can import into the CRM.")
+    members: list[RoutingMember] = Field(max_length=100, description="The reps leads can go to, in rotation order.")
+    default_hours: WorkingHours
+    us_countries: list[str] = Field(max_length=20, description="Account countries that count as US.")
+    pickup_hours: float = Field(ge=0.5, le=48, description="Working hours the rep has for a first outreach.")
+    escalate_hours: float = Field(ge=0, le=48, description="Working hours after that before the approvers are told.")
+    pickup_rule_on: bool = Field(description="Use this pickup rule instead of the classic 24-hour reminder.")
+
+
+class RoutingPerson(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: str
+    is_admin: bool
+    is_active: bool
+
+
+class RoutingView(RoutingSettings):
+    people: list[RoutingPerson] = Field(description="Everyone named in the settings, plus the team to pick from.")
+    next_up: dict[str, uuid.UUID | None] = Field(description="Who the rotation gives the next lead to, per territory.")
+    updated_by: PersonRef | None
+    updated_at: UtcDatetime | None
+
+
+class RoutingSuggestion(BaseModel):
+    assignee: RoutingPerson | None
+    role: Literal["sdr", "ae"] | None = Field(description="The owner slot to fill on the account and prospect.")
+    reason: Literal["works_account", "works_prospects", "rotation", "needs_location", "no_rotation"]
+    territory: Literal["us", "outside_us"] | None
+    detail: str
 
 
 class ImportRequest(BaseModel):

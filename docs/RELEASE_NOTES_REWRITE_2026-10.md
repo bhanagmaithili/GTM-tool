@@ -34,7 +34,7 @@ Verification on 2026-10-27, local Docker stack:
   - The Zippy document endpoint fills the proposal, ROI and PoC templates.
   - Every Claude call, classic ones included, is logged in `ai_calls`.
 
-## Migrations 152–162
+## Migrations 152–163
 
 Every upgrade step only adds things, and existing rows keep their values; every new column has a database default.
 
@@ -51,6 +51,7 @@ Every upgrade step only adds things, and existing rows keep their values; every 
 | 160 | `assistant_threads`, `assistant_messages`, `assistant_actions`, `ai_calls`, `ai_settings` | No |
 | 161 | `data_room_items`: description, stages, tags, internal, pinned, uses, last_used_at | Knowledge-pool docs and demo recordings start internal |
 | 162 | `integration_keys`, `inbound_leads` | No |
+| 163 | `lead_routing`; who each accepted lead went to; the pickup reminder's first stage | No |
 
 **Rehearse these on a restored copy of production first (PLAN §7.3).** The audit triggers write an `audit_log` row for every change to an account, prospect or deal, from either app; the columns jobs rewrite constantly are left out. Measure two things there:
 - how long the nightly jobs take with the triggers on;
@@ -106,20 +107,21 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
 - **Battlecards** are redesigned and partly built, and parked on the local branch `claude/battlecards-wip` until the owner picks them up again; nothing of them is in this branch.
 - **Dropped by the owner (2026-10-27):** angel-investor mapping and the execution tracker. Their classic routes go when the classic backend does.
 - **Lead inbox senders:** nothing posts to `POST /api/v2/intake/leads` yet. The website form handler (the external Netlify app) and a LinkedIn Lead Gen bridge each need a key from Settings → Integrations.
+- **Lead routing, decided 2026-10-27 and built:**
+  - Annie approves leads.
+  - A lead goes to whoever already works its account; otherwise it rotates by the account's country, with US-only reps (Mahesh, Dyuthith) skipping accounts outside the US.
+  - Picked up means the rep's own first call, email, LinkedIn or WhatsApp message, within 4 working hours of their own hours; then the rep is reminded and, a working hour later, Annie.
+  - John sets all of it in Settings → Lead routing. The pickup rule replaces the classic 24-hour reminder only once he switches it on.
 - **Owner decisions still open:**
-  - lead assignment rules;
-  - what "picked up" means, and its SLA;
-  - who approves leads;
-  - a lifecycle/MQL model;
-  - an MQL deal per account or per person;
-  - whether the marketing role may accept leads into marketing accounts (admin-only today, as in classic);
+  - a lifecycle/MQL model, and an MQL deal per account or per person;
+  - a pickup clock for leads that land in an account a rep already owns (classic never had one there);
   - the PLAN §10 questions, such as the two deal date fields.
 
 ## Deploy plan (only on the owner's instruction)
 
 1. **Build.** Build both images from one commit of this branch, after the merges above. Check the live image's contents, not just its tag; FE and BE have shipped from different trees before.
 2. **Staging.**
-   - Run `helm upgrade` with `--reset-then-reuse-values`, as in [RELEASE_NOTES_CRM_FIXES_2026-10.md](RELEASE_NOTES_CRM_FIXES_2026-10.md); Alembic goes 151 → 162.
+   - Run `helm upgrade` with `--reset-then-reuse-values`, as in [RELEASE_NOTES_CRM_FIXES_2026-10.md](RELEASE_NOTES_CRM_FIXES_2026-10.md); Alembic goes 151 → 163.
    - Smoke-test the flows in WHATS_NEW.md, with `shell_v2` on for one test user.
 3. **Rehearsal.** Run the migrations on a restored production copy, recording timings, `audit_log` growth and record counts.
 4. **Production.**

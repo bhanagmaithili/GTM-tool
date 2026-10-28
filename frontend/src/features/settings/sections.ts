@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, Bell, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Send, ShieldCheck, Sparkles, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, Bell, Bot, BrainCircuit, CalendarClock, Gauge, Layers, ListChecks, Mail, Plug, Route, Send, ShieldCheck, Sparkles, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -10,6 +10,7 @@ export type SectionKey =
   | "pipeline"
   | "fields"
   | "targets"
+  | "routing"
   | "outreach"
   | "meetings"
   | "reports"
@@ -108,6 +109,15 @@ export const SECTIONS: SectionInfo[] = [
     icon: Gauge,
     summary: "Activity targets, the SDR qualified-lead target, scorecard colours and the time zone every number uses.",
     keywords: "targets quota goals incentive sql qualified timezone time zone analytics week month scorecard rag colours",
+    access: "read",
+  },
+  {
+    key: "routing",
+    label: "Lead routing",
+    group: "Workspace",
+    icon: Route,
+    summary: "Who approves inbound leads, who gets each one, and how fast they must reach out.",
+    keywords: "round robin assignment assign approve approver annie sdr rotation territory us pickup sla working hours inbound leads",
     access: "read",
   },
   {

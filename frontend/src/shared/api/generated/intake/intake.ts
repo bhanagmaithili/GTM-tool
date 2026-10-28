@@ -26,6 +26,7 @@ import type {
 import type {
   Decision,
   GetLeadInboxParams,
+  GetLeadRoutingParams,
   HTTPValidationError,
   ImportRequest,
   Inbox,
@@ -34,7 +35,10 @@ import type {
   KeyCreated,
   KeyRead,
   PicklistOption,
-  ReceiveLeadsBody
+  ReceiveLeadsBody,
+  RoutingSettings,
+  RoutingSuggestion,
+  RoutingView
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -612,6 +616,295 @@ export const useDecideInboundLead = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDecideInboundLeadMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Who should get this lead and why: whoever already works its account, else the next rep in the rotation for where the account is based.
+ * @summary Get Lead Routing
+ */
+export const getGetLeadRoutingUrl = (leadId: string,
+    params?: GetLeadRoutingParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/intake/leads/${leadId}/routing?${stringifiedParams}` : `/api/v2/intake/leads/${leadId}/routing`
+}
+
+export const getLeadRouting = async (leadId: string,
+    params?: GetLeadRoutingParams, options?: RequestInit): Promise<RoutingSuggestion> => {
+  
+  return apiFetch<RoutingSuggestion>(getGetLeadRoutingUrl(leadId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetLeadRoutingQueryKey = (leadId?: string,
+    params?: GetLeadRoutingParams,) => {
+    return [
+    `/api/v2/intake/leads/${leadId}/routing`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetLeadRoutingQueryOptions = <TData = Awaited<ReturnType<typeof getLeadRouting>>, TError = HTTPValidationError>(leadId: string,
+    params?: GetLeadRoutingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRouting>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLeadRoutingQueryKey(leadId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeadRouting>>> = ({ signal }) => getLeadRouting(leadId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(leadId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLeadRouting>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLeadRoutingQueryResult = NonNullable<Awaited<ReturnType<typeof getLeadRouting>>>
+export type GetLeadRoutingQueryError = HTTPValidationError
+
+
+export function useGetLeadRouting<TData = Awaited<ReturnType<typeof getLeadRouting>>, TError = HTTPValidationError>(
+ leadId: string,
+    params: undefined |  GetLeadRoutingParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRouting>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadRouting>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadRouting>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadRouting<TData = Awaited<ReturnType<typeof getLeadRouting>>, TError = HTTPValidationError>(
+ leadId: string,
+    params?: GetLeadRoutingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRouting>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadRouting>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadRouting>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadRouting<TData = Awaited<ReturnType<typeof getLeadRouting>>, TError = HTTPValidationError>(
+ leadId: string,
+    params?: GetLeadRoutingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRouting>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Lead Routing
+ */
+
+export function useGetLeadRouting<TData = Awaited<ReturnType<typeof getLeadRouting>>, TError = HTTPValidationError>(
+ leadId: string,
+    params?: GetLeadRoutingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRouting>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLeadRoutingQueryOptions(leadId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Who approves leads, the rotation and each rep's coverage and hours, and the pickup rule.
+ * @summary Get Lead Routing Settings
+ */
+export const getGetLeadRoutingSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/intake/routing`
+}
+
+export const getLeadRoutingSettings = async ( options?: RequestInit): Promise<RoutingView> => {
+  
+  return apiFetch<RoutingView>(getGetLeadRoutingSettingsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetLeadRoutingSettingsQueryKey = () => {
+    return [
+    `/api/v2/intake/routing`
+    ] as const;
+    }
+
+    
+export const getGetLeadRoutingSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLeadRoutingSettingsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLeadRoutingSettings>>> = ({ signal }) => getLeadRoutingSettings({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLeadRoutingSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getLeadRoutingSettings>>>
+export type GetLeadRoutingSettingsQueryError = unknown
+
+
+export function useGetLeadRoutingSettings<TData = Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadRoutingSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadRoutingSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadRoutingSettings<TData = Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLeadRoutingSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getLeadRoutingSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLeadRoutingSettings<TData = Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Lead Routing Settings
+ */
+
+export function useGetLeadRoutingSettings<TData = Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLeadRoutingSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLeadRoutingSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Save lead routing: admins and whoever can manage the team (the sales head).
+ * @summary Save Lead Routing Settings
+ */
+export const getSaveLeadRoutingSettingsUrl = () => {
+
+
+  
+
+  return `/api/v2/intake/routing`
+}
+
+export const saveLeadRoutingSettings = async (routingSettings: RoutingSettings, options?: RequestInit): Promise<RoutingView> => {
+  
+  return apiFetch<RoutingView>(getSaveLeadRoutingSettingsUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      routingSettings,)
+  }
+);}
+
+
+
+
+export const getSaveLeadRoutingSettingsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLeadRoutingSettings>>, TError,{data: RoutingSettings}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveLeadRoutingSettings>>, TError,{data: RoutingSettings}, TContext> => {
+
+const mutationKey = ['saveLeadRoutingSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveLeadRoutingSettings>>, {data: RoutingSettings}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveLeadRoutingSettings(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveLeadRoutingSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof saveLeadRoutingSettings>>>
+    export type SaveLeadRoutingSettingsMutationBody = RoutingSettings
+    export type SaveLeadRoutingSettingsMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Lead Routing Settings
+ */
+export const useSaveLeadRoutingSettings = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLeadRoutingSettings>>, TError,{data: RoutingSettings}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveLeadRoutingSettings>>,
+        TError,
+        {data: RoutingSettings},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveLeadRoutingSettingsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -1,5 +1,9 @@
 """24-hour "nobody has touched this yet" reminder for Marketing Inbound accounts.
 
+Once the sales head switches on the lead pickup rule (Settings → Lead routing), the rule in
+gtm.modules.intake.pickup decides instead: working hours, the rep's first outreach, the rep
+reminded first and the approvers after. This module still sends either way.
+
 Rows come from app.services.marketing_assignment_tracking. A beat task calls
 ``send_due_marketing_assignment_reminders`` every few minutes: for each
 assignment whose 24 hours are up it checks that the assignment is still current
@@ -170,9 +174,70 @@ async def _rep_acted(session, company: Company, user: User, since: datetime) -> 
     return False
 
 
+async def _send_by_pickup_rule(session, rule, counts: dict[str, int]) -> dict[str, int]:
+    """The lead pickup rule the sales head set (gtm.modules.intake.pickup decides; this sends).
+
+    The rep is reminded once their working-hours limit passes with no call, email, LinkedIn or
+    WhatsApp message to the account; the approvers (Annie) hear an hour of working time later.
+    With no approvers named, the classic alert list gets that second message.
+    """
+    from gtm.modules.intake import pickup as lead_pickup
+
+    now = datetime.utcnow()
+    fallback = None
+    for action in await lead_pickup.plan(session, rule, now):
+        row = await session.get(MarketingAssignmentReminder, action.row_id)
+        if row is None:
+            continue
+        counts["checked"] += 1
+        if action.kind == "cancel":
+            row.status, row.cancelled_reason = "cancelled", action.reason
+            session.add(row)
+            counts["cancelled"] += 1
+            continue
+        recipients = action.recipients
+        if action.kind == "alert_approvers" and not recipients:
+            if fallback is None:
+                fallback = [(u.id, u.email, u.name or u.email) for u in (await session.execute(
+                    select(User).where(func.lower(User.email).in_([e.lower() for e in REMINDER_RECIPIENTS]))
+                )).scalars().all()]  # fmt: skip
+            recipients = fallback
+        url = f"{settings.FRONTEND_URL.rstrip('/')}/accounts/{action.account_id}"
+        subject, plain, html_body = lead_pickup.message(action, rule, url)
+        for user_id, _email, _name in recipients:
+            try:
+                await create_notification(
+                    session, user_id=user_id, type="marketing_assignment_untouched", title=subject, body=plain.split("\n\n")[0],
+                    action_payload={"company_id": str(action.account_id), "url": f"/accounts/{action.account_id}"},
+                    dedup_key=f"lead_pickup:{action.kind}:{row.id}:{user_id}", push=True,
+                )  # fmt: skip
+            except Exception:
+                logger.exception("lead pickup bell notification failed for %s", action.account)
+        emails = [email for _, email, _ in recipients if email]
+        sent = await _send_to_recipients(subject, plain, html_body, emails, log_ref=f"lead-pickup:{action.kind}:{action.account}") if emails else False
+        if action.kind == "remind_rep":
+            row.rep_reminded_at = now
+            counts["reminded"] = counts.get("reminded", 0) + 1
+        else:
+            row.status, row.sent_at = "sent", now
+            counts["sent"] += 1
+        if emails and not sent:
+            counts["retry"] += 1
+        session.add(row)
+    return counts
+
+
 async def send_due_marketing_assignment_reminders() -> dict[str, int]:
     counts = {"checked": 0, "sent": 0, "cancelled": 0, "retry": 0}
     async with task_session() as session:
+        from gtm.modules.intake import pickup as lead_pickup
+
+        rule = await lead_pickup.rules(session)
+        if rule is not None:
+            counts = await _send_by_pickup_rule(session, rule, counts)
+            await session.commit()
+            logger.info("lead pickup reminders: %s", counts)
+            return counts
         now = datetime.utcnow()
         due = (
             await session.execute(

@@ -1,8 +1,9 @@
 """Inbound leads: the endpoint senders post to, the lead inbox, list imports, and the senders' keys.
 
 Posting a lead needs an integration key, not a person's sign-in. Working the inbox (deciding what
-happens to a lead, importing a list) is for admins and any role given "CRM import" in Settings →
-Roles & permissions; keys are for admins.
+happens to a lead, importing a list) is for the approvers named in Settings → Lead routing and
+admins; before any are named, any role given "CRM import" approves, as before. Routing settings
+are for admins and whoever can manage the team (the sales head); keys are for admins.
 """
 from __future__ import annotations
 
@@ -13,9 +14,11 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 
-from gtm.modules.intake import keys, service
+from gtm.modules.intake import keys, routing, service
 from gtm.modules.intake.models import IntegrationKeyRecord
-from gtm.modules.intake.schemas import Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadIn
+from gtm.modules.intake.schemas import (
+    Decision, ImportRequest, Inbox, IntakeResult, KeyCreate, KeyCreated, KeyRead, LeadBatch, LeadIn, RoutingSettings, RoutingSuggestion, RoutingView,
+)  # fmt: skip
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
@@ -24,9 +27,9 @@ from gtm.platform.picklists import PicklistOption
 router = APIRouter(prefix="/intake", tags=["intake"])
 
 
-def _triage(actor: Actor) -> None:
-    if not actor.can("crm_import"):
-        raise Forbidden("Working the lead inbox is for admins and roles given CRM import in Settings → Roles & permissions.")
+async def _triage(session: DbSession, actor: Actor) -> None:
+    if not await routing.is_approver(session, actor):
+        raise Forbidden("Only the lead approvers in Settings → Lead routing, and admins, work the lead inbox.")
 
 
 def _admin(actor: Actor) -> None:
@@ -62,7 +65,7 @@ async def get_lead_inbox(
 @router.post("/leads/{lead_id}/decision", status_code=204)
 async def decide_inbound_lead(lead_id: uuid.UUID, body: Decision, session: DbSession, actor: CurrentActor) -> Response:
     """Record what happened to a lead: accepted (with the prospect it became), rejected with a reason, a duplicate, or back to pending."""
-    _triage(actor)
+    await _triage(session, actor)
     await service.decide(session, actor, lead_id, body)
     return Response(status_code=204)
 
@@ -70,8 +73,30 @@ async def decide_inbound_lead(lead_id: uuid.UUID, body: Decision, session: DbSes
 @router.post("/import", response_model=IntakeResult)
 async def import_leads(body: ImportRequest, session: DbSession, actor: CurrentActor) -> IntakeResult:
     """An event or webinar list, mapped to lead fields in the browser, into the inbox (up to 2,000 rows)."""
-    _triage(actor)
+    await _triage(session, actor)
     return await service.import_rows(session, actor, body)
+
+
+@router.get("/leads/{lead_id}/routing", response_model=RoutingSuggestion)
+async def get_lead_routing(lead_id: uuid.UUID, session: DbSession, actor: CurrentActor,
+                           country: Annotated[str | None, Query(max_length=80, description="Where a new company is based.")] = None) -> RoutingSuggestion:  # fmt: skip
+    """Who should get this lead and why: whoever already works its account, else the next rep in the rotation for where the account is based."""
+    await _triage(session, actor)
+    return await routing.suggest(session, lead_id, country)
+
+
+@router.get("/routing", response_model=RoutingView)
+async def get_lead_routing_settings(session: DbSession, _actor: CurrentActor) -> RoutingView:
+    """Who approves leads, the rotation and each rep's coverage and hours, and the pickup rule."""
+    return await routing.view(session)
+
+
+@router.put("/routing", response_model=RoutingView)
+async def save_lead_routing_settings(body: RoutingSettings, session: DbSession, actor: CurrentActor) -> RoutingView:
+    """Save lead routing: admins and whoever can manage the team (the sales head)."""
+    if not actor.can("manage_team"):
+        raise Forbidden("Lead routing is for admins and whoever can manage the team.")
+    return await routing.save(session, actor, body)
 
 
 @router.get("/sources", response_model=list[PicklistOption])

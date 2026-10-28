@@ -13,6 +13,7 @@ from sqlalchemy import JSON, Integer, column, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.intake import routing
 from gtm.modules.intake.models import InboundLeadRecord, IntegrationKeyRecord
 from gtm.modules.intake.schemas import Decision, ImportRequest, InboundLead, Inbox, IntakeError, IntakeResult, LeadIn, LeadMatch
 from gtm.modules.prospects.models import ProspectRecord
@@ -178,4 +179,10 @@ async def decide(session: AsyncSession, actor: Actor, lead_id: uuid.UUID, body: 
     lead.account_id, lead.prospect_id = body.account_id or lead.account_id, body.prospect_id or lead.prospect_id
     pending = body.status == "pending"
     lead.decided_by_id, lead.decided_at = (None, None) if pending else (actor.user_id, datetime.now(UTC))
+    if body.status == "accepted" and body.assignee_id:
+        lead.assigned_to_id, lead.routing_reason = body.assignee_id, body.routing_reason or "chosen"
+        if body.territory:
+            await routing.record_pick(session, body.assignee_id, body.territory)
+    elif pending:
+        lead.assigned_to_id = lead.routing_reason = None
     await session.commit()

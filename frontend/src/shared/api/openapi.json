@@ -5034,6 +5034,19 @@
             ],
             "title": "Account Id"
           },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the accepted lead went to.",
+            "title": "Assignee Id"
+          },
           "prospect_id": {
             "anyOf": [
               {
@@ -5058,6 +5071,23 @@
             ],
             "title": "Reason"
           },
+          "routing_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "works_account",
+                  "works_prospects",
+                  "rotation",
+                  "chosen"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Routing Reason"
+          },
           "status": {
             "enum": [
               "accepted",
@@ -5067,6 +5097,22 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "territory": {
+            "anyOf": [
+              {
+                "enum": [
+                  "us",
+                  "outside_us"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rotation it came from, so the next lead goes to the next rep.",
+            "title": "Territory"
           }
         },
         "required": [
@@ -12758,6 +12804,330 @@
         "title": "Risks",
         "type": "object"
       },
+      "RoutingMember": {
+        "properties": {
+          "covers": {
+            "default": "all",
+            "description": "Which accounts they take, by where the account is based.",
+            "enum": [
+              "all",
+              "us",
+              "outside_us"
+            ],
+            "title": "Covers",
+            "type": "string"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkingHours"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their working hours; empty means the team's."
+          },
+          "rotation": {
+            "default": true,
+            "description": "Takes turns for fresh leads (companies nobody works yet).",
+            "title": "Rotation",
+            "type": "boolean"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "RoutingMember",
+        "type": "object"
+      },
+      "RoutingPerson": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_admin": {
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "is_admin",
+          "is_active"
+        ],
+        "title": "RoutingPerson",
+        "type": "object"
+      },
+      "RoutingSettings": {
+        "description": "Lead routing, as the sales head sets it.",
+        "properties": {
+          "approver_ids": {
+            "description": "Who accepts or rejects leads; empty means anyone who can import into the CRM.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Approver Ids",
+            "type": "array"
+          },
+          "default_hours": {
+            "$ref": "#/components/schemas/WorkingHours"
+          },
+          "escalate_hours": {
+            "description": "Working hours after that before the approvers are told.",
+            "maximum": 48.0,
+            "minimum": 0.0,
+            "title": "Escalate Hours",
+            "type": "number"
+          },
+          "members": {
+            "description": "The reps leads can go to, in rotation order.",
+            "items": {
+              "$ref": "#/components/schemas/RoutingMember"
+            },
+            "maxItems": 100,
+            "title": "Members",
+            "type": "array"
+          },
+          "pickup_hours": {
+            "description": "Working hours the rep has for a first outreach.",
+            "maximum": 48.0,
+            "minimum": 0.5,
+            "title": "Pickup Hours",
+            "type": "number"
+          },
+          "pickup_rule_on": {
+            "description": "Use this pickup rule instead of the classic 24-hour reminder.",
+            "title": "Pickup Rule On",
+            "type": "boolean"
+          },
+          "us_countries": {
+            "description": "Account countries that count as US.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Us Countries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approver_ids",
+          "members",
+          "default_hours",
+          "us_countries",
+          "pickup_hours",
+          "escalate_hours",
+          "pickup_rule_on"
+        ],
+        "title": "RoutingSettings",
+        "type": "object"
+      },
+      "RoutingSuggestion": {
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "works_account",
+              "works_prospects",
+              "rotation",
+              "needs_location",
+              "no_rotation"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sdr",
+                  "ae"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner slot to fill on the account and prospect.",
+            "title": "Role"
+          },
+          "territory": {
+            "anyOf": [
+              {
+                "enum": [
+                  "us",
+                  "outside_us"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Territory"
+          }
+        },
+        "required": [
+          "assignee",
+          "role",
+          "reason",
+          "territory",
+          "detail"
+        ],
+        "title": "RoutingSuggestion",
+        "type": "object"
+      },
+      "RoutingView": {
+        "properties": {
+          "approver_ids": {
+            "description": "Who accepts or rejects leads; empty means anyone who can import into the CRM.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Approver Ids",
+            "type": "array"
+          },
+          "default_hours": {
+            "$ref": "#/components/schemas/WorkingHours"
+          },
+          "escalate_hours": {
+            "description": "Working hours after that before the approvers are told.",
+            "maximum": 48.0,
+            "minimum": 0.0,
+            "title": "Escalate Hours",
+            "type": "number"
+          },
+          "members": {
+            "description": "The reps leads can go to, in rotation order.",
+            "items": {
+              "$ref": "#/components/schemas/RoutingMember"
+            },
+            "maxItems": 100,
+            "title": "Members",
+            "type": "array"
+          },
+          "next_up": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Who the rotation gives the next lead to, per territory.",
+            "title": "Next Up",
+            "type": "object"
+          },
+          "people": {
+            "description": "Everyone named in the settings, plus the team to pick from.",
+            "items": {
+              "$ref": "#/components/schemas/RoutingPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "pickup_hours": {
+            "description": "Working hours the rep has for a first outreach.",
+            "maximum": 48.0,
+            "minimum": 0.5,
+            "title": "Pickup Hours",
+            "type": "number"
+          },
+          "pickup_rule_on": {
+            "description": "Use this pickup rule instead of the classic 24-hour reminder.",
+            "title": "Pickup Rule On",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "us_countries": {
+            "description": "Account countries that count as US.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Us Countries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approver_ids",
+          "members",
+          "default_hours",
+          "us_countries",
+          "pickup_hours",
+          "escalate_hours",
+          "pickup_rule_on",
+          "people",
+          "next_up",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "RoutingView",
+        "type": "object"
+      },
       "SendMessage": {
         "properties": {
           "context": {
@@ -14675,6 +15045,51 @@
           "title"
         ],
         "title": "WarmIntroPerson",
+        "type": "object"
+      },
+      "WorkingHours": {
+        "properties": {
+          "days": {
+            "items": {
+              "enum": [
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat",
+                "sun"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "end": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "type": "string"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "start",
+          "end",
+          "days"
+        ],
+        "title": "WorkingHours",
         "type": "object"
       },
       "ZippyStatus": {
@@ -18558,6 +18973,131 @@
           }
         },
         "summary": "Decide Inbound Lead",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/leads/{lead_id}/routing": {
+      "get": {
+        "description": "Who should get this lead and why: whoever already works its account, else the next rep in the rotation for where the account is based.",
+        "operationId": "get_lead_routing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Where a new company is based.",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where a new company is based.",
+              "title": "Country"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingSuggestion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Lead Routing",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/api/v2/intake/routing": {
+      "get": {
+        "description": "Who approves leads, the rotation and each rep's coverage and hours, and the pickup rule.",
+        "operationId": "get_lead_routing_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Lead Routing Settings",
+        "tags": [
+          "intake"
+        ]
+      },
+      "put": {
+        "description": "Save lead routing: admins and whoever can manage the team (the sales head).",
+        "operationId": "save_lead_routing_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Lead Routing Settings",
         "tags": [
           "intake"
         ]
