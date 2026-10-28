@@ -24,9 +24,6 @@ class Settings(BaseSettings):
     # The team's shared mailbox (GMAIL_SHARED_INBOX): its domain counts as ours
     # when telling a rep's email from a buyer's.
     gmail_shared_inbox: str = ""
-    # Zippy's mailbox (ZIPPY_INBOX). Reps CC zippy+<account alias>@… so an email
-    # from their own mailbox is logged against the account.
-    zippy_inbox: str = "zippy@beacon.li"
     # ENABLE_SYSTEM_TASKS, the legacy switch for auto-generated tasks. Off (as in
     # production): task lists show only the tasks people made, sequence steps included.
     enable_system_tasks: bool = False

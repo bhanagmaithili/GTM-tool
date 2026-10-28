@@ -38,7 +38,7 @@ describe("request() on 401", () => {
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ detail: "Gmail OAuth is not configured." }), { status: 401 })),
     );
-    await expect(request("/api/v1/settings/email-sync/google/connect-url")).rejects.toThrow(
+    await expect(request("/api/v1/settings/report-sender/google/connect-url")).rejects.toThrow(
       "Gmail OAuth is not configured.",
     );
   });

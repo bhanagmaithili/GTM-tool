@@ -38,7 +38,6 @@ import type { AccountDetailStrategicInvestors } from './accountDetailStrategicIn
 import type { AccountDetailVcInvestors } from './accountDetailVcInvestors';
 import type { AccountDetailVertical } from './accountDetailVertical';
 import type { AccountDetailWhyNow } from './accountDetailWhyNow';
-import type { AccountDetailZippyCc } from './accountDetailZippyCc';
 
 export interface AccountDetail {
   account_status: AccountDetailAccountStatus;
@@ -91,6 +90,4 @@ export interface AccountDetail {
   version: number;
   vertical: AccountDetailVertical;
   why_now: AccountDetailWhyNow;
-  /** CC this address on an email and it lands on the account. */
-  zippy_cc: AccountDetailZippyCc;
 }

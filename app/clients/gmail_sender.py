@@ -15,6 +15,30 @@ from app.services.gmail_oauth import GMAIL_SEND_SCOPE, GOOGLE_TOKEN_URL
 logger = logging.getLogger(__name__)
 
 GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+GMAIL_MESSAGE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/{id}"
+
+
+async def _sent_message_id(client: httpx.AsyncClient, token: str, gmail_id: str | None) -> str | None:
+    """The RFC Message-ID Gmail gave a message we just sent, or None when it can't be read.
+
+    The send response only names Gmail's own id; the Message-ID is what every other mailbox
+    that gets a copy (and this one's sync) dedupes on, so logging the send under it is what
+    keeps it from being logged twice. Best effort: a sender without read access just can't.
+    """
+    if not gmail_id:
+        return None
+    try:
+        response = await client.get(
+            GMAIL_MESSAGE_URL.format(id=gmail_id),
+            headers={"Authorization": f"Bearer {token}"},
+            params={"format": "metadata", "metadataHeaders": "Message-ID"},
+        )
+        if response.status_code >= 400:
+            return None
+        headers = (response.json().get("payload") or {}).get("headers") or []
+    except (httpx.HTTPError, ValueError):
+        return None
+    return next((str(h.get("value") or "").strip() or None for h in headers if str(h.get("name") or "").lower() == "message-id"), None)
 GMAIL_RECONNECT_REQUIRED_ERROR = (
     "Gmail authorization expired or was revoked. Reconnect the report sender in Settings."
 )
@@ -139,6 +163,7 @@ async def send_gmail_email(
     references: str | None = None,
     thread_id: str | None = None,
     include_footer: bool = True,
+    want_message_id: bool = False,
 ) -> tuple[dict[str, Any], dict]:
     if not _has_send_scope(token_data):
         return (
@@ -199,6 +224,8 @@ async def send_gmail_email(
             },
             json=payload,
         )
+        sent = response.json() if response.status_code < 400 else {}
+        message_id = await _sent_message_id(client, updated_token["token"], sent.get("id")) if want_message_id else None
 
     if response.status_code >= 400:
         logger.error("Gmail send failed: %s %s", response.status_code, response.text[:500])
@@ -211,12 +238,12 @@ async def send_gmail_email(
             updated_token,
         )
 
-    payload = response.json()
     return (
         {
             "status": "sent",
-            "id": payload.get("id"),
-            "thread_id": payload.get("threadId"),
+            "id": sent.get("id"),
+            "thread_id": sent.get("threadId"),
+            "message_id": message_id,
         },
         updated_token,
     )

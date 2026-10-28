@@ -83,7 +83,6 @@ class AccountDetail(AccountListItem):
     created_by_name: str | None
     deal_count: int
     provenance: dict[str, FieldSource]
-    zippy_cc: str | None = Field(description="CC this address on an email and it lands on the account.")
     version: int
 
 

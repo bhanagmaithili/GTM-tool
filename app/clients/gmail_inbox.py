@@ -57,6 +57,37 @@ class EmailMessage:
     # When Gmail received it (epoch seconds) — the clock the after:/before:
     # search operators use, so it is what sync cursors must be built from.
     internal_date: int = 0
+    # The Message-IDs this one answers (In-Reply-To, then References), so a
+    # reply follows its thread onto the deal the earlier mail is filed on.
+    in_reply_to: str = ""
+    references: list[str] = field(default_factory=list)
+    # Gmail's labels (DRAFT, SENT, CATEGORY_PROMOTIONS, …) and, when a header
+    # says a machine sent it (a mailing list, a bulk send, an auto-reply), which.
+    labels: list[str] = field(default_factory=list)
+    bulk_reason: str = ""
+
+
+# Headers bulk senders, mailing lists and auto-responders set (RFC 3834,
+# RFC 2369/2919, and the de facto Precedence header).
+BULK_PRECEDENCE = frozenset({"bulk", "list", "junk", "auto_reply"})
+
+
+def bulk_reason(headers: dict[str, str]) -> str:
+    """Why the headers say no person sent this, or "" when they don't."""
+    auto = headers.get("auto-submitted", "").strip().lower()
+    if auto and auto != "no":
+        return f"auto-submitted: {auto}"[:60]
+    precedence = headers.get("precedence", "").strip().lower()
+    if precedence in BULK_PRECEDENCE:
+        return f"precedence: {precedence}"
+    if headers.get("list-unsubscribe") or headers.get("list-id"):
+        return "mailing list"
+    return ""
+
+
+def _message_ids(header_value: str) -> list[str]:
+    """The <message-id>s in an In-Reply-To or References header, in order."""
+    return re.findall(r"<[^<>\s]+>", header_value or "")
 
 
 class MessageFetchError(Exception):
@@ -306,6 +337,7 @@ class GmailInboxClient:
             internal_date = int(msg.get("internalDate") or 0) // 1000
         except (TypeError, ValueError):
             internal_date = 0
+        in_reply_to = next(iter(_message_ids(headers.get("in-reply-to", ""))), "")
 
         return EmailMessage(
             message_id=message_id,
@@ -320,6 +352,10 @@ class GmailInboxClient:
             date=date_raw,
             thread_id=msg.get("threadId", ""),
             internal_date=internal_date,
+            in_reply_to=in_reply_to,
+            references=_message_ids(headers.get("references", "")),
+            labels=[str(label) for label in msg.get("labelIds") or []],
+            bulk_reason=bulk_reason(headers),
         )
 
     def _extract_body(self, payload: dict) -> str:

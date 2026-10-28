@@ -441,9 +441,6 @@ class SyncScheduleSettingsRead(SQLModel):
     tldv_last_synced_at: Optional[str] = None
     email_sync_interval_seconds: int
     deal_health_hour: int
-    # When True, emails are tracked ONLY via zippy+<deal-alias> CC; the broad
-    # contact-fallback match and personal-inbox bulk sync are paused.
-    zippy_only_email_sync: bool = False
 
 
 class SyncScheduleSettingsUpdate(SQLModel):
@@ -453,7 +450,6 @@ class SyncScheduleSettingsUpdate(SQLModel):
     tldv_max_pages: Optional[int] = None
     email_sync_interval_seconds: Optional[int] = None
     deal_health_hour: Optional[int] = None
-    zippy_only_email_sync: Optional[bool] = None
 
 
 class ProspectVisibilityRead(SQLModel):
@@ -482,20 +478,6 @@ class SalesAnalyticsRosterRead(SQLModel):
 
 class SalesAnalyticsRosterUpdate(SQLModel):
     user_ids: list[str] = []
-
-
-class GmailSettingsRead(SQLModel):
-    configured: bool
-    inbox: Optional[str] = None
-    connected_email: Optional[str] = None
-    connected_at: Optional[datetime] = None
-    interval_seconds: int
-    last_sync_epoch: Optional[int] = None
-    last_error: Optional[str] = None
-
-
-class GmailSettingsUpdate(SQLModel):
-    inbox: str
 
 
 class GmailConnectUrlRead(SQLModel):

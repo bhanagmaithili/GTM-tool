@@ -131,7 +131,7 @@ async def get_deal(ctx: ToolContext, p: DealParams) -> dict[str, Any]:
     events = await timeline.get_deal_timeline(p.deal_id, ctx.session, ctx.actor, cursor=None, limit=12)
     threads = await files.email_threads(ctx.session, p.deal_id)
     docs = await files.documents(ctx.session, p.deal_id)
-    out = d.model_dump(mode="json", exclude={"email_cc_address", "email_cc_alias", "seller", "client", "journey", "external_source"})
+    out = d.model_dump(mode="json", exclude={"seller", "client", "journey", "external_source"})
     out.update(
         url=ctx.ref("deal", d.id, d.name), stage=settings.label(d.stage), stage_id=d.stage, owner=_name(d.owner), sdr=_name(d.sdr),
         account={"name": d.account.name, "url": ctx.ref("account", d.account.id, d.account.name)} if d.account else None,
@@ -153,12 +153,12 @@ class AccountParams(BaseModel):
 
 async def get_account(ctx: ToolContext, p: AccountParams) -> dict[str, Any]:
     # Read only: the page's read would create the account's Zippy ID and commit, ending this tool's savepoint.
-    a = await accounts.get_account(ctx.session, p.account_id, create_alias=False)
+    a = await accounts.get_account(ctx.session, p.account_id)
     people = await prospects.list_prospects(ctx.session, ProspectFilters(account_id=p.account_id, origin="all"), "touched", PageParams(limit=15, offset=0))
     deals = await board.board(ctx.session, DealFilters(account_id=p.account_id), ctx.tz)
     events = await timeline.get_account_timeline(p.account_id, ctx.session, ctx.actor, cursor=None, limit=10)
     settings = await deal_stages.load(ctx.session)
-    out = a.model_dump(mode="json", exclude={"version", "provenance", "zippy_cc", "domain_unresolved", "additional_domains", "created_by_name"})
+    out = a.model_dump(mode="json", exclude={"version", "provenance", "domain_unresolved", "additional_domains", "created_by_name"})
     out.update(
         url=ctx.ref("account", a.id, a.name), ae=_name(a.owner), sdr=_name(a.sdr), owner=None,
         prospects=[{"name": x.name, "url": ctx.ref("prospect", x.id, x.name), "title": x.title, "persona": x.persona, "status": x.status,

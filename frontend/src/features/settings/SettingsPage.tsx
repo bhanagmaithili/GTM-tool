@@ -66,7 +66,7 @@ export function SettingsPage() {
   // Back from connecting a Google account: say how it went and open the section it belongs to.
   useEffect(() => {
     if (handled.current || !me) return;
-    const back = oauthReturn(params, me.is_admin && !me.impersonated_by);
+    const back = oauthReturn(params);
     if (!back) return;
     handled.current = true;
     if (back.ok) toast.success(back.message);

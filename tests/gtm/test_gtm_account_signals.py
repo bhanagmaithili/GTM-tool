@@ -90,19 +90,17 @@ async def test_the_account_timeline_shows_its_own_notes_and_log(api, db_session)
     assert items[1]["body"] == "Champion moved to the CFO org"
 
 
-async def test_opening_an_account_gives_it_a_zippy_id_once_without_touching_its_version(api, db_session):
+async def test_opening_an_account_writes_nothing_and_shows_no_cc_address(api, db_session):
+    """Zippy CC is retired: an account no longer gets a zippy+<alias> address when it's opened."""
     token = token_for(await make_user(db_session, role="admin"), "admin")
-    first = await make_account(db_session, name="Zip & Co", email_cc_alias=None)
-    second = await make_account(db_session, name="Zip Co", email_cc_alias=None)
+    fresh = await make_account(db_session, name="Zip & Co", email_cc_alias=None)
+    old = await make_account(db_session, name="Zip Co", email_cc_alias="zip-co")
 
-    opened = (await api.get(f"/api/v2/accounts/{first}", headers=bearer(token))).json()
-    again = (await api.get(f"/api/v2/accounts/{first}", headers=bearer(token))).json()
-    await api.get(f"/api/v2/accounts/{second}", headers=bearer(token))
-    edited = await api.patch(f"/api/v2/accounts/{first}", json={"version": opened["version"], "why_now": "Hiring"}, headers=bearer(token))
+    opened = (await api.get(f"/api/v2/accounts/{fresh}", headers=bearer(token))).json()
+    again = (await api.get(f"/api/v2/accounts/{fresh}", headers=bearer(token))).json()
+    await api.get(f"/api/v2/accounts/{old}", headers=bearer(token))
 
-    aliases = dict((await db_session.execute(text("SELECT id, email_cc_alias FROM companies WHERE id IN (:a, :b)"), {"a": first, "b": second})).all())
-    assert (aliases[first], aliases[second]) == ("zip-co", "zip-co-2")
-    # The page edits against the version it was shown, which already counts the new ID.
-    assert opened["version"] == again["version"] and edited.status_code == 200
-    history = (await api.get(f"/api/v2/accounts/{first}/history", headers=bearer(token))).json()
-    assert all("email_cc_alias" not in (entry.get("changes") or {}) for entry in history)
+    aliases = dict((await db_session.execute(text("SELECT id, email_cc_alias FROM companies WHERE id IN (:a, :b)"), {"a": fresh, "b": old})).all())
+    # Nothing is minted, and an alias from before stays as it was.
+    assert (aliases[fresh], aliases[old]) == (None, "zip-co")
+    assert opened["version"] == again["version"] and "zippy_cc" not in opened

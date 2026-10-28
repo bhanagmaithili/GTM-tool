@@ -11,8 +11,6 @@ import type { DealDetailCloseDateEst } from './dealDetailCloseDateEst';
 import type { DealDetailCloseReason } from './dealDetailCloseReason';
 import type { DealDetailCloseReasonDetail } from './dealDetailCloseReasonDetail';
 import type { DealDetailDescription } from './dealDetailDescription';
-import type { DealDetailEmailCcAddress } from './dealDetailEmailCcAddress';
-import type { DealDetailEmailCcAlias } from './dealDetailEmailCcAlias';
 import type { DealDetailExternalSource } from './dealDetailExternalSource';
 import type { DealDetailForecastCategory } from './dealDetailForecastCategory';
 import type { DealDetailGeography } from './dealDetailGeography';
@@ -53,9 +51,6 @@ export interface DealDetail {
   currency: string;
   days_in_stage: number;
   description: DealDetailDescription;
-  /** CC this on a thread and its emails land on the deal. */
-  email_cc_address: DealDetailEmailCcAddress;
-  email_cc_alias: DealDetailEmailCcAlias;
   external_source: DealDetailExternalSource;
   forecast_category: DealDetailForecastCategory;
   geography: DealDetailGeography;

@@ -99,7 +99,7 @@ async def test_zippy_reads_the_crm_streams_and_links_what_it_used(api, db_sessio
     assert stored == "Brief me on this deal." and calls[0] == 2 and calls[1] > 0
 
 
-async def test_an_account_without_a_zippy_id_reads_and_text_around_tools_stays_in_paragraphs(api, db_session, claude):
+async def test_zippy_reads_an_account_without_writing_and_text_around_tools_stays_in_paragraphs(api, db_session, claude):
     rep = token_for(await make_user(db_session, role="ae"), "ae")
     account = await make_account(db_session, name="Globex", email_cc_alias=None)
     thread = await _thread(api, rep)
@@ -112,7 +112,7 @@ async def test_an_account_without_a_zippy_id_reads_and_text_around_tools_stays_i
 
     done = _events(response.text)[-1]["message"]
     result = claude.requests[1]["body"]["messages"][-1]["content"][0]
-    # The account page's read creates the Zippy ID and commits; Zippy reads without writing, so the turn survives.
+    # Reading an account writes nothing (Zippy CC aliases were retired), so the turn survives.
     assert done["status"] == "ok" and "is_error" not in result and "Globex" in result["content"]
     assert done["text"] == "Checking Globex.\n\nGlobex has no deals yet."
     assert (await db_session.execute(text("SELECT email_cc_alias FROM companies WHERE id = :a"), {"a": account})).scalar() is None

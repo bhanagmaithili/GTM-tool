@@ -1,0 +1,137 @@
+"""What the connected-mailbox sync logs, now that it is the only way email reaches the CRM.
+
+Zippy CC is retired (owner decision, 2026-10-27): nobody CCs a shared address to file an email
+any more, so the sync reads each rep's own Gmail and decides from the message itself. The rules
+follow what the CRMs that log from connected mailboxes do (HubSpot's never-log list, Salesforce
+Einstein Activity Capture's matching, Attio's internal-mail rule):
+
+- Only mail people exchanged. An unsent draft or a chat never is. From outside the team, mail
+  Gmail files under Promotions, Social or Forums isn't, nor is anything whose headers say a list,
+  a bulk send or an auto-responder sent it. Our own outreach is kept whatever its headers say:
+  the tool that sent it may add list headers of its own.
+- The never-log list: an email with any participant whose address or domain is on it is not
+  logged. Rows with no person apply to every mailbox; a person's rows apply only to theirs.
+- A reply follows its thread: when an earlier message it answers is filed on a deal, so is it.
+- A send from the CRM is logged as it goes out, under Gmail's id for it. When the sync meets the
+  sent copy, that row takes the real Message-ID instead of the email being logged a second time.
+- A prospect answering an email we sent has replied: it ends their sequence, as an Instantly
+  reply does, and the email counts as a reply wherever replies are counted.
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy import String, column, func, or_, select, table, update
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.clients.gmail_inbox import EmailMessage
+from app.models.activity import Activity
+from app.models.contact import Contact
+from app.models.deal import Deal
+
+logger = logging.getLogger(__name__)
+
+UNSENT_LABELS = frozenset({"DRAFT", "CHAT"})
+BULK_CATEGORIES = frozenset({"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_FORUMS"})
+REPLY_REASON = "mailbox reply"
+
+_never_log = table("email_never_log", column("value", String), column("user_id", PG_UUID(as_uuid=True)))
+
+
+def not_exchanged(msg: EmailMessage, *, from_team: bool) -> str | None:
+    """Why this isn't mail a person exchanged with someone, or None when it is."""
+    labels = set(msg.labels or [])
+    unsent = labels & UNSENT_LABELS
+    if unsent:
+        return sorted(unsent)[0].lower()
+    if from_team:
+        return None
+    category = labels & BULK_CATEGORIES
+    if category:
+        return sorted(category)[0].lower()
+    return msg.bulk_reason or None
+
+
+async def never_log(session: AsyncSession, user_id: UUID | None) -> frozenset[str]:
+    """The addresses and domains whose email this person's mailbox never logs."""
+    who = _never_log.c.user_id.is_(None) if user_id is None else or_(_never_log.c.user_id.is_(None), _never_log.c.user_id == user_id)
+    return frozenset((await session.execute(select(_never_log.c.value).where(who))).scalars().all())
+
+
+def blocked(addresses: Iterable[str], values: frozenset[str]) -> str | None:
+    """The never-log entry one of these addresses matches (a domain covers its subdomains), or None."""
+    if not values:
+        return None
+    for address in addresses:
+        addr = (address or "").strip().lower()
+        if addr in values:
+            return addr
+        domain = addr.rpartition("@")[2]
+        while domain:
+            if domain in values:
+                return domain
+            domain = domain.partition(".")[2]
+    return None
+
+
+async def adopt_crm_send(session: AsyncSession, msg: EmailMessage, user_id: UUID) -> bool:
+    """True when this is the sent copy of an email the CRM logged under Gmail's id; that row takes the Message-ID."""
+    if not msg.gmail_id or not msg.message_id or msg.message_id == msg.gmail_id:
+        return False
+    found = (await session.execute(
+        select(Activity.id).where(Activity.email_message_id == msg.gmail_id, Activity.created_by_id == user_id).limit(1)
+    )).first()  # fmt: skip
+    if found is None:
+        return False
+    await session.execute(update(Activity).where(Activity.id == found[0]).values(email_message_id=msg.message_id))
+    return True
+
+
+def thread_ids(msg: EmailMessage) -> list[str]:
+    """The Message-IDs this one answers, nearest first."""
+    ids = [msg.in_reply_to, *reversed(msg.references or [])]
+    return [i for i in dict.fromkeys(ids) if i and i != msg.message_id]
+
+
+async def thread_deal(session: AsyncSession, msg: EmailMessage) -> UUID | None:
+    """The deal the thread this message answers is filed on (its latest filing), if any."""
+    ids = thread_ids(msg)
+    if not ids:
+        return None
+    row = (await session.execute(
+        select(Activity.deal_id).join(Deal, Deal.id == Activity.deal_id)
+        .where(Activity.email_message_id.in_(ids), Deal.deleted_at.is_(None))
+        .order_by(Activity.created_at.desc()).limit(1)
+    )).first()  # fmt: skip
+    return row[0] if row else None
+
+
+async def answers_our_email(session: AsyncSession, msg: EmailMessage, team_domains: Iterable[str]) -> bool:
+    """True when this message answers an email someone on the team sent."""
+    ids = thread_ids(msg)
+    domains = sorted({d.lower() for d in team_domains if d})
+    if not ids or not domains:
+        return False
+    sender_domain = func.split_part(func.lower(Activity.email_from), "@", 2)
+    row = (await session.execute(
+        select(Activity.id).where(Activity.email_message_id.in_(ids), sender_domain.in_(domains)).limit(1)
+    )).first()  # fmt: skip
+    return row is not None
+
+
+async def record_reply(session: AsyncSession, contact_id: UUID) -> int:
+    """A prospect replied from a mailbox thread: end their sequence and mark them replied. Returns enrollments ended."""
+    from app.services.disposition_effects import _should_advance
+    from app.services.sequences import stop_contact_enrollments
+
+    stopped = await stop_contact_enrollments(session, contact_id=contact_id, reason=REPLY_REASON)
+    contact = await session.get(Contact, contact_id)
+    if contact is not None and _should_advance(contact.sequence_status, "replied"):
+        contact.sequence_status = "replied"
+        contact.updated_at = datetime.now(UTC).replace(tzinfo=None)
+        session.add(contact)
+    return stopped

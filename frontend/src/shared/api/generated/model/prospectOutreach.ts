@@ -4,7 +4,6 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { ProspectOutreachAccountCcAddress } from './prospectOutreachAccountCcAddress';
 import type { ProspectOutreachAiSequence } from './prospectOutreachAiSequence';
 import type { Engagement } from './engagement';
 import type { ProspectOutreachEnrollment } from './prospectOutreachEnrollment';
@@ -13,8 +12,6 @@ import type { Enrollment } from './enrollment';
 import type { ProspectOutreachStopReason } from './prospectOutreachStopReason';
 
 export interface ProspectOutreach {
-  /** CC this on an email from your own mailbox and Zippy logs it on the account. */
-  account_cc_address: ProspectOutreachAccountCcAddress;
   ai_sequence: ProspectOutreachAiSequence;
   /** Owner, SDR or admin: may enroll, launch or change the AI sequence. */
   can_edit: boolean;

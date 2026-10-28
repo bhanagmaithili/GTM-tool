@@ -5,7 +5,6 @@ GET  /settings/outreach  → current outreach sequence defaults
 PATCH /settings/outreach → update step delays
 GET  /settings/outreach-content → current outreach AI templates and guidance
 PATCH /settings/outreach-content → update outreach AI templates and guidance
-GET  /settings/email-sync → current Gmail sync status
 """
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -31,8 +30,6 @@ from app.models.settings import (
     DealFunnelSettingsRead,
     DealFunnelSettingsUpdate,
     GmailConnectUrlRead,
-    GmailSettingsRead,
-    GmailSettingsUpdate,
     OutreachContentSettingsRead,
     OutreachContentSettingsUpdate,
     OutreachSettingsRead,
@@ -575,31 +572,6 @@ async def update_clickup_crm_settings(body: ClickUpCrmSettingsUpdate, session: D
     return _normalized_clickup_crm_settings(row.clickup_crm_settings)
 
 
-async def _gmail_status(session: DBSession) -> GmailSettingsRead:
-    import redis
-    from app.tasks.email_sync import REDIS_KEY_LAST_SYNC
-
-    row = await _get_or_create(session)
-    last_sync_epoch = None
-    try:
-        r = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True)
-        last = r.get(REDIS_KEY_LAST_SYNC)
-        last_sync_epoch = int(last) if last else None
-        r.close()
-    except Exception:
-        last_sync_epoch = None
-
-    return GmailSettingsRead(
-        configured=bool(row.gmail_shared_inbox and row.gmail_token_data),
-        inbox=row.gmail_shared_inbox,
-        connected_email=row.gmail_connected_email,
-        connected_at=row.gmail_connected_at,
-        interval_seconds=settings.EMAIL_SYNC_INTERVAL_SECONDS,
-        last_sync_epoch=last_sync_epoch,
-        last_error=row.gmail_last_error,
-    )
-
-
 def _has_scope(token_data: dict | None, scope: str) -> bool:
     if not isinstance(token_data, dict):
         return False
@@ -959,7 +931,6 @@ SYNC_DEFAULTS = {
     "tldv_last_synced_at": None,
     "email_sync_interval_seconds": 180,
     "deal_health_hour": 2,
-    "zippy_only_email_sync": False,
 }
 
 
@@ -1270,38 +1241,10 @@ async def update_sales_analytics_roster(body: SalesAnalyticsRosterUpdate, sessio
     return await _normalized_sales_analytics_roster(session, row)
 
 
-@router.get("/email-sync", response_model=GmailSettingsRead)
-async def get_gmail_settings(session: DBSession, _user: CurrentUser):
-    return await _gmail_status(session)
-
-
-@router.patch("/email-sync", response_model=GmailSettingsRead)
-async def update_gmail_settings(body: GmailSettingsUpdate, session: DBSession, _admin: AdminUser):
-    row = await _get_or_create(session)
-    row.gmail_shared_inbox = body.inbox.strip().lower()
-    session.add(row)
-    await session.commit()
-    return await _gmail_status(session)
-
-
 # The connect-url endpoints take DirectAdminUser: a view-as token must not
 # mint OAuth state. Each state is single-use and, where the SPA and API share an
 # origin, bound to this browser by the cookie set on the response (see
 # consume_connect_state in the callback below).
-@router.get("/email-sync/google/connect-url", response_model=GmailConnectUrlRead)
-async def get_gmail_connect_url(admin: DirectAdminUser, session: DBSession, response: Response):
-    if not settings.gmail_client_id or not settings.gmail_client_secret:
-        raise UnauthorizedError("Gmail OAuth is not configured. Set GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET.")
-
-    row = await _get_or_create(session)
-    if not row.gmail_shared_inbox:
-        raise ForbiddenError("Set the shared inbox address before connecting Gmail.")
-
-    state, browser_nonce = new_connect_state(str(admin.id), flow="shared")
-    set_connect_cookie(response, browser_nonce)
-    return GmailConnectUrlRead(url=build_gmail_connect_url(state))
-
-
 @router.get("/report-sender", response_model=ReportSenderSettingsRead)
 async def get_report_sender_settings(session: DBSession, _user: CurrentUser):
     return await _report_sender_status(session)
@@ -1355,7 +1298,11 @@ async def gmail_callback(
     payload = await consume_connect_state(state, browser_nonce=request.cookies.get(CONNECT_COOKIE))
     if not payload:
         return RedirectResponse(f"{settings.FRONTEND_URL}/settings?gmail=error")
-    flow = str(payload.get("flow") or "shared").lower()
+    flow = str(payload.get("flow") or "").lower()
+    # The shared Zippy inbox is retired (2026-10-27): a state minted for it
+    # before then attaches nothing.
+    if flow not in {"personal", "report_sender", "zippy_calendar"}:
+        return RedirectResponse(f"{settings.FRONTEND_URL}/settings?gmail=error")
     if flow == "report_sender":
         failure_query = "report_sender=error"
     elif flow == "zippy_calendar":
@@ -1382,10 +1329,8 @@ async def gmail_callback(
             row = await _get_or_create(session)
             if flow == "report_sender":
                 row.report_sender_last_error = "Failed to complete Gmail OAuth exchange"
-            elif flow == "zippy_calendar":
-                row.zippy_calendar_last_error = "Failed to complete Gmail OAuth exchange"
             else:
-                row.gmail_last_error = "Failed to complete Gmail OAuth exchange"
+                row.zippy_calendar_last_error = "Failed to complete Gmail OAuth exchange"
             session.add(row)
             await session.commit()
         return RedirectResponse(f"{settings.FRONTEND_URL}/settings?{failure_query}")
@@ -1452,37 +1397,15 @@ async def gmail_callback(
         query = urlencode({"report_sender": "connected", "email": gmail_info["email_address"]})
         return RedirectResponse(f"{settings.FRONTEND_URL}/settings?{query}")
 
-    if flow == "zippy_calendar":
-        row = await _get_or_create(session)
-        row.zippy_calendar_connected_email = gmail_info["email_address"]
-        row.zippy_calendar_token_data = gmail_info["token_data"]
-        row.zippy_calendar_connected_at = datetime.utcnow()
-        row.zippy_calendar_last_error = None
-        session.add(row)
-        await session.commit()
-        query = urlencode({"zippy_calendar": "connected", "email": gmail_info["email_address"]})
-        return RedirectResponse(f"{settings.FRONTEND_URL}/settings?{query}")
-
     row = await _get_or_create(session)
-    row.gmail_connected_email = gmail_info["email_address"]
-    row.gmail_token_data = gmail_info["token_data"]
-    row.gmail_connected_at = datetime.utcnow()
-    row.gmail_last_error = None
+    row.zippy_calendar_connected_email = gmail_info["email_address"]
+    row.zippy_calendar_token_data = gmail_info["token_data"]
+    row.zippy_calendar_connected_at = datetime.utcnow()
+    row.zippy_calendar_last_error = None
     session.add(row)
     await session.commit()
-    return RedirectResponse(f"{settings.FRONTEND_URL}/settings?gmail=connected")
-
-
-@router.delete("/email-sync/google")
-async def disconnect_gmail(session: DBSession, _admin: AdminUser):
-    row = await _get_or_create(session)
-    row.gmail_connected_email = None
-    row.gmail_connected_at = None
-    row.gmail_token_data = None
-    row.gmail_last_error = None
-    session.add(row)
-    await session.commit()
-    return {"status": "disconnected"}
+    query = urlencode({"zippy_calendar": "connected", "email": gmail_info["email_address"]})
+    return RedirectResponse(f"{settings.FRONTEND_URL}/settings?{query}")
 
 
 @router.delete("/report-sender/google")

@@ -169,8 +169,6 @@ class DealDetail(DealCard):
     qualification_reason: str | None
     meeting_booked_with: str | None
     meeting_booked_from: str | None
-    email_cc_alias: str | None
-    email_cc_address: str | None = Field(description="CC this on a thread and its emails land on the deal.")
     external_source: str | None
     close_reason: str | None
     close_reason_detail: str | None

@@ -1,10 +1,11 @@
 """Recognising a Zippy-tagged email.
 
-Zippy is the single tracking mailbox: reps CC it on their own outbound so the
-CRM sees the send without every rep having to connect every mailbox they send
-from. Two places need to agree on what "CC'd to Zippy" means — the ingestion
-side (``app/tasks/email_sync.py``) and the Emails Out metric
-(``app/api/v1/endpoints/analytics.py``) — so the rule lives here once.
+Zippy was the single tracking mailbox: reps CC'd it on their own outbound so
+the CRM saw the send without every rep connecting every mailbox they send
+from. It was retired on 2026-10-27 — email now reaches the CRM only from the
+team's connected mailboxes — but the Emails Out metric
+(``app/api/v1/endpoints/analytics.py``) still has to recognise the emails the
+Zippy mailbox logged before then, so the rule stays here once.
 
 "Beacon domains" had previously been redefined in four modules with different
 contents (one was missing beaconli.co for months). Import from here instead of

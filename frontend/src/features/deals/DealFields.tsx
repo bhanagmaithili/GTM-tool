@@ -1,8 +1,8 @@
-import { Copy, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { PersonRef, TeamMember } from "@/shared/api/generated/model";
-import { Button, Input, Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, toast } from "@/shared/ui";
+import { Input, Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag } from "@/shared/ui";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -109,19 +109,6 @@ export function TagsField({ tags, readOnly, onSave }: { tags: string[]; readOnly
           }}
         />
       )}
-    </div>
-  );
-}
-
-/** The deal's CC address: CC it on a thread and the emails land on the deal. */
-export function CcAddress({ address }: { address: string | null }) {
-  if (!address) return <p className="py-1 text-sm text-fg-subtle">Shared inbox sync isn't set up here.</p>;
-  return (
-    <div className="flex items-center gap-1 py-0.5">
-      <span className="min-w-0 truncate text-sm text-fg">{address}</span>
-      <Button size="icon-sm" variant="ghost" aria-label="Copy CC address" onClick={() => void navigator.clipboard.writeText(address).then(() => toast.success("CC address copied"))}>
-        <Copy />
-      </Button>
     </div>
   );
 }

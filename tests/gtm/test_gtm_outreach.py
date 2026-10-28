@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from sqlalchemy import text
-
 from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
 from gtm.platform.types import utc_now_naive
 
@@ -36,7 +34,6 @@ async def test_reps_see_their_own_and_the_teams_sequences_but_not_other_private_
 async def test_a_prospects_outreach_shows_step_states_engagement_and_the_ai_sequence(api, db_session):
     sdr = await make_user(db_session, role="sdr")
     account = await make_account(db_session, name="Outreach Co")
-    await db_session.execute(text("UPDATE companies SET email_cc_alias = 'outreach-co' WHERE id = :id"), {"id": account})
     prospect = await make_prospect(db_session, account, sdr_id=sdr, email_open_count=3, enrichment_data={"manual_email": {"status": "sent", "last_at": "2026-10-20T10:00:00Z", "count": 2}})
     sequence, steps = await _sequence(db_session, sdr, "Cadence", shared=True, steps=[{"type": "email", "delay_minutes": 0}, {"type": "call", "delay_minutes": 1440}, {"type": "linkedin", "delay_minutes": 1440}])
     now = utc_now_naive()
@@ -58,7 +55,7 @@ async def test_a_prospects_outreach_shows_step_states_engagement_and_the_ai_sequ
     e = body["engagement"]
     assert (e["calls"], e["connected_calls"], e["linkedin_touches"], e["replies"], e["emails_sent"], e["email_opens"]) == (1, 1, 1, 1, 1, 3)
     assert body["manual_email"]["count"] == 2 and body["stop_reason"] is None and body["can_edit"] is True
-    assert body["account_cc_address"] == "zippy+outreach-co@beacon.li"
+    assert "account_cc_address" not in body
 
 
 async def test_the_stop_rule_names_why_outreach_is_closed(api, db_session):

@@ -31,7 +31,6 @@ from app.api.v1.endpoints import (
     data_room,
     deals,
     drive,
-    email_sync,
     enrichment,
     execution_tracker,
     global_search,
@@ -92,7 +91,6 @@ router.include_router(account_sourcing.router)
 router.include_router(angel_mapping.router)
 router.include_router(settings.router)
 router.include_router(aircall.router)
-router.include_router(email_sync.router)
 router.include_router(personal_email_sync.router)
 router.include_router(drive.router)
 router.include_router(push.router)

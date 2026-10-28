@@ -71,8 +71,8 @@ export const SECTIONS: SectionInfo[] = [
     label: "Team",
     group: "Workspace",
     icon: Users,
-    summary: "Who's on the team, their roles, and who counts in Sales Analytics.",
-    keywords: "members users people roles add invite deactivate delete roster pods",
+    summary: "Who's on the team, their roles, who counts in Sales Analytics, and whose mailbox is connected.",
+    keywords: "members users people roles add invite deactivate delete roster pods mailbox gmail connected sync never log exclude",
     access: "read",
   },
   {
@@ -152,8 +152,8 @@ export const SECTIONS: SectionInfo[] = [
     label: "Integrations & sync",
     group: "Workspace",
     icon: Plug,
-    summary: "Shared inbox tracking, the report sender, tl;dv, ClickUp and how often things sync.",
-    keywords: "gmail shared inbox report sender tldv clickup sync schedule interval calendar zippy",
+    summary: "The report sender, lead senders, tl;dv, ClickUp and how often things sync.",
+    keywords: "gmail report sender tldv clickup sync schedule interval calendar zippy keys",
     access: "read",
   },
   {

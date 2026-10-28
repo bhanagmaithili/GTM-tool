@@ -15,7 +15,6 @@ from app.config import Settings
 ROOT = Path(__file__).resolve().parents[1]
 
 MODEL_CALL_SITES = [
-    "app/tasks/email_sync.py",
     "app/services/personal_email_sync.py",
     "app/services/tldv_sync.py",
     "app/services/text_extraction.py",

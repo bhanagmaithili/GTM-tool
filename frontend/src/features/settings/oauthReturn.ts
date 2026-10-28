@@ -7,14 +7,12 @@ export interface OAuthReturn {
 }
 
 /** Google sends people back to /settings with how a connection went; say so, and open the section it belongs to. */
-export function oauthReturn(params: URLSearchParams, isAdmin: boolean): OAuthReturn | null {
+export function oauthReturn(params: URLSearchParams): OAuthReturn | null {
   const email = params.get("email");
   const as = email ? ` as ${email}` : "";
   if (params.get("gmail_connected")) return { section: "email", ok: true, message: `Gmail connected${as}. Your email and meetings are coming in.` };
-  const shared = params.get("gmail");
-  if (shared === "connected") return { section: "integrations", ok: true, message: "Shared inbox connected. CC'd email is filed from now on." };
-  // A failed connection doesn't say whose it was: admins most often connect the shared inbox.
-  if (shared) return { section: isAdmin ? "integrations" : "email", ok: false, message: "Google didn't finish connecting Gmail. Try again." };
+  // The shared Zippy inbox is retired, so a failed Gmail connection was someone's own mailbox.
+  if (params.get("gmail")) return { section: "email", ok: false, message: "Google didn't finish connecting Gmail. Try again." };
   const sender = params.get("report_sender");
   if (sender) {
     return sender === "connected"

@@ -7,6 +7,8 @@ import { isApiError } from "@/shared/api/http";
 import { listPods } from "@/shared/api/legacyDashboard";
 import { analyticsRoster, deleteUser, listActiveUsers, listUsers, setAnalyticsRoster, updateUser, type Role, type TeamUser } from "@/shared/api/legacyTeam";
 import { Button, Card, EmptyState, ErrorState, SearchInput, Segmented, SelectChip, Skeleton, toast } from "@/shared/ui";
+import { NeverLogCard } from "@/features/settings/mailboxes/NeverLogCard";
+import { TeamMailboxesCard } from "@/features/settings/mailboxes/TeamMailboxesCard";
 import type { SectionProps } from "../sectionProps";
 import { AddMemberDialog } from "./AddMemberDialog";
 import { MemberRow } from "./MemberRow";
@@ -146,6 +148,8 @@ export function TeamSection({ me, canEdit }: SectionProps) {
           .
         </p>
       </Card>
+      {canEdit ? <TeamMailboxesCard /> : null}
+      <NeverLogCard everyone canEdit={canEdit} />
       {adding ? <AddMemberDialog isAdmin={isAdmin} onClose={() => setAdding(false)} onAdded={refresh} /> : null}
     </div>
   );

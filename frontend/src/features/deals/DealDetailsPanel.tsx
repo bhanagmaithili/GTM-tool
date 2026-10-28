@@ -3,7 +3,7 @@ import type { DealDetail, DealOptions, TeamMember } from "@/shared/api/generated
 import { CURRENCIES, money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { InlineEdit, Select, Tag } from "@/shared/ui";
-import { CcAddress, ChoicesField, DateField, OwnerField, Row, Section, TagsField } from "./DealFields";
+import { ChoicesField, DateField, OwnerField, Row, Section, TagsField } from "./DealFields";
 import { addToAccount } from "./useMoveDeal";
 import type { SaveDeal } from "./useDealPatch";
 
@@ -148,12 +148,9 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
         ) : null}
       </Section>
 
-      <Section title="Tags and email">
+      <Section title="Tags">
         <Row label="Tags">
           <TagsField tags={deal.tags} readOnly={readOnly} onSave={(tags) => save({ tags })} />
-        </Row>
-        <Row label="CC to log email">
-          <CcAddress address={deal.email_cc_address} />
         </Row>
       </Section>
     </div>

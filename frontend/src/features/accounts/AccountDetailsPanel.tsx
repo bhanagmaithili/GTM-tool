@@ -1,12 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
-import { Copy, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { AccountDetail, AccountOptions, AccountPatch, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { tagAccounts } from "@/shared/api/legacyAccounts";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, InlineEdit, Popover, PopoverContent, PopoverTrigger, SourceNote, Tag, Tooltip, toast } from "@/shared/ui";
+import { Button, InlineEdit, Popover, PopoverContent, PopoverTrigger, SourceNote, Tag, toast } from "@/shared/ui";
 import { OwnerCell } from "./AccountCells";
 import { AccountDomains } from "./AccountDomains";
 import { EnrichmentStatus } from "./EnrichmentStatus";
@@ -104,20 +104,6 @@ export function AccountDetailsPanel({ account, options, team, isAdmin, canEdit, 
         <Row label="Website">
           <AccountDomains account={account} canEdit={canEdit} />
         </Row>
-        {account.zippy_cc ? (
-          <Row label="Zippy CC">
-            <Tooltip content="CC this on an email and it's logged on the account">
-              <button
-                type="button"
-                className="flex min-h-7 max-w-full items-center gap-1.5 py-1 text-left text-sm text-fg hover:underline"
-                onClick={() => void navigator.clipboard.writeText(account.zippy_cc ?? "").then(() => toast.success("Zippy CC address copied"))}
-              >
-                <span className="truncate">{account.zippy_cc}</span>
-                <Copy aria-hidden className="size-3.5 shrink-0 text-fg-muted" />
-              </button>
-            </Tooltip>
-          </Row>
-        ) : null}
       </Section>
 
       <Section title="Owners">

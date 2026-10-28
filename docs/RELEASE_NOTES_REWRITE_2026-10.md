@@ -33,8 +33,15 @@ Verification on 2026-10-27, local Docker stack:
   - New `POST /api/v1/intelligence/{id}/brief` (the sales brief).
   - The Zippy document endpoint fills the proposal, ROI and PoC templates.
   - Every Claude call, classic ones included, is logged in `ai_calls`.
+  - **Zippy CC is retired (owner decision, 2026-10-27).** Email now reaches the CRM only from each person's connected Gmail. The shared-inbox job (`sync-gmail-inbox`, `app/tasks/email_sync.py`), its trigger and its settings endpoints are gone, and so is the "Track only CC'd email" switch: mailbox sync can no longer be paused. Nothing logged before changes, and the old aliases stay in the database. Google's account chooser now shows on every connect, so a rep can add a second mailbox (beaconli.com).
+  - **Mailbox capture rules:**
+    - drafts and chats are never logged; from outside the team, neither are Promotions, Social, Forums, mailing lists, bulk sends or auto-replies;
+    - a never-log list of addresses and domains (everyone's, kept by admins and the sales head, plus each person's own) is honoured;
+    - a reply goes to the deal its thread is filed on, and a prospect on several deals gets the email on the one still open;
+    - a prospect answering an email we sent counts as a reply (`event_type: reply_received`, `reply_via: mailbox`) and ends their sequence;
+    - email sent from the CRM is stored under its real Message-ID, and the sync adopts older rows, so it is no longer logged twice.
 
-## Migrations 152–164
+## Migrations 152–165
 
 Every upgrade step only adds things, and existing rows keep their values; every new column has a database default.
 
@@ -53,6 +60,7 @@ Every upgrade step only adds things, and existing rows keep their values; every 
 | 162 | `integration_keys`, `inbound_leads` | No |
 | 163 | `lead_routing`; who each accepted lead went to; the pickup reminder's first stage | No |
 | 164 | `report_settings`: which version each scheduled report sends (all start on classic), and the pod rosters, seeded from `app/core/pods.py` | No |
+| 165 | `email_never_log`: addresses and domains whose email is never logged | No |
 
 **Rehearse these on a restored copy of production first (PLAN §7.3).** The audit triggers write an `audit_log` row for every change to an account, prospect or deal, from either app; the columns jobs rewrite constantly are left out. Measure two things there:
 - how long the nightly jobs take with the triggers on;
@@ -112,6 +120,7 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
     - Prospects marked DND come from the audit trail; the classic section was always empty. Imports say what kind they were.
   - On local data for 19–25 Oct: team activity calls 797 → 861 (the Aircall calls), digest stage-move rows 86 → 74. The pod numbers for 26 and 27 Oct match classic.
   - A new read-only `GET /api/v1/sales-reports/team-activity-report` gives the classic numbers for the comparison; admins only.
+- **Email, from connected mailboxes only.** No new `gmail_sync` (Zippy CC) rows arrive; anyone who relied on CC'ing Zippy without connecting their Gmail stops being counted until they connect (Settings → Team → Team mailboxes shows who). Replies to email sent from a rep's own mailbox now count as replies, so reply counts rise. CRM-sent emails stop being counted twice. Drafts and newsletters stop being logged.
 
 ## Not in this branch
 

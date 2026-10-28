@@ -10,7 +10,6 @@ celery_app = Celery(
     include=[
         "app.tasks.enrichment",
         "app.tasks.health",
-        "app.tasks.email_sync",
         "app.tasks.tldv_sync",
         "app.tasks.crm_import",
         "app.tasks.personal_email_sync",
@@ -127,10 +126,6 @@ celery_app.conf.update(
             # lag because throughput (288 deals/day) was below the active
             # deal count.
             "schedule": crontab(minute="2,17,32,47"),
-        },
-        "sync-gmail-inbox": {
-            "task": "app.tasks.email_sync.sync_gmail_inbox",
-            "schedule": settings.EMAIL_SYNC_INTERVAL_SECONDS,  # every 3 min
         },
         "sync-tldv-meetings": {
             "task": "app.tasks.tldv_sync.sync_tldv_meetings",

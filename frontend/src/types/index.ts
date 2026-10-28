@@ -56,16 +56,6 @@ export interface GlobalSearchResponse {
   sections: GlobalSearchSection[];
 }
 
-export interface GmailSyncSettings {
-  configured: boolean;
-  inbox?: string;
-  connected_email?: string;
-  connected_at?: string;
-  interval_seconds: number;
-  last_sync_epoch?: number | null;
-  last_error?: string | null;
-}
-
 export interface RolePermissionFlags {
   crm_import: boolean;
   prospect_migration: boolean;

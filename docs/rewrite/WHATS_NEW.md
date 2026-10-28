@@ -52,6 +52,7 @@ During the pilot, some people still see the old sidebar around the new pages. Th
 - **Sequences** holds team and private cadences of email (sent by you or through an Instantly campaign), call and LinkedIn steps.
 - A prospect's **Outreach** tab shows the enrollment, each step's state and the step to do now. The AI sequence can be drafted, edited step by step, launched in Instantly, paused and resumed.
 - Log email, LinkedIn and WhatsApp touches from the prospect page.
+- **Email logs itself from your connected Gmail; Zippy CC is gone.** Connect every mailbox you send from (your beacon.li one, and beaconli.com if you use it) in Settings → Email & calendar. My day reminds you if one isn't connected or has stopped syncing. When a prospect answers your email, their sequence stops and the reply counts. Keep a personal correspondent out of the CRM with "Never log from my mailbox".
 
 ## Accounts
 
@@ -127,10 +128,10 @@ Settings is one searchable page:
 - **Targets**: activity targets per role, the SDR target and scorecard colours.
 - **Outreach AI**: the AI sequence's steps.
 - **Reports**: preview any report, send a test to yourself, then the team. Each report has a rebuilt version that counts calls, meetings booked and emails the same way everywhere; **Compare** shows it beside the classic one for the same period, and its switch makes the scheduled email the rebuilt one. The pod rosters are edited here too.
-- **Integrations**: mailboxes, tl;dv, ClickUp, Zippy's calendar, and **Inbound leads** keys for the website and LinkedIn senders.
+- **Integrations**: the report sender, tl;dv, ClickUp, Zippy's calendar, and **Inbound leads** keys for the website and LinkedIn senders.
 - **Roles & permissions**.
 - **AI usage**: spend by person, feature and day, plus the monthly limit.
-- **Team**, **Trash**, job health and the danger zone.
+- **Team**, with **Team mailboxes** (whose Gmail is connected and syncing) and the never-log list for everyone's mailbox; **Trash**, job health and the danger zone.
 
 Changes take effect without a release.
 

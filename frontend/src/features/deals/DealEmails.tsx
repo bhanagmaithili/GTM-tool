@@ -61,7 +61,6 @@ export function DealEmails({ deal, options }: { deal: DealDetail; options: DealO
   const gmail = useQuery({ queryKey: ["gmail-status"], queryFn: gmailStatus, staleTime: 5 * 60_000 });
   const [draft, setDraft] = useState<Draft | null>(null);
   const canSend = Boolean(gmail.data?.connected && gmail.data.has_send_scope);
-  const cc = deal.email_cc_address ?? "";
   const firstContact = deal.stakeholders.find((person) => person.email)?.email ?? "";
 
   const reconnect = async () => {
@@ -75,7 +74,7 @@ export function DealEmails({ deal, options }: { deal: DealDetail; options: DealO
   const reply = (message: EmailMessage, thread: EmailThread) =>
     setDraft({
       to: message.from_addr ?? "",
-      cc: [message.cc_addrs, cc].filter(Boolean).join(", "),
+      cc: message.cc_addrs ?? "",
       subject: (message.subject ?? thread.subject ?? "").startsWith("Re:") ? (message.subject ?? "") : `Re: ${message.subject ?? thread.subject ?? ""}`,
       body: `\n\nOn ${formatDateTime(message.at)}, ${message.from_addr ?? "they"} wrote:\n> ${(message.preview ?? "").replace(/\n/g, "\n> ")}`,
       threadId: thread.thread_id,
@@ -84,21 +83,13 @@ export function DealEmails({ deal, options }: { deal: DealDetail; options: DealO
 
   const compose = (template?: string) => {
     const [subject, ...rest] = fill(template ?? "", deal).split("\n");
-    setDraft({ to: firstContact, cc, subject: template ? subject : "", body: template ? rest.join("\n").replace(/^\n+/, "") : "" });
+    setDraft({ to: firstContact, cc: "", subject: template ? subject : "", body: template ? rest.join("\n").replace(/^\n+/, "") : "" });
   };
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="flex-1 text-sm text-fg-muted">
-          {cc ? (
-            <>
-              CC <span className="font-medium text-fg">{cc}</span> on any thread and it lands here.
-            </>
-          ) : (
-            "Threads from teammates' connected inboxes that involve this deal."
-          )}
-        </p>
+        <p className="flex-1 text-sm text-fg-muted">Threads from the team's connected mailboxes that involve this deal.</p>
         {gmail.data && !canSend ? (
           <Button size="sm" variant="ghost" onClick={() => void reconnect()}>
             <Mail /> {gmail.data.connected ? "Allow Gmail to send" : "Connect Gmail"}

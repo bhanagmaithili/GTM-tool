@@ -49,7 +49,10 @@ def build_gmail_connect_url(state: str, include_calendar: bool = True, scopes: s
         "response_type": "code",
         "scope": scope,
         "access_type": "offline",
-        "prompt": "consent",
+        # Always ask which Google account: a rep connects every mailbox they
+        # send from (beacon.li, beaconli.com), and without the chooser Google
+        # quietly reuses whichever account the browser is signed in to.
+        "prompt": "select_account consent",
         "state": state,
     }
     return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"

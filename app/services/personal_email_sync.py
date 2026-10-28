@@ -35,6 +35,7 @@ from app.models.contact import Contact
 from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.models.task import Task
+from app.services import mailbox_capture
 from app.services.activity_signal_classifier import detect_latest_intent_from_segments
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from app.models.user import User
@@ -713,6 +714,8 @@ async def process_personal_emails(
     touched_deal_ids: set[UUID] = set()
     open_task_counts_before: dict[UUID, int] = {}
     thread_context_cache: dict[tuple[UUID, str], list[str]] = {}
+    never_log = await mailbox_capture.never_log(session, sync_user.id)
+    team_domains = {_domain_from_email(connection_email), *BEACON_SENDING_DOMAINS}
 
     async def create_email_activity(
         *,
@@ -725,6 +728,7 @@ async def process_personal_emails(
         thread_latest_intent: str | None = None,
         google_doc_contexts: list[dict] | None = None,
         google_doc_transcript: str = "",
+        reply: bool = False,
     ) -> bool:
         # Keyed on the message (and deal), never on who synced it: the shared
         # inbox or a teammate's inbox may already have logged this email, and
@@ -766,6 +770,9 @@ async def process_personal_emails(
                 "google_doc_links": [context["url"] for context in (google_doc_contexts or [])] or None,
                 "google_doc_transcript": google_doc_transcript[:4000] or None,
                 "crm_match_scope": "deal" if deal_id else "account_or_contact",
+                # A prospect answering our email: counted as a reply wherever
+                # Instantly's replies are (sequences, My day, reports).
+                **({"event_type": "reply_received", "reply_via": "mailbox"} if reply else {}),
             },
         )
         session.add(activity)
@@ -774,12 +781,19 @@ async def process_personal_emails(
             touched_deal_ids.add(deal_id)
         return True
 
+    async def prospect_replied(msg: EmailMessage, contact_id: UUID | None, user_domain: str) -> bool:
+        """A prospect (not a teammate) answering an email someone on the team sent."""
+        if not contact_id or _is_internal_address(msg.from_addr, user_domain):
+            return False
+        return await mailbox_capture.answers_our_email(session, msg, team_domains)
+
     async def _handle(msg: EmailMessage) -> None:
         """Match one message and log it. The caller commits or rolls back."""
+        user_domain = _domain_from_email(connection_email)
         if _is_automated_email(msg):
             return
-
-        user_domain = _domain_from_email(connection_email)
+        if mailbox_capture.not_exchanged(msg, from_team=_is_internal_address(msg.from_addr, user_domain)):
+            return
 
         # Collect all addresses in this message, excluding the user's own address
         all_addrs: set[str] = set()
@@ -802,10 +816,12 @@ async def process_personal_emails(
 
         if not all_addrs:
             return
+        if mailbox_capture.blocked(all_addrs, never_log):
+            return
 
-        # Dedup BEFORE any AI spend (mirrors app/tasks/email_sync.py): if this
-        # email is already logged — by this inbox, a teammate's inbox or the
-        # shared inbox, with or without a deal — skip it up-front so
+        # Dedup BEFORE any AI spend: if this email is already logged — by
+        # this inbox, a teammate's inbox or (before 2026-10-27) the shared
+        # Zippy inbox, with or without a deal — skip it up-front so
         # already-processed mail costs nothing. It used to key on
         # created_by_id, so a message the shared inbox (or a CC'd teammate)
         # had logged was logged again. The advisory lock makes this check
@@ -816,6 +832,8 @@ async def process_personal_emails(
             select(Activity.id).where(Activity.email_message_id == msg.message_id).limit(1)
         )
         if already_logged.first():
+            return
+        if await mailbox_capture.adopt_crm_send(session, msg, sync_user.id):
             return
 
         google_doc_contexts, updated_token = await fetch_google_doc_context(
@@ -846,7 +864,12 @@ async def process_personal_emails(
 
         deal_ids: list[UUID] = []
         meeting_candidate_deal_id: UUID | None = None
-        if matched_contact_ids:
+        # ── Pass 0: a reply goes where the thread it answers is filed ────────
+        thread_deal_id = await mailbox_capture.thread_deal(session, msg)
+        if thread_deal_id:
+            deal_ids = [thread_deal_id]
+            meeting_candidate_deal_id = thread_deal_id
+        elif matched_contact_ids:
             dc_result = await session.execute(
                 select(DealContact.deal_id).where(
                     DealContact.contact_id.in_(matched_contact_ids)
@@ -854,9 +877,12 @@ async def process_personal_emails(
             )
             matched_deal_ids = [row.deal_id for row in dc_result.all()]
             unique_deal_ids = list(dict.fromkeys(matched_deal_ids))
-            if len(unique_deal_ids) == 1:
-                deal_ids = unique_deal_ids
-                meeting_candidate_deal_id = unique_deal_ids[0]
+            # On several deals, the one still open is the one being worked.
+            open_deal_ids = [d for d in unique_deal_ids if _is_active_deal_stage(deal_stage_map.get(d))]
+            chosen = unique_deal_ids if len(unique_deal_ids) == 1 else open_deal_ids if len(open_deal_ids) == 1 else []
+            if chosen:
+                deal_ids = chosen
+                meeting_candidate_deal_id = chosen[0]
 
         # ── Pass 2: company domain match (only when one active deal is clear) ─
         if not deal_ids:
@@ -977,7 +1003,8 @@ async def process_personal_emails(
                 sender_contact_id = refreshed_contact_ids[0]
 
             ai_summary = await _generate_email_summary(msg.subject, msg.body_text)
-            await create_email_activity(
+            reply = await prospect_replied(msg, sender_contact_id, user_domain)
+            logged = await create_email_activity(
                 msg=msg,
                 deal_id=None,
                 contact_id=sender_contact_id or (refreshed_contact_ids[0] if refreshed_contact_ids else None),
@@ -985,7 +1012,10 @@ async def process_personal_emails(
                 latest_message_text=latest_message_text,
                 google_doc_contexts=google_doc_contexts,
                 google_doc_transcript=google_doc_transcript,
+                reply=reply,
             )
+            if logged and reply and sender_contact_id:
+                await mailbox_capture.record_reply(session, sender_contact_id)
             return
 
         # ── Gap-fill: create missing contacts ────────────────────────────────
@@ -1032,6 +1062,8 @@ async def process_personal_emails(
         elif matched_contact_ids:
             sender_contact_id = matched_contact_ids[0]
         ai_summary = await _generate_email_summary(msg.subject, msg.body_text)
+        reply = await prospect_replied(msg, sender_contact_id, user_domain)
+        logged_any = False
 
         for deal_id in deal_ids:
             deal = await session.get(Deal, deal_id)
@@ -1052,7 +1084,7 @@ async def process_personal_emails(
             thread_latest_intent = detect_latest_intent_from_segments(thread_segments)
             thread_context_excerpt = "\n\n".join(thread_segments[-4:])[:4000]
 
-            await create_email_activity(
+            logged_any |= await create_email_activity(
                 msg=msg,
                 deal_id=deal_id,
                 contact_id=sender_contact_id,
@@ -1062,6 +1094,7 @@ async def process_personal_emails(
                 thread_latest_intent=thread_latest_intent,
                 google_doc_contexts=google_doc_contexts,
                 google_doc_transcript=google_doc_transcript,
+                reply=reply,
             )
             thread_context_cache[thread_cache_key] = thread_segments
 
@@ -1073,6 +1106,8 @@ async def process_personal_emails(
             # on the deal, which is the correct place for them.  A real meeting
             # row should come from a real meeting source (tldv, Google Calendar),
             # never from inbox parsing.
+        if logged_any and reply and sender_contact_id:
+            await mailbox_capture.record_reply(session, sender_contact_id)
 
     for msg in messages:
         if should_stop is not None and should_stop():

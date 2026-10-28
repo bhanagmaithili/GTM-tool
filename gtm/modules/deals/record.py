@@ -17,7 +17,6 @@ from gtm.modules.deals.vocabulary import ENTITY, MEDDPICC_FIELDS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform import picklists
 from gtm.platform.audit import history as audit_history
-from gtm.platform.config import get_settings
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import HistoryEntry, PersonRef
@@ -86,15 +85,6 @@ async def _journey(session: AsyncSession, card: Card, settings: PipelineSettings
     return visits
 
 
-def cc_address(alias: str | None) -> str | None:
-    """The shared inbox's plus-address for a deal: sales+acme@beacon.li."""
-    inbox = get_settings().gmail_shared_inbox.strip()
-    if not alias or "@" not in inbox:
-        return None
-    local, _, domain = inbox.partition("@")
-    return f"{local}+{alias}@{domain}"
-
-
 async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
     settings = await load_settings(session)
     cards = await load_cards(session, settings, deal_id=deal_id)
@@ -108,7 +98,7 @@ async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:
         **to_card(card),
         description=d.description, qualification_reason=d.qualification_reason,
         meeting_booked_with=d.meeting_booked_with, meeting_booked_from=d.meeting_booked_from,
-        email_cc_alias=d.email_cc_alias, email_cc_address=cc_address(d.email_cc_alias), external_source=d.external_source,
+        external_source=d.external_source,
         close_reason=qualification.get("close_reason"), close_reason_detail=qualification.get("close_reason_detail"),
         meddpicc=_meddpicc(qualification), stakeholders=await _stakeholders(session, d.id),
         journey=await _journey(session, card, settings),

@@ -117,4 +117,3 @@ class ProspectOutreach(BaseModel):
     manual_email: ManualEmail | None
     stop_reason: str | None = Field(description="Why this prospect must not get more outreach (DNC, booked, …), if any.")
     can_edit: bool = Field(description="Owner, SDR or admin: may enroll, launch or change the AI sequence.")
-    account_cc_address: str | None = Field(description="CC this on an email from your own mailbox and Zippy logs it on the account.")

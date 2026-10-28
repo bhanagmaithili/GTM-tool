@@ -10,7 +10,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import repo, summary
-from gtm.modules.accounts.zippy import ensure_alias
 from gtm.modules.accounts.icp import Firmographics, score
 from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
 from gtm.modules.accounts.repo import AccountFilters, ListRow
@@ -23,7 +22,6 @@ from gtm.modules.accounts.schemas import (
     PersonRef,
 )
 from gtm.modules.accounts.vocabulary import DISPOSITION_LABELS, LANE_LABELS, UNRESOLVED_DOMAIN_SUFFIX, engagement_of
-from gtm.modules.outreach.prospect import zippy_cc
 from gtm.platform.audit import bind_actor, history as audit_history
 from gtm.platform.schemas import FieldSource, HistoryEntry
 from gtm.platform.auth import Actor
@@ -142,9 +140,8 @@ async def summarize(session: AsyncSession, filters: AccountFilters) -> AccountSu
     return AccountSummary(**await summary.summarize(session, filters))
 
 
-async def get_account(session: AsyncSession, account_id: uuid.UUID, *, create_alias: bool = True) -> AccountDetail:
-    """The account page's read. ``create_alias=False`` reads without writing (creating the Zippy ID commits)."""
-    alias = await ensure_alias(session, account_id, create=create_alias)
+async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDetail:
+    """The account page's read."""
     found = await repo.get_with_people(session, account_id)
     if found is None:
         raise NotFound("This account doesn't exist or was deleted.")
@@ -173,7 +170,6 @@ async def get_account(session: AsyncSession, account_id: uuid.UUID, *, create_al
         created_by_name=account.created_by_name,
         deal_count=deals,
         provenance=provenance_of(account),
-        zippy_cc=zippy_cc(alias),
         version=account.version,
     )
 

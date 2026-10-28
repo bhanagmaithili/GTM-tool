@@ -7,7 +7,7 @@
 // `invalidate()` so the next read refetches instead of serving stale data.
 
 import { authApi, settingsApi } from "./api";
-import type { GmailSyncSettings, RolePermissionsSettings, User } from "../types";
+import type { RolePermissionsSettings, User } from "../types";
 
 export interface CachedFetch<T> {
   /** Resolves with a cached value when fresh, a shared in-flight request when
@@ -73,7 +73,6 @@ export function createCachedFetch<T>(fetcher: () => Promise<T>, ttlMs: number = 
 
 const usersCache = createCachedFetch<User[]>(() => authApi.listAllUsers());
 const rolePermissionsCache = createCachedFetch<RolePermissionsSettings>(() => settingsApi.getRolePermissions());
-const gmailSyncCache = createCachedFetch<GmailSyncSettings>(() => settingsApi.getGmailSync());
 
 /** Cached `authApi.listAllUsers()` — returns the same `User[]` the raw API does. */
 export const getCachedUsers = (): Promise<User[]> => usersCache.get();
@@ -85,7 +84,3 @@ export const getCachedRolePermissions = (): Promise<RolePermissionsSettings> => 
 /** Bust the role-permissions cache after saving role permissions. */
 export const invalidateRolePermissionsCache = (): void => rolePermissionsCache.invalidate();
 
-/** Cached `settingsApi.getGmailSync()`. */
-export const getCachedGmailSync = (): Promise<GmailSyncSettings> => gmailSyncCache.get();
-/** Bust the Gmail-sync cache after changing the shared inbox or connection. */
-export const invalidateGmailSyncCache = (): void => gmailSyncCache.invalidate();

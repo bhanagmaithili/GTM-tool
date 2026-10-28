@@ -520,18 +520,6 @@
               }
             ],
             "title": "Why Now"
-          },
-          "zippy_cc": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "CC this address on an email and it lands on the account.",
-            "title": "Zippy Cc"
           }
         },
         "required": [
@@ -581,7 +569,6 @@
           "created_by_name",
           "deal_count",
           "provenance",
-          "zippy_cc",
           "version"
         ],
         "title": "AccountDetail",
@@ -4685,29 +4672,6 @@
             ],
             "title": "Description"
           },
-          "email_cc_address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "CC this on a thread and its emails land on the deal.",
-            "title": "Email Cc Address"
-          },
-          "email_cc_alias": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email Cc Alias"
-          },
           "external_source": {
             "anyOf": [
               {
@@ -5043,8 +5007,6 @@
           "qualification_reason",
           "meeting_booked_with",
           "meeting_booked_from",
-          "email_cc_alias",
-          "email_cc_address",
           "external_source",
           "close_reason",
           "close_reason_detail",
@@ -8577,6 +8539,89 @@
         "title": "LinkInfo",
         "type": "object"
       },
+      "Mailbox": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "history_done": {
+            "title": "History Done",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "primary": {
+            "description": "The mailbox email from the CRM is sent from: the first one connected.",
+            "title": "Primary",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "connected; catching_up (history still coming in); starting (no sync yet); behind (no sync for an hour); reconnect (Google stopped accepting it); error (the last run failed); disconnected.",
+            "enum": [
+              "connected",
+              "catching_up",
+              "starting",
+              "behind",
+              "reconnect",
+              "error",
+              "disconnected"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "state",
+          "primary",
+          "last_synced_at",
+          "history_done",
+          "last_error",
+          "connected_at"
+        ],
+        "title": "Mailbox",
+        "type": "object"
+      },
       "ManualEmail": {
         "properties": {
           "count": {
@@ -10455,6 +10500,135 @@
         "title": "MyDay",
         "type": "object"
       },
+      "MyMailboxes": {
+        "properties": {
+          "mailboxes": {
+            "items": {
+              "$ref": "#/components/schemas/Mailbox"
+            },
+            "title": "Mailboxes",
+            "type": "array"
+          },
+          "state": {
+            "description": "ok; attention (a mailbox needs reconnecting or is failing); none (nothing connected).",
+            "enum": [
+              "ok",
+              "attention",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "mailboxes"
+        ],
+        "title": "MyMailboxes",
+        "type": "object"
+      },
+      "NeverLogCreate": {
+        "properties": {
+          "everyone": {
+            "default": false,
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "value": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "NeverLogCreate",
+        "type": "object"
+      },
+      "NeverLogEntry": {
+        "properties": {
+          "added_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "everyone": {
+            "description": "True: no mailbox logs it. False: only its owner's mailbox doesn't.",
+            "title": "Everyone",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "address",
+              "domain"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "description": "An address (someone@firm.com) or a domain (firm.com, which covers its subdomains).",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "value",
+          "kind",
+          "everyone",
+          "added_by",
+          "created_at"
+        ],
+        "title": "NeverLogEntry",
+        "type": "object"
+      },
+      "NeverLogList": {
+        "properties": {
+          "can_edit_everyone": {
+            "title": "Can Edit Everyone",
+            "type": "boolean"
+          },
+          "everyone": {
+            "items": {
+              "$ref": "#/components/schemas/NeverLogEntry"
+            },
+            "title": "Everyone",
+            "type": "array"
+          },
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/NeverLogEntry"
+            },
+            "title": "Mine",
+            "type": "array"
+          }
+        },
+        "required": [
+          "everyone",
+          "mine",
+          "can_edit_everyone"
+        ],
+        "title": "NeverLogList",
+        "type": "object"
+      },
       "NewLead": {
         "description": "A marketing account handed to you that nobody on it has been touched since.",
         "properties": {
@@ -11307,6 +11481,53 @@
           "prospect_id"
         ],
         "title": "PersonCandidateRead",
+        "type": "object"
+      },
+      "PersonMailboxes": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mailboxes": {
+            "items": {
+              "$ref": "#/components/schemas/Mailbox"
+            },
+            "title": "Mailboxes",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "attention",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "state",
+          "mailboxes"
+        ],
+        "title": "PersonMailboxes",
         "type": "object"
       },
       "PersonRef": {
@@ -12747,18 +12968,6 @@
       },
       "ProspectOutreach": {
         "properties": {
-          "account_cc_address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "CC this on an email from your own mailbox and Zippy logs it on the account.",
-            "title": "Account Cc Address"
-          },
           "ai_sequence": {
             "anyOf": [
               {
@@ -12825,8 +13034,7 @@
           "engagement",
           "manual_email",
           "stop_reason",
-          "can_edit",
-          "account_cc_address"
+          "can_edit"
         ],
         "title": "ProspectOutreach",
         "type": "object"
@@ -15740,6 +15948,38 @@
           "linkedin_category"
         ],
         "title": "TaskStep",
+        "type": "object"
+      },
+      "TeamMailboxes": {
+        "properties": {
+          "attention": {
+            "title": "Attention",
+            "type": "integer"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "people": {
+            "description": "Every active teammate: nothing connected first, then needing attention, then by name.",
+            "items": {
+              "$ref": "#/components/schemas/PersonMailboxes"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "people",
+          "connected",
+          "attention",
+          "missing"
+        ],
+        "title": "TeamMailboxes",
         "type": "object"
       },
       "TeamMember": {
@@ -20564,6 +20804,149 @@
         "summary": "Inspect Library Link",
         "tags": [
           "library"
+        ]
+      }
+    },
+    "/api/v2/mailboxes/me": {
+      "get": {
+        "description": "Every mailbox I've connected and how each is syncing.",
+        "operationId": "get_my_mailboxes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMailboxes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Mailboxes",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
+    "/api/v2/mailboxes/never-log": {
+      "get": {
+        "description": "The addresses and domains no mailbox logs, and the ones only my mailbox skips.",
+        "operationId": "get_never_log",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeverLogList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Never Log",
+        "tags": [
+          "mailboxes"
+        ]
+      },
+      "post": {
+        "description": "Stop logging email with an address or domain: for everyone (admins and the sales head) or just my mailbox.",
+        "operationId": "add_never_log_entry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NeverLogCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeverLogEntry"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Never Log Entry",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
+    "/api/v2/mailboxes/never-log/{entry_id}": {
+      "delete": {
+        "description": "Log email with that address or domain again (from now on; nothing skipped before comes back).",
+        "operationId": "remove_never_log_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Never Log Entry",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
+    "/api/v2/mailboxes/team": {
+      "get": {
+        "description": "Every active teammate's mailboxes: who hasn't connected, whose need attention, and the rest.",
+        "operationId": "get_team_mailboxes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamMailboxes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Team Mailboxes",
+        "tags": [
+          "mailboxes"
         ]
       }
     },

@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type DealDetailEmailCcAlias = string | null;
+export type MailboxLastSyncedAt = string | null;

@@ -158,8 +158,8 @@ class Company(CompanyBase, table=True):
     # account-scoped address. Lazily generated + persisted the first time
     # GET /api/v1/companies/{id} is called (see get_company), not at row
     # creation, since most companies already existed before this field was
-    # added. Display-only for now: unlike Deal.email_cc_alias, nothing in
-    # app/tasks/email_sync.py matches on this yet.
+    # added. Zippy CC was retired on 2026-10-27 (email now comes only from the
+    # team's connected mailboxes), so nothing reads it; old values stay.
     email_cc_alias: Optional[str] = Field(default=None, index=True)
     # Soft-delete: current-state surfaces exclude the row; history (activities,
     # deals' stage history) survives so past scorecards never rewrite. The

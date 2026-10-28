@@ -1,30 +1,14 @@
 /**
- * Connections and syncs on the classic backend: the shared inbox, the report
- * sender, tl;dv and ClickUp (workspace), and each person's Gmail, Google
- * Calendar, Drive folder and Zippy knowledge index (personal).
+ * Connections and syncs on the classic backend: the report sender, tl;dv and
+ * ClickUp (workspace), and each person's Gmail, Google Calendar, Drive folder
+ * and Zippy knowledge index (personal).
  */
 import { apiFetch } from "./http";
 
 const patch = (body: unknown) => ({ method: "PATCH", body: JSON.stringify(body) });
 const post = { method: "POST" };
 
-// ── Shared inbox and report sender (admins) ─────────────────────────────────
-
-export interface SharedInbox {
-  configured: boolean;
-  inbox?: string;
-  connected_email?: string;
-  connected_at?: string;
-  interval_seconds: number;
-  last_sync_epoch?: number | null;
-  last_error?: string | null;
-}
-
-export const sharedInbox = () => apiFetch<SharedInbox>("/api/v1/settings/email-sync");
-export const setSharedInbox = (inbox: string) => apiFetch<SharedInbox>("/api/v1/settings/email-sync", patch({ inbox }));
-export const sharedInboxConnectUrl = () => apiFetch<{ url: string }>("/api/v1/settings/email-sync/google/connect-url");
-export const disconnectSharedInbox = () => apiFetch<{ status: string }>("/api/v1/settings/email-sync/google", { method: "DELETE" });
-export const syncSharedInbox = () => apiFetch<{ status: string; message?: string }>("/api/v1/email-sync/trigger", post);
+// ── Report sender (admins) ──────────────────────────────────────────────────
 
 export interface ReportSender {
   configured: boolean;
@@ -52,8 +36,6 @@ export interface SyncSchedule {
   tldv_last_synced_at?: string | null;
   email_sync_interval_seconds: number;
   deal_health_hour: number;
-  /** Track only email CC'd to the zippy+deal alias; bulk inbox sync pauses. */
-  zippy_only_email_sync: boolean;
 }
 
 export const syncSchedule = () => apiFetch<SyncSchedule>("/api/v1/settings/sync-schedule");

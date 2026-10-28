@@ -1,4 +1,4 @@
-import type { GlobalSearchResponse, GmailSyncSettings, RolePermissionsSettings, User } from "../../types";
+import type { GlobalSearchResponse, RolePermissionsSettings, User } from "../../types";
 import { BASE, request } from "./core";
 
 // The classic shell's last calls into /api/v1: sign-in, view-as, the cached
@@ -24,6 +24,4 @@ export const authApi = {
 export const settingsApi = {
   getRolePermissions: () =>
     request<RolePermissionsSettings>("/api/v1/settings/role-permissions"),
-  getGmailSync: () =>
-    request<GmailSyncSettings>("/api/v1/settings/email-sync"),
 };

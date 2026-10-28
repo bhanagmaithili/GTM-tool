@@ -19,6 +19,7 @@ import { Button, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, toast
 import { mergeDay } from "./dayItems";
 import { CatchUpNote, MeetingsToday, Panel, Suggestions } from "./DayPanels";
 import { DoNow } from "./DoNow";
+import { MailboxNudge } from "./MailboxNudge";
 import { MeetingsToClose } from "./MeetingsToClose";
 import { MyNumbers } from "./MyNumbers";
 import { DealsNeedingYou, NewLeads, Replies } from "./WorkLists";
@@ -142,6 +143,7 @@ export function MyDayPage() {
         // On a phone the two columns stack, so the order classes put today's meetings right after "Do now".
         <div className="flex flex-col gap-6 px-4 py-5 md:px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start">
           <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
+            {isMe ? <MailboxNudge /> : null}
             <MyNumbers personId={d.person.id} isMe={isMe} />
             <Panel title="Do now" count={items.length} tone={d.counts.overdue ? "danger" : undefined}>
               <DoNow

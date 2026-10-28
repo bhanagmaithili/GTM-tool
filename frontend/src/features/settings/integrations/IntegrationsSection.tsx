@@ -1,13 +1,12 @@
 import type { SectionProps } from "../sectionProps";
 import { InboundKeysCard } from "./InboundKeysCard";
-import { ReportSenderCard, SharedInboxCard } from "./MailboxCards";
+import { ReportSenderCard } from "./MailboxCards";
 import { ClickUpCard, TldvCard, ZippyCalendarCard } from "./SyncCards";
 
-/** The workspace's connections: the mailboxes email comes in and goes out through, the senders that post leads, and the tools the CRM pulls from. */
+/** The workspace's connections: the mailbox automatic email goes out from, the senders that post leads, and the tools the CRM pulls from. (Email comes in from each person's own mailbox: Settings → Your Gmail.) */
 export function IntegrationsSection({ canEdit }: SectionProps) {
   return (
     <div className="flex flex-col gap-4">
-      <SharedInboxCard canEdit={canEdit} />
       <InboundKeysCard canEdit={canEdit} />
       <ReportSenderCard canEdit={canEdit} />
       <TldvCard canEdit={canEdit} />

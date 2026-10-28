@@ -109,7 +109,6 @@ export function LogTouchDialog({ channel, prospect, onClose, dealId, cadenceTask
   const linkedin = safeLinkedIn(prospect.linkedin_url);
   const whatsapp = prospect.phone ? whatsappHref(prospect.phone) : null;
   const drafted = channel === "linkedin" ? outreach.data?.ai_sequence?.linkedin_message : null;
-  const cc = channel === "email" ? outreach.data?.account_cc_address : null;
   const open = channel === "linkedin" ? linkedin : channel === "email" ? (prospect.email ? gmailCompose(prospect.email) : null) : whatsapp;
   const openLabel = channel === "linkedin" ? "Open LinkedIn profile" : channel === "email" ? "Write it in Gmail" : "Open the WhatsApp chat";
 
@@ -168,15 +167,7 @@ export function LogTouchDialog({ channel, prospect, onClose, dealId, cadenceTask
             <p className="whitespace-pre-wrap text-fg">{drafted}</p>
           </div>
         ) : null}
-        {cc ? (
-          <p className="text-fg-muted">
-            CC{" "}
-            <button type="button" className="font-medium text-fg hover:underline" onClick={() => void navigator.clipboard.writeText(cc).then(() => toast.success("Address copied"))}>
-              {cc}
-            </button>{" "}
-            and Zippy logs the thread on the account.
-          </p>
-        ) : null}
+        {channel === "email" ? <p className="text-fg-muted">Email sent from your connected mailbox logs itself. Log it here only if you sent it some other way.</p> : null}
         <Field label="Notes (optional)">
           <Textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="What you sent, what they said" />
         </Field>

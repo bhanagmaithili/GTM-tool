@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.outreach.schemas import AiSequence, AiStep, Engagement, ManualEmail, ProspectOutreach
 from gtm.modules.outreach.sequences import prospect_enrollments
 from gtm.platform.auth import Actor
-from gtm.platform.config import get_settings
 from gtm.platform.errors import NotFound
 
 _contacts = table(
@@ -22,7 +21,6 @@ _contacts = table(
     column("linkedin_status", String), column("email_open_count", Integer), column("email_last_opened_at"),
     column("enrichment_data", JSONB),
 )  # fmt: skip
-_companies = table("companies", column("id", UUID), column("email_cc_alias", String))
 _activities = table(
     "activities", column("contact_id", UUID), column("type", String), column("medium", String), column("call_outcome", String),
     column("created_at"), column("metadata", JSONB),
@@ -64,12 +62,6 @@ def stop_reason(row: Any) -> str | None:
     if disposition in STOP_DISPOSITIONS or "not_interested" in (funnel, status, email) or linkedin == "meeting_rejected":
         return "not interested"
     return None
-
-
-def zippy_cc(alias: str | None) -> str | None:
-    """zippy+acme@beacon.li: CC'd on a rep's own email, it lands on the account."""
-    local, _, domain = get_settings().zippy_inbox.strip().partition("@")
-    return f"{local}+{alias}@{domain}" if alias and local and domain else None
 
 
 def _channel(variants: Any) -> str:
@@ -146,9 +138,6 @@ async def prospect_outreach(session: AsyncSession, actor: Actor, prospect_id: uu
     row = (await session.execute(select(_contacts).where(_contacts.c.id == prospect_id))).first()
     if row is None:
         raise NotFound("That prospect doesn't exist, or it was deleted.")
-    alias = None
-    if row.company_id:
-        alias = await session.scalar(select(_companies.c.email_cc_alias).where(_companies.c.id == row.company_id))
     enrollments = await prospect_enrollments(session, prospect_id)
     current = next((e for e in enrollments if e.status == "active"), enrollments[0] if enrollments else None)
     return ProspectOutreach(
@@ -159,5 +148,4 @@ async def prospect_outreach(session: AsyncSession, actor: Actor, prospect_id: uu
         manual_email=_manual_email(row.enrichment_data),
         stop_reason=stop_reason(row),
         can_edit=actor.is_admin or actor.user_id in (row.assigned_to_id, row.sdr_id),
-        account_cc_address=zippy_cc(alias),
     )

@@ -6,6 +6,8 @@ import { isApiError } from "@/shared/api/http";
 import { personalConnectUrl, personalSync, syncPersonalNow } from "@/shared/api/legacyIntegrations";
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Skeleton, Tag, toast } from "@/shared/ui";
+import { MyMailboxesCard } from "@/features/settings/mailboxes/MyMailboxesCard";
+import { NeverLogCard } from "@/features/settings/mailboxes/NeverLogCard";
 import type { SectionProps } from "../sectionProps";
 import { SettingRow, SettingsCard } from "../ui/SettingsCard";
 import { guidance } from "./guidance";
@@ -16,7 +18,7 @@ const TEN_MINUTES = 10 * 60_000;
 const DOES = [
   { title: "Emails land on the right deal", text: "Mail with a prospect is filed on their deal and account timeline." },
   { title: "Prospects are matched", text: "Replies and new threads are matched to prospects by address." },
-  { title: "Tasks suggest themselves", text: "Commitments in a thread can become follow-up tasks." },
+  { title: "Replies end sequences", text: "When a prospect answers your email, their sequence stops and the reply counts." },
   { title: "90 days of history", text: "The first connection brings in the last 90 days." },
 ];
 
@@ -97,6 +99,8 @@ export function EmailSection(_props: SectionProps) {
           </SettingRow>
         ) : null}
       </SettingsCard>
+      <MyMailboxesCard />
+      <NeverLogCard everyone={false} canEdit />
       <SettingsCard title="What syncing does for you" icon={<CalendarDays aria-hidden className="size-4 text-fg-muted" />}>
         <div className="grid gap-3 px-4 py-3 sm:grid-cols-2">
           {DOES.map((item) => (

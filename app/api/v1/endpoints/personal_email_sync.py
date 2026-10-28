@@ -268,6 +268,7 @@ async def send_personal_email(
         references=references,
         thread_id=thread_id,
         include_footer=False,
+        want_message_id=True,
     )
 
     # Persist refreshed token so subsequent sends + the sync task pick it up
@@ -293,7 +294,9 @@ async def send_personal_email(
         email_from=connection.email_address,
         email_to=to,
         email_cc=cc,
-        email_message_id=send_result.get("id"),
+        # The RFC Message-ID, so the sent copy every mailbox syncs dedupes against this row.
+        # When it couldn't be read, Gmail's id: the sender's own sync swaps it in later.
+        email_message_id=send_result.get("message_id") or send_result.get("id"),
         external_source="gmail",
         external_source_id=send_result.get("id"),
         created_by_id=current_user.id,
