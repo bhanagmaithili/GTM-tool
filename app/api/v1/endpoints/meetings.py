@@ -598,6 +598,9 @@ async def update_meeting(meeting_id: UUID, payload: MeetingUpdate, session: DBSe
     touches_link = "company_id" in update_data or "deal_id" in update_data
     if touches_link and "manually_linked" not in update_data:
         update_data["manually_linked"] = True
+    # A rep's outcome, even clearing one, is never overridden by the job that marks meetings held.
+    if "status" in update_data:
+        update_data["outcome_source"] = "manual"
     if "attendees" in update_data:
         internal_flag = await _classify_internal_from_attendees(session, update_data.get("attendees"))
         if internal_flag is not None:
@@ -884,6 +887,7 @@ async def generate_post_score(meeting_id: UUID, payload: dict, session: DBSessio
     meeting.next_steps = result_data.get("next_steps")
     meeting.mom_draft = result_data.get("mom_draft")
     meeting.status = "completed"
+    meeting.outcome_source = "manual"
     meeting.updated_at = datetime.utcnow()
     await repo.save(meeting)
 

@@ -36,6 +36,14 @@ class MeetingAttendee(BaseModel):
     linkedin_url: str | None
 
 
+class Speaker(BaseModel):
+    name: str
+    internal: bool | None = Field(description="One of ours, one of theirs, or None when the name matches nobody we know.")
+    prospect_id: uuid.UUID | None
+    seconds: int
+    share: float = Field(description="Their part of the talking, 0 to 1.")
+
+
 class MeetingPrep(BaseModel):
     brief: bool = Field(description="An AI brief was written (pre_brief).")
     intel: bool = Field(description="Web intel has been run (research_data).")
@@ -64,6 +72,8 @@ class MeetingListItem(BaseModel):
     source: str | None = Field(description="google_calendar, tldv, fireflies or manual.")
     score: int | None
     has_recording: bool
+    held_from: Literal["recording", "stage_move", "email"] | None = Field(
+        None, description="Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it.")
 
 
 class MeetingCounts(BaseModel):
@@ -112,8 +122,13 @@ class MeetingDetail(MeetingListItem):
     brief: str | None
     story: str | None
     research: dict[str, Any] | None = Field(description="The last web-intel run, as the legacy research pipeline stored it.")
-    recording: dict[str, Any] | None = Field(description="What tl;dv captured: transcript, highlights, action items, risks, a follow-up draft.")
+    recording: dict[str, Any] | None = Field(description="What tl;dv captured: transcript, notes, highlights, action items, risks, a follow-up draft.")
     recording_page: str | None = Field(description="The recording's page on tl;dv.")
+    recording_id: uuid.UUID | None = Field(description="The tl;dv recording of this call: this meeting, or the recording paired with it.")
+    twin_id: uuid.UUID | None = Field(description="The same call's other row: the calendar meeting a recording is of, or a calendar meeting's recording.")
+    speakers: list[Speaker] = Field(description="Who talked and for how long, from the transcript.")
+    notes: str | None = Field(description="tl;dv's own notes, markdown.")
+    duration_minutes: int | None
     account_research: dict[str, Any] | None = Field(description="The account's cached research: ICP analysis, intent, Hunter, competitors, news.")
     outcome: MeetingOutcome
     manually_linked: bool

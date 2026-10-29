@@ -159,6 +159,22 @@ class CallPrepBrief(BaseModel):
     voicemail: str
 
 
+class PrepNotes(BaseModel):
+    """A rep's own prep notes, pasted in from wherever they gathered them. Nothing checks or sources them."""
+
+    text: str
+    by: PersonRef | None
+    at: UtcDatetime
+
+
+class PrepNotesIn(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000, description="The notes as pasted; plain text or markdown.")
+
+
+class PrepContext(BaseModel):
+    text: str = Field(description="What our CRM knows, written as a prompt to take to your own AI. Copying it costs nothing.")
+
+
 class CallPrepView(BaseModel):
     """The latest prep for calling this person, and whether it still holds (no new touch since, under two weeks old)."""
 
@@ -167,6 +183,7 @@ class CallPrepView(BaseModel):
     prepared_at: UtcDatetime | None
     fresh: bool = Field(description="False once there's a new touch with them or it's two weeks old: prepare again before the call.")
     sources: list[ResearchSource]
+    notes: PrepNotes | None = Field(description="The rep's own notes, pasted in instead of (or beside) our prep.")
 
 
 class PrepAttendee(BaseModel):
@@ -239,6 +256,7 @@ class MeetingPrepView(BaseModel):
     brief: MeetingPrepBrief | None
     prepared_at: UtcDatetime | None
     sources: list[ResearchSource]
+    notes: PrepNotes | None = Field(description="The rep's own notes, pasted in instead of (or beside) our prep.")
 
 
 class ResearchRunRow(BaseModel):

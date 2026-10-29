@@ -12,6 +12,7 @@ import { createTask } from "@/shared/api/legacyWork";
 import { formatRelative } from "@/shared/lib/format";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, Card, CardBody, CardHeader, Skeleton, Spinner, Tag, Tooltip, toast, type TagColor } from "@/shared/ui";
+import { ResearchGlance } from "./ResearchGlance";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
 const FIT: Record<string, [string, TagColor]> = {
@@ -141,101 +142,102 @@ export function AccountResearch({ account, canAct, onResearch, researching }: Pr
         {brief ? (
           <>
             <Points claims={brief.thesis} sources={sources} />
-            {brief.why_now.length ? (
-              <Part title="Why now">
-                <Points claims={brief.why_now} sources={sources} />
-              </Part>
-            ) : null}
-            {brief.signals.length ? (
-              <Part title="Buying signals">
-                <ul className="flex flex-col gap-1.5">
-                  {brief.signals.map((signal, index) => (
-                    <li key={index} className="flex items-start gap-2 text-sm">
-                      {signal.direction === "for" ? (
-                        <TrendingUp aria-label="For" className="mt-0.5 size-4 shrink-0 text-success" />
-                      ) : (
-                        <TrendingDown aria-label="Against" className="mt-0.5 size-4 shrink-0 text-danger" />
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="font-medium text-fg">{signal.title}</span>
-                        {signal.when ? <span className="text-fg-subtle"> · {signal.when}</span> : null}
-                        <Cites cites={signal.cites} sources={sources} />
-                        <span className="block text-fg-muted">{signal.detail}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </Part>
-            ) : null}
-            {brief.beacon_angle.length ? (
-              <Part title="Beacon angle">
-                <Points claims={brief.beacon_angle} sources={sources} />
-              </Part>
-            ) : null}
-            <Part title="How to approach them">
-              <div className="flex flex-col gap-2">
-                {brief.approach.opener ? (
-                  <div className="flex items-start gap-2 rounded-md border-l-2 border-accent bg-surface-raised px-3 py-2 text-sm text-fg">
-                    <span className="min-w-0 flex-1">{brief.approach.opener}</span>
-                    <button
-                      type="button"
-                      aria-label="Copy the opener"
-                      className="rounded p-0.5 text-fg-muted hover:text-fg"
-                      onClick={() => void navigator.clipboard.writeText(brief.approach.opener).then(() => toast.success("Opener copied"))}
-                    >
-                      <Copy className="size-3.5" />
-                    </button>
-                  </div>
-                ) : null}
-                {brief.approach.who_first.length ? (
-                  <ul className="flex flex-col gap-1">
-                    {brief.approach.who_first.map((contact, index) => {
-                      const person = contact.prospect ? sources.get(contact.prospect) : undefined;
-                      return (
-                        <li key={index} className="text-sm">
-                          <span className="font-medium text-fg">{contact.role}</span>
-                          {person ? (
-                            <>
-                              {" · "}
-                              <SourceLink source={person} className="text-accent hover:underline">
-                                {person.title}
-                              </SourceLink>
-                            </>
-                          ) : null}
-                          <span className="text-fg-muted"> · {contact.why}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
-                {brief.approach.channels ? <p className="text-sm text-fg-muted">{brief.approach.channels}</p> : null}
-                {brief.approach.next_steps.length ? (
-                  <ul className="flex flex-col gap-1">
-                    {brief.approach.next_steps.map((step) => (
-                      <li key={step} className="flex items-start gap-2 text-sm text-fg">
-                        <span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-fg-subtle" />
-                        <span className="min-w-0 flex-1">{step}</span>
-                        {canAct ? (
-                          <Button size="sm" variant="ghost" className="-my-1 shrink-0" disabled={tasked.has(step)} onClick={() => void addTask(step)}>
-                            <ListPlus /> {tasked.has(step) ? "Added" : "Task"}
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            </Part>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Part title="What we've tried">
-                <Points claims={brief.outbound_summary} sources={sources} empty="No outreach recorded yet." />
-              </Part>
-              <Part title="What reps heard">
-                <Points claims={brief.rep_feedback} sources={sources} empty="No call or meeting notes yet." />
-              </Part>
-            </div>
+            <ResearchGlance brief={brief} sources={sources} />
             {more ? (
               <div className="flex flex-col gap-4 border-t border-line-subtle pt-3">
+                {brief.why_now.length ? (
+                  <Part title="Why now">
+                    <Points claims={brief.why_now} sources={sources} />
+                  </Part>
+                ) : null}
+                {brief.signals.length ? (
+                  <Part title="Buying signals">
+                    <ul className="flex flex-col gap-1.5">
+                      {brief.signals.map((signal, index) => (
+                        <li key={index} className="flex items-start gap-2 text-sm">
+                          {signal.direction === "for" ? (
+                            <TrendingUp aria-label="For" className="mt-0.5 size-4 shrink-0 text-success" />
+                          ) : (
+                            <TrendingDown aria-label="Against" className="mt-0.5 size-4 shrink-0 text-danger" />
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="font-medium text-fg">{signal.title}</span>
+                            {signal.when ? <span className="text-fg-subtle"> · {signal.when}</span> : null}
+                            <Cites cites={signal.cites} sources={sources} />
+                            <span className="block text-fg-muted">{signal.detail}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Part>
+                ) : null}
+                {brief.beacon_angle.length ? (
+                  <Part title="Beacon angle">
+                    <Points claims={brief.beacon_angle} sources={sources} />
+                  </Part>
+                ) : null}
+                <Part title="How to approach them">
+                  <div className="flex flex-col gap-2">
+                    {brief.approach.opener ? (
+                      <div className="flex items-start gap-2 rounded-md border-l-2 border-accent bg-surface-raised px-3 py-2 text-sm text-fg">
+                        <span className="min-w-0 flex-1">{brief.approach.opener}</span>
+                        <button
+                          type="button"
+                          aria-label="Copy the opener"
+                          className="rounded p-0.5 text-fg-muted hover:text-fg"
+                          onClick={() => void navigator.clipboard.writeText(brief.approach.opener).then(() => toast.success("Opener copied"))}
+                        >
+                          <Copy className="size-3.5" />
+                        </button>
+                      </div>
+                    ) : null}
+                    {brief.approach.who_first.length ? (
+                      <ul className="flex flex-col gap-1">
+                        {brief.approach.who_first.map((contact, index) => {
+                          const person = contact.prospect ? sources.get(contact.prospect) : undefined;
+                          return (
+                            <li key={index} className="text-sm">
+                              <span className="font-medium text-fg">{contact.role}</span>
+                              {person ? (
+                                <>
+                                  {" · "}
+                                  <SourceLink source={person} className="text-accent hover:underline">
+                                    {person.title}
+                                  </SourceLink>
+                                </>
+                              ) : null}
+                              <span className="text-fg-muted"> · {contact.why}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                    {brief.approach.channels ? <p className="text-sm text-fg-muted">{brief.approach.channels}</p> : null}
+                    {brief.approach.next_steps.length ? (
+                      <ul className="flex flex-col gap-1">
+                        {brief.approach.next_steps.map((step) => (
+                          <li key={step} className="flex items-start gap-2 text-sm text-fg">
+                            <span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-fg-subtle" />
+                            <span className="min-w-0 flex-1">{step}</span>
+                            {canAct ? (
+                              <Button size="sm" variant="ghost" className="-my-1 shrink-0" disabled={tasked.has(step)} onClick={() => void addTask(step)}>
+                                <ListPlus /> {tasked.has(step) ? "Added" : "Task"}
+                              </Button>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                </Part>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Part title="What we've tried">
+                    <Points claims={brief.outbound_summary} sources={sources} empty="No outreach recorded yet." />
+                  </Part>
+                  <Part title="What reps heard">
+                    <Points claims={brief.rep_feedback} sources={sources} empty="No call or meeting notes yet." />
+                  </Part>
+                </div>
                 <Part title="About the company">
                   <Points claims={brief.about} sources={sources} empty="Nothing found." />
                 </Part>
@@ -260,7 +262,7 @@ export function AccountResearch({ account, canAct, onResearch, researching }: Pr
               </div>
             ) : (
               <Button size="sm" variant="ghost" className="self-start" onClick={() => setMore(true)}>
-                About the company, their implementations, competitors and fit
+                Full research: why now, signals, Beacon angle, how to approach them, what we've tried and the fit
               </Button>
             )}
             {view.sources.length ? (

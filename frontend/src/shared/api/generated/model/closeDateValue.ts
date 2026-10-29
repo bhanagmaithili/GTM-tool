@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type AccountBriefGeneratedBy = string | null;
+export type CloseDateValue = number | null;

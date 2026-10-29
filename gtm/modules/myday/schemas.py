@@ -5,6 +5,7 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.inbox.schemas import InboxItem
 from gtm.modules.plan.schemas import FirstMeeting
 from gtm.modules.tasks.schemas import TaskItem
 from gtm.platform.schemas import PersonRef
@@ -67,6 +68,19 @@ class DealAttention(BaseModel):
     next_step: str | None
     next_step_due_at: UtcDatetime | None
     days_in_stage: int
+
+
+class CloseDate(BaseModel):
+    """One of your open deals whose close date has passed, or that is in a stage with a close date and has none."""
+
+    id: uuid.UUID
+    name: str
+    account: Ref | None
+    stage: str
+    stage_label: str
+    value: float | None
+    currency: str
+    close_date: date | None = Field(description="The real close date (the forecast's), not the date of meeting.")
 
 
 class NewLead(BaseModel):
@@ -133,8 +147,13 @@ class MyDay(BaseModel):
     first_meetings: list[FirstMeeting] = Field(
         description="Held first meetings waiting on your call for the sales plan (you're their AE), oldest first: qualified or not decides the SDR's points.")
     deals: list[DealAttention]
+    close_dates: list[CloseDate] = Field(
+        description="Your deals the forecast can't place: the close date has passed, or there's none in a stage that has one. Oldest first.")
     new_leads: list[NewLead]
     replies: list[Reply]
     suggestions: list[Suggestion]
+    inbox: list[InboxItem] = Field(
+        description="Your inbox's Needs action, open and under two weeks old, apart from what My day lists itself (follow-ups, next steps, suggested deals)."
+        " Private: empty when an admin opens someone else's day.")
     catch_up: CatchUp
     counts: DayCounts

@@ -40,6 +40,7 @@ class InboxCounts(BaseModel):
     action: int = Field(description="Things to do, not done and not snoozed.")
     updates: int = Field(description="Unread news.")
     snoozed: int
+    expired: int = Field(0, description="Things to do nobody acted on in two weeks: they've left Needs action.")
 
 
 class InboxPage(BaseModel):

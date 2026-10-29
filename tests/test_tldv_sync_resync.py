@@ -8,6 +8,7 @@ Bugs pinned here:
   run older meetings were never reached.
 * Only the first 12k characters of a transcript were analysed.
 * The cursor was written by rewriting the whole sync_schedule_settings blob.
+* tl;dv's notes moved to /notes; calls synced before we read them fetch them once.
 """
 from __future__ import annotations
 
@@ -28,9 +29,11 @@ class _Proceeded(Exception):
 class FakeClient:
     mock = False
 
-    def __init__(self, transcript=None, pages=None):
+    def __init__(self, transcript=None, pages=None, notes=None):
         self.transcript = transcript if transcript is not None else {}
         self.transcript_calls = 0
+        self.notes = notes if notes is not None else {}
+        self.notes_calls = 0
         self.pages = pages or []
         self.list_calls = []
 
@@ -43,6 +46,10 @@ class FakeClient:
 
     async def get_highlights(self, meeting_id):
         raise _Proceeded()
+
+    async def get_notes(self, meeting_id):
+        self.notes_calls += 1
+        return self.notes
 
     async def list_meetings(self, *, page, page_size):
         self.list_calls.append(page)
@@ -60,14 +67,25 @@ def _meeting(**kw):
 TRANSCRIPT = {"data": [{"speaker": "Ann", "text": "We agreed to start the pilot next week."}]}
 
 
-def _run_sync(monkeypatch, existing, client, preloaded_transcript=None):
+class FakeSession:
+    def __init__(self):
+        self.commits = 0
+
+    def add(self, row):
+        pass
+
+    async def commit(self):
+        self.commits += 1
+
+
+def _run_sync(monkeypatch, existing, client, preloaded_transcript=None, session=None):
     async def find(session, meeting_id):
         return existing
 
     monkeypatch.setattr(tldv_sync, "_find_existing_meeting", find)
     return asyncio.run(
         tldv_sync.sync_tldv_meeting(
-            object(),
+            session or object(),
             meeting_id="m1",
             client=client,
             preloaded_meeting={"id": "m1", "name": "Acme <> Beacon"},
@@ -77,11 +95,35 @@ def _run_sync(monkeypatch, existing, client, preloaded_transcript=None):
 
 
 def test_meeting_with_a_stored_transcript_is_skipped_without_api_calls(monkeypatch):
-    existing = _meeting(ai_summary="Pilot agreed", research_data={"tldv": {"transcript": TRANSCRIPT}})
+    existing = _meeting(ai_summary="Pilot agreed", research_data={"tldv": {"transcript": TRANSCRIPT, "notes": {}}})
     client = FakeClient()
     result = _run_sync(monkeypatch, existing, client)
     assert result["reason"] == "already_synced"
-    assert client.transcript_calls == 0
+    assert client.transcript_calls == 0 and client.notes_calls == 0
+
+
+def test_a_call_synced_before_notes_fetches_them_once(monkeypatch):
+    existing = _meeting(ai_summary="Pilot agreed", raw_notes="Old highlights", research_data={"tldv": {"transcript": TRANSCRIPT}})
+    client, session = FakeClient(notes={"markdownContent": "## Summary\nPilot agreed.", "topics": []}), FakeSession()
+    assert _run_sync(monkeypatch, existing, client, session=session)["reason"] == "already_synced"
+    assert existing.research_data["tldv"]["notes"]["markdownContent"].startswith("## Summary")
+    assert existing.research_data["tldv"]["transcript"] == TRANSCRIPT and existing.raw_notes == "## Summary\nPilot agreed."
+    _run_sync(monkeypatch, existing, client, session=session)
+    assert (client.notes_calls, client.transcript_calls, session.commits) == (1, 0, 1)  # once, and nothing else re-run
+
+
+def test_notes_tldv_doesnt_answer_are_tried_again(monkeypatch):
+    existing = _meeting(ai_summary="Pilot agreed", research_data={"tldv": {"transcript": TRANSCRIPT}})
+
+    class Down(FakeClient):
+        async def get_notes(self, meeting_id):
+            self.notes_calls += 1
+            raise tldv_sync.TldvError("tl;dv is down", status_code=503)
+
+    client, session = Down(), FakeSession()
+    _run_sync(monkeypatch, existing, client, session=session)
+    _run_sync(monkeypatch, existing, client, session=session)
+    assert client.notes_calls == 2 and "notes" not in existing.research_data["tldv"] and session.commits == 0
 
 
 def test_title_fallback_summary_is_resynced_once_the_transcript_exists(monkeypatch):

@@ -94,8 +94,9 @@ export function ProspectOverview({ prospect: p, options, accountHref, now }: Pro
         <Highlight label="Last touch" hint="Call, email or LinkedIn">
           {p.last_touch_at ? formatRelative(p.last_touch_at, now) : "Never"}
         </Highlight>
-        <Highlight label="Email opens" hint={p.instantly_status ? `Instantly: ${p.instantly_status}` : "From outreach emails"}>
-          {formatNumber(p.email_opens)}
+        {/* Not opens: mail apps and link scanners open everything, so an open says little. A verified address bounces less. */}
+        <Highlight label="Email" hint={!p.email ? "No address yet" : p.email_verified ? "Verified: safe to send" : "Not verified: it may bounce"}>
+          {!p.email ? "None" : p.email_verified ? "Verified" : "Not verified"}
         </Highlight>
       </div>
 

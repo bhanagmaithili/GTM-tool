@@ -12,7 +12,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.research import account_research as legacy_research
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.research import call as call_prep
-from gtm.modules.research import runs
+from gtm.modules.research import notes, runs
 from gtm.modules.research.models import ResearchBrief
 from gtm.modules.research.schemas import (
     AccountResearchBrief, AccountResearchView, CallPrepBrief, CallPrepView, MeetingPrepBrief, MeetingPrepView, ResearchRun, ResearchRunRow,
@@ -61,6 +61,7 @@ async def call(session: AsyncSession, prospect_id: uuid.UUID) -> CallPrepView:
         prepared_at=ready.finished_at if ready else None,
         fresh=call_prep.fresh(ready, await call_prep.last_heard(session, prospect_id, utc_now_naive())),
         sources=sources(ready) if ready else [],
+        notes=await notes.latest(session, "call", prospect_id=prospect_id),
     )
 
 
@@ -72,6 +73,7 @@ async def meeting(session: AsyncSession, meeting_id: uuid.UUID) -> MeetingPrepVi
         brief=MeetingPrepBrief.model_validate(ready.content) if ready and ready.content else None,
         prepared_at=ready.finished_at if ready else None,
         sources=sources(ready) if ready else [],
+        notes=await notes.latest(session, "meeting", meeting_id=meeting_id),
     )
 
 
@@ -85,7 +87,8 @@ async def audit(session: AsyncSession, since: datetime, limit: int = 100) -> lis
     """Every research and prep run since ``since``, newest first: who asked, for what, and what it cost."""
     rows = (await session.execute(
         select(ResearchBrief, UserRecord.name).outerjoin(UserRecord, UserRecord.id == ResearchBrief.requested_by_id)
-        .where(ResearchBrief.created_at >= since).order_by(ResearchBrief.created_at.desc()).limit(limit)
+        # AI runs only: a rep's pasted notes cost nothing.
+        .where(ResearchBrief.created_at >= since, ResearchBrief.kind.in_(KIND_LABELS)).order_by(ResearchBrief.created_at.desc()).limit(limit)
     )).all()  # fmt: skip
     ids = {"account": {b.account_id for b, _ in rows if b.account_id}, "prospect": {b.prospect_id for b, _ in rows if b.prospect_id},
            "meeting": {b.meeting_id for b, _ in rows if b.meeting_id}}  # fmt: skip

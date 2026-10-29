@@ -2,12 +2,11 @@
  * Bridge to the classic /api/v1 account endpoints the rebuilt Accounts pages
  * still need: imports (upload, progress, the TAL review), adding accounts by
  * hand, domains and merges, the data-health queue, Recotap, events, notes,
- * research, the AI sales brief, Instantly, deletes and bulk owner changes from a file. Imports are
+ * research, Instantly, deletes and bulk owner changes from a file. Imports are
  * listed here too, because the classic server works out their progress, ETA
  * and verdict counts. Each function goes when its endpoint moves to /api/v2
  * (docs/rewrite/PLAN.md §7.2).
  */
-import type { AccountBrief } from "./generated/model";
 import { apiBlob, apiFetch } from "./http";
 
 type Origin = "marketing" | undefined;
@@ -141,11 +140,6 @@ export function tagAccounts(event: string, accountIds: string[], action: "add" |
     method: "POST",
     body: JSON.stringify({ event, company_ids: accountIds, contact_ids: [], action }),
   });
-}
-
-/** Writes the sales brief with AI (one Claude call) and keeps it on the account, so the team reads it without paying again. */
-export function writeAccountBrief(accountId: string) {
-  return apiFetch<AccountBrief>(`/api/v1/intelligence/${accountId}/brief`, { method: "POST" });
 }
 
 export interface SdrConflict {

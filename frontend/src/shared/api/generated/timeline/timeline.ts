@@ -267,7 +267,7 @@ export function useGetDealTimeline<TData = Awaited<ReturnType<typeof getDealTime
 
 
 /**
- * The prospect's calls, emails, LinkedIn touches, notes and status changes.
+ * The prospect's calls, emails, LinkedIn touches, notes and status changes, and the meetings they were invited to.
  * @summary Get Prospect Timeline
  */
 export const getGetProspectTimelineUrl = (prospectId: string,

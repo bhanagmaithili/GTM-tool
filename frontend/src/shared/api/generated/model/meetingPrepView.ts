@@ -5,12 +5,15 @@
  * OpenAPI spec version: 2
  */
 import type { MeetingPrepViewBrief } from './meetingPrepViewBrief';
+import type { MeetingPrepViewNotes } from './meetingPrepViewNotes';
 import type { MeetingPrepViewPreparedAt } from './meetingPrepViewPreparedAt';
 import type { MeetingPrepViewRun } from './meetingPrepViewRun';
 import type { ResearchSource } from './researchSource';
 
 export interface MeetingPrepView {
   brief: MeetingPrepViewBrief;
+  /** The rep's own notes, pasted in instead of (or beside) our prep. */
+  notes: MeetingPrepViewNotes;
   prepared_at: MeetingPrepViewPreparedAt;
   run: MeetingPrepViewRun;
   sources: ResearchSource[];

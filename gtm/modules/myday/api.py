@@ -10,13 +10,18 @@ import uuid
 from datetime import timedelta
 
 from fastapi import APIRouter, Query
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 
-from gtm.modules.deals.board import board
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.analytics.vocabulary import load_stages
+from gtm.modules.deals.board import board, today_in
+from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.schemas import DealCard
+from gtm.modules.inbox import service as inbox
+from gtm.modules.inbox.kinds import SHOWN_ON_MY_DAY
 from gtm.modules.myday import sources
-from gtm.modules.myday.schemas import CatchUp, DayCounts, DealAttention, DueCount, MyDay, Ref
+from gtm.modules.myday.schemas import CatchUp, CloseDate, DayCounts, DealAttention, DueCount, MyDay, Ref
 from gtm.modules.plan import service as plan
 from gtm.modules.tasks import repo
 from gtm.modules.tasks.repo import OPEN, tasks
@@ -74,6 +79,31 @@ async def _deals(session, me: uuid.UUID, tz: str, now) -> list[DealAttention]:
     ]
 
 
+async def _close_dates(session, me: uuid.UUID, tz: str) -> list[CloseDate]:
+    """The AE's deals the forecast can't place, as it counts them: an open deal whose close date has passed, or one in a
+    stage that shows a close date with none set."""
+    stages = await load_stages(session)
+    if not stages.order:
+        return []
+    passed = and_(DealRecord.close_date.is_not(None), DealRecord.close_date < today_in(tz))
+    undated = and_(DealRecord.close_date.is_(None), DealRecord.stage.in_(stages.dated))
+    rows = (
+        await session.execute(
+            select(DealRecord, AccountRecord.name)
+            .outerjoin(AccountRecord, AccountRecord.id == DealRecord.company_id)
+            .where(DealRecord.assigned_to_id == me, DealRecord.pipeline_type == "deal", DealRecord.deleted_at.is_(None), DealRecord.stage.in_(stages.order),
+                   or_(passed, undated))  # fmt: skip
+            .order_by(DealRecord.close_date.asc().nulls_last(), DealRecord.name)
+        )
+    ).all()
+    return [
+        CloseDate(id=d.id, name=d.name, account=Ref(id=d.company_id, name=account) if d.company_id and account else None, stage=d.stage,
+                  stage_label=stages.label(d.stage), value=float(d.value) if d.value is not None else None, currency=d.currency_code or "USD",
+                  close_date=d.close_date)  # fmt: skip
+        for d, account in rows
+    ]
+
+
 @router.get("/count", response_model=DueCount)
 async def get_my_day_count(session: DbSession, actor: CurrentActor, tz: str = Query("UTC", max_length=64)) -> DueCount:
     """The sidebar badge: callbacks, sequence steps and tasks due by tonight, as "Do now" lists them."""
@@ -118,9 +148,11 @@ async def get_my_day(
         to_close=await sources.to_close(session, me, day),
         first_meetings=await plan.waiting_on(session, me),
         deals=await _deals(session, me, tz, day.now),
+        close_dates=await _close_dates(session, me, tz),
         new_leads=await sources.new_leads(session, me, day),
         replies=await sources.replies(session, me, day),
         suggestions=await sources.suggestions(session, me, day),
+        inbox=await inbox.to_do(session, me, SHOWN_ON_MY_DAY) if me == actor.user_id and not actor.impersonated_by else [],
         catch_up=CatchUp(tasks=older_tasks, followups=older_followups, oldest=min((at for at in (oldest_task, oldest_followup) if at), default=None)),
         counts=DayCounts(
             overdue=sum(1 for at in due if at < day.now),

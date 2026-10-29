@@ -3,6 +3,8 @@ import { Footprints, ListChecks, PhoneCall, Plus, Sun } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { InboxItemRow } from "@/features/inbox/InboxItemRow";
+import { useInboxActions } from "@/features/inbox/useInboxActions";
 import { NewTaskDialog } from "@/features/tasks/NewTaskDialog";
 import { TaskDetailSheet } from "@/features/tasks/TaskDetailSheet";
 import { TaskWork } from "@/features/tasks/TaskWork";
@@ -16,7 +18,8 @@ import { useNow } from "@/shared/lib/useNow";
 import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, toast } from "@/shared/ui";
-import { mergeDay } from "./dayItems";
+import { mergeDay, weekOf } from "./dayItems";
+import { CloseDates } from "./CloseDates";
 import { CatchUpNote, MeetingsToday, Panel, Suggestions } from "./DayPanels";
 import { DoNow } from "./DoNow";
 import { FirstMeetingsToMark } from "./FirstMeetingsToMark";
@@ -52,8 +55,10 @@ export function MyDayPage() {
   const isMe = !person || person === me?.id;
   const day = useGetMyDay({ tz: TZ, ...(person && !isMe ? { person } : {}) }, { query: { enabled: Boolean(me), refetchInterval: TWO_MINUTES } });
   const actions = useTaskActions();
+  const inboxActions = useInboxActions();
   const work = useTaskWork();
   const [morningHour] = usePreference("tasks.morning_hour", 9);
+  const [closeDatesSnoozed, snoozeCloseDates] = usePreference<string | null>("myday.close_dates_snoozed", null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [newTask, setNewTask] = useState(false);
   const [stepping, setStepping] = useState(false);
@@ -174,6 +179,15 @@ export function MyDayPage() {
                 <FirstMeetingsToMark meetings={d.first_meetings} now={now} canAct={canAct} onMarked={refreshDay} />
               </Panel>
             ) : null}
+            {d.inbox.length ? (
+              <Panel title="From your inbox" count={d.inbox.length} className="order-2">
+                <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line px-3">
+                  {d.inbox.map((item) => (
+                    <InboxItemRow key={item.id} item={item} actions={inboxActions} now={now} />
+                  ))}
+                </ul>
+              </Panel>
+            ) : null}
             {d.replies.length ? (
               <Panel title="Replies waiting on you" count={d.replies.length} className="order-2">
                 <Replies replies={d.replies} now={now} onCall={callPerson} />
@@ -187,6 +201,11 @@ export function MyDayPage() {
             {d.deals.length ? (
               <Panel title="Deals that need a move" count={d.deals.length} className="order-2">
                 <DealsNeedingYou deals={d.deals} canAct={canAct} />
+              </Panel>
+            ) : null}
+            {d.close_dates.length && (!isMe || closeDatesSnoozed !== weekOf(now)) ? (
+              <Panel title="Close dates to fix" count={d.close_dates.length} className="order-2">
+                <CloseDates deals={d.close_dates} canAct={canAct} onSnooze={() => snoozeCloseDates(weekOf(now))} />
               </Panel>
             ) : null}
           </div>

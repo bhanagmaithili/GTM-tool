@@ -279,3 +279,33 @@ async def test_a_page_read_falls_back_when_tinyfish_finds_next_to_nothing():
     assert page is not None and page.title == "Appian careers" and "x.example" not in page.text and "\n\n\n" not in page.text
     assert page.text.startswith("# Appian careers\n\nJoin our services team.") and page.text.endswith("[cut at 12,000 characters]")
     assert sum(c.cost for c in reply.calls) == Decimal("0.00015")
+
+
+async def test_the_crm_history_lists_each_call_once_with_both_sides_and_a_recorded_meeting_once(db_session):
+    from datetime import timedelta
+
+    from gtm.modules.accounts.models import AccountRecord
+    from gtm.modules.research import history
+    from tests.gtm.factories import insert_row
+
+    now = utc_now_naive()
+    rep = await make_user(db_session, role="sdr")
+    account_id = await make_account(db_session, name="Pairs Co", domain="pairs.example")
+    dana = await make_prospect(db_session, account_id, first_name="Dana", email="dana@pairs.example")
+    call = await add_activity(db_session, type="call", contact_id=dana, call_outcome="connected", created_by_id=rep, created_at=now - timedelta(days=2))
+    invite = [{"email": "dana@pairs.example", "contact_id": str(dana)}]
+    booked = await insert_row(db_session, "meetings", title="Pairs demo", company_id=account_id, scheduled_at=now - timedelta(days=1), status="scheduled",
+                              external_source="google_calendar", attendees=invite, manually_linked=False, is_internal=False)  # fmt: skip
+    recorded = await insert_row(db_session, "meetings", title="Pairs demo (tl;dv)", company_id=account_id, scheduled_at=now - timedelta(days=1, minutes=-3),
+                                status="completed", external_source="tldv", attendees=invite, ai_summary="They want a pilot in Q1.",
+                                manually_linked=False, is_internal=False)  # fmt: skip
+    await add_activity(db_session, type="transcript", source="tldv", contact_id=dana, external_source_id="tldv:abc", content="Transcript", created_at=now - timedelta(days=1))
+
+    crm = await account_research._crm(db_session, await db_session.get(AccountRecord, account_id), Registry(), now)
+    assert crm.count(f"crm:activity:{call}") == 1 and f"[crm:activity:{call}] Both sides:" in crm
+
+    found = await history.for_prospect(db_session, dana, "dana@pairs.example", Registry())
+    keys = [t.key for t in found.touches]
+    assert f"crm:meeting:{booked}" in keys and f"crm:meeting:{recorded}" not in keys  # the call once, as the calendar meeting
+    assert not [k for k in keys if k.startswith("crm:activity:") and k != f"crm:activity:{call}"]  # tl;dv's transcript activity isn't another touch
+    assert "pilot in Q1" in next(t.said for t in found.touches if t.key == f"crm:meeting:{booked}")

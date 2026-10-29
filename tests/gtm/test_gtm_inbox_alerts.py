@@ -7,6 +7,8 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import text
 
 from gtm.modules.alerts.engine import due_alerts
+from gtm.modules.alerts.trends import falls
+from gtm.modules.plan import service as plan_service
 from gtm.modules.plan.calendar import add_business_days
 from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_user, token_for
 
@@ -44,7 +46,7 @@ async def test_the_inbox_splits_what_needs_you_from_news_and_snoozes_and_finishe
     assert [i["id"] for i in page["items"]] == [urgent, due]  # urgent first
     item = page["items"][1]
     assert (item["record"]["type"], item["record"]["name"], item["link"]) == ("deal", "Acme - Beacon", f"/deals/{deal}")
-    assert page["counts"] == {"action": 2, "updates": 1, "snoozed": 0}
+    assert page["counts"] == {"action": 2, "updates": 1, "snoozed": 0, "expired": 0}
     assert [i["id"] for i in (await api.get("/api/v2/inbox?box=updates", headers=bearer(token))).json()["items"]] == [news]
 
     tomorrow = (datetime.now(UTC) + timedelta(days=1)).isoformat()
@@ -57,6 +59,22 @@ async def test_the_inbox_splits_what_needs_you_from_news_and_snoozes_and_finishe
     assert [i["id"] for i in done] == [urgent] and done[0]["done_at"]
     assert (await api.post(f"/api/v2/inbox/{urgent}/restore", headers=bearer(token))).status_code == 204
     assert (await api.post("/api/v2/inbox/read-all?box=updates", headers=bearer(token))).json()["updates"] == 0
+
+
+async def test_needs_action_expires_after_two_weeks_and_shows_on_my_day_without_what_my_day_lists_itself(api, db_session):
+    me, admin = await make_user(db_session, role="ae"), await make_user(db_session, role="admin")
+    token = token_for(me, "ae")
+    review = await _note(db_session, me, "deal_review_due", "Acme has sat in POC WIP for 30 days", created_at=ago(days=3))
+    await _note(db_session, me, "next_step_due", "Next step due on Acme", created_at=ago(days=1))  # My day lists the deal itself
+    await _note(db_session, me, "meeting_follow_up_missing", "Update Initech after the demo", created_at=ago(days=20))  # expired
+    woke = await _note(db_session, me, "plan_watch", "Points under quota", created_at=ago(days=30), snoozed_until=ago(days=2))
+
+    page = (await api.get("/api/v2/inbox?box=action", headers=bearer(token))).json()
+    assert len(page["items"]) == 3 and page["counts"]["action"] == 3 and page["counts"]["expired"] == 1
+    day = (await api.get("/api/v2/my-day?tz=UTC", headers=bearer(token))).json()
+    assert [i["id"] for i in day["inbox"]] == [review, woke]
+    # The inbox is private: an admin opening the day sees none of it.
+    assert (await api.get(f"/api/v2/my-day?tz=UTC&person={me}", headers=bearer(token_for(admin, "admin")))).json()["inbox"] == []
 
 
 async def test_only_admins_and_the_sales_head_switch_rules_on_and_every_rule_but_replies_starts_off(api, db_session):
@@ -173,6 +191,38 @@ async def test_the_deal_review_waits_as_long_as_the_sales_plan_says(api, db_sess
     assert {a.payload["deal_id"] for a in await due_alerts(db_session) if a.kind == "deal_review_due"} == {str(deal)}
     rule = next(r for r in (await api.get("/api/v2/alerts/rules", headers=bearer(admin))).json()["rules"] if r["key"] == "deal_review_due")
     assert "for 20 days" in rule["description"] and [f["key"] for f in rule["fields"]] == ["catch_up_days", "reviewers"]
+
+
+def test_a_team_measure_falls_only_by_the_set_share_from_enough_to_compare():
+    before, now = {"meetings": 122, "calls": 400, "connected": 8}, {"meetings": 72, "calls": 380, "connected": 2}
+    assert falls(now, before, 25) == ["Client meetings: 72 in the last four weeks, down 41% from 122 in the four before"]  # 8 connects is too few
+    assert falls(now, before, 50) == []
+
+
+async def test_the_team_hears_once_a_week_when_meetings_fall(api, db_session):
+    admin = token_for(await make_user(db_session, role="admin"), "admin")
+    john = await make_user(db_session, role="admin", name="John")
+    ctx, _ = await plan_service.context(db_session)
+    local = datetime.now(ctx.tz)
+    monday = datetime.combine(local.date() - timedelta(days=local.weekday()), datetime.min.time(), tzinfo=ctx.tz)
+    now = (monday + timedelta(hours=10)).astimezone(UTC)
+    week_start = monday.astimezone(UTC).replace(tzinfo=None)
+    for i in range(20):  # five and six weeks back: the four weeks before
+        await insert_row(db_session, "meetings", title=f"Demo {i}", scheduled_at=week_start - timedelta(days=33, hours=i), status="scheduled",
+                         is_internal=False, external_source="google_calendar", manually_linked=False)  # fmt: skip
+    for i in range(6):  # the last four weeks, plus a tl;dv copy, a cancelled one and an internal one that don't count
+        await insert_row(db_session, "meetings", title=f"Call {i}", scheduled_at=week_start - timedelta(days=10, hours=i), status="completed",
+                         is_internal=False, external_source="google_calendar", manually_linked=False)  # fmt: skip
+    for source, status, internal in (("tldv", "completed", False), ("google_calendar", "cancelled", False), ("google_calendar", "scheduled", True)):
+        await insert_row(db_session, "meetings", title="Not counted", scheduled_at=week_start - timedelta(days=9), status=status,
+                         is_internal=internal, external_source=source, manually_linked=False)  # fmt: skip
+    body = {"enabled": True, "settings": {"weekday": 0, "drop_percent": 25, "notify": [str(john)]}}
+    assert (await api.put("/api/v2/alerts/rules/team_activity_drop", json=body, headers=bearer(admin))).status_code == 200
+
+    alerts = [a for a in await due_alerts(db_session, now) if a.kind == "team_activity_drop"]
+    assert [a.user_id for a in alerts] == [john] and alerts[0].payload == {"url": "/sales-analytics"}
+    assert alerts[0].body.startswith("Client meetings: 6 in the last four weeks, down 70% from 20 in the four before.")
+    assert not [a for a in await due_alerts(db_session, now + timedelta(days=1)) if a.kind == "team_activity_drop"]  # Mondays only
 
 
 def _migration_174():

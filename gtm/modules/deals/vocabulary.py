@@ -132,6 +132,7 @@ def _gate(*fields: str) -> dict[str, bool]:
 
 # Behaviour per stage id. Flags: shows_close_date, requires_close_reason,
 # asks_close_reason, requires_use_case, gate_<meddpicc dimension>,
+# requires_value (a deal without a value is asked for one on the move),
 # requires_first_year_acv (the move records what the first year is worth: the
 # sales plan measures AEs on it, and only admins and the Head of Sales change
 # it once a deal is won), starts_converted_prospects (where "Convert to deal"
@@ -140,20 +141,20 @@ def _gate(*fields: str) -> dict[str, bool]:
 # disqualification).
 STAGE_RULES = register(ENTITY, "stage_rules", [
     O(value="qualified_lead", label="Qualified Lead",
-      flags={"shows_close_date": True, "requires_use_case": True, "starts_converted_prospects": True, **_gate("identify_pain", "competition")}),
-    O(value="poc_agreed", label="POC Agreed", flags={"shows_close_date": True, **_gate("metrics", "champion")}),
-    O(value="poc_wip", label="POC WIP", flags={"shows_close_date": True, **_gate("economic_buyer", "decision_criteria")}),
-    O(value="poc_done", label="POC Done", flags={"shows_close_date": True, **_gate("decision_process")}),
+      flags={"shows_close_date": True, "requires_value": True, "requires_use_case": True, "starts_converted_prospects": True, **_gate("identify_pain", "competition")}),
+    O(value="poc_agreed", label="POC Agreed", flags={"shows_close_date": True, "requires_value": True, **_gate("metrics", "champion")}),
+    O(value="poc_wip", label="POC WIP", flags={"shows_close_date": True, "requires_value": True, **_gate("economic_buyer", "decision_criteria")}),
+    O(value="poc_done", label="POC Done", flags={"shows_close_date": True, "requires_value": True, **_gate("decision_process")}),
     O(value="commercial_negotiation", label="Commercial Negotiation",
-      flags={"shows_close_date": True, **_gate("paper_process")}),
-    O(value="msa_review", label="Workshop/MSA", flags={"shows_close_date": True}),
+      flags={"shows_close_date": True, "requires_value": True, **_gate("paper_process")}),
+    O(value="msa_review", label="Workshop/MSA", flags={"shows_close_date": True, "requires_value": True}),
     O(value="closed_won", label="Closed Won", flags={"shows_close_date": True, "asks_close_reason": True, "requires_first_year_acv": True}),
     O(value="closed_lost", label="Closed Lost", flags={"shows_close_date": True, "requires_close_reason": True, "counts_as_lost": True}),
     O(value="churned", label="Churned", flags={"shows_close_date": True}),
     O(value="not_a_fit", label="Not a Fit", flags={"lost_after_qualified": True}),
     O(value="cold", label="Cold", flags={"lost_after_qualified": True}),
     O(value="nurture", label="Nurture", flags={"lost_after_qualified": True}),
-], FieldMeta(title="Stage rules", description="What a deal needs at each stage.", section="pipeline", groups=(FlagGroup("Close date", {"shows_close_date": "Shows the close date"}), FlagGroup("Close reason", {"requires_close_reason": "Required", "asks_close_reason": "Asked for"}, single=True, none="Not asked"), FlagGroup("Use case", {"requires_use_case": "A use case is required"}), FlagGroup("First-year ACV", {"requires_first_year_acv": "The first-year ACV is required"}, help="What the deal counts toward its AE's quota on the sales plan. The move asks for it, starting from the deal's value."), FlagGroup("Counts as", {"counts_as_lost": "Lost", "lost_after_qualified": "Lost once qualified"}, single=True, none="Neither", help="Decides win rate: a lost deal counts against it. “Lost once qualified” counts as lost only if the deal had been qualified; earlier it's a disqualification, which doesn't."), FlagGroup("Converted prospects", {"starts_converted_prospects": "Converting a prospect starts the deal here"}, one_option=True), FlagGroup("MEDDPICC evidence to enter", {f"gate_{dimension.value}": dimension.label for dimension in MEDDPICC_DIMENSIONS}))))  # fmt: skip
+], FieldMeta(title="Stage rules", description="What a deal needs at each stage.", section="pipeline", groups=(FlagGroup("Close date", {"shows_close_date": "Shows the close date"}), FlagGroup("Close reason", {"requires_close_reason": "Required", "asks_close_reason": "Asked for"}, single=True, none="Not asked"), FlagGroup("Use case", {"requires_use_case": "A use case is required"}), FlagGroup("Value", {"requires_value": "A value is required"}, help="A deal without a value is asked for one when it moves here, so the pipeline and the forecast have a number."), FlagGroup("First-year ACV", {"requires_first_year_acv": "The first-year ACV is required"}, help="What the deal counts toward its AE's quota on the sales plan. The move asks for it, starting from the deal's value."), FlagGroup("Counts as", {"counts_as_lost": "Lost", "lost_after_qualified": "Lost once qualified"}, single=True, none="Neither", help="Decides win rate: a lost deal counts against it. “Lost once qualified” counts as lost only if the deal had been qualified; earlier it's a disqualification, which doesn't."), FlagGroup("Converted prospects", {"starts_converted_prospects": "Converting a prospect starts the deal here"}, one_option=True), FlagGroup("MEDDPICC evidence to enter", {f"gate_{dimension.value}": dimension.label for dimension in MEDDPICC_DIMENSIONS}))))  # fmt: skip
 
 # Email starters on the deal page. The label names the template; the hint is
 # its text: the first line is the subject. {account} and {ae} are filled in.

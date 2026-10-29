@@ -33,4 +33,13 @@ describe("meeting research readers", () => {
     expect(insights?.transcript).toBe("Kim: Go-lives slip.");
     expect(insights?.actionItems).toEqual(["Send scope"]);
   });
+
+  it("reads the transcript and highlights the way the sync stores them, wrapped in data", () => {
+    const insights = recordingInsights({
+      transcript: { data: [{ speaker: "Kim", text: "Go-lives slip.", startTime: 0, endTime: 4 }] },
+      highlights: { meetingId: "m1", data: [{ text: "UAT drags", topic: { title: "Delivery" } }] },
+    });
+    expect(insights?.transcript).toBe("Kim: Go-lives slip.");
+    expect(insights?.highlights).toEqual(["UAT drags"]);
+  });
 });

@@ -88,18 +88,6 @@ async def test_the_export_follows_the_list_and_keeps_each_files_own_columns(api,
     assert [row["Account"] for row in picked] == ["Export Other"]
 
 
-async def test_the_brief_is_null_until_written_then_shared(api, db_session):
-    token = token_for(await make_user(db_session))
-    account = await make_account(db_session, name="Brief Co")
-    path = f"/api/v2/accounts/{account}/brief"
-    assert (await api.get(path, headers=bearer(token))).json() is None
-    await _set_json(db_session, account, "enrichment_cache", {"account_brief": {"text": "## Snapshot\nGrowing fast.", "generated_at": "2026-10-27T09:00:00Z", "generated_by": "Ada"}})
-    body = (await api.get(path, headers=bearer(token))).json()
-    assert (body["text"], body["generated_by"]) == ("## Snapshot\nGrowing fast.", "Ada")
-    assert body["generated_at"].startswith("2026-10-27T09:00:00")
-    assert (await api.get(f"/api/v2/accounts/{uuid.uuid4()}/brief", headers=bearer(token))).status_code == 404
-
-
 
 async def test_the_research_playbook_reads_what_the_ai_research_left(api, db_session):
     token = token_for(await make_user(db_session))

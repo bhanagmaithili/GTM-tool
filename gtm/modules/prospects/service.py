@@ -11,7 +11,7 @@ from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.marketing import MARKETING, is_marketing_role
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.prospects import repo
+from gtm.modules.prospects import followups, repo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
@@ -31,6 +31,7 @@ from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.pagination import Page, PageParams
 from gtm.platform.schemas import FieldSource, PersonRef
+from gtm.platform.types import utc_now_naive
 
 PROVENANCE_KEY = "_provenance"
 
@@ -181,8 +182,13 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
         for item in (p.additional_phones or [])
         if isinstance(item, dict) and item.get("number")
     ]
+    fields = _item_fields(p, account, owner_user, sdr_user, calls, touched, mismatch)
+    if p.next_followup_at is not None:
+        # An email, a LinkedIn or WhatsApp message or a meeting since it was set has met it: nothing is scheduled any more.
+        met = await session.scalar(select(followups.handled(ProspectRecord.__table__, utc_now_naive())).where(ProspectRecord.id == p.id))
+        fields["next_followup_at"] = None if met else p.next_followup_at
     return ProspectDetail(
-        **_item_fields(p, account, owner_user, sdr_user, calls, touched, mismatch),
+        **fields,
         first_name=p.first_name,
         last_name=p.last_name,
         additional_phones=phones,

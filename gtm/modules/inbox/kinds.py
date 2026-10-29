@@ -36,6 +36,7 @@ KINDS: dict[str, Kind] = {
     "pipeline_coverage_low": Kind("Pipeline coverage", "action"),
     "sdr_behind_pace": Kind("Behind pace", "action"),
     "plan_watch": Kind("Plan watch", "action"),
+    "team_activity_drop": Kind("Team activity", "action"),
     # The "A prospect replied" rule (key reply_received), sent as the reply arrives: app/services/reply_alerts.py.
     "reply_received": Kind("Reply", "action", "urgent"),
     # News.
@@ -60,6 +61,9 @@ RETIRED: dict[str, Kind] = {
     "demo_rescheduled": Kind("Demo moved", "updates"),
 }
 LABELS: dict[str, Kind] = {**RETIRED, **KINDS}
+# Needs action kinds My day already lists from the records themselves (the follow-up, the deal's next step, the suggested
+# deal), so its inbox panel leaves them out rather than show the same work twice.
+SHOWN_ON_MY_DAY = frozenset({"prospect_followup_due", "next_step_due", "meeting_booked_suggest_deal"})
 NEWS = Kind("Update", "updates", "fyi")
 
 

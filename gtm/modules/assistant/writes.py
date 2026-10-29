@@ -129,6 +129,8 @@ async def propose_deal_update(ctx: ToolContext, p: DealParams) -> dict[str, Any]
         cases = [_pick(case, await _values(ctx, "deal", "use_case"), "use case") for case in p.use_cases]
         if rules.get("requires_use_case") and not (deal.use_case or cases):
             raise BadRequest(f"{settings.label(stage)} needs a use case: ask the user which.")
+        if rules.get("requires_value") and not (deal.value or p.value):
+            raise BadRequest(f"{settings.label(stage)} needs a value on the deal: ask the user what it's worth.")
         if rules.get("requires_first_year_acv") and deal.first_year_acv is None and p.first_year_acv is None:
             raise BadRequest(f"{settings.label(stage)} needs the deal's first-year ACV (what its first year is worth): ask the user.")
         if p.first_year_acv is not None and deal.value is None and p.value is None:

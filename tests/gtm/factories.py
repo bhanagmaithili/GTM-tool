@@ -162,4 +162,4 @@ async def insert_row(session: AsyncSession, table: str, **columns: Any) -> uuid.
 
 
 # Columns stored as JSON, which a raw insert must send as text.
-JSON_COLUMNS = frozenset({"metadata", "variants", "talking_points", "enrichment_data", "generation_context", "attendees"})
+JSON_COLUMNS = frozenset({"metadata", "variants", "talking_points", "enrichment_data", "generation_context", "attendees", "research_data"})

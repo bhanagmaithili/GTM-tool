@@ -78,6 +78,9 @@ class Meeting(MeetingBase, table=True):
     what_went_wrong: Optional[str] = Field(default=None, sa_column=Column(Text))
     next_steps: Optional[str] = Field(default=None, sa_column=Column(Text))
     intel_email_sent_at: Optional[datetime] = None
+    # Who logged the outcome: "manual" (a rep), or the hourly job that marks a meeting held from
+    # a recording, a stage move or a follow-up email (gtm.modules.meetings.autoheld). NULL before 177.
+    outcome_source: Optional[str] = None
     # True when every attendee email belongs to a workspace internal domain.
     # Set at sync time; backfilled by migration 055.  The UI hides these from
     # the default Meetings and Pre-Meeting views.

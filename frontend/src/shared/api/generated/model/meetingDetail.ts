@@ -12,12 +12,16 @@ import type { MeetingAttendee } from './meetingAttendee';
 import type { MeetingDetailBrief } from './meetingDetailBrief';
 import type { MeetingDetailCallLevel } from './meetingDetailCallLevel';
 import type { MeetingDetailDeal } from './meetingDetailDeal';
+import type { MeetingDetailDurationMinutes } from './meetingDetailDurationMinutes';
+import type { MeetingDetailHeldFrom } from './meetingDetailHeldFrom';
 import type { MeetingDetailJoinUrl } from './meetingDetailJoinUrl';
 import type { MeetingLevel } from './meetingLevel';
+import type { MeetingDetailNotes } from './meetingDetailNotes';
 import type { MeetingOutcome } from './meetingOutcome';
 import type { MeetingPrep } from './meetingPrep';
 import type { PastMeeting } from './pastMeeting';
 import type { MeetingDetailRecording } from './meetingDetailRecording';
+import type { MeetingDetailRecordingId } from './meetingDetailRecordingId';
 import type { MeetingDetailRecordingPage } from './meetingDetailRecordingPage';
 import type { MeetingDetailRep } from './meetingDetailRep';
 import type { MeetingDetailResearch } from './meetingDetailResearch';
@@ -25,8 +29,10 @@ import type { MeetingDetailScheduledAt } from './meetingDetailScheduledAt';
 import type { MeetingDetailScore } from './meetingDetailScore';
 import type { MeetingDetailSdr } from './meetingDetailSdr';
 import type { MeetingDetailSource } from './meetingDetailSource';
+import type { Speaker } from './speaker';
 import type { MeetingDetailStory } from './meetingDetailStory';
 import type { MeetingDetailTopSeniority } from './meetingDetailTopSeniority';
+import type { MeetingDetailTwinId } from './meetingDetailTwinId';
 import type { MeetingDetailType } from './meetingDetailType';
 
 export interface MeetingDetail {
@@ -41,8 +47,11 @@ export interface MeetingDetail {
   brief: MeetingDetailBrief;
   call_level: MeetingDetailCallLevel;
   deal: MeetingDetailDeal;
+  duration_minutes: MeetingDetailDurationMinutes;
   external_count: number;
   has_recording: boolean;
+  /** Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it. */
+  held_from?: MeetingDetailHeldFrom;
   id: string;
   internal: boolean;
   join_url: MeetingDetailJoinUrl;
@@ -50,12 +59,16 @@ export interface MeetingDetail {
   manually_linked: boolean;
   /** A client meeting with no account or no deal. */
   needs_review: boolean;
+  /** tl;dv's own notes, markdown. */
+  notes: MeetingDetailNotes;
   outcome: MeetingOutcome;
   prep: MeetingPrep;
   /** Earlier meetings with the same account (or deal), newest first. */
   previous: PastMeeting[];
-  /** What tl;dv captured: transcript, highlights, action items, risks, a follow-up draft. */
+  /** What tl;dv captured: transcript, notes, highlights, action items, risks, a follow-up draft. */
   recording: MeetingDetailRecording;
+  /** The tl;dv recording of this call: this meeting, or the recording paired with it. */
+  recording_id: MeetingDetailRecordingId;
   /** The recording's page on tl;dv. */
   recording_page: MeetingDetailRecordingPage;
   /** The deal's AE, else the account's, else whoever's calendar it's on. */
@@ -67,11 +80,15 @@ export interface MeetingDetail {
   sdr: MeetingDetailSdr;
   /** google_calendar, tldv, fireflies or manual. */
   source: MeetingDetailSource;
+  /** Who talked and for how long, from the transcript. */
+  speakers: Speaker[];
   /** "scheduled" until an outcome is logged; then an outcome value. */
   status: string;
   story: MeetingDetailStory;
   title: string;
   /** The most senior person from their side. */
   top_seniority: MeetingDetailTopSeniority;
+  /** The same call's other row: the calendar meeting a recording is of, or a calendar meeting's recording. */
+  twin_id: MeetingDetailTwinId;
   type: MeetingDetailType;
 }

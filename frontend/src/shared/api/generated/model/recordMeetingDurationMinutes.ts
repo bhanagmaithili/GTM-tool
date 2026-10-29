@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type AccountBriefGeneratedAt = string | null;
+export type RecordMeetingDurationMinutes = number | null;

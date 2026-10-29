@@ -1,5 +1,5 @@
 /** The deal record's tabs. The pipeline's side panel adds Details, which the full page shows beside the tabs instead. */
-export const DEAL_TABS = ["overview", "details", "meddpicc", "activity", "calls", "emails", "tasks", "documents", "history"] as const;
+export const DEAL_TABS = ["overview", "details", "meddpicc", "activity", "meetings", "calls", "emails", "tasks", "documents", "history"] as const;
 export type DealTab = (typeof DEAL_TABS)[number];
 
 export function asDealTab(value: string | null | undefined, panel: boolean): DealTab {

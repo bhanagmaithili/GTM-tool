@@ -80,6 +80,12 @@ export function InboxPage() {
           onChange={(next) => setParams(next === "action" ? {} : { box: next }, { replace: true })}
         />
         {counts?.snoozed && box !== "done" ? <p className="text-xs text-fg-muted">{counts.snoozed} snoozed, coming back later.</p> : null}
+        {box === "action" ? (
+          <p className="text-xs text-fg-muted">
+            These are on <Link to="/my-day" className="text-accent hover:underline">My day</Link> too. Anything left for two weeks expires
+            {counts?.expired ? ` (${counts.expired} so far)` : ""}, since by then the record shows what's current.
+          </p>
+        ) : null}
         {inbox.isLoading ? (
           <Skeleton className="h-64" />
         ) : inbox.error ? (

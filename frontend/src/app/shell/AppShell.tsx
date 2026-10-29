@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 
 import { PageLoading } from "@/app/BootScreen";
+import { useFeatureUse } from "@/shared/lib/featureUse";
 import { useTheme } from "@/shared/session/theme";
 import { Button } from "@/shared/ui";
 import { BeaconWordmark } from "./BeaconWordmark";
@@ -47,6 +48,7 @@ export default function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   useTheme();
+  useFeatureUse(pathname);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.engagement import store as engagement_store
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.research import agent, beacon, history, runs
+from gtm.modules.research import agent, beacon, history, notes, runs
 from gtm.modules.research.account import Claim
 from gtm.modules.research.models import ResearchBrief
 from gtm.modules.research.sources import Registry, Source
@@ -205,6 +205,48 @@ def fresh(brief: ResearchBrief | None, heard: datetime | None) -> bool:
     return utc_now_naive() - made < FRESH_FOR and (heard is None or heard <= made)
 
 
+async def _facts(session: AsyncSession, prospect: ProspectRecord, actor: Actor, registry: Registry) -> tuple[str, ResearchBrief | None, Any]:
+    """What we know going into the call: the person, the account's research, everything we've had with them, and Beacon's
+    knowledge and battlecards, each record keyed for citing. Also the account's research and the history, for the prompt."""
+    account = await session.get(AccountRecord, prospect.company_id) if prospect.company_id else None
+    research = await runs.latest(session, "account", ready=True, account_id=account.id) if account else None
+    past = await history.for_prospect(session, prospect.id, prospect.email, registry)
+    mentions = [c.get("text", "") for c in (research.content or {}).get("competitors", [])] if research else []
+    topics = [f"cold call {prospect.persona or prospect.title or ''}", "objection handling not interested bad timing", "build vs buy in-house",
+              f"case study {account.industry if account else ''} implementation", "discovery questions professional services"]  # fmt: skip
+    knowledge = "\n\n".join(part for part in (await beacon.library(session, actor, topics, registry),
+                                              await beacon.battlecards(session, registry, mentions)) if part)  # fmt: skip
+    facts = f"""The person, as our CRM has them:
+{_person(prospect, account)}
+
+{account_claims(research, registry)}
+
+Everything we've had with them, newest first (cite by the keys in brackets):
+{past.listing()}
+
+{knowledge or "Beacon's knowledge library has nothing that matches."}"""
+    return facts, research, past
+
+
+async def copy_context(session: AsyncSession, prospect_id: uuid.UUID, actor: Actor) -> str | None:
+    """What our prep would read, as a prompt a rep can take to their own AI (None if the prospect is gone). No AI call, nothing spent."""
+    prospect = await session.get(ProspectRecord, prospect_id)
+    if prospect is None:
+        return None
+    facts, _research, past = await _facts(session, prospect, actor, Registry())
+    follow_up = " Start from where our last conversation left off: what they said and what we promised." if past.spoken else ""
+    return notes.pasteable(f"""Today is {utc_now_naive():%A %d %B %Y}. I'm {actor.name}, a rep at Beacon (beacon.li). Help me prepare for call number {past.calls + 1} with \
+{prospect.name or 'this person'}{f', {prospect.title}' if prospect.title else ''}.{follow_up}
+Look them and their company up on the web first. Then give me, short enough to read before I dial: who they are in one line, \
+an opener, the problem to lead with, two discovery questions, the three objections they're likeliest to raise with an answer to \
+each, and the ask to close on. Use only facts you can point to.
+
+About Beacon:
+{await beacon.about(session)}
+
+{facts}""")
+
+
 async def prepare(sessions: SessionFactory, brief_id: uuid.UUID, prospect_id: uuid.UUID, actor: Actor) -> None:
     """Write the call prep for a started brief; a failure is kept on the brief."""
     async with sessions() as session:
@@ -215,29 +257,14 @@ async def prepare(sessions: SessionFactory, brief_id: uuid.UUID, prospect_id: uu
             if client is None or prospect is None:
                 await runs.fail(session, brief_id, "AI isn't set up here." if client is None else "The prospect was deleted.")
                 return
-            account = await session.get(AccountRecord, prospect.company_id) if prospect.company_id else None
-            research = await runs.latest(session, "account", ready=True, account_id=account.id) if account else None
-            past = await history.for_prospect(session, prospect_id, prospect.email, registry)
-            mentions = [c.get("text", "") for c in (research.content or {}).get("competitors", [])] if research else []
-            topics = [f"cold call {prospect.persona or prospect.title or ''}", "objection handling not interested bad timing", "build vs buy in-house",
-                      f"case study {account.industry if account else ''} implementation", "discovery questions professional services"]  # fmt: skip
-            knowledge = "\n\n".join(part for part in (await beacon.library(session, actor, topics, registry),
-                                                      await beacon.battlecards(session, registry, mentions)) if part)  # fmt: skip
+            facts, research, past = await _facts(session, prospect, actor, registry)
             now = utc_now_naive()
             kind = "follow_up" if past.spoken else "first"
             local = f"Their local time zone: {prospect.timezone}." if prospect.timezone else ""
             prompt = f"""Today is {now:%A %d %B %Y}. Prepare {actor.name} for call number {past.calls + 1} with this person \
 ({past.conversations} picked up so far; treat it as a {kind.replace('_', '-')} call). {local}
 
-The person, as our CRM has them:
-{_person(prospect, account)}
-
-{account_claims(research, registry)}
-
-Everything we've had with them, newest first (cite by the keys in brackets):
-{past.listing()}
-
-{knowledge or "Beacon's knowledge library has nothing that matches."}
+{facts}
 
 Search the web briefly for this person (role, how long they've been there, background, recent posts or talks), then hand in the prep."""
             system = [{"type": "text", "text": SYSTEM},

@@ -370,6 +370,39 @@ def _meeting_highlights_text(highlights_payload: dict[str, Any] | None) -> str:
     return "\n".join(part for part in parts if part).strip()
 
 
+def _notes_text(notes_payload: dict[str, Any] | None) -> str:
+    """tl;dv's notes (its /notes endpoint) as the markdown it shows people, or "" when there are none."""
+    if not isinstance(notes_payload, dict):
+        return ""
+    return str(notes_payload.get("markdownContent") or "").strip()
+
+
+async def _fetch_notes(client: TldvClient, meeting_id: str) -> dict[str, Any] | None:
+    """The meeting's notes; {} when tl;dv has none for it (403/404), None when tl;dv didn't answer."""
+    try:
+        notes = await client.get_notes(meeting_id)
+    except TldvError as exc:
+        return {} if exc.status_code in {403, 404} else None
+    return notes if isinstance(notes, dict) else {}
+
+
+async def _backfill_notes(session: AsyncSession, client: TldvClient, meeting: Meeting, meeting_id: str) -> None:
+    """A call synced before we read tl;dv's notes gets them once, without redoing the rest of the sync."""
+    research = meeting.research_data if isinstance(meeting.research_data, dict) else {}
+    tldv = research.get("tldv") if isinstance(research.get("tldv"), dict) else None
+    if tldv is None or "notes" in tldv:
+        return
+    notes = await _fetch_notes(client, meeting_id)
+    if notes is None:
+        return  # try again on a later scan
+    meeting.research_data = {**research, "tldv": {**tldv, "notes": notes}}  # a new dict: in-place JSON edits don't persist
+    if _notes_text(notes):
+        meeting.raw_notes = _notes_text(notes)
+    meeting.updated_at = datetime.utcnow()
+    session.add(meeting)
+    await session.commit()
+
+
 def _meeting_topics(highlights_payload: dict[str, Any] | None) -> list[str]:
     if not isinstance(highlights_payload, dict):
         return []
@@ -772,6 +805,7 @@ async def sync_tldv_meeting(
     # transcript was stored; a transcript passed in always re-syncs.
     existing_meeting = await _find_existing_meeting(session, meeting_id)
     if existing_meeting and preloaded_transcript is None and _has_synced_transcript(existing_meeting):
+        await _backfill_notes(session, client, existing_meeting, meeting_id)
         stats.meetings_updated += 1
         return {"skipped": True, "meeting_id": meeting_id, "reason": "already_synced"}
 
@@ -795,6 +829,7 @@ async def sync_tldv_meeting(
         highlights_payload = {} if exc.status_code in {403, 404} else None
         if highlights_payload is None:
             raise
+    notes_payload = await _fetch_notes(client, meeting_id)
     # Recording URL is NOT fetched here. tldv signs it with a short-lived JWT
     # that expires in minutes — persisting it leads to dead links in the UI.
     # The frontend requests a fresh URL through the proxy endpoint on click.
@@ -869,7 +904,8 @@ async def sync_tldv_meeting(
     mapped_via_gmail = False
 
     transcript_text = _transcript_text(transcript_payload)
-    highlights_text = _meeting_highlights_text(highlights_payload)
+    # tl;dv's notes are what people read in tl;dv; the deprecated highlights stand in for calls that have none.
+    highlights_text = _notes_text(notes_payload) or _meeting_highlights_text(highlights_payload)
     ai_bundle = await _analyze_meeting_intelligence(
         title=str(meeting_payload.get("name") or "Meeting"),
         transcript_text=transcript_text,
@@ -945,6 +981,8 @@ async def sync_tldv_meeting(
             "meeting": meeting_payload,
             "transcript": transcript_payload,
             "highlights": highlights_payload,
+            # Left out when tl;dv didn't answer, so a later scan fetches them.
+            **({"notes": notes_payload} if notes_payload is not None else {}),
             "topics": topics,
             "action_items": action_items,
             "intents": ai_bundle.get("intents") or [],

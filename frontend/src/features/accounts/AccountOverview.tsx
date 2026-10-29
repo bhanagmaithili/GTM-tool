@@ -9,7 +9,6 @@ import { AccountResearch } from "./AccountResearch";
 import { AccountSignals } from "./AccountSignals";
 import { AccountEngagementPanel, BuyingCommittee } from "./BuyingCommittee";
 import { labelFor, statusColor } from "./labels";
-import { SalesBrief } from "./SalesBrief";
 
 type BriefField = "account_thesis" | "why_now" | "beacon_angle" | "outbound_summary" | "rep_feedback" | "description";
 
@@ -45,7 +44,7 @@ interface Props {
   account: AccountDetail;
   options: AccountOptions | undefined;
   canEdit: boolean;
-  /** Anyone on the team (not view-as) may have AI write the sales brief. */
+  /** Anyone on the team (not view-as) may turn the research's next steps into tasks. */
   canWriteBrief: boolean;
   save: (field: Exclude<keyof AccountPatch, "version">, value: string | null) => Promise<unknown>;
   openTab: (tab: string) => void;
@@ -94,7 +93,6 @@ export function AccountOverview({ account, options, canEdit, canWriteBrief, save
         </div>
       ) : null}
 
-      <SalesBrief account={{ id: account.id, name: account.name }} canWrite={canWriteBrief} />
       <AccountResearch account={{ id: account.id, name: account.name }} canAct={canWriteBrief} onResearch={canEdit ? onResearch : undefined} researching={researching} />
       <AccountEngagementPanel accountId={account.id} />
       <BuyingCommittee account={{ id: account.id, name: account.name }} openTab={openTab} />

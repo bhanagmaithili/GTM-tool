@@ -1,4 +1,8 @@
-"""Account timeline: activities on the account's prospects and deals, plus its meetings, newest first."""
+"""Account timeline: activities on the account's prospects and deals, plus its meetings, newest first.
+
+A call tl;dv recorded shows once: as its meeting (the calendar's, when the calendar has it too), not also as tl;dv's
+"meeting" and "transcript" activities or its own second meeting row.
+"""
 from __future__ import annotations
 
 import base64
@@ -12,6 +16,9 @@ from sqlalchemy import Select, String, Text, column, func, or_, select, table, t
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import aliased
 
+from gtm.modules.meetings import recordings
+from gtm.modules.meetings import repo as meetings_repo
+from gtm.modules.meetings.records import prospect_scope
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import BadRequest
@@ -29,14 +36,15 @@ _activities = table(
     column("content", Text), column("ai_summary", Text), column("created_at"), column("created_by_id", UUID),
     column("contact_id", UUID), column("deal_id", UUID), column("call_duration"), column("call_outcome", String),
     column("recording_url", Text), column("email_subject", String), column("email_from", String),
-    column("metadata", JSONB),
+    column("metadata", JSONB), column("external_source_id", String),
 )  # fmt: skip
 _meetings = table(
     "meetings", column("id", UUID), column("title", String), column("company_id", UUID),
     column("scheduled_at"), column("created_at"), column("status", String), column("meeting_type", String),
-    column("ai_summary", Text), column("owner_user_id", UUID), column("deal_id", UUID),
+    column("ai_summary", Text), column("owner_user_id", UUID), column("deal_id", UUID), column("attendees", JSONB),
+    column("external_source", String), column("is_internal"),
 )  # fmt: skip
-_contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name"), column("last_name"))
+_contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name"), column("last_name"), column("email"))
 _deals = table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("deleted_at"))
 _deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _companies = table("companies", column("id", UUID), column("enrichment_cache", JSONB))
@@ -106,7 +114,8 @@ def _activities_query(scope) -> Select:
         .outerjoin(user, user.id == a.c.created_by_id)
         .outerjoin(_contacts, _contacts.c.id == a.c.contact_id)
         .outerjoin(_deals, _deals.c.id == a.c.deal_id)
-        .where(scope)
+        # tl;dv's own activities repeat the call its meeting row shows.
+        .where(scope, or_(a.c.external_source_id.is_(None), ~a.c.external_source_id.like("tldv:%")))
     )
 
 
@@ -164,18 +173,28 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
             }.items() if v is not None},
         )))  # fmt: skip
     if meets is not None:
-        meets = meets.order_by(meetings_at.desc(), _meetings.c.id.desc()).limit(limit + 1)
-        for row in (await session.execute(meets)).all():
+        meets = meets.where(_meetings.c.is_internal.is_not(True)).order_by(meetings_at.desc(), _meetings.c.id.desc()).limit(limit + 1)
+        internal = await meetings_repo.internal_domains(session)
+        # Board meetings and events (three or more outside companies) stay off records, as on the Meetings tab.
+        rows = [row for row in (await session.execute(meets)).all() if recordings.outside_companies(row, internal) < 3]
+        twins = recordings.pair(rows, internal)
+        by_id = {row.id: row for row in rows}
+        for row in rows:
+            if recordings.is_recording(row) and row.id in twins:
+                continue  # shown as the calendar meeting it recorded
+            recorded = by_id[twins[row.id]] if row.id in twins else None
+            summary = recorded.ai_summary if recorded is not None and (recorded.ai_summary or "").strip() != (recorded.title or "").strip() else None
             events.append((row.at, str(row.id), TimelineEvent(
                 id=f"meeting:{row.id}",
                 kind="meeting",
                 occurred_at=row.at,
                 title=row.title or "Meeting",
-                body=_preview(row.ai_summary),
+                body=_preview(summary or row.ai_summary),
                 actor=None,
                 prospect=None,
                 deal=None,
-                details={k: v for k, v in {"status": row.status, "meeting_type": row.meeting_type}.items() if v},
+                details={k: v for k, v in {"status": row.status, "meeting_type": row.meeting_type,
+                                            "recorded": recorded is not None or recordings.is_recording(row) or None}.items() if v},
             )))  # fmt: skip
 
     events.extend(item for item in extra if not before or (item[0], item[1]) < before)
@@ -211,8 +230,11 @@ async def get_prospect_timeline(
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
 ) -> TimelinePage:
-    """The prospect's calls, emails, LinkedIn touches, notes and status changes."""
-    return await _page(session, _activities_query(_activities.c.contact_id == prospect_id), None, cursor, limit)
+    """The prospect's calls, emails, LinkedIn touches, notes and status changes, and the meetings they were invited to."""
+    email = await session.scalar(select(_contacts.c.email).where(_contacts.c.id == prospect_id))
+    meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
+    meets = select(_meetings, meetings_at.label("at")).where(prospect_scope(prospect_id, email, _meetings))
+    return await _page(session, _activities_query(_activities.c.contact_id == prospect_id), meets, cursor, limit)
 
 
 @router.get("/deals/{deal_id}", response_model=TimelinePage)

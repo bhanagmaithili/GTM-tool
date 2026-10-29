@@ -8,6 +8,8 @@
 export interface InboxCounts {
   /** Things to do, not done and not snoozed. */
   action: number;
+  /** Things to do nobody acted on in two weeks: they've left Needs action. */
+  expired?: number;
   snoozed: number;
   /** Unread news. */
   updates: number;

@@ -148,7 +148,18 @@ async def _crm(session: AsyncSession, account: AccountRecord, registry: Registry
             lines.append(f"- [{key}] {d.name} · stage {d.stage}")
 
     found = await engagement_store.account(session, account.id, now)
-    touches = [e for e in found.events if e.at <= now and (e.activity_id or e.meeting_id)][:TOUCHES]
+    # One record can be two events (our dial and their pickup of the same call): list it once, with who took part.
+    touches, sides = [], {}
+    for e in found.events:
+        record = e.activity_id or e.meeting_id
+        if e.at > now or not record:
+            continue
+        if record not in sides:
+            if len(touches) == TOUCHES:
+                continue
+            touches.append(e)
+            sides[record] = set()
+        sides[record].add(e.side)
     ids = [e.activity_id for e in touches if e.activity_id]
     a = _activities
     if ids:
@@ -165,7 +176,8 @@ async def _crm(session: AsyncSession, account: AccountRecord, registry: Registry
         ref = {"type": "meeting", "id": str(e.meeting_id)} if kind == "meeting" else (
             {"type": "prospect", "id": str(e.contact_id)} if e.contact_id else {"type": "account", "id": str(account.id)})  # fmt: skip
         registry.add(Source(key, "crm", title, ref=ref))
-        lines.append(f"- [{key}] {'Us' if e.side == 'rep' else 'Them'}: {title}{f' — {said}' if said else ''}")
+        side = "Both sides" if len(sides[record]) > 1 else "Us" if e.side == "rep" else "Them"
+        lines.append(f"- [{key}] {side}: {title}{f' — {said}' if said else ''}")
     if not touches:
         lines.append("- nothing yet")
 

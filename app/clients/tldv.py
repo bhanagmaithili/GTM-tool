@@ -73,6 +73,11 @@ class TldvClient:
     async def get_highlights(self, meeting_id: str) -> dict[str, Any]:
         return await self._request("GET", f"/meetings/{meeting_id}/highlights")
 
+    async def get_notes(self, meeting_id: str) -> dict[str, Any]:
+        """tl;dv's AI notes as people see them in tl;dv: ``markdownContent``, ``structuredNotes`` and ``topics``.
+        The successor to /highlights, which tl;dv has deprecated."""
+        return await self._request("GET", f"/meetings/{meeting_id}/notes")
+
     async def get_recording_download_url(self, meeting_id: str) -> str | None:
         location = await self._request(
             "GET",

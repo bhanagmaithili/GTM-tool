@@ -2,11 +2,16 @@
 
 Needs action lists the kinds that ask something of the person, urgent first; Updates lists the rest. A snoozed item
 stays out of both until its time, then comes back unread. Every item links to the record it's about.
+
+A Needs action item expires two weeks after it came in (or after its snooze ended): a reminder nobody acted on in two
+weeks is stale, and the record it points at shows what's current. Expired items are only counted. My day lists the open
+ones too, apart from the kinds it already shows from the records themselves.
 """
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import DateTime, String, Text, and_, case, column, func, or_, select, table, update
@@ -29,6 +34,7 @@ SUGGEST_DEAL = "meeting_booked_suggest_deal"
 RECORD_KEYS = (("deal_id", "deal", "/deals/"), ("contact_id", "prospect", "/prospects/"), ("company_id", "account", "/accounts/"),
                ("meeting_id", "meeting", "/meetings/"))  # fmt: skip
 LIMIT = 100
+EXPIRE_AFTER = timedelta(days=14)
 
 
 def naive_now() -> datetime:
@@ -41,6 +47,12 @@ def _awake(n):
 
 def _open(n):
     return and_(n.c.dismissed_at.is_(None), n.c.accepted_at.is_(None))
+
+
+def _fresh(n):
+    """Not yet expired: in the last two weeks, or woken from a snooze in them."""
+    # Spelled out with IS NOT NULL so the negation (expired) is true, not NULL, for an item never snoozed.
+    return or_(n.c.created_at >= naive_now() - EXPIRE_AFTER, and_(n.c.snoozed_until.is_not(None), n.c.snoozed_until >= datetime.now(UTC) - EXPIRE_AFTER))
 
 
 def _uuid(value: Any) -> uuid.UUID | None:
@@ -89,11 +101,11 @@ async def counts(session: AsyncSession, user_id: uuid.UUID) -> InboxCounts:
     n = NOTIFICATIONS
     action = n.c.type.in_(kinds_in("action"))
     row = (await session.execute(
-        select(func.count().filter(_open(n), _awake(n), action), func.count().filter(_open(n), _awake(n), ~action, n.c.read_at.is_(None)),
-               func.count().filter(_open(n), ~_awake(n)))
+        select(func.count().filter(_open(n), _awake(n), action, _fresh(n)), func.count().filter(_open(n), _awake(n), ~action, n.c.read_at.is_(None)),
+               func.count().filter(_open(n), ~_awake(n)), func.count().filter(_open(n), _awake(n), action, ~_fresh(n)))
         .where(n.c.user_id == user_id)
     )).one()  # fmt: skip
-    return InboxCounts(action=row[0], updates=row[1], snoozed=row[2])
+    return InboxCounts(action=row[0], updates=row[1], snoozed=row[2], expired=row[3])
 
 
 async def page(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> InboxPage:
@@ -104,8 +116,21 @@ async def page(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> Inbo
         query = query.where(~_open(n)).order_by(func.coalesce(n.c.dismissed_at, n.c.accepted_at).desc())
     else:
         urgent = case((n.c.type.in_([k for k in kinds_in("action") if kind_of(k).priority == "urgent"]), 0), else_=1)
-        query = query.where(_open(n), _awake(n), action if box == "action" else ~action).order_by(urgent, n.c.created_at.desc())
+        query = query.where(_open(n), _awake(n), and_(action, _fresh(n)) if box == "action" else ~action).order_by(urgent, n.c.created_at.desc())
     rows = (await session.execute(query.limit(LIMIT))).all()
+    return InboxPage(items=await _items(session, rows), counts=await counts(session, user_id))
+
+
+async def to_do(session: AsyncSession, user_id: uuid.UUID, leave_out: Iterable[str] = ()) -> list[InboxItem]:
+    """Needs action as it stands (open, awake, not expired), urgent first, without the kinds in ``leave_out``."""
+    n = NOTIFICATIONS
+    kinds = [k for k in kinds_in("action") if k not in set(leave_out)]
+    urgent = case((n.c.type.in_([k for k in kinds if kind_of(k).priority == "urgent"]), 0), else_=1)
+    query = select(n).where(n.c.user_id == user_id, _open(n), _awake(n), _fresh(n), n.c.type.in_(kinds)).order_by(urgent, n.c.created_at.desc())
+    return await _items(session, (await session.execute(query.limit(LIMIT))).all())
+
+
+async def _items(session: AsyncSession, rows: list[Any]) -> list[InboxItem]:
     refs = {row.id: _record_of(row.action_payload) for row in rows}
     names = await _names(session, [r for r in refs.values() if r])
     items = []
@@ -117,7 +142,7 @@ async def page(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> Inbo
             created_at=row.created_at, read=row.read_at is not None, done_at=row.dismissed_at or row.accepted_at, snoozed_until=row.snoozed_until,
             can_accept=row.type == SUGGEST_DEAL and row.accepted_at is None and row.dismissed_at is None,
         ))  # fmt: skip
-    return InboxPage(items=items, counts=await counts(session, user_id))
+    return items
 
 
 async def change(session: AsyncSession, user_id: uuid.UUID, item_id: uuid.UUID, **values: Any) -> bool:
@@ -130,7 +155,7 @@ async def change(session: AsyncSession, user_id: uuid.UUID, item_id: uuid.UUID, 
 async def read_all(session: AsyncSession, user_id: uuid.UUID, box: InboxBox) -> int:
     n = NOTIFICATIONS
     action = n.c.type.in_(kinds_in("action"))
-    where = [n.c.user_id == user_id, n.c.read_at.is_(None), _open(n), _awake(n), action if box == "action" else ~action]
+    where = [n.c.user_id == user_id, n.c.read_at.is_(None), _open(n), _awake(n), and_(action, _fresh(n)) if box == "action" else ~action]
     result = await session.execute(update(n).where(*where).values(read_at=naive_now(), updated_at=naive_now()))
     await session.commit()
     return result.rowcount or 0

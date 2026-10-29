@@ -10,6 +10,7 @@ import { useMe } from "@/shared/session/me";
 import { Button, Dialog, EmptyState, ErrorState, Page, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui";
 import { CallHistory } from "@/features/calls/CallHistory";
 import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
+import { ProspectMeetings } from "@/features/meetings/RecordMeetings";
 import { LogTouchDialog, type TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { ProspectSequence } from "@/features/sequences/ProspectSequence";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
@@ -25,7 +26,7 @@ import { ProspectOverview } from "./ProspectOverview";
 import { ProspectStatusDialog } from "./ProspectStatusDialog";
 import { useProspectPatch } from "./useProspectPatch";
 
-const TABS = ["overview", "activity", "calls", "outreach", "tasks", "history"] as const;
+const TABS = ["overview", "activity", "meetings", "calls", "outreach", "tasks", "history"] as const;
 
 interface Back {
   to: string;
@@ -106,6 +107,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
             <TabsList className="-mx-4 px-4 md:-mx-6 md:px-6">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="meetings">Meetings</TabsTrigger>
               <TabsTrigger value="calls">Calls</TabsTrigger>
               <TabsTrigger value="outreach">Outreach</TabsTrigger>
               <TabsTrigger value="tasks">Tasks</TabsTrigger>
@@ -116,6 +118,9 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
             </TabsContent>
             <TabsContent value="activity" className="py-5">
               <ProspectActivity prospectId={prospect.id} canComment={canEdit} />
+            </TabsContent>
+            <TabsContent value="meetings" className="py-5">
+              <ProspectMeetings prospectId={prospect.id} />
             </TabsContent>
             <TabsContent value="calls" className="py-5">
               <CallHistory

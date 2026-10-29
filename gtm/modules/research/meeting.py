@@ -15,14 +15,18 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import JSON, String, Text, column, select, table
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import meddpicc
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.meetings import recordings
+from gtm.modules.meetings import repo as meetings_repo
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.research import agent, beacon, history, runs
+from gtm.modules.research import agent, beacon, history, notes, runs
 from gtm.modules.research.account import Claim
 from gtm.modules.research.call import BattleCard, Objection, account_claims
+from gtm.modules.research.models import ResearchBrief
 from gtm.modules.research.sources import Registry, Source
 from gtm.platform import ai
 from gtm.platform.auth import Actor
@@ -37,7 +41,8 @@ FEATURE = "zippy.prep.meeting"
 ATTENDEES = 6
 _meetings = table("meetings", column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
                   column("status", String), column("meeting_type", String), column("attendees", JSON), column("call_level", String),
-                  column("ai_summary", Text), column("raw_notes", Text), column("next_steps", Text), column("is_internal"))  # fmt: skip
+                  column("ai_summary", Text), column("raw_notes", Text), column("next_steps", Text), column("is_internal"),
+                  column("external_source", String))  # fmt: skip
 MEDDPICC = Literal["metrics", "economic_buyer", "decision_criteria", "decision_process", "paper_process", "identify_pain", "champion", "competition"]
 
 
@@ -136,61 +141,56 @@ def _deal_text(deal: DealRecord | None) -> str:
     return "\n".join(lines)
 
 
-async def prepare(sessions: SessionFactory, brief_id: uuid.UUID, meeting_id: uuid.UUID, actor: Actor) -> None:
-    """Write the meeting prep for a started brief; a failure is kept on the brief."""
-    async with sessions() as session:
-        registry = Registry()
-        try:
-            client = ai.claude_client()
-            meeting = (await session.execute(select(_meetings).where(_meetings.c.id == meeting_id))).first()
-            if client is None or meeting is None:
-                await runs.fail(session, brief_id, "AI isn't set up here." if client is None else "The meeting was deleted.")
-                return
-            account = await session.get(AccountRecord, meeting.company_id) if meeting.company_id else None
-            deal = await session.get(DealRecord, meeting.deal_id) if meeting.deal_id else None
-            research = await runs.latest(session, "account", ready=True, account_id=account.id) if account else None
-            people: list[str] = []
-            for attendee in (meeting.attendees if isinstance(meeting.attendees, list) else [])[: ATTENDEES * 2]:
-                if not isinstance(attendee, dict) or is_ours(attendee.get("email")):
-                    continue
+async def _facts(session: AsyncSession, meeting: Any, actor: Actor, registry: Registry) -> tuple[str, ResearchBrief | None]:
+    """What we know going into the meeting: who's coming and everything we've had with each, the deal, earlier meetings, the
+    account's research and Beacon's knowledge and battlecards, each record keyed for citing. Also the account's research."""
+    account = await session.get(AccountRecord, meeting.company_id) if meeting.company_id else None
+    deal = await session.get(DealRecord, meeting.deal_id) if meeting.deal_id else None
+    research = await runs.latest(session, "account", ready=True, account_id=account.id) if account else None
+    people: list[str] = []
+    for attendee in (meeting.attendees if isinstance(meeting.attendees, list) else [])[: ATTENDEES * 2]:
+        if not isinstance(attendee, dict) or is_ours(attendee.get("email")):
+            continue
+        prospect = None
+        if attendee.get("contact_id"):
+            try:
+                prospect = await session.get(ProspectRecord, uuid.UUID(str(attendee["contact_id"])))
+            except ValueError:
                 prospect = None
-                if attendee.get("contact_id"):
-                    try:
-                        prospect = await session.get(ProspectRecord, uuid.UUID(str(attendee["contact_id"])))
-                    except ValueError:
-                        prospect = None
-                line = f"- {attendee.get('name') or attendee.get('email') or 'Unknown'} · {attendee.get('title') or (prospect.title if prospect else '') or 'title unknown'}"
-                if prospect:
-                    key = f"crm:prospect:{prospect.id}"
-                    registry.add(Source(key, "crm", f"{prospect.name}{f', {prospect.title}' if prospect.title else ''}", ref={"type": "prospect", "id": str(prospect.id)}))
-                    past = await history.for_prospect(session, prospect.id, prospect.email, registry, limit=6)
-                    line += f" [{key}]\n  Everything we've had with them:\n" + "\n".join(f"  {entry}" for entry in past.listing().splitlines())
-                people.append(line)
-                if len(people) >= ATTENDEES:
-                    break
-            earlier = []
-            if meeting.company_id or meeting.deal_id:
-                m = _meetings
-                scope = (m.c.deal_id == meeting.deal_id) if meeting.deal_id else (m.c.company_id == meeting.company_id)
-                for row in (await session.execute(
-                    select(m).where(scope, m.c.id != meeting.id, m.c.scheduled_at < meeting.scheduled_at, m.c.is_internal.is_not(True))
-                    .order_by(m.c.scheduled_at.desc()).limit(4)
-                )).all():  # fmt: skip
-                    key = f"crm:meeting:{row.id}"
-                    registry.add(Source(key, "crm", f"Meeting: {row.title or 'Meeting'} · {row.scheduled_at:%d %b %Y}", ref={"type": "meeting", "id": str(row.id)}))
-                    said = " · ".join(" ".join(str(p).split())[:700] for p in (row.ai_summary, row.raw_notes, row.next_steps) if p)
-                    earlier.append(f"- [{key}] {row.title or 'Meeting'} on {row.scheduled_at:%d %b %Y} ({row.status or 'scheduled'}): {said or 'no notes'}")
-            mentions = [c.get("text", "") for c in (research.content or {}).get("competitors", [])] if research else []
-            industry = account.industry if account else ""
-            topics = [f"demo storyline {meeting.meeting_type or 'discovery'}", f"case study {industry} implementation results", "pricing packaging proof of concept",
-                      "objection handling build vs buy", "discovery questions MEDDPICC"]  # fmt: skip
-            knowledge = "\n\n".join(part for part in (await beacon.library(session, actor, topics, registry, limit=10),
-                                                      await beacon.battlecards(session, registry, mentions)) if part)  # fmt: skip
-            now = utc_now_naive()
-            when = f"{meeting.scheduled_at:%A %d %B %Y, %H:%M} UTC" if meeting.scheduled_at else "not scheduled"
-            prompt = f"""Today is {now:%A %d %B %Y}. Prepare {actor.name} for this meeting.
-
-The meeting: {meeting.title or 'Meeting'} · {meeting.meeting_type or 'type not set'} · {when}{f' · call level {meeting.call_level}' if meeting.call_level else ''}
+        line = f"- {attendee.get('name') or attendee.get('email') or 'Unknown'} · {attendee.get('title') or (prospect.title if prospect else '') or 'title unknown'}"
+        if prospect:
+            key = f"crm:prospect:{prospect.id}"
+            registry.add(Source(key, "crm", f"{prospect.name}{f', {prospect.title}' if prospect.title else ''}", ref={"type": "prospect", "id": str(prospect.id)}))
+            past = await history.for_prospect(session, prospect.id, prospect.email, registry, limit=6)
+            line += f" [{key}]\n  Everything we've had with them:\n" + "\n".join(f"  {entry}" for entry in past.listing().splitlines())
+        people.append(line)
+        if len(people) >= ATTENDEES:
+            break
+    earlier = []
+    if meeting.company_id or meeting.deal_id:
+        m = _meetings
+        scope = (m.c.deal_id == meeting.deal_id) if meeting.deal_id else (m.c.company_id == meeting.company_id)
+        found = (await session.execute(
+            select(m).where(scope, m.c.id != meeting.id, m.c.scheduled_at < meeting.scheduled_at, m.c.is_internal.is_not(True))
+            .order_by(m.c.scheduled_at.desc()).limit(8)
+        )).all()  # fmt: skip
+        # A call tl;dv recorded is two rows: list it once, as the calendar meeting with what the recording says.
+        twins = recordings.pair([*found, meeting], await meetings_repo.internal_domains(session))
+        by_id = {row.id: row for row in found}
+        for row in [r for r in found if not (recordings.is_recording(r) and r.id in twins)][:4]:
+            key = f"crm:meeting:{row.id}"
+            registry.add(Source(key, "crm", f"Meeting: {row.title or 'Meeting'} · {row.scheduled_at:%d %b %Y}", ref={"type": "meeting", "id": str(row.id)}))
+            told = row if (row.ai_summary or row.raw_notes) else by_id.get(twins.get(row.id), row)
+            said = " · ".join(" ".join(str(p).split())[:700] for p in (told.ai_summary, told.raw_notes, told.next_steps) if p)
+            earlier.append(f"- [{key}] {row.title or 'Meeting'} on {row.scheduled_at:%d %b %Y} ({row.status or 'scheduled'}): {said or 'no notes'}")
+    mentions = [c.get("text", "") for c in (research.content or {}).get("competitors", [])] if research else []
+    industry = account.industry if account else ""
+    topics = [f"demo storyline {meeting.meeting_type or 'discovery'}", f"case study {industry} implementation results", "pricing packaging proof of concept",
+              "objection handling build vs buy", "discovery questions MEDDPICC"]  # fmt: skip
+    knowledge = "\n\n".join(part for part in (await beacon.library(session, actor, topics, registry, limit=10),
+                                              await beacon.battlecards(session, registry, mentions)) if part)  # fmt: skip
+    when = f"{meeting.scheduled_at:%A %d %B %Y, %H:%M} UTC" if meeting.scheduled_at else "not scheduled"
+    facts = f"""The meeting: {meeting.title or 'Meeting'} · {meeting.meeting_type or 'type not set'} · {when}{f' · call level {meeting.call_level}' if meeting.call_level else ''}
 Account: {account.name if account else 'not linked'}{f' ({account.domain})' if account else ''}
 
 Who's on the invite from their side:
@@ -203,7 +203,43 @@ Earlier meetings:
 
 {account_claims(research, registry)}
 
-{knowledge or "Beacon's knowledge library has nothing that matches."}
+{knowledge or "Beacon's knowledge library has nothing that matches."}"""
+    return facts, research
+
+
+async def copy_context(session: AsyncSession, meeting_id: uuid.UUID, actor: Actor) -> str | None:
+    """What our prep would read, as a prompt a rep can take to their own AI (None if the meeting is gone). No AI call, nothing spent."""
+    meeting = (await session.execute(select(_meetings).where(_meetings.c.id == meeting_id))).first()
+    if meeting is None:
+        return None
+    facts, _research = await _facts(session, meeting, actor, Registry())
+    return notes.pasteable(f"""Today is {utc_now_naive():%A %d %B %Y}. I'm {actor.name}, a rep at Beacon (beacon.li). Help me prepare for this meeting.
+Look up each attendee and their company on the web first. Then give me: why they took the meeting, the goal and the one thing \
+to learn, who's in the room and who's missing, the pains to test (as questions, not facts), an agenda, discovery questions for \
+what we don't know yet (MEDDPICC), a demo talk track, the objections they're likeliest to raise with answers, and what success \
+looks like. Use only facts you can point to.
+
+About Beacon:
+{await beacon.about(session)}
+
+{facts}""")
+
+
+async def prepare(sessions: SessionFactory, brief_id: uuid.UUID, meeting_id: uuid.UUID, actor: Actor) -> None:
+    """Write the meeting prep for a started brief; a failure is kept on the brief."""
+    async with sessions() as session:
+        registry = Registry()
+        try:
+            client = ai.claude_client()
+            meeting = (await session.execute(select(_meetings).where(_meetings.c.id == meeting_id))).first()
+            if client is None or meeting is None:
+                await runs.fail(session, brief_id, "AI isn't set up here." if client is None else "The meeting was deleted.")
+                return
+            facts, research = await _facts(session, meeting, actor, registry)
+            now = utc_now_naive()
+            prompt = f"""Today is {now:%A %d %B %Y}. Prepare {actor.name} for this meeting.
+
+{facts}
 
 Research the attendees (and the company, if its research is missing) on the web, then hand in the prep."""
             system = [{"type": "text", "text": SYSTEM},

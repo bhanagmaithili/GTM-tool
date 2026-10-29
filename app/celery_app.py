@@ -13,6 +13,7 @@ celery_app = Celery(
         "app.tasks.tldv_sync",
         "app.tasks.personal_email_sync",
         "app.tasks.alert_rules",
+        "app.tasks.meeting_outcomes",
         "app.tasks.knowledge_sources",
         "app.tasks.sequence_runner",
         "app.tasks.sales_reports",
@@ -142,6 +143,12 @@ celery_app.conf.update(
         "run-alert-rules-hourly": {
             "task": "app.tasks.alert_rules.run_alert_rules",
             "schedule": crontab(minute=7),
+        },
+        # Meetings marked held from a recording, a stage move or a follow-up email
+        # (gtm.modules.meetings.autoheld). Never touches an outcome a rep set.
+        "mark-meetings-held-hourly": {
+            "task": "app.tasks.meeting_outcomes.mark_meetings_held",
+            "schedule": crontab(minute=17),
         },
         "sync-all-personal-inboxes": {
             "task": "app.tasks.personal_email_sync.sync_all_personal_inboxes",

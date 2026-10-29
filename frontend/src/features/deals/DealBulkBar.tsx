@@ -54,6 +54,11 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
       toast.error(`${label(stage)} needs each deal's first-year ACV`, { description: "Move these deals one at a time from the board or each deal's page." });
       return;
     }
+    const unvalued = selected.filter((deal) => !(Number(deal.value) > 0)).length;
+    if (hasFlag(options?.stage_rules, stage, "requires_value") && unvalued) {
+      toast.error(`${label(stage)} needs a value on each deal`, { description: `${formatNumber(unvalued)} of these have none. Add them, or move those deals one at a time.` });
+      return;
+    }
     const asks = hasFlag(options?.stage_rules, stage, "requires_close_reason") || hasFlag(options?.stage_rules, stage, "asks_close_reason");
     if (asks) {
       setReason("");

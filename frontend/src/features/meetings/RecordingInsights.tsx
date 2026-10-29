@@ -1,15 +1,19 @@
 import { ExternalLink, Mail, PlayCircle } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
+import { Markdown } from "@/features/zippy/Markdown";
 import type { MeetingDetail } from "@/shared/api/generated/model";
 import { recordingUrl } from "@/shared/api/legacyMeetings";
 import { Button, Tag, toast } from "@/shared/ui";
 import { Block } from "./BriefSections";
 import { gmailDraft, theirEmails } from "./followUp";
+import { TalkSplit } from "./PastMeetingCard";
 import { recordingInsights } from "./research";
 import { errorText } from "./useMeetingActions";
 
-/** What tl;dv captured: its summary, the action items, highlights and risks, a follow-up draft and the transcript. */
+/** What tl;dv captured: the summary, who spoke, tl;dv's notes, the action items and risks, a follow-up draft and the
+ * transcript. A calendar meeting shows its recording's; tl;dv's own copy of the call points back to the calendar meeting. */
 export function RecordingInsights({ meeting: m }: { meeting: MeetingDetail }) {
   const [opening, setOpening] = useState(false);
   const insights = recordingInsights(m.recording);
@@ -18,7 +22,7 @@ export function RecordingInsights({ meeting: m }: { meeting: MeetingDetail }) {
     setOpening(true);
     try {
       // tl;dv's links expire within minutes, so a fresh one is fetched on each click.
-      const { url } = await recordingUrl(m.id);
+      const { url } = await recordingUrl(m.recording_id ?? m.id);
       if (url && /^https?:\/\//.test(url)) window.open(url, "_blank", "noopener");
       else toast.error("tl;dv didn't return a link to play");
     } catch (error) {
@@ -48,7 +52,32 @@ export function RecordingInsights({ meeting: m }: { meeting: MeetingDetail }) {
       }
     >
       <div className="flex flex-col gap-3 rounded-lg border border-line p-3 text-sm">
+        {m.source === "tldv" && m.twin_id ? (
+          <p className="text-fg-muted">
+            This is tl;dv's recording of a{" "}
+            <Link to={`/meetings/${m.twin_id}`} className="font-medium text-accent hover:underline">
+              calendar meeting
+            </Link>
+            , which has the prep and the result.
+          </p>
+        ) : null}
         {m.outcome.summary ? <p className="text-fg">{m.outcome.summary}</p> : null}
+        {m.speakers.length ? (
+          <div>
+            <p className="mb-1 font-medium text-fg">
+              Who spoke{m.duration_minutes ? <span className="font-normal text-fg-muted"> · {m.duration_minutes} min call</span> : null}
+            </p>
+            <TalkSplit speakers={m.speakers} />
+          </div>
+        ) : null}
+        {m.notes ? (
+          <details>
+            <summary className="cursor-pointer font-medium text-fg">tl;dv's notes</summary>
+            <div className="mt-1.5">
+              <Markdown text={m.notes} />
+            </div>
+          </details>
+        ) : null}
         {insights?.sentiment ? (
           <p>
             <span className="text-fg-muted">Sentiment:</span> <Tag>{insights.sentiment}</Tag>
@@ -74,7 +103,7 @@ export function RecordingInsights({ meeting: m }: { meeting: MeetingDetail }) {
             </ul>
           </div>
         ) : null}
-        {insights?.highlights.length ? (
+        {insights?.highlights.length && !m.notes ? (
           <div>
             <p className="font-medium text-fg">Highlights</p>
             <ul className="ml-4 list-disc space-y-0.5 text-fg-muted">

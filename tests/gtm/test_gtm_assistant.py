@@ -195,6 +195,24 @@ async def test_a_stage_that_asks_for_the_first_year_acv_gets_it_before_the_card(
     assert card["payload"]["first_year_acv"] == 120000 and "First-year ACV: 120,000 USD" in card["lines"]
 
 
+async def test_a_stage_that_needs_a_value_gets_one_before_the_card(api, db_session, claude):
+    ae = await make_user(db_session, role="ae")
+    deal = await make_deal(db_session, await make_account(db_session), stage="commercial_negotiation", assigned_to_id=ae)
+    thread = await _thread(api, token_for(ae, "ae"))
+    move = {"deal_id": str(deal), "stage": "Workshop/MSA"}
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "propose_deal_update", "input": move}, stop="tool_use"),
+        _stream({"type": "tool_use", "id": "toolu_2", "name": "propose_deal_update", "input": {**move, "value": 250000}}, stop="tool_use"),
+        _stream({"type": "text", "text": "Here's the move."}),
+    ]
+
+    events = _events((await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Move it to MSA"}, headers=bearer(token_for(ae, "ae")))).text)
+
+    missing = claude.requests[1]["body"]["messages"][-1]["content"][0]
+    assert missing["is_error"] is True and "needs a value" in missing["content"]
+    assert next(e["card"] for e in events if e["type"] == "card")["payload"]["changes"]["value"] == 250000
+
+
 async def test_spend_is_tracked_limited_and_shown_to_admins_only(api, db_session, claude):
     admin = token_for(await make_user(db_session, role="admin", name="Ada Admin"), "admin")
     rep_id = await make_user(db_session, role="sdr", name="Sam Rep")

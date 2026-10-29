@@ -3,7 +3,16 @@ import { ClipboardCheck, RefreshCw, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { Cites, Points, SourceLink, Sources } from "@/features/research/Citations";
-import { getGetMeetingPrepQueryKey, startMeetingPrep, useGetMeetingPrep } from "@/shared/api/generated/meetings/meetings";
+import { PrepNotes } from "@/features/research/PrepNotes";
+import {
+  getGetMeetingPrepQueryKey,
+  getMeetingPrepContext,
+  removeMeetingPrepNotes,
+  saveMeetingPrepNotes,
+  startMeetingPrep,
+  useGetMeetingPrep,
+} from "@/shared/api/generated/meetings/meetings";
+import type { MeetingPrepView } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, Card, CardBody, CardHeader, Skeleton, Spinner, Tooltip, toast } from "@/shared/ui";
@@ -16,7 +25,7 @@ interface Props {
 
 /** The researched prep for this meeting: the summary to read first, who's in the room, their situation and the pains to
  * test, then the plan. Facts are numbered to their sources; pains are hypotheses. It's prepared when someone asks (each run
- * costs AI, and admins see every one in Settings → AI usage). */
+ * costs AI, and admins see every one in Settings → AI usage). A rep can keep their own notes beside it, pasted in. */
 export function MeetingPrepCard({ meetingId, canPrepare }: Props) {
   const queryClient = useQueryClient();
   const prep = useGetMeetingPrep(meetingId, { query: { refetchInterval: (query) => (query.state.data?.run?.status === "running" ? 5000 : false) } });
@@ -24,6 +33,7 @@ export function MeetingPrepCard({ meetingId, canPrepare }: Props) {
   const [plan, setPlan] = useState(true);
   const view = prep.data;
   const running = view?.run?.status === "running";
+  const show = (next: MeetingPrepView) => queryClient.setQueryData(getGetMeetingPrepQueryKey(meetingId), next);
 
   const prepare = () =>
     startMeetingPrep(meetingId)
@@ -66,7 +76,14 @@ export function MeetingPrepCard({ meetingId, canPrepare }: Props) {
           </p>
         ) : null}
         {view.run?.status === "failed" && !running ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">The last prep didn't finish: {view.run.error}</p> : null}
-        {!brief && !running && view.run?.status !== "failed" ? <p className="text-sm text-fg-muted">No prep yet.</p> : null}
+        {!brief && !running && !view.notes && view.run?.status !== "failed" ? <p className="text-sm text-fg-muted">No prep yet.</p> : null}
+        <PrepNotes
+          notes={view.notes}
+          save={(text) => saveMeetingPrepNotes(meetingId, { text }).then(show)}
+          remove={() => removeMeetingPrepNotes(meetingId).then(show)}
+          context={() => getMeetingPrepContext(meetingId)}
+          canEdit={canPrepare}
+        />
 
         {brief ? (
           <>

@@ -179,12 +179,15 @@ export function recordingInsights(recording: Json): {
 } | null {
   if (!isObject(recording)) return null;
   const textsOf = (value: unknown) => list(value).map((item) => (isObject(item) ? text(item.text) ?? text(item.title) ?? text(item.description) : text(item))).filter((item): item is string => Boolean(item));
-  const transcript = Array.isArray(recording.transcript)
-    ? recording.transcript.filter(isObject).map((turn) => `${text(turn.speaker) ?? "Speaker"}: ${text(turn.text) ?? ""}`).join("\n")
+  // tl;dv's API wraps its transcript and highlights as {data: [...]}, which is how the sync stores them.
+  const rows = (value: unknown): unknown => (isObject(value) && Array.isArray(value.data) ? value.data : value);
+  const turns = rows(recording.transcript);
+  const transcript = Array.isArray(turns)
+    ? turns.filter(isObject).map((turn) => `${text(turn.speaker) ?? "Speaker"}: ${text(turn.text) ?? ""}`).join("\n") || null
     : text(recording.transcript);
   return {
     actionItems: textsOf(recording.action_items).slice(0, 10),
-    highlights: textsOf(recording.highlights).slice(0, 8),
+    highlights: textsOf(rows(recording.highlights)).slice(0, 8),
     topics: textsOf(recording.topics).slice(0, 8),
     risks: textsOf(recording.risks).slice(0, 6),
     sentiment: text(recording.sentiment) ?? (isObject(recording.sentiment) ? text(recording.sentiment.label) : null),

@@ -7,6 +7,6 @@
 import type { MeetingDetailRecordingAnyOf } from './meetingDetailRecordingAnyOf';
 
 /**
- * What tl;dv captured: transcript, highlights, action items, risks, a follow-up draft.
+ * What tl;dv captured: transcript, notes, highlights, action items, risks, a follow-up draft.
  */
 export type MeetingDetailRecording = MeetingDetailRecordingAnyOf | null;

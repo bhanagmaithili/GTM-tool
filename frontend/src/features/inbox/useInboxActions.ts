@@ -15,6 +15,8 @@ export function useInboxActions(after?: () => void) {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["/api/v2/inbox"] });
     void queryClient.invalidateQueries({ queryKey: ["/api/v2/inbox/counts"] });
+    // My day lists Needs action too.
+    void queryClient.invalidateQueries({ queryKey: ["/api/v2/my-day"] });
   };
   const onError = (error: unknown) => toast.error(isApiError(error) ? error.message : "Couldn't update that");
   const done = useMutation({ mutationFn: (id: string) => finishItem(id), onSettled: refresh, onError });

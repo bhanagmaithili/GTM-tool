@@ -28,7 +28,8 @@ import type {
   EngagementDetail,
   HTTPValidationError,
   HistoryEntry,
-  ListDealsParams
+  ListDealsParams,
+  RecordMeetings
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -750,6 +751,108 @@ export function useGetDealHistory<TData = Awaited<ReturnType<typeof getDealHisto
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetDealHistoryQueryOptions(dealId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The deal's meetings: what's coming up, and what happened at each call, with who was there, who spoke, tl;dv's
+notes, the next steps and the result. A recorded call shows once, as its calendar meeting.
+ * @summary Get Deal Meetings
+ */
+export const getGetDealMeetingsUrl = (dealId: string,) => {
+
+
+  
+
+  return `/api/v2/deals/${dealId}/meetings`
+}
+
+export const getDealMeetings = async (dealId: string, options?: RequestInit): Promise<RecordMeetings> => {
+  
+  return apiFetch<RecordMeetings>(getGetDealMeetingsUrl(dealId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetDealMeetingsQueryKey = (dealId?: string,) => {
+    return [
+    `/api/v2/deals/${dealId}/meetings`
+    ] as const;
+    }
+
+    
+export const getGetDealMeetingsQueryOptions = <TData = Awaited<ReturnType<typeof getDealMeetings>>, TError = HTTPValidationError>(dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMeetings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDealMeetingsQueryKey(dealId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDealMeetings>>> = ({ signal }) => getDealMeetings(dealId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(dealId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDealMeetings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDealMeetingsQueryResult = NonNullable<Awaited<ReturnType<typeof getDealMeetings>>>
+export type GetDealMeetingsQueryError = HTTPValidationError
+
+
+export function useGetDealMeetings<TData = Awaited<ReturnType<typeof getDealMeetings>>, TError = HTTPValidationError>(
+ dealId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMeetings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealMeetings>>,
+          TError,
+          Awaited<ReturnType<typeof getDealMeetings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealMeetings<TData = Awaited<ReturnType<typeof getDealMeetings>>, TError = HTTPValidationError>(
+ dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMeetings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealMeetings>>,
+          TError,
+          Awaited<ReturnType<typeof getDealMeetings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealMeetings<TData = Awaited<ReturnType<typeof getDealMeetings>>, TError = HTTPValidationError>(
+ dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMeetings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Deal Meetings
+ */
+
+export function useGetDealMeetings<TData = Awaited<ReturnType<typeof getDealMeetings>>, TError = HTTPValidationError>(
+ dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMeetings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDealMeetingsQueryOptions(dealId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

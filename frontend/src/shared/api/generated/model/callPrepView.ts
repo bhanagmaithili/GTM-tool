@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { CallPrepViewBrief } from './callPrepViewBrief';
+import type { CallPrepViewNotes } from './callPrepViewNotes';
 import type { CallPrepViewPreparedAt } from './callPrepViewPreparedAt';
 import type { CallPrepViewRun } from './callPrepViewRun';
 import type { ResearchSource } from './researchSource';
@@ -16,6 +17,8 @@ export interface CallPrepView {
   brief: CallPrepViewBrief;
   /** False once there's a new touch with them or it's two weeks old: prepare again before the call. */
   fresh: boolean;
+  /** The rep's own notes, pasted in instead of (or beside) our prep. */
+  notes: CallPrepViewNotes;
   prepared_at: CallPrepViewPreparedAt;
   run: CallPrepViewRun;
   sources: ResearchSource[];

@@ -25,6 +25,13 @@ interface Props {
 }
 
 /** When it is, who it's with, where it stands, and the move that fits the moment. */
+// Why Beacon marked a meeting held when no one logged it (gtm.modules.meetings.autoheld).
+const HELD_FROM: Record<string, string> = {
+  recording: "Marked held: tl;dv recorded it",
+  stage_move: "Marked held: the deal moved on after it",
+  email: "Marked held: we emailed them after it",
+};
+
 export function MeetingHeader({ meeting: m, options, actions, canEdit, now, back, stageLabel, onOutcome, onLink, onDelete }: Props) {
   const phase = phaseOf(m.scheduled_at, now);
   const started = phase === "live" || phase === "ended";
@@ -69,6 +76,11 @@ export function MeetingHeader({ meeting: m, options, actions, canEdit, now, back
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {m.status === "scheduled" ? <Tag color={started ? "amber" : "blue"}>{started ? "Outcome not logged" : "Scheduled"}</Tag> : <OutcomeTag status={m.status} outcomes={options?.outcomes} />}
+            {m.held_from ? (
+              <span className="text-xs text-fg-muted" title="Beacon marked it held. Log a different outcome if that's wrong.">
+                {HELD_FROM[m.held_from]}
+              </span>
+            ) : null}
             {m.type ? <Tag color={colorOf(options?.types, m.type)}>{labelOf(options?.types, m.type) ?? m.type}</Tag> : null}
             {m.call_level ? <Tag color={colorOf(options?.call_levels, m.call_level)}>{m.call_level}</Tag> : null}
             <SeniorityTag seniority={m.top_seniority} />

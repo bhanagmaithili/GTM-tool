@@ -13,16 +13,17 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Query
 from sqlalchemy import Text, cast, func, or_, select
 
-from gtm.modules.meetings import repo, vocabulary
+from gtm.modules.meetings import recordings, repo, vocabulary
 from gtm.modules.meetings.levels import suggest_level
 from gtm.modules.meetings.repo import companies, meetings
 from gtm.modules.meetings.schemas import (
     MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, PastMeeting,
 )  # fmt: skip
 from gtm.modules.research import budget, runs
+from gtm.modules.research import notes as prep_notes
 from gtm.modules.research import meeting as meeting_prep
 from gtm.modules.research import views as research_views
-from gtm.modules.research.schemas import MeetingPrepView, ResearchRun
+from gtm.modules.research.schemas import MeetingPrepView, PrepContext, PrepNotesIn, ResearchRun
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import BackgroundSessions, DbSession
 from gtm.platform.errors import BadRequest, NotFound
@@ -122,7 +123,13 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
     if row is None:
         raise NotFound("That meeting doesn't exist, or it was deleted.")
     internal = await repo.internal_domains(session)
-    attendees = repo.attendees_of(row, internal, await repo.prospect_lookup(session, [row]))
+    # tl;dv keeps its own row for a call the calendar has: show the two as one meeting.
+    twin = await recordings.twin_of(session, row, internal)
+    recorded = row if recordings.is_recording(row) else twin
+    lookup = await repo.prospect_lookup(session, [row, *([twin] if twin else [])])
+    attendees = repo.attendees_of(row, internal, lookup)
+    if twin is not None:
+        attendees = recordings.merge_attendees(attendees, repo.attendees_of(twin, internal, lookup))
     ids = {row.deal_ae_id, row.account_ae_id, row.owner_user_id, row.deal_sdr_id, row.account_sdr_id, row.call_level_set_by_id, row.synced_by_user_id}
     names = await repo.people_names(session, ids)
     item = repo.to_item(row, attendees, names)
@@ -131,23 +138,32 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
     anchor = meetings.c.company_id == row.company_id if row.company_id else meetings.c.deal_id == row.deal_id if row.deal_id else None
     earlier = []
     if anchor is not None:
-        query = select(meetings).where(anchor, meetings.c.id != row.id).order_by(meetings.c.scheduled_at.desc().nulls_last()).limit(PREVIOUS)
+        query = select(meetings).where(anchor, meetings.c.id != row.id).order_by(meetings.c.scheduled_at.desc().nulls_last()).limit(PREVIOUS * 2)
         earlier = (await session.execute(query)).all()
-    raw = row.research_data if isinstance(row.research_data, dict) else {}
-    recording = raw.get("tldv") if isinstance(raw.get("tldv"), dict) else None
+        paired = recordings.pair(earlier, internal)
+        earlier = [p for p in earlier if not (recordings.is_recording(p) and p.id in paired) and (twin is None or p.id != twin.id)][:PREVIOUS]
+    recording = recordings.recording_of(recorded) if recorded else None
+
+    def told(own: str | None, other: str | None) -> str | None:
+        return (own or "").strip() or (other or "").strip() or None
+
     return MeetingDetail(
-        **item.model_dump(),
+        **{**item.model_dump(), "has_recording": item.has_recording or recorded is not None},
         attendees=attendees,
         level=MeetingLevel(
             source=row.call_level_source, set_by=repo.person(names, row.call_level_set_by_id), set_at=row.call_level_set_at,
             suggestion=suggest_level(theirs),
         ),
         brief=row.pre_brief or None, story=row.demo_strategy or None, research=repo.intel_of(row), recording=recording,
-        recording_page=(row.meeting_url or None) if item.source == "tldv" else None,
+        recording_page=(recorded.meeting_url or None) if recorded else None, recording_id=recorded.id if recorded else None,
+        twin_id=twin.id if twin else None, speakers=await recordings.speakers(session, recording, attendees),
+        notes=recordings.notes(recording), duration_minutes=recordings.minutes(recording),
         account_research=await repo.account_research(session, row.company_id),
         outcome=MeetingOutcome(
-            notes=row.raw_notes or None, summary=row.ai_summary or None, minutes=row.mom_draft or None, score=row.meeting_score,
-            went_right=row.what_went_right or None, went_wrong=row.what_went_wrong or None, next_steps=row.next_steps or None,
+            notes=told(row.raw_notes, twin.raw_notes if twin else None),
+            summary=told(row.ai_summary, twin.ai_summary if twin and (twin.ai_summary or "").strip() != (twin.title or "").strip() else None),
+            minutes=row.mom_draft or None, score=row.meeting_score, went_right=row.what_went_right or None,
+            went_wrong=row.what_went_wrong or None, next_steps=told(row.next_steps, twin.next_steps if twin else None),
         ),
         manually_linked=bool(row.manually_linked),
         added_by=repo.person(names, row.synced_by_user_id), added_at=row.synced_at or row.created_at,
@@ -171,6 +187,33 @@ async def get_meeting_prep(meeting_id: uuid.UUID, session: DbSession, _actor: Cu
     """The researched prep: why they came, the goal and risk, who's in the room, their situation, pains to test, the agenda,
     discovery mapped to MEDDPICC, the talk track and demo, objections, competition, proof and success; every fact sourced."""
     await _meeting_exists(session, meeting_id)
+    return await research_views.meeting(session, meeting_id)
+
+
+@router.get("/{meeting_id}/prep/context", response_model=PrepContext)
+async def get_meeting_prep_context(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> PrepContext:
+    """What our prep would read about this meeting (who's coming and our history with each, the deal, earlier meetings, the
+    account's research, Beacon's knowledge), written as a prompt to take to your own AI. No AI runs here; copying it costs nothing."""
+    text = await meeting_prep.copy_context(session, meeting_id, actor)
+    if text is None:
+        raise NotFound("This meeting doesn't exist.")
+    return PrepContext(text=text)
+
+
+@router.put("/{meeting_id}/prep/notes", response_model=MeetingPrepView)
+async def save_meeting_prep_notes(meeting_id: uuid.UUID, body: PrepNotesIn, session: DbSession, actor: CurrentActor) -> MeetingPrepView:
+    """Keep your own prep notes for this meeting, pasted from wherever you gathered them. Saving again replaces them; the team
+    sees who added them and when."""
+    await _meeting_exists(session, meeting_id)
+    await prep_notes.save(session, "meeting", actor, body.text, meeting_id=meeting_id)
+    return await research_views.meeting(session, meeting_id)
+
+
+@router.delete("/{meeting_id}/prep/notes", response_model=MeetingPrepView)
+async def remove_meeting_prep_notes(meeting_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> MeetingPrepView:
+    """Take the pasted prep notes off this meeting (they stay on record, hidden)."""
+    await _meeting_exists(session, meeting_id)
+    await prep_notes.remove(session, "meeting", meeting_id=meeting_id)
     return await research_views.meeting(session, meeting_id)
 
 

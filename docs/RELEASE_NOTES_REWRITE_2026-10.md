@@ -71,9 +71,18 @@ Research on Haiku 5.5 with search through treg, later on 2026-10-28: `tests/gtm`
   - what success looks like.
 
   It replaces the classic brief and demo story on the page once it exists.
+- **Prep notes of their own.** Beside call prep and meeting prep, a rep can paste notes they gathered elsewhere instead. "Copy context" copies what we know (their record, the account's research, every earlier touch, Beacon's knowledge) as a prompt for their own AI. Pasted notes show with who added them and "not checked"; nothing here costs AI, and they're not in the AI usage audit.
+- **Meetings on every record.** Accounts, deals and prospects get a Meetings tab: what's coming up (with prep status), then each past call with its result, who was there, who spoke and for how long (from the transcript's timings), the summary, next steps, tl;dv's notes, and the transcript and recording. A call tl;dv recorded shows once, as its calendar meeting: the meeting page puts the prep and the recording together, and timelines drop tl;dv's duplicate activities. Board meetings and events (three or more outside companies) stay off records. The tl;dv sync reads tl;dv's notes endpoint (the highlights one is deprecated), and calls synced before fetch their notes once. The meeting page now shows real recordings' transcripts and highlights (it read them in the wrong shape).
+- **Meetings marked held on their own.** An hourly job marks a meeting that ended with nothing logged as held when tl;dv recorded it with a transcript, its deal moved on to a later stage within three days, or someone on our side emailed one of their attendees within a day with a subject that reads like a follow-up (never an invite, a decline or "sorry we missed you"). It only looks back two weeks, leaves internal meetings alone, and never overrides a rep: any outcome a rep sets, even clearing one, is theirs from then on. The meeting page says "Marked held: tl;dv recorded it" (or the stage move, or the email). In the last 30 days in production, 123 meetings ended with nothing logged; about 9 had a recording, 13 a stage move and 36 a follow-up email.
+- **Close dates and values.** Moving a deal into Qualified Lead, the POC stages, Commercial Negotiation or Workshop/MSA asks for a value when it has none (a stage rule, "A value is required", changeable in Settings → Fields → Stage rules); the board's bulk move and Zippy are held to it too. My day asks each AE once a week about their deals the forecast can't place: a real close date that has passed, or none in a stage that shows one. Set a new date or clear it right there; "Not this week" hides the card until Monday. (The "date of meeting" field isn't touched.)
+- **Follow-ups clear on any touch.** An email from our side, a LinkedIn or WhatsApp message, or a meeting held with them since the follow-up was set now clears it from My day, the prospect list and the prospect page, like a call always did. Campaign and sequence sends don't count.
+- **My day takes in the Inbox's to-dos, and they expire.** My day lists the Inbox's Needs action (apart from follow-ups, next steps and suggested deals, which it already shows from the records). A Needs action item nobody acted on in two weeks expires: it leaves the list and the bell's count, and the Inbox says how many have.
+- **Account research and the prospect page.** The account page's two AI briefs are one: the research's thesis, then why now, the opening line, who to reach first and what to watch out for, with the full research a click away. The classic sales brief and its endpoint are gone. Research lists each call once (it listed the call and its recording separately), and meeting prep no longer lists tl;dv's copy of a call beside the calendar one. The prospect page shows whether their email is verified instead of email opens (mail apps and link scanners open everything).
+- **A team trend alert.** "The team's activity is falling" (Settings → Alerts, off until switched on, to the people named) compares the team's client meetings, calls and connected calls over the last four weeks with the four before, once a week, and says which fell by more than the set share (25% unless changed).
+- **Feature use.** Settings → Feature use shows which pages each role opened in the last 7 days, 4 weeks or 90 days, and who ran research and preps, pasted prep notes or asked Zippy (counted from their own records). Each person counts once a day per page; nothing records what they did there, and "view as" is never counted.
 - **AI runs only on a click, and every run is audited.** Nothing researches or prepares on its own. Settings → AI usage lists each research and prep run: who asked, for what, how many searches, and the cost. Runs count toward each person's monthly AI allowance.
 
-## Migrations 152–175
+## Migrations 152–178
 
 Main's own three come first (152–154: the marketing channel list, marketing owners on shared accounts, and the prospect activity log); production may already be on 154. The rewrite's twenty follow, renumbered after them on 2026-10-28 (they were 152–171 before main took those numbers). Every step only adds things, and existing rows keep their values, except where the last column says otherwise; every new column has a database default.
 
@@ -81,7 +90,6 @@ Main's own three come first (152–154: the marketing channel list, marketing ow
 |---|---|---|
 | 152 | (main) the editable marketing channel list | No |
 | 153 | (main) separate marketing AE and SDR on shared accounts, and the shared-account marker | See main's release notes |
-| 175 | `research_briefs`: one row per AI research or prep run (an account, a call, a meeting), with its brief, its sources, what it cost and who asked | No: a new, empty table |
 | 154 | (main) the prospect activity log | Backfills one "Added" entry per prospect |
 | 155 | `feature_flags`, `audit_log`, `gtm_audit_row()`, `gtm_bump_version()` | No |
 | 156 | `companies.version`, version and audit triggers on `companies` | Every account gets version 1 |
@@ -103,6 +111,10 @@ Main's own three come first (152–154: the marketing channel list, marketing ow
 | 172 | named permissions, `user_permissions` (seeded for John, Raghav and Annie), the append-only `access_events` log | Roles keep exactly what they had; the downgrade takes back exactly what it added |
 | 173 | sequences rebuilt: versions, step runs, sending settings | Every sequence becomes version 1; enrollments get their version and sender; open step tasks become runs |
 | 174 | — | Still-open inbox items of retired alert kinds move to Done (kept, marked read) |
+| 175 | `research_briefs`: one row per AI research or prep run (an account, a call, a meeting), with its brief, its sources, what it cost and who asked | No: a new, empty table |
+| 176 | Prep notes: `research_briefs` also holds a rep's pasted notes for a call or a meeting (`call_notes`, `meeting_notes`), and removed notes are kept as `removed` | No. Downgrade deletes pasted notes |
+| 177 | `meetings.outcome_source`: who logged an outcome, a rep (`manual`) or the job that marks meetings held (`recording`, `stage_move`, `email`) | No: existing outcomes stay unmarked |
+| 178 | `feature_uses`: one row per person, page and day it was opened (no foreign keys) | No: a new, empty table |
 
 **Rehearsed on a copy of staging (2026-10-28):** main's 154 with 7,000 prospects of sample data. 154 → 174 took under a second and left every existing table with exactly its rows; 174 → 154 then restored every schema object and every row value. Staging had no sequences, so 173's downgrade still needs a run on real sequence data.
 
@@ -216,7 +228,7 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
 
 1. **Build.** Build both images from one commit of this branch, after the merges above, in a clean worktree of that commit (`git worktree add --detach`). A working tree would bake in untracked local files and other work in progress. Check the live image's contents, not just its tag; FE and BE have shipped from different trees before.
 2. **Staging.**
-   - Staging runs the repo's `helm/beacon-crm` chart: pass `values-staging.yaml` and the staging secrets files (the signing one carries the Claude key and the treg token), and set all five workloads' images (the crm-deployment skill has the command). Alembic goes to 174: from 154 when the database already has main's migrations, otherwise from 151.
+   - Staging runs the repo's `helm/beacon-crm` chart: pass `values-staging.yaml` and the staging secrets files (the signing one carries the Claude key and the treg token), and set all five workloads' images (the crm-deployment skill has the command). Alembic goes to 178: from 154 when the database already has main's migrations, otherwise from 151.
    - Staging is shared: whoever deploys main there next needs it rolled back first (step 6).
    - Smoke-test the flows in WHATS_NEW.md.
 3. **Rehearsal.** Done on a staging copy (see Migrations). On a restored production copy, record timings, `audit_log` growth and record counts, and round-trip 173 on real sequences.

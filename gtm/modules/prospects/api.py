@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Query
 from gtm.modules.engagement import service as engagement_service
 from gtm.modules.engagement import store as engagement_store
 from gtm.modules.engagement.schemas import EngagementDetail
+from gtm.modules.meetings import records as meeting_records
+from gtm.modules.meetings.records import RecordMeetings
 from gtm.modules.prospects import commands, history, service
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
@@ -132,6 +134,14 @@ async def get_prospect_engagement(prospect_id: uuid.UUID, session: DbSession, _a
     await service.load(session, prospect_id)
     now = utc_now_naive()
     return await engagement_service.detail(session, await engagement_store.prospect(session, prospect_id, now), now)
+
+
+@router.get("/{prospect_id}/meetings", response_model=RecordMeetings)
+async def get_prospect_meetings(prospect_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> RecordMeetings:
+    """The meetings they were invited to: what's coming up, and what happened at each call, with who was there, who spoke,
+    tl;dv's notes, the next steps and the result. A recorded call shows once, as its calendar meeting."""
+    prospect = await service.load(session, prospect_id)
+    return await meeting_records.for_record(session, meeting_records.prospect_scope(prospect_id, prospect.email), utc_now_naive())
 
 
 @router.get("/{prospect_id}/history", response_model=list[ProspectHistoryEntry])

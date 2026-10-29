@@ -18,6 +18,7 @@ from sqlalchemy.orm import aliased
 from gtm.modules.accounts.marketing import MARKETING, outside_marketing_only
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
+from gtm.modules.prospects import followups
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.prospects.vocabulary import (
     GENERIC_LAST_NAME_TOKENS,
@@ -254,7 +255,7 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
             "week": and_(P.next_followup_at >= start, P.next_followup_at < day_bounds(f.tz, 7)[1]),
         }.get(f.followup)
         if window is not None:
-            stmt = stmt.where(window)
+            stmt = stmt.where(window, ~followups.handled(P.__table__, datetime.utcnow()))
     if f.calls == "never":
         stmt = stmt.where(call_attempts() == 0)
     elif f.calls == "3plus":
@@ -303,7 +304,9 @@ async def summarize(session: AsyncSession, f: ProspectFilters) -> dict[str, int]
     start, end = day_bounds(f.tz)
     sub = (
         visible(f)
-        .with_only_columns(P.id, P.next_followup_at, P.sequence_status, P.email_open_count, P.email, call_attempts().label("calls"))
+        .with_only_columns(P.id, P.next_followup_at, P.sequence_status, P.email_open_count, P.email, call_attempts().label("calls"),
+                           # Checked only where there's a follow-up: a met one isn't due or overdue.
+                           case((P.next_followup_at.is_(None), false()), else_=followups.handled(P.__table__, datetime.utcnow())).label("followup_done"))
         .order_by(None)
         .subquery()
     )
@@ -311,8 +314,8 @@ async def summarize(session: AsyncSession, f: ProspectFilters) -> dict[str, int]
         await session.execute(
             select(
                 func.count(),
-                func.count().filter(and_(sub.c.next_followup_at >= start, sub.c.next_followup_at < end)),
-                func.count().filter(sub.c.next_followup_at < start),
+                func.count().filter(and_(sub.c.next_followup_at >= start, sub.c.next_followup_at < end, ~sub.c.followup_done)),
+                func.count().filter(and_(sub.c.next_followup_at < start, ~sub.c.followup_done)),
                 func.count().filter(sub.c.calls == 0),
                 func.count().filter(sub.c.calls >= 3),
                 func.count().filter(sub.c.sequence_status == "meeting_booked"),

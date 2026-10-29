@@ -31,7 +31,7 @@ async def test_stages_come_with_their_funnel_step_limits_odds_rules_and_deals(ap
 
     poc = _stage(body, "poc_wip")
     assert (poc["funnel"], poc["stall_days"], poc["probability"], poc["deals"]) == ("mofu", 14, 0.3, 1)
-    assert poc["rules"] == {"shows_close_date": True, "gate_economic_buyer": True, "gate_decision_criteria": True}
+    assert poc["rules"] == {"shows_close_date": True, "requires_value": True, "gate_economic_buyer": True, "gate_decision_criteria": True}
     assert _stage(body, "backlog")["built_in"] and _stage(body, "closed_lost")["stall_days"] is None
     assert "MEDDPICC evidence to enter" in [group["title"] for group in body["rule_groups"]]
 

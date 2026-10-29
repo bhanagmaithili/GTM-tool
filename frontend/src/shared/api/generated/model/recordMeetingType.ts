@@ -4,6 +4,5 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { AccountBrief } from './accountBrief';
 
-export type GetAccountBrief200 = AccountBrief | null;
+export type RecordMeetingType = string | null;

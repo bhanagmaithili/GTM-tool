@@ -6,7 +6,7 @@ import type { DealOptions } from "@/shared/api/generated/model";
 import { useGetDeal } from "@/shared/api/generated/deals/deals";
 import { hasFlag, labelOf } from "@/shared/lib/picklists";
 import { useMe } from "@/shared/session/me";
-import { Button, Dialog, Field, MultiSelect, Segmented, Select, Skeleton, Textarea } from "@/shared/ui";
+import { Button, Dialog, Field, Input, MultiSelect, Segmented, Select, Skeleton, Textarea } from "@/shared/ui";
 import { useMoveDeal, type GateNote } from "./useMoveDeal";
 
 export interface PendingMove {
@@ -31,7 +31,7 @@ const gateKeys = (options: DealOptions | undefined, stage: string) =>
 
 /**
  * Confirm a stage move, asking only what the target stage needs (per the
- * workspace's stage rules): a close reason, MEDDPICC evidence, use cases, the first-year ACV.
+ * workspace's stage rules): a close reason, MEDDPICC evidence, use cases, a value, the first-year ACV.
  */
 export function StageMoveDialog({ move, options, onClose }: Props) {
   const to = move?.to ?? "";
@@ -40,19 +40,24 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   const asksReason = needsReason || hasFlag(options?.stage_rules, to, "asks_close_reason");
   const needsUseCase = hasFlag(options?.stage_rules, to, "requires_use_case");
   const needsAcv = hasFlag(options?.stage_rules, to, "requires_first_year_acv");
+  // The ACV step asks for the value itself when the deal has none, so the value rule only asks on its own.
+  const valueRule = hasFlag(options?.stage_rules, to, "requires_value") && !needsAcv;
   const gates = useMemo(() => gateKeys(options, to), [options, to]);
-  const detail = useGetDeal(move?.deal.id ?? "", { query: { enabled: Boolean(move && (gates.length || needsAcv)) } });
+  const detail = useGetDeal(move?.deal.id ?? "", { query: { enabled: Boolean(move && (gates.length || needsAcv || valueRule)) } });
+  const needsValue = valueRule && Boolean(detail.data) && !(Number(detail.data?.value) > 0);
   const { data: me } = useMe();
   const [reason, setReason] = useState("");
   const [reasonDetail, setReasonDetail] = useState("");
   const [useCases, setUseCases] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, GateNote>>({});
   const [acv, setAcv] = useState<AcvDraft>({ acv: "", value: "" });
+  const [value, setValue] = useState("");
   const save = useMoveDeal();
 
   useEffect(() => {
     setReason("");
     setReasonDetail("");
+    setValue("");
     setUseCases(move?.deal.use_case ?? []);
   }, [move]);
   useEffect(() => {
@@ -65,7 +70,9 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
 
   if (!move) return null;
   const acvCheck = needsAcv && detail.data ? checkAcv(detail.data, acvRecorder(me, detail.data), acv) : null;
-  const blocked = (needsReason && !reason) || (needsUseCase && useCases.length === 0) || (needsAcv && !acvCheck?.ready);
+  const amount = Number(value.replace(/[^0-9.]/g, ""));
+  const blocked =
+    (needsReason && !reason) || (needsUseCase && useCases.length === 0) || (needsAcv && !acvCheck?.ready) || (valueRule && detail.isLoading) || (needsValue && !(amount > 0));
   const confirm = () =>
     save.mutate(
       {
@@ -79,6 +86,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
         notes: Object.values(notes),
         useCases: needsUseCase ? mergeUseCases(useCases, detail.data?.use_case ?? move.deal.use_case, move.deal.use_case) : undefined,
         credit: acvCheck?.write ?? undefined,
+        value: needsValue ? amount : undefined,
       },
       { onSuccess: onClose },
     );
@@ -127,6 +135,11 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
             <p className="text-sm text-danger">The deal&apos;s value didn&apos;t load, and this stage needs its first-year ACV. Close this and try again.</p>
           )
         ) : null}
+        {needsValue ? (
+          <Field label={`Deal value (${detail.data?.currency ?? "USD"})`} hint="This stage needs a value, so the pipeline and the forecast have a number. A fair estimate is fine.">
+            <Input inputMode="decimal" autoFocus value={value} placeholder="e.g. 150000" onChange={(event) => setValue(event.target.value)} />
+          </Field>
+        ) : null}
         {needsUseCase ? (
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-fg">Use cases (at least one)</span>
@@ -162,7 +175,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
             </div>
           )
         ) : null}
-        {!asksReason && !needsUseCase && !needsAcv && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
+        {!asksReason && !needsUseCase && !needsAcv && !needsValue && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
       </div>
     </Dialog>
   );

@@ -15,6 +15,8 @@ from sqlalchemy import JSON, String, Text, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.meetings import recordings as tldv
+from gtm.modules.meetings import repo as meetings_repo
 from gtm.modules.research.sources import Registry, Source
 from gtm.platform.domains import is_ours
 from gtm.platform.types import utc_now_naive
@@ -23,11 +25,13 @@ ACTIVITIES = _activities = table(
     "activities", column("id", UUID), column("contact_id", UUID), column("deal_id", UUID), column("type", String), column("source", String),
     column("created_at"), column("content", Text), column("ai_summary", Text), column("email_subject", String), column("email_from", String),
     column("call_outcome", String), column("call_duration"), column("metadata", JSON), column("created_by_id", UUID),
+    column("external_source_id", String),
 )  # fmt: skip
 _recordings = table("call_recordings", column("id", UUID), column("contact_id", UUID), column("created_at"), column("transcript", Text),
                     column("ai_summary", Text), column("ai_disposition", String), column("status", String), column("deleted_at"))  # fmt: skip
 _meetings = table("meetings", column("id", UUID), column("title", String), column("scheduled_at"), column("status", String), column("ai_summary", Text),
-                  column("raw_notes", Text), column("next_steps", Text), column("attendees", JSON), column("is_internal"))  # fmt: skip
+                  column("raw_notes", Text), column("next_steps", Text), column("attendees", JSON), column("is_internal"), column("company_id", UUID),
+                  column("external_source", String))  # fmt: skip
 
 LIMIT = 12
 EXCERPT = 900  # characters of a note or summary
@@ -79,7 +83,9 @@ async def for_prospect(session: AsyncSession, prospect_id: uuid.UUID, email: str
     history = History()
     ref = {"type": "prospect", "id": str(prospect_id)}
     rows = (await session.execute(
-        select(a).where(a.c.contact_id == prospect_id, a.c.type.in_(("call", "transcript", "email", "note", "linkedin", "whatsapp")))
+        # tl;dv's own "meeting" and "transcript" activities repeat the meeting row below, which carries the recording.
+        select(a).where(a.c.contact_id == prospect_id, a.c.type.in_(("call", "transcript", "email", "note", "linkedin", "whatsapp")),
+                        or_(a.c.external_source_id.is_(None), ~a.c.external_source_id.like("tldv:%")))
         .order_by(a.c.created_at.desc()).limit(limit * 3)
     )).all()  # fmt: skip
     calls: dict[str, dict] = {}
@@ -124,12 +130,18 @@ async def for_prospect(session: AsyncSession, prospect_id: uuid.UUID, email: str
     attending = [_meetings.c.attendees.cast(String).contains(str(prospect_id))]
     if email:
         attending.append(func.lower(_meetings.c.attendees.cast(String)).contains(email.strip().lower()))
-    meetings = (await session.execute(
+    found = (await session.execute(
         select(_meetings).where(or_(*attending), _meetings.c.is_internal.is_not(True), _meetings.c.scheduled_at.is_not(None))
-        .order_by(_meetings.c.scheduled_at.desc()).limit(4)
+        .order_by(_meetings.c.scheduled_at.desc()).limit(8)
     )).all()  # fmt: skip
+    # A call tl;dv recorded is two rows (the calendar's and tl;dv's): list it once, as the calendar meeting with what was said.
+    twins = tldv.pair(found, await meetings_repo.internal_domains(session))
+    by_id = {m.id: m for m in found}
+    meetings = [m for m in found if not (tldv.is_recording(m) and m.id in twins)][:4]
     for m in meetings:
-        said = _squash(" · ".join(str(p) for p in (m.ai_summary, m.raw_notes, f"Next steps: {m.next_steps}" if m.next_steps else None) if p), EXCERPT)
+        recorded = by_id.get(twins.get(m.id))
+        notes = [m.ai_summary, m.raw_notes, m.next_steps] if (m.ai_summary or m.raw_notes) else [recorded.ai_summary, recorded.raw_notes, recorded.next_steps] if recorded else []
+        said = _squash(" · ".join(str(p) for p in (notes[0], notes[1], f"Next steps: {notes[2]}" if notes[2] else None) if p), EXCERPT) if notes else ""
         when = m.scheduled_at
         history.meetings += (m.status or "scheduled").lower() not in ("cancelled", "canceled", "rescheduled", "no_show") and when <= utc_now_naive()
         history.touches.append(Touch(when, f"crm:meeting:{m.id}", f"Meeting · {m.title or 'Meeting'} · {when:%d %b %Y} ({m.status or 'scheduled'})", said))

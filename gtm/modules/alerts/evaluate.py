@@ -19,6 +19,7 @@ from gtm.modules.plan.calendar import month_of
 from gtm.modules.plan.first_meetings import Context
 from gtm.modules.plan.first_meetings import load as load_first_meetings
 from gtm.modules.plan.schemas import FirstMeeting, Scorecard
+from gtm.modules.alerts import trends
 from gtm.modules.alerts.schemas import Alert, AlertTask
 from gtm.platform.identity import UserRecord
 
@@ -259,6 +260,18 @@ async def plan_watch(run: Run, s: dict[str, Any]) -> list[Alert]:
     return out
 
 
+async def team_activity_drop(run: Run, s: dict[str, Any]) -> list[Alert]:
+    if run.local.weekday() != int(s["weekday"]) or run.local.hour < 9:
+        return []
+    notify = _to(run, _ids(s["notify"]))
+    lines = await trends.team_activity(run.session, run.local, run.ctx.tz, float(s["drop_percent"])) if notify else []
+    if not lines:
+        return []
+    body = ". ".join(lines) + ". Sales Analytics has it by rep."
+    return [Alert(user, "team_activity_drop", "The team's activity is falling", body, f"alert:team_activity:{_week(run.local.date())}",
+                  {"url": "/sales-analytics"}) for user in notify]  # fmt: skip
+
+
 CHECKS = {
     "lead_waiting": lead_waiting,
     "first_meeting_unmarked": first_meeting_unmarked,
@@ -268,6 +281,7 @@ CHECKS = {
     "sdr_behind_pace": sdr_behind_pace,
     "plan_milestone": plan_milestone,
     "plan_watch": plan_watch,
+    "team_activity_drop": team_activity_drop,
 }
 
 

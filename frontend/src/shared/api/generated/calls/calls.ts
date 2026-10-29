@@ -30,6 +30,8 @@ import type {
   CallPrepView,
   HTTPValidationError,
   ListCallsParams,
+  PrepContext,
+  PrepNotesIn,
   Recording,
   ResearchRun
 } from '.././model';
@@ -519,6 +521,253 @@ export const useStartCallPrep = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getStartCallPrepMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What our prep would read about this person (their record, the account's research, every call, email and meeting with
+them, Beacon's knowledge), written as a prompt to take to your own AI. No AI runs here; copying it costs nothing.
+ * @summary Get Call Prep Context
+ */
+export const getGetCallPrepContextUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/calls/prep/${prospectId}/context`
+}
+
+export const getCallPrepContext = async (prospectId: string, options?: RequestInit): Promise<PrepContext> => {
+  
+  return apiFetch<PrepContext>(getGetCallPrepContextUrl(prospectId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetCallPrepContextQueryKey = (prospectId?: string,) => {
+    return [
+    `/api/v2/calls/prep/${prospectId}/context`
+    ] as const;
+    }
+
+    
+export const getGetCallPrepContextQueryOptions = <TData = Awaited<ReturnType<typeof getCallPrepContext>>, TError = HTTPValidationError>(prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrepContext>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCallPrepContextQueryKey(prospectId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallPrepContext>>> = ({ signal }) => getCallPrepContext(prospectId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallPrepContext>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCallPrepContextQueryResult = NonNullable<Awaited<ReturnType<typeof getCallPrepContext>>>
+export type GetCallPrepContextQueryError = HTTPValidationError
+
+
+export function useGetCallPrepContext<TData = Awaited<ReturnType<typeof getCallPrepContext>>, TError = HTTPValidationError>(
+ prospectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrepContext>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCallPrepContext>>,
+          TError,
+          Awaited<ReturnType<typeof getCallPrepContext>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCallPrepContext<TData = Awaited<ReturnType<typeof getCallPrepContext>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrepContext>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCallPrepContext>>,
+          TError,
+          Awaited<ReturnType<typeof getCallPrepContext>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCallPrepContext<TData = Awaited<ReturnType<typeof getCallPrepContext>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrepContext>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Call Prep Context
+ */
+
+export function useGetCallPrepContext<TData = Awaited<ReturnType<typeof getCallPrepContext>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrepContext>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCallPrepContextQueryOptions(prospectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Take the pasted prep notes off this person (they stay on record, hidden).
+ * @summary Remove Call Prep Notes
+ */
+export const getRemoveCallPrepNotesUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/calls/prep/${prospectId}/notes`
+}
+
+export const removeCallPrepNotes = async (prospectId: string, options?: RequestInit): Promise<CallPrepView> => {
+  
+  return apiFetch<CallPrepView>(getRemoveCallPrepNotesUrl(prospectId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getRemoveCallPrepNotesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeCallPrepNotes>>, TError,{prospectId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeCallPrepNotes>>, TError,{prospectId: string}, TContext> => {
+
+const mutationKey = ['removeCallPrepNotes'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeCallPrepNotes>>, {prospectId: string}> = (props) => {
+          const {prospectId} = props ?? {};
+
+          return  removeCallPrepNotes(prospectId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveCallPrepNotesMutationResult = NonNullable<Awaited<ReturnType<typeof removeCallPrepNotes>>>
+    
+    export type RemoveCallPrepNotesMutationError = HTTPValidationError
+
+    /**
+ * @summary Remove Call Prep Notes
+ */
+export const useRemoveCallPrepNotes = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeCallPrepNotes>>, TError,{prospectId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeCallPrepNotes>>,
+        TError,
+        {prospectId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRemoveCallPrepNotesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Keep your own prep notes for calling this person, pasted from wherever you gathered them. Saving again replaces them;
+the team sees who added them and when.
+ * @summary Save Call Prep Notes
+ */
+export const getSaveCallPrepNotesUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/calls/prep/${prospectId}/notes`
+}
+
+export const saveCallPrepNotes = async (prospectId: string,
+    prepNotesIn: PrepNotesIn, options?: RequestInit): Promise<CallPrepView> => {
+  
+  return apiFetch<CallPrepView>(getSaveCallPrepNotesUrl(prospectId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      prepNotesIn,)
+  }
+);}
+
+
+
+
+export const getSaveCallPrepNotesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveCallPrepNotes>>, TError,{prospectId: string;data: PrepNotesIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveCallPrepNotes>>, TError,{prospectId: string;data: PrepNotesIn}, TContext> => {
+
+const mutationKey = ['saveCallPrepNotes'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveCallPrepNotes>>, {prospectId: string;data: PrepNotesIn}> = (props) => {
+          const {prospectId,data} = props ?? {};
+
+          return  saveCallPrepNotes(prospectId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveCallPrepNotesMutationResult = NonNullable<Awaited<ReturnType<typeof saveCallPrepNotes>>>
+    export type SaveCallPrepNotesMutationBody = PrepNotesIn
+    export type SaveCallPrepNotesMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Call Prep Notes
+ */
+export const useSaveCallPrepNotes = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveCallPrepNotes>>, TError,{prospectId: string;data: PrepNotesIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveCallPrepNotes>>,
+        TError,
+        {prospectId: string;data: PrepNotesIn},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveCallPrepNotesMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

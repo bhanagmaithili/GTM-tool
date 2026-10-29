@@ -8,6 +8,7 @@ import type { MeetingListItemAccount } from './meetingListItemAccount';
 import type { MeetingAttendee } from './meetingAttendee';
 import type { MeetingListItemCallLevel } from './meetingListItemCallLevel';
 import type { MeetingListItemDeal } from './meetingListItemDeal';
+import type { MeetingListItemHeldFrom } from './meetingListItemHeldFrom';
 import type { MeetingListItemJoinUrl } from './meetingListItemJoinUrl';
 import type { MeetingPrep } from './meetingPrep';
 import type { MeetingListItemRep } from './meetingListItemRep';
@@ -26,6 +27,8 @@ export interface MeetingListItem {
   deal: MeetingListItemDeal;
   external_count: number;
   has_recording: boolean;
+  /** Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it. */
+  held_from?: MeetingListItemHeldFrom;
   id: string;
   internal: boolean;
   join_url: MeetingListItemJoinUrl;

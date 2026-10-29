@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { CalendarDays, Linkedin, Mail, MessageSquare, Phone, Sparkles, type LucideIcon } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import type { TimelineEvent, TimelinePage } from "@/shared/api/generated/model";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
@@ -17,6 +18,8 @@ function EventRow({ event, showProspect }: { event: TimelineEvent; showProspect:
   const Icon = ICONS[event.kind] ?? Sparkles;
   const duration = typeof event.details.call_duration === "number" ? Math.round(event.details.call_duration / 60) : null;
   const context = [event.actor?.name, showProspect ? event.prospect?.name : null, event.deal?.name].filter(Boolean).join(" · ");
+  // A meeting opens its page, where the prep, the recording and the result are.
+  const meetingId = event.kind === "meeting" && event.id.startsWith("meeting:") ? event.id.slice("meeting:".length) : null;
   return (
     <li className="group/event relative flex gap-3 pb-6 last:pb-0">
       {/* The rail joining one event to the next. */}
@@ -26,10 +29,17 @@ function EventRow({ event, showProspect }: { event: TimelineEvent; showProspect:
       </span>
       <div className="min-w-0 flex-1 pt-0.5">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="font-medium text-fg">{event.title}</span>
+          {meetingId ? (
+            <Link to={`/meetings/${meetingId}`} className="font-medium text-fg hover:underline">
+              {event.title}
+            </Link>
+          ) : (
+            <span className="font-medium text-fg">{event.title}</span>
+          )}
           <span className="text-xs text-fg-subtle">
             {humanize(event.kind)}
             {duration ? ` · ${duration} min` : ""}
+            {event.details.recorded ? " · recorded by tl;dv" : ""}
           </span>
           <Tooltip content={formatDateTime(event.occurred_at)}>
             <span className="ml-auto text-xs whitespace-nowrap text-fg-subtle">{formatRelative(event.occurred_at)}</span>

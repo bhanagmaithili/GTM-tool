@@ -9,13 +9,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
 from gtm.modules.accounts import opportunity, service
-from gtm.modules.accounts.briefing import AccountBrief, account_brief
 from gtm.modules.accounts.engagement import account_engagement
 from gtm.modules.accounts.export import MAX_ROWS, export_csv
 from gtm.modules.accounts.facets import CONTINENT_LABELS, VERDICT_LABELS
 from gtm.modules.accounts.intent import account_signals
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.repo import AccountFilters
+from gtm.modules.meetings import records as meeting_records
+from gtm.modules.meetings.records import RecordMeetings
 from gtm.modules.research import account as account_research_run
 from gtm.modules.research import budget as research_budget
 from gtm.modules.research import runs as research_runs
@@ -45,7 +46,7 @@ from gtm.platform.schemas import HistoryEntry
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import BackgroundSessions, DbSession
 from gtm.platform import access_log
-from gtm.platform.errors import Forbidden, Unprocessable
+from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.pagination import Page, Paging
 from gtm.platform.types import utc_now_naive
 
@@ -197,16 +198,20 @@ async def get_account_engagement(account_id: uuid.UUID, session: DbSession, _act
     return await account_engagement(session, account_id)
 
 
+@router.get("/{account_id}/meetings", response_model=RecordMeetings)
+async def get_account_meetings(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> RecordMeetings:
+    """The account's meetings and its deals': what's coming up, and what happened at each call, with who was there, who
+    spoke, tl;dv's notes, the next steps and the result. A recorded call shows once, as its calendar meeting."""
+    account = await session.get(AccountRecord, account_id)
+    if account is None or account.deleted_at is not None:
+        raise NotFound("This account doesn't exist or was deleted.")
+    return await meeting_records.for_record(session, meeting_records.account_scope(account_id), utc_now_naive())
+
+
 @router.get("/{account_id}/signals", response_model=AccountSignals)
 async def get_account_signals(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountSignals:
     """Recotap intent, news, the research's buying signals and warm intros."""
     return await account_signals(session, account_id)
-
-
-@router.get("/{account_id}/brief", response_model=AccountBrief | None)
-async def get_account_brief(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountBrief | None:
-    """The AI-written account brief the team shares, or null until someone writes one."""
-    return await account_brief(session, account_id)
 
 
 @router.get("/{account_id}/research", response_model=AccountResearchView)

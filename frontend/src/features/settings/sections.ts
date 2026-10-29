@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Clock, Layers, ListChecks, Mail, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, CalendarClock, Clock, Layers, ListChecks, Mail, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -18,6 +18,7 @@ export type SectionKey =
   | "reports"
   | "integrations"
   | "ai"
+  | "adoption"
   | "health"
   | "trash"
   | "audit"
@@ -193,6 +194,15 @@ export const SECTIONS: SectionInfo[] = [
     icon: BrainCircuit,
     summary: "What AI costs and who uses it; Zippy's monthly limit and what it knows about Beacon.",
     keywords: "ai usage cost spend tokens claude zippy budget limit audit model company context prompt",
+    access: "admin",
+  },
+  {
+    key: "adoption",
+    label: "Feature use",
+    group: "Admin tools",
+    icon: BarChart2,
+    summary: "Which parts of the CRM each role uses, and which nobody opens.",
+    keywords: "adoption usage features pages analytics engagement who uses logins activity",
     access: "admin",
   },
   {

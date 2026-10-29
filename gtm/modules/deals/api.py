@@ -11,6 +11,8 @@ from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions
 from gtm.modules.engagement import service as engagement_service
 from gtm.modules.engagement import store as engagement_store
 from gtm.modules.engagement.schemas import EngagementDetail, State
+from gtm.modules.meetings import records as meeting_records
+from gtm.modules.meetings.records import RecordMeetings
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.schemas import HistoryEntry
@@ -89,6 +91,14 @@ async def get_deal_engagement(deal_id: uuid.UUID, session: DbSession, _actor: Cu
     await record.require_deal(session, deal_id)
     now = utc_now_naive()
     return await engagement_service.detail(session, await engagement_store.deal(session, deal_id, now), now)
+
+
+@router.get("/{deal_id}/meetings", response_model=RecordMeetings)
+async def get_deal_meetings(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> RecordMeetings:
+    """The deal's meetings: what's coming up, and what happened at each call, with who was there, who spoke, tl;dv's
+    notes, the next steps and the result. A recorded call shows once, as its calendar meeting."""
+    await record.require_deal(session, deal_id)
+    return await meeting_records.for_record(session, meeting_records.deal_scope(deal_id), utc_now_naive())
 
 
 @router.get("/{deal_id}/history", response_model=list[HistoryEntry])

@@ -35,7 +35,8 @@ import type {
   ProspectHistoryEntry,
   ProspectOptions,
   ProspectPatch,
-  ProspectSummary
+  ProspectSummary,
+  RecordMeetings
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -848,6 +849,108 @@ export function useGetProspectHistory<TData = Awaited<ReturnType<typeof getProsp
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetProspectHistoryQueryOptions(prospectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The meetings they were invited to: what's coming up, and what happened at each call, with who was there, who spoke,
+tl;dv's notes, the next steps and the result. A recorded call shows once, as its calendar meeting.
+ * @summary Get Prospect Meetings
+ */
+export const getGetProspectMeetingsUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/${prospectId}/meetings`
+}
+
+export const getProspectMeetings = async (prospectId: string, options?: RequestInit): Promise<RecordMeetings> => {
+  
+  return apiFetch<RecordMeetings>(getGetProspectMeetingsUrl(prospectId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectMeetingsQueryKey = (prospectId?: string,) => {
+    return [
+    `/api/v2/prospects/${prospectId}/meetings`
+    ] as const;
+    }
+
+    
+export const getGetProspectMeetingsQueryOptions = <TData = Awaited<ReturnType<typeof getProspectMeetings>>, TError = HTTPValidationError>(prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectMeetings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectMeetingsQueryKey(prospectId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectMeetings>>> = ({ signal }) => getProspectMeetings(prospectId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectMeetings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectMeetingsQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectMeetings>>>
+export type GetProspectMeetingsQueryError = HTTPValidationError
+
+
+export function useGetProspectMeetings<TData = Awaited<ReturnType<typeof getProspectMeetings>>, TError = HTTPValidationError>(
+ prospectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectMeetings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectMeetings>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectMeetings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectMeetings<TData = Awaited<ReturnType<typeof getProspectMeetings>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectMeetings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectMeetings>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectMeetings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectMeetings<TData = Awaited<ReturnType<typeof getProspectMeetings>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectMeetings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect Meetings
+ */
+
+export function useGetProspectMeetings<TData = Awaited<ReturnType<typeof getProspectMeetings>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectMeetings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectMeetingsQueryOptions(prospectId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

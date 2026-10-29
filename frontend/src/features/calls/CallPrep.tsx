@@ -3,7 +3,16 @@ import { AlertTriangle, Copy, RefreshCw, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 import { Cites, Points, Sources } from "@/features/research/Citations";
-import { getGetCallPrepQueryKey, startCallPrep, useGetCallPrep } from "@/shared/api/generated/calls/calls";
+import { PrepNotes } from "@/features/research/PrepNotes";
+import {
+  getCallPrepContext,
+  getGetCallPrepQueryKey,
+  removeCallPrepNotes,
+  saveCallPrepNotes,
+  startCallPrep,
+  useGetCallPrep,
+} from "@/shared/api/generated/calls/calls";
+import type { CallPrepView } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
 import { Button, Skeleton, Spinner, Tag, Tooltip, toast } from "@/shared/ui";
@@ -29,7 +38,8 @@ function Say({ label, text, copyable }: { label: string; text: string; copyable?
 }
 
 /** The researched prep for this call: what to glance at when it connects, more on request, every fact numbered to its source.
- * Nothing is prepared on its own: each prep costs AI, so the rep asks for it (and admins see every run in Settings → AI usage). */
+ * Nothing is prepared on its own: each prep costs AI, so the rep asks for it (and admins see every run in Settings → AI usage).
+ * A rep can keep their own notes beside it instead, pasted from wherever they gathered them. */
 export function CallPrep({ prospectId, now }: { prospectId: string; now: Date }) {
   const queryClient = useQueryClient();
   const prep = useGetCallPrep(prospectId, { query: { refetchInterval: (query) => (query.state.data?.run?.status === "running" ? 4000 : false) } });
@@ -48,9 +58,20 @@ export function CallPrep({ prospectId, now }: { prospectId: string; now: Date })
 
   const view = prep.data;
   const running = view?.run?.status === "running";
+  const show = (next: CallPrepView) => queryClient.setQueryData(getGetCallPrepQueryKey(prospectId), next);
 
   if (prep.isLoading) return <Skeleton className="h-40" />;
   if (!view) return null;
+  const notes = (
+    <PrepNotes
+      notes={view.notes}
+      save={(text) => saveCallPrepNotes(prospectId, { text }).then(show)}
+      remove={() => removeCallPrepNotes(prospectId).then(show)}
+      context={() => getCallPrepContext(prospectId)}
+      canEdit
+      now={now}
+    />
+  );
   const brief = view.brief;
   const sources = new Map(view.sources.map((source) => [source.n, source]));
 
@@ -66,16 +87,19 @@ export function CallPrep({ prospectId, now }: { prospectId: string; now: Date })
       );
     }
     return (
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2.5">
-        <Sparkles aria-hidden className="size-4 text-accent" />
-        <span className="min-w-0 flex-1 text-fg-muted">{blocked ?? (view.run?.status === "failed" ? `The prep didn't finish: ${view.run.error}` : "No prep yet.")}</span>
-        {blocked ? null : (
-          <Tooltip content="Researches them and builds on what we know: about a minute and roughly $0.30 of AI, counted to your monthly allowance">
-            <Button size="sm" onClick={() => void prepare()}>
-              <Sparkles /> Prepare the call
-            </Button>
-          </Tooltip>
-        )}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2.5">
+          <Sparkles aria-hidden className="size-4 text-accent" />
+          <span className="min-w-0 flex-1 text-fg-muted">{blocked ?? (view.run?.status === "failed" ? `The prep didn't finish: ${view.run.error}` : "No prep yet.")}</span>
+          {blocked ? null : (
+            <Tooltip content="Researches them and builds on what we know: about a minute and roughly $0.30 of AI, counted to your monthly allowance">
+              <Button size="sm" onClick={() => void prepare()}>
+                <Sparkles /> Prepare the call
+              </Button>
+            </Tooltip>
+          )}
+        </div>
+        {notes}
       </div>
     );
   }
@@ -99,6 +123,7 @@ export function CallPrep({ prospectId, now }: { prospectId: string; now: Date })
         )}
       </div>
 
+      {notes}
       <div className="font-medium text-fg">
         <Points claims={brief.glance} sources={sources} />
       </div>

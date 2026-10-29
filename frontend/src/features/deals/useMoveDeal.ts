@@ -26,6 +26,8 @@ export interface Move {
   notes?: GateNote[];
   /** The deal's use cases after the move, when the stage asks for them. */
   useCases?: string[];
+  /** The deal's value, when the stage needs one and the deal had none. */
+  value?: number;
   /** The first-year ACV (and the value, when the deal had none), when the stage asks for it. */
   credit?: { value: number | null; firstYearAcv: number };
 }
@@ -47,6 +49,7 @@ export function useMoveDeal() {
   const refresh = useRefreshDeals();
   return useMutation({
     mutationFn: async (move: Move) => {
+      if (move.value !== undefined) await updateDeal(move.dealId, { value: move.value });
       if (move.credit) {
         if (move.credit.value !== null) await updateDeal(move.dealId, { value: move.credit.value });
         await setDealCredit(move.dealId, { first_year_acv: move.credit.firstYearAcv });

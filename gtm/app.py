@@ -6,6 +6,7 @@ from fastapi.routing import APIRoute
 
 from gtm.modules.access.api import router as access_router
 from gtm.modules.accounts.api import router as accounts_router
+from gtm.modules.adoption.api import router as adoption_router
 from gtm.modules.admin.api import router as admin_router
 from gtm.modules.alerts.api import router as alerts_router
 from gtm.modules.analytics.api import router as analytics_router
@@ -60,6 +61,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     mailboxes_router,
     knowledge_router,
     reports_router,
+    adoption_router,
 )
 
 

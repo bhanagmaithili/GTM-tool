@@ -5,10 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { CatchUp } from './catchUp';
+import type { CloseDate } from './closeDate';
 import type { DayCounts } from './dayCounts';
 import type { DealAttention } from './dealAttention';
 import type { FirstMeeting } from './firstMeeting';
 import type { FollowUp } from './followUp';
+import type { InboxItem } from './inboxItem';
 import type { Meeting } from './meeting';
 import type { NewLead } from './newLead';
 import type { PersonRef } from './personRef';
@@ -21,12 +23,16 @@ import type { TaskItem } from './taskItem';
  */
 export interface MyDay {
   catch_up: CatchUp;
+  /** Your deals the forecast can't place: the close date has passed, or there's none in a stage that has one. Oldest first. */
+  close_dates: CloseDate[];
   counts: DayCounts;
   date: string;
   deals: DealAttention[];
   /** Held first meetings waiting on your call for the sales plan (you're their AE), oldest first: qualified or not decides the SDR's points. */
   first_meetings: FirstMeeting[];
   followups: FollowUp[];
+  /** Your inbox's Needs action, open and under two weeks old, apart from what My day lists itself (follow-ups, next steps, suggested deals). Private: empty when an admin opens someone else's day. */
+  inbox: InboxItem[];
   meetings: Meeting[];
   new_leads: NewLead[];
   person: PersonRef;

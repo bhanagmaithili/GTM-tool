@@ -30,6 +30,8 @@ import type {
   MeetingList,
   MeetingOptions,
   MeetingPrepView,
+  PrepContext,
+  PrepNotesIn,
   ResearchRun
 } from '.././model';
 
@@ -527,6 +529,253 @@ export const useStartMeetingPrep = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getStartMeetingPrepMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What our prep would read about this meeting (who's coming and our history with each, the deal, earlier meetings, the
+account's research, Beacon's knowledge), written as a prompt to take to your own AI. No AI runs here; copying it costs nothing.
+ * @summary Get Meeting Prep Context
+ */
+export const getGetMeetingPrepContextUrl = (meetingId: string,) => {
+
+
+  
+
+  return `/api/v2/meetings/${meetingId}/prep/context`
+}
+
+export const getMeetingPrepContext = async (meetingId: string, options?: RequestInit): Promise<PrepContext> => {
+  
+  return apiFetch<PrepContext>(getGetMeetingPrepContextUrl(meetingId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMeetingPrepContextQueryKey = (meetingId?: string,) => {
+    return [
+    `/api/v2/meetings/${meetingId}/prep/context`
+    ] as const;
+    }
+
+    
+export const getGetMeetingPrepContextQueryOptions = <TData = Awaited<ReturnType<typeof getMeetingPrepContext>>, TError = HTTPValidationError>(meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrepContext>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMeetingPrepContextQueryKey(meetingId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeetingPrepContext>>> = ({ signal }) => getMeetingPrepContext(meetingId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(meetingId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrepContext>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMeetingPrepContextQueryResult = NonNullable<Awaited<ReturnType<typeof getMeetingPrepContext>>>
+export type GetMeetingPrepContextQueryError = HTTPValidationError
+
+
+export function useGetMeetingPrepContext<TData = Awaited<ReturnType<typeof getMeetingPrepContext>>, TError = HTTPValidationError>(
+ meetingId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrepContext>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeetingPrepContext>>,
+          TError,
+          Awaited<ReturnType<typeof getMeetingPrepContext>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMeetingPrepContext<TData = Awaited<ReturnType<typeof getMeetingPrepContext>>, TError = HTTPValidationError>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrepContext>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeetingPrepContext>>,
+          TError,
+          Awaited<ReturnType<typeof getMeetingPrepContext>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMeetingPrepContext<TData = Awaited<ReturnType<typeof getMeetingPrepContext>>, TError = HTTPValidationError>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrepContext>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Meeting Prep Context
+ */
+
+export function useGetMeetingPrepContext<TData = Awaited<ReturnType<typeof getMeetingPrepContext>>, TError = HTTPValidationError>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrepContext>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMeetingPrepContextQueryOptions(meetingId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Take the pasted prep notes off this meeting (they stay on record, hidden).
+ * @summary Remove Meeting Prep Notes
+ */
+export const getRemoveMeetingPrepNotesUrl = (meetingId: string,) => {
+
+
+  
+
+  return `/api/v2/meetings/${meetingId}/prep/notes`
+}
+
+export const removeMeetingPrepNotes = async (meetingId: string, options?: RequestInit): Promise<MeetingPrepView> => {
+  
+  return apiFetch<MeetingPrepView>(getRemoveMeetingPrepNotesUrl(meetingId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getRemoveMeetingPrepNotesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMeetingPrepNotes>>, TError,{meetingId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeMeetingPrepNotes>>, TError,{meetingId: string}, TContext> => {
+
+const mutationKey = ['removeMeetingPrepNotes'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeMeetingPrepNotes>>, {meetingId: string}> = (props) => {
+          const {meetingId} = props ?? {};
+
+          return  removeMeetingPrepNotes(meetingId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveMeetingPrepNotesMutationResult = NonNullable<Awaited<ReturnType<typeof removeMeetingPrepNotes>>>
+    
+    export type RemoveMeetingPrepNotesMutationError = HTTPValidationError
+
+    /**
+ * @summary Remove Meeting Prep Notes
+ */
+export const useRemoveMeetingPrepNotes = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMeetingPrepNotes>>, TError,{meetingId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeMeetingPrepNotes>>,
+        TError,
+        {meetingId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRemoveMeetingPrepNotesMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Keep your own prep notes for this meeting, pasted from wherever you gathered them. Saving again replaces them; the team
+sees who added them and when.
+ * @summary Save Meeting Prep Notes
+ */
+export const getSaveMeetingPrepNotesUrl = (meetingId: string,) => {
+
+
+  
+
+  return `/api/v2/meetings/${meetingId}/prep/notes`
+}
+
+export const saveMeetingPrepNotes = async (meetingId: string,
+    prepNotesIn: PrepNotesIn, options?: RequestInit): Promise<MeetingPrepView> => {
+  
+  return apiFetch<MeetingPrepView>(getSaveMeetingPrepNotesUrl(meetingId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      prepNotesIn,)
+  }
+);}
+
+
+
+
+export const getSaveMeetingPrepNotesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMeetingPrepNotes>>, TError,{meetingId: string;data: PrepNotesIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMeetingPrepNotes>>, TError,{meetingId: string;data: PrepNotesIn}, TContext> => {
+
+const mutationKey = ['saveMeetingPrepNotes'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMeetingPrepNotes>>, {meetingId: string;data: PrepNotesIn}> = (props) => {
+          const {meetingId,data} = props ?? {};
+
+          return  saveMeetingPrepNotes(meetingId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMeetingPrepNotesMutationResult = NonNullable<Awaited<ReturnType<typeof saveMeetingPrepNotes>>>
+    export type SaveMeetingPrepNotesMutationBody = PrepNotesIn
+    export type SaveMeetingPrepNotesMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Meeting Prep Notes
+ */
+export const useSaveMeetingPrepNotes = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMeetingPrepNotes>>, TError,{meetingId: string;data: PrepNotesIn}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveMeetingPrepNotes>>,
+        TError,
+        {meetingId: string;data: PrepNotesIn},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveMeetingPrepNotesMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

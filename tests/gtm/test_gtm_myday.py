@@ -63,6 +63,41 @@ async def test_todays_follow_ups_and_tasks_are_listed_and_week_old_ones_wait_for
     assert badge == {"due_now": 4} == {"due_now": len(body["followups"]) + len(body["tasks"])}
 
 
+async def test_a_follow_up_is_met_by_our_email_a_linkedin_message_or_a_meeting_not_by_theirs_or_a_campaign(api, db_session):
+    me = await make_user(db_session, role="sdr", email="riley@beacon.li")
+    account = await make_account(db_session, name="Touch Co")
+    now = local_day("UTC").now
+    due = now - timedelta(days=1)
+
+    async def prospect(first_name):
+        email = f"{first_name.lower()}@touch.example"
+        return await make_prospect(db_session, account, first_name=first_name, email=email, sdr_id=me, next_followup_at=due), email
+
+    emailed, _ = await prospect("Emailed")
+    messaged, _ = await prospect("Messaged")
+    met, met_email = await prospect("Met")
+    replied, replied_email = await prospect("Replied")
+    campaign, _ = await prospect("Campaign")
+    earlier, _ = await prospect("Earlier")
+    await add_activity(db_session, type="email", contact_id=emailed, created_by_id=me, email_from="riley@beacon.li", created_at=now - timedelta(hours=1))
+    await add_activity(db_session, type="linkedin", contact_id=messaged, created_by_id=me, created_at=now - timedelta(hours=1))
+    await insert_row(db_session, "meetings", title="Touch Co call", scheduled_at=now - timedelta(hours=1), status="completed", is_internal=False,
+                     attendees=[{"email": met_email}], manually_linked=False)  # fmt: skip
+    # Not ours, an automatic send, and a touch from before the follow-up was set (on the call that set it) don't meet it.
+    await add_activity(db_session, type="email", contact_id=replied, created_by_id=me, email_from=replied_email, created_at=now - timedelta(hours=1))
+    await add_activity(db_session, type="email", contact_id=campaign, created_by_id=me, source="sequence", email_from="riley@beacon.li", created_at=now - timedelta(hours=1))
+    await add_activity(db_session, type="email", contact_id=earlier, created_by_id=me, email_from="riley@beacon.li", created_at=now - timedelta(hours=6))
+    await add_activity(db_session, type="call", contact_id=earlier, created_by_id=me, created_at=now - timedelta(hours=5))
+
+    open_ = [f["prospect"]["name"] for f in (await _my_day(api, me)).json()["followups"]]
+    assert sorted(open_) == ["Campaign Lee", "Earlier Lee", "Replied Lee"]
+    headers = bearer(token_for(me, "sdr"))
+    listed = (await api.get("/api/v2/prospects?followup=overdue&mine=true", headers=headers)).json()["items"]
+    assert sorted(p["name"] for p in listed) == ["Campaign Lee", "Earlier Lee", "Replied Lee"]
+    assert (await api.get(f"/api/v2/prospects/{emailed}", headers=headers)).json()["next_followup_at"] is None
+    assert (await api.get(f"/api/v2/prospects/{replied}", headers=headers)).json()["next_followup_at"] is not None
+
+
 async def test_todays_meetings_are_the_external_ones_i_own_or_that_are_on_my_deals(api, db_session):
     me, other = await make_user(db_session, role="ae"), await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Meet Co")
@@ -134,6 +169,26 @@ async def test_deals_that_need_a_move_say_why_the_most_pressing_first(api, db_se
 
     assert [d["name"] for d in deals] == ["Overdue step", "No step"]
     assert deals[0]["reasons"][0] == "next_step_overdue" and deals[1]["reasons"][0] == "no_next_step" and deals[0]["next_step"] == "Send the proposal"
+
+
+async def test_my_deals_the_forecast_cant_place_are_asked_about_oldest_first(api, db_session):
+    me, sdr = await make_user(db_session, role="ae"), await make_user(db_session, role="sdr")
+    account = await make_account(db_session, name="Dates Co")
+    today = utc_now_naive().date()
+    await make_deal(db_session, account, name="Slipped", stage="demo_done", assigned_to_id=me, close_date=today - timedelta(days=30), value=40000)
+    await make_deal(db_session, account, name="Slipped more", stage="poc_wip", assigned_to_id=me, close_date=today - timedelta(days=90))
+    await make_deal(db_session, account, name="Undated", stage="qualified_lead", assigned_to_id=me)
+    await make_deal(db_session, account, name="On track", stage="poc_wip", assigned_to_id=me, close_date=today + timedelta(days=20))
+    # A meeting-stage deal needn't have a close date yet, a closed one is done, and the SDR's aren't theirs to date.
+    await make_deal(db_session, account, name="Early", stage="demo_done", assigned_to_id=me)
+    await make_deal(db_session, account, name="Won", stage="closed_won", assigned_to_id=me, close_date=today - timedelta(days=5))
+    await make_deal(db_session, account, name="SDR's", stage="poc_wip", sdr_id=me, assigned_to_id=sdr, close_date=today - timedelta(days=5))
+
+    dates = (await _my_day(api, me, "ae")).json()["close_dates"]
+
+    assert [(d["name"], d["close_date"]) for d in dates] == [
+        ("Slipped more", str(today - timedelta(days=90))), ("Slipped", str(today - timedelta(days=30))), ("Undated", None)]
+    assert dates[1]["stage_label"] == "DEMO DONE" and dates[1]["value"] == 40000 and dates[1]["account"]["name"] == "Dates Co"
 
 
 async def test_admins_can_open_a_teammates_day_and_reps_cannot(api, db_session):

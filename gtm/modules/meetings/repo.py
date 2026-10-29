@@ -24,6 +24,7 @@ meetings = table(
     column("meeting_url", Text), column("recording_url", Text), column("intel_email_sent_at"), column("owner_user_id", UUID),
     column("synced_by_user_id", UUID), column("synced_at"), column("manually_linked", Boolean), column("is_internal", Boolean),
     column("call_level", String), column("call_level_source", String), column("call_level_set_by_id", UUID), column("call_level_set_at"),
+    column("outcome_source", String),
 )  # fmt: skip
 companies = table(
     "companies", column("id", UUID), column("name", String), column("domain", String), column("assigned_to_id", UUID), column("sdr_id", UUID),
@@ -195,6 +196,7 @@ def to_item(row: Any, attendees: list[MeetingAttendee], names: dict[uuid.UUID, s
         # tl;dv stores its recording page in meeting_url, not a link to join.
         join_url=None if source == "tldv" else (row.meeting_url or "").strip() or None, source=source, score=row.meeting_score,
         has_recording=source == "tldv" or present(row.recording_url),
+        held_from=row.outcome_source if row.outcome_source in ("recording", "stage_move", "email") else None,
     )  # fmt: skip
 
 

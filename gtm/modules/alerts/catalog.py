@@ -86,5 +86,12 @@ RULES: list[RuleDef] = [
             "Only the people below.",
             [SettingField("quota_months", "Points quota missed", "number", 3, unit="months in a row", min=2, max=12),
              SettingField("activity_months", "Activity gate missed", "number", 2, unit="months in a row", min=2, max=12), _people("notify", "Tell")]),
+    RuleDef("team_activity_drop", "The team's activity is falling",
+            "The whole team's client meetings, calls or connected calls over the last four weeks, against the four weeks before, fell by more than"
+            " the share below. Each rep's own numbers can look like a quiet week while the team's slide; this says so. Measures with under 10 in the"
+            " earlier four weeks aren't compared.",
+            "Only the people below. Checked once a week.",
+            [SettingField("weekday", "Check on", "weekday", 0), SettingField("drop_percent", "When down by", "number", 25, unit="%", min=5, max=90),
+             _people("notify", "Tell")]),
 ]
 BY_KEY = {rule.key: rule for rule in RULES}

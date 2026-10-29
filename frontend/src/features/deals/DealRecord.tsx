@@ -10,6 +10,7 @@ import { Button, Dialog, Page, Tabs, TabsContent, TabsList, TabsTrigger, toast }
 import { CallHistory } from "@/features/calls/CallHistory";
 import { CallScreen, type CallTarget } from "@/features/calls/CallScreen";
 import { StageContent } from "@/features/dataroom/StageContent";
+import { DealMeetings } from "@/features/meetings/RecordMeetings";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
 import { DealActivity } from "./DealActivity";
 import { DealDocuments } from "./DealDocuments";
@@ -104,6 +105,7 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
           MEDDPICC <span className="text-fg-subtle tabular-nums">{deal.meddpicc.score === null ? "" : `${deal.meddpicc.score}%`}</span>
         </TabsTrigger>
         <TabsTrigger value="activity">Activity</TabsTrigger>
+        <TabsTrigger value="meetings">Meetings</TabsTrigger>
         <TabsTrigger value="calls">Calls</TabsTrigger>
         <TabsTrigger value="emails">Emails</TabsTrigger>
         <TabsTrigger value="tasks">Tasks</TabsTrigger>
@@ -123,6 +125,9 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
       </TabsContent>
       <TabsContent value="activity" className="py-5">
         <DealActivity dealId={deal.id} canComment={canEdit} />
+      </TabsContent>
+      <TabsContent value="meetings" className="py-5">
+        <DealMeetings dealId={deal.id} />
       </TabsContent>
       <TabsContent value="calls" className="py-5">
         <CallHistory

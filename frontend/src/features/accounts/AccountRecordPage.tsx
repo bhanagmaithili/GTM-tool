@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 
+import { AccountMeetings } from "@/features/meetings/RecordMeetings";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
 
 import { useGetAccount, useGetAccountOptions } from "@/shared/api/generated/accounts/accounts";
@@ -27,7 +28,7 @@ import { StatusDialog } from "./StatusDialog";
 import { useAccountPatch } from "./useAccountPatch";
 import { useResearchAccount } from "./useResearchAccount";
 
-const TABS = ["overview", "activity", "prospects", "deals", "tasks", "history"] as const;
+const TABS = ["overview", "activity", "meetings", "prospects", "deals", "tasks", "history"] as const;
 type Tab = (typeof TABS)[number];
 const FIVE_MINUTES = 5 * 60_000;
 
@@ -85,6 +86,7 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
             <TabsList className="-mx-4 px-4 md:-mx-6 md:px-6">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="meetings">Meetings</TabsTrigger>
               <TabsTrigger value="prospects">
                 Prospects <span className="text-fg-subtle tabular-nums">{formatNumber(account.prospect_count)}</span>
               </TabsTrigger>
@@ -109,6 +111,9 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
             <TabsContent value="activity" className="flex flex-col gap-4 py-5">
               {canEdit ? <AccountNoteBox accountId={account.id} /> : null}
               <AccountTimeline accountId={account.id} />
+            </TabsContent>
+            <TabsContent value="meetings" className="py-5">
+              <AccountMeetings accountId={account.id} />
             </TabsContent>
             <TabsContent value="prospects" className="py-5">
               <AccountProspects account={{ id: account.id, name: account.name }} onSequence={canEdit ? () => setDialog("sequence") : undefined} />
