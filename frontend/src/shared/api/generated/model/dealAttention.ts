@@ -20,7 +20,7 @@ export interface DealAttention {
   name: string;
   next_step: DealAttentionNextStep;
   next_step_due_at: DealAttentionNextStepDueAt;
-  /** next_step_overdue, no_next_step, no_contact, stalled, no_touch */
+  /** waiting_on_us, next_step_overdue, no_next_step, no_contact, stalled, no_touch */
   reasons: string[];
   stage: string;
   value: DealAttentionValue;

@@ -1,4 +1,8 @@
-"""The rebuilt pipeline must compute what the classic board computes, deal by deal."""
+"""The rebuilt pipeline must compute what the classic board computes, deal by deal.
+
+Engagement is the exception, on purpose: the classic board counted outreach domains, unanswered calls and
+notes as the client's touches. The rebuilt rules are held by tests/gtm/test_gtm_engagement*.py instead.
+"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -14,7 +18,7 @@ from tests.gtm.factories import add_activity, link_stakeholder, make_account, ma
 from gtm.platform.types import utc_now_naive
 
 
-async def test_board_signals_match_the_classic_board(db_session):
+async def test_board_numbers_match_the_classic_board(db_session):
     now = utc_now_naive()
     account = await make_account(db_session)
     buyer = await make_prospect(db_session, account, email="ana@acme.example")
@@ -47,14 +51,11 @@ async def test_board_signals_match_the_classic_board(db_session):
         old, new = legacy[deal_id], rebuilt[deal_id]
         assert (old.days_in_stage, old.is_stalled, old.stall_threshold_days) == (new.days_in_stage, new.stalled, new.stall_threshold_days)
         assert (old.meddpicc_score, old.forecast_category, old.contact_count) == (new.meddpicc_score, new.forecast_category, new.contact_count)
-        for side in ("seller", "client"):
-            at, signal, reason = (getattr(old, f"{side}_engagement_{part}") for part in ("at", "signal", "reason"))
-            mine = getattr(new, side)
-            assert (at is None) == (mine is None), (deal_id, side)
-            if mine:
-                assert mine.at.replace(tzinfo=None) == at
-                assert (mine.label, mine.detail, mine.source_label, mine.reason) == (signal["label"], signal["detail"], signal["source_label"], reason)
     assert rebuilt[quiet].stalled and not rebuilt[won].stalled
+    # Where the classic board's engagement was wrong: the bulk mail is nobody's, the call nobody picked up is ours only.
+    busy_now = rebuilt[busy].engagement
+    assert (busy_now.state, busy_now.last_rep.label, busy_now.last_client.label) == ("engaged", "Call", "Meeting held")
+    assert rebuilt[quiet].engagement.state == "waiting_on_us" and rebuilt[won].engagement.state == "not_started"
 
 
 @pytest.mark.parametrize(

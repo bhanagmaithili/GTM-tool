@@ -25,6 +25,7 @@ import type {
   DealDocument,
   DealOptions,
   EmailThread,
+  EngagementDetail,
   HTTPValidationError,
   HistoryEntry,
   ListDealsParams
@@ -48,7 +49,7 @@ export const getListDealsUrl = (params?: ListDealsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["stage","owner","sdr","geography","tag","source","marketing","event","priority","health","close","next_step","activity","contacts"];
+    const explodeParameters = ["stage","owner","sdr","geography","tag","source","marketing","event","priority","health","close","next_step","activity","engagement","contacts"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -546,6 +547,108 @@ export function useListDealEmails<TData = Awaited<ReturnType<typeof listDealEmai
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListDealEmailsQueryOptions(dealId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * How the deal is being worked and answered: its state and why, both sides' latest touches, 12 weeks of
+touches on each side, the channels, the people answering, and the latest touches.
+ * @summary Get Deal Engagement
+ */
+export const getGetDealEngagementUrl = (dealId: string,) => {
+
+
+  
+
+  return `/api/v2/deals/${dealId}/engagement`
+}
+
+export const getDealEngagement = async (dealId: string, options?: RequestInit): Promise<EngagementDetail> => {
+  
+  return apiFetch<EngagementDetail>(getGetDealEngagementUrl(dealId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetDealEngagementQueryKey = (dealId?: string,) => {
+    return [
+    `/api/v2/deals/${dealId}/engagement`
+    ] as const;
+    }
+
+    
+export const getGetDealEngagementQueryOptions = <TData = Awaited<ReturnType<typeof getDealEngagement>>, TError = HTTPValidationError>(dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealEngagement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDealEngagementQueryKey(dealId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDealEngagement>>> = ({ signal }) => getDealEngagement(dealId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(dealId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDealEngagement>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDealEngagementQueryResult = NonNullable<Awaited<ReturnType<typeof getDealEngagement>>>
+export type GetDealEngagementQueryError = HTTPValidationError
+
+
+export function useGetDealEngagement<TData = Awaited<ReturnType<typeof getDealEngagement>>, TError = HTTPValidationError>(
+ dealId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealEngagement>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealEngagement>>,
+          TError,
+          Awaited<ReturnType<typeof getDealEngagement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealEngagement<TData = Awaited<ReturnType<typeof getDealEngagement>>, TError = HTTPValidationError>(
+ dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealEngagement>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealEngagement>>,
+          TError,
+          Awaited<ReturnType<typeof getDealEngagement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealEngagement<TData = Awaited<ReturnType<typeof getDealEngagement>>, TError = HTTPValidationError>(
+ dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealEngagement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Deal Engagement
+ */
+
+export function useGetDealEngagement<TData = Awaited<ReturnType<typeof getDealEngagement>>, TError = HTTPValidationError>(
+ dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealEngagement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDealEngagementQueryOptions(dealId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

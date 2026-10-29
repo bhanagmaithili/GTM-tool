@@ -105,7 +105,8 @@ async def test_the_research_playbook_reads_what_the_ai_research_left(api, db_ses
     token = token_for(await make_user(db_session))
     account = await make_account(db_session, name="Playbook Co", funding_stage="Series C")
     path = f"/api/v2/accounts/{account}/research"
-    assert (await api.get(path, headers=bearer(token))).json() is None
+    empty = (await api.get(path, headers=bearer(token))).json()
+    assert empty["legacy"] is None and empty["brief"] is None
     analysis = {
         "analyzed_at": "2026-10-20T10:00:00Z",
         "data": {
@@ -120,7 +121,8 @@ async def test_the_research_playbook_reads_what_the_ai_research_left(api, db_ses
     }  # fmt: skip
     await _set_json(db_session, account, "enrichment_cache", {"icp_analysis": analysis})
 
-    body = (await api.get(path, headers=bearer(token))).json()
+    # Research from before sources comes back as ``legacy`` until the account is researched again.
+    body = (await api.get(path, headers=bearer(token))).json()["legacy"]
 
     assert (body["opener"], body["approach"]) == ("Saw you're hiring 12 implementation consultants.", "Start with the VP Professional Services on LinkedIn.")
     assert body["next_steps"] == ["Call Dana Ortiz", "Send the onboarding case study", "Book a discovery call"]

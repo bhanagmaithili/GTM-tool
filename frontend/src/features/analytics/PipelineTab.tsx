@@ -24,7 +24,7 @@ import { v2Params } from "./useAnalyticsScope";
 const RISKS_SHOWN = 15;
 
 // Risk rules that the Deals board can filter on too.
-const BOARD_FILTER: Record<string, [string, string]> = { stuck: ["stalled", "1"], overdue: ["close", "overdue"], no_close_date: ["close", "missing"] };
+const BOARD_FILTER: Record<string, [string, string]> = { unanswered: ["engagement", "waiting_on_us"], stuck: ["stalled", "1"], overdue: ["close", "overdue"], no_close_date: ["close", "missing"] };
 
 function boardLink(reason: string, reps: string[]): string {
   const params = new URLSearchParams({ mine: "0" });
@@ -83,7 +83,7 @@ export function PipelineTab({ scope, dashboard, loading, error, stale }: TabProp
           value={risks.data ? compactMoney(atRisk) : "…"}
           detail={risks.data ? `${formatNumber(flagged.length)} of ${formatNumber(risks.data.open_deals)} open deals` : undefined}
           tone={flagged.length ? "warn" : "default"}
-          hint="Open deals any rule in Deals at risk flags: stuck, date of meeting passed or missing, untouched for two weeks, or the date pushed twice."
+          hint="Open deals any rule in Deals at risk flags: waiting on our reply, stuck, date of meeting passed or missing, untouched for two weeks, or the date pushed twice."
         />
       </section>
       <PipelineShape

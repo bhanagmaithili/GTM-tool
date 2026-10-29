@@ -29,16 +29,17 @@ import type {
   AccountExport,
   AccountOptions,
   AccountPatch,
+  AccountResearchView,
   AccountSignals,
   AccountSummary,
   ExportAccountsParams,
   GetAccountBrief200,
-  GetAccountResearch200,
   GetAccountSummaryParams,
   HTTPValidationError,
   HistoryEntry,
   ListAccountsParams,
-  PageAccountListItem
+  PageAccountListItem,
+  ResearchRun
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -941,7 +942,8 @@ export function useGetAccountHistory<TData = Awaited<ReturnType<typeof getAccoun
 
 
 /**
- * The AI research's playbook: opener, approach, next steps, implementation cycle, competitors; null until researched.
+ * The latest research: who they are, why now, buying signals, the Beacon angle, how to approach them, what we've tried
+and heard, and the fit, every point numbered to its sources. While a run is under way, ``run`` says so.
  * @summary Get Account Research
  */
 export const getGetAccountResearchUrl = (accountId: string,) => {
@@ -952,9 +954,9 @@ export const getGetAccountResearchUrl = (accountId: string,) => {
   return `/api/v2/accounts/${accountId}/research`
 }
 
-export const getAccountResearch = async (accountId: string, options?: RequestInit): Promise<GetAccountResearch200> => {
+export const getAccountResearch = async (accountId: string, options?: RequestInit): Promise<AccountResearchView> => {
   
-  return apiFetch<GetAccountResearch200>(getGetAccountResearchUrl(accountId),
+  return apiFetch<AccountResearchView>(getGetAccountResearchUrl(accountId),
   {      
     ...options,
     method: 'GET'
@@ -1042,6 +1044,78 @@ export function useGetAccountResearch<TData = Awaited<ReturnType<typeof getAccou
 
 
 /**
+ * Research the account with Claude on the web, our CRM history and Beacon's knowledge (no Apollo or Hunter credits; about a
+minute or two). A run already under way comes back instead of a second one.
+ * @summary Start Account Research
+ */
+export const getStartAccountResearchUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/research`
+}
+
+export const startAccountResearch = async (accountId: string, options?: RequestInit): Promise<ResearchRun> => {
+  
+  return apiFetch<ResearchRun>(getStartAccountResearchUrl(accountId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getStartAccountResearchMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAccountResearch>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startAccountResearch>>, TError,{accountId: string}, TContext> => {
+
+const mutationKey = ['startAccountResearch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startAccountResearch>>, {accountId: string}> = (props) => {
+          const {accountId} = props ?? {};
+
+          return  startAccountResearch(accountId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartAccountResearchMutationResult = NonNullable<Awaited<ReturnType<typeof startAccountResearch>>>
+    
+    export type StartAccountResearchMutationError = HTTPValidationError
+
+    /**
+ * @summary Start Account Research
+ */
+export const useStartAccountResearch = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAccountResearch>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startAccountResearch>>,
+        TError,
+        {accountId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getStartAccountResearchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Recotap intent, news, the research's buying signals and warm intros.
  * @summary Get Account Signals
  */

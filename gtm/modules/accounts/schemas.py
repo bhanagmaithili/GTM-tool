@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.platform.schemas import FieldSource, PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -145,8 +146,10 @@ class CommitteeMember(BaseModel):
     name: str
     title: str | None
     seniority: str | None
-    touches: int
-    last_touch_at: UtcDatetime | None
+    rep_touches: int = Field(description="Our emails, calls, messages and meetings with them, ever.")
+    responses: int = Field(description="Their emails, conversations, messages and meetings, ever.")
+    last_touch_at: UtcDatetime | None = Field(description="The latest touch either way.")
+    last_response_at: UtcDatetime | None
     sequence_status: str | None
 
 
@@ -159,41 +162,21 @@ class CommitteeRole(BaseModel):
     people: list[CommitteeMember]
 
 
-class LastTouch(BaseModel):
-    at: UtcDatetime
-    channel: str
-    by: PersonRef | None
-
-
-class ChannelCount(BaseModel):
-    channel: str
-    count: int
-
-
 class Relationship(BaseModel):
-    """A teammate who knows the account, by how recently and often they've worked it."""
+    """A teammate who knows the account, by how recently and often they've been in touch with it, either way."""
 
     person: PersonRef | None
     touches: int
     last_at: UtcDatetime
 
 
-class NextMeeting(BaseModel):
-    id: uuid.UUID
-    title: str
-    at: UtcDatetime
-
-
 class AccountEngagement(BaseModel):
+    engagement: EngagementDetail = Field(description="How it's going: the same model as the board and the deal.")
     committee: list[CommitteeRole]
     missing_roles: list[str] = Field(description="Buying roles with nobody in them yet.")
     prospects: int
-    untouched: int = Field(description="Prospects nobody has called, emailed or messaged yet.")
-    last_touch: LastTouch | None
-    touches_30d: list[ChannelCount]
+    untouched: int = Field(description="Prospects nobody on our side has emailed, called, messaged or met yet.")
     relationships: list[Relationship]
-    next_meeting: NextMeeting | None
-    meetings_held_90d: int
 
 
 class RecotapIntent(BaseModel):

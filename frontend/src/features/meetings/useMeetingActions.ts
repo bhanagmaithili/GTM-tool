@@ -1,18 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
+import { getListDealsQueryKey } from "@/shared/api/generated/deals/deals";
 import { getGetMeetingQueryKey, getListMeetingsQueryKey } from "@/shared/api/generated/meetings/meetings";
 import { getGetMyDayCountQueryKey, getGetMyDayQueryKey } from "@/shared/api/generated/my-day/my-day";
 import { isApiError } from "@/shared/api/http";
 import { updateMeeting, type MeetingChange } from "@/shared/api/legacyMeetings";
 import { toast } from "@/shared/ui";
 
-/** Refetch every place a meeting shows: the list, its page and My day. */
+/** Refetch every place a meeting shows: the list, its page, My day, and the engagement it counts toward (the board too). */
 export function useRefreshMeetings() {
   const queryClient = useQueryClient();
   return useCallback(
     (meetingId?: string) => {
-      for (const key of [getListMeetingsQueryKey(), getGetMyDayQueryKey(), getGetMyDayCountQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
+      for (const key of [getListMeetingsQueryKey(), getGetMyDayQueryKey(), getGetMyDayCountQueryKey(), getListDealsQueryKey()]) void queryClient.invalidateQueries({ queryKey: key });
+      void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).endsWith("/engagement") });
       if (meetingId) void queryClient.invalidateQueries({ queryKey: getGetMeetingQueryKey(meetingId) });
     },
     [queryClient],

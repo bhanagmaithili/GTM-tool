@@ -15,6 +15,8 @@ Verification on 2026-10-28, local Docker stack, after main was merged in:
 - **Browser:** each module was checked against local data at desktop and 375 px.
 - **Zippy:** tested live on Haiku 5.5; the whole test spent about $0.17 of Claude.
 
+Engagement, research and prep, later on 2026-10-28: `tests/gtm` 383 pass and vitest 335 pass. An independent review of the engagement rules found that Instantly, Aircall and tl;dv rows were misread; it's fixed, with tests built from rows shaped like theirs. Research, call prep and meeting prep were run live against Claude on an Appian test account (about $2.08 in all) and checked in the browser.
+
 ## What changes
 
 - **A second backend package, `gtm`, served at `/api/v2`.** It runs in the same app, image and worker as the classic code and reads the same tables.
@@ -40,7 +42,36 @@ Verification on 2026-10-28, local Docker stack, after main was merged in:
     - a prospect answering an email we sent counts as a reply (`event_type: reply_received`, `reply_via: mailbox`) and ends their sequence;
     - email sent from the CRM is stored under its real Message-ID, and the sync adopts older rows, so it is no longer logged twice.
 
-## Migrations 152–174
+- **Engagement: one model on every screen.** The board's cards, filters and summary, the deal, account and prospect pages, My day and Deals at risk read the same engagement model:
+  - **Two sides.** Every email, call, message and meeting is our touch, theirs, or nothing.
+    - Outreach domains (`beaconli.*`) count as ours.
+    - Never the client: email between teammates, bulk mail, notes, calls nobody picked up, and opens, clicks and bounces.
+    - Count once: Aircall transcripts, tl;dv copies and booking notices.
+  - **States.** Waiting on us, Engaged, Cooling, Chasing, Gone quiet or Not started, each with its reason ("They reached out 2 days ago; nobody on our side has since"). The numbers behind them are set in Settings → Pipeline → Engagement.
+  - **Record pages.** A panel shows both sides' latest touch, 12 weeks of touches on each side, the response rate, channels, the people engaging and the latest touches. The account's buying committee counts both sides per person.
+  - **The board.** Cards show one engagement chip, with a "Waiting on us" count and an Engagement filter.
+- **Research with sources.** Account research is rebuilt in `gtm`. Claude Opus 5.5 searches and reads the web (Anthropic's web search and fetch tools) and works from our CRM history and Beacon's knowledge library.
+  - Every point cites its sources: web pages by link, CRM emails, calls and meetings by record. A source the run never saw is dropped.
+  - It writes an account's thesis, why now, Beacon angle, about, outbound summary and rep feedback only while they're empty or were last written by research; what a person typed is kept.
+  - Earlier research shows, without sources, until an account is researched again.
+  - Bulk research is capped at 25 accounts at a time.
+- **Call prep, replacing the fixed talking points and objection handles** in the call panel.
+  - **A first call** gets a glance line (name, role, one dated trigger), an opener, the problem, two questions, the three likeliest objections and the ask. Battle cards, talking points and a voicemail sit behind "more".
+  - **A follow-up** starts from where the last conversation left off: their words, each side's promises marked done or overdue, what's still open and what's changed.
+  - It builds on the account's research and every earlier call (with Aircall and tl;dv transcripts), email and meeting. A prep stays current until they do something new.
+- **Meeting prep** on the meeting page. It opens with why they took the meeting, the goal, the one thing to learn and the biggest risk, then covers:
+  - who's in the room, each attendee researched, and who's missing;
+  - their dated situation, and the pains to test as hypotheses;
+  - an agenda, with a version to send them;
+  - discovery mapped to MEDDPICC gaps;
+  - the talk track and demo, objections and battle cards;
+  - proof, taken only from Beacon's knowledge library;
+  - what success looks like.
+
+  It replaces the classic brief and demo story on the page once it exists.
+- **AI runs only on a click, and every run is audited.** Nothing researches or prepares on its own. Settings → AI usage lists each research and prep run: who asked, for what, how many searches, and the cost. Runs count toward each person's monthly AI allowance.
+
+## Migrations 152–175
 
 Main's own three come first (152–154: the marketing channel list, marketing owners on shared accounts, and the prospect activity log); production may already be on 154. The rewrite's twenty follow, renumbered after them on 2026-10-28 (they were 152–171 before main took those numbers). Every step only adds things, and existing rows keep their values, except where the last column says otherwise; every new column has a database default.
 
@@ -48,6 +79,7 @@ Main's own three come first (152–154: the marketing channel list, marketing ow
 |---|---|---|
 | 152 | (main) the editable marketing channel list | No |
 | 153 | (main) separate marketing AE and SDR on shared accounts, and the shared-account marker | See main's release notes |
+| 175 | `research_briefs`: one row per AI research or prep run (an account, a call, a meeting), with its brief, its sources, what it cost and who asked | No: a new, empty table |
 | 154 | (main) the prospect activity log | Backfills one "Added" entry per prospect |
 | 155 | `feature_flags`, `audit_log`, `gtm_audit_row()`, `gtm_bump_version()` | No |
 | 156 | `companies.version`, version and audit triggers on `companies` | Every account gets version 1 |
@@ -105,6 +137,7 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
   - A Zippy document costs $0.05–0.25 and is made only on a click; its card shows the cost.
   - The sales brief and each AI email draft are one call each.
   - Every call is in Settings → AI usage.
+- **Claude research and prep** (Opus 5.5, with web search at $10 per 1,000 searches) run only on a click, and each button gives the rough cost. Measured live: account research about $1.00 (10 searches), call prep about $0.30 (3–4 searches), meeting prep about $0.50 (10 searches). The cost logged includes the searches, and it counts toward the monthly allowance.
 - **Apollo and Hunter** run only on a click that says so. Research with AI uses neither. Enriching more than one account asks first and says how many Apollo credits it can use.
 
 ## Numbers that change
@@ -131,12 +164,26 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
   - A new read-only `GET /api/v1/sales-reports/team-activity-report` gives the classic numbers for the comparison; admins only.
 - **Email, from connected mailboxes only.** No new `gmail_sync` (Zippy CC) rows arrive; anyone who relied on CC'ing Zippy without connecting their Gmail stops being counted until they connect (Settings → Team → Team mailboxes shows who). Replies to email sent from a rep's own mailbox now count as replies, so reply counts rise. CRM-sent emails stop being counted twice. Drafts and newsletters stop being logged.
 
+- **Engagement** is no longer the classic board's: the parity test now holds the rebuilt rules instead.
+  - **Needs attention** now includes a client waiting on our reply, and no longer flags a deal with no touch for 14 days if a meeting is booked.
+  - **The activity filter and "No touch in 14 days"** read real touches only: notes, opens, clicks and system rows don't count.
+  - **Deals at risk** adds "Waiting on our reply".
+  - **Meetings** linked to a deal's stakeholders now count for that deal, even when the calendar couldn't link them to it.
+
 ## Not in this branch
 
 - **Classic backend routes are not deleted.**
   - [rewrite/research/classic-callers.md](rewrite/research/classic-callers.md) lists every route with its callers: 170 have no caller in this repo.
   - PLAN §7.4 deletes a module's routes only after its pilot is signed off. Before deleting one, check two weeks of production access logs.
 - **Phase 5 long tail:** pages to manage custom demos and sales resources. Classic showed neither.
+- **The classic pre-meeting intel email still runs.** A Celery beat job writes it and emails reps. It has three bugs:
+  - it can attach another account's tl;dv transcript to a brief and that email;
+  - it searches for another product's competitors;
+  - its battlecards are always empty (it reads the wrong column).
+
+  The new meeting prep doesn't replace that email yet. Pointing the job at it, or fixing the leak, is the owner's call.
+- **The persona picklist is from the HR-tech era:** Beacon's real buyers (heads of professional services, implementation and onboarding) are often "unknown". Call and meeting prep don't depend on it.
+- **The account and prospect lists' "Last touch" column** still reads raw activity rows, not the engagement rules.
 - **Battlecards** are redesigned and partly built, and parked on the local branch `claude/battlecards-wip` until the owner picks them up again; nothing of them is in this branch.
 - **Dropped by the owner (2026-10-27):** angel-investor mapping and the execution tracker. Their classic routes go when the classic backend does.
 - **Lead inbox senders:** nothing posts to `POST /api/v2/intake/leads` yet. The website form handler (the external Netlify app) and a LinkedIn Lead Gen bridge each need a key from Settings → Integrations.

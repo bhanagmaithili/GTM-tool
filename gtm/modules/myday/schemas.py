@@ -63,7 +63,7 @@ class DealAttention(BaseModel):
     stage: str
     value: float | None
     currency: str
-    reasons: list[str] = Field(description="next_step_overdue, no_next_step, no_contact, stalled, no_touch")
+    reasons: list[str] = Field(description="waiting_on_us, next_step_overdue, no_next_step, no_contact, stalled, no_touch")
     next_step: str | None
     next_step_due_at: UtcDatetime | None
     days_in_stage: int

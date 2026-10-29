@@ -1,8 +1,9 @@
 """Open deals that need a manager's eye, each with the rule that flagged it.
 
-The reasons a sales head acts on: stuck longer than the stage allows (the
-pipeline board's own stall rule, in business days), a date of meeting already
-passed or never set (the board's "Date passed" and "No date"), nobody on our
+The reasons a sales head acts on: the client reached out and nobody on our side
+has answered (the engagement rules' "Waiting on us"), stuck longer than the stage
+allows (the pipeline board's own stall rule, in business days), a date of meeting
+already passed or never set (the board's "Date passed" and "No date"), nobody on our
 side touching it for two weeks, and the date pushed out more than once. Every flag names its rule, so nobody has to guess
 why a deal is red.
 """
@@ -23,6 +24,7 @@ from gtm.platform.types import utc_now_naive
 QUIET_DAYS = 14
 PUSHES = 2
 LABELS = {
+    "unanswered": "Waiting on our reply",
     "stuck": "Stuck in stage",
     "overdue": "Date passed",
     "no_close_date": "No date",
@@ -41,6 +43,9 @@ async def risks(session: AsyncSession, stages: Stages, *, reps: list[str], geogr
     totals: dict[str, list[float]] = defaultdict(list)
     for card in cards:
         reasons: list[RiskReason] = []
+        brief = card.engagement
+        if brief and brief.state == "waiting_on_us":
+            reasons.append(RiskReason(code="unanswered", label=brief.reason))
         if card.stalled:
             # days_in_stage is calendar days; the stall limit is counted in business days.
             limit = f"{card.stall_threshold_days} business days"
@@ -51,8 +56,9 @@ async def risks(session: AsyncSession, stages: Stages, *, reps: list[str], geogr
             reasons.append(RiskReason(code="no_close_date", label="No date of meeting"))
         elif expects_meeting and card.close_date_est < today:
             reasons.append(RiskReason(code="overdue", label=f"Date of meeting passed on {card.close_date_est:%d %b}"))
-        last = card.seller.at.replace(tzinfo=None) if card.seller else None
-        if last is None or now - last > timedelta(days=QUIET_DAYS):
+        last = brief.last_rep.at.replace(tzinfo=None) if brief and brief.last_rep else None
+        booked = bool(brief and brief.next_meeting)
+        if not booked and (last is None or now - last > timedelta(days=QUIET_DAYS)):
             reasons.append(RiskReason(code="quiet", label="Nobody on our side has touched it" if last is None else f"No touch since {last:%d %b}"))
         if pushes[card.id] >= PUSHES:
             reasons.append(RiskReason(code="pushed", label=f"Date of meeting pushed {pushes[card.id]} times"))
@@ -63,7 +69,7 @@ async def risks(session: AsyncSession, stages: Stages, *, reps: list[str], geogr
                 RiskDeal(
                     id=card.id, name=card.name, account=card.account.name if card.account else None, owner=card.owner, sdr=card.sdr,
                     stage=card.stage, stage_label=stages.label(card.stage), value=card.value, currency=card.currency,
-                    days_in_stage=card.days_in_stage, close_date=card.close_date_est, last_touch_at=card.seller.at if card.seller else None,
+                    days_in_stage=card.days_in_stage, close_date=card.close_date_est, last_touch_at=brief.last_rep.at if brief and brief.last_rep else None,
                     pushes=pushes[card.id], reasons=reasons,
                 )  # fmt: skip
             )

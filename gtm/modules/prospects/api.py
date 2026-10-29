@@ -5,6 +5,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
+from gtm.modules.engagement import service as engagement_service
+from gtm.modules.engagement import store as engagement_store
+from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.modules.prospects import commands, history, service
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
@@ -20,6 +23,7 @@ from gtm.modules.prospects.schemas import (
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.pagination import Page, Paging
+from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/prospects", tags=["prospects"])
 
@@ -119,6 +123,15 @@ async def update_prospect(
     actor: Annotated[Actor, Depends(editable_prospect)],
 ) -> ProspectDetail:
     return await commands.update_prospect(session, actor, prospect_id, patch)
+
+
+@router.get("/{prospect_id}/engagement", response_model=EngagementDetail)
+async def get_prospect_engagement(prospect_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> EngagementDetail:
+    """How the prospect is being worked and answering: the state and why, both sides' latest touches, 12 weeks of
+    touches on each side, the channels and the latest touches (the meetings they're on included)."""
+    await service.load(session, prospect_id)
+    now = utc_now_naive()
+    return await engagement_service.detail(session, await engagement_store.prospect(session, prospect_id, now), now)
 
 
 @router.get("/{prospect_id}/history", response_model=list[ProspectHistoryEntry])

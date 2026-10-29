@@ -10,7 +10,7 @@ import uuid
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, BackgroundTasks, Query
 from sqlalchemy import Text, cast, func, or_, select
 
 from gtm.modules.meetings import repo, vocabulary
@@ -19,8 +19,12 @@ from gtm.modules.meetings.repo import companies, meetings
 from gtm.modules.meetings.schemas import (
     MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, PastMeeting,
 )  # fmt: skip
+from gtm.modules.research import budget, runs
+from gtm.modules.research import meeting as meeting_prep
+from gtm.modules.research import views as research_views
+from gtm.modules.research.schemas import MeetingPrepView, ResearchRun
 from gtm.platform.auth import CurrentActor
-from gtm.platform.db import DbSession
+from gtm.platform.db import BackgroundSessions, DbSession
 from gtm.platform.errors import BadRequest, NotFound
 from gtm.platform.picklists import options
 from gtm.platform.types import utc_now_naive
@@ -155,3 +159,29 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
             for p in earlier
         ],
     )  # fmt: skip
+
+
+async def _meeting_exists(session: DbSession, meeting_id: uuid.UUID) -> None:
+    if not await session.scalar(select(meetings.c.id).where(meetings.c.id == meeting_id)):
+        raise NotFound("This meeting doesn't exist.")
+
+
+@router.get("/{meeting_id}/prep", response_model=MeetingPrepView)
+async def get_meeting_prep(meeting_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> MeetingPrepView:
+    """The researched prep: why they came, the goal and risk, who's in the room, their situation, pains to test, the agenda,
+    discovery mapped to MEDDPICC, the talk track and demo, objections, competition, proof and success; every fact sourced."""
+    await _meeting_exists(session, meeting_id)
+    return await research_views.meeting(session, meeting_id)
+
+
+@router.post("/{meeting_id}/prep", response_model=ResearchRun, status_code=202)
+async def start_meeting_prep(
+    meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor, background: BackgroundTasks, sessions: BackgroundSessions
+) -> ResearchRun:
+    """Prepare the meeting (a minute or three: it researches every attendee). A run under way comes back instead of a new one."""
+    await _meeting_exists(session, meeting_id)
+    await budget.check(session, actor)
+    brief, new = await runs.start(session, "meeting", actor.user_id, meeting_id=meeting_id)
+    if new:
+        background.add_task(meeting_prep.prepare, sessions, brief.id, meeting_id, actor)
+    return await research_views.run_view(session, brief)

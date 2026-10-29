@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.engagement.schemas import EngagementBrief, EngagementCount
 from gtm.platform.picklists import PicklistOption
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
@@ -17,14 +18,6 @@ Flag = Literal["green", "yellow", "red"]
 class AccountLink(BaseModel):
     id: uuid.UUID
     name: str
-
-
-class EngagementSignal(BaseModel):
-    at: UtcDatetime
-    label: str = Field(description='What happened, e.g. "Email · ana@acme.com".')
-    source_label: str
-    detail: str = Field(description="A snippet: the AI summary, the content or the subject.")
-    reason: str | None = Field(description="Why it matters, e.g. 'Client is engaging on pricing'.")
 
 
 class DealCard(BaseModel):
@@ -50,8 +43,7 @@ class DealCard(BaseModel):
     tags: list[str]
     contact_count: int
     last_activity_at: UtcDatetime | None
-    seller: EngagementSignal | None
-    client: EngagementSignal | None
+    engagement: EngagementBrief | None = Field(description="How the deal is being worked by us and answered by them.")
     commit: bool
     meddpicc_score: int | None
     forecast_category: Forecast
@@ -84,6 +76,7 @@ class PipelineSummary(BaseModel):
     overdue_close: int
     missing_close: int
     committed: int
+    engagement: list[EngagementCount] = Field(description="Open deals by engagement state, every state in order.")
 
 
 class DealBoard(BaseModel):

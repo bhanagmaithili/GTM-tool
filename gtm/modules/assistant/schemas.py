@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.research.schemas import ResearchRunRow
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -156,3 +157,4 @@ class UsageReport(BaseModel):
     by_model: list[CostLine]
     by_day: list[DayCost]
     recent: list[CallRow]
+    runs: list[ResearchRunRow] = Field(description="Research and prep runs in the window, newest first: who asked, for what, what it cost.")

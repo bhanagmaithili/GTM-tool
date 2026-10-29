@@ -2,13 +2,14 @@ import { Check, Mail } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import type { DealDetail, DealOptions, EngagementSignal } from "@/shared/api/generated/model";
+import { EngagementPanel } from "@/features/engagement/EngagementPanel";
+import { useGetDealEngagement } from "@/shared/api/generated/deals/deals";
+import type { DealDetail, DealOptions } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
-import { formatDate, formatDateTime, formatDay, formatRelative, humanize } from "@/shared/lib/format";
+import { formatDate, formatDateTime, formatDay, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { labelOf } from "@/shared/lib/picklists";
 import { Avatar, Button, InlineEdit, Tag, Tooltip } from "@/shared/ui";
-import { engagementTone } from "./dealSignals";
 import type { SaveDeal } from "./useDealPatch";
 
 function Highlight({ label, children, hint, tone }: { label: string; children: ReactNode; hint?: string; tone?: "danger" | "warning" }) {
@@ -23,6 +24,11 @@ function Highlight({ label, children, hint, tone }: { label: string; children: R
   );
 }
 
+function DealEngagement({ dealId, now }: { dealId: string; now: Date }) {
+  const engagement = useGetDealEngagement(dealId);
+  return <EngagementPanel detail={engagement.data} loading={engagement.isLoading} scope="deal" now={now} />;
+}
+
 function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <section>
@@ -32,32 +38,6 @@ function Section({ title, children, action }: { title: string; children: ReactNo
       </div>
       {children}
     </section>
-  );
-}
-
-function Engagement({ side, signal, now }: { side: string; signal: EngagementSignal | null; now: Date }) {
-  const tone = engagementTone(signal, now);
-  return (
-    <div className="rounded-lg border border-line px-3.5 py-3 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-fg-muted">{side}</span>
-        <Tag color={tone.color} dot>
-          {tone.label}
-        </Tag>
-      </div>
-      {signal ? (
-        <>
-          <p className="mt-1.5 truncate font-medium text-fg">{signal.label}</p>
-          {signal.detail ? <p className="mt-0.5 line-clamp-2 text-fg-muted">{signal.detail}</p> : null}
-          <p className="mt-1 text-xs text-fg-subtle">
-            {formatRelative(signal.at, now)}
-            {signal.reason ? ` · ${signal.reason}` : ""}
-          </p>
-        </>
-      ) : (
-        <p className="mt-1.5 text-fg-subtle">No touch captured yet</p>
-      )}
-    </div>
   );
 }
 
@@ -127,10 +107,7 @@ export function DealOverview({ deal, options, canEdit, now, save }: Props) {
         </div>
       </Section>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <Engagement side="Rep" signal={deal.seller} now={now} />
-        <Engagement side="Client" signal={deal.client} now={now} />
-      </div>
+      <DealEngagement dealId={deal.id} now={now} />
 
       {deal.close_reason ? (
         <div className="rounded-lg border border-line bg-surface-raised px-3.5 py-2.5 text-sm">

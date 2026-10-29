@@ -10,6 +10,7 @@ export type RiskReasonCode = typeof RiskReasonCode[keyof typeof RiskReasonCode];
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const RiskReasonCode = {
+  unanswered: 'unanswered',
   stuck: 'stuck',
   overdue: 'overdue',
   no_close_date: 'no_close_date',

@@ -4,7 +4,7 @@ import uuid
 from dataclasses import replace
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
@@ -14,9 +14,13 @@ from gtm.modules.accounts.engagement import account_engagement
 from gtm.modules.accounts.export import MAX_ROWS, export_csv
 from gtm.modules.accounts.facets import CONTINENT_LABELS, VERDICT_LABELS
 from gtm.modules.accounts.intent import account_signals
-from gtm.modules.accounts.research import AccountResearch, account_research
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.repo import AccountFilters
+from gtm.modules.research import account as account_research_run
+from gtm.modules.research import budget as research_budget
+from gtm.modules.research import runs as research_runs
+from gtm.modules.research import views as research_views
+from gtm.modules.research.schemas import AccountResearchView, ResearchRun
 from gtm.modules.accounts.schemas import (
     AccountDetail,
     AccountEngagement,
@@ -39,7 +43,7 @@ from gtm.modules.accounts.vocabulary import (
 )
 from gtm.platform.schemas import HistoryEntry
 from gtm.platform.auth import Actor, CurrentActor
-from gtm.platform.db import DbSession
+from gtm.platform.db import BackgroundSessions, DbSession
 from gtm.platform import access_log
 from gtm.platform.errors import Forbidden, Unprocessable
 from gtm.platform.pagination import Page, Paging
@@ -205,9 +209,24 @@ async def get_account_brief(account_id: uuid.UUID, session: DbSession, _actor: C
     return await account_brief(session, account_id)
 
 
-@router.get("/{account_id}/research", response_model=AccountResearch | None)
-async def get_account_research(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountResearch | None:
-    """The AI research's playbook: opener, approach, next steps, implementation cycle, competitors; null until researched."""
-    return await account_research(session, account_id)
+@router.get("/{account_id}/research", response_model=AccountResearchView)
+async def get_account_research(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountResearchView:
+    """The latest research: who they are, why now, buying signals, the Beacon angle, how to approach them, what we've tried
+    and heard, and the fit, every point numbered to its sources. While a run is under way, ``run`` says so."""
+    return await research_views.account(session, account_id)
+
+
+@router.post("/{account_id}/research", response_model=ResearchRun, status_code=202)
+async def start_account_research(
+    account_id: uuid.UUID, session: DbSession, actor: CurrentActor, background: BackgroundTasks, sessions: BackgroundSessions
+) -> ResearchRun:
+    """Research the account with Claude on the web, our CRM history and Beacon's knowledge (no Apollo or Hunter credits; about a
+    minute or two). A run already under way comes back instead of a second one."""
+    await service.ensure_can_edit(session, actor, account_id)
+    await research_budget.check(session, actor)
+    brief, new = await research_runs.start(session, "account", actor.user_id, account_id=account_id)
+    if new:
+        background.add_task(account_research_run.research, sessions, brief.id, account_id, actor)
+    return await research_views.run_view(session, brief)
 
 

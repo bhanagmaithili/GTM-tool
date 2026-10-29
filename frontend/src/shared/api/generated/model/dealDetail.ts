@@ -5,12 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { DealDetailAccount } from './dealDetailAccount';
-import type { DealDetailClient } from './dealDetailClient';
 import type { DealDetailCloseDate } from './dealDetailCloseDate';
 import type { DealDetailCloseDateEst } from './dealDetailCloseDateEst';
 import type { DealDetailCloseReason } from './dealDetailCloseReason';
 import type { DealDetailCloseReasonDetail } from './dealDetailCloseReasonDetail';
 import type { DealDetailDescription } from './dealDetailDescription';
+import type { DealDetailEngagement } from './dealDetailEngagement';
 import type { DealDetailExternalSource } from './dealDetailExternalSource';
 import type { DealDetailFirstYearAcv } from './dealDetailFirstYearAcv';
 import type { DealDetailForecastCategory } from './dealDetailForecastCategory';
@@ -32,7 +32,6 @@ import type { DealDetailOwner } from './dealDetailOwner';
 import type { DealDetailPriority } from './dealDetailPriority';
 import type { DealDetailQualificationReason } from './dealDetailQualificationReason';
 import type { DealDetailSdr } from './dealDetailSdr';
-import type { DealDetailSeller } from './dealDetailSeller';
 import type { DealDetailSource } from './dealDetailSource';
 import type { Stakeholder } from './stakeholder';
 import type { DealDetailStallThresholdDays } from './dealDetailStallThresholdDays';
@@ -40,7 +39,6 @@ import type { DealDetailValue } from './dealDetailValue';
 
 export interface DealDetail {
   account: DealDetailAccount;
-  client: DealDetailClient;
   /** The real close date, set by hand. */
   close_date: DealDetailCloseDate;
   /** The date of meeting: drives analytics and the close-date filters. */
@@ -53,6 +51,8 @@ export interface DealDetail {
   currency: string;
   days_in_stage: number;
   description: DealDetailDescription;
+  /** How the deal is being worked by us and answered by them. */
+  engagement: DealDetailEngagement;
   external_source: DealDetailExternalSource;
   /** What counts toward the AE's quota when it isn't the deal value; none means the value. */
   first_year_acv: DealDetailFirstYearAcv;
@@ -83,7 +83,6 @@ export interface DealDetail {
   /** India, America or Rest of the World; empty when unset. */
   region: string;
   sdr: DealDetailSdr;
-  seller: DealDetailSeller;
   source: DealDetailSource;
   stage: string;
   stakeholders: Stakeholder[];

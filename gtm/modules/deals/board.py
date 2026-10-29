@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
@@ -12,18 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.deals import engagement, meddpicc
+from gtm.modules.deals import meddpicc
 from gtm.modules.deals.filters import DealFilters, matches, matches_engagement, needs_attention, region
 from gtm.modules.deals.models import DealContactRecord, DealRecord
-from gtm.modules.deals.schemas import (
-    AccountLink,
-    CurrencyTotal,
-    DealBoard,
-    DealCard,
-    EngagementSignal,
-    FunnelBucket,
-    PipelineSummary,
-)
+from gtm.modules.deals.schemas import AccountLink, CurrencyTotal, DealBoard, DealCard, FunnelBucket, PipelineSummary
+from gtm.modules.engagement import service as engagement
+from gtm.modules.engagement.schemas import EngagementBrief, EngagementCount
+from gtm.modules.engagement.summary import STATES, Summary
 from gtm.modules.deals.stages import FUNNEL_KEYS, PipelineSettings
 from gtm.modules.deals.stages import load as load_settings
 from gtm.platform.identity import UserRecord
@@ -64,8 +60,8 @@ class Card:
     days_in_stage: int
     stalled: bool
     stall_threshold_days: int | None
-    seller: engagement.Engagement | None = None
-    client: engagement.Engagement | None = None
+    summary: Summary | None = None  # filters read it
+    engagement: EngagementBrief | None = None  # the card shows it
     flags: dict[str, Any] = field(default_factory=dict)
 
     def __getattr__(self, name: str) -> Any:
@@ -129,19 +125,10 @@ async def load_cards(session: AsyncSession, settings: PipelineSettings, *, accou
     return cards
 
 
-async def attach_engagement(session: AsyncSession, cards: list[Card]) -> None:
-    signals = await engagement.signals(session, [card.deal.id for card in cards])
+async def attach_engagement(session: AsyncSession, cards: list[Card], now: datetime | None = None) -> None:
+    found = await engagement.board(session, [card.deal.id for card in cards], now or utc_now_naive())
     for card in cards:
-        found = signals.get(card.deal.id)
-        if found:
-            card.seller, card.client = found.seller, found.client
-
-
-def _signal(found: engagement.Engagement | None) -> EngagementSignal | None:
-    if found is None:
-        return None
-    s = found.signal
-    return EngagementSignal(at=found.at, label=s["label"], source_label=s["source_label"], detail=s["detail"], reason=found.reason)
+        card.summary, card.engagement = found[card.deal.id]
 
 
 def to_card(card: Card) -> dict[str, Any]:
@@ -155,7 +142,7 @@ def to_card(card: Card) -> dict[str, Any]:
         "stalled": card.stalled, "stall_threshold_days": card.stall_threshold_days,
         "next_step": d.next_step, "next_step_updated_at": d.next_step_updated_at, "next_step_due_at": d.next_step_due_at,
         "tags": card.tags, "contact_count": card.contact_count, "last_activity_at": d.last_activity_at,
-        "seller": _signal(card.seller), "client": _signal(card.client), "commit": card.commit,
+        "engagement": card.engagement, "commit": card.commit,
         "meddpicc_score": meddpicc.score(d.qualification), "forecast_category": card.flags["forecast_category"],
         "source": d.source, "geography": d.geography, "region": region(d.geography),
         "is_marketing_lead": bool(d.is_marketing_lead), "marketing_source": d.marketing_source,
@@ -185,6 +172,7 @@ def summarize(cards: list[Card], settings: PipelineSettings, today: date, now: d
         buckets.append(FunnelBucket(key=key, count=len(members), weighted=weighted))
     buckets.append(FunnelBucket(key="total", count=len(cards), weighted=None))
     open_cards = [card for card in cards if not card.is_closed]
+    states = Counter(card.summary.state for card in open_cards if card.summary)
     return PipelineSummary(
         buckets=buckets,
         needs_attention=sum(1 for card in cards if needs_attention(card, now)),
@@ -192,6 +180,7 @@ def summarize(cards: list[Card], settings: PipelineSettings, today: date, now: d
         overdue_close=sum(1 for card in open_cards if card.deal.close_date_est and card.deal.close_date_est < today),
         missing_close=sum(1 for card in open_cards if not card.deal.close_date_est),
         committed=sum(1 for card in cards if card.commit),
+        engagement=[EngagementCount(state=state, label=label, count=states[state]) for state, label in STATES.items()],  # type: ignore[arg-type]
     )
 
 
@@ -199,7 +188,7 @@ async def board(session: AsyncSession, filters: DealFilters, tz: str) -> DealBoa
     settings = await load_settings(session)
     today, now = today_in(tz), utc_now_naive()
     cards = [card for card in await load_cards(session, settings, account_id=filters.account_id) if matches(card, filters, today)]
-    await attach_engagement(session, cards)
+    await attach_engagement(session, cards, now)
     cards = [card for card in cards if matches_engagement(card, filters, now)]
     return DealBoard(items=[DealCard(**to_card(card)) for card in cards], summary=summarize(cards, settings, today, now))
 

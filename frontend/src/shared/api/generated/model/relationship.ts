@@ -7,7 +7,7 @@
 import type { RelationshipPerson } from './relationshipPerson';
 
 /**
- * A teammate who knows the account, by how recently and often they've worked it.
+ * A teammate who knows the account, by how recently and often they've been in touch with it, either way.
  */
 export interface Relationship {
   last_at: string;

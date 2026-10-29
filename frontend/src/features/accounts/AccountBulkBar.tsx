@@ -5,7 +5,8 @@ import type { AccountOptions, ExportAccountsParams, TeamMember } from "@/shared/
 import { enrichAccounts } from "@/shared/api/generated/prospecting/prospecting";
 import { isApiError } from "@/shared/api/http";
 import { assignAccounts } from "@/shared/api/legacy";
-import { researchAccount, tagAccounts } from "@/shared/api/legacyAccounts";
+import { startAccountResearch } from "@/shared/api/generated/accounts/accounts";
+import { tagAccounts } from "@/shared/api/legacyAccounts";
 import { eachLimited } from "@/shared/lib/eachLimited";
 import { formatNumber } from "@/shared/lib/format";
 import { Button, Dialog, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
@@ -13,6 +14,9 @@ import { EventPicker } from "./EventPicker";
 import { downloadAccountsCsv } from "./exportAccounts";
 import type { useAccountSelection } from "./useAccountSelection";
 import { useRefreshAccounts } from "./useRefreshAccounts";
+
+// Each research searches and reads the web (about $1 of AI), so a bulk run is capped.
+const RESEARCH_AT_ONCE = 25;
 
 type Selection = ReturnType<typeof useAccountSelection>;
 type Busy = null | "enrich" | "research" | "event" | "ae" | "sdr" | "export";
@@ -78,9 +82,13 @@ export function AccountBulkBar({ selection, options, team, canAssign, origin, ex
   const research = () =>
     run("research", async () => {
       const rows = await selection.resolve();
-      const { done, failed } = await eachLimited(rows, 4, (row) => researchAccount(row.id));
+      if (rows.length > RESEARCH_AT_ONCE) {
+        toast.error(`Research up to ${RESEARCH_AT_ONCE} accounts at a time`, { description: "Each one searches and reads the web, about $1 of AI per account." });
+        return;
+      }
+      const { done, failed } = await eachLimited(rows, 4, (row) => startAccountResearch(row.id));
       toast.success(`Researching ${formatNumber(done)} account${done === 1 ? "" : "s"}`, {
-        description: `Briefs, buying signals and ICP scores fill in over the next few minutes.${failed ? ` ${formatNumber(failed)} skipped: not yours to edit.` : ""}`,
+        description: `Each takes a minute or two, and every point links to its source.${failed ? ` ${formatNumber(failed)} skipped: not yours to edit.` : ""}`,
       });
       selection.clear();
     });

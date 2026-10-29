@@ -1,5 +1,6 @@
 import type { Criteria } from "@/features/prospects/PeopleCriteria";
-import type { AccountEngagement, CommitteeRole } from "@/shared/api/generated/model";
+import type { AccountEngagement, CommitteeMember, CommitteeRole } from "@/shared/api/generated/model";
+import { formatNumber, formatRelative } from "@/shared/lib/format";
 
 // Where to start looking for someone in a buying role the account is missing.
 // Only a starting search: the rep edits it in the sheet, and searching is free.
@@ -19,19 +20,8 @@ export function coverage(engagement: Pick<AccountEngagement, "committee" | "miss
   return { covered: roles.length - engagement.missing_roles.length, total: roles.length };
 }
 
-const CHANNEL: Record<string, [string, string]> = {
-  call: ["call", "calls"],
-  email: ["email", "emails"],
-  linkedin: ["LinkedIn touch", "LinkedIn touches"],
-  meeting: ["meeting", "meetings"],
-  whatsapp: ["WhatsApp", "WhatsApps"],
-};
-
-/** "4 calls · 2 emails" */
-export function touchSummary(counts: { channel: string; count: number }[]): string {
-  return counts.map(({ channel, count }) => `${count} ${(CHANNEL[channel] ?? [channel, channel])[count === 1 ? 0 : 1]}`).join(" · ");
-}
-
-export function channelName(channel: string): string {
-  return (CHANNEL[channel] ?? [channel])[0];
+/** "3 from us · 1 from them · 2 days ago"; null for someone nobody on either side has touched. */
+export function memberTouches(member: Pick<CommitteeMember, "rep_touches" | "responses" | "last_touch_at">, now: Date = new Date()): string | null {
+  if (!member.rep_touches && !member.responses) return null;
+  return [`${formatNumber(member.rep_touches)} from us`, `${formatNumber(member.responses)} from them`, formatRelative(member.last_touch_at, now)].join(" · ");
 }

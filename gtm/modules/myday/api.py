@@ -33,20 +33,23 @@ STALE = timedelta(days=14)
 # Work overdue longer than this leaves "Do now" for the catch-up panel: a week-old
 # miss still belongs to today's list, a two-month-old one would bury it.
 CATCH_UP_AFTER = timedelta(days=7)
-REASON_ORDER = ("next_step_overdue", "no_next_step", "stalled", "no_touch", "no_contact")
+REASON_ORDER = ("waiting_on_us", "next_step_overdue", "no_next_step", "stalled", "no_touch", "no_contact")
 DEALS_SHOWN = 15
 
 
 def _reasons(card: DealCard, now) -> list[str]:
     found = []
+    if card.engagement and card.engagement.state == "waiting_on_us":
+        found.append("waiting_on_us")
     if card.next_step_due_at and card.next_step_due_at.replace(tzinfo=None) < now:
         found.append("next_step_overdue")
     if not (card.next_step or "").strip():
         found.append("no_next_step")
     if card.stalled:
         found.append("stalled")
-    touched = card.last_activity_at or (card.seller.at if card.seller else None) or (card.client.at if card.client else None)
-    if touched is None or now - touched.replace(tzinfo=None) >= STALE:
+    touched = card.engagement.last_touch_at if card.engagement else None
+    booked = bool(card.engagement and card.engagement.next_meeting)
+    if not booked and (touched is None or now - touched.replace(tzinfo=None) >= STALE):
         found.append("no_touch")
     if card.contact_count == 0:
         found.append("no_contact")

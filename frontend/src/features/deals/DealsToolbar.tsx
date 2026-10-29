@@ -1,6 +1,7 @@
 import { ListFilter } from "lucide-react";
 import { useState } from "react";
 
+import { ENGAGEMENT_STATES } from "@/features/engagement/states";
 import type { DealOptions, TeamMember } from "@/shared/api/generated/model";
 import { filterOptions } from "@/shared/lib/picklists";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
@@ -17,6 +18,7 @@ const HAS = [
   { value: "has", label: "Has one" },
   { value: "missing", label: "Missing" },
 ];
+const ENGAGEMENT = ENGAGEMENT_STATES.map(({ value, label, color }) => ({ value, label, color }));
 const ACTIVITY = [
   { value: "7d", label: "No touch in 7+ days" },
   { value: "14d", label: "No touch in 14+ days" },
@@ -59,6 +61,7 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team }
       <MultiSelect label="AE" options={people} value={state.owner} onChange={(owner) => update({ owner })} />
       <MultiSelect label="Priority" options={filterOptions(options?.priorities)} value={state.priority} onChange={(priority) => update({ priority })} />
       <MultiSelect label="Health" options={filterOptions(options?.healths)} value={state.health} onChange={(health) => update({ health })} />
+      <MultiSelect label="Engagement" options={ENGAGEMENT} value={state.engagement} onChange={(engagement) => update({ engagement })} />
       <MultiSelect label="Date of meeting" options={CLOSE} value={state.close} onChange={(close) => update({ close })} />
       {more ? (
         <>

@@ -8,15 +8,19 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, BackgroundTasks, Query
 
 from gtm.modules.calls import brief, repo
 from gtm.modules.calls.schemas import CallBrief, CallLog, CallOptions, Recording
 from gtm.modules.calls.vocabulary import ENTITY, TOUCH
+from gtm.modules.research import budget, runs
+from gtm.modules.research import call as call_prep
+from gtm.modules.research import views as research_views
+from gtm.modules.research.schemas import CallPrepView, ResearchRun
 from gtm.modules.prospects.vocabulary import ENTITY as PROSPECT
 from gtm.platform import picklists
 from gtm.platform.auth import CurrentActor
-from gtm.platform.db import DbSession
+from gtm.platform.db import BackgroundSessions, DbSession
 from gtm.platform.errors import BadRequest
 
 router = APIRouter(prefix="/calls", tags=["calls"])
@@ -58,3 +62,25 @@ async def get_call_recording(recording_id: uuid.UUID, session: DbSession, actor:
 @router.get("/brief/{prospect_id}", response_model=CallBrief)
 async def get_call_brief(prospect_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> CallBrief:
     return await brief.build(session, prospect_id)
+
+
+@router.get("/prep/{prospect_id}", response_model=CallPrepView)
+async def get_call_prep(prospect_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> CallPrepView:
+    """The researched prep for calling this person: a glance line, opener, problem, questions, likely objections, the ask, and
+    for a follow-up where the last conversation left off; every fact numbered to its source."""
+    return await research_views.call(session, prospect_id)
+
+
+@router.post("/prep/{prospect_id}", response_model=ResearchRun, status_code=202)
+async def start_call_prep(
+    prospect_id: uuid.UUID, session: DbSession, actor: CurrentActor, background: BackgroundTasks, sessions: BackgroundSessions
+) -> ResearchRun:
+    """Prepare the call (about a minute). A prep that still holds, or one under way, comes back instead of a new one."""
+    view = await research_views.call(session, prospect_id)
+    if view.run and (view.run.status == "running" or (view.fresh and view.run.status == "ready")):
+        return view.run
+    await budget.check(session, actor)
+    brief, new = await runs.start(session, "call", actor.user_id, prospect_id=prospect_id)
+    if new:
+        background.add_task(call_prep.prepare, sessions, brief.id, prospect_id, actor)
+    return await research_views.run_view(session, brief)

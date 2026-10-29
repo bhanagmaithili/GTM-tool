@@ -5,9 +5,9 @@
  * OpenAPI spec version: 2
  */
 import type { DealCardAccount } from './dealCardAccount';
-import type { DealCardClient } from './dealCardClient';
 import type { DealCardCloseDate } from './dealCardCloseDate';
 import type { DealCardCloseDateEst } from './dealCardCloseDateEst';
+import type { DealCardEngagement } from './dealCardEngagement';
 import type { DealCardForecastCategory } from './dealCardForecastCategory';
 import type { DealCardGeography } from './dealCardGeography';
 import type { DealCardHealth } from './dealCardHealth';
@@ -21,14 +21,12 @@ import type { DealCardNextStepUpdatedAt } from './dealCardNextStepUpdatedAt';
 import type { DealCardOwner } from './dealCardOwner';
 import type { DealCardPriority } from './dealCardPriority';
 import type { DealCardSdr } from './dealCardSdr';
-import type { DealCardSeller } from './dealCardSeller';
 import type { DealCardSource } from './dealCardSource';
 import type { DealCardStallThresholdDays } from './dealCardStallThresholdDays';
 import type { DealCardValue } from './dealCardValue';
 
 export interface DealCard {
   account: DealCardAccount;
-  client: DealCardClient;
   /** The real close date, set by hand. */
   close_date: DealCardCloseDate;
   /** The date of meeting: drives analytics and the close-date filters. */
@@ -38,6 +36,8 @@ export interface DealCard {
   created_at: string;
   currency: string;
   days_in_stage: number;
+  /** How the deal is being worked by us and answered by them. */
+  engagement: DealCardEngagement;
   forecast_category: DealCardForecastCategory;
   geography: DealCardGeography;
   health: DealCardHealth;
@@ -58,7 +58,6 @@ export interface DealCard {
   /** India, America or Rest of the World; empty when unset. */
   region: string;
   sdr: DealCardSdr;
-  seller: DealCardSeller;
   source: DealCardSource;
   stage: string;
   stall_threshold_days: DealCardStallThresholdDays;

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import type { ListDealsParams } from "@/shared/api/generated/model";
 
-const LIST_FIELDS = ["stage", "owner", "sdr", "geography", "tag", "source", "marketing", "event", "priority", "health", "close", "next_step", "activity", "contacts"] as const;
+const LIST_FIELDS = ["stage", "owner", "sdr", "geography", "tag", "source", "marketing", "event", "priority", "health", "close", "next_step", "activity", "engagement", "contacts"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 const TOGGLES = ["committed", "needs_attention", "stalled"] as const;
 type Toggle = (typeof TOGGLES)[number];

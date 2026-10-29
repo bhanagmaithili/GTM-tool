@@ -85,7 +85,7 @@ class Cohorts(BaseModel):
 
 
 class RiskReason(BaseModel):
-    code: Literal["stuck", "overdue", "no_close_date", "quiet", "pushed"]
+    code: Literal["unanswered", "stuck", "overdue", "no_close_date", "quiet", "pushed"]
     label: str
 
 

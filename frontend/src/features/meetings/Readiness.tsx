@@ -1,9 +1,13 @@
 import { Check, CircleDashed } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useQueryClient } from "@tanstack/react-query";
+
+import { getGetMeetingPrepQueryKey, startMeetingPrep, useGetMeetingPrep } from "@/shared/api/generated/meetings/meetings";
 import type { MeetingDetail } from "@/shared/api/generated/model";
+import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
-import { Button } from "@/shared/ui";
+import { Button, toast } from "@/shared/ui";
 import type { MeetingAi } from "./useMeetingAi";
 
 interface Props {
@@ -27,7 +31,15 @@ function Item({ done, label, detail, action }: { done: boolean; label: string; d
 }
 
 /** The SOP's prep call, as a checklist: each gap has its fix right there. */
-export function Readiness({ meeting: m, ai, canEdit, canIntel, onLink, onAttendees }: Props) {
+export function Readiness({ meeting: m, canEdit, canIntel, onLink, onAttendees }: Props) {
+  const queryClient = useQueryClient();
+  const prep = useGetMeetingPrep(m.id);
+  const prepared = Boolean(prep.data?.brief);
+  const running = prep.data?.run?.status === "running";
+  const prepare = () =>
+    startMeetingPrep(m.id)
+      .then(() => void queryClient.invalidateQueries({ queryKey: getGetMeetingPrepQueryKey(m.id) }))
+      .catch((error: unknown) => toast.error(isApiError(error) ? error.message : "Couldn't prepare the meeting"));
   const theirs = m.attendees.filter((person) => !person.internal);
   const titled = theirs.filter((person) => person.title).length;
   const steps = [
@@ -57,24 +69,16 @@ export function Readiness({ meeting: m, ai, canEdit, canIntel, onLink, onAttende
       label: m.level.source === "manual" ? `Call level ${m.call_level} confirmed` : `Confirm the call level${m.call_level ? ` (suggested ${m.call_level})` : ""}`,
     },
     {
-      key: "brief",
-      done: m.prep.brief || m.prep.intel,
-      label: m.prep.brief || m.prep.intel ? "Brief ready" : "Get the brief",
-      action: canIntel ? (
-        <Button size="sm" loading={ai.brief.isPending} disabled={!m.account} onClick={() => ai.brief.mutate()}>
-          Write it
-        </Button>
-      ) : null,
-    },
-    {
-      key: "story",
-      done: m.prep.story,
-      label: m.prep.story ? "Demo story ready" : "Shape the demo story",
-      action: canIntel ? (
-        <Button size="sm" loading={ai.story.isPending} disabled={!m.account} onClick={() => ai.story.mutate()}>
-          Write it
-        </Button>
-      ) : null,
+      // The researched prep covers the brief and the demo story; it runs when someone asks, as each run costs AI.
+      key: "prep",
+      done: prepared,
+      label: prepared ? "Prep ready" : running ? "Preparing the meeting…" : "Prepare the meeting",
+      action:
+        canIntel && !prepared ? (
+          <Button size="sm" loading={running} disabled={running} onClick={() => void prepare()}>
+            Prepare
+          </Button>
+        ) : null,
     },
   ];
   const done = steps.filter((step) => step.done).length;

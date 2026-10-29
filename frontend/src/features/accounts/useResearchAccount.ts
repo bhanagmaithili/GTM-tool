@@ -1,28 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { getGetAccountResearchQueryKey, getGetAccountSignalsQueryKey } from "@/shared/api/generated/accounts/accounts";
+import { getGetAccountResearchQueryKey, startAccountResearch } from "@/shared/api/generated/accounts/accounts";
 import { isApiError } from "@/shared/api/http";
-import { researchAccount } from "@/shared/api/legacyAccounts";
 import { toast } from "@/shared/ui";
-import { useRefreshAccounts } from "./useRefreshAccounts";
 
-// Research runs in the background for 15-60 seconds; look again a couple of times.
-const RESEARCH_CHECKS = [30_000, 75_000];
-
-/** Research the account with Claude from the web and its own prospects (no Apollo or Hunter credits). */
+/** Research the account with Claude: the web, our CRM history and Beacon's knowledge (no Apollo or Hunter credits). The research
+ * card follows the run until it's done. */
 export function useResearchAccount(accountId: string) {
   const queryClient = useQueryClient();
-  const refresh = useRefreshAccounts();
   return useMutation({
-    mutationFn: () => researchAccount(accountId),
+    mutationFn: () => startAccountResearch(accountId),
     onSuccess: () => {
-      toast.success("Researching this account", { description: "The brief, buying signals and ICP score fill in within a minute or two." });
-      for (const delay of RESEARCH_CHECKS) {
-        window.setTimeout(() => {
-          refresh(accountId);
-          for (const key of [getGetAccountSignalsQueryKey(accountId), getGetAccountResearchQueryKey(accountId)]) void queryClient.invalidateQueries({ queryKey: key });
-        }, delay);
-      }
+      toast.success("Researching this account", { description: "About a minute or two. Every point will link to its source." });
+      void queryClient.invalidateQueries({ queryKey: getGetAccountResearchQueryKey(accountId) });
     },
     onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't start the research"),
   });

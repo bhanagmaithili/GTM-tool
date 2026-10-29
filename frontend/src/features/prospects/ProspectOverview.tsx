@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { EngagementPanel } from "@/features/engagement/EngagementPanel";
 import { useGetAccount } from "@/shared/api/generated/accounts/accounts";
+import { useGetProspectEngagement } from "@/shared/api/generated/prospects/prospects";
 import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime, formatNumber, formatRelative } from "@/shared/lib/format";
@@ -69,6 +71,11 @@ interface Props {
 }
 
 /** At a glance, then everything needed for the next call: prep, the account's story and past notes. */
+function ProspectEngagement({ prospectId, now }: { prospectId: string; now: Date }) {
+  const engagement = useGetProspectEngagement(prospectId);
+  return <EngagementPanel detail={engagement.data} loading={engagement.isLoading} scope="prospect" now={now} />;
+}
+
 export function ProspectOverview({ prospect: p, options, accountHref, now }: Props) {
   const [allNotes, setAllNotes] = useState(false);
   const overdue = Boolean(p.next_followup_at && new Date(p.next_followup_at) < now);
@@ -98,6 +105,8 @@ export function ProspectOverview({ prospect: p, options, accountHref, now }: Pro
           <span className="text-fg">{p.status_reason}</span>
         </div>
       ) : null}
+
+      <ProspectEngagement prospectId={p.id} now={now} />
 
       <Section title="Call prep">
         {hasPrep ? (

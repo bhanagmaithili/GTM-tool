@@ -2,13 +2,14 @@ import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { EngagementChip } from "@/features/engagement/EngagementChip";
 import type { DealCard as Deal, DealOptions } from "@/shared/api/generated/model";
 import { isPlainClick } from "@/shared/lib/clicks";
 import { formatRelative, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { DataTable, Person, Tag, type RowSelection, type TagColor } from "@/shared/ui";
-import { engagementTone, isPast, shortDate } from "./dealSignals";
+import { isPast, shortDate } from "./dealSignals";
 import { sortDeals } from "./stageOrder";
 import type { DealSort } from "./useDealListState";
 
@@ -95,17 +96,11 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
       { id: "next", header: "Next step", meta: { className: "max-w-72" }, cell: ({ row: { original: d } }) => <span className="line-clamp-2 text-fg-muted">{d.next_step ?? "—"}</span> },
       {
         id: "engagement",
-        header: "Rep / Client",
+        header: "Engagement",
         cell: ({ row: { original: d } }) => (
-          <span className="flex gap-1">
-            {[d.seller, d.client].map((signal, index) => {
-              const tone = engagementTone(signal, now);
-              return (
-                <Tag key={index} color={tone.color} dot>
-                  {tone.label}
-                </Tag>
-              );
-            })}
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <EngagementChip engagement={d.engagement} now={now} />
+            {d.engagement?.last_touch_at ? <span className="text-xs text-fg-subtle">{formatRelative(d.engagement.last_touch_at, now)}</span> : null}
           </span>
         ),
       },

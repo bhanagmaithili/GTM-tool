@@ -734,19 +734,9 @@
             "title": "Committee",
             "type": "array"
           },
-          "last_touch": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LastTouch"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "meetings_held_90d": {
-            "title": "Meetings Held 90D",
-            "type": "integer"
+          "engagement": {
+            "$ref": "#/components/schemas/EngagementDetail",
+            "description": "How it's going: the same model as the board and the deal."
           },
           "missing_roles": {
             "description": "Buying roles with nobody in them yet.",
@@ -755,16 +745,6 @@
             },
             "title": "Missing Roles",
             "type": "array"
-          },
-          "next_meeting": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NextMeeting"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "prospects": {
             "title": "Prospects",
@@ -777,29 +757,19 @@
             "title": "Relationships",
             "type": "array"
           },
-          "touches_30d": {
-            "items": {
-              "$ref": "#/components/schemas/ChannelCount"
-            },
-            "title": "Touches 30D",
-            "type": "array"
-          },
           "untouched": {
-            "description": "Prospects nobody has called, emailed or messaged yet.",
+            "description": "Prospects nobody on our side has emailed, called, messaged or met yet.",
             "title": "Untouched",
             "type": "integer"
           }
         },
         "required": [
+          "engagement",
           "committee",
           "missing_roles",
           "prospects",
           "untouched",
-          "last_touch",
-          "touches_30d",
-          "relationships",
-          "next_meeting",
-          "meetings_held_90d"
+          "relationships"
         ],
         "title": "AccountEngagement",
         "type": "object"
@@ -1686,6 +1656,168 @@
           "implementation"
         ],
         "title": "AccountResearch",
+        "type": "object"
+      },
+      "AccountResearchBrief": {
+        "properties": {
+          "about": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "About",
+            "type": "array"
+          },
+          "approach": {
+            "$ref": "#/components/schemas/CitedApproach"
+          },
+          "beacon_angle": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Beacon Angle",
+            "type": "array"
+          },
+          "competitors": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Competitors",
+            "type": "array"
+          },
+          "fields_written": {
+            "description": "The account fields this research filled in (the others were typed by people and kept).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields Written",
+            "type": "array"
+          },
+          "implementation": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Implementation",
+            "type": "array"
+          },
+          "outbound_summary": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Outbound Summary",
+            "type": "array"
+          },
+          "rep_feedback": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Rep Feedback",
+            "type": "array"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/CitedSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "thesis": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Thesis",
+            "type": "array"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/CitedVerdict"
+          },
+          "why_now": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Why Now",
+            "type": "array"
+          }
+        },
+        "required": [
+          "thesis",
+          "about",
+          "why_now",
+          "signals",
+          "beacon_angle",
+          "implementation",
+          "competitors",
+          "approach",
+          "outbound_summary",
+          "rep_feedback",
+          "verdict",
+          "fields_written"
+        ],
+        "title": "AccountResearchBrief",
+        "type": "object"
+      },
+      "AccountResearchView": {
+        "description": "The latest research run, the latest brief it finished, and its sources.",
+        "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountResearchBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "legacy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountResearch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earlier research without sources, until this account is researched again."
+          },
+          "researched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Researched At"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest run: running, failed or the one the brief came from."
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run",
+          "brief",
+          "researched_at",
+          "sources",
+          "legacy"
+        ],
+        "title": "AccountResearchView",
         "type": "object"
       },
       "AccountSignals": {
@@ -2750,6 +2882,50 @@
         "title": "AlertSettingField",
         "type": "object"
       },
+      "BattleCard": {
+        "properties": {
+          "against": {
+            "title": "Against",
+            "type": "string"
+          },
+          "cites": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cites",
+            "type": "array"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "landmines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Landmines",
+            "type": "array"
+          },
+          "proof": {
+            "title": "Proof",
+            "type": "string"
+          },
+          "quick_dismiss": {
+            "title": "Quick Dismiss",
+            "type": "string"
+          }
+        },
+        "required": [
+          "against",
+          "evidence",
+          "quick_dismiss",
+          "landmines",
+          "proof",
+          "cites"
+        ],
+        "title": "BattleCard",
+        "type": "object"
+      },
       "BookedProspect": {
         "properties": {
           "account": {
@@ -3335,6 +3511,51 @@
         "title": "CallEntry",
         "type": "object"
       },
+      "CallLastTime": {
+        "properties": {
+          "changed": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "commitments": {
+            "items": {
+              "$ref": "#/components/schemas/Commitment"
+            },
+            "title": "Commitments",
+            "type": "array"
+          },
+          "open_loops": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Open Loops",
+            "type": "array"
+          },
+          "their_words": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Their Words",
+            "type": "array"
+          },
+          "when": {
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "when",
+          "their_words",
+          "commitments",
+          "open_loops",
+          "changed"
+        ],
+        "title": "CallLastTime",
+        "type": "object"
+      },
       "CallLog": {
         "properties": {
           "items": {
@@ -3362,6 +3583,37 @@
           "stats"
         ],
         "title": "CallLog",
+        "type": "object"
+      },
+      "CallObjection": {
+        "properties": {
+          "cites": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cites",
+            "type": "array"
+          },
+          "respond": {
+            "title": "Respond",
+            "type": "string"
+          },
+          "then_ask": {
+            "title": "Then Ask",
+            "type": "string"
+          },
+          "they_say": {
+            "title": "They Say",
+            "type": "string"
+          }
+        },
+        "required": [
+          "they_say",
+          "respond",
+          "then_ask",
+          "cites"
+        ],
+        "title": "CallObjection",
         "type": "object"
       },
       "CallOptions": {
@@ -3429,6 +3681,200 @@
           "whatsapp_outcomes"
         ],
         "title": "CallOptions",
+        "type": "object"
+      },
+      "CallPrepBrief": {
+        "properties": {
+          "ask": {
+            "title": "Ask",
+            "type": "string"
+          },
+          "battle_cards": {
+            "items": {
+              "$ref": "#/components/schemas/BattleCard"
+            },
+            "title": "Battle Cards",
+            "type": "array"
+          },
+          "call_number": {
+            "description": "Which call this is with them: 1 for the first dial.",
+            "title": "Call Number",
+            "type": "integer"
+          },
+          "call_type": {
+            "enum": [
+              "first",
+              "follow_up"
+            ],
+            "title": "Call Type",
+            "type": "string"
+          },
+          "conversations": {
+            "description": "Calls they picked up, replies and meetings so far.",
+            "title": "Conversations",
+            "type": "integer"
+          },
+          "glance": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Glance",
+            "type": "array"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "guardrails": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Guardrails",
+            "type": "array"
+          },
+          "last_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallLastTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objections": {
+            "items": {
+              "$ref": "#/components/schemas/CallObjection"
+            },
+            "title": "Objections",
+            "type": "array"
+          },
+          "opener": {
+            "title": "Opener",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/CallQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "talking_points": {
+            "items": {
+              "$ref": "#/components/schemas/TalkingPoint"
+            },
+            "title": "Talking Points",
+            "type": "array"
+          },
+          "voicemail": {
+            "title": "Voicemail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_type",
+          "call_number",
+          "conversations",
+          "glance",
+          "goal",
+          "opener",
+          "problem",
+          "questions",
+          "objections",
+          "ask",
+          "guardrails",
+          "last_time",
+          "talking_points",
+          "battle_cards",
+          "voicemail"
+        ],
+        "title": "CallPrepBrief",
+        "type": "object"
+      },
+      "CallPrepView": {
+        "description": "The latest prep for calling this person, and whether it still holds (no new touch since, under two weeks old).",
+        "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallPrepBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fresh": {
+            "description": "False once there's a new touch with them or it's two weeks old: prepare again before the call.",
+            "title": "Fresh",
+            "type": "boolean"
+          },
+          "prepared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepared At"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run",
+          "brief",
+          "prepared_at",
+          "fresh",
+          "sources"
+        ],
+        "title": "CallPrepView",
+        "type": "object"
+      },
+      "CallQuestion": {
+        "properties": {
+          "ask": {
+            "title": "Ask",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "poke",
+              "qualify",
+              "discovery"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ask",
+          "kind"
+        ],
+        "title": "CallQuestion",
         "type": "object"
       },
       "CallRef": {
@@ -3774,24 +4220,6 @@
         "title": "CatchUp",
         "type": "object"
       },
-      "ChannelCount": {
-        "properties": {
-          "channel": {
-            "title": "Channel",
-            "type": "string"
-          },
-          "count": {
-            "title": "Count",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "channel",
-          "count"
-        ],
-        "title": "ChannelCount",
-        "type": "object"
-      },
       "ChannelRow": {
         "properties": {
           "added": {
@@ -3851,6 +4279,189 @@
           "to_demo_pct"
         ],
         "title": "ChannelRow",
+        "type": "object"
+      },
+      "CitedApproach": {
+        "properties": {
+          "channels": {
+            "title": "Channels",
+            "type": "string"
+          },
+          "next_steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Next Steps",
+            "type": "array"
+          },
+          "opener": {
+            "title": "Opener",
+            "type": "string"
+          },
+          "who_first": {
+            "items": {
+              "$ref": "#/components/schemas/CitedContact"
+            },
+            "title": "Who First",
+            "type": "array"
+          }
+        },
+        "required": [
+          "opener",
+          "channels",
+          "next_steps",
+          "who_first"
+        ],
+        "title": "CitedApproach",
+        "type": "object"
+      },
+      "CitedClaim": {
+        "properties": {
+          "cites": {
+            "description": "The numbers of the sources it rests on; empty for the research's own reasoning.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cites",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "cites"
+        ],
+        "title": "CitedClaim",
+        "type": "object"
+      },
+      "CitedContact": {
+        "properties": {
+          "prospect": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source number of the prospect we have in that role.",
+            "title": "Prospect"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "why",
+          "prospect"
+        ],
+        "title": "CitedContact",
+        "type": "object"
+      },
+      "CitedSignal": {
+        "properties": {
+          "cites": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cites",
+            "type": "array"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "for",
+              "against"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "when": {
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction",
+          "kind",
+          "title",
+          "detail",
+          "when",
+          "cites"
+        ],
+        "title": "CitedSignal",
+        "type": "object"
+      },
+      "CitedVerdict": {
+        "properties": {
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "fit": {
+            "enum": [
+              "strong",
+              "possible",
+              "weak",
+              "not_a_fit"
+            ],
+            "title": "Fit",
+            "type": "string"
+          },
+          "risks": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Risks",
+            "type": "array"
+          },
+          "score": {
+            "description": "ICP fit, 0-10.",
+            "title": "Score",
+            "type": "integer"
+          },
+          "why": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Why",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fit",
+          "score",
+          "confidence",
+          "why",
+          "risks"
+        ],
+        "title": "CitedVerdict",
         "type": "object"
       },
       "Cohort": {
@@ -4015,12 +4626,64 @@
         "title": "Cohorts",
         "type": "object"
       },
+      "Commitment": {
+        "properties": {
+          "cites": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cites",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "open",
+              "overdue"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          },
+          "who": {
+            "enum": [
+              "us",
+              "them"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "what",
+          "status",
+          "cites"
+        ],
+        "title": "Commitment",
+        "type": "object"
+      },
       "CommitteeMember": {
         "properties": {
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "last_response_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Response At"
           },
           "last_touch_at": {
             "anyOf": [
@@ -4032,11 +4695,22 @@
                 "type": "null"
               }
             ],
+            "description": "The latest touch either way.",
             "title": "Last Touch At"
           },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "rep_touches": {
+            "description": "Our emails, calls, messages and meetings with them, ever.",
+            "title": "Rep Touches",
+            "type": "integer"
+          },
+          "responses": {
+            "description": "Their emails, conversations, messages and meetings, ever.",
+            "title": "Responses",
+            "type": "integer"
           },
           "seniority": {
             "anyOf": [
@@ -4070,10 +4744,6 @@
               }
             ],
             "title": "Title"
-          },
-          "touches": {
-            "title": "Touches",
-            "type": "integer"
           }
         },
         "required": [
@@ -4081,8 +4751,10 @@
           "name",
           "title",
           "seniority",
-          "touches",
+          "rep_touches",
+          "responses",
           "last_touch_at",
+          "last_response_at",
           "sequence_status"
         ],
         "title": "CommitteeMember",
@@ -4540,7 +5212,7 @@
             "title": "Next Step Due At"
           },
           "reasons": {
-            "description": "next_step_overdue, no_next_step, no_contact, stalled, no_touch",
+            "description": "waiting_on_us, next_step_overdue, no_next_step, no_contact, stalled, no_touch",
             "items": {
               "type": "string"
             },
@@ -4610,16 +5282,6 @@
               }
             ]
           },
-          "client": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EngagementSignal"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "close_date": {
             "anyOf": [
               {
@@ -4666,6 +5328,17 @@
           "days_in_stage": {
             "title": "Days In Stage",
             "type": "integer"
+          },
+          "engagement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the deal is being worked by us and answered by them."
           },
           "forecast_category": {
             "enum": [
@@ -4829,16 +5502,6 @@
               }
             ]
           },
-          "seller": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EngagementSignal"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "source": {
             "anyOf": [
               {
@@ -4924,8 +5587,7 @@
           "tags",
           "contact_count",
           "last_activity_at",
-          "seller",
-          "client",
+          "engagement",
           "commit",
           "meddpicc_score",
           "forecast_category",
@@ -4983,16 +5645,6 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/AccountLink"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "client": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EngagementSignal"
               },
               {
                 "type": "null"
@@ -5078,6 +5730,17 @@
               }
             ],
             "title": "Description"
+          },
+          "engagement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the deal is being worked by us and answered by them."
           },
           "external_source": {
             "anyOf": [
@@ -5323,16 +5986,6 @@
               }
             ]
           },
-          "seller": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EngagementSignal"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "source": {
             "anyOf": [
               {
@@ -5425,8 +6078,7 @@
           "tags",
           "contact_count",
           "last_activity_at",
-          "seller",
-          "client",
+          "engagement",
           "commit",
           "meddpicc_score",
           "forecast_category",
@@ -6545,24 +7197,299 @@
         "title": "Engagement",
         "type": "object"
       },
-      "EngagementSignal": {
+      "EngagementBrief": {
         "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "detail": {
-            "description": "A snippet: the AI summary, the content or the subject.",
-            "title": "Detail",
-            "type": "string"
-          },
           "label": {
-            "description": "What happened, e.g. \"Email \u00b7 ana@acme.com\".",
+            "description": "The state in words: \"Waiting on us\".",
             "title": "Label",
             "type": "string"
           },
+          "last_client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementTouch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_rep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementTouch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest touch on either side.",
+            "title": "Last Touch At"
+          },
+          "next_meeting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementMeeting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
+            "description": "Why: \"No response in 3 weeks \u00b7 5 touches from us since\".",
+            "title": "Reason",
+            "type": "string"
+          },
+          "since_reply": {
+            "description": "Our touches since they last engaged (all of ours, if they never have).",
+            "title": "Since Reply",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "engaged",
+              "waiting_on_us",
+              "cooling",
+              "chasing",
+              "gone_quiet",
+              "not_started"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "label",
+          "reason",
+          "last_rep",
+          "last_client",
+          "since_reply",
+          "last_touch_at",
+          "next_meeting"
+        ],
+        "title": "EngagementBrief",
+        "type": "object"
+      },
+      "EngagementChannel": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "client": {
+            "title": "Client",
+            "type": "integer"
+          },
+          "rep": {
+            "title": "Rep",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "rep",
+          "client"
+        ],
+        "title": "EngagementChannel",
+        "type": "object"
+      },
+      "EngagementCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "engaged",
+              "waiting_on_us",
+              "cooling",
+              "chasing",
+              "gone_quiet",
+              "not_started"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "label",
+          "count"
+        ],
+        "title": "EngagementCount",
+        "type": "object"
+      },
+      "EngagementDetail": {
+        "properties": {
+          "channels": {
+            "description": "Last 90 days, by channel.",
+            "items": {
+              "$ref": "#/components/schemas/EngagementChannel"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "client_30d": {
+            "title": "Client 30D",
+            "type": "integer"
+          },
+          "client_90d": {
+            "title": "Client 90D",
+            "type": "integer"
+          },
+          "label": {
+            "description": "The state in words: \"Waiting on us\".",
+            "title": "Label",
+            "type": "string"
+          },
+          "last_client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementTouch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_rep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementTouch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_touch_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest touch on either side.",
+            "title": "Last Touch At"
+          },
+          "meetings_90d": {
+            "title": "Meetings 90D",
+            "type": "integer"
+          },
+          "momentum": {
+            "anyOf": [
+              {
+                "enum": [
+                  "up",
+                  "down",
+                  "steady"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their last four weeks against the four before.",
+            "title": "Momentum"
+          },
+          "next_meeting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementMeeting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "description": "Their people with any touch in 90 days, most engaged first.",
+            "items": {
+              "$ref": "#/components/schemas/EngagementPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "people_engaged_90d": {
+            "title": "People Engaged 90D",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "Why: \"No response in 3 weeks \u00b7 5 touches from us since\".",
+            "title": "Reason",
+            "type": "string"
+          },
+          "recent": {
+            "description": "The latest touches on both sides, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/EngagementTouch"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "rep_30d": {
+            "title": "Rep 30D",
+            "type": "integer"
+          },
+          "rep_90d": {
+            "title": "Rep 90D",
+            "type": "integer"
+          },
+          "response_rate_90d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their responses per touch of ours over 90 days, at most 1; None without touches.",
+            "title": "Response Rate 90D"
+          },
+          "since_reply": {
+            "description": "Our touches since they last engaged (all of ours, if they never have).",
+            "title": "Since Reply",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "engaged",
+              "waiting_on_us",
+              "cooling",
+              "chasing",
+              "gone_quiet",
+              "not_started"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/EngagementThresholds"
+          },
+          "topic": {
             "anyOf": [
               {
                 "type": "string"
@@ -6571,22 +7498,261 @@
                 "type": "null"
               }
             ],
-            "description": "Why it matters, e.g. 'Client is engaging on pricing'.",
-            "title": "Reason"
+            "description": "What the latest touches are about, when they say: \"POC moving forward\", \"POC\", \"Pricing\", \"Security or legal\".",
+            "title": "Topic"
           },
-          "source_label": {
-            "title": "Source Label",
+          "weeks": {
+            "description": "The last 12 weeks, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/EngagementWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "label",
+          "reason",
+          "last_rep",
+          "last_client",
+          "since_reply",
+          "last_touch_at",
+          "next_meeting",
+          "rep_30d",
+          "client_30d",
+          "rep_90d",
+          "client_90d",
+          "meetings_90d",
+          "response_rate_90d",
+          "people_engaged_90d",
+          "momentum",
+          "topic",
+          "weeks",
+          "channels",
+          "recent",
+          "people",
+          "thresholds"
+        ],
+        "title": "EngagementDetail",
+        "type": "object"
+      },
+      "EngagementMeeting": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
             "type": "string"
           }
         },
         "required": [
-          "at",
-          "label",
-          "source_label",
-          "detail",
-          "reason"
+          "id",
+          "title",
+          "at"
         ],
-        "title": "EngagementSignal",
+        "title": "EngagementMeeting",
+        "type": "object"
+      },
+      "EngagementPerson": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_response_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Response At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rep_touches": {
+            "description": "Our touches with them, last 90 days.",
+            "title": "Rep Touches",
+            "type": "integer"
+          },
+          "responses": {
+            "description": "Their emails, conversations and meetings, last 90 days.",
+            "title": "Responses",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "rep_touches",
+          "responses",
+          "last_response_at"
+        ],
+        "title": "EngagementPerson",
+        "type": "object"
+      },
+      "EngagementThresholds": {
+        "properties": {
+          "cooling_days": {
+            "description": "Up to this many days since they engaged: Cooling; longer is Chasing or Gone quiet.",
+            "maximum": 365.0,
+            "minimum": 2.0,
+            "title": "Cooling Days",
+            "type": "integer"
+          },
+          "engaged_days": {
+            "description": "They engaged within this many days: Engaged.",
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Engaged Days",
+            "type": "integer"
+          },
+          "rep_days": {
+            "description": "Our side counts as still reaching out within this many days.",
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Rep Days",
+            "type": "integer"
+          },
+          "reply_hours": {
+            "description": "They reached out and nobody on our side has for this long: Waiting on us.",
+            "maximum": 240.0,
+            "minimum": 1.0,
+            "title": "Reply Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "engaged_days",
+          "cooling_days",
+          "rep_days",
+          "reply_hours"
+        ],
+        "title": "EngagementThresholds",
+        "type": "object"
+      },
+      "EngagementTouch": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "channel": {
+            "description": "email, call, meeting, linkedin or whatsapp.",
+            "title": "Channel",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it said: the subject, the summary or the meeting's title.",
+            "title": "Detail"
+          },
+          "kind": {
+            "description": "email_sent, reply, call, conversation, meeting, no_show, linkedin or whatsapp.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "description": "What happened: \"Email sent\", \"Email from them\", \"Conversation\", \"Meeting held\"\u2026",
+            "title": "Label",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "rep",
+              "client"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The teammate (our side) or the person at the client (theirs), when known.",
+            "title": "Who"
+          }
+        },
+        "required": [
+          "at",
+          "side",
+          "channel",
+          "kind",
+          "label",
+          "detail",
+          "who"
+        ],
+        "title": "EngagementTouch",
+        "type": "object"
+      },
+      "EngagementWeek": {
+        "properties": {
+          "client": {
+            "title": "Client",
+            "type": "integer"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "rep": {
+            "title": "Rep",
+            "type": "integer"
+          },
+          "start": {
+            "description": "The Monday the week starts on.",
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "rep",
+          "client",
+          "meetings"
+        ],
+        "title": "EngagementWeek",
         "type": "object"
       },
       "EngineChange": {
@@ -9937,36 +11103,6 @@
         "title": "KnowledgeSummaryCost",
         "type": "object"
       },
-      "LastTouch": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PersonRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "channel": {
-            "title": "Channel",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "channel",
-          "by"
-        ],
-        "title": "LastTouch",
-        "type": "object"
-      },
       "LeadBatch": {
         "properties": {
           "leads": {
@@ -12366,6 +13502,194 @@
         "title": "MeetingPrep",
         "type": "object"
       },
+      "MeetingPrepBrief": {
+        "properties": {
+          "agenda": {
+            "items": {
+              "$ref": "#/components/schemas/PrepAgendaItem"
+            },
+            "title": "Agenda",
+            "type": "array"
+          },
+          "agenda_to_send": {
+            "title": "Agenda To Send",
+            "type": "string"
+          },
+          "attendees": {
+            "items": {
+              "$ref": "#/components/schemas/PrepAttendee"
+            },
+            "title": "Attendees",
+            "type": "array"
+          },
+          "competition": {
+            "items": {
+              "$ref": "#/components/schemas/BattleCard"
+            },
+            "title": "Competition",
+            "type": "array"
+          },
+          "demo": {
+            "items": {
+              "$ref": "#/components/schemas/PrepDemoStop"
+            },
+            "title": "Demo",
+            "type": "array"
+          },
+          "discovery": {
+            "items": {
+              "$ref": "#/components/schemas/PrepQuestion"
+            },
+            "title": "Discovery",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/PrepGap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/PrepHypothesis"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "learn": {
+            "title": "Learn",
+            "type": "string"
+          },
+          "missing_roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Roles",
+            "type": "array"
+          },
+          "objections": {
+            "items": {
+              "$ref": "#/components/schemas/CallObjection"
+            },
+            "title": "Objections",
+            "type": "array"
+          },
+          "proof": {
+            "items": {
+              "$ref": "#/components/schemas/PrepProof"
+            },
+            "title": "Proof",
+            "type": "array"
+          },
+          "risk": {
+            "title": "Risk",
+            "type": "string"
+          },
+          "situation": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Situation",
+            "type": "array"
+          },
+          "success": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Success",
+            "type": "array"
+          },
+          "talk_track": {
+            "title": "Talk Track",
+            "type": "string"
+          },
+          "why_they_came": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Why They Came",
+            "type": "array"
+          }
+        },
+        "required": [
+          "why_they_came",
+          "goal",
+          "learn",
+          "risk",
+          "attendees",
+          "missing_roles",
+          "situation",
+          "hypotheses",
+          "agenda",
+          "agenda_to_send",
+          "discovery",
+          "gaps",
+          "talk_track",
+          "demo",
+          "objections",
+          "competition",
+          "proof",
+          "success"
+        ],
+        "title": "MeetingPrepBrief",
+        "type": "object"
+      },
+      "MeetingPrepView": {
+        "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingPrepBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prepared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepared At"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run",
+          "brief",
+          "prepared_at",
+          "sources"
+        ],
+        "title": "MeetingPrepView",
+        "type": "object"
+      },
       "MessageView": {
         "properties": {
           "cards": {
@@ -12842,31 +14166,6 @@
           "published_at"
         ],
         "title": "NewsSignal",
-        "type": "object"
-      },
-      "NextMeeting": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "at"
-        ],
-        "title": "NextMeeting",
         "type": "object"
       },
       "Objection": {
@@ -14075,6 +15374,14 @@
             "title": "Committed",
             "type": "integer"
           },
+          "engagement": {
+            "description": "Open deals by engagement state, every state in order.",
+            "items": {
+              "$ref": "#/components/schemas/EngagementCount"
+            },
+            "title": "Engagement",
+            "type": "array"
+          },
           "missing_close": {
             "title": "Missing Close",
             "type": "integer"
@@ -14098,7 +15405,8 @@
           "stalled",
           "overdue_close",
           "missing_close",
-          "committed"
+          "committed",
+          "engagement"
         ],
         "title": "PipelineSummary",
         "type": "object"
@@ -15233,6 +16541,201 @@
           "value"
         ],
         "title": "PreferenceWrite",
+        "type": "object"
+      },
+      "PrepAgendaItem": {
+        "properties": {
+          "item": {
+            "title": "Item",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minutes",
+          "item"
+        ],
+        "title": "PrepAgendaItem",
+        "type": "object"
+      },
+      "PrepAttendee": {
+        "properties": {
+          "background": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Background",
+            "type": "array"
+          },
+          "focus": {
+            "title": "Focus",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prospect": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The source number of their prospect record.",
+            "title": "Prospect"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "told_us": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Told Us",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "background",
+          "told_us",
+          "focus",
+          "prospect"
+        ],
+        "title": "PrepAttendee",
+        "type": "object"
+      },
+      "PrepDemoStop": {
+        "properties": {
+          "pain": {
+            "title": "Pain",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "show": {
+            "title": "Show",
+            "type": "string"
+          }
+        },
+        "required": [
+          "show",
+          "pain",
+          "question"
+        ],
+        "title": "PrepDemoStop",
+        "type": "object"
+      },
+      "PrepGap": {
+        "properties": {
+          "ask": {
+            "title": "Ask",
+            "type": "string"
+          },
+          "cites": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cites",
+            "type": "array"
+          },
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "known": {
+            "title": "Known",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "known",
+          "ask",
+          "cites"
+        ],
+        "title": "PrepGap",
+        "type": "object"
+      },
+      "PrepHypothesis": {
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/CitedClaim"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "pain": {
+            "description": "A hypothesis to test, not a fact.",
+            "title": "Pain",
+            "type": "string"
+          },
+          "test": {
+            "title": "Test",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence",
+          "pain",
+          "test"
+        ],
+        "title": "PrepHypothesis",
+        "type": "object"
+      },
+      "PrepProof": {
+        "properties": {
+          "cites": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cites",
+            "type": "array"
+          },
+          "customer": {
+            "title": "Customer",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer",
+          "result",
+          "cites"
+        ],
+        "title": "PrepProof",
+        "type": "object"
+      },
+      "PrepQuestion": {
+        "properties": {
+          "meddpicc": {
+            "title": "Meddpicc",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "meddpicc"
+        ],
+        "title": "PrepQuestion",
         "type": "object"
       },
       "Preview": {
@@ -17069,7 +18572,7 @@
         "type": "object"
       },
       "Relationship": {
-        "description": "A teammate who knows the account, by how recently and often they've worked it.",
+        "description": "A teammate who knows the account, by how recently and often they've been in touch with it, either way.",
         "properties": {
           "last_at": {
             "format": "date-time",
@@ -17324,6 +18827,174 @@
         "title": "ReportSwitch",
         "type": "object"
       },
+      "ResearchRun": {
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "searches": {
+            "title": "Searches",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "started_at",
+          "finished_at",
+          "error",
+          "requested_by",
+          "searches",
+          "cost_usd"
+        ],
+        "title": "ResearchRun",
+        "type": "object"
+      },
+      "ResearchRunRow": {
+        "description": "One research or prep run, for the AI usage audit.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "account",
+              "prospect",
+              "call",
+              "meeting"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "searches": {
+            "title": "Searches",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "description": "The account, person or meeting it was for.",
+            "title": "Subject",
+            "type": "string"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "subject_type": {
+            "enum": [
+              "account",
+              "prospect",
+              "meeting"
+            ],
+            "title": "Subject Type",
+            "type": "string"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who asked for it."
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "label",
+          "subject",
+          "subject_type",
+          "subject_id",
+          "user",
+          "status",
+          "searches",
+          "cost_usd"
+        ],
+        "title": "ResearchRunRow",
+        "type": "object"
+      },
       "ResearchSignal": {
         "properties": {
           "detail": {
@@ -17401,6 +19072,85 @@
           "evidence"
         ],
         "title": "ResearchSignals",
+        "type": "object"
+      },
+      "ResearchSource": {
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "kind": {
+            "description": "A web page, one of our CRM records, or Beacon's knowledge library.",
+            "enum": [
+              "web",
+              "crm",
+              "knowledge"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "n": {
+            "description": "The number claims cite it by.",
+            "title": "N",
+            "type": "integer"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the page was published, as the search reported it.",
+            "title": "Published"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The CRM record or library document it links to in the app."
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "n",
+          "kind",
+          "title",
+          "url",
+          "domain",
+          "published",
+          "ref"
+        ],
+        "title": "ResearchSource",
         "type": "object"
       },
       "Results": {
@@ -17628,6 +19378,7 @@
         "properties": {
           "code": {
             "enum": [
+              "unanswered",
               "stuck",
               "overdue",
               "no_close_date",
@@ -18974,6 +20725,32 @@
         "title": "SourceInfo",
         "type": "object"
       },
+      "SourceRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "prospect",
+              "account",
+              "deal",
+              "meeting",
+              "knowledge"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "SourceRef",
+        "type": "object"
+      },
       "StageOption": {
         "properties": {
           "color": {
@@ -19888,6 +21665,37 @@
           "at"
         ],
         "title": "Suggestion",
+        "type": "object"
+      },
+      "TalkingPoint": {
+        "properties": {
+          "cites": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Cites",
+            "type": "array"
+          },
+          "point": {
+            "title": "Point",
+            "type": "string"
+          },
+          "proof": {
+            "title": "Proof",
+            "type": "string"
+          },
+          "why_them": {
+            "title": "Why Them",
+            "type": "string"
+          }
+        },
+        "required": [
+          "point",
+          "why_them",
+          "proof",
+          "cites"
+        ],
+        "title": "TalkingPoint",
         "type": "object"
       },
       "TaskComment": {
@@ -20977,6 +22785,14 @@
             "title": "Recent",
             "type": "array"
           },
+          "runs": {
+            "description": "Research and prep runs in the window, newest first: who asked, for what, what it cost.",
+            "items": {
+              "$ref": "#/components/schemas/ResearchRunRow"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
           "total_usd": {
             "title": "Total Usd",
             "type": "number"
@@ -20992,7 +22808,8 @@
           "by_feature",
           "by_model",
           "by_day",
-          "recent"
+          "recent",
+          "runs"
         ],
         "title": "UsageReport",
         "type": "object"
@@ -23022,7 +24839,7 @@
     },
     "/api/v2/accounts/{account_id}/research": {
       "get": {
-        "description": "The AI research's playbook: opener, approach, next steps, implementation cycle, competitors; null until researched.",
+        "description": "The latest research: who they are, why now, buying signals, the Beacon angle, how to approach them, what we've tried\nand heard, and the fit, every point numbered to its sources. While a run is under way, ``run`` says so.",
         "operationId": "get_account_research",
         "parameters": [
           {
@@ -23041,15 +24858,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/AccountResearch"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "title": "Response Get Account Research"
+                  "$ref": "#/components/schemas/AccountResearchView"
                 }
               }
             },
@@ -23067,6 +24876,48 @@
           }
         },
         "summary": "Get Account Research",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "description": "Research the account with Claude on the web, our CRM history and Beacon's knowledge (no Apollo or Hunter credits; about a\nminute or two). A run already under way comes back instead of a second one.",
+        "operationId": "start_account_research",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Account Research",
         "tags": [
           "accounts"
         ]
@@ -24396,6 +26247,92 @@
         ]
       }
     },
+    "/api/v2/calls/prep/{prospect_id}": {
+      "get": {
+        "description": "The researched prep for calling this person: a glance line, opener, problem, questions, likely objections, the ask, and\nfor a follow-up where the last conversation left off; every fact numbered to its source.",
+        "operationId": "get_call_prep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallPrepView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Call Prep",
+        "tags": [
+          "calls"
+        ]
+      },
+      "post": {
+        "description": "Prepare the call (about a minute). A prep that still holds, or one under way, comes back instead of a new one.",
+        "operationId": "start_call_prep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Call Prep",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
     "/api/v2/calls/recordings/{recording_id}": {
       "get": {
         "description": "Poll this while the recording is transcribed and classified.",
@@ -24697,6 +26634,29 @@
             }
           },
           {
+            "description": "Open deals in these engagement states.",
+            "in": "query",
+            "name": "engagement",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Open deals in these engagement states.",
+              "items": {
+                "enum": [
+                  "engaged",
+                  "waiting_on_us",
+                  "cooling",
+                  "chasing",
+                  "gone_quiet",
+                  "not_started"
+                ],
+                "type": "string"
+              },
+              "title": "Engagement",
+              "type": "array"
+            }
+          },
+          {
             "in": "query",
             "name": "contacts",
             "required": false,
@@ -24724,13 +26684,13 @@
             }
           },
           {
-            "description": "Open deals with no next step or contact, an overdue next step, or no touch in 14 days.",
+            "description": "Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.",
             "in": "query",
             "name": "needs_attention",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Open deals with no next step or contact, an overdue next step, or no touch in 14 days.",
+              "description": "Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.",
               "title": "Needs Attention",
               "type": "boolean"
             }
@@ -24945,6 +26905,50 @@
           }
         },
         "summary": "List Deal Emails",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/engagement": {
+      "get": {
+        "description": "How the deal is being worked and answered: its state and why, both sides' latest touches, 12 weeks of\ntouches on each side, the channels, the people answering, and the latest touches.",
+        "operationId": "get_deal_engagement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal Engagement",
         "tags": [
           "deals"
         ]
@@ -27177,6 +29181,92 @@
         ]
       }
     },
+    "/api/v2/meetings/{meeting_id}/prep": {
+      "get": {
+        "description": "The researched prep: why they came, the goal and risk, who's in the room, their situation, pains to test, the agenda,\ndiscovery mapped to MEDDPICC, the talk track and demo, objections, competition, proof and success; every fact sourced.",
+        "operationId": "get_meeting_prep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeetingPrepView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Meeting Prep",
+        "tags": [
+          "meetings"
+        ]
+      },
+      "post": {
+        "description": "Prepare the meeting (a minute or three: it researches every attendee). A run under way comes back instead of a new one.",
+        "operationId": "start_meeting_prep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Meeting Prep",
+        "tags": [
+          "meetings"
+        ]
+      }
+    },
     "/api/v2/my-day": {
       "get": {
         "operationId": "get_my_day",
@@ -29032,6 +31122,50 @@
         ]
       }
     },
+    "/api/v2/prospects/{prospect_id}/engagement": {
+      "get": {
+        "description": "How the prospect is being worked and answering: the state and why, both sides' latest touches, 12 weeks of\ntouches on each side, the channels and the latest touches (the meetings they're on included).",
+        "operationId": "get_prospect_engagement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Engagement",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
     "/api/v2/prospects/{prospect_id}/history": {
       "get": {
         "description": "Who added, changed or deleted the prospect, and when, from both change logs, newest first.",
@@ -30856,6 +32990,68 @@
         "summary": "Set Sequence Status",
         "tags": [
           "sequences"
+        ]
+      }
+    },
+    "/api/v2/settings/engagement": {
+      "get": {
+        "description": "When a deal, account or prospect reads as Engaged, Cooling, Chasing or Waiting on us.",
+        "operationId": "get_engagement_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementThresholds"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Engagement Settings",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Change the engagement thresholds (admins); every board and record reads them on its next load.",
+        "operationId": "save_engagement_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngagementThresholds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementThresholds"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Engagement Settings",
+        "tags": [
+          "settings"
         ]
       }
     },

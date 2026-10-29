@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.deals import meddpicc
 from gtm.modules.deals.board import Card, attach_engagement, load_cards, to_card
-from gtm.modules.deals.models import DealContactRecord, StageHistoryRecord
+from gtm.modules.deals.models import DealContactRecord, DealRecord, StageHistoryRecord
 from gtm.modules.deals.schemas import DealDetail, Meddpicc, MeddpiccDimension, Stakeholder, StageVisit
 from gtm.modules.deals.stages import PipelineSettings
 from gtm.modules.deals.stages import load as load_settings
@@ -83,6 +83,12 @@ async def _journey(session: AsyncSession, card: Card, settings: PipelineSettings
             by=PersonRef(id=user.id, name=user.name) if user else None, reason=row.reason,
         ))  # fmt: skip
     return visits
+
+
+async def require_deal(session: AsyncSession, deal_id: uuid.UUID) -> None:
+    live = (DealRecord.id == deal_id, DealRecord.pipeline_type == "deal", DealRecord.deleted_at.is_(None))
+    if not await session.scalar(select(DealRecord.id).where(*live)):
+        raise NotFound("This deal doesn't exist or was deleted.")
 
 
 async def get_deal(session: AsyncSession, deal_id: uuid.UUID) -> DealDetail:

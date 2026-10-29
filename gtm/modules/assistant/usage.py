@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.assistant.models import MessageRecord, ThreadRecord
 from gtm.modules.assistant.playbooks import BY_KEY
 from gtm.modules.assistant.schemas import CallRow, CostLine, DayCost, PersonUsage, UsageReport
+from gtm.modules.research.views import audit as research_audit
 from gtm.platform.ai import AiCall
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
@@ -32,8 +33,14 @@ def _money(value: Decimal | float | None) -> float:
     return round(float(value or 0), 5)  # as stored: a Haiku call is a fraction of a cent
 
 
+# Research and prep count toward the Zippy allowance but aren't Zippy conversations.
+NAMED = {"zippy.research.account": "Account research", "zippy.prep.call": "Call prep", "zippy.prep.meeting": "Meeting prep"}
+
+
 def feature_label(key: str) -> str:
     """ "zippy.meeting_prep" → "Zippy · Prep me (meeting)"; other features keep their key, made readable."""
+    if key in NAMED:
+        return NAMED[key]
     base, _, rest = key.partition(".")
     if base != "zippy":
         return key.replace("_", " ").replace(".", " · ").capitalize()
@@ -97,4 +104,5 @@ async def report(session: AsyncSession, days: int) -> UsageReport:
     return UsageReport(
         days=days, total_usd=round(total, 5), calls=sum(row[3] for row in people_rows), people=len(by_person), month_usd=_money(month),
         by_person=by_person, by_feature=await lines(AiCall.feature, feature_label), by_model=await lines(AiCall.model, model_label), by_day=by_day, recent=recent,
+        runs=await research_audit(session, since),
     )  # fmt: skip

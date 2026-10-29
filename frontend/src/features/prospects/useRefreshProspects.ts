@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import {
+  getGetProspectEngagementQueryKey,
   getGetProspectHistoryQueryKey,
   getGetProspectQueryKey,
   getGetProspectSummaryQueryKey,
@@ -18,7 +19,7 @@ export function useRefreshProspects() {
         getListProspectsQueryKey(),
         getGetProspectSummaryQueryKey(),
         ...(prospectId
-          ? [getGetProspectQueryKey(prospectId), getGetProspectHistoryQueryKey(prospectId), getGetProspectTimelineQueryKey(prospectId)]
+          ? [getGetProspectQueryKey(prospectId), getGetProspectHistoryQueryKey(prospectId), getGetProspectTimelineQueryKey(prospectId), getGetProspectEngagementQueryKey(prospectId)]
           : []),
       ];
       for (const key of keys) void queryClient.invalidateQueries({ queryKey: key });

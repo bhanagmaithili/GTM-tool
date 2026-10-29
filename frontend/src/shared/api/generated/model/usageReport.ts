@@ -8,6 +8,7 @@ import type { DayCost } from './dayCost';
 import type { CostLine } from './costLine';
 import type { PersonUsage } from './personUsage';
 import type { CallRow } from './callRow';
+import type { ResearchRunRow } from './researchRunRow';
 
 export interface UsageReport {
   by_day: DayCost[];
@@ -20,5 +21,7 @@ export interface UsageReport {
   month_usd: number;
   people: number;
   recent: CallRow[];
+  /** Research and prep runs in the window, newest first: who asked, for what, what it cost. */
+  runs: ResearchRunRow[];
   total_usd: number;
 }

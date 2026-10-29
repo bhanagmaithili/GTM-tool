@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { coverage, roleSearch, touchSummary } from "./committee";
+import { coverage, memberTouches, roleSearch } from "./committee";
 
 const role = (persona: string, people = 0) => ({
   persona,
   label: persona,
   hint: null,
-  people: Array.from({ length: people }, (_, index) => ({ id: `${persona}-${index}`, name: "P", title: null, seniority: null, touches: 0, last_touch_at: null, sequence_status: null })),
+  people: Array.from({ length: people }, (_, index) => ({
+    id: `${persona}-${index}`, name: "P", title: null, seniority: null, rep_touches: 0, responses: 0, last_touch_at: null, last_response_at: null, sequence_status: null,
+  })),
 });
 
 describe("buying committee", () => {
@@ -20,7 +22,10 @@ describe("buying committee", () => {
     expect(roleSearch({ persona: "procurement", label: "Procurement" })).toEqual({ keywords: "Procurement" });
   });
 
-  it("reads touches by channel", () => {
-    expect(touchSummary([{ channel: "call", count: 4 }, { channel: "email", count: 1 }, { channel: "linkedin", count: 2 }])).toBe("4 calls · 1 email · 2 LinkedIn touches");
+  it("reads a person's touches on both sides, and nothing for someone untouched", () => {
+    const now = new Date("2026-10-28T12:00:00Z");
+    expect(memberTouches({ rep_touches: 3, responses: 1, last_touch_at: "2026-10-26T12:00:00Z" }, now)).toBe("3 from us · 1 from them · 2 days ago");
+    expect(memberTouches({ rep_touches: 0, responses: 2, last_touch_at: "2026-10-27T12:00:00Z" }, now)).toMatch(/^0 from us · 2 from them/);
+    expect(memberTouches({ rep_touches: 0, responses: 0, last_touch_at: null }, now)).toBeNull();
   });
 });

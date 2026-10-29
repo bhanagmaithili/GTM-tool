@@ -17,7 +17,7 @@ const BUCKETS: Record<string, { label: string; hint: string }> = {
 };
 
 interface Toggle {
-  key: "needs_attention" | "stalled" | "overdue_close" | "missing_close" | "committed";
+  key: "waiting_on_us" | "needs_attention" | "stalled" | "overdue_close" | "missing_close" | "committed";
   label: string;
   hint: string;
   dot: string;
@@ -26,13 +26,26 @@ interface Toggle {
   clear: (state: DealListState) => Partial<DealListState>;
 }
 
+function countOf(summary: Summary, key: Toggle["key"]): number {
+  return key === "waiting_on_us" ? (summary.engagement.find((row) => row.state === "waiting_on_us")?.count ?? 0) : summary[key];
+}
+
 const without = (values: string[], value: string) => values.filter((item) => item !== value);
 
 const TOGGLES: Toggle[] = [
   {
+    key: "waiting_on_us",
+    label: "Waiting on us",
+    hint: "Open deals where the client reached out and nobody on our side has answered",
+    dot: "bg-tag-orange-fg",
+    isActive: (s) => s.engagement.includes("waiting_on_us"),
+    apply: (s) => ({ engagement: [...without(s.engagement, "waiting_on_us"), "waiting_on_us"] }),
+    clear: (s) => ({ engagement: without(s.engagement, "waiting_on_us") }),
+  },
+  {
     key: "needs_attention",
     label: "Needs attention",
-    hint: "Open deals with no next step or stakeholder, an overdue next step, or no touch in 14 days",
+    hint: "Open deals with no next step or stakeholder, an overdue next step, a client waiting on us, or no touch in 14 days and no meeting booked",
     dot: "bg-tag-purple-fg",
     isActive: (s) => s.needs_attention,
     apply: () => ({ needs_attention: true }),
@@ -109,7 +122,7 @@ export function PipelineSummary({ summary, visibleCards, state, update, actions 
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5 px-3 pb-1.5 text-sm md:px-5">
         {TOGGLES.map((toggle) => {
           const active = toggle.isActive(state);
-          const value = summary?.[toggle.key];
+          const value = summary ? countOf(summary, toggle.key) : undefined;
           return (
             <Tooltip key={toggle.key} content={toggle.hint}>
               <button

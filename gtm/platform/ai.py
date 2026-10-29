@@ -84,15 +84,20 @@ def _tokens(usage: Any) -> tuple[int, int, int, int]:
     return (getattr(usage, "input_tokens", 0) or 0), (getattr(usage, "output_tokens", 0) or 0), read, write
 
 
+# Web search is billed per search on top of tokens: $10 per 1,000.
+SEARCH_USD = 0.01
+
+
 def cost(model: str, usage: Any) -> Decimal:
-    """What a call cost in USD, from its usage; unknown models are priced as the default model."""
+    """What a call cost in USD, from its usage (its web searches included); unknown models are priced as the default model."""
     price = _price(model)
     tokens = _tokens(usage)
     for known, (limit, factor) in LONG_PROMPT.items():
         if (model == known or model.startswith(f"{known}-")) and tokens[0] + tokens[2] + tokens[3] > limit:
             price = tuple(rate * factor for rate in price)
     total = sum(count * rate for count, rate in zip(tokens, price, strict=True))
-    return Decimal(str(round(total / 1_000_000, 5)))
+    searches = getattr(getattr(usage, "server_tool_use", None), "web_search_requests", None) or 0
+    return Decimal(str(round(total / 1_000_000 + searches * SEARCH_USD, 5)))
 
 
 def log_call(

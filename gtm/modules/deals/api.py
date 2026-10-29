@@ -8,9 +8,13 @@ from fastapi import APIRouter, Depends, Query
 from gtm.modules.deals import board, files, options, record
 from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions
+from gtm.modules.engagement import service as engagement_service
+from gtm.modules.engagement import store as engagement_store
+from gtm.modules.engagement.schemas import EngagementDetail, State
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.schemas import HistoryEntry
+from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/deals", tags=["deals"])
 
@@ -38,9 +42,10 @@ def deal_filters(
     close_month: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$")] = None,
     next_step: Annotated[list[HasOrMissing], Query()] = [],
     activity: Annotated[list[Activity], Query(description="No touch for 7+, 14+ or 30+ days, or none ever.")] = [],
+    engagement: Annotated[list[State], Query(description="Open deals in these engagement states.")] = [],
     contacts: Annotated[list[HasOrMissing], Query()] = [],
     committed: bool = False,
-    needs_attention: Annotated[bool, Query(description="Open deals with no next step or contact, an overdue next step, or no touch in 14 days.")] = False,
+    needs_attention: Annotated[bool, Query(description="Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.")] = False,
     stalled: bool = False,
     account_id: uuid.UUID | None = None,
 ) -> DealFilters:
@@ -48,7 +53,7 @@ def deal_filters(
         q=q, mine_for=actor.user_id if mine else None, stages=tuple(stage), owners=tuple(owner), sdrs=tuple(sdr),
         geographies=tuple(geography), tags=tuple(tag), sources=tuple(source), marketing=tuple(marketing),
         events=tuple(event), priorities=tuple(priority), healths=tuple(h.lower() for h in health), close=tuple(close),
-        close_month=close_month, next_step=tuple(next_step), activity=tuple(activity), contacts=tuple(contacts),
+        close_month=close_month, next_step=tuple(next_step), activity=tuple(activity), engagement=tuple(engagement), contacts=tuple(contacts),
         committed=committed, needs_attention=needs_attention, stalled=stalled, account_id=account_id,
     )  # fmt: skip
 
@@ -75,6 +80,15 @@ async def get_deal_options(session: DbSession, _actor: CurrentActor) -> DealOpti
 @router.get("/{deal_id}", response_model=DealDetail)
 async def get_deal(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> DealDetail:
     return await record.get_deal(session, deal_id)
+
+
+@router.get("/{deal_id}/engagement", response_model=EngagementDetail)
+async def get_deal_engagement(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> EngagementDetail:
+    """How the deal is being worked and answered: its state and why, both sides' latest touches, 12 weeks of
+    touches on each side, the channels, the people answering, and the latest touches."""
+    await record.require_deal(session, deal_id)
+    now = utc_now_naive()
+    return await engagement_service.detail(session, await engagement_store.deal(session, deal_id, now), now)
 
 
 @router.get("/{deal_id}/history", response_model=list[HistoryEntry])

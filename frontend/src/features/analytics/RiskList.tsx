@@ -10,7 +10,7 @@ import { Card, CardHeader, EmptyState, Skeleton, Tag, Tooltip, type TagColor } f
 import { compactMoney } from "./charts/delta";
 import { stageLabel, tidyCaps } from "./labels";
 
-const COLORS: Record<string, TagColor> = { stuck: "amber", overdue: "red", no_close_date: "gray", quiet: "blue", pushed: "orange" };
+const COLORS: Record<string, TagColor> = { unanswered: "orange", stuck: "amber", overdue: "red", no_close_date: "gray", quiet: "blue", pushed: "purple" };
 
 function Row({ deal }: { deal: RiskDeal }) {
   return (
@@ -53,7 +53,7 @@ export function RiskList({ risks, limit, reason = "", onReason, footer }: Props)
       <CardHeader
         className="h-auto min-h-10 flex-wrap gap-y-1.5 py-1.5"
         title={
-          <Tooltip content="Open deals flagged by a rule: past the stage's stall limit (business days, from Settings), date of meeting passed or missing, no touch from our side in two weeks, or the date pushed twice.">
+          <Tooltip content="Open deals flagged by a rule: the client is waiting on our reply, past the stage's stall limit (business days, from Settings), date of meeting passed or missing, no touch from our side in two weeks, or the date pushed twice.">
             <span className="inline-flex items-center gap-2">
               <ShieldAlert aria-hidden className="size-4 text-fg-muted" /> Deals at risk
               {risks ? <span className="text-xs font-normal text-fg-muted">{`${formatNumber(risks.deals.length)} of ${formatNumber(risks.open_deals)} open`}</span> : null}

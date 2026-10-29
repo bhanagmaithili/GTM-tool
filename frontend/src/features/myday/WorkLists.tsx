@@ -120,6 +120,7 @@ export function Replies({ replies, now, onCall }: { replies: Reply[]; now: Date;
 }
 
 const REASONS: Record<string, { label: (d: DealAttention) => string; color: TagColor }> = {
+  waiting_on_us: { label: () => "They're waiting on us", color: "orange" },
   next_step_overdue: { label: () => "Next step overdue", color: "red" },
   no_next_step: { label: () => "No next step", color: "amber" },
   stalled: {

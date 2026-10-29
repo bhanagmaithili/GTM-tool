@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Activity, ExternalLink, Handshake, Newspaper, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { useGetAccountSignals } from "@/shared/api/generated/accounts/accounts";
+import { useGetAccountResearch, useGetAccountSignals } from "@/shared/api/generated/accounts/accounts";
 import type { RecotapIntent } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { refreshNews } from "@/shared/api/legacyAccounts";
@@ -71,9 +71,11 @@ function Intent({ intent }: { intent: RecotapIntent }) {
   );
 }
 
-/** Why the account might be ready now: Recotap intent, what the research found, the news, and warm paths in. */
+/** Why the account might be ready now: Recotap intent, what the earlier research found, the news, and warm paths in. Once the
+ * account has cited research, its buying signals live there, each with its source. */
 export function AccountSignals({ account }: { account: { id: string; name: string } }) {
   const signals = useGetAccountSignals(account.id);
+  const cited = Boolean(useGetAccountResearch(account.id).data?.brief);
   const news = useMutation({
     mutationFn: () => refreshNews(account.id),
     onSuccess: (result) => {
@@ -85,7 +87,8 @@ export function AccountSignals({ account }: { account: { id: string; name: strin
   const s = signals.data;
   if (signals.isLoading) return <Skeleton className="h-40" />;
   if (!s) return null;
-  const empty = !s.recotap && !s.research && !s.news.length && !s.warm_intros.length;
+  const research = cited ? null : s.research;
+  const empty = !s.recotap && !research && !s.news.length && !s.warm_intros.length;
 
   return (
     <Card>
@@ -108,13 +111,13 @@ export function AccountSignals({ account }: { account: { id: string; name: strin
         {empty ? <p className="text-sm text-fg-muted">No signals yet. Check the news, or research the account with AI to find hiring, funding and leadership moves.</p> : null}
         {s.recotap ? <Intent intent={s.recotap} /> : null}
 
-        {s.research && (s.research.positive.length || s.research.negative.length) ? (
+        {research && (research.positive.length || research.negative.length) ? (
           <section className="flex flex-col gap-1.5 text-sm">
             <p className="font-medium text-fg">
-              From the research{s.research.classification ? <span className="font-normal text-fg-muted"> · {s.research.classification}</span> : null}
+              From the research{research.classification ? <span className="font-normal text-fg-muted"> · {research.classification}</span> : null}
             </p>
             <ul className="flex flex-col gap-1">
-              {s.research.positive.map((item) => (
+              {research.positive.map((item) => (
                 <li key={`p-${item.label}`} className="flex items-start gap-2">
                   <ThumbsUp aria-hidden className="mt-0.5 size-3.5 shrink-0 text-success" />
                   <span>
@@ -123,7 +126,7 @@ export function AccountSignals({ account }: { account: { id: string; name: strin
                   </span>
                 </li>
               ))}
-              {s.research.negative.map((item) => (
+              {research.negative.map((item) => (
                 <li key={`n-${item.label}`} className="flex items-start gap-2">
                   <ThumbsDown aria-hidden className="mt-0.5 size-3.5 shrink-0 text-danger" />
                   <span>

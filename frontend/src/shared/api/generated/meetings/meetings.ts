@@ -5,16 +5,20 @@
  * OpenAPI spec version: 2
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -24,7 +28,9 @@ import type {
   ListMeetingsParams,
   MeetingDetail,
   MeetingList,
-  MeetingOptions
+  MeetingOptions,
+  MeetingPrepView,
+  ResearchRun
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -351,3 +357,177 @@ export function useGetMeeting<TData = Awaited<ReturnType<typeof getMeeting>>, TE
 
 
 
+/**
+ * The researched prep: why they came, the goal and risk, who's in the room, their situation, pains to test, the agenda,
+discovery mapped to MEDDPICC, the talk track and demo, objections, competition, proof and success; every fact sourced.
+ * @summary Get Meeting Prep
+ */
+export const getGetMeetingPrepUrl = (meetingId: string,) => {
+
+
+  
+
+  return `/api/v2/meetings/${meetingId}/prep`
+}
+
+export const getMeetingPrep = async (meetingId: string, options?: RequestInit): Promise<MeetingPrepView> => {
+  
+  return apiFetch<MeetingPrepView>(getGetMeetingPrepUrl(meetingId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMeetingPrepQueryKey = (meetingId?: string,) => {
+    return [
+    `/api/v2/meetings/${meetingId}/prep`
+    ] as const;
+    }
+
+    
+export const getGetMeetingPrepQueryOptions = <TData = Awaited<ReturnType<typeof getMeetingPrep>>, TError = HTTPValidationError>(meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMeetingPrepQueryKey(meetingId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeetingPrep>>> = ({ signal }) => getMeetingPrep(meetingId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(meetingId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrep>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMeetingPrepQueryResult = NonNullable<Awaited<ReturnType<typeof getMeetingPrep>>>
+export type GetMeetingPrepQueryError = HTTPValidationError
+
+
+export function useGetMeetingPrep<TData = Awaited<ReturnType<typeof getMeetingPrep>>, TError = HTTPValidationError>(
+ meetingId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrep>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeetingPrep>>,
+          TError,
+          Awaited<ReturnType<typeof getMeetingPrep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMeetingPrep<TData = Awaited<ReturnType<typeof getMeetingPrep>>, TError = HTTPValidationError>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrep>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeetingPrep>>,
+          TError,
+          Awaited<ReturnType<typeof getMeetingPrep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMeetingPrep<TData = Awaited<ReturnType<typeof getMeetingPrep>>, TError = HTTPValidationError>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Meeting Prep
+ */
+
+export function useGetMeetingPrep<TData = Awaited<ReturnType<typeof getMeetingPrep>>, TError = HTTPValidationError>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingPrep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMeetingPrepQueryOptions(meetingId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Prepare the meeting (a minute or three: it researches every attendee). A run under way comes back instead of a new one.
+ * @summary Start Meeting Prep
+ */
+export const getStartMeetingPrepUrl = (meetingId: string,) => {
+
+
+  
+
+  return `/api/v2/meetings/${meetingId}/prep`
+}
+
+export const startMeetingPrep = async (meetingId: string, options?: RequestInit): Promise<ResearchRun> => {
+  
+  return apiFetch<ResearchRun>(getStartMeetingPrepUrl(meetingId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getStartMeetingPrepMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMeetingPrep>>, TError,{meetingId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startMeetingPrep>>, TError,{meetingId: string}, TContext> => {
+
+const mutationKey = ['startMeetingPrep'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startMeetingPrep>>, {meetingId: string}> = (props) => {
+          const {meetingId} = props ?? {};
+
+          return  startMeetingPrep(meetingId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartMeetingPrepMutationResult = NonNullable<Awaited<ReturnType<typeof startMeetingPrep>>>
+    
+    export type StartMeetingPrepMutationError = HTTPValidationError
+
+    /**
+ * @summary Start Meeting Prep
+ */
+export const useStartMeetingPrep = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMeetingPrep>>, TError,{meetingId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startMeetingPrep>>,
+        TError,
+        {meetingId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getStartMeetingPrepMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from dataclasses import asdict
+
 from fastapi import APIRouter
 
 from gtm.modules.admin import fields, pipeline
 from gtm.modules.admin.schemas import FieldRead, FieldUpdate, PipelineRead, PipelineWrite
+from gtm.modules.engagement import settings as engagement_settings
+from gtm.modules.engagement.schemas import EngagementThresholds
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -49,3 +53,16 @@ async def save_pipeline_settings(body: PipelineWrite, session: DbSession, actor:
     """Save every stage and what's keyed by it in one go (admins). Removing a stage that holds deals is refused."""
     _admin(actor, "the pipeline")
     return await pipeline.save(session, body, actor.user_id)
+
+
+@router.get("/engagement", response_model=EngagementThresholds)
+async def get_engagement_settings(session: DbSession, _actor: CurrentActor) -> EngagementThresholds:
+    """When a deal, account or prospect reads as Engaged, Cooling, Chasing or Waiting on us."""
+    return EngagementThresholds(**asdict(await engagement_settings.thresholds(session)))
+
+
+@router.put("/engagement", response_model=EngagementThresholds)
+async def save_engagement_settings(body: EngagementThresholds, session: DbSession, actor: CurrentActor) -> EngagementThresholds:
+    """Change the engagement thresholds (admins); every board and record reads them on its next load."""
+    _admin(actor, "the engagement thresholds")
+    return EngagementThresholds(**asdict(await engagement_settings.save(session, body.model_dump())))

@@ -9,6 +9,7 @@ import { Button, ErrorState, Skeleton, SortableList, Tag, toast } from "@/shared
 import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
 import { useDraft } from "../useDraft";
+import { EngagementCard } from "./EngagementCard";
 import { SopCheck } from "./SopCheck";
 import { missingSopStages, withSopStages } from "./sopStages";
 import { StageRow, type StageDraft } from "./StageRow";
@@ -118,6 +119,7 @@ export function PipelineSection({ canEdit }: SectionProps) {
         </div>
       </SettingsCard>
       {canEdit ? <SopCheck missing={missing} onAdd={addSop} /> : null}
+      <EngagementCard canEdit={canEdit} />
       <SettingsCard title="What each setting does">
         <div className="grid gap-3 px-4 py-3 sm:grid-cols-2">
           {USES.map((use) => (

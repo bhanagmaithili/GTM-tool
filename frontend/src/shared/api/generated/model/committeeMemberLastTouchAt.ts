@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * The latest touch either way.
+ */
 export type CommitteeMemberLastTouchAt = string | null;

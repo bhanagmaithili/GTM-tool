@@ -25,6 +25,7 @@ import type {
 
 import type {
   DeletedProspect,
+  EngagementDetail,
   GetProspectSummaryParams,
   HTTPValidationError,
   ListDeletedProspectsParams,
@@ -656,6 +657,108 @@ export const useUpdateProspect = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * How the prospect is being worked and answering: the state and why, both sides' latest touches, 12 weeks of
+touches on each side, the channels and the latest touches (the meetings they're on included).
+ * @summary Get Prospect Engagement
+ */
+export const getGetProspectEngagementUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/${prospectId}/engagement`
+}
+
+export const getProspectEngagement = async (prospectId: string, options?: RequestInit): Promise<EngagementDetail> => {
+  
+  return apiFetch<EngagementDetail>(getGetProspectEngagementUrl(prospectId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectEngagementQueryKey = (prospectId?: string,) => {
+    return [
+    `/api/v2/prospects/${prospectId}/engagement`
+    ] as const;
+    }
+
+    
+export const getGetProspectEngagementQueryOptions = <TData = Awaited<ReturnType<typeof getProspectEngagement>>, TError = HTTPValidationError>(prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEngagement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectEngagementQueryKey(prospectId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectEngagement>>> = ({ signal }) => getProspectEngagement(prospectId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectEngagement>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectEngagementQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectEngagement>>>
+export type GetProspectEngagementQueryError = HTTPValidationError
+
+
+export function useGetProspectEngagement<TData = Awaited<ReturnType<typeof getProspectEngagement>>, TError = HTTPValidationError>(
+ prospectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEngagement>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectEngagement>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectEngagement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectEngagement<TData = Awaited<ReturnType<typeof getProspectEngagement>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEngagement>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectEngagement>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectEngagement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectEngagement<TData = Awaited<ReturnType<typeof getProspectEngagement>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEngagement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect Engagement
+ */
+
+export function useGetProspectEngagement<TData = Awaited<ReturnType<typeof getProspectEngagement>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectEngagement>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectEngagementQueryOptions(prospectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * Who added, changed or deleted the prospect, and when, from both change logs, newest first.
  * @summary Get Prospect History
  */

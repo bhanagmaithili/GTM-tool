@@ -1,4 +1,5 @@
-import { BarChart3, Users } from "lucide-react";
+import { BarChart3, BrainCircuit, Users } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useState } from "react";
 
 import { ColumnChart } from "@/features/analytics/charts/ColumnChart";
@@ -11,7 +12,10 @@ import { AiSettingsCard } from "./AiSettingsCard";
 
 // A Zippy answer costs a fraction of a cent, so small amounts keep enough digits to tell apart.
 const usd = (value: number) => (value === 0 ? "$0" : value < 0.01 ? `$${value.toFixed(4)}` : value < 1 ? `$${value.toFixed(3)}` : `$${value.toFixed(2)}`);
-const feature = (key: string) => (key === "zippy" ? "Zippy · questions" : key.replace(/^zippy\./, "Zippy · ").replace(/_/g, " "));
+// Research and prep count toward the Zippy allowance but aren't Zippy conversations.
+const NAMED: Record<string, string> = { "zippy.research.account": "Account research", "zippy.prep.call": "Call prep", "zippy.prep.meeting": "Meeting prep" };
+const feature = (key: string) => NAMED[key] ?? (key === "zippy" ? "Zippy · questions" : key.replace(/^zippy\./, "Zippy · ").replace(/_/g, " "));
+const SUBJECT_PATH = { account: "/accounts/", prospect: "/prospects/", meeting: "/meetings/" } as const;
 // The chart counts cents so its axis ticks land on round amounts.
 const cents = (value: number) => usd(value / 100);
 const tokens = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : formatNumber(n));
@@ -135,6 +139,51 @@ export function AiUsageSection(_props: SectionProps) {
               ))}
             </ul>
           </details>
+        </SettingsCard>
+      ) : null}
+      {u && u.runs.length ? (
+        <SettingsCard
+          title="Research and prep"
+          icon={<BrainCircuit aria-hidden className="size-4 text-fg-muted" />}
+          description={`Every account research, call prep and meeting prep in the last ${u.days} days: who asked, for what, and what it cost (searches included). Nothing runs unless someone asks.`}
+          status={<Tag>{`${formatNumber(u.runs.length)} runs · ${usd(u.runs.reduce((sum, run) => sum + run.cost_usd, 0))}`}</Tag>}
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead>
+                <tr className="border-b border-line-subtle text-left text-xs text-fg-muted">
+                  <th className="px-4 py-2 font-medium">When</th>
+                  <th className="px-2 py-2 font-medium">What</th>
+                  <th className="px-2 py-2 font-medium">For</th>
+                  <th className="px-2 py-2 font-medium">Asked by</th>
+                  <th className="px-2 py-2 text-right font-medium">Searches</th>
+                  <th className="px-4 py-2 text-right font-medium">Cost</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-subtle">
+                {u.runs.map((run, index) => (
+                  <tr key={index}>
+                    <td className="px-4 py-2 text-xs whitespace-nowrap text-fg-muted">{formatDateTime(run.at)}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">
+                      {run.label} {run.status === "failed" ? <Tag color="red">Failed</Tag> : run.status === "running" ? <Tag color="blue">Running</Tag> : null}
+                    </td>
+                    <td className="max-w-56 truncate px-2 py-2">
+                      {run.subject_id ? (
+                        <Link to={`${SUBJECT_PATH[run.subject_type]}${run.subject_id}`} className="text-fg hover:underline">
+                          {run.subject}
+                        </Link>
+                      ) : (
+                        run.subject
+                      )}
+                    </td>
+                    <td className="px-2 py-2 whitespace-nowrap text-fg">{run.user?.name ?? "System"}</td>
+                    <td className="px-2 py-2 text-right text-fg-muted tabular-nums">{formatNumber(run.searches)}</td>
+                    <td className="px-4 py-2 text-right font-medium tabular-nums">{usd(run.cost_usd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </SettingsCard>
       ) : null}
     </div>

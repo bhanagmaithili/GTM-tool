@@ -1,11 +1,12 @@
-import { ChevronDown, ChevronRight, Copy, ExternalLink } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Copy, ExternalLink } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { useGetCallBrief, useListCalls } from "@/shared/api/generated/calls/calls";
 import type { CallOptions, ProspectDetail } from "@/shared/api/generated/model";
 import { formatRelative, humanize } from "@/shared/lib/format";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Skeleton, Tag, toast } from "@/shared/ui";
+import { CallPrep } from "./CallPrep";
 
 function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
@@ -29,11 +30,11 @@ interface Props {
   now: Date;
 }
 
-/** What to know before dialling: what to say, what they've had from us, what's happening at the account. */
+/** What to know before dialling: the researched prep (what to say, and where the last conversation left off), then what
+ * they've had from us and what's happening at the account. */
 export function CallBrief({ prospect, options, now }: Props) {
   const brief = useGetCallBrief(prospect.id, { query: { staleTime: 60_000 } });
   const calls = useListCalls({ prospect_id: prospect.id, limit: 3 }, { query: { staleTime: 30_000 } });
-  const [objectionsOpen, setObjectionsOpen] = useState(false);
   const b = brief.data;
 
   if (brief.isLoading) {
@@ -46,22 +47,7 @@ export function CallBrief({ prospect, options, now }: Props) {
   }
   return (
     <div className="flex flex-col gap-5 text-sm">
-      {b ? (
-        <Section title={b.talking_points_generic ? "Talking points (for this persona)" : "Talking points"}>
-          <ul className="flex list-disc flex-col gap-1 pl-4 text-fg marker:text-fg-subtle">
-            {b.talking_points.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-
-      {prospect.conversation_starter || prospect.personalization_notes ? (
-        <Section title="Opener">
-          {prospect.conversation_starter ? <p className="text-fg">{prospect.conversation_starter}</p> : null}
-          {prospect.personalization_notes ? <p className="text-fg-muted">{prospect.personalization_notes}</p> : null}
-        </Section>
-      ) : null}
+      <CallPrep prospectId={prospect.id} now={now} />
 
       {b?.last_email ? (
         <Section title="Last email they got">
@@ -132,24 +118,6 @@ export function CallBrief({ prospect, options, now }: Props) {
         >
           <p className="whitespace-pre-wrap text-fg-muted">{b.linkedin_message}</p>
         </Section>
-      ) : null}
-
-      {b?.objections.length ? (
-        <section>
-          <button type="button" onClick={() => setObjectionsOpen(!objectionsOpen)} aria-expanded={objectionsOpen} className="inline-flex items-center gap-1 text-xs font-medium text-fg-muted hover:text-fg">
-            {objectionsOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />} Objection handles ({b.objections.length})
-          </button>
-          {objectionsOpen ? (
-            <dl className="mt-1.5 flex flex-col gap-2">
-              {b.objections.map((item) => (
-                <div key={item.objection}>
-                  <dt className="font-medium text-fg">“{item.objection}”</dt>
-                  <dd className="text-fg-muted">{item.response}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-        </section>
       ) : null}
 
       {b?.industry || b?.outreach_lane ? (

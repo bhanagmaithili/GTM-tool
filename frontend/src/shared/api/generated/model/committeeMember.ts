@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { CommitteeMemberLastResponseAt } from './committeeMemberLastResponseAt';
 import type { CommitteeMemberLastTouchAt } from './committeeMemberLastTouchAt';
 import type { CommitteeMemberSeniority } from './committeeMemberSeniority';
 import type { CommitteeMemberSequenceStatus } from './committeeMemberSequenceStatus';
@@ -11,10 +12,15 @@ import type { CommitteeMemberTitle } from './committeeMemberTitle';
 
 export interface CommitteeMember {
   id: string;
+  last_response_at: CommitteeMemberLastResponseAt;
+  /** The latest touch either way. */
   last_touch_at: CommitteeMemberLastTouchAt;
   name: string;
+  /** Our emails, calls, messages and meetings with them, ever. */
+  rep_touches: number;
+  /** Their emails, conversations, messages and meetings, ever. */
+  responses: number;
   seniority: CommitteeMemberSeniority;
   sequence_status: CommitteeMemberSequenceStatus;
   title: CommitteeMemberTitle;
-  touches: number;
 }

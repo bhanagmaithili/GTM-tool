@@ -7,6 +7,7 @@
 import type { ListDealsCloseItem } from './listDealsCloseItem';
 import type { ListDealsNextStepItem } from './listDealsNextStepItem';
 import type { ListDealsActivityItem } from './listDealsActivityItem';
+import type { ListDealsEngagementItem } from './listDealsEngagementItem';
 import type { ListDealsContactsItem } from './listDealsContactsItem';
 
 export type ListDealsParams = {
@@ -46,10 +47,14 @@ next_step?: ListDealsNextStepItem[];
  * No touch for 7+, 14+ or 30+ days, or none ever.
  */
 activity?: ListDealsActivityItem[];
+/**
+ * Open deals in these engagement states.
+ */
+engagement?: ListDealsEngagementItem[];
 contacts?: ListDealsContactsItem[];
 committed?: boolean;
 /**
- * Open deals with no next step or contact, an overdue next step, or no touch in 14 days.
+ * Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.
  */
 needs_attention?: boolean;
 stalled?: boolean;

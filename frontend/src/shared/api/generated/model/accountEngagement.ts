@@ -5,21 +5,17 @@
  * OpenAPI spec version: 2
  */
 import type { CommitteeRole } from './committeeRole';
-import type { AccountEngagementLastTouch } from './accountEngagementLastTouch';
-import type { AccountEngagementNextMeeting } from './accountEngagementNextMeeting';
+import type { EngagementDetail } from './engagementDetail';
 import type { Relationship } from './relationship';
-import type { ChannelCount } from './channelCount';
 
 export interface AccountEngagement {
   committee: CommitteeRole[];
-  last_touch: AccountEngagementLastTouch;
-  meetings_held_90d: number;
+  /** How it's going: the same model as the board and the deal. */
+  engagement: EngagementDetail;
   /** Buying roles with nobody in them yet. */
   missing_roles: string[];
-  next_meeting: AccountEngagementNextMeeting;
   prospects: number;
   relationships: Relationship[];
-  touches_30d: ChannelCount[];
-  /** Prospects nobody has called, emailed or messaged yet. */
+  /** Prospects nobody on our side has emailed, called, messaged or met yet. */
   untouched: number;
 }

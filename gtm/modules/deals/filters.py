@@ -62,6 +62,7 @@ class DealFilters:
     close_month: str | None = None
     next_step: tuple[str, ...] = ()
     activity: tuple[str, ...] = ()
+    engagement: tuple[str, ...] = ()
     contacts: tuple[str, ...] = ()
     committed: bool = False
     needs_attention: bool = False
@@ -138,24 +139,32 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
 
 
 def last_touch(card: Any) -> datetime | None:
-    """As the classic board reads it: last activity, else the seller's, else the client's touch."""
-    return card.last_activity_at or (card.seller.at if card.seller else None) or (card.client.at if card.client else None)
+    """The latest touch on either side (an email, call, message or meeting, by the engagement rules)."""
+    summary = card.summary
+    return max((e.at for e in (summary.last_rep, summary.last_client) if e), default=None) if summary else None
+
+
+def waiting_on_us(card: Any) -> bool:
+    return bool(card.summary and card.summary.state == "waiting_on_us")
 
 
 def needs_attention(card: Any, now: datetime) -> bool:
-    """An open deal with no next step, no contact, an overdue next step, or no touch in 14 days."""
+    """An open deal with no next step, no contact, an overdue next step, a client waiting on us, or no touch in 14
+    days and no meeting booked."""
     if card.is_closed:
         return False
-    if not (card.next_step or "").strip() or card.contact_count == 0:
+    if not (card.next_step or "").strip() or card.contact_count == 0 or waiting_on_us(card):
         return True
     if card.next_step_due_at and card.next_step_due_at < now:
         return True
+    if card.summary and card.summary.next_meeting:
+        return False
     touched = last_touch(card)
     return touched is None or (now - touched).total_seconds() / 86_400 >= STALE_DAYS
 
 
 def matches_engagement(card: Any, f: DealFilters, now: datetime) -> bool:
-    """The filters that need the engagement signals."""
+    """The filters that need the engagement summary. Engagement states are for open deals: a closed one is in none."""
     if f.activity:
         touched = last_touch(card)
         if touched is None:
@@ -165,4 +174,6 @@ def matches_engagement(card: Any, f: DealFilters, now: datetime) -> bool:
             days = (now - touched).total_seconds() / 86_400
             if not any(days >= int(window.removesuffix("d")) for window in f.activity if window != "none"):
                 return False
+    if f.engagement and (card.is_closed or card.summary is None or card.summary.state not in f.engagement):
+        return False
     return not (f.needs_attention and not needs_attention(card, now))

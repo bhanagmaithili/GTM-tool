@@ -5,10 +5,13 @@
  * OpenAPI spec version: 2
  */
 import type { FunnelBucket } from './funnelBucket';
+import type { EngagementCount } from './engagementCount';
 
 export interface PipelineSummary {
   buckets: FunnelBucket[];
   committed: number;
+  /** Open deals by engagement state, every state in order. */
+  engagement: EngagementCount[];
   missing_close: number;
   needs_attention: number;
   overdue_close: number;

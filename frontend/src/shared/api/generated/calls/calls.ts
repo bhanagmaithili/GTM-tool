@@ -5,16 +5,20 @@
  * OpenAPI spec version: 2
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -23,9 +27,11 @@ import type {
   CallBrief,
   CallLog,
   CallOptions,
+  CallPrepView,
   HTTPValidationError,
   ListCallsParams,
-  Recording
+  Recording,
+  ResearchRun
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -344,6 +350,179 @@ export function useGetCallOptions<TData = Awaited<ReturnType<typeof getCallOptio
 
 
 /**
+ * The researched prep for calling this person: a glance line, opener, problem, questions, likely objections, the ask, and
+for a follow-up where the last conversation left off; every fact numbered to its source.
+ * @summary Get Call Prep
+ */
+export const getGetCallPrepUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/calls/prep/${prospectId}`
+}
+
+export const getCallPrep = async (prospectId: string, options?: RequestInit): Promise<CallPrepView> => {
+  
+  return apiFetch<CallPrepView>(getGetCallPrepUrl(prospectId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetCallPrepQueryKey = (prospectId?: string,) => {
+    return [
+    `/api/v2/calls/prep/${prospectId}`
+    ] as const;
+    }
+
+    
+export const getGetCallPrepQueryOptions = <TData = Awaited<ReturnType<typeof getCallPrep>>, TError = HTTPValidationError>(prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCallPrepQueryKey(prospectId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallPrep>>> = ({ signal }) => getCallPrep(prospectId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallPrep>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCallPrepQueryResult = NonNullable<Awaited<ReturnType<typeof getCallPrep>>>
+export type GetCallPrepQueryError = HTTPValidationError
+
+
+export function useGetCallPrep<TData = Awaited<ReturnType<typeof getCallPrep>>, TError = HTTPValidationError>(
+ prospectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrep>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCallPrep>>,
+          TError,
+          Awaited<ReturnType<typeof getCallPrep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCallPrep<TData = Awaited<ReturnType<typeof getCallPrep>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrep>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCallPrep>>,
+          TError,
+          Awaited<ReturnType<typeof getCallPrep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCallPrep<TData = Awaited<ReturnType<typeof getCallPrep>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Call Prep
+ */
+
+export function useGetCallPrep<TData = Awaited<ReturnType<typeof getCallPrep>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallPrep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCallPrepQueryOptions(prospectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Prepare the call (about a minute). A prep that still holds, or one under way, comes back instead of a new one.
+ * @summary Start Call Prep
+ */
+export const getStartCallPrepUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/calls/prep/${prospectId}`
+}
+
+export const startCallPrep = async (prospectId: string, options?: RequestInit): Promise<ResearchRun> => {
+  
+  return apiFetch<ResearchRun>(getStartCallPrepUrl(prospectId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getStartCallPrepMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCallPrep>>, TError,{prospectId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startCallPrep>>, TError,{prospectId: string}, TContext> => {
+
+const mutationKey = ['startCallPrep'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startCallPrep>>, {prospectId: string}> = (props) => {
+          const {prospectId} = props ?? {};
+
+          return  startCallPrep(prospectId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartCallPrepMutationResult = NonNullable<Awaited<ReturnType<typeof startCallPrep>>>
+    
+    export type StartCallPrepMutationError = HTTPValidationError
+
+    /**
+ * @summary Start Call Prep
+ */
+export const useStartCallPrep = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startCallPrep>>, TError,{prospectId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startCallPrep>>,
+        TError,
+        {prospectId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getStartCallPrepMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Poll this while the recording is transcribed and classified.
  * @summary Get Call Recording
  */

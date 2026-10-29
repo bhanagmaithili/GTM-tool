@@ -4,13 +4,14 @@ import { toCsv } from "@/shared/lib/csv";
 import { humanize } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
 
-/** The classic Pipeline export's columns, from the same filtered deals the board shows. */
+/** The classic Pipeline export's columns, then engagement, from the same filtered deals the board shows. */
 export function dealsCsv(rows: DealCard[], options: DealOptions | undefined): string {
   const stage = (id: string) => options?.stages.find((s) => s.id === id)?.label ?? humanize(id);
   const header = [
     "Deal Name", "Company", "Stage", "Value", "Currency", "Owner", "SDR", "Geography", "Health", "Health Score", "Priority", "Commit",
     "Date of Meeting", "Close Date", "Days In Stage", "Stalled", "Last Activity", "Contacts", "Tags", "Next Step", "Source",
     "Marketing Lead", "Marketing Source", "Forecast", "MEDDPICC Score", "Deal ID", "Created",
+    "Engagement", "Engagement Reason", "Last Touch From Us", "Last Touch From Them",
   ];
   const lines = rows.map((d) => [
     d.name,
@@ -40,6 +41,10 @@ export function dealsCsv(rows: DealCard[], options: DealOptions | undefined): st
     d.meddpicc_score,
     d.id,
     d.created_at.slice(0, 10),
+    d.engagement?.label,
+    d.engagement?.reason,
+    d.engagement?.last_rep?.at.slice(0, 10),
+    d.engagement?.last_client?.at.slice(0, 10),
   ]);
   return toCsv([header, ...lines]);
 }

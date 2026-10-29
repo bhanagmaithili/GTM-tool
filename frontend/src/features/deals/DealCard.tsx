@@ -2,42 +2,15 @@ import { CalendarClock, Clock, GripVertical } from "lucide-react";
 import type { DragEvent, MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
-import type { DealCard as Deal, DealOptions, EngagementSignal } from "@/shared/api/generated/model";
+import { EngagementChip } from "@/features/engagement/EngagementChip";
+import type { DealCard as Deal, DealOptions } from "@/shared/api/generated/model";
 import { isPlainClick } from "@/shared/lib/clicks";
 import { cn } from "@/shared/lib/cn";
-import { formatDateTime, formatRelative } from "@/shared/lib/format";
+import { formatRelative } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { colorOf } from "@/shared/lib/picklists";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
-import { engagementTone, isPast, shortDate, showsCloseDate } from "./dealSignals";
-
-function Engagement({ side, signal, now }: { side: "Rep" | "Client"; signal: EngagementSignal | null; now: Date }) {
-  const tone = engagementTone(signal, now);
-  const tip = signal ? (
-    <span className="flex max-w-72 flex-col gap-0.5">
-      <span className="font-medium">
-        {side}: {signal.label}
-      </span>
-      {signal.detail ? <span className="text-ink-fg/80">{signal.detail}</span> : null}
-      {signal.reason ? <span>{signal.reason}</span> : null}
-      <span className="text-ink-fg/70">
-        {formatDateTime(signal.at)}
-        {signal.source_label ? ` · ${signal.source_label}` : ""}
-      </span>
-    </span>
-  ) : (
-    `No ${side === "Rep" ? "seller" : "buyer"} touch captured yet`
-  );
-  return (
-    <Tooltip content={tip}>
-      <span>
-        <Tag color={tone.color} dot>
-          {side} · {tone.label}
-        </Tag>
-      </span>
-    </Tooltip>
-  );
-}
+import { isPast, shortDate, showsCloseDate } from "./dealSignals";
 
 interface Props {
   deal: Deal;
@@ -128,8 +101,7 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
 
       <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-          <Engagement side="Rep" signal={deal.seller} now={now} />
-          <Engagement side="Client" signal={deal.client} now={now} />
+          <EngagementChip engagement={deal.engagement} now={now} />
           {deal.tags.slice(0, 2).map((tag) => (
             <Tag key={tag}>{tag}</Tag>
           ))}

@@ -80,7 +80,8 @@ def _deal_row(ctx: ToolContext, d: Any, settings: Any) -> dict[str, Any]:
         "name": d.name, "url": ctx.ref("deal", d.id, d.name), "account": d.account.name if d.account else None, "stage": settings.label(d.stage),
         "value": d.value, "currency": d.currency, "ae": _name(d.owner), "sdr": _name(d.sdr), "close": d.close_date_est,
         "days_in_stage": d.days_in_stage, "stalled": d.stalled or None, "next_step": _clip(d.next_step, 160), "next_step_due": d.next_step_due_at,
-        "last_touch": d.last_activity_at, "forecast": d.forecast_category, "meddpicc": d.meddpicc_score,
+        "last_touch": d.engagement.last_touch_at if d.engagement else None, "forecast": d.forecast_category, "meddpicc": d.meddpicc_score,
+        "engagement": f"{d.engagement.label}: {d.engagement.reason}" if d.engagement else None,
     }  # fmt: skip
 
 
@@ -112,7 +113,7 @@ async def list_deals(ctx: ToolContext, p: DealListParams) -> dict[str, Any]:
         "value": lambda d: -(d.value or 0),
         "close": lambda d: str(d.close_date_est or "9999"),
         "stage_age": lambda d: -(d.days_in_stage or 0),
-        "quiet": lambda d: str(d.last_activity_at or ""),
+        "quiet": lambda d: str((d.engagement.last_touch_at if d.engagement else None) or ""),
     }
     items = sorted(items, key=keys[p.sort])
     totals: dict[str, float] = {}
