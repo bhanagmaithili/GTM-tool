@@ -85,17 +85,15 @@ export interface RecordingUpload {
   audio: Blob;
   prospectId?: string;
   dealId?: string;
-  consentAcknowledgedAt: string;
   durationSeconds: number;
 }
 
 /** Hands the audio to the transcription worker; poll the recording until it's ready or failed. */
-export function uploadRecording({ audio, prospectId, dealId, consentAcknowledgedAt, durationSeconds }: RecordingUpload) {
+export function uploadRecording({ audio, prospectId, dealId, durationSeconds }: RecordingUpload) {
   const form = new FormData();
   form.append("audio", new File([audio], `call-${Date.now()}.webm`, { type: audio.type || "audio/webm" }));
   if (prospectId) form.append("contact_id", prospectId);
   if (dealId) form.append("deal_id", dealId);
-  form.append("consent_acknowledged_at", consentAcknowledgedAt);
   form.append("duration_seconds", String(durationSeconds));
   return apiFetch<{ id: string }>("/api/v1/calls/recordings/", { method: "POST", body: form });
 }

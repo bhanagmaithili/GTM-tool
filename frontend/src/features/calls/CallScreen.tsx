@@ -78,8 +78,8 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
     const dialNumber = phone || p.phone;
     if (!dialNumber) return;
     if (ringPhone) void ringMyPhone(p.id, dialNumber, true);
-    if (autoRecord && recorder.consentAt) countdown.begin(10);
-  }, [autoRecord, countdown, p, phone, recorder.consentAt, ringPhone, target.dialOnOpen]);
+    if (autoRecord) countdown.begin(10);
+  }, [autoRecord, countdown, p, phone, ringPhone, target.dialOnOpen]);
 
   const choose = (disposition: string) => {
     setDraft((current) => ({
@@ -207,7 +207,7 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
             {p ? <CallBrief prospect={p} options={options} now={now} /> : calleeId ? <Skeleton className="h-40" /> : <p className="text-sm text-fg-muted">Pick who you called to see their brief.</p>}
           </div>
           <div className="order-1 flex flex-col gap-4 lg:order-2">
-            <CallRecorder recorder={recorder} dispositions={options?.dispositions} subject={deal ? "deal" : "prospect"} onUseSuggestion={applySuggestion} />
+            <CallRecorder recorder={recorder} dispositions={options?.dispositions} onUseSuggestion={applySuggestion} />
             <CallForm options={options} draft={draft} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} onDisposition={choose} forDeal={Boolean(deal)} />
           </div>
         </div>

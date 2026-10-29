@@ -1,4 +1,4 @@
-import { AlertTriangle, Mic, Pause, Play, RefreshCw, RotateCcw, Sparkles, Square } from "lucide-react";
+import { Mic, Pause, Play, RefreshCw, RotateCcw, Sparkles, Square } from "lucide-react";
 
 import type { PicklistOption } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
@@ -24,37 +24,11 @@ function clock(seconds: number): string {
 interface Props {
   recorder: Recorder;
   dispositions: PicklistOption[] | undefined;
-  subject: "prospect" | "deal";
   onUseSuggestion: (disposition: string, summary: string) => void;
 }
 
 /** Record the call through the laptop mic; the transcript and an AI disposition follow. */
-export function CallRecorder({ recorder: r, dispositions, subject, onUseSuggestion }: Props) {
-  if (!r.consentAt) {
-    return (
-      <section
-        aria-labelledby="recording-notice"
-        className={cn("rounded-lg border bg-warning-soft p-3 text-sm", r.nudge ? "border-warning ring-2 ring-warning/30" : "border-warning/40")}
-      >
-        <h3 id="recording-notice" className="flex items-center gap-1.5 font-medium text-fg">
-          <AlertTriangle aria-hidden className="size-4 text-warning" /> Before you record a call
-        </h3>
-        <p className="mt-1 text-fg-muted">
-          Tell the person you&apos;re calling that the call is recorded and transcribed, and get their agreement where the law requires it. The
-          recording and transcript are saved with this {subject}.
-        </p>
-        {r.nudge ? (
-          <p role="status" className="mt-1 font-medium text-warning">
-            Recording didn&apos;t start: confirm this notice first.
-          </p>
-        ) : null}
-        <Button size="sm" className="mt-2" onClick={r.acknowledge}>
-          I understand
-        </Button>
-      </section>
-    );
-  }
-
+export function CallRecorder({ recorder: r, dispositions, onUseSuggestion }: Props) {
   const data = r.recording;
   return (
     <section aria-label="Call recording" className="rounded-lg border border-line bg-surface-raised p-3 text-sm">

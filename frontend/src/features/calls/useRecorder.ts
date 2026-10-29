@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useGetCallRecording } from "@/shared/api/generated/calls/calls";
 import { retryRecording, uploadRecording } from "@/shared/api/legacyCalls";
-import { acknowledgeRecording, recordingConsent } from "./recordingConsent";
 
 export type RecorderPhase = "idle" | "recording" | "uploading" | "processing" | "ready" | "failed";
 
@@ -27,7 +26,6 @@ interface Live {
   pausedMs: number;
   pausedAt: number | null;
   frames: { at: number; rms: number }[];
-  consent: string;
 }
 
 /**
@@ -43,8 +41,6 @@ export function useRecorder({ prospectId, dealId }: Target) {
   const [level, setLevel] = useState(0);
   const [paused, setPaused] = useState(false);
   const [silent, setSilent] = useState(false);
-  const [consentAt, setConsentAt] = useState(recordingConsent);
-  const [nudge, setNudge] = useState(false);
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const live = useRef<Live | null>(null);
   const tick = useRef<number | undefined>(undefined);
@@ -84,17 +80,7 @@ export function useRecorder({ prospectId, dealId }: Target) {
     };
   }, [teardown]);
 
-  const acknowledge = () => {
-    setConsentAt(acknowledgeRecording());
-    setNudge(false);
-  };
-
   const start = useCallback(async () => {
-    const consent = recordingConsent();
-    if (!consent) {
-      setNudge(true);
-      return;
-    }
     if (live.current) return;
     setError(null);
     setSilent(false);
@@ -120,7 +106,7 @@ export function useRecorder({ prospectId, dealId }: Target) {
     audio.createMediaStreamSource(stream).connect(analyser);
     const mimeType = ["audio/webm;codecs=opus", "audio/webm"].find((type) => MediaRecorder.isTypeSupported(type));
     const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-    const session: Live = { recorder, stream, audio, chunks: [], startedAt: Date.now(), pausedMs: 0, pausedAt: null, frames: [], consent };
+    const session: Live = { recorder, stream, audio, chunks: [], startedAt: Date.now(), pausedMs: 0, pausedAt: null, frames: [] };
     recorder.ondataavailable = (event) => event.data.size > 0 && session.chunks.push(event.data);
     live.current = session;
     recorder.start();
@@ -165,7 +151,7 @@ export function useRecorder({ prospectId, dealId }: Target) {
         return null;
       }
       if (mounted.current) setPhase("uploading");
-      const pending = uploadRecording({ audio: blob, prospectId, dealId, consentAcknowledgedAt: session.consent, durationSeconds: seconds }).then(
+      const pending = uploadRecording({ audio: blob, prospectId, dealId, durationSeconds: seconds }).then(
         (created) => {
           if (mounted.current) {
             setRecordingId(created.id);
@@ -239,12 +225,9 @@ export function useRecorder({ prospectId, dealId }: Target) {
     level,
     paused,
     silent,
-    consentAt,
-    nudge,
     recordingId,
     recording: recording.data,
     busy: phase === "recording" || phase === "uploading",
-    acknowledge,
     start,
     stop,
     pause,
