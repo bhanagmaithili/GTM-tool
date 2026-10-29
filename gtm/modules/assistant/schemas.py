@@ -96,6 +96,7 @@ class ZippyStatus(BaseModel):
 
 class AiSettingsRead(BaseModel):
     monthly_limit_usd: float | None = Field(description="Per person per calendar month; empty means no limit.")
+    workspace_limit_usd: float | None = Field(description="Everyone together per calendar month, set by the server (AI_WORKSPACE_LIMIT_USD); not editable here.")
     company_context: str = Field(description="What Zippy knows about Beacon; empty uses the built-in text.")
     default_context: str
     model: str

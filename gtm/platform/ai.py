@@ -13,6 +13,7 @@ from functools import lru_cache
 from typing import Annotated, Any
 
 import anthropic
+import httpx
 from fastapi import Depends
 from sqlalchemy import BigInteger, DateTime, Integer, Numeric, String, Text, func, select
 from sqlalchemy.dialects.postgresql import UUID
@@ -20,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.config import get_settings
-from gtm.platform.db import Base
+from gtm.platform.db import Base, get_session_factory
 
 # USD per million tokens: input, output, cache read, cache write (5-minute cache).
 PRICES: dict[str, tuple[float, float, float, float]] = {
@@ -64,9 +65,29 @@ class AiCall(Base):
     created_at: Mapped[Any] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class AiBudgetReached(Exception):
+    """Raised before a model request leaves the server once the workspace ceiling is spent."""
+
+
+async def refuse_over_budget(request: httpx.Request) -> None:
+    """An httpx request hook on every Claude client (this app's and the classic app's): the backstop behind each feature's own
+    check, so nothing starts a model request after the workspace ceiling is spent, even a run already under way. Fails open if
+    the database can't be asked, since a broken count shouldn't take Zippy down."""
+    if get_settings().ai_workspace_limit_usd is None or request.method != "POST" or not request.url.path.endswith("/messages"):
+        return
+    try:
+        async with get_session_factory()() as session:
+            reason = await workspace_blocked(session, Decimal(0))
+    except Exception:  # noqa: BLE001
+        return
+    if reason:
+        raise AiBudgetReached(reason)
+
+
 @lru_cache
 def _client(key: str) -> anthropic.AsyncAnthropic:
-    return anthropic.AsyncAnthropic(api_key=key, max_retries=2, timeout=anthropic.Timeout(120.0, connect=10.0))
+    http = anthropic.DefaultAsyncHttpxClient(event_hooks={"request": [refuse_over_budget]})
+    return anthropic.AsyncAnthropic(api_key=key, max_retries=2, timeout=anthropic.Timeout(120.0, connect=10.0), http_client=http)
 
 
 def claude_client() -> anthropic.AsyncAnthropic | None:
@@ -118,6 +139,26 @@ def log_spend(session: AsyncSession, *, user_id: uuid.UUID | None, feature: str,
     tokens. ``service`` goes where a model id would ("treg:serper.web.search"), so spend counts toward the same allowance."""
     session.add(AiCall(user_id=user_id, feature=feature, model=service, cost_usd=cost, latency_ms=latency_ms, outcome=outcome))
     return cost
+
+
+WORKSPACE_RESERVE = Decimal("0.25")  # a run already under way can't be stopped, so requests are refused this far short of the ceiling
+
+
+async def workspace_spent_this_month(session: AsyncSession) -> Decimal:
+    """What every call by everyone (and by the system) cost this calendar month."""
+    total = await session.scalar(select(func.coalesce(func.sum(AiCall.cost_usd), 0)).where(AiCall.created_at >= func.date_trunc("month", func.now())))
+    return Decimal(total or 0)
+
+
+async def workspace_blocked(session: AsyncSession, reserve: Decimal = WORKSPACE_RESERVE) -> str | None:
+    """Why no more AI work can start: the workspace ceiling (AI_WORKSPACE_LIMIT_USD) is used up. None while it isn't set or has room."""
+    limit = get_settings().ai_workspace_limit_usd
+    if limit is None:
+        return None
+    spent = await workspace_spent_this_month(session)
+    if spent + reserve >= Decimal(str(limit)):
+        return f"This workspace has used its ${limit:.2f} AI budget for the month (${spent:.2f} spent). It resets on the 1st, or an admin can raise it."
+    return None
 
 
 async def spent_this_month(session: AsyncSession, user_id: uuid.UUID, feature: str) -> Decimal:

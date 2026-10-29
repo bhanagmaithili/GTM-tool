@@ -13,6 +13,8 @@ async def check(session: AsyncSession, actor: Actor) -> None:
     """Refuse a new run when this person has used up their allowance, or is viewing the CRM as someone else."""
     if actor.impersonated_by:
         raise Forbidden("AI research is off while you view the CRM as someone else.")
+    if reason := await ai.workspace_blocked(session):
+        raise Forbidden(reason)
     limit, _ = await limits(session)
     spent = await ai.spent_this_month(session, actor.user_id, "zippy")
     if limit is not None and spent >= limit:

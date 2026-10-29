@@ -17,10 +17,10 @@ from gtm.modules.sequences import actions, engine
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.schemas import DraftEstimate, EnrollmentView
 from gtm.modules.sequences.views import enrollment_view
-from gtm.platform.ai import log_call
+from gtm.platform.ai import log_call, workspace_blocked
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
-from gtm.platform.errors import Unprocessable
+from gtm.platform.errors import Forbidden, Unprocessable
 
 FEATURE = "sequence_draft"
 # What one draft costs on the default model, shown before anyone clicks (a short prompt and a short email).
@@ -55,6 +55,8 @@ async def _prompt(session: AsyncSession, run: RunRecord, step: StepRecord) -> tu
 async def draft(session: AsyncSession, actor: Actor, client: anthropic.AsyncAnthropic | None, run_ids: list[uuid.UUID]) -> list[EnrollmentView]:
     if client is None:
         raise Unprocessable("Zippy isn't set up on this workspace (no Claude key).")
+    if reason := await workspace_blocked(session):
+        raise Forbidden(reason)
     model = get_settings().zippy_model
     touched = {}
     for run_id in run_ids:

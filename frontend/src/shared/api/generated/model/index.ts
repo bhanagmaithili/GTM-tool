@@ -161,6 +161,7 @@ export * from './aiSettingsReadMonthlyLimitUsd';
 export * from './aiSettingsReadPrices';
 export * from './aiSettingsReadUpdatedAt';
 export * from './aiSettingsReadUpdatedBy';
+export * from './aiSettingsReadWorkspaceLimitUsd';
 export * from './aiSettingsWrite';
 export * from './aiSettingsWriteMonthlyLimitUsd';
 export * from './alertRule';

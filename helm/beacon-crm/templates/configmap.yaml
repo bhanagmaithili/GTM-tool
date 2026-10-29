@@ -19,3 +19,6 @@ data:
   QDRANT_URL: {{ .Values.backend.env.QDRANT_URL | quote }}
   # Who may sign in with Google, by email domain (comma-separated). Empty: the app's workspace fallback.
   ALLOWED_EMAIL_DOMAINS: {{ .Values.backend.env.ALLOWED_EMAIL_DOMAINS | default "" | quote }}
+  {{- if .Values.backend.env.AI_WORKSPACE_LIMIT_USD }}
+  AI_WORKSPACE_LIMIT_USD: {{ .Values.backend.env.AI_WORKSPACE_LIMIT_USD | quote }}
+  {{- end }}

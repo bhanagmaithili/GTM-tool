@@ -27,6 +27,8 @@ backend:
     # Staging holds a copy of production's data (since 2026-10-28): only Beacon's own Google accounts
     # sign in (the beaconli.com / beaconli.co aliases are always accepted alongside).
     ALLOWED_EMAIL_DOMAINS: "beacon.li"
+    # Everyone's AI spend together, per calendar month. Staging is open to the whole team to test, so cap it.
+    AI_WORKSPACE_LIMIT_USD: "5"
 
   service:
     # This cluster routes through Ambassador/Emissary, not an nginx ingress

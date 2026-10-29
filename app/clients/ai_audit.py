@@ -18,7 +18,7 @@ import anthropic
 from sqlalchemy import text
 
 from app.database import task_session
-from gtm.platform.ai import cost
+from gtm.platform.ai import cost, refuse_over_budget
 
 logger = logging.getLogger(__name__)
 
@@ -73,5 +73,5 @@ def audited_anthropic(default_feature: str, *, transport: Any = None, **kwargs: 
         except Exception:  # noqa: BLE001
             logger.debug("AI usage not logged", exc_info=True)
 
-    http = anthropic.DefaultAsyncHttpxClient(event_hooks={"response": [log]}, **({"transport": transport} if transport else {}))
+    http = anthropic.DefaultAsyncHttpxClient(event_hooks={"request": [refuse_over_budget], "response": [log]}, **({"transport": transport} if transport else {}))
     return anthropic.AsyncAnthropic(http_client=http, **kwargs)

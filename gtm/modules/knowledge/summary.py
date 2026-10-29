@@ -72,6 +72,8 @@ async def estimate(session: AsyncSession, actor: Actor, source_id: uuid.UUID) ->
 
 
 async def _within_allowance(session: AsyncSession, actor: Actor) -> None:
+    if reason := await ai.workspace_blocked(session):
+        raise Forbidden(reason)
     limit = await session.scalar(select(_ai_settings.c.monthly_limit_usd).where(_ai_settings.c.id == 1))
     spent = await ai.spent_this_month(session, actor.user_id, "zippy")
     if limit is not None and spent >= Decimal(limit):

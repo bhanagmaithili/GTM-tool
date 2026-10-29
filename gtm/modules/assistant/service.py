@@ -149,7 +149,7 @@ async def read_settings(session: AsyncSession) -> AiSettingsRead:
     price = PRICES.get(settings.zippy_model, PRICES["claude-opus-5-5"])
     return AiSettingsRead(
         monthly_limit_usd=float(row.monthly_limit_usd) if row and row.monthly_limit_usd is not None else None,
-        company_context=(row.company_context or "") if row else "", default_context=DEFAULT_CONTEXT, model=settings.zippy_model,
+        workspace_limit_usd=settings.ai_workspace_limit_usd, company_context=(row.company_context or "") if row else "", default_context=DEFAULT_CONTEXT, model=settings.zippy_model,
         effort=settings.zippy_effort, prices=dict(zip(("input", "output", "cache_read", "cache_write"), price, strict=True)),
         updated_at=row.updated_at if row else None, updated_by=PersonRef(id=editor.id, name=editor.name) if editor else None,
     )  # fmt: skip

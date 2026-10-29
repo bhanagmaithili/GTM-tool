@@ -59,6 +59,14 @@ export function AiSettingsCard() {
           <span className="block text-xs text-fg-muted">{`$${p.input} in · $${p.output} out · $${p.cache_read} cached, per million tokens`}</span>
         </span>
       </SettingRow>
+      {s.workspace_limit_usd !== null && s.workspace_limit_usd !== undefined ? (
+        <SettingRow
+          label="Budget for everyone together"
+          description="Set on the server (AI_WORKSPACE_LIMIT_USD). Once everyone's AI spend this month reaches it, nothing new starts until the 1st."
+        >
+          <span className="text-sm font-medium tabular-nums text-fg">{`$${s.workspace_limit_usd}`}</span>
+        </SettingRow>
+      ) : null}
       <SettingRow label="Monthly limit per person" description="When someone reaches it, Zippy stops answering them until next month. Leave empty for no limit.">
         <span className="inline-flex items-center gap-1.5">
           <span className="text-sm text-fg-muted">$</span>

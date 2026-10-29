@@ -8,6 +8,7 @@ import type { AiSettingsReadMonthlyLimitUsd } from './aiSettingsReadMonthlyLimit
 import type { AiSettingsReadPrices } from './aiSettingsReadPrices';
 import type { AiSettingsReadUpdatedAt } from './aiSettingsReadUpdatedAt';
 import type { AiSettingsReadUpdatedBy } from './aiSettingsReadUpdatedBy';
+import type { AiSettingsReadWorkspaceLimitUsd } from './aiSettingsReadWorkspaceLimitUsd';
 
 export interface AiSettingsRead {
   /** What Zippy knows about Beacon; empty uses the built-in text. */
@@ -21,4 +22,6 @@ export interface AiSettingsRead {
   prices: AiSettingsReadPrices;
   updated_at: AiSettingsReadUpdatedAt;
   updated_by: AiSettingsReadUpdatedBy;
+  /** Everyone together per calendar month, set by the server (AI_WORKSPACE_LIMIT_USD); not editable here. */
+  workspace_limit_usd: AiSettingsReadWorkspaceLimitUsd;
 }

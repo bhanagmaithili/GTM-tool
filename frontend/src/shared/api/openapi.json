@@ -2658,10 +2658,23 @@
                 "type": "null"
               }
             ]
+          },
+          "workspace_limit_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Everyone together per calendar month, set by the server (AI_WORKSPACE_LIMIT_USD); not editable here.",
+            "title": "Workspace Limit Usd"
           }
         },
         "required": [
           "monthly_limit_usd",
+          "workspace_limit_usd",
           "company_context",
           "default_context",
           "model",
@@ -25622,7 +25635,7 @@
     },
     "/api/v2/adoption/opened": {
       "post": {
-        "description": "Counted once a day per person and feature. An admin viewing as someone isn't counted as them.",
+        "description": "Counted once a day per person and feature. Viewing as someone is read-only, so it's never counted as them.",
         "operationId": "record_feature_opened",
         "requestBody": {
           "content": {

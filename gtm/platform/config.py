@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # TREG_TOKEN: a treg.to team token. Set, research and the preps search and read pages through treg
     # (gtm.integrations.treg) at the providers' per-call prices; unset, they use Anthropic's web tools ($10 per 1,000 searches).
     treg_token: str = ""
+    # AI_WORKSPACE_LIMIT_USD: a ceiling on everyone's AI spend together per calendar month (Zippy, research, preps and
+    # summaries). Unset means no ceiling; each person's own allowance (Settings → AI usage) applies either way.
+    ai_workspace_limit_usd: float | None = None
     # The Drive knowledge index the legacy app builds (Qdrant + OpenAI embeddings).
     qdrant_url: str = ""
     qdrant_api_key: str = ""

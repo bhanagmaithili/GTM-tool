@@ -45,6 +45,8 @@ class OverLimit(Problem):
 async def _blocked(session: DbSession, actor: Actor) -> str | None:
     if actor.impersonated_by:
         return "Zippy is off while you view the CRM as someone else."
+    if reason := await ai.workspace_blocked(session):
+        return reason
     limit, _ = await service.limits(session)
     spent = await ai.spent_this_month(session, actor.user_id, "zippy")
     if limit is not None and spent >= limit:

@@ -146,7 +146,7 @@ export function useGetFeatureUse<TData = Awaited<ReturnType<typeof getFeatureUse
 
 
 /**
- * Counted once a day per person and feature. An admin viewing as someone isn't counted as them.
+ * Counted once a day per person and feature. Viewing as someone is read-only, so it's never counted as them.
  * @summary Record Feature Opened
  */
 export const getRecordFeatureOpenedUrl = () => {
