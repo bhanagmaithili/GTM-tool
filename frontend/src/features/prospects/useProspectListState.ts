@@ -4,11 +4,11 @@ import { useSearchParams } from "react-router-dom";
 import type { ListProspectsParams, ListProspectsSort } from "@/shared/api/generated/model";
 
 export const PAGE_SIZE = 50;
-const LIST_FIELDS = ["status", "account_status", "persona", "sequence", "call", "linkedin", "email", "event", "ae", "sdr"] as const;
+const LIST_FIELDS = ["status", "account_status", "persona", "sequence", "call", "linkedin", "email", "event", "ae", "sdr", "channel"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
 /** Filters behind "More filters"; that row opens by itself when one of them is set. */
-export const SECONDARY_FIELDS: ListField[] = ["account_status", "sequence", "linkedin", "email", "event"];
+export const SECONDARY_FIELDS: ListField[] = ["account_status", "sequence", "linkedin", "email", "event", "channel"];
 
 const FOLLOWUPS = ["today", "overdue", "week"] as const;
 const CALLS = ["never", "3plus"] as const;

@@ -16,9 +16,8 @@ const TEAM = [
 describe("PersonPicker", () => {
   it("offers only people the CRM lets own a record", () => {
     render(<PersonPicker people={TEAM} onPick={vi.fn()} />);
-    for (const name of ["Annie Gupta", "Bhavya Mukkera", "Jacob Raudy", "Agency"]) expect(screen.getByText(name)).toBeInTheDocument();
+    for (const name of ["Sarthak Aitha", "Annie Gupta", "Bhavya Mukkera", "Jacob Raudy", "Agency"]) expect(screen.getByText(name)).toBeInTheDocument();
     // The server refuses these as an AE or SDR ("not an assignable team member").
-    expect(screen.queryByText("Sarthak Aitha")).not.toBeInTheDocument();
     expect(screen.queryByText("Raghav Iyer")).not.toBeInTheDocument();
     expect(screen.queryByText("Service account")).not.toBeInTheDocument();
   });

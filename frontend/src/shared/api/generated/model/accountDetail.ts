@@ -71,6 +71,7 @@ export interface AccountDetail {
   /** The team's latest call, email, LinkedIn or WhatsApp touch or meeting. */
   last_touch_at: AccountDetailLastTouchAt;
   lead_origin: AccountDetailLeadOrigin;
+  /** The marketing channel it came from, as stored: a key, or key:option. */
   marketing_channel: AccountDetailMarketingChannel;
   /** A shared account's marketing AE (owner and sdr are its sourcing pair here). */
   marketing_owner: AccountDetailMarketingOwner;

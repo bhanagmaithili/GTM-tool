@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GetDealTimelineKindItem } from './getDealTimelineKindItem';
 
 export type GetDealTimelineParams = {
 cursor?: string | null;
@@ -12,4 +13,8 @@ cursor?: string | null;
  * @maximum 100
  */
 limit?: number;
+/**
+ * Only these kinds of event; all when none is given.
+ */
+kind?: GetDealTimelineKindItem[];
 };

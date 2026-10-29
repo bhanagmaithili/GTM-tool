@@ -12,6 +12,17 @@ export const API_BASE = import.meta.env.VITE_API_URL ?? "";
 const TOKEN_KEY = "beacon_token";
 /** Fired on `window` on any 401; the session provider re-checks and, if it really ended, asks to sign in again. */
 export const SESSION_EXPIRED_EVENT = "beacon:session-expired";
+// The Chrome extension's build marks every request, so its edits read "Chrome extension" in the history.
+const CLIENT = import.meta.env.VITE_CLIENT === "extension" ? "extension" : null;
+
+function baseHeaders(init?: HeadersInit): Headers {
+  const headers = new Headers(init);
+  const token = readToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  headers.set("traceparent", traceparent());
+  if (CLIENT) headers.set("X-Beacon-Client", CLIENT);
+  return headers;
+}
 
 export interface FieldError {
   loc: (string | number)[];
@@ -70,10 +81,7 @@ export function traceparent(): string {
 }
 
 export async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  const token = readToken();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  headers.set("traceparent", traceparent());
+  const headers = baseHeaders(options.headers);
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -90,10 +98,7 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
 
 /** A file download (a PDF, an image) with the session attached, as a Blob. */
 export async function apiBlob(url: string): Promise<Blob> {
-  const headers = new Headers();
-  const token = readToken();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  headers.set("traceparent", traceparent());
+  const headers = baseHeaders();
   const response = await fetch(`${API_BASE}${url}`, { headers });
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   if (!response.ok) throw ApiError.fromBody(response.status, await response.text());
@@ -108,10 +113,7 @@ export default apiFetch;
  * `ApiError` like `apiFetch`; `signal` stops reading (the server finishes and saves).
  */
 export async function apiStream(url: string, body: unknown, onEvent: (event: unknown) => void, signal?: AbortSignal): Promise<void> {
-  const headers = new Headers({ "Content-Type": "application/json", Accept: "text/event-stream" });
-  const token = readToken();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  headers.set("traceparent", traceparent());
+  const headers = baseHeaders({ "Content-Type": "application/json", Accept: "text/event-stream" });
   const response = await fetch(`${API_BASE}${url}`, { method: "POST", headers, body: JSON.stringify(body), signal });
   if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   if (!response.ok || !response.body) {

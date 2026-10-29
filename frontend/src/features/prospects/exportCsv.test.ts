@@ -35,6 +35,7 @@ const row = (overrides: Partial<ProspectListItem>): ProspectListItem => ({
   email_opens: 0,
   events: ["SaaStr", "HR Tech"],
   lead_origin: null,
+  marketing_channel: null,
   domain_mismatch: false,
   last_touch_at: null,
   next_followup_at: null,

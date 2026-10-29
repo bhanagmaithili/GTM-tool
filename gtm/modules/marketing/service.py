@@ -8,9 +8,11 @@ from collections import defaultdict
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.deals import stages as deal_stages
+from gtm.modules.deals.models import DealRecord
 from gtm.modules.marketing import cohort
 from gtm.modules.marketing.cohort import Lead
-from gtm.modules.marketing.schemas import ChannelRow, DealAccount, FunnelStep, MarketingAccount, MarketingDeal, MarketingSummary, PickupCounts, StageTile
+from gtm.modules.marketing.schemas import ChannelRow, DealAccount, FunnelStep, LiveDeal, MarketingAccount, MarketingDeal, MarketingSummary, PickupCounts, StageTile
 from gtm.modules.marketing.tables import companies, deals, milestones
 from gtm.modules.marketing.vocabulary import PICKUP_WINDOW, PIPELINE_STAGES, STEPS
 from gtm.platform.identity import UserRecord
@@ -109,6 +111,30 @@ async def _people(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uui
     return {user.id: PersonRef(id=user.id, name=user.name) for user in await session.scalars(select(UserRecord).where(UserRecord.id.in_(wanted)))}
 
 
+async def live_deals(session: AsyncSession, account_ids: list[uuid.UUID]) -> dict[uuid.UUID, LiveDeal]:
+    """Each account's most recently moved deal that isn't deleted: where the account sits in the pipeline now."""
+    if not account_ids:
+        return {}
+    settings = await deal_stages.load(session)
+    stages = {stage.id: stage for stage in settings.stages}
+    moved = func.coalesce(DealRecord.stage_entered_at, DealRecord.created_at)
+    rows = (
+        await session.execute(
+            select(DealRecord.id, DealRecord.name, DealRecord.stage, DealRecord.company_id)
+            .where(DealRecord.company_id.in_(account_ids), DealRecord.pipeline_type == "deal", DealRecord.deleted_at.is_(None))
+            .order_by(moved.asc())
+        )
+    ).all()
+    found: dict[uuid.UUID, LiveDeal] = {}
+    for row in rows:  # oldest first, so the latest move wins
+        stage = stages.get(row.stage)
+        found[row.company_id] = LiveDeal(
+            id=row.id, name=row.name, stage=row.stage, stage_label=stage.label if stage else row.stage.replace("_", " ").title(),
+            stage_group=stage.group if stage else "active",
+        )  # fmt: skip
+    return found
+
+
 async def accounts(session: AsyncSession, days: int, *, reached: str | None, missing: str | None, channel: str | None) -> list[MarketingAccount]:
     """The leads behind a funnel step or channel, or the ones still missing a step (the pickup and demo queues)."""
     leads = await cohort.leads(session, days)
@@ -123,12 +149,13 @@ async def accounts(session: AsyncSession, days: int, *, reached: str | None, mis
     now = utc_now_naive()
     label = await cohort.channel_labels(session)
     people = await _people(session, {lead.sdr_id for lead in leads} | {lead.owner_id for lead in leads})
+    deals = await live_deals(session, [lead.id for lead in leads])
     return [
         MarketingAccount(
             id=lead.id, name=lead.name, channel=lead.channel, channel_label=label(lead.channel), added_at=lead.added_at,
             sdr=people.get(lead.sdr_id) if lead.sdr_id else None, owner=people.get(lead.owner_id) if lead.owner_id else None,
             assigned_at=lead.assigned_at, first_touch_at=lead.first_touch_at, pickup=lead.pickup(now), nudged=lead.nudged,
-            demo_scheduled=lead.demo_scheduled, demo_done=lead.demo_done, won=lead.won, shared=lead.shared,
+            demo_scheduled=lead.demo_scheduled, demo_done=lead.demo_done, won=lead.won, shared=lead.shared, deal=deals.get(lead.id),
         )  # fmt: skip
         for lead in leads
     ]

@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GetAccountTimelineKindItem } from './getAccountTimelineKindItem';
 
 export type GetAccountTimelineParams = {
 cursor?: string | null;
@@ -12,4 +13,8 @@ cursor?: string | null;
  * @maximum 100
  */
 limit?: number;
+/**
+ * Only these kinds of event; all when none is given.
+ */
+kind?: GetAccountTimelineKindItem[];
 };

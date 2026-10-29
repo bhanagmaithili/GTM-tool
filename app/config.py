@@ -49,6 +49,18 @@ class Settings(BaseSettings):
     FIREFLIES_WEBHOOK_SECRET: str = ""
     TLDV_WEBHOOK_SECRET: str = ""
     RB2B_WEBHOOK_SECRET: str = ""
+    # LinkedIn lead sheet automation (Google Apps Script -> /webhooks/linkedin-leads).
+    # Unlike the sources above this one is ALWAYS fail-closed: with no secret set
+    # the endpoint refuses every call.
+    LINKEDIN_LEADS_SECRET: str = ""
+    # Who gets the "new LinkedIn lead" email (comma separated). Empty sends nothing,
+    # so a staging or local copy never mails the team; production sets it, e.g.
+    # "marketing@beacon.li,annie@beacon.li,maithili@beacon.li".
+    LINKEDIN_LEADS_EMAIL_TO: str = ""
+    # Marketing channel the sheet's leads are filed under (channel[:option]).
+    LINKEDIN_LEADS_CHANNEL: str = "linkedin_ads:Big Book Campaign"
+    # The user the automation acts as when it creates a prospect.
+    LINKEDIN_LEADS_ACTOR_EMAIL: str = "maithili@beacon.li"
     # Fernet key(s) for encrypting stored Google OAuth tokens at rest
     # (user_email_connections.token_data, workspace_settings.*_token_data).
     # Empty = store plaintext (the historical behaviour). Comma-separate several

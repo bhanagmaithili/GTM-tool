@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import SQLModel, func, select
 
 from app.config import settings
-from app.core.dependencies import CurrentUser, DBSession
+from app.core.dependencies import CurrentUser, DBSession, DirectUser
 from app.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from app.core.one_time import OneTimeStoreUnavailable
 from app.models.user import User, UserRead, UserUpdate
@@ -361,6 +361,36 @@ async def exchange_login_code(payload: LoginCodeExchangeRequest, request: Reques
     return response
 
 
+class ExtensionTokenRequest(SQLModel):
+    # "connect": picked up from a signed-in CRM tab (logged); "renew": the extension refreshing its own session.
+    reason: str = "connect"
+
+
+class ExtensionTokenResponse(SQLModel):
+    token: str
+    user: UserRead
+
+
+@router.post("/extension/token", response_model=ExtensionTokenResponse)
+async def issue_extension_token(payload: ExtensionTokenRequest, session: DBSession, current_user: DirectUser):
+    """A session of its own for the Chrome extension, from the CRM session the rep already has.
+
+    The extension calls this from a signed-in CRM tab, so nobody signs in to it separately, and again before its
+    session runs out while it's in use. A view-as session can't hand itself to the extension, and a deactivated
+    teammate's token stops working everywhere at once.
+    """
+    token = create_access_token(current_user.id, current_user.role)
+    if payload.reason == "connect":
+        from gtm.platform import access_log
+
+        await access_log.record(
+            session, actor_id=current_user.id, action="extension_connected", summary="Connected the Chrome extension",
+            target_type="user", target_id=current_user.id, detail={},
+        )
+        await session.commit()
+    return ExtensionTokenResponse(token=token, user=current_user)
+
+
 # ── Current user ─────────────────────────────────────────────────────────────
 
 
@@ -409,14 +439,15 @@ async def impersonate_user(payload: ImpersonateRequest, session: DBSession, curr
     if target.role == "superadmin" and current_user.role != "superadmin":
         raise ForbiddenError("Only a superadmin can view as a superadmin.")
     reason = (payload.reason or "").strip()
-    if len(reason) < 3:
+    # Superadmins monitor the team, so they aren't asked why; admins say why. Every view is logged either way.
+    if len(reason) < 3 and current_user.role != "superadmin":
         raise ValidationError("Say why you're viewing as them; it goes in the audit log.")
     token = create_impersonation_token(target.id, target.role, current_user.id, expires_minutes=VIEW_AS_MINUTES)
     from gtm.platform import access_log
 
     await access_log.record(
-        session, actor_id=current_user.id, action="view_as", summary=f"Viewed as {target.name or target.email}: {reason}"[:2000],
-        target_type="user", target_id=target.id, detail={"reason": reason[:500], "minutes": VIEW_AS_MINUTES},
+        session, actor_id=current_user.id, action="view_as", summary=(f"Viewed as {target.name or target.email}" + (f": {reason}" if reason else ""))[:2000],
+        target_type="user", target_id=target.id, detail={"reason": reason[:500] or None, "minutes": VIEW_AS_MINUTES},
     )
     await session.commit()
     logging.getLogger(__name__).info(

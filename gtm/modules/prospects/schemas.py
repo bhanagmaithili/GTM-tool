@@ -41,6 +41,7 @@ class ProspectListItem(BaseModel):
     email_opens: int
     events: list[str]
     lead_origin: str | None
+    marketing_channel: str | None = Field(description="The marketing channel they came from, as stored: a key, or key:option.")
     domain_mismatch: bool = Field(description="The email's domain isn't one of the account's: check the mapping.")
     last_touch_at: UtcDatetime | None
     next_followup_at: UtcDatetime | None
@@ -88,7 +89,6 @@ class ProspectDetail(ProspectListItem):
     status_reason: str | None
     instantly_status: str | None
     outreach_lane: str | None
-    marketing_channel: str | None
     enriched_at: UtcDatetime | None
     updated_at: UtcDatetime
     provenance: dict[str, FieldSource]

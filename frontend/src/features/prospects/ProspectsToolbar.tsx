@@ -2,9 +2,11 @@ import { ListFilter } from "lucide-react";
 import { useState } from "react";
 
 import type { ProspectOptions, TeamMember } from "@/shared/api/generated/model";
+import { channelFilterOptions } from "@/shared/lib/channels";
 import { filterOptions } from "@/shared/lib/picklists";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
+import { useMarketingChannels } from "@/features/marketing/useChannels";
 import { secondaryCount, type ProspectListState } from "./useProspectListState";
 
 const FOLLOWUPS = [
@@ -47,6 +49,7 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
   const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
   const hidden = secondaryCount(state);
   const [more, setMore] = useState(hidden > 0);
+  const channels = useMarketingChannels();
   const people = [{ value: "__unassigned__", label: "Unassigned" }, ...(team ?? []).map((member) => ({ value: member.id, label: member.name }))];
 
   return (
@@ -96,6 +99,13 @@ export function ProspectsToolbar({ state, update, reset, hasFilters, options, te
           />
           <SelectChip label="Calls" options={CALLS} value={state.calls} onChange={(calls) => update({ calls: calls as ProspectListState["calls"] })} />
           <SelectChip label="Source" options={SOURCES} value={state.origin} onChange={(origin) => update({ origin: origin as ProspectListState["origin"] })} />
+          <MultiSelect
+            label="Channel"
+            options={channelFilterOptions(channels, options?.events)}
+            value={state.channel}
+            // Channels are marketing's, so picking one from the Sales view widens it to everything.
+            onChange={(channel) => update({ channel, ...(channel.length && !state.origin ? { origin: "all" } : {}) })}
+          />
         </>
       ) : null}
       <Button variant="ghost" size="sm" aria-expanded={more} onClick={() => setMore(!more)}>

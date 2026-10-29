@@ -1,8 +1,10 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { CalendarDays, Linkedin, Mail, MessageSquare, Phone, Sparkles, type LucideIcon } from "lucide-react";
+import { CalendarDays, ExternalLink, Linkedin, Mail, MessageSquare, Phone, Sparkles, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import type { TimelineEvent, TimelinePage } from "@/shared/api/generated/model";
+import type { GetProspectTimelineKindItem, TimelineEvent, TimelinePage } from "@/shared/api/generated/model";
+import { cn } from "@/shared/lib/cn";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
 import { Button, EmptyState, ErrorState, Skeleton, Tooltip } from "@/shared/ui";
 
@@ -14,12 +16,64 @@ const ICONS: Record<string, LucideIcon> = {
   comment: MessageSquare,
 };
 
+export type TimelineKind = GetProspectTimelineKindItem;
+
+const KINDS: { value: TimelineKind; label: string }[] = [
+  { value: "email", label: "Emails" },
+  { value: "call", label: "Calls" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "meeting", label: "Meetings" },
+  { value: "comment", label: "Comments" },
+  { value: "change", label: "Changes" },
+];
+
+// Past this an email folds, with a button to read the rest.
+const FOLD_AT = 480;
+
+const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+
+function Body({ body }: { body: string }) {
+  const [open, setOpen] = useState(false);
+  const long = body.length > FOLD_AT || body.split("\n").length > 8;
+  return (
+    <div className="mt-2 rounded-lg bg-surface-raised px-3 py-2">
+      <p className={cn("text-sm break-words whitespace-pre-line text-fg", long && !open && "line-clamp-6")}>{body}</p>
+      {long ? (
+        <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-xs font-medium text-accent hover:underline">
+          {open ? "Show less" : "Show all"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Who an email was from and to, when the sync kept it. */
+function Recipients({ details }: { details: TimelineEvent["details"] }) {
+  const parts = [
+    ["From", text(details.email_from)],
+    ["To", text(details.email_to)],
+    ["Cc", text(details.email_cc)],
+  ].filter((part): part is [string, string] => part[1] !== null);
+  if (!parts.length) return null;
+  return (
+    <p className="mt-0.5 text-xs break-words text-fg-muted">
+      {parts.map(([label, value], index) => (
+        <span key={label}>
+          {index ? " · " : ""}
+          <span className="text-fg-subtle">{label}</span> {value}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function EventRow({ event, showProspect }: { event: TimelineEvent; showProspect: boolean }) {
   const Icon = ICONS[event.kind] ?? Sparkles;
   const duration = typeof event.details.call_duration === "number" ? Math.round(event.details.call_duration / 60) : null;
   const context = [event.actor?.name, showProspect ? event.prospect?.name : null, event.deal?.name].filter(Boolean).join(" · ");
   // A meeting opens its page, where the prep, the recording and the result are.
   const meetingId = event.kind === "meeting" && event.id.startsWith("meeting:") ? event.id.slice("meeting:".length) : null;
+  const recording = text(event.details.recording_url);
   return (
     <li className="group/event relative flex gap-3 pb-6 last:pb-0">
       {/* The rail joining one event to the next. */}
@@ -46,7 +100,13 @@ function EventRow({ event, showProspect }: { event: TimelineEvent; showProspect:
           </Tooltip>
         </div>
         {context ? <div className="mt-0.5 text-xs text-fg-muted">{context}</div> : null}
-        {event.body ? <p className="mt-2 rounded-lg bg-surface-raised px-3 py-2 text-sm whitespace-pre-line text-fg">{event.body}</p> : null}
+        {event.kind === "email" ? <Recipients details={event.details} /> : null}
+        {event.body ? <Body body={event.body} /> : null}
+        {recording && /^https?:\/\//.test(recording) ? (
+          <a href={recording} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
+            <ExternalLink aria-hidden className="size-3" /> Call recording
+          </a>
+        ) : null}
       </div>
     </li>
   );
@@ -54,7 +114,7 @@ function EventRow({ event, showProspect }: { event: TimelineEvent; showProspect:
 
 interface Props {
   queryKey: readonly unknown[];
-  fetchPage: (cursor: string | undefined, signal: AbortSignal) => Promise<TimelinePage>;
+  fetchPage: (cursor: string | undefined, kinds: TimelineKind[], signal: AbortSignal) => Promise<TimelinePage>;
   empty: { title: string; description: string };
   /** On a prospect's own timeline their name on every event is noise. */
   showProspect?: boolean;
@@ -62,13 +122,55 @@ interface Props {
 
 /** Calls, emails, LinkedIn touches, comments, stage changes and meetings, newest first. */
 export function Timeline({ queryKey, fetchPage, empty, showProspect = true }: Props) {
+  const [kinds, setKinds] = useState<TimelineKind[]>([]);
   const timeline = useInfiniteQuery({
-    queryKey: [...queryKey, "infinite"],
-    queryFn: ({ pageParam, signal }) => fetchPage(pageParam || undefined, signal),
+    queryKey: [...queryKey, "infinite", kinds],
+    queryFn: ({ pageParam, signal }) => fetchPage(pageParam || undefined, kinds, signal),
     initialPageParam: "",
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
 
+  const toggle = (kind: TimelineKind) => setKinds(kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]);
+  const filters = (
+    <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Show">
+      <FilterChip pressed={!kinds.length} onClick={() => setKinds([])}>
+        All
+      </FilterChip>
+      {KINDS.map((kind) => (
+        <FilterChip key={kind.value} pressed={kinds.includes(kind.value)} onClick={() => toggle(kind.value)}>
+          {kind.label}
+        </FilterChip>
+      ))}
+    </div>
+  );
+
+  return (
+    <div>
+      {filters}
+      <Events timeline={timeline} empty={kinds.length ? { title: "Nothing of these kinds", description: "Pick another kind, or All." } : empty} showProspect={showProspect} />
+    </div>
+  );
+}
+
+function FilterChip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+        pressed ? "border-accent/40 bg-accent-soft text-fg" : "border-line text-fg-muted hover:border-fg-subtle hover:text-fg",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+type Query = ReturnType<typeof useInfiniteQuery<TimelinePage, Error, { pages: TimelinePage[] }, readonly unknown[], string>>;
+
+function Events({ timeline, empty, showProspect }: { timeline: Query; empty: Props["empty"]; showProspect: boolean }) {
   if (timeline.isLoading) {
     return (
       <div className="flex flex-col gap-3 py-3">

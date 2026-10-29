@@ -12,7 +12,9 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [reason, setReason] = useState("");
-  const explained = reason.trim().length >= 3;
+  // Superadmins monitor the team and aren't asked why; everyone else gives a reason for the audit log.
+  const monitor = realUser?.role === "superadmin";
+  const explained = monitor || reason.trim().length >= 3;
   // Active teammates; the server refuses a superadmin unless you're one, so they aren't offered.
   const people = useListTeamMembers({ query: { enabled: open, staleTime: 5 * 60_000 } });
   const needle = query.trim().toLowerCase();
@@ -28,8 +30,10 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
       title="View as a teammate"
       description="See their pipeline, meetings and tasks exactly as they do for an hour. It's read-only, and their private Zippy chats and inbox stay private."
     >
-      <Input aria-label="Why are you viewing as them?" placeholder="Why? (goes in the audit log)" value={reason} onChange={(e) => setReason(e.target.value)} className="mb-2" autoFocus />
-      <SearchInput value={query} onChange={setQuery} placeholder="Search by name or email" />
+      {monitor ? null : (
+        <Input aria-label="Why are you viewing as them?" placeholder="Why? (goes in the audit log)" value={reason} onChange={(e) => setReason(e.target.value)} className="mb-2" autoFocus />
+      )}
+      <SearchInput value={query} onChange={setQuery} placeholder="Search by name or email" autoFocus={monitor} />
       <div className="mt-2 max-h-80 overflow-y-auto">
         {people.isLoading ? (
           <div className="flex flex-col gap-2 py-2">

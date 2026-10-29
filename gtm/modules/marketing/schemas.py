@@ -73,6 +73,15 @@ class MarketingAccount(BaseModel):
     demo_done: bool
     won: bool
     shared: bool = Field(description="A regular account in Accounts too; sdr and owner are its marketing AE and SDR.")
+    deal: "LiveDeal | None" = Field(None, description="Where the account sits in the pipeline now: its most recently moved live deal.")
+
+
+class LiveDeal(BaseModel):
+    id: uuid.UUID
+    name: str
+    stage: str
+    stage_label: str
+    stage_group: str = Field(description="active or closed.")
 
 
 class DealAccount(BaseModel):

@@ -24,6 +24,9 @@ const pushApi = {
   unsubscribe: (endpoint: string) => apiFetch<{ removed: number }>("/api/v1/push/subscribe", { method: "DELETE", body: JSON.stringify({ endpoint }) }),
 };
 
+/** The phones (and browsers) registered to ring for this person, wherever they turned it on. */
+export const listPushDevices = () => pushApi.listSubscriptions();
+
 export type PushSubscriptionState = {
   supported: boolean;        // navigator + SW + pushManager all exist
   configured: boolean;       // server has VAPID keys

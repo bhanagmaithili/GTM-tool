@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { MarketingAccountAssignedAt } from './marketingAccountAssignedAt';
+import type { MarketingAccountDeal } from './marketingAccountDeal';
 import type { MarketingAccountFirstTouchAt } from './marketingAccountFirstTouchAt';
 import type { MarketingAccountOwner } from './marketingAccountOwner';
 import type { MarketingAccountPickup } from './marketingAccountPickup';
@@ -15,6 +16,8 @@ export interface MarketingAccount {
   assigned_at: MarketingAccountAssignedAt;
   channel: string;
   channel_label: string;
+  /** Where the account sits in the pipeline now: its most recently moved live deal. */
+  deal?: MarketingAccountDeal;
   demo_done: boolean;
   demo_scheduled: boolean;
   first_touch_at: MarketingAccountFirstTouchAt;

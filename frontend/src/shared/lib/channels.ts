@@ -80,3 +80,14 @@ export function channelLabel(value: string | null | undefined, channels: Channel
   const name = channelFor(channels, base)?.label ?? humanize(base);
   return detail.trim() ? `${name} · ${detail.trim()}` : name;
 }
+
+/**
+ * Every channel for a filter, each followed by its own options ("LinkedIn Ads", then "LinkedIn Ads · Q4 Lead Gen").
+ * Picking a channel matches all of its options; picking an option matches only that one. Events lists the given events.
+ */
+export function channelFilterOptions(channels: Channels, events: string[] = []): { value: string; label: string }[] {
+  return (channels ?? []).flatMap((channel) => {
+    const items = channel.flags?.needs_event ? events : channel.flags?.needs_detail ? [] : (channel.items ?? []);
+    return [{ value: channel.value, label: channel.label }, ...items.map((item) => ({ value: `${channel.value}:${item}`, label: `${channel.label} · ${item}` }))];
+  });
+}

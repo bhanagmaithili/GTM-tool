@@ -99,7 +99,9 @@ async def get_current_user(
     # Who a prospect change is attributed to in the prospect activity log.
     from app.services.contact_audit import set_audit_actor, via_from_path
 
-    set_audit_actor(user, via_from_path(request.method, request.url.path))
+    # The Chrome extension marks its requests, so its edits read "Chrome extension" in the history.
+    via = "extension" if request.headers.get("x-beacon-client") == "extension" else via_from_path(request.method, request.url.path)
+    set_audit_actor(user, via)
     return user
 
 

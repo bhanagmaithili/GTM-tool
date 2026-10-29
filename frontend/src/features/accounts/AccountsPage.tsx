@@ -4,10 +4,11 @@ import { BarChart3, Building2, Download } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import { useChannelLabel } from "@/features/marketing/useChannels";
 import { useGetAccountOptions, useGetAccountSummary, useListAccounts } from "@/shared/api/generated/accounts/accounts";
 import type { AccountListItem, ListAccountsSort } from "@/shared/api/generated/model";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
-import { pickColumns, resolveColumns, type ColumnLayout } from "@/shared/lib/columns";
+import { columnsFor, pickColumns, resolveColumns, type ColumnLayout } from "@/shared/lib/columns";
 import { formatNumber } from "@/shared/lib/format";
 import { usePageInRange } from "@/shared/lib/usePageInRange";
 import { adminHere } from "@/shared/session/marketing";
@@ -67,7 +68,8 @@ export function AccountsPage() {
   const manages = adminHere(me, marketing);
   // Each person's own columns and order; new columns show up by their default.
   const [layout, setLayout] = usePreference<ColumnLayout | null>("accounts.columns", null);
-  const resolved = useMemo(() => resolveColumns(ACCOUNT_COLUMNS, layout), [layout]);
+  const resolved = useMemo(() => resolveColumns(columnsFor(ACCOUNT_COLUMNS, state.origin), layout), [layout, state.origin]);
+  const channelLabel = useChannelLabel(Boolean(state.origin));
 
   const columns = useMemo(
     () =>
@@ -81,10 +83,11 @@ export function AccountsPage() {
           canEdit: (a) => canEditAccount(me, a),
           onStatus: setStatusFor,
           from: location.search,
+          channelLabel,
         }),
         resolved,
       ),
-    [location.search, manages, marketing, me, options, resolved, team],
+    [channelLabel, location.search, manages, marketing, me, options, resolved, team],
   );
   const sortedBy = COLUMN_FOR_SORT[state.sort];
   const sorting: SortingState = sortedBy ? [sortedBy] : [];

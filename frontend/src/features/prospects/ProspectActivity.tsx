@@ -59,7 +59,7 @@ export function ProspectActivity({ prospectId, canComment }: { prospectId: strin
       {canComment ? <CommentBox prospectId={prospectId} /> : null}
       <Timeline
         queryKey={getGetProspectTimelineQueryKey(prospectId)}
-        fetchPage={(cursor, signal) => getProspectTimeline(prospectId, cursor ? { cursor } : undefined, { signal })}
+        fetchPage={(cursor, kind, signal) => getProspectTimeline(prospectId, { ...(cursor ? { cursor } : {}), ...(kind.length ? { kind } : {}) }, { signal })}
         empty={{ title: "No activity yet", description: "Calls, emails, LinkedIn touches and comments with this prospect show up here." }}
         showProspect={false}
       />

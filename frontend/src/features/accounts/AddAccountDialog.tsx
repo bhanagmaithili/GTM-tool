@@ -9,9 +9,9 @@ import { isApiError } from "@/shared/api/http";
 import { addAccount } from "@/shared/api/legacyAccounts";
 import { isChannelComplete, tidyChannel } from "@/shared/lib/channels";
 import { Button, Dialog, Field, Input, Select, toast } from "@/shared/ui";
+import { canOwn } from "@/shared/lib/owners";
 import { useRefreshAccounts } from "./useRefreshAccounts";
 
-const ASSIGNABLE = new Set(["admin", "ae", "sdr", "agency"]);
 const FIVE_MINUTES = 5 * 60_000;
 
 interface Props {
@@ -33,7 +33,7 @@ export function AddAccountDialog({ onClose, team, origin, initialName = "" }: Pr
   const [ae, setAe] = useState("");
   const [sdr, setSdr] = useState("");
   const [channel, setChannel] = useState("");
-  const people = (team ?? []).filter((member) => ASSIGNABLE.has(member.role));
+  const people = (team ?? []).filter(canOwn);
   // A channel with options needs one picked, as the server checks for new marketing accounts.
   const ready = name.trim().length > 1 && (!marketing || isChannelComplete(channel, dealOptions?.marketing_sources));
 

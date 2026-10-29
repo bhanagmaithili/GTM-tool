@@ -2,11 +2,15 @@ import type { SectionProps } from "../sectionProps";
 import { InboundKeysCard } from "./InboundKeysCard";
 import { ReportSenderCard } from "./MailboxCards";
 import { TldvCard, ZippyCalendarCard } from "./SyncCards";
+import { TeamConnectionsCard } from "./TeamConnectionsCard";
 
-/** The workspace's connections: the mailbox automatic email goes out from, the senders that post leads, and the tools the CRM pulls from. (Email comes in from each person's own mailbox: Settings → Your Gmail.) */
-export function IntegrationsSection({ canEdit }: SectionProps) {
+/** The workspace's connections: the mailbox automatic email goes out from, the senders that post leads, and the tools the CRM pulls from. (Email comes in from each person's own mailbox: Settings → Connections.) */
+export function IntegrationsSection({ me, canEdit }: SectionProps) {
+  // "See team mailboxes" is its own permission; the server checks it too.
+  const seesTeam = me.is_admin || me.capabilities.includes("view_team_mailboxes");
   return (
     <div className="flex flex-col gap-4">
+      {seesTeam ? <TeamConnectionsCard /> : null}
       <InboundKeysCard canEdit={canEdit} />
       <ReportSenderCard canEdit={canEdit} />
       <TldvCard canEdit={canEdit} />

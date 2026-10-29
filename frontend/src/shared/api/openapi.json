@@ -420,6 +420,7 @@
                 "type": "null"
               }
             ],
+            "description": "The marketing channel it came from, as stored: a key, or key:option.",
             "title": "Marketing Channel"
           },
           "marketing_owner": {
@@ -648,6 +649,7 @@
           "priority_tag",
           "events",
           "lead_origin",
+          "marketing_channel",
           "shared",
           "owner",
           "sdr",
@@ -675,7 +677,6 @@
           "strategic_investors",
           "account_status_reason",
           "use_case",
-          "marketing_channel",
           "marketing_owner",
           "marketing_sdr",
           "created_by_name",
@@ -962,6 +963,18 @@
             ],
             "title": "Lead Origin"
           },
+          "marketing_channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing channel it came from, as stored: a key, or key:option.",
+            "title": "Marketing Channel"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1042,6 +1055,7 @@
           "priority_tag",
           "events",
           "lead_origin",
+          "marketing_channel",
           "shared",
           "owner",
           "sdr",
@@ -4986,6 +5000,67 @@
           "account_id"
         ],
         "title": "CompanyCandidateRead",
+        "type": "object"
+      },
+      "CompanyCard": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountListItem"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveDeal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deal moved most recently, if any."
+          },
+          "team": {
+            "description": "Everyone working the account: its AE and SDR, then whoever owns its prospects.",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Team",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account",
+          "deal",
+          "team"
+        ],
+        "title": "CompanyCard",
+        "type": "object"
+      },
+      "CompanyLookup": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanyCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "possible": {
+            "description": "No domain match: accounts with the same name.",
+            "items": {
+              "$ref": "#/components/schemas/CompanyCard"
+            },
+            "title": "Possible",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company",
+          "possible"
+        ],
+        "title": "CompanyLookup",
         "type": "object"
       },
       "CompanySearchRequest": {
@@ -11874,6 +11949,41 @@
         "title": "LinkInfo",
         "type": "object"
       },
+      "LiveDeal": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_group": {
+            "description": "active or closed.",
+            "title": "Stage Group",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "stage_label",
+          "stage_group"
+        ],
+        "title": "LiveDeal",
+        "type": "object"
+      },
       "Mailbox": {
         "properties": {
           "address": {
@@ -12058,6 +12168,17 @@
           "channel_label": {
             "title": "Channel Label",
             "type": "string"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveDeal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the account sits in the pipeline now: its most recently moved live deal."
           },
           "demo_done": {
             "title": "Demo Done",
@@ -15308,6 +15429,47 @@
         "title": "PersonCandidateRead",
         "type": "object"
       },
+      "PersonLookup": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanyCard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their account: the prospect's, or the company named on the profile."
+          },
+          "possible": {
+            "description": "No profile match: prospects with the same name, at the same company first.",
+            "items": {
+              "$ref": "#/components/schemas/ProspectListItem"
+            },
+            "title": "Possible",
+            "type": "array"
+          },
+          "prospect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProspectListItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prospect with this LinkedIn profile."
+          }
+        },
+        "required": [
+          "prospect",
+          "possible",
+          "company"
+        ],
+        "title": "PersonLookup",
+        "type": "object"
+      },
       "PersonMailboxes": {
         "properties": {
           "email": {
@@ -17513,6 +17675,7 @@
                 "type": "null"
               }
             ],
+            "description": "The marketing channel they came from, as stored: a key, or key:option.",
             "title": "Marketing Channel"
           },
           "name": {
@@ -17715,6 +17878,7 @@
           "email_opens",
           "events",
           "lead_origin",
+          "marketing_channel",
           "domain_mismatch",
           "last_touch_at",
           "next_followup_at",
@@ -17725,7 +17889,6 @@
           "status_reason",
           "instantly_status",
           "outreach_lane",
-          "marketing_channel",
           "enriched_at",
           "updated_at",
           "provenance",
@@ -17946,6 +18109,18 @@
             ],
             "title": "Linkedin Url"
           },
+          "marketing_channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The marketing channel they came from, as stored: a key, or key:option.",
+            "title": "Marketing Channel"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -18082,6 +18257,7 @@
           "email_opens",
           "events",
           "lead_origin",
+          "marketing_channel",
           "domain_mismatch",
           "last_touch_at",
           "next_followup_at",
@@ -24234,6 +24410,21 @@
             }
           },
           {
+            "description": "Marketing channel: a key for any of its options, or key:option for one.",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Marketing channel: a key for any of its options, or key:option for one.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Channel",
+              "type": "array"
+            }
+          },
+          {
             "in": "query",
             "name": "origin",
             "required": false,
@@ -24648,6 +24839,21 @@
             }
           },
           {
+            "description": "Marketing channel: a key for any of its options, or key:option for one.",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Marketing channel: a key for any of its options, or key:option for one.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Channel",
+              "type": "array"
+            }
+          },
+          {
             "in": "query",
             "name": "origin",
             "required": false,
@@ -25043,6 +25249,21 @@
                 "type": "string"
               },
               "title": "Event",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Marketing channel: a key for any of its options, or key:option for one.",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Marketing channel: a key for any of its options, or key:option for one.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Channel",
               "type": "array"
             }
           },
@@ -27949,6 +28170,188 @@
         "summary": "Get Deal Meetings",
         "tags": [
           "deals"
+        ]
+      }
+    },
+    "/api/v2/extension/company": {
+      "get": {
+        "description": "The account a website or a company page is about, with its deal and who works it.",
+        "operationId": "lookup_company",
+        "parameters": [
+          {
+            "description": "The website the rep is on, or its address.",
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The website the rep is on, or its address.",
+              "title": "Domain"
+            }
+          },
+          {
+            "description": "The company's name, from a LinkedIn company page.",
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The company's name, from a LinkedIn company page.",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyLookup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Company",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
+    "/api/v2/extension/person": {
+      "get": {
+        "description": "Who this LinkedIn profile is in the CRM: the prospect, their account and who works it.",
+        "operationId": "lookup_person",
+        "parameters": [
+          {
+            "description": "The LinkedIn profile address the rep is on.",
+            "in": "query",
+            "name": "linkedin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The LinkedIn profile address the rep is on.",
+              "title": "Linkedin"
+            }
+          },
+          {
+            "description": "The name on the profile, for prospects saved without it.",
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name on the profile, for prospects saved without it.",
+              "title": "Name"
+            }
+          },
+          {
+            "description": "Their current company, as the profile names it.",
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Their current company, as the profile names it.",
+              "title": "Company"
+            }
+          },
+          {
+            "description": "That company's website, when the page shows it.",
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "That company's website, when the page shows it.",
+              "title": "Domain"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonLookup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Person",
+        "tags": [
+          "extension"
         ]
       }
     },
@@ -31602,6 +32005,21 @@
             }
           },
           {
+            "description": "Marketing channel: a key for any of its options, or key:option for one.",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Marketing channel: a key for any of its options, or key:option for one.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Channel",
+              "type": "array"
+            }
+          },
+          {
             "in": "query",
             "name": "account_id",
             "required": false,
@@ -32010,6 +32428,21 @@
                 "type": "string"
               },
               "title": "Event",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Marketing channel: a key for any of its options, or key:option for one.",
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Marketing channel: a key for any of its options, or key:option for one.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Channel",
               "type": "array"
             }
           },
@@ -34815,6 +35248,29 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "description": "Only these kinds of event; all when none is given.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only these kinds of event; all when none is given.",
+              "items": {
+                "enum": [
+                  "email",
+                  "call",
+                  "linkedin",
+                  "meeting",
+                  "comment",
+                  "change"
+                ],
+                "type": "string"
+              },
+              "title": "Kind",
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -34887,6 +35343,29 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "description": "Only these kinds of event; all when none is given.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only these kinds of event; all when none is given.",
+              "items": {
+                "enum": [
+                  "email",
+                  "call",
+                  "linkedin",
+                  "meeting",
+                  "comment",
+                  "change"
+                ],
+                "type": "string"
+              },
+              "title": "Kind",
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -34958,6 +35437,29 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only these kinds of event; all when none is given.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Only these kinds of event; all when none is given.",
+              "items": {
+                "enum": [
+                  "email",
+                  "call",
+                  "linkedin",
+                  "meeting",
+                  "comment",
+                  "change"
+                ],
+                "type": "string"
+              },
+              "title": "Kind",
+              "type": "array"
             }
           }
         ],

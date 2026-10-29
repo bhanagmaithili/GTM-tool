@@ -9,6 +9,7 @@ import { isApiError } from "@/shared/api/http";
 import { assignAccounts } from "@/shared/api/legacy";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Button, Card, CardHeader, EmptyState, ErrorState, PersonPicker, Popover, PopoverContent, PopoverTrigger, Segmented, Skeleton, Tag, toast } from "@/shared/ui";
+import { DealStage } from "./DealStage";
 import { duration } from "./format";
 import { useRefreshMarketing } from "./useRefreshMarketing";
 
@@ -130,6 +131,7 @@ export function PickupQueue({ days, pickup, windowHours, team }: Props) {
                   {lead.sdr || lead.owner ? ` · ${[lead.sdr?.name, lead.owner?.name].filter(Boolean).join(" / ")}` : ""}
                 </p>
               </div>
+              <DealStage deal={lead.deal} won={lead.won} />
               {view === "pickup" ? <PickupState lead={lead} windowHours={windowHours} now={now} /> : <DemoState lead={lead} />}
               {team && lead.pickup === "unassigned" ? <AssignSdr lead={lead} team={team} onDone={refresh} /> : null}
             </li>

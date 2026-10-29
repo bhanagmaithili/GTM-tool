@@ -17,6 +17,7 @@ from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
 from gtm.modules.accounts.marketing import in_marketing_inbound, outside_marketing_only, owner_column
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.schemas import AccountSort
+from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.accounts.vocabulary import (
     EMPTY,
     INACTIVE_STATUSES,
@@ -46,6 +47,7 @@ class AccountFilters:
     dispositions: tuple[str, ...] = ()
     lanes: tuple[str, ...] = ()
     events: tuple[str, ...] = ()
+    channels: tuple[str, ...] = ()
     origin: str | None = None
     batch_id: uuid.UUID | None = None
     # True: enriched from a provider at least once; False: never enriched.
@@ -176,6 +178,8 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         )
     # Marketing Inbound has its own view (marketing-only and shared accounts), "all" is everything, and the default
     # list leaves marketing-only accounts out, bar the old ones an SDR worked (see accounts/marketing.py).
+    if filters.channels:
+        stmt = stmt.where(channel_clause(a.marketing_channel, filters.channels))
     if filters.origin != "all":
         stmt = stmt.where(in_marketing_inbound() if filters.origin == "marketing" else outside_marketing_only())
     if filters.batch_id:

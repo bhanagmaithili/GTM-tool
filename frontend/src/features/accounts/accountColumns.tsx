@@ -5,6 +5,7 @@ import type { AccountListItem, AccountOptions, TeamMember } from "@/shared/api/g
 import type { ColumnOption } from "@/shared/lib/columns";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
+import { ChannelCell } from "@/features/marketing/ChannelCell";
 import { OwnerCell, StatusCell } from "./AccountCells";
 import { INTENT_LABELS, dispositionColor, intentColor, labelFor, tierColor } from "./labels";
 
@@ -19,12 +20,15 @@ export interface ColumnContext {
   onStatus: (account: AccountListItem) => void;
   /** Query string to come back to this list from a record. */
   from: string;
+  /** "LinkedIn Ads · Big Book Campaign" for a stored channel. */
+  channelLabel: (value: string | null | undefined) => string;
 }
 
 /** Every column a person can show, in the default order. Ids that sort match the sort keys. */
 export const ACCOUNT_COLUMNS: ColumnOption[] = [
   { id: "name_asc", label: "Account", locked: true },
   { id: "icp_desc", label: "ICP fit" },
+  { id: "channel", label: "Channel" },
   { id: "intent", label: "Intent" },
   { id: "status", label: "Status" },
   { id: "ae", label: "AE" },
@@ -78,6 +82,12 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
             {labelFor(ctx.options?.tiers, a.icp_tier) ?? "Scored"} · {a.icp_score}
           </Tag>
         ),
+    },
+    {
+      id: "channel",
+      header: "Channel",
+      meta: { className: "max-w-56" },
+      cell: ({ row: { original: a } }) => <ChannelCell label={ctx.channelLabel(a.marketing_channel)} />,
     },
     {
       id: "intent",

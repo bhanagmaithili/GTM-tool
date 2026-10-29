@@ -8,7 +8,7 @@ import type { ColumnLayout } from "@/shared/lib/columns";
 import type { ListProspectsSort, ProspectListItem } from "@/shared/api/generated/model";
 import { useGetProspectOptions, useGetProspectSummary, useListProspects } from "@/shared/api/generated/prospects/prospects";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
-import { pickColumns, resolveColumns } from "@/shared/lib/columns";
+import { columnsFor, pickColumns, resolveColumns } from "@/shared/lib/columns";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
@@ -18,6 +18,7 @@ import { useMe } from "@/shared/session/me";
 import { usePreference } from "@/shared/session/preferences";
 import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeader, Pagination, Segmented, SortMenu, toast } from "@/shared/ui";
 import { CallScreen } from "@/features/calls/CallScreen";
+import { useChannelLabel } from "@/features/marketing/useChannels";
 import { useCallBlock } from "@/features/calls/useCallBlock";
 import { canAssignProspect, canEditProspect, canFindPeople, canLogCall, isRep } from "./access";
 import { AddProspectDialog } from "./AddProspectDialog";
@@ -88,7 +89,8 @@ export function ProspectsPage() {
   const openCall = block.open;
   const calls = Boolean(me && canLogCall(me, { owner: null, sdr: null }));
 
-  const resolved = useMemo(() => resolveColumns(PROSPECT_COLUMNS, layout), [layout]);
+  const resolved = useMemo(() => resolveColumns(columnsFor(PROSPECT_COLUMNS, state.origin), layout), [layout, state.origin]);
+  const channelLabel = useChannelLabel(Boolean(state.origin));
   const columns = useMemo(
     () =>
       pickColumns(
@@ -102,10 +104,11 @@ export function ProspectsPage() {
           linkState: { from: location.search },
           now,
           onCall: calls ? (p) => openCall(p.id, p.phone) : undefined,
+          channelLabel,
         }),
         resolved,
       ),
-    [calls, location.search, me, now, openCall, options, resolved, team],
+    [calls, channelLabel, location.search, me, now, openCall, options, resolved, team],
   );
 
   const exportAll = async () => {

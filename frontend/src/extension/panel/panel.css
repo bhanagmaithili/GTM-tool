@@ -1,0 +1,11 @@
+/* The side panel scrolls as a page, unlike the CRM's fixed app shell. */
+html,
+body,
+#root {
+  height: auto;
+  min-height: 100%;
+}
+
+body {
+  overflow: auto;
+}

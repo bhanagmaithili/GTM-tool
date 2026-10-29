@@ -45,6 +45,17 @@ REMINDER_RECIPIENTS = [
     "john@beacon.li",
     "annie@beacon.li",
 ]
+def reminder_email_list(owner_emails: list[str]) -> list[str]:
+    """The alert list plus the account's assigned AE/SDR, each address once."""
+    seen: set[str] = set()
+    result: list[str] = []
+    for email in [*REMINDER_RECIPIENTS, *owner_emails]:
+        if email and email.lower() not in seen:
+            seen.add(email.lower())
+            result.append(email)
+    return result
+
+
 # If the email can't be sent (e.g. the Gmail sender is disconnected) it is
 # retried on later runs, then given up on after this long.
 SEND_RETRY_WINDOW = timedelta(hours=6)
@@ -326,8 +337,23 @@ async def send_due_marketing_assignment_reminders() -> dict[str, int]:
                 labels=channel_labels,
             )
 
+            # The alert list, plus whoever is assigned as AE and SDR on this account.
+            owner_ids = (
+                [company.marketing_ae_id, company.marketing_sdr_id]
+                if shared
+                else [company.assigned_to_id, company.sdr_id]
+            )
+            owners = [
+                u
+                for u in [await session.get(User, oid) for oid in dict.fromkeys(i for i in owner_ids if i)]
+                if u is not None and u.is_active and u.email
+            ]
+            known = {r.id for r in recipients}
+            row_recipients = list(recipients) + [u for u in owners if u.id not in known]
+            send_to = reminder_email_list([u.email for u in owners])
+
             # Bell notification (idempotent via dedup_key), then the email.
-            for recipient in recipients:
+            for recipient in row_recipients:
                 try:
                     await create_notification(
                         session,
@@ -343,7 +369,7 @@ async def send_due_marketing_assignment_reminders() -> dict[str, int]:
                     logger.exception("marketing assignment bell notification failed for %s", company.name)
 
             sent = await _send_to_recipients(
-                subject, plain, html_body, list(REMINDER_RECIPIENTS), log_ref=f"marketing-untouched:{company.name}"
+                subject, plain, html_body, send_to, log_ref=f"marketing-untouched:{company.name}"
             )
             if sent:
                 row.status = "sent"

@@ -19,6 +19,10 @@ call?: string[];
 linkedin?: string[];
 email?: string[];
 event?: string[];
+/**
+ * Marketing channel: a key for any of its options, or key:option for one.
+ */
+channel?: string[];
 account_id?: string | null;
 origin?: 'marketing' | 'all' | null;
 followup?: 'today' | 'overdue' | 'week' | null;

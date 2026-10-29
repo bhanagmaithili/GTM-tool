@@ -7,7 +7,7 @@ type Touched = NonNullable<ListAccountsParams["touched"]>;
 const TOUCHED: Touched[] = ["never", "quiet", "recent"];
 
 export const PAGE_SIZE = 50;
-const LIST_FIELDS = ["status", "tier", "ae", "sdr", "disposition", "lane", "event", "intent", "journey", "hq", "verdict"] as const;
+const LIST_FIELDS = ["status", "tier", "ae", "sdr", "disposition", "lane", "event", "intent", "journey", "hq", "verdict", "channel"] as const;
 const YES_NO = ["true", "false"];
 type ListField = (typeof LIST_FIELDS)[number];
 

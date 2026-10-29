@@ -28,6 +28,7 @@ ACTIONS = {
     "wipe": "Wiped workspace data",
     "integration_key": "Changed an integration key",
     "domain_link": "Linked a sign-in domain",
+    "extension_connected": "Connected the Chrome extension",
 }
 
 

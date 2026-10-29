@@ -7,6 +7,7 @@ import { datedFilename, downloadCsv, toCsv } from "@/shared/lib/csv";
 import { formatDate, formatDay, formatNumber, formatRelative } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { Button, Dialog, EmptyState, ErrorState, Skeleton, Tag } from "@/shared/ui";
+import { DealStage } from "./DealStage";
 
 export type Drill = { kind: "accounts"; title: string; params: Omit<ListMarketingAccountsParams, "days"> } | { kind: "deals"; title: string; milestone: string };
 
@@ -17,7 +18,7 @@ const slug = (title: string) =>
     .replace(/(^-|-$)/g, "");
 
 function accountsCsv(rows: MarketingAccount[]) {
-  const header = ["Account", "Channel", "Added", "SDR", "AE", "Assigned", "First touch", "Hand-off", "Demo scheduled", "Demo done", "Won"];
+  const header = ["Account", "Channel", "Added", "SDR", "AE", "Assigned", "First touch", "Hand-off", "Demo scheduled", "Demo done", "Won", "Deal", "Deal stage"];
   const yes = (value: boolean) => (value ? "Yes" : "No");
   return toCsv([
     header,
@@ -33,6 +34,8 @@ function accountsCsv(rows: MarketingAccount[]) {
       yes(r.demo_scheduled),
       yes(r.demo_done),
       yes(r.won),
+      r.deal?.name,
+      r.deal?.stage_label,
     ]),
   ]);
 }
@@ -49,19 +52,22 @@ function Accounts({ rows }: { rows: MarketingAccount[] }) {
   return (
     <ul className="divide-y divide-line-subtle">
       {rows.map((r) => (
-        <li key={r.id} className="py-2 text-sm">
-          <Link to={`/accounts/${r.id}`} className="font-medium text-fg hover:underline">
-            {r.name}
-          </Link>
-          {r.shared ? (
-            <Tag color="blue" className="ml-1.5" title="Also in Accounts with its sourcing team; the owners shown are its marketing AE and SDR.">
-              In Accounts
-            </Tag>
-          ) : null}
-          <p className="text-xs text-fg-muted">
-            {r.channel_label} · added {formatDate(r.added_at)} · {[r.sdr?.name, r.owner?.name].filter(Boolean).join(" / ") || "unassigned"}
-            {r.first_touch_at ? ` · first touch ${formatRelative(r.first_touch_at)}` : " · not touched yet"}
-          </p>
+        <li key={r.id} className="flex items-start gap-3 py-2 text-sm">
+          <div className="min-w-0 flex-1">
+            <Link to={`/accounts/${r.id}`} className="font-medium text-fg hover:underline">
+              {r.name}
+            </Link>
+            {r.shared ? (
+              <Tag color="blue" className="ml-1.5" title="Also in Accounts with its sourcing team; the owners shown are its marketing AE and SDR.">
+                In Accounts
+              </Tag>
+            ) : null}
+            <p className="text-xs text-fg-muted">
+              {r.channel_label} · added {formatDate(r.added_at)} · {[r.sdr?.name, r.owner?.name].filter(Boolean).join(" / ") || "unassigned"}
+              {r.first_touch_at ? ` · first touch ${formatRelative(r.first_touch_at)}` : " · not touched yet"}
+            </p>
+          </div>
+          <DealStage deal={r.deal} won={r.won} />
         </li>
       ))}
     </ul>

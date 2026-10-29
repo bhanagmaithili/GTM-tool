@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { layoutOf, pickColumns, resolveColumns, type ColumnOption } from "./columns";
+import { columnsFor, layoutOf, pickColumns, resolveColumns, type ColumnOption } from "./columns";
 
 const OPTIONS: ColumnOption[] = [
   { id: "name", label: "Name", locked: true },
@@ -34,5 +34,13 @@ describe("column layouts", () => {
     expect(resolveColumns(OPTIONS, layoutOf(columns))).toEqual(columns);
     const picked = pickColumns([{ id: "status" }, { id: "email" }, { id: "name" }, { id: "gone" }], columns);
     expect(picked.map((definition) => definition.id)).toEqual(["name", "email", "status"]);
+  });
+});
+
+describe("marketing's columns", () => {
+  const options: ColumnOption[] = [{ id: "name_asc", label: "Account", locked: true }, { id: "channel", label: "Channel" }, { id: "ae", label: "AE" }];
+  it("leaves Channel out of the Sales view and offers it, shown, in Marketing and Everything", () => {
+    expect(columnsFor(options, "").map((option) => option.id)).toEqual(["name_asc", "ae"]);
+    for (const origin of ["marketing", "all"]) expect(resolveColumns(columnsFor(options, origin), null).find((c) => c.id === "channel")?.visible).toBe(true);
   });
 });

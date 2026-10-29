@@ -14,6 +14,7 @@ const empty: AccountListState = {
   journey: [],
   hq: [],
   verdict: [],
+  channel: [],
   q: "",
   mine: false,
   origin: "",

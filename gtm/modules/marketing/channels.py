@@ -20,7 +20,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, get_args
 
-from sqlalchemy import JSON, Integer, String, case, column, insert, null, select, table, update
+from sqlalchemy import JSON, Integer, String, case, column, false, func, insert, null, or_, select, table, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.platform import picklists
@@ -145,3 +145,16 @@ async def _write(session: AsyncSession, entries: list[dict[str, Any]] | None) ->
         await session.execute(insert(_settings).values(id=1, channel_options=value))
     else:
         await session.execute(update(_settings).where(_settings.c.id == 1).values(channel_options=value))
+
+
+def channel_clause(col: Any, values: tuple[str, ...]):
+    """A list filter on a stored channel: a bare key ("linkedin_ads") matches the channel with any of its options, and
+    "key:option" matches that option alone. Case-insensitive, since older records hold a bare "Events"."""
+    clauses = []
+    lowered = func.lower(col)
+    for value in values:
+        text = value.strip().lower()
+        if not text:
+            continue
+        clauses.append(lowered == text if ":" in text else or_(lowered == text, lowered.like(f"{text}:%")))
+    return or_(*clauses) if clauses else false()

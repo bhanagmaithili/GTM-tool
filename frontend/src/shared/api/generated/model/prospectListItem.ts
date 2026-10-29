@@ -11,6 +11,7 @@ import type { ProspectListItemLastTouchAt } from './prospectListItemLastTouchAt'
 import type { ProspectListItemLeadOrigin } from './prospectListItemLeadOrigin';
 import type { ProspectListItemLinkedinStatus } from './prospectListItemLinkedinStatus';
 import type { ProspectListItemLinkedinUrl } from './prospectListItemLinkedinUrl';
+import type { ProspectListItemMarketingChannel } from './prospectListItemMarketingChannel';
 import type { ProspectListItemNextFollowupAt } from './prospectListItemNextFollowupAt';
 import type { ProspectListItemOwner } from './prospectListItemOwner';
 import type { ProspectListItemPersona } from './prospectListItemPersona';
@@ -39,6 +40,8 @@ export interface ProspectListItem {
   lead_origin: ProspectListItemLeadOrigin;
   linkedin_status: ProspectListItemLinkedinStatus;
   linkedin_url: ProspectListItemLinkedinUrl;
+  /** The marketing channel they came from, as stored: a key, or key:option. */
+  marketing_channel: ProspectListItemMarketingChannel;
   name: string;
   next_followup_at: ProspectListItemNextFollowupAt;
   owner: ProspectListItemOwner;

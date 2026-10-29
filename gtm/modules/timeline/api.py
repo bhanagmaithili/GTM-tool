@@ -8,11 +8,11 @@ from __future__ import annotations
 import base64
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
-from sqlalchemy import Select, String, Text, column, func, or_, select, table, tuple_
+from sqlalchemy import Select, String, Text, column, false, func, or_, select, table, tuple_
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import aliased
 
@@ -29,6 +29,19 @@ from gtm.platform.types import UtcDatetime
 router = APIRouter(prefix="/timeline", tags=["timeline"])
 
 BODY_PREVIEW = 600
+# An email reads in full on the timeline (the page folds a long one), up to this much.
+EMAIL_BODY = 6000
+
+Kind = Literal["email", "call", "linkedin", "meeting", "comment", "change"]
+KindFilter = Annotated[list[Kind], Query(description="Only these kinds of event; all when none is given.")]
+# Which activity types each kind covers; meetings are their own rows.
+_KIND_TYPES: dict[str, tuple[str, ...]] = {
+    "email": ("email",),
+    "call": ("call",),
+    "comment": ("comment", "note"),
+    "change": ("stage_change", "field_change", "deal_created", "demo_rescheduled", "contact_linked"),
+    "meeting": ("meeting",),
+}
 
 _activities = table(
     "activities",
@@ -36,6 +49,7 @@ _activities = table(
     column("content", Text), column("ai_summary", Text), column("created_at"), column("created_by_id", UUID),
     column("contact_id", UUID), column("deal_id", UUID), column("call_duration"), column("call_outcome", String),
     column("recording_url", Text), column("email_subject", String), column("email_from", String),
+    column("email_to", Text), column("email_cc", Text),
     column("metadata", JSONB), column("external_source_id", String),
 )  # fmt: skip
 _meetings = table(
@@ -84,11 +98,21 @@ def _decode(cursor: str) -> tuple[datetime, str]:
         raise BadRequest("That timeline cursor isn't valid.") from None
 
 
-def _preview(text_value: str | None) -> str | None:
+def _preview(text_value: str | None, limit: int = BODY_PREVIEW) -> str | None:
     if not text_value:
         return None
     text_value = text_value.strip()
-    return text_value if len(text_value) <= BODY_PREVIEW else text_value[:BODY_PREVIEW].rstrip() + "…"
+    return text_value if len(text_value) <= limit else text_value[:limit].rstrip() + "…"
+
+
+def _only(acts: Select, kinds: list[Kind]) -> Select:
+    """The activities of the kinds asked for."""
+    if not kinds:
+        return acts
+    clauses = [_activities.c.type.in_(_KIND_TYPES[kind]) for kind in kinds if kind in _KIND_TYPES]
+    if "linkedin" in kinds:
+        clauses.append(_activities.c.type.like("linkedin%"))
+    return acts.where(or_(*clauses) if clauses else false())
 
 
 def _activity_title(row: Any) -> str:
@@ -144,9 +168,14 @@ def _account_log(cache: Any) -> list[tuple[datetime, str, TimelineEvent]]:
     return events
 
 
-async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int, extra=()) -> TimelinePage:
+async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int, extra=(), kinds: list[Kind] | None = None) -> TimelinePage:
     """Merge activities (and meetings, and any extra events) newest first, cursor-paged on (time, id)."""
     before = _decode(cursor) if cursor else None
+    if kinds:
+        acts = _only(acts, kinds)
+        meets = meets if "meeting" in kinds else None
+        wanted = {"note": "comment", "account_log": "change"}
+        extra = [item for item in extra if wanted.get(item[2].kind) in kinds]
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     if before:
         at, key = before
@@ -163,13 +192,14 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
             kind=row.type or "activity",
             occurred_at=row.created_at,
             title=_activity_title(row),
-            body=_preview(row.ai_summary or row.content),
+            body=_preview(row.content, EMAIL_BODY) if row.type == "email" and row.content else _preview(row.ai_summary or row.content),
             actor=PersonRef(id=row.actor_id, name=row.actor_name) if row.actor_id else None,
             prospect=RecordRef(id=row.contact_id, name=prospect_name) if row.contact_id and prospect_name else None,
             deal=RecordRef(id=row.deal_id, name=row.deal_name) if row.deal_id and row.deal_name else None,
             details={k: v for k, v in {
                 "source": row.source, "medium": row.medium, "call_duration": row.call_duration,
                 "call_outcome": row.call_outcome, "recording_url": row.recording_url, "email_from": row.email_from,
+                "email_to": row.email_to or None, "email_cc": row.email_cc or None,
             }.items() if v is not None},
         )))  # fmt: skip
     if meets is not None:
@@ -211,6 +241,7 @@ async def get_account_timeline(
     _actor: CurrentActor,
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
+    kind: KindFilter = [],
 ) -> TimelinePage:
     """Everything on the account: its prospects' and deals' activities, its meetings, and its own notes and log."""
     contact_ids = select(_contacts.c.id).where(_contacts.c.company_id == account_id)
@@ -219,7 +250,7 @@ async def get_account_timeline(
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.company_id == account_id)
     cache = await session.scalar(select(_companies.c.enrichment_cache).where(_companies.c.id == account_id))
-    return await _page(session, acts, meets, cursor, limit, _account_log(cache))
+    return await _page(session, acts, meets, cursor, limit, _account_log(cache), kinds=kind)
 
 
 @router.get("/prospects/{prospect_id}", response_model=TimelinePage)
@@ -229,12 +260,13 @@ async def get_prospect_timeline(
     _actor: CurrentActor,
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
+    kind: KindFilter = [],
 ) -> TimelinePage:
     """The prospect's calls, emails, LinkedIn touches, notes and status changes, and the meetings they were invited to."""
     email = await session.scalar(select(_contacts.c.email).where(_contacts.c.id == prospect_id))
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(prospect_scope(prospect_id, email, _meetings))
-    return await _page(session, _activities_query(_activities.c.contact_id == prospect_id), meets, cursor, limit)
+    return await _page(session, _activities_query(_activities.c.contact_id == prospect_id), meets, cursor, limit, kinds=kind)
 
 
 @router.get("/deals/{deal_id}", response_model=TimelinePage)
@@ -244,10 +276,11 @@ async def get_deal_timeline(
     _actor: CurrentActor,
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
+    kind: KindFilter = [],
 ) -> TimelinePage:
     """The deal's emails, notes and stage moves, its stakeholders' calls and touches, and its meetings."""
     stakeholders = select(_deal_contacts.c.contact_id).where(_deal_contacts.c.deal_id == deal_id)
     acts = _activities_query(or_(_activities.c.deal_id == deal_id, _activities.c.contact_id.in_(stakeholders)))
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.deal_id == deal_id)
-    return await _page(session, acts, meets, cursor, limit)
+    return await _page(session, acts, meets, cursor, limit, kinds=kind)

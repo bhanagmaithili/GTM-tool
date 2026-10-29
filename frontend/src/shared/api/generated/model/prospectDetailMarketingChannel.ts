@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * The marketing channel they came from, as stored: a key, or key:option.
+ */
 export type ProspectDetailMarketingChannel = string | null;

@@ -44,3 +44,11 @@ export function pickColumns<T extends { id?: string }>(definitions: T[], columns
   const byId = new Map(definitions.map((definition) => [definition.id, definition]));
   return columns.filter((column) => column.visible && byId.has(column.id)).map((column) => byId.get(column.id) as T);
 }
+
+// Channel is marketing's, so the Sales view doesn't offer it; Marketing and Everything do.
+const MARKETING_ONLY = new Set(["channel"]);
+
+/** The columns a list offers: the Sales view (no origin) leaves out marketing's own. */
+export function columnsFor(options: ColumnOption[], origin: string): ColumnOption[] {
+  return origin ? options : options.filter((option) => !MARKETING_ONLY.has(option.id));
+}

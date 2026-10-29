@@ -6,7 +6,7 @@ export function AccountTimeline({ accountId }: { accountId: string }) {
   return (
     <Timeline
       queryKey={getGetAccountTimelineQueryKey(accountId)}
-      fetchPage={(cursor, signal) => getAccountTimeline(accountId, cursor ? { cursor } : undefined, { signal })}
+      fetchPage={(cursor, kind, signal) => getAccountTimeline(accountId, { ...(cursor ? { cursor } : {}), ...(kind.length ? { kind } : {}) }, { signal })}
       empty={{ title: "No activity yet", description: "Calls, emails, meetings and notes on this account show up here." }}
     />
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PicklistOption } from "@/shared/api/generated/model";
-import { channelLabel, channelProblem, isChannelComplete, parseChannel, secondChoices, secondKind, serializeChannel, tidyChannel } from "./channels";
+import { channelFilterOptions, channelLabel, channelProblem, isChannelComplete, parseChannel, secondChoices, secondKind, serializeChannel, tidyChannel } from "./channels";
 
 const channels: PicklistOption[] = [
   { value: "linkedin_ads", label: "LinkedIn Ads", items: ["Q4 Lead Gen", "Webinar"] },
@@ -73,5 +73,19 @@ describe("marketing channels", () => {
     expect(channelLabel("google_ads", channels)).toBe("Google Ads");
     expect(channelLabel("podcast", channels)).toBe("Podcast");
     expect(channelLabel("", channels)).toBe("");
+  });
+
+  it("offers each channel for filtering, followed by its options, and Events by the events given", () => {
+    expect(channelFilterOptions(channels, ["CS Summit"]).map((option) => option.value)).toEqual([
+      "linkedin_ads",
+      "linkedin_ads:Q4 Lead Gen",
+      "linkedin_ads:Webinar",
+      "google_ads",
+      "other",
+      "events",
+      "events:CS Summit",
+    ]);
+    expect(channelFilterOptions(channels)[1].label).toBe("LinkedIn Ads · Q4 Lead Gen");
+    expect(channelFilterOptions(undefined)).toEqual([]);
   });
 });

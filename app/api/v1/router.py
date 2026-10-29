@@ -22,6 +22,7 @@ from app.api.v1.endpoints import (
     companies,
     contacts,
     events,
+    linkedin_leads,
     marketing,
     custom_demo,
     deals,
@@ -72,6 +73,7 @@ router.include_router(tasks.router)
 router.include_router(tldv.router)
 router.include_router(meetings.router)
 router.include_router(webhooks.router)
+router.include_router(linkedin_leads.router)
 router.include_router(custom_demo.router)
 router.include_router(sales_resources.router)
 router.include_router(sales_reports.router)

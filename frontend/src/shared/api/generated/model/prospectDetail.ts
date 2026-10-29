@@ -55,6 +55,7 @@ export interface ProspectDetail {
   lead_origin: ProspectDetailLeadOrigin;
   linkedin_status: ProspectDetailLinkedinStatus;
   linkedin_url: ProspectDetailLinkedinUrl;
+  /** The marketing channel they came from, as stored: a key, or key:option. */
   marketing_channel: ProspectDetailMarketingChannel;
   name: string;
   next_followup_at: ProspectDetailNextFollowupAt;

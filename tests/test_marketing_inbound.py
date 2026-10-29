@@ -278,3 +278,11 @@ def test_overall_report_statement_compiles_with_the_new_clause():
 
     sql = str(_overall_stmt(30, ["demo_done"]).compile(dialect=postgresql.dialect()))
     assert "deal_contacts" in sql and "company_stage_milestones" in sql
+
+
+def test_reminder_email_list_adds_the_assigned_ae_and_sdr_once():
+    from app.services.marketing_assignment_reminders import REMINDER_RECIPIENTS, reminder_email_list
+
+    result = reminder_email_list(["Rep@Beacon.li", "john@beacon.li", "rep@beacon.li", ""])
+    assert result == [*REMINDER_RECIPIENTS, "Rep@Beacon.li"]
+    assert reminder_email_list([]) == REMINDER_RECIPIENTS

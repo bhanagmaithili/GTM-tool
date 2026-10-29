@@ -1,8 +1,10 @@
 import { X } from "lucide-react";
 
 import type { AccountOptions, TeamMember } from "@/shared/api/generated/model";
+import { channelFilterOptions } from "@/shared/lib/channels";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
+import { useMarketingChannels } from "@/features/marketing/useChannels";
 import { INTENT_LABELS, coloured, dispositionColor, intentColor, laneColor, statusColor, tierColor, verdictColor } from "./labels";
 import { ProspectCountFilter } from "./ProspectCountFilter";
 import type { AccountListState } from "./useAccountListState";
@@ -33,6 +35,7 @@ const INTENTS = [...coloured(Object.entries(INTENT_LABELS).map(([value, label]) 
 /** Scope, search and filters: always visible, so reps never hunt for them. */
 export function AccountsToolbar({ state, update, reset, hasFilters, options, team }: Props) {
   const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
+  const channels = useMarketingChannels();
   const quiet = options?.quiet_after_days ?? 14;
   const touches = [
     { value: "", label: "Any time" },
@@ -84,6 +87,13 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, tea
       <ProspectCountFilter value={{ pmin: state.pmin, pmax: state.pmax }} onChange={(range) => update(range)} />
       <MultiSelect label="HQ" options={[...(options?.continents ?? []), { value: "__empty__", label: "No headquarters" }]} value={state.hq} onChange={(hq) => update({ hq })} />
       <SelectChip label="Source" options={SOURCES} value={state.origin} onChange={(origin) => update({ origin: origin as AccountListState["origin"] })} />
+      <MultiSelect
+        label="Channel"
+        options={channelFilterOptions(channels, options?.events)}
+        value={state.channel}
+        // Channels are marketing's, so picking one from the Sales view widens it to everything.
+        onChange={(channel) => update({ channel, ...(channel.length && !state.origin ? { origin: "all" } : {}) })}
+      />
       {state.batch ? (
         <Button size="sm" variant="secondary" onClick={() => update({ batch: "" })} aria-label="Stop showing one import">
           One import <X />

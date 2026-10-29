@@ -18,6 +18,7 @@ from sqlalchemy.orm import aliased
 from gtm.modules.accounts.marketing import MARKETING, outside_marketing_only
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
+from gtm.modules.marketing.channels import channel_clause
 from gtm.modules.prospects import followups
 from gtm.modules.prospects.models import ProspectRecord as P
 from gtm.modules.prospects.vocabulary import (
@@ -55,6 +56,7 @@ class ProspectFilters:
     linkedin_statuses: tuple[str, ...] = ()
     email_states: tuple[str, ...] = ()
     events: tuple[str, ...] = ()
+    channels: tuple[str, ...] = ()
     account_id: uuid.UUID | None = None
     origin: str | None = None  # None: sales only; "marketing"; "all"
     followup: str | None = None  # "today" | "overdue" | "week"
@@ -221,6 +223,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
             stmt = stmt.where(clause)
     if f.sequence_statuses:
         stmt = stmt.where(P.sequence_status.in_(f.sequence_statuses))
+    if f.channels:
+        stmt = stmt.where(channel_clause(P.marketing_channel, f.channels))
     if f.events:
         named = [e for e in f.events if e != EMPTY]
         events = [P.events.overlap(named)] if named else []

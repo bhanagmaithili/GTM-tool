@@ -6,6 +6,7 @@ import type { ProspectListItem, ProspectOptions, TeamMember } from "@/shared/api
 import type { ColumnOption } from "@/shared/lib/columns";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
+import { ChannelCell } from "@/features/marketing/ChannelCell";
 import { AccountCell, Dash, LocalTime, OptionTag, ProspectOwnerCell, ProspectStatusCell } from "./ProspectCells";
 import { gmailCompose, telHref } from "./links";
 
@@ -21,12 +22,15 @@ export interface ColumnContext {
   now: Date;
   /** Opens the call screen; absent for people who can't log calls. */
   onCall?: (prospect: ProspectListItem) => void;
+  /** "LinkedIn Ads · Big Book Campaign" for a stored channel; lists without the Channel column leave it out. */
+  channelLabel?: (value: string | null | undefined) => string;
 }
 
 /** Every column a person can show, in the default order. Ids that sort match the sort keys. */
 export const PROSPECT_COLUMNS: ColumnOption[] = [
   { id: "name_asc", label: "Prospect", locked: true },
   { id: "company_asc", label: "Account" },
+  { id: "channel", label: "Channel" },
   { id: "status", label: "Status" },
   { id: "persona", label: "Persona" },
   { id: "call", label: "Last call" },
@@ -70,6 +74,12 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       enableSorting: true,
       meta: { className: "min-w-44 max-w-72" },
       cell: ({ row: { original: p } }) => <AccountCell account={p.account} mismatch={p.domain_mismatch} options={o} href={ctx.accountHref} />,
+    },
+    {
+      id: "channel",
+      header: "Channel",
+      meta: { className: "max-w-56" },
+      cell: ({ row: { original: p } }) => <ChannelCell label={ctx.channelLabel?.(p.marketing_channel) ?? ""} />,
     },
     {
       id: "status",

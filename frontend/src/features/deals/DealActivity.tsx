@@ -58,7 +58,7 @@ export function DealActivity({ dealId, canComment }: { dealId: string; canCommen
       {canComment ? <CommentBox dealId={dealId} /> : null}
       <Timeline
         queryKey={getGetDealTimelineQueryKey(dealId)}
-        fetchPage={(cursor, signal) => getDealTimeline(dealId, cursor ? { cursor } : undefined, { signal })}
+        fetchPage={(cursor, kind, signal) => getDealTimeline(dealId, { ...(cursor ? { cursor } : {}), ...(kind.length ? { kind } : {}) }, { signal })}
         empty={{ title: "No activity yet", description: "Emails on the deal, calls with its stakeholders, meetings and notes show up here." }}
       />
     </div>

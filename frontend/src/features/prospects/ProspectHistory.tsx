@@ -33,6 +33,7 @@ const VIA_LABELS: Record<string, string> = {
   marketing: "Marketing Inbound",
   system: "Automatic",
   backfill: "Before the log started",
+  extension: "Chrome extension",
 };
 
 const fieldName = (field: string) => FIELD_NAMES[field] ?? humanize(field);

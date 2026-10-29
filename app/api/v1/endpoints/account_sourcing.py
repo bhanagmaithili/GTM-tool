@@ -2115,7 +2115,7 @@ async def create_manual_company(
     # must be an assignable team member. A brand-new company has no contacts
     # yet, so there is nothing to cascade-sync the way the assignment
     # endpoint does for an existing account.
-    assignable_roles = {"admin", "ae", "sdr", "agency"}
+    assignable_roles = {"superadmin", "admin", "ae", "sdr", "agency"}
     if payload.assigned_to_id:
         ae_user = (await session.execute(select(User).where(User.id == payload.assigned_to_id))).scalar_one_or_none()
         if not ae_user:

@@ -1,9 +1,9 @@
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { Field, Select } from "@/shared/ui";
+import { canOwn } from "@/shared/lib/owners";
 import type { LeadOwners } from "./leadOwners";
 
 // Who can hold an owner slot, as the classic assignment check allows.
-const ASSIGNABLE = new Set(["admin", "ae", "sdr", "agency"]);
 
 interface Props {
   value: LeadOwners;
@@ -18,7 +18,7 @@ interface Props {
  */
 export function LeadOwnerFields({ value, onChange, regularAccount }: Props) {
   const { data: team } = useListTeamMembers({ query: { staleTime: 5 * 60_000 } });
-  const people = (team ?? []).filter((member) => ASSIGNABLE.has(member.role));
+  const people = (team ?? []).filter(canOwn);
   const pick = (label: string, slot: keyof LeadOwners) => (
     <Field label={label}>
       <Select value={value[slot]} onChange={(event) => onChange({ ...value, [slot]: event.target.value })}>

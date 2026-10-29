@@ -42,3 +42,13 @@ def test_marketing_role_assigns_and_deletes_only_inside_marketing():
     authorize_prospect_delete(user, SimpleNamespace(lead_origin="marketing", marketing_shared_at=None))
     with pytest.raises(HTTPException):
         authorize_prospect_delete(user, SimpleNamespace(lead_origin=None, marketing_shared_at=None))
+
+
+def test_superadmin_can_hold_an_ae_or_sdr_slot():
+    from app.api.v1.endpoints.assignments import _validate_assignment_user
+    from app.core.exceptions import ValidationError
+
+    for role in ("superadmin", "admin", "ae", "sdr", "agency"):
+        _validate_assignment_user(SimpleNamespace(name="x", role=role), role="sdr")
+    with pytest.raises(ValidationError):
+        _validate_assignment_user(SimpleNamespace(name="x", role="marketing"), role="sdr")
