@@ -47,7 +47,7 @@ export function AddProspect({ context, company, onAdded }: Props) {
 
   return (
     <form
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) void save();
@@ -67,9 +67,11 @@ export function AddProspect({ context, company, onAdded }: Props) {
       <Field label="Email" hint="Optional. Leave it for Find people in the CRM if you don't have it.">
         <Input type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} placeholder="name@company.com" />
       </Field>
-      <Button type="submit" variant="primary" disabled={!ready} loading={saving}>
-        {`Add to ${company.account.name}`}
-      </Button>
+      <div className="flex justify-end">
+        <Button type="submit" size="sm" variant="primary" disabled={!ready} loading={saving}>
+          {`Add to ${company.account.name}`}
+        </Button>
+      </div>
     </form>
   );
 }

@@ -1,85 +1,98 @@
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { CompanyCard, ProspectListItem } from "@/shared/api/generated/model";
-import { formatRelative, humanize } from "@/shared/lib/format";
-import { Tag } from "@/shared/ui";
+import { labelFor, statusColor, tierColor } from "@/features/accounts/labels";
+import type { AccountOptions, CompanyCard, PersonRef } from "@/shared/api/generated/model";
+import { Avatar, Button, Card, CardBody, CardHeader, KeyValue, Person, Tag } from "@/shared/ui";
 import { CRM_URL } from "../config";
+import { touch } from "./format";
 
-const touch = (at: string | null | undefined) => (at ? `Last touch ${formatRelative(at)}` : "Never touched");
-
-function OpenInCrm({ path }: { path: string }) {
+export function OpenInCrm({ path, label = "Open in CRM" }: { path: string; label?: string }) {
   return (
-    <a href={`${CRM_URL}${path}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
-      Open in CRM <ExternalLink aria-hidden className="size-3" />
-    </a>
+    <Button asChild size="sm" variant="secondary">
+      <a href={`${CRM_URL}${path}`} target="_blank" rel="noreferrer">
+        {label} <ExternalLink />
+      </a>
+    </Button>
   );
 }
 
-export function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+/** A card as on the CRM's record pages: a header with the title and its action, then the body. */
+export function Panel({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
+    <Card>
+      <CardHeader title={title} actions={actions} />
+      <CardBody className="flex flex-col gap-3">{children}</CardBody>
+    </Card>
   );
 }
 
-/** Who works it, said plainly: "AE Bhavya · SDR Dyuthith", or that nobody does yet. */
-function Owners({ owner, sdr }: { owner: { name: string } | null; sdr: { name: string } | null }) {
-  if (!owner && !sdr) return <p className="text-xs text-fg-muted">Nobody owns this yet</p>;
-  return <p className="text-xs text-fg-muted">{[owner ? `AE ${owner.name}` : null, sdr ? `SDR ${sdr.name}` : null].filter(Boolean).join(" · ")}</p>;
+/** Label and value rows, as in the CRM's record side panel. */
+export function Fields({ children }: { children: ReactNode }) {
+  return <dl className="flex flex-col gap-0.5">{children}</dl>;
 }
 
-export function ProspectSummary({ prospect: p, statusLabel, linkedinLabel }: { prospect: ProspectListItem; statusLabel?: string; linkedinLabel?: string }) {
+export function Owner({ person }: { person: PersonRef | null | undefined }) {
+  return person ? <Person name={person.name} /> : <span className="text-fg-subtle">Unassigned</span>;
+}
+
+interface HeaderProps {
+  name: string;
+  subtitle: ReactNode;
+  mark?: ReactNode;
+  tags?: ReactNode;
+  actions?: ReactNode;
+}
+
+/** The record at the top, as the CRM's prospect and account pages open: who or what it is, its tags, and its action. */
+export function RecordHeader({ name, subtitle, mark, tags, actions }: HeaderProps) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <div>
-        <p className="text-sm font-semibold text-fg">{p.name}</p>
-        <p className="text-xs text-fg-muted">{[p.title, p.account?.name].filter(Boolean).join(" · ") || "No title"}</p>
+    <header className="flex items-start gap-3">
+      {mark ?? <Avatar name={name} size="lg" />}
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-base font-semibold tracking-tight text-fg">{name}</h1>
+        <p className="truncate text-sm text-fg-muted">{subtitle}</p>
+        {tags ? <div className="mt-2 flex flex-wrap items-center gap-1.5">{tags}</div> : null}
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {statusLabel ? <Tag color="blue">{statusLabel}</Tag> : null}
-        {linkedinLabel ? <Tag color="teal">{`LinkedIn: ${linkedinLabel}`}</Tag> : null}
-        {p.lead_origin === "marketing" ? <Tag color="purple">Marketing lead</Tag> : null}
-      </div>
-      <Owners owner={p.owner} sdr={p.sdr} />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-fg-subtle">{touch(p.last_touch_at)}</span>
-        <OpenInCrm path={`/prospects/${p.id}`} />
-      </div>
-    </div>
+      {actions}
+    </header>
   );
 }
 
-export function AccountSummary({ card }: { card: CompanyCard }) {
+/** An account's fields: fit, status, deal, who works it and how recently. */
+export function AccountFields({ card, options }: { card: CompanyCard; options: AccountOptions | undefined }) {
   const a = card.account;
   const others = card.team.filter((person) => person.id !== a.owner?.id && person.id !== a.sdr?.id);
   return (
-    <div className="flex flex-col gap-1.5">
-      <div>
-        <p className="text-sm font-semibold text-fg">{a.name}</p>
-        <p className="text-xs text-fg-muted">{[a.domain_unresolved ? null : a.domain, a.industry].filter(Boolean).join(" · ")}</p>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {a.icp_tier ? <Tag color={a.icp_tier === "hot" ? "red" : a.icp_tier === "warm" ? "orange" : "gray"}>{`ICP ${humanize(a.icp_tier)}`}</Tag> : null}
-        {a.account_status ? <Tag color="blue">{humanize(a.account_status)}</Tag> : null}
+    <Fields>
+      <KeyValue label="ICP fit">{a.icp_tier ? <Tag color={tierColor(a.icp_tier)}>{labelFor(options?.tiers, a.icp_tier) ?? a.icp_tier}</Tag> : <span className="text-fg-subtle">Unscored</span>}</KeyValue>
+      <KeyValue label="Status">{a.account_status ? <Tag color={statusColor(a.account_status)}>{labelFor(options?.statuses, a.account_status) ?? a.account_status}</Tag> : <span className="text-fg-subtle">No status</span>}</KeyValue>
+      <KeyValue label="Deal">
         {card.deal ? (
-          <a href={`${CRM_URL}/deals/${card.deal.id}`} target="_blank" rel="noreferrer" title={card.deal.name}>
-            <Tag color={card.deal.stage_group === "active" ? "green" : "gray"}>{`Deal: ${card.deal.stage_label}`}</Tag>
+          <a href={`${CRM_URL}/deals/${card.deal.id}`} target="_blank" rel="noreferrer" title={card.deal.name} className="hover:underline">
+            <Tag color={card.deal.stage_group === "active" ? "green" : "gray"}>{card.deal.stage_label}</Tag>
           </a>
-        ) : null}
-        {a.shared || a.lead_origin === "marketing" ? <Tag color="purple">Marketing</Tag> : null}
-      </div>
-      <Owners owner={a.owner} sdr={a.sdr} />
-      {others.length ? <p className="text-xs text-fg-muted">{`Also working it: ${others.map((person) => person.name).join(", ")}`}</p> : null}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-fg-subtle">{`${a.prospect_count} ${a.prospect_count === 1 ? "prospect" : "prospects"} · ${touch(a.last_touch_at)}`}</span>
-        <OpenInCrm path={`/accounts/${a.id}`} />
-      </div>
-    </div>
+        ) : (
+          <span className="text-fg-subtle">None yet</span>
+        )}
+      </KeyValue>
+      <KeyValue label="AE">
+        <Owner person={a.owner} />
+      </KeyValue>
+      <KeyValue label="SDR">
+        <Owner person={a.sdr} />
+      </KeyValue>
+      {others.length ? <KeyValue label="Also working it">{others.map((person) => person.name).join(", ")}</KeyValue> : null}
+      <KeyValue label="Prospects">{a.prospect_count}</KeyValue>
+      <KeyValue label="Last touch">{touch(a.last_touch_at)}</KeyValue>
+    </Fields>
+  );
+}
+
+export function AccountPanel({ card, options }: { card: CompanyCard; options: AccountOptions | undefined }) {
+  return (
+    <Panel title={card.account.name} actions={<OpenInCrm path={`/accounts/${card.account.id}`} label="Open" />}>
+      <AccountFields card={card} options={options} />
+    </Panel>
   );
 }

@@ -2,7 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 
 import { AppProviders } from "@/app/providers";
-import { SESSION_KEY, readSession, type Session } from "../session";
+import { SESSION_KEY, THEME_KEY, readSession, type Session } from "../session";
 import { App } from "./App";
 import "@/index.css";
 import "./panel.css";
@@ -20,13 +20,16 @@ function mirror(session: Session | null) {
   }
 }
 
-// Follow the computer's light or dark setting, as Chrome's own panels do.
-const dark = window.matchMedia("(prefers-color-scheme: dark)");
-const applyTheme = () => {
-  document.documentElement.dataset.theme = dark.matches ? "dark" : "light";
+// The CRM's own theme, as picked in the CRM (its tab hands it over); the toolbar popup is fixed-width, the side panel
+// fills its column.
+const applyTheme = (theme: unknown) => {
+  document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
 };
-applyTheme();
-dark.addEventListener("change", applyTheme);
+void chrome.storage.local.get(THEME_KEY).then((stored) => applyTheme(stored[THEME_KEY]));
+chrome.storage.onChanged.addListener((changes) => {
+  if (THEME_KEY in changes) applyTheme(changes[THEME_KEY].newValue);
+});
+document.documentElement.dataset.mode = new URLSearchParams(window.location.search).get("mode") === "popup" ? "popup" : "panel";
 
 void readSession().then((session) => {
   mirror(session);

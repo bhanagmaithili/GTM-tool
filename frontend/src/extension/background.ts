@@ -5,7 +5,7 @@
  */
 import { API_URL } from "./config";
 import type { Message } from "./messages";
-import { claims, needsRenewal, readSession, writeSession, type Session } from "./session";
+import { THEME_KEY, claims, needsRenewal, readSession, writeSession, type Session } from "./session";
 
 const RENEW = "renew-session";
 
@@ -53,7 +53,8 @@ async function lookup(path: string, params: Record<string, string | undefined>) 
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+  // The toolbar icon opens the popup; the side panel is for docking it beside the page.
+  void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
   void chrome.alarms.create(RENEW, { periodInMinutes: 60 });
 });
 
@@ -66,9 +67,15 @@ chrome.runtime.onMessage.addListener((message: Message, sender, reply) => {
     case "crm-session":
       void fromCrm(message.token);
       return false;
+    case "crm-theme":
+      void chrome.storage.local.set({ [THEME_KEY]: message.theme });
+      return false;
     case "open-panel":
-      // Straight away, while Chrome still counts the badge click as the rep's.
-      if (sender.tab?.id !== undefined) void chrome.sidePanel.open({ tabId: sender.tab.id });
+      // The badge opens the same popup as the toolbar icon, straight away while Chrome still counts the click as the
+      // rep's; where Chrome can't open it, the side panel instead.
+      void chrome.action.openPopup().catch(() => {
+        if (sender.tab?.id !== undefined) void chrome.sidePanel.open({ tabId: sender.tab.id });
+      });
       return false;
     case "lookup-person":
       void lookup("person", { linkedin: message.linkedin, name: message.name, company: message.company }).then(reply);

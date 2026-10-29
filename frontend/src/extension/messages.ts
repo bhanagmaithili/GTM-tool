@@ -15,6 +15,7 @@ export interface PageContext {
 
 export type Message =
   | { type: "crm-session"; token: string }
+  | { type: "crm-theme"; theme: "light" | "dark" }
   | { type: "open-panel" }
   | { type: "lookup-person"; linkedin: string; name?: string; company?: string }
   | { type: "lookup-company"; name?: string; domain?: string }

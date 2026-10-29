@@ -22,8 +22,8 @@ const STYLE = `
     border-radius: 999px; background: #ffffff; color: #1b2430; border: 1px solid #d9dee6; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
     font: 500 13px/1.3 Inter, system-ui, -apple-system, sans-serif; cursor: pointer; }
   button:hover { border-color: #9aa6b8; }
-  button:focus-visible { outline: 2px solid #3b5bdb; outline-offset: 2px; }
-  .mark { flex: none; width: 22px; height: 22px; border-radius: 6px; background: #3b5bdb; color: #fff; display: grid; place-items: center;
+  button:focus-visible { outline: 2px solid #2f8a55; outline-offset: 2px; }
+  .mark { flex: none; width: 22px; height: 22px; border-radius: 6px; background: #1b2430; color: #fff; display: grid; place-items: center;
     font: 700 12px/1 Inter, system-ui, sans-serif; }
   .dot { flex: none; width: 8px; height: 8px; border-radius: 999px; }
   .mine .dot { background: #2f9e44; } .taken .dot { background: #e8590c; } .new .dot { background: #868e96; } .quiet .dot { background: #adb5bd; }

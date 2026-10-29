@@ -4,6 +4,8 @@
  * it's in use.
  */
 export const SESSION_KEY = "beacon_session";
+/** The light or dark theme picked in the CRM, which the extension follows. */
+export const THEME_KEY = "beacon_theme";
 
 export interface SessionUser {
   id: string;

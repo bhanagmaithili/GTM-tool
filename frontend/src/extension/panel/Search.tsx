@@ -1,39 +1,33 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { preferRebuilt } from "@/app/shell/nav";
 import { globalSearch } from "@/shared/api/legacy";
-import { useSearchDraft } from "@/shared/lib/useSearchDraft";
-import { SearchInput, Spinner } from "@/shared/ui";
+import { Card, CardHeader, Spinner } from "@/shared/ui";
 import { CRM_URL } from "../config";
 
-/** Find an account, prospect or deal from any page; results open in the CRM. */
-export function Search() {
-  const [q, setQ] = useState("");
-  const [draft, onDraft] = useSearchDraft(q, setQ);
-  const results = useQuery({
-    queryKey: ["extension-search", q],
-    queryFn: ({ signal }) => globalSearch(q, signal),
-    enabled: q.trim().length >= 2,
-    staleTime: 30_000,
-  });
+/** What the toolbar search finds, grouped as the CRM's command palette groups it; each opens in the CRM. */
+export function SearchResults({ q }: { q: string }) {
+  const results = useQuery({ queryKey: ["extension-search", q], queryFn: ({ signal }) => globalSearch(q, signal), staleTime: 30_000 });
+  if (results.isLoading) return <Spinner />;
   const sections = (results.data?.sections ?? []).filter((section) => section.items.length);
+  if (!sections.length) return <p className="text-sm text-fg-muted">{`Nothing matches “${q}”.`}</p>;
   return (
-    <div className="flex flex-col gap-2">
-      <SearchInput value={draft} onChange={onDraft} placeholder="Search accounts, prospects, deals" aria-label="Search the CRM" />
-      {results.isFetching ? <Spinner /> : null}
+    <div className="flex flex-col gap-4">
       {sections.map((section) => (
-        <div key={section.key} className="flex flex-col gap-1">
-          <p className="text-[11px] font-semibold tracking-wide text-fg-muted uppercase">{section.label}</p>
-          {section.items.slice(0, 5).map((item) => (
-            <a key={`${section.key}:${item.id}`} href={`${CRM_URL}${preferRebuilt(item.link)}`} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1 hover:bg-surface-hover">
-              <span className="block truncate text-sm text-fg">{item.title}</span>
-              {item.subtitle ? <span className="block truncate text-xs text-fg-muted">{item.subtitle}</span> : null}
-            </a>
-          ))}
-        </div>
+        <Card key={section.key}>
+          <CardHeader title={section.label} />
+          <ul className="flex flex-col py-1">
+            {section.items.slice(0, 6).map((item) => (
+              <li key={`${section.key}:${item.id}`}>
+                <a href={`${CRM_URL}${preferRebuilt(item.link)}`} target="_blank" rel="noreferrer" className="block px-4 py-1.5 hover:bg-surface-hover">
+                  <span className="block truncate text-sm text-fg">{item.title}</span>
+                  {item.subtitle ? <span className="block truncate text-xs text-fg-muted">{item.subtitle}</span> : null}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Card>
       ))}
-      {q.trim().length >= 2 && results.isSuccess && !sections.length ? <p className="text-xs text-fg-muted">Nothing matches.</p> : null}
     </div>
   );
 }

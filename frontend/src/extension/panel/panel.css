@@ -1,4 +1,4 @@
-/* The side panel scrolls as a page, unlike the CRM's fixed app shell. */
+/* The extension uses the CRM's own theme; this only sizes it. The page scrolls, unlike the CRM's fixed app shell. */
 html,
 body,
 #root {
@@ -8,4 +8,10 @@ body,
 
 body {
   overflow: auto;
+}
+
+/* The toolbar popup is a fixed-width card that scrolls inside Chrome's 600px limit; the side panel fills its column. */
+html[data-mode="popup"] body {
+  width: 400px;
+  max-height: 600px;
 }

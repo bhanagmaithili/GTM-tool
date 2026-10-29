@@ -3,17 +3,19 @@ import { AlertTriangle, Link2 } from "lucide-react";
 import { useState } from "react";
 
 import { canEditProspect } from "@/features/prospects/access";
+import { useGetAccountOptions } from "@/shared/api/generated/accounts/accounts";
 import { useGetCallOptions } from "@/shared/api/generated/calls/calls";
 import { useLookupPerson } from "@/shared/api/generated/extension/extension";
 import type { PersonLookup, ProspectListItem } from "@/shared/api/generated/model";
 import { useGetProspectOptions } from "@/shared/api/generated/prospects/prospects";
 import { isApiError } from "@/shared/api/http";
-import { labelOf } from "@/shared/lib/picklists";
+import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { useMe } from "@/shared/session/me";
-import { Button, Skeleton, toast } from "@/shared/ui";
+import { Avatar, Button, KeyValue, Skeleton, Tag, toast } from "@/shared/ui";
 import type { PageContext } from "../messages";
 import { linkProfile } from "./api";
-import { AccountSummary, ProspectSummary, Section } from "./Cards";
+import { AccountPanel, Fields, OpenInCrm, Owner, Panel, RecordHeader } from "./Cards";
+import { touch } from "./format";
 import { AddProspect } from "./AddProspect";
 import { CompanyNotFound } from "./CompanyView";
 import { LinkedInStatus } from "./LinkedInStatus";
@@ -33,10 +35,11 @@ function Warning({ lookup, meId }: { lookup: PersonLookup; meId: string | undefi
   const owners = p ? [p.sdr, p.owner].filter((person) => person !== null) : (lookup.company?.team ?? []);
   if (!owners.length || owners.some((person) => person?.id === meId)) return null;
   const names = people(owners.map((person) => person?.name ?? ""));
+  const verb = owners.length > 1 ? "work" : "works";
   return (
-    <p className="flex gap-2 rounded-lg border border-warning/40 bg-warning-soft p-2.5 text-xs text-fg">
-      <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
-      {p ? `${names} ${owners.length > 1 ? "work" : "works"} this prospect. Check with them before you reach out.` : `${names} already ${owners.length > 1 ? "work" : "works"} ${lookup.company?.account.name}.`}
+    <p role="note" className="flex gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-fg">
+      <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+      {p ? `${names} ${verb} this prospect. Check with them before you reach out.` : `${names} already ${verb} ${lookup.company?.account.name}.`}
     </p>
   );
 }
@@ -56,19 +59,22 @@ function PossibleMatch({ prospect, url, onLinked }: { prospect: ProspectListItem
     }
   };
   return (
-    <div className="flex items-start justify-between gap-2 border-t border-line-subtle pt-2 first:border-0 first:pt-0">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-fg">{prospect.name}</p>
-        <p className="truncate text-xs text-fg-muted">{[prospect.title, prospect.account?.name].filter(Boolean).join(" · ")}</p>
+    <li className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Avatar name={prospect.name} size="md" />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-fg">{prospect.name}</p>
+          <p className="truncate text-xs text-fg-muted">{[prospect.title, prospect.account?.name].filter(Boolean).join(" · ")}</p>
+        </div>
       </div>
-      <Button size="xs" variant="secondary" loading={saving} onClick={() => void link()}>
+      <Button size="sm" variant="secondary" loading={saving} onClick={() => void link()}>
         <Link2 /> It's them
       </Button>
-    </div>
+    </li>
   );
 }
 
-/** A LinkedIn profile: who they are in the CRM, one-tap LinkedIn steps, or adding them. */
+/** A LinkedIn profile, laid out like the CRM's prospect page: who they are, one-tap LinkedIn steps, owners, account. */
 export function PersonView({ context }: { context: PageContext }) {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
@@ -76,48 +82,72 @@ export function PersonView({ context }: { context: PageContext }) {
   const lookup = useLookupPerson(params, { query: { staleTime: 30_000 } });
   const { data: calls } = useGetCallOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
+  const { data: accountOptions } = useGetAccountOptions({ query: { staleTime: FIVE_MINUTES } });
   const refresh = () => void queryClient.invalidateQueries();
 
-  if (lookup.isLoading) return <Skeleton className="h-40" />;
+  if (lookup.isLoading) return <Skeleton className="h-48" />;
   if (!lookup.data) return <p className="text-sm text-fg-muted">Couldn't look them up. Reload the LinkedIn page and try again.</p>;
-  const { prospect, possible, company } = lookup.data;
+  const { prospect: p, possible, company } = lookup.data;
 
   return (
-    <div className="flex flex-col gap-3">
-      <Warning lookup={lookup.data} meId={me?.id} />
-      {prospect ? (
-        <Section title="Prospect">
-          <ProspectSummary
-            prospect={prospect}
-            statusLabel={prospect.status ? (labelOf(options?.statuses, prospect.status) ?? undefined) : undefined}
-            linkedinLabel={prospect.linkedin_status ? (labelOf(calls?.linkedin_outcomes, prospect.linkedin_status) ?? undefined) : undefined}
-          />
-          {canEditProspect(me, prospect) ? (
-            <div className="flex flex-col gap-1.5 border-t border-line-subtle pt-2">
-              <p className="text-xs text-fg-muted">Log what you just did on LinkedIn</p>
-              <LinkedInStatus prospect={prospect} outcomes={calls?.linkedin_outcomes} onLogged={refresh} />
-            </div>
-          ) : null}
-        </Section>
-      ) : possible.length ? (
-        <Section title="Is this them?">
-          {possible.map((item) => (
-            <PossibleMatch key={item.id} prospect={item} url={context.url} onLinked={refresh} />
-          ))}
-        </Section>
-      ) : null}
-      {!prospect && company ? (
-        <Section title={possible.length ? "Or add them" : "Not in the CRM yet"}>
-          <AddProspect context={context} company={company} onAdded={refresh} />
-        </Section>
-      ) : null}
-      {company ? (
-        <Section title="Account">
-          <AccountSummary card={company} />
-        </Section>
-      ) : prospect ? null : (
-        <CompanyNotFound name={context.company} onAdded={refresh} />
+    <div className="flex flex-col gap-4">
+      {p ? (
+        <RecordHeader
+          name={p.name}
+          subtitle={[p.title ?? "No title", p.account?.name].filter(Boolean).join(" · ")}
+          tags={
+            <>
+              {p.status ? (
+                <Tag color={colorOf(options?.statuses, p.status)} dot>
+                  {labelOf(options?.statuses, p.status) ?? p.status}
+                </Tag>
+              ) : null}
+              {p.linkedin_status ? <Tag color="blue">{`LinkedIn: ${labelOf(calls?.linkedin_outcomes, p.linkedin_status) ?? p.linkedin_status}`}</Tag> : null}
+              {p.lead_origin === "marketing" ? <Tag color="green">Marketing</Tag> : null}
+            </>
+          }
+          actions={<OpenInCrm path={`/prospects/${p.id}`} label="Open" />}
+        />
+      ) : (
+        <RecordHeader name={context.name ?? "This person"} subtitle={context.headline ?? context.company ?? "LinkedIn profile"} tags={<Tag>Not in the CRM</Tag>} />
       )}
+      <Warning lookup={lookup.data} meId={me?.id} />
+
+      {p && canEditProspect(me, p) ? (
+        <Panel title="Log a LinkedIn step">
+          <LinkedInStatus prospect={p} outcomes={calls?.linkedin_outcomes} onLogged={refresh} />
+        </Panel>
+      ) : null}
+      {p ? (
+        <Panel title="Details">
+          <Fields>
+            <KeyValue label="SDR">
+              <Owner person={p.sdr} />
+            </KeyValue>
+            <KeyValue label="AE">
+              <Owner person={p.owner} />
+            </KeyValue>
+            <KeyValue label="Email">{p.email ?? <span className="text-fg-subtle">None yet</span>}</KeyValue>
+            <KeyValue label="Last touch">{touch(p.last_touch_at)}</KeyValue>
+          </Fields>
+        </Panel>
+      ) : null}
+
+      {!p && possible.length ? (
+        <Panel title="Is this them?">
+          <ul className="flex flex-col gap-2.5">
+            {possible.map((item) => (
+              <PossibleMatch key={item.id} prospect={item} url={context.url} onLinked={refresh} />
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+      {!p && company ? (
+        <Panel title={possible.length ? "Or add them" : "Add as a prospect"}>
+          <AddProspect context={context} company={company} onAdded={refresh} />
+        </Panel>
+      ) : null}
+      {company ? <AccountPanel card={company} options={accountOptions} /> : p ? null : <CompanyNotFound name={context.company} onAdded={refresh} />}
     </div>
   );
 }

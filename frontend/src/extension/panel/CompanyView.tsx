@@ -1,16 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Building2 } from "lucide-react";
 import { useState } from "react";
 
+import { labelFor, statusColor, tierColor } from "@/features/accounts/labels";
+import { useGetAccountOptions } from "@/shared/api/generated/accounts/accounts";
 import { useLookupCompany } from "@/shared/api/generated/extension/extension";
 import type { CompanyCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { addAccount } from "@/shared/api/legacyAccounts";
-import { cn } from "@/shared/lib/cn";
-import { Button, Field, Input, Skeleton, toast } from "@/shared/ui";
+import { Button, Field, IconMark, Input, Skeleton, Tag, toast } from "@/shared/ui";
 import type { PageContext } from "../messages";
 import { saveSignal, type SignalType } from "./api";
-import { AccountSummary, Section } from "./Cards";
+import { AccountFields, AccountPanel, OpenInCrm, Panel, RecordHeader } from "./Cards";
+import { Chip } from "./Chip";
 
+const FIVE_MINUTES = 5 * 60_000;
 const SIGNALS: { value: SignalType; label: string }[] = [
   { value: "jobs", label: "Hiring" },
   { value: "news", label: "News" },
@@ -37,32 +41,25 @@ function SignalForm({ card, context }: { card: CompanyCard; context: PageContext
       setSaving(false);
     }
   };
-  if (saved) return <p className="text-xs text-success">Saved. It shows under Signals on the account.</p>;
+  if (saved) return <p className="text-sm text-fg-muted">Saved. It shows under Signals on the account.</p>;
   return (
-    <div className="flex flex-col gap-2">
+    <>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kind of signal">
         {SIGNALS.map((signal) => (
-          <button
-            key={signal.value}
-            type="button"
-            aria-pressed={type === signal.value}
-            onClick={() => setType(signal.value)}
-            className={cn(
-              "rounded-full border px-2.5 py-0.5 text-xs font-medium",
-              type === signal.value ? "border-accent/40 bg-accent-soft text-fg" : "border-line text-fg-muted hover:text-fg",
-            )}
-          >
+          <Chip key={signal.value} pressed={type === signal.value} onClick={() => setType(signal.value)}>
             {signal.label}
-          </button>
+          </Chip>
         ))}
       </div>
       <Field label="What it says">
         <Input value={title} onChange={(e) => setTitle(e.target.value)} />
       </Field>
-      <Button size="sm" variant="secondary" disabled={!title.trim()} loading={saving} onClick={() => void save()}>
-        Save as a signal
-      </Button>
-    </div>
+      <div className="flex justify-end">
+        <Button size="sm" variant="primary" disabled={!title.trim()} loading={saving} onClick={() => void save()}>
+          Save signal
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -83,18 +80,19 @@ export function CompanyNotFound({ name, domain, onAdded }: { name?: string; doma
     }
   };
   return (
-    <Section title="Company not in the CRM">
+    <Panel title="Add the account">
       <Field label="Company">
         <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
       </Field>
-      <Field label="Website" hint="Finds the right company and matches people's emails to it.">
+      <Field label="Website" hint="New accounts are researched like an import, which uses data credits.">
         <Input value={draft.domain} onChange={(e) => setDraft({ ...draft, domain: e.target.value })} placeholder="acme.com" />
       </Field>
-      <Button size="sm" variant="secondary" disabled={!draft.name.trim()} loading={saving} onClick={() => void add()}>
-        Add as an account
-      </Button>
-      <p className="text-xs text-fg-subtle">New accounts are researched like an import, which uses data credits.</p>
-    </Section>
+      <div className="flex justify-end">
+        <Button size="sm" variant="primary" disabled={!draft.name.trim()} loading={saving} onClick={() => void add()}>
+          Add account
+        </Button>
+      </div>
+    </Panel>
   );
 }
 
@@ -106,48 +104,66 @@ const hostOf = (url: string) => {
   }
 };
 
-/** A company page, a job post, or any website: its account, who works it, and saving the page as a signal. */
+/** A company page, a job post or a website, laid out like the CRM's account page: the account, its fields, a signal. */
 export function CompanyView({ context, quiet = false }: { context: PageContext; quiet?: boolean }) {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const website = context.kind === "other" ? context.url : context.website;
   const lookup = useLookupCompany({ ...(context.company ? { name: context.company } : {}), ...(website ? { domain: website } : {}) }, { query: { staleTime: 30_000 } });
+  const { data: options } = useGetAccountOptions({ query: { staleTime: FIVE_MINUTES } });
   const refresh = () => void queryClient.invalidateQueries();
 
-  if (lookup.isLoading) return <Skeleton className="h-40" />;
+  if (lookup.isLoading) return <Skeleton className="h-48" />;
   if (!lookup.data) return <p className="text-sm text-fg-muted">Couldn't look this company up. Try again in a moment.</p>;
   const { company, possible } = lookup.data;
   if (!company && possible.length) {
     return (
-      <Section title="A few accounts have this name">
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-fg-muted">{`${possible.length} accounts are called ${context.company}. Open the right one.`}</p>
         {possible.map((card) => (
-          <div key={card.account.id} className="border-t border-line-subtle pt-2 first:border-0 first:pt-0">
-            <AccountSummary card={card} />
-          </div>
+          <AccountPanel key={card.account.id} card={card} options={options} />
         ))}
-      </Section>
+      </div>
     );
   }
   if (!company && quiet && !adding) {
     // Most websites aren't customers; offer the account without pushing a form at every page.
     return (
-      <p className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-xs text-fg-muted">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-fg-muted">
         {`${hostOf(context.url)} isn't an account.`}
-        <Button size="xs" variant="ghost" onClick={() => setAdding(true)}>
+        <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
           Add it
         </Button>
-      </p>
+      </div>
     );
   }
   if (!company) return <CompanyNotFound name={context.company} domain={website ? hostOf(website) : undefined} onAdded={refresh} />;
+  const a = company.account;
   return (
-    <div className="flex flex-col gap-3">
-      <Section title="Account">
-        <AccountSummary card={company} />
-      </Section>
-      <Section title={context.kind === "job" ? "They're hiring" : "Something worth noting?"}>
+    <div className="flex flex-col gap-4">
+      <RecordHeader
+        name={a.name}
+        subtitle={[a.domain_unresolved ? null : a.domain, a.industry].filter(Boolean).join(" · ") || "Account"}
+        mark={
+          <IconMark className="size-9 rounded-lg">
+            <Building2 />
+          </IconMark>
+        }
+        tags={
+          <>
+            {a.icp_tier ? <Tag color={tierColor(a.icp_tier)}>{labelFor(options?.tiers, a.icp_tier) ?? a.icp_tier}</Tag> : null}
+            {a.account_status ? <Tag color={statusColor(a.account_status)}>{labelFor(options?.statuses, a.account_status) ?? a.account_status}</Tag> : null}
+            {a.shared || a.lead_origin === "marketing" ? <Tag color="green">Marketing</Tag> : null}
+          </>
+        }
+        actions={<OpenInCrm path={`/accounts/${a.id}`} label="Open" />}
+      />
+      <Panel title="Details">
+        <AccountFields card={company} options={options} />
+      </Panel>
+      <Panel title={context.kind === "job" ? "They're hiring" : "Save as a signal"}>
         <SignalForm key={context.url} card={company} context={context} />
-      </Section>
+      </Panel>
     </div>
   );
 }

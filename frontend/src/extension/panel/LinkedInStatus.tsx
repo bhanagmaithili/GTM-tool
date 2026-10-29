@@ -4,8 +4,8 @@ import { useState } from "react";
 import type { PicklistOption, ProspectListItem } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { createActivity, saveLinkedInStatus } from "@/shared/api/legacyCalls";
-import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/ui";
+import { Chip } from "./Chip";
 
 interface Props {
   prospect: ProspectListItem;
@@ -42,20 +42,10 @@ export function LinkedInStatus({ prospect, outcomes, onLogged }: Props) {
       {(outcomes ?? []).map((option) => {
         const current = prospect.linkedin_status === option.value;
         return (
-          <button
-            key={option.value}
-            type="button"
-            disabled={saving !== null}
-            onClick={() => void log(option)}
-            aria-pressed={current}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60",
-              current ? "border-accent/40 bg-accent-soft text-fg" : "border-line text-fg-muted hover:border-fg-subtle hover:text-fg",
-            )}
-          >
+          <Chip key={option.value} pressed={current} disabled={saving !== null} onClick={() => void log(option)}>
             {current ? <Check aria-hidden className="size-3" /> : null}
             {saving === option.value ? "Saving…" : option.label}
-          </button>
+          </Chip>
         );
       })}
     </div>
