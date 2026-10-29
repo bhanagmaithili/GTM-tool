@@ -1,4 +1,4 @@
-import { ExternalLink, LogOut, PanelRight } from "lucide-react";
+import { ExternalLink, LogOut } from "lucide-react";
 import { useState } from "react";
 
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
@@ -34,15 +34,6 @@ function PageView({ context }: { context: PageContext | null }) {
   return <p className="text-sm text-fg-muted">Open a LinkedIn profile, a company page or a company's website, or search the CRM.</p>;
 }
 
-const popup = () => document.documentElement.dataset.mode === "popup";
-
-/** From the toolbar popup, the same view docked beside the page; it stays open while the rep works. */
-async function dock() {
-  const current = await chrome.windows.getCurrent();
-  if (current.id !== undefined) await chrome.sidePanel.open({ windowId: current.id });
-  window.close();
-}
-
 /** The CRM's top bar: the wordmark, and the signed-in person's menu. */
 function AppBar({ session, onSignOut }: { session: Session | null; onSignOut: () => void }) {
   return (
@@ -64,11 +55,6 @@ function AppBar({ session, onSignOut }: { session: Session | null; onSignOut: ()
             <MenuItem onSelect={() => void chrome.tabs.create({ url: CRM_URL })}>
               <ExternalLink /> Open the CRM
             </MenuItem>
-            {popup() ? (
-              <MenuItem onSelect={() => void dock()}>
-                <PanelRight /> Keep it open beside the page
-              </MenuItem>
-            ) : null}
             {session ? (
               <>
                 <MenuSeparator />

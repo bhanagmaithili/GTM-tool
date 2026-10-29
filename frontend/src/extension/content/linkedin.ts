@@ -1,7 +1,7 @@
 /**
  * Runs on LinkedIn. It reads only the page the rep is on, never searches or lists, and never clicks or sends
  * anything: a badge says whether this person or company is in the CRM and who works them, and opening it brings up
- * the side panel. What it reads is what the rep can see; the panel lets them correct it before anything is saved.
+ * the popup. What it reads is what the rep can see; the panel lets them correct it before anything is saved.
  */
 import type { CompanyReply, Message, PageContext, PersonReply } from "../messages";
 import { readPage } from "./linkedinPage";

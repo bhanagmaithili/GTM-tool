@@ -10,7 +10,7 @@ body {
   overflow: auto;
 }
 
-/* The toolbar popup is a fixed-width card that scrolls inside Chrome's 600px limit; the side panel fills its column. */
+/* A fixed-width floating card under the toolbar icon, scrolling inside Chrome's 600px popup limit. */
 html[data-mode="popup"] body {
   width: 400px;
   max-height: 600px;

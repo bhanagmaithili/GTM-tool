@@ -1,6 +1,6 @@
 /**
  * The extension's service worker. It takes over a signed-in CRM tab's session, renews it while the extension is
- * used, opens the side panel from the LinkedIn badge, and runs the badge's lookups (content scripts can't call the
+ * used, opens the popup from the LinkedIn badge, and runs the badge's lookups (content scripts can't call the
  * API themselves).
  */
 import { API_URL } from "./config";
@@ -52,9 +52,18 @@ async function lookup(path: string, params: Record<string, string | undefined>) 
   return { ok: true, data: await response.json(), me: session.user.id } as const;
 }
 
+/** The badge's popup: the toolbar's own, or, where Chrome won't open that from a page, the same card in a small floating window. */
+async function openPopup(tab: chrome.tabs.Tab | undefined) {
+  try {
+    await chrome.action.openPopup();
+  } catch {
+    if (tab?.id === undefined) return;
+    const left = tab.width ? Math.max(0, tab.width - 420) : undefined;
+    await chrome.windows.create({ url: chrome.runtime.getURL(`extension/panel.html?mode=popup&tab=${tab.id}`), type: "popup", width: 400, height: 600, left, top: 80 });
+  }
+}
+
 chrome.runtime.onInstalled.addListener(() => {
-  // The toolbar icon opens the popup; the side panel is for docking it beside the page.
-  void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
   void chrome.alarms.create(RENEW, { periodInMinutes: 60 });
 });
 
@@ -71,11 +80,8 @@ chrome.runtime.onMessage.addListener((message: Message, sender, reply) => {
       void chrome.storage.local.set({ [THEME_KEY]: message.theme });
       return false;
     case "open-panel":
-      // The badge opens the same popup as the toolbar icon, straight away while Chrome still counts the click as the
-      // rep's; where Chrome can't open it, the side panel instead.
-      void chrome.action.openPopup().catch(() => {
-        if (sender.tab?.id !== undefined) void chrome.sidePanel.open({ tabId: sender.tab.id });
-      });
+      // The same popup as the toolbar icon, straight away while Chrome still counts the click as the rep's.
+      void openPopup(sender.tab);
       return false;
     case "lookup-person":
       void lookup("person", { linkedin: message.linkedin, name: message.name, company: message.company }).then(reply);

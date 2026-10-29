@@ -1,6 +1,6 @@
 # Beacon CRM for Chrome
 
-A toolbar popup, built from the CRM's own components and theme, and a small badge that bring the CRM to LinkedIn and to any company's website. "Keep it open beside the page" in its menu docks the same view as a side panel.
+A floating popup under the toolbar icon, built from the CRM's own components and theme, and a small badge that bring the CRM to LinkedIn and to any company's website. There's no side panel.
 
 - **LinkedIn profile:** whether the person is in the CRM, who owns them (with a warning when a teammate does), and one tap to log a LinkedIn step: request sent, InMail, accepted, followed up, meeting booked. A profile that isn't on file is matched by name ("Is this them?"), or added to its account.
 - **LinkedIn company page, job post, any company website:** the account, its deal stage and everyone working it; add the company if it's missing; save the page as a buying signal (a job post is "Hiring").

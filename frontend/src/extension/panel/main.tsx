@@ -20,8 +20,7 @@ function mirror(session: Session | null) {
   }
 }
 
-// The CRM's own theme, as picked in the CRM (its tab hands it over); the toolbar popup is fixed-width, the side panel
-// fills its column.
+// The CRM's own theme, as picked in the CRM (its tab hands it over); the popup is a fixed-width floating card.
 const applyTheme = (theme: unknown) => {
   document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
 };

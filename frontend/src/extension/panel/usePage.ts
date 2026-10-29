@@ -16,7 +16,7 @@ export function usePage(): CurrentPage & { reload: () => void } {
   }, []);
 
   const read = useCallback(async () => {
-    // panel.html?tab=<id> follows one tab (opened in a tab of its own, to check the panel); the side panel follows the current one.
+    // panel.html?tab=<id> follows one tab (the badge's floating window, or a check); the toolbar popup reads the current one.
     const pinned = Number(new URLSearchParams(window.location.search).get("tab")) || null;
     const [tab] = pinned ? [await chrome.tabs.get(pinned)] : await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab?.id || !tab.url) return setPage({ tabId: tab?.id ?? null, context: null });
