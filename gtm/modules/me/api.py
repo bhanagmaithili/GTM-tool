@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Path, Response
+from pydantic import BaseModel
 
 from gtm.modules.me.schemas import MeRead, Preference, PreferenceWrite
+from gtm.modules.team import presence
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Unprocessable
@@ -43,3 +45,15 @@ async def set_my_preference(key: PreferenceKey, body: PreferenceWrite, actor: Cu
         raise Unprocessable("That preference is too large to save.")
     await set_preference(session, actor.user_id, key, body.value)
     return Preference(key=key, value=body.value)
+
+
+class Heartbeat(BaseModel):
+    active: bool = False
+
+
+@router.post("/heartbeat", status_code=204)
+async def record_heartbeat(body: Heartbeat, actor: CurrentActor, session: DbSession) -> Response:
+    """The open app says it's still open, every minute, and whether you did anything lately. Viewing as someone is read-only,
+    so it never counts as them."""
+    await presence.beat(session, actor.user_id, body.active)
+    return Response(status_code=204)

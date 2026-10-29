@@ -3,6 +3,7 @@ import { UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { useGetTeamPresence } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { listPods } from "@/shared/api/legacyDashboard";
 import { analyticsRoster, deleteUser, listActiveUsers, listUsers, setAnalyticsRoster, updateUser, type Role, type TeamUser } from "@/shared/api/legacyTeam";
@@ -12,6 +13,7 @@ import { TeamMailboxesCard } from "@/features/settings/mailboxes/TeamMailboxesCa
 import type { SectionProps } from "../sectionProps";
 import { AddMemberDialog } from "./AddMemberDialog";
 import { MemberRow } from "./MemberRow";
+import { PRESENCE, type PresenceState } from "./presence";
 import { ROLE_INFO } from "./roles";
 
 const ROLE_FILTERS = [
@@ -28,6 +30,10 @@ export function TeamSection({ me, canEdit }: SectionProps) {
   const users = useQuery({ queryKey: ["settings-team", canEdit], queryFn: canEdit ? listUsers : listActiveUsers });
   const roster = useQuery({ queryKey: ["settings-analytics-roster"], queryFn: analyticsRoster, enabled: isAdmin });
   const pods = useQuery({ queryKey: ["settings-pods"], queryFn: listPods, staleTime: 5 * 60_000 });
+  // Who's in the CRM right now: for admins and people who manage the team.
+  const seesPresence = me.is_admin || me.capabilities.includes("manage_users");
+  const presence = useGetTeamPresence({ query: { enabled: seesPresence, refetchInterval: 30_000, retry: false } });
+  const [online, setOnline] = useState("");
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
   const [status, setStatus] = useState<"active" | "deactivated" | "all">("active");
@@ -37,12 +43,15 @@ export function TeamSection({ me, canEdit }: SectionProps) {
   if (users.isLoading) return <Skeleton className="h-96" />;
   if (users.error || !users.data) return <ErrorState title="Couldn't load the team" />;
   const all = users.data;
+  const presenceOf = new Map((presence.data ?? []).map((p) => [p.user_id, p] as const));
+  const presenceCount = (state: PresenceState) => (presence.data ?? []).filter((p) => p.state === state).length;
   const podOf = new Map((pods.data ?? []).flatMap((pod) => pod.rep_ids.map((id) => [id, pod.label] as const)));
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = all
     .filter((user) => (status === "all" ? true : status === "active" ? user.is_active : !user.is_active))
     .filter((user) => !role || user.role === role || (role === "admin" && user.role === "superadmin"))
     .filter((user) => words.every((word) => `${user.name} ${user.email}`.toLowerCase().includes(word)))
+    .filter((user) => !online || presenceOf.get(user.id)?.state === online || (online === "inactive" && presenceOf.get(user.id)?.state === "never"))
     .sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name));
   const count = (roles: Role[]) => all.filter((user) => user.is_active && roles.includes(user.role)).length;
   const inRoster = new Set(roster.data?.user_ids ?? []);
@@ -91,6 +100,19 @@ export function TeamSection({ me, canEdit }: SectionProps) {
           </div>
         ))}
       </section>
+      {presence.data ? (
+        <section aria-label="Who's in the CRM" className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border border-line px-4 py-2.5 text-sm">
+          <span className="font-medium text-fg">Right now</span>
+          {(["active", "idle", "inactive"] as const).map((state) => (
+            <span key={state} className="flex items-center gap-1.5 text-fg-muted">
+              <span aria-hidden className={`size-2 rounded-full ${PRESENCE[state].dot}`} />
+              <span className="font-medium text-fg tabular-nums">{presenceCount(state) + (state === "inactive" ? presenceCount("never") : 0)}</span>
+              {state === "active" ? "active" : state === "idle" ? "idle, app open" : "not in the app"}
+            </span>
+          ))}
+          <span className="text-xs text-fg-subtle sm:ml-auto">Idle means the app is open but nothing was done for 5 minutes.</span>
+        </section>
+      ) : null}
       <Card className="min-w-0">
         <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle px-4 py-2.5">
           <h2 className="mr-auto flex items-center gap-2 text-sm font-medium text-fg">
@@ -98,6 +120,19 @@ export function TeamSection({ me, canEdit }: SectionProps) {
           </h2>
           <SearchInput value={query} onChange={setQuery} placeholder="Find by name or email" aria-label="Find a member" className="w-56" />
           <SelectChip label="Role" options={ROLE_FILTERS} value={role} onChange={setRole} />
+          {presence.data ? (
+            <SelectChip
+              label="Presence"
+              options={[
+                { value: "", label: "Anyone" },
+                { value: "active", label: "Active now" },
+                { value: "idle", label: "Idle" },
+                { value: "inactive", label: "Not in the app" },
+              ]}
+              value={online}
+              onChange={setOnline}
+            />
+          ) : null}
           {canEdit ? (
             <Segmented
               label="Status"
@@ -124,6 +159,7 @@ export function TeamSection({ me, canEdit }: SectionProps) {
                 user={user}
                 rules={{ meId: me.id, meRole: me.role, isAdmin, canManage: canEdit }}
                 pod={podOf.get(user.id)}
+                presence={presenceOf.get(user.id)}
                 inAnalytics={isAdmin && roster.data ? inRoster.has(user.id) : null}
                 busy={busy === user.id}
                 onRole={(next) => void act(user, () => updateUser(user.id, { role: next }), `${user.name} is now ${ROLE_INFO[next].label}`)}

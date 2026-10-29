@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  MemberPresence,
   TeamMember
 } from '.././model';
 
@@ -119,6 +120,107 @@ export function useListTeamMembers<TData = Awaited<ReturnType<typeof listTeamMem
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListTeamMembersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Admins and people who manage the team: who is using the CRM now, who is idle, and when everyone else was last in.
+ * @summary Get Team Presence
+ */
+export const getGetTeamPresenceUrl = () => {
+
+
+  
+
+  return `/api/v2/team/presence`
+}
+
+export const getTeamPresence = async ( options?: RequestInit): Promise<MemberPresence[]> => {
+  
+  return apiFetch<MemberPresence[]>(getGetTeamPresenceUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetTeamPresenceQueryKey = () => {
+    return [
+    `/api/v2/team/presence`
+    ] as const;
+    }
+
+    
+export const getGetTeamPresenceQueryOptions = <TData = Awaited<ReturnType<typeof getTeamPresence>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamPresence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTeamPresenceQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTeamPresence>>> = ({ signal }) => getTeamPresence({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTeamPresence>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTeamPresenceQueryResult = NonNullable<Awaited<ReturnType<typeof getTeamPresence>>>
+export type GetTeamPresenceQueryError = unknown
+
+
+export function useGetTeamPresence<TData = Awaited<ReturnType<typeof getTeamPresence>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamPresence>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTeamPresence>>,
+          TError,
+          Awaited<ReturnType<typeof getTeamPresence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTeamPresence<TData = Awaited<ReturnType<typeof getTeamPresence>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamPresence>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTeamPresence>>,
+          TError,
+          Awaited<ReturnType<typeof getTeamPresence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTeamPresence<TData = Awaited<ReturnType<typeof getTeamPresence>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamPresence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Team Presence
+ */
+
+export function useGetTeamPresence<TData = Awaited<ReturnType<typeof getTeamPresence>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTeamPresence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTeamPresenceQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -25,6 +25,7 @@ import type {
 
 import type {
   HTTPValidationError,
+  Heartbeat,
   MeRead,
   Preference,
   PreferenceWrite
@@ -138,6 +139,79 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = unk
 
 
 /**
+ * The open app says it's still open, every minute, and whether you did anything lately. Viewing as someone is read-only,
+so it never counts as them.
+ * @summary Record Heartbeat
+ */
+export const getRecordHeartbeatUrl = () => {
+
+
+  
+
+  return `/api/v2/me/heartbeat`
+}
+
+export const recordHeartbeat = async (heartbeat: Heartbeat, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getRecordHeartbeatUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      heartbeat,)
+  }
+);}
+
+
+
+
+export const getRecordHeartbeatMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordHeartbeat>>, TError,{data: Heartbeat}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordHeartbeat>>, TError,{data: Heartbeat}, TContext> => {
+
+const mutationKey = ['recordHeartbeat'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordHeartbeat>>, {data: Heartbeat}> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordHeartbeat(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordHeartbeatMutationResult = NonNullable<Awaited<ReturnType<typeof recordHeartbeat>>>
+    export type RecordHeartbeatMutationBody = Heartbeat
+    export type RecordHeartbeatMutationError = HTTPValidationError
+
+    /**
+ * @summary Record Heartbeat
+ */
+export const useRecordHeartbeat = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordHeartbeat>>, TError,{data: Heartbeat}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordHeartbeat>>,
+        TError,
+        {data: Heartbeat},
+        TContext
+      > => {
+
+      const mutationOptions = getRecordHeartbeatMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get My Preference
  */
 export const getGetMyPreferenceUrl = (key: string,) => {

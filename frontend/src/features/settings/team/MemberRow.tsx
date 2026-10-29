@@ -1,9 +1,11 @@
 import { MoreHorizontal } from "lucide-react";
 
+import type { MemberPresence } from "@/shared/api/generated/model";
 import type { Role, TeamUser } from "@/shared/api/legacyTeam";
 import { cn } from "@/shared/lib/cn";
 import { formatDay } from "@/shared/lib/format";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuTrigger, Select, Switch, Tag, Tooltip } from "@/shared/ui";
+import { PRESENCE, presenceText } from "./presence";
 import { assignable, ROLE_INFO } from "./roles";
 
 export interface RowRules {
@@ -18,6 +20,8 @@ interface Props {
   user: TeamUser;
   rules: RowRules;
   pod?: string;
+  /** Shown to admins and people who manage the team. */
+  presence?: MemberPresence;
   /** Counts in Sales Analytics: always for AEs and SDRs; null when the viewer can't see the roster. */
   inAnalytics: boolean | null;
   busy: boolean;
@@ -37,7 +41,7 @@ function lockedBecause(user: TeamUser, rules: RowRules): string | null {
 }
 
 /** One member: who they are, their role and status, and where they count. */
-export function MemberRow({ user, rules, pod, inAnalytics, busy, onRole, onActive, onAnalytics, onDelete }: Props) {
+export function MemberRow({ user, rules, pod, presence, inAnalytics, busy, onRole, onActive, onAnalytics, onDelete }: Props) {
   const locked = lockedBecause(user, rules);
   const editable = rules.canManage && !locked;
   const alwaysCounted = user.role === "ae" || user.role === "sdr";
@@ -51,21 +55,35 @@ export function MemberRow({ user, rules, pod, inAnalytics, busy, onRole, onActiv
             {user.id === rules.meId ? <span className="font-normal text-fg-muted"> (you)</span> : null}
           </p>
           <p className="truncate text-xs text-fg-muted">{user.email}</p>
+          {presence && user.is_active ? (
+            <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+              <span aria-hidden className={cn("size-2 shrink-0 rounded-full", PRESENCE[presence.state].dot)} />
+              <span className="truncate">{presenceText(presence, new Date())}</span>
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="w-36">
         {editable && user.role !== "superadmin" ? (
           <Select aria-label={`${user.name}'s role`} value={user.role} disabled={busy} onChange={(event) => onRole(event.target.value as Role)} className="h-8">
-            {[...new Set<Role>([user.role, ...assignable(rules.isAdmin)])].map((role) => (
-              <option key={role} value={role}>
-                {ROLE_INFO[role].label}
+            {/* A member with no role, or one this app doesn't know, shows as such instead of breaking the page. */}
+            {ROLE_INFO[user.role] ? null : (
+              <option value={user.role} disabled>
+                {user.role ? user.role : "No role"}
               </option>
-            ))}
+            )}
+            {[...new Set<Role>([user.role, ...assignable(rules.isAdmin)])]
+              .filter((role) => ROLE_INFO[role])
+              .map((role) => (
+                <option key={role} value={role}>
+                  {ROLE_INFO[role].label}
+                </option>
+              ))}
           </Select>
         ) : (
           <Tooltip content={ROLE_INFO[user.role]?.does ?? user.role}>
             <span>
-              <Tag color={ROLE_INFO[user.role]?.color ?? "gray"}>{ROLE_INFO[user.role]?.label ?? user.role}</Tag>
+              <Tag color={ROLE_INFO[user.role]?.color ?? "gray"}>{ROLE_INFO[user.role]?.label ?? (user.role || "No role")}</Tag>
             </span>
           </Tooltip>
         )}

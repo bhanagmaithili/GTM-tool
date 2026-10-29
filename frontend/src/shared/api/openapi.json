@@ -9297,6 +9297,17 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Heartbeat": {
+        "properties": {
+          "active": {
+            "default": false,
+            "title": "Active",
+            "type": "boolean"
+          }
+        },
+        "title": "Heartbeat",
+        "type": "object"
+      },
       "HistoryEntry": {
         "description": "One change to a record: who, when, and each field's before and after.",
         "properties": {
@@ -13991,6 +14002,60 @@
           "notes"
         ],
         "title": "MeetingPrepView",
+        "type": "object"
+      },
+      "MemberPresence": {
+        "properties": {
+          "last_active_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last time they did something in it.",
+            "title": "Last Active At"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last time the app was open for them.",
+            "title": "Last Seen At"
+          },
+          "state": {
+            "description": "active: using the app now \u00b7 idle: the app is open but nothing done for 5+ minutes \u00b7 inactive: not in the app \u00b7 never: hasn't opened it since presence was tracked.",
+            "enum": [
+              "active",
+              "idle",
+              "inactive",
+              "never"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "state",
+          "last_seen_at",
+          "last_active_at"
+        ],
+        "title": "MemberPresence",
         "type": "object"
       },
       "MessageView": {
@@ -29698,6 +29763,41 @@
         ]
       }
     },
+    "/api/v2/me/heartbeat": {
+      "post": {
+        "description": "The open app says it's still open, every minute, and whether you did anything lately. Viewing as someone is read-only,\nso it never counts as them.",
+        "operationId": "record_heartbeat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Heartbeat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Heartbeat",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v2/me/preferences/{key}": {
       "get": {
         "operationId": "get_my_preference",
@@ -34642,6 +34742,32 @@
           }
         },
         "summary": "List Team Members",
+        "tags": [
+          "team"
+        ]
+      }
+    },
+    "/api/v2/team/presence": {
+      "get": {
+        "description": "Admins and people who manage the team: who is using the CRM now, who is idle, and when everyone else was last in.",
+        "operationId": "get_team_presence",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MemberPresence"
+                  },
+                  "title": "Response Get Team Presence",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Team Presence",
         "tags": [
           "team"
         ]
