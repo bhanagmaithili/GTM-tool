@@ -1,7 +1,8 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Minus, Plus } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
-import { Input, Segmented, Select, Switch, Tag } from "@/shared/ui";
+import { Button, Input, Segmented, Select, Switch, Tag } from "@/shared/ui";
+import { BAND_DOT } from "./bands";
 import { BANDS, CONFIG, PACKAGES, bandForCost } from "./pricing";
 import { usd } from "./format";
 import { whole, type Form, type Preset } from "./form";
@@ -15,13 +16,41 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function NumberField({ id, label, value, onChange, hint, placeholder = "0" }: { id: string; label: string; value: string; onChange: (v: string) => void; hint?: React.ReactNode; placeholder?: string }) {
+interface FieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  hint?: React.ReactNode;
+  placeholder?: string;
+  dot?: string;
+  autoFocus?: boolean;
+  /** Show − and + buttons that step by one. */
+  stepper?: boolean;
+}
+
+function NumberField({ id, label, value, onChange, hint, placeholder = "0", dot, autoFocus, stepper }: FieldProps) {
+  const step = (by: number) => onChange(String(Math.max(0, (whole(value) ?? 0) + by)));
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-x-3 gap-y-0.5">
-      <label htmlFor={id} className="text-sm text-fg">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5">
+      <label htmlFor={id} className="flex items-center gap-2 text-sm text-fg">
+        {dot ? <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dot)} /> : null}
         {label}
       </label>
-      <Input id={id} type="number" inputMode="numeric" min={0} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 text-right tabular-nums" />
+      <div className="flex items-center gap-1">
+        {stepper ? (
+          <Button size="icon-sm" variant="ghost" aria-label={`One less: ${label}`} onClick={() => step(-1)} disabled={!whole(value)}>
+            <Minus />
+          </Button>
+        ) : null}
+        <Input id={id} type="number" inputMode="numeric" min={0} placeholder={placeholder} value={value} autoFocus={autoFocus}
+               onChange={(e) => onChange(e.target.value)} className="h-9 w-24 text-right text-base tabular-nums" />  {/* prettier-ignore */}
+        {stepper ? (
+          <Button size="icon-sm" variant="ghost" aria-label={`One more: ${label}`} onClick={() => step(1)}>
+            <Plus />
+          </Button>
+        ) : null}
+      </div>
       {hint ? <div className="col-span-2 text-xs text-fg-muted">{hint}</div> : null}
     </div>
   );
@@ -70,6 +99,9 @@ export function PricingInputs({ form, safe, set, setQuick }: Props) {
         {BANDS.map((band) => (
           <NumberField
             key={band}
+            stepper
+            dot={BAND_DOT[band]}
+            autoFocus={band === "onshore"}
             id={`people-${band}`}
             label={`${CONFIG.bands[band].label} headcount`}
             value={form.people[band]}
@@ -102,7 +134,7 @@ export function PricingInputs({ form, safe, set, setQuick }: Props) {
       </Section>
 
       <Section title="Implementations a year">
-        <NumberField id="implementations" label="Implementations a year" value={form.implementations} placeholder="Not given"
+        <NumberField id="implementations" label="Implementations a year" value={form.implementations} placeholder="—" stepper
                      onChange={(implementations) => set({ implementations })} hint="Sets the complexity class. Until it's entered, results assume Standard." />  {/* prettier-ignore */}
       </Section>
 
