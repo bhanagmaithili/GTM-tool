@@ -3,14 +3,17 @@
 A floating popup under the toolbar icon, built from the CRM's own components and theme, and a small badge that bring the CRM to LinkedIn and to any company's website. There's no side panel.
 
 - **LinkedIn profile:** whether the person is in the CRM, who owns them (with a warning when a teammate does), and one tap to log a LinkedIn step: request sent, InMail, accepted, followed up, meeting booked. A profile that isn't on file is matched by name ("Is this them?"), or added to its account.
-- **LinkedIn company page, job post, any company website:** the account, its deal stage and everyone working it; add the company if it's missing; save the page as a buying signal (a job post is "Hiring").
+- **LinkedIn company page, job post, any company website:** the account, its deal stage and everyone working it; add the company if it's missing (from its About tab, with its website, industry, size, headquarters and overview); fill in what an existing account is missing; save the page as a buying signal (a job post is "Hiring").
+- **A profile whose company isn't in the CRM:** add the person and the company in one step; a work email gives the company's website.
 - **Anywhere:** search accounts, prospects and deals.
+
+The badge can be turned off with the × that appears on hover, or "Show badge on LinkedIn" in the popup's menu; while it's off, nothing on LinkedIn is looked up.
 
 It reads only the page the rep is on, and only acts on a click. It never collects profiles, sends LinkedIn messages or connection requests, or reads the LinkedIn inbox.
 
 ## Signing in
 
-There's nothing to sign in to. When someone is signed in to the CRM in any tab, the extension takes a session of its own from it (`POST /api/v1/auth/extension/token`), and renews it while it's in use. A view-as session never reaches the extension. Connecting is logged in the access log ("Connected the Chrome extension"), and edits made through it read "Chrome extension" in a prospect's history.
+There's nothing to sign in to or out of. When someone is signed in to the CRM in any tab, the extension takes a session of its own from it (`POST /api/v1/auth/extension/token`), renews it while it's in use, and takes it again if it's ever lost; signing out of the CRM signs it out. A view-as session never reaches the extension. Connecting is logged in the access log ("Connected the Chrome extension"), and edits made through it read "Chrome extension" in a prospect's history.
 
 ## Build
 

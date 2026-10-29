@@ -7,10 +7,10 @@ import { useGetAccountOptions } from "@/shared/api/generated/accounts/accounts";
 import { useLookupCompany } from "@/shared/api/generated/extension/extension";
 import type { CompanyCard } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
-import { addAccount } from "@/shared/api/legacyAccounts";
 import { Button, Field, IconMark, Input, Skeleton, Tag, toast } from "@/shared/ui";
 import type { PageContext } from "../messages";
 import { saveSignal, type SignalType } from "./api";
+import { AddAccount, FillIn } from "./AddAccount";
 import { AccountFields, AccountPanel, OpenInCrm, Panel, RecordHeader } from "./Cards";
 import { Chip } from "./Chip";
 
@@ -63,39 +63,6 @@ function SignalForm({ card, context }: { card: CompanyCard; context: PageContext
   );
 }
 
-/** Not in the CRM: add the company as an account, which the CRM then researches. */
-export function CompanyNotFound({ name, domain, onAdded }: { name?: string; domain?: string; onAdded: () => void }) {
-  const [draft, setDraft] = useState({ name: name ?? "", domain: domain ?? "" });
-  const [saving, setSaving] = useState(false);
-  const add = async () => {
-    setSaving(true);
-    try {
-      await addAccount({ name: draft.name.trim(), domain: draft.domain.trim() || null });
-      toast.success(`${draft.name.trim()} added. The CRM is researching it.`);
-      onAdded();
-    } catch (error) {
-      toast.error(isApiError(error) ? error.message : "It wasn't added. Try again.");
-    } finally {
-      setSaving(false);
-    }
-  };
-  return (
-    <Panel title="Add the account">
-      <Field label="Company">
-        <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-      </Field>
-      <Field label="Website" hint="New accounts are researched like an import, which uses data credits.">
-        <Input value={draft.domain} onChange={(e) => setDraft({ ...draft, domain: e.target.value })} placeholder="acme.com" />
-      </Field>
-      <div className="flex justify-end">
-        <Button size="sm" variant="primary" disabled={!draft.name.trim()} loading={saving} onClick={() => void add()}>
-          Add account
-        </Button>
-      </div>
-    </Panel>
-  );
-}
-
 const hostOf = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -105,7 +72,7 @@ const hostOf = (url: string) => {
 };
 
 /** A company page, a job post or a website, laid out like the CRM's account page: the account, its fields, a signal. */
-export function CompanyView({ context, quiet = false }: { context: PageContext; quiet?: boolean }) {
+export function CompanyView({ context, tabId, quiet = false }: { context: PageContext; tabId: number | null; quiet?: boolean }) {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const website = context.kind === "other" ? context.url : context.website;
@@ -137,7 +104,7 @@ export function CompanyView({ context, quiet = false }: { context: PageContext; 
       </div>
     );
   }
-  if (!company) return <CompanyNotFound name={context.company} domain={website ? hostOf(website) : undefined} onAdded={refresh} />;
+  if (!company) return <AddAccount context={context} tabId={tabId} onAdded={refresh} />;
   const a = company.account;
   return (
     <div className="flex flex-col gap-4">
@@ -161,6 +128,7 @@ export function CompanyView({ context, quiet = false }: { context: PageContext; 
       <Panel title="Details">
         <AccountFields card={company} options={options} />
       </Panel>
+      {context.kind === "company" ? <FillIn account={a} context={context} onFilled={refresh} /> : null}
       <Panel title={context.kind === "job" ? "They're hiring" : "Save as a signal"}>
         <SignalForm key={context.url} card={company} context={context} />
       </Panel>

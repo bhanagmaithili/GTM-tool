@@ -83,3 +83,24 @@ async def test_the_extension_gets_its_own_session_from_the_crm_one_but_never_fro
 
     with pytest.raises(ForbiddenError):
         await get_direct_user(ViewAs(), sam)
+
+
+async def test_details_from_linkedin_are_marked_so_and_research_leaves_them_and_hand_edits_alone(api, db_session):
+    from app.services.field_provenance import kept
+
+    rep = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Acme", domain="acme.example", assigned_to_id=rep)
+    await db_session.commit()
+    headers = bearer(token_for(rep, "ae"))
+    version = (await api.get(f"/api/v2/accounts/{account}", headers=headers)).json()["version"]
+    saved = await api.patch(f"/api/v2/accounts/{account}", params={"source": "linkedin"}, json={"version": version, "industry": "Software Development", "employee_count": 51, "headquarters": "Austin, Texas"}, headers=headers)
+    assert saved.status_code == 200, saved.text
+    marks = saved.json()["provenance"]
+    assert {field: marks[field]["source"] for field in ("industry", "employee_count", "headquarters")} == {"industry": "linkedin", "employee_count": "linkedin", "headquarters": "linkedin"}
+    assert (await api.patch(f"/api/v2/accounts/{account}", params={"source": "apollo"}, json={"version": saved.json()["version"]}, headers=headers)).status_code == 422
+
+    class Company:
+        enrichment_sources = {"_provenance": {"industry": {"source": "linkedin"}, "headquarters": {"source": "manual"}, "description": {"source": "apollo"}}}
+
+    assert kept(Company, "industry") and kept(Company, "headquarters")
+    assert not kept(Company, "description") and not kept(Company, "employee_count")

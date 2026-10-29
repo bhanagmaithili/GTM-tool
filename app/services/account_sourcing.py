@@ -27,6 +27,7 @@ from uuid import UUID
 from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.field_provenance import kept
 from app.repositories.visibility import unscoped_for_background_job
 from app.core.url_safety import safe_web_url_or_none
 from app.models.company import Company
@@ -2255,9 +2256,9 @@ async def enrich_company_tiered(
                 summary_source = summary.get("_source", "unknown")
                 summary["research_quality"] = research_quality
 
-                if summary.get("description"):
+                if summary.get("description") and not kept(company, "description"):
                     company.description = summary["description"]
-                if summary.get("industry") and summary["industry"] != "Unknown":
+                if summary.get("industry") and summary["industry"] != "Unknown" and not kept(company, "industry"):
                     company.industry = summary["industry"]
                 # Apply tech stack if discovered by AI
                 if summary.get("tech_stack_signals") and not company.tech_stack:

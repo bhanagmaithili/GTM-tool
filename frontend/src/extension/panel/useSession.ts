@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { SESSION_KEY, writeSession, type Session } from "../session";
+import { SESSION_KEY, type Session } from "../session";
 
-/** The extension's session, live: a CRM tab handing one over signs the panel in without a click. */
+/** The extension's session, live: it follows the CRM, so signing in or out there changes it here without a click. */
 export function useSession(initial: Session | null) {
   const [session, setSession] = useState(initial);
   const queryClient = useQueryClient();
@@ -20,6 +20,5 @@ export function useSession(initial: Session | null) {
     chrome.storage.onChanged.addListener(listener);
     return () => chrome.storage.onChanged.removeListener(listener);
   }, [queryClient]);
-  const signOut = () => void writeSession(null);
-  return { session, signOut };
+  return { session };
 }

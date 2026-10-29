@@ -30,6 +30,7 @@ from app.config import settings
 from app.services.log_safety import safe_error_message
 from app.services.account_sourcing import OUTREACH_LANES
 from app.clients.ai_audit import audited_anthropic
+from app.services.field_provenance import kept
 
 logger = logging.getLogger(__name__)
 
@@ -1415,13 +1416,13 @@ async def research_company_and_update(
     domain_resolution = await _safe_apply_resolved_domain(session, company, resolved_domain)
 
     # Core fields
-    if icp.get("company_overview"):
+    if icp.get("company_overview") and not kept(company, "description"):
         company.description = str(icp["company_overview"])[:2000]
-    if icp.get("industry") and icp["industry"] != "Unknown":
+    if icp.get("industry") and icp["industry"] != "Unknown" and not kept(company, "industry"):
         company.industry = str(icp["industry"])[:200]
     if icp.get("category"):
         company.vertical = str(icp["category"])[:200]
-    if icp.get("employee_count"):
+    if icp.get("employee_count") and not kept(company, "employee_count"):
         try:
             company.employee_count = int(icp["employee_count"])
         except (TypeError, ValueError):
@@ -1433,7 +1434,7 @@ async def research_company_and_update(
         company.arr_estimate = arr_estimate
     if icp.get("region") and icp["region"] not in ("Unknown", "unknown", ""):
         company.region = str(icp["region"])[:50]
-    if icp.get("headquarters") and icp["headquarters"] not in ("Unknown", "unknown", ""):
+    if icp.get("headquarters") and icp["headquarters"] not in ("Unknown", "unknown", "") and not kept(company, "headquarters"):
         company.headquarters = str(icp["headquarters"])[:200]
 
     # ICP fields
@@ -1927,13 +1928,13 @@ async def research_company_and_update_free(
     resolved_domain = result.get("domain", "")
     domain_resolution = await _safe_apply_resolved_domain(session, company, resolved_domain)
 
-    if icp.get("company_overview"):
+    if icp.get("company_overview") and not kept(company, "description"):
         company.description = str(icp["company_overview"])[:2000]
-    if icp.get("industry") and icp["industry"] != "Unknown":
+    if icp.get("industry") and icp["industry"] != "Unknown" and not kept(company, "industry"):
         company.industry = str(icp["industry"])[:200]
     if icp.get("category"):
         company.vertical = str(icp["category"])[:200]
-    if icp.get("employee_count"):
+    if icp.get("employee_count") and not kept(company, "employee_count"):
         try:
             company.employee_count = int(icp["employee_count"])
         except (TypeError, ValueError):
@@ -1945,7 +1946,7 @@ async def research_company_and_update_free(
         company.arr_estimate = arr_estimate
     if icp.get("region") and icp["region"] not in ("Unknown", "unknown", ""):
         company.region = str(icp["region"])[:50]
-    if icp.get("headquarters") and icp["headquarters"] not in ("Unknown", "unknown", ""):
+    if icp.get("headquarters") and icp["headquarters"] not in ("Unknown", "unknown", "") and not kept(company, "headquarters"):
         company.headquarters = str(icp["headquarters"])[:200]
     if icp.get("account_thesis"):
         company.account_thesis = str(icp["account_thesis"])[:2000]

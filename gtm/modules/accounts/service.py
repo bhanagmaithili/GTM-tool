@@ -202,8 +202,9 @@ def mark_provenance(account: AccountRecord, fields: list[str], source: str, by: 
 
 
 async def update_account(
-    session: AsyncSession, actor: Actor, account_id: uuid.UUID, patch: AccountPatch
+    session: AsyncSession, actor: Actor, account_id: uuid.UUID, patch: AccountPatch, *, source: str = "manual"
 ) -> AccountDetail:
+    """Save the fields that changed, each marked with where it came from ("manual", or "linkedin" from the extension)."""
     account = await session.get(AccountRecord, account_id, with_for_update=True, populate_existing=True)
     if account is None or account.deleted_at is not None:
         raise NotFound("This account doesn't exist or was deleted.")
@@ -221,7 +222,7 @@ async def update_account(
         await bind_actor(session, actor.user_id)
         for key, value in changes.items():
             setattr(account, key, value)
-        mark_provenance(account, list(changes), "manual", actor.user_id)
+        mark_provenance(account, list(changes), source, actor.user_id)
         account.updated_at = utc_now_naive()
         await session.commit()
         await session.refresh(account, ["version"])

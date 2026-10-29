@@ -76,6 +76,9 @@ chrome.runtime.onMessage.addListener((message: Message, sender, reply) => {
     case "crm-session":
       void fromCrm(message.token);
       return false;
+    case "crm-signed-out":
+      void writeSession(null);
+      return false;
     case "crm-theme":
       void chrome.storage.local.set({ [THEME_KEY]: message.theme });
       return false;

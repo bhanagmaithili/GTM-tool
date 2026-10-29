@@ -25557,6 +25557,7 @@
         ]
       },
       "patch": {
+        "description": "Edit the account; research leaves every field saved here alone.",
         "operationId": "update_account",
         "parameters": [
           {
@@ -25566,6 +25567,22 @@
             "schema": {
               "format": "uuid",
               "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Where the values came from: typed in, or the company's LinkedIn page (the extension).",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": "manual",
+              "description": "Where the values came from: typed in, or the company's LinkedIn page (the extension).",
+              "enum": [
+                "manual",
+                "linkedin"
+              ],
+              "title": "Source",
               "type": "string"
             }
           }

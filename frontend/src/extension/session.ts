@@ -6,6 +6,8 @@
 export const SESSION_KEY = "beacon_session";
 /** The light or dark theme picked in the CRM, which the extension follows. */
 export const THEME_KEY = "beacon_theme";
+/** false when the rep turned the LinkedIn badge off (its ×, or the popup's menu); on until then. */
+export const BADGE_KEY = "beacon_badge";
 
 export interface SessionUser {
   id: string;

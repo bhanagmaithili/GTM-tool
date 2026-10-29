@@ -11,10 +11,18 @@ export interface PageContext {
   company?: string;
   website?: string;
   jobTitle?: string;
+  /** A company's LinkedIn page: on a profile, their current company's; on a company page, its own. */
+  companyUrl?: string;
+  /** From a company page's About tab. */
+  industry?: string;
+  size?: string;
+  headquarters?: string;
+  about?: string;
 }
 
 export type Message =
   | { type: "crm-session"; token: string }
+  | { type: "crm-signed-out" }
   | { type: "crm-theme"; theme: "light" | "dark" }
   | { type: "open-panel" }
   | { type: "lookup-person"; linkedin: string; name?: string; company?: string }

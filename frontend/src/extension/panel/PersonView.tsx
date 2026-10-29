@@ -17,7 +17,7 @@ import { linkProfile } from "./api";
 import { AccountPanel, Fields, OpenInCrm, Owner, Panel, RecordHeader } from "./Cards";
 import { touch } from "./format";
 import { AddProspect } from "./AddProspect";
-import { CompanyNotFound } from "./CompanyView";
+import { AddPersonAndCompany } from "./AddPersonAndCompany";
 import { LinkedInStatus } from "./LinkedInStatus";
 
 const FIVE_MINUTES = 5 * 60_000;
@@ -75,7 +75,7 @@ function PossibleMatch({ prospect, url, onLinked }: { prospect: ProspectListItem
 }
 
 /** A LinkedIn profile, laid out like the CRM's prospect page: who they are, one-tap LinkedIn steps, owners, account. */
-export function PersonView({ context }: { context: PageContext }) {
+export function PersonView({ context, tabId }: { context: PageContext; tabId: number | null }) {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const params = { linkedin: context.url, ...(context.name ? { name: context.name } : {}), ...(context.company ? { company: context.company } : {}) };
@@ -147,7 +147,7 @@ export function PersonView({ context }: { context: PageContext }) {
           <AddProspect context={context} company={company} onAdded={refresh} />
         </Panel>
       ) : null}
-      {company ? <AccountPanel card={company} options={accountOptions} /> : p ? null : <CompanyNotFound name={context.company} onAdded={refresh} />}
+      {company ? <AccountPanel card={company} options={accountOptions} /> : p ? null : <AddPersonAndCompany context={context} tabId={tabId} onAdded={refresh} />}
     </div>
   );
 }

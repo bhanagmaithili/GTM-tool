@@ -4,6 +4,7 @@
  * the popup. What it reads is what the rep can see; the panel lets them correct it before anything is saved.
  */
 import type { CompanyReply, Message, PageContext, PersonReply } from "../messages";
+import { BADGE_KEY } from "../session";
 import { readPage } from "./linkedinPage";
 
 const LINKEDIN_STATUS: Record<string, string> = {
@@ -18,11 +19,17 @@ const LINKEDIN_STATUS: Record<string, string> = {
 type Tone = "mine" | "taken" | "new" | "quiet";
 const STYLE = `
   :host { all: initial; }
-  button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; max-width: 320px; padding: 8px 14px 8px 10px;
+  .wrap { position: relative; display: inline-flex; }
+  .open { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; max-width: 320px; padding: 8px 14px 8px 10px;
     border-radius: 999px; background: #ffffff; color: #1b2430; border: 1px solid #d9dee6; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
     font: 500 13px/1.3 Inter, system-ui, -apple-system, sans-serif; cursor: pointer; }
-  button:hover { border-color: #9aa6b8; }
-  button:focus-visible { outline: 2px solid #2f8a55; outline-offset: 2px; }
+  .open:hover { border-color: #9aa6b8; }
+  .open:focus-visible, .close:focus-visible { outline: 2px solid #2f8a55; outline-offset: 2px; }
+  .close { all: unset; position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center;
+    background: #ffffff; color: #4b5563; border: 1px solid #d9dee6; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18); font: 600 13px/1 system-ui, sans-serif;
+    cursor: pointer; opacity: 0; transition: opacity 120ms; }
+  .wrap:hover .close, .close:focus-visible { opacity: 1; }
+  .close:hover { color: #111827; border-color: #9aa6b8; }
   .mark { flex: none; width: 22px; height: 22px; border-radius: 6px; background: #1b2430; color: #fff; display: grid; place-items: center;
     font: 700 12px/1 Inter, system-ui, sans-serif; }
   .dot { flex: none; width: 8px; height: 8px; border-radius: 999px; }
@@ -30,7 +37,7 @@ const STYLE = `
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hint { color: #6b7685; font-weight: 400; }
   @media (prefers-color-scheme: dark) {
-    button { background: #1d232c; color: #e7ebf0; border-color: #39424e; } .hint { color: #9aa6b8; }
+    .open, .close { background: #1d232c; color: #e7ebf0; border-color: #39424e; } .hint { color: #9aa6b8; }
   }
 `;
 
@@ -44,18 +51,33 @@ function badge(): HTMLButtonElement {
   const root = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
   style.textContent = STYLE;
+  const wrap = document.createElement("div");
+  wrap.className = "wrap";
   button = document.createElement("button");
   button.type = "button";
   button.title = "Open Beacon CRM";
   button.addEventListener("click", () => void chrome.runtime.sendMessage({ type: "open-panel" } satisfies Message));
-  root.append(style, button);
+  // Turns the badge off everywhere; "Show badge on LinkedIn" in the popup's menu brings it back.
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "close";
+  close.textContent = "×";
+  close.title = "Hide this badge. Turn it back on from the Beacon CRM menu.";
+  close.setAttribute("aria-label", "Hide the Beacon CRM badge");
+  close.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void chrome.storage.local.set({ [BADGE_KEY]: false });
+    hide();
+  });
+  wrap.append(button, close);
+  root.append(style, wrap);
   document.documentElement.append(host);
   return button;
 }
 
 function show(tone: Tone, text: string, hint?: string) {
   const el = badge();
-  el.className = tone;
+  el.className = `open ${tone}`;
   el.replaceChildren();
   const mark = document.createElement("span");
   mark.className = "mark";
@@ -113,8 +135,14 @@ function companyBadge(reply: CompanyReply, context: PageContext) {
 }
 
 let seen = "";
+// On until the rep turns it off; while it's off, nothing on LinkedIn is looked up.
+let enabled = true;
+void chrome.storage.local.get(BADGE_KEY).then((stored) => {
+  enabled = stored[BADGE_KEY] !== false;
+});
 
 async function refresh() {
+  if (!enabled) return hide();
   const context = readPage();
   if (context.kind === "other") return hide();
   const key = `${context.kind}|${context.url}|${context.name ?? context.company ?? ""}`;
@@ -139,6 +167,7 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, reply) => {
 
 // LinkedIn changes pages without reloading, so watch the address and the heading.
 window.setInterval(() => void refresh().catch(() => undefined), 1200);
-chrome.storage.onChanged.addListener(() => {
+chrome.storage.onChanged.addListener((changes) => {
+  if (BADGE_KEY in changes) enabled = changes[BADGE_KEY].newValue !== false;
   seen = "";
 });

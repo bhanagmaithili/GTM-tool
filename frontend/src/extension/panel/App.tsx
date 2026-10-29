@@ -1,8 +1,8 @@
-import { ExternalLink, LogOut } from "lucide-react";
+import { Check, ExternalLink } from "lucide-react";
 import { useState } from "react";
 
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
-import { Avatar, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, SearchInput, Tag } from "@/shared/ui";
+import { Avatar, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, SearchInput, Tag } from "@/shared/ui";
 import { CRM_URL, ENV_LABEL } from "../config";
 import type { PageContext } from "../messages";
 import type { Session } from "../session";
@@ -10,6 +10,7 @@ import { CompanyView } from "./CompanyView";
 import { Connect } from "./Connect";
 import { PersonView } from "./PersonView";
 import { SearchResults } from "./Search";
+import { useBadge } from "./useBadge";
 import { usePage } from "./usePage";
 import { useSession } from "./useSession";
 
@@ -26,16 +27,17 @@ function isCompanySite(context: PageContext): boolean {
   }
 }
 
-function PageView({ context }: { context: PageContext | null }) {
+function PageView({ context, tabId }: { context: PageContext | null; tabId: number | null }) {
   if (!context) return null;
-  if (context.kind === "profile") return <PersonView key={context.url} context={context} />;
-  if (context.kind === "company" || context.kind === "job") return <CompanyView key={`${context.url}|${context.company ?? ""}`} context={context} />;
-  if (isCompanySite(context)) return <CompanyView key={new URL(context.url).hostname} context={context} quiet />;
+  if (context.kind === "profile") return <PersonView key={context.url} context={context} tabId={tabId} />;
+  if (context.kind === "company" || context.kind === "job") return <CompanyView key={`${context.url}|${context.company ?? ""}`} context={context} tabId={tabId} />;
+  if (isCompanySite(context)) return <CompanyView key={new URL(context.url).hostname} context={context} tabId={tabId} quiet />;
   return <p className="text-sm text-fg-muted">Open a LinkedIn profile, a company page or a company's website, or search the CRM.</p>;
 }
 
-/** The CRM's top bar: the wordmark, and the signed-in person's menu. */
-function AppBar({ session, onSignOut }: { session: Session | null; onSignOut: () => void }) {
+/** The CRM's top bar: the wordmark, and the signed-in person's menu. Signing in and out follows the CRM itself. */
+function AppBar({ session }: { session: Session | null }) {
+  const [badge, toggleBadge] = useBadge();
   return (
     <header className="flex h-12 items-center justify-between gap-2 border-b border-line px-4">
       <a href={CRM_URL} target="_blank" rel="noreferrer" aria-label="Open Beacon CRM" className="flex items-center gap-2">
@@ -51,18 +53,13 @@ function AppBar({ session, onSignOut }: { session: Session | null; onSignOut: ()
             </button>
           </MenuTrigger>
           <MenuContent align="end">
-            {session ? <MenuLabel>{session.user.name}</MenuLabel> : null}
+            <MenuLabel>{session ? `Signed in as ${session.user.name}` : "Signed out"}</MenuLabel>
             <MenuItem onSelect={() => void chrome.tabs.create({ url: CRM_URL })}>
               <ExternalLink /> Open the CRM
             </MenuItem>
-            {session ? (
-              <>
-                <MenuSeparator />
-                <MenuItem onSelect={onSignOut}>
-                  <LogOut /> Sign out of the extension
-                </MenuItem>
-              </>
-            ) : null}
+            <MenuItem onSelect={toggleBadge} aria-checked={badge} role="menuitemcheckbox">
+              {badge ? <Check /> : <span aria-hidden className="size-4" />} Show badge on LinkedIn
+            </MenuItem>
           </MenuContent>
         </Menu>
       </div>
@@ -72,20 +69,20 @@ function AppBar({ session, onSignOut }: { session: Session | null; onSignOut: ()
 
 /** The extension: the CRM's top bar and search, then what the current page is in the CRM, in the CRM's own cards. */
 export function App({ initial }: { initial: Session | null }) {
-  const { session, signOut } = useSession(initial);
+  const { session } = useSession(initial);
   const page = usePage();
   const [q, setQ] = useState("");
   const [draft, onDraft] = useSearchDraft(q, setQ);
   const searching = q.trim().length >= 2;
   return (
     <div className="flex min-h-full flex-col bg-surface font-ui text-sm text-fg">
-      <AppBar session={session} onSignOut={signOut} />
+      <AppBar session={session} />
       {session ? (
         <>
           <div className="border-b border-line px-4 py-2">
             <SearchInput value={draft} onChange={onDraft} placeholder="Search accounts, prospects, deals…" aria-label="Search the CRM" />
           </div>
-          <main className="flex flex-col gap-4 p-4">{searching ? <SearchResults q={q.trim()} /> : <PageView context={page.context} />}</main>
+          <main className="flex flex-col gap-4 p-4">{searching ? <SearchResults q={q.trim()} /> : <PageView context={page.context} tabId={page.tabId} />}</main>
         </>
       ) : (
         <main className="p-4">

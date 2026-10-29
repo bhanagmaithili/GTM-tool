@@ -39,7 +39,8 @@ import type {
   ListAccountsParams,
   PageAccountListItem,
   RecordMeetings,
-  ResearchRun
+  ResearchRun,
+  UpdateAccountParams
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -568,20 +569,30 @@ export function useGetAccount<TData = Awaited<ReturnType<typeof getAccount>>, TE
 
 
 /**
+ * Edit the account; research leaves every field saved here alone.
  * @summary Update Account
  */
-export const getUpdateAccountUrl = (accountId: string,) => {
+export const getUpdateAccountUrl = (accountId: string,
+    params?: UpdateAccountParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v2/accounts/${accountId}`
+  return stringifiedParams.length > 0 ? `/api/v2/accounts/${accountId}?${stringifiedParams}` : `/api/v2/accounts/${accountId}`
 }
 
 export const updateAccount = async (accountId: string,
-    accountPatch: AccountPatch, options?: RequestInit): Promise<AccountDetail> => {
+    accountPatch: AccountPatch,
+    params?: UpdateAccountParams, options?: RequestInit): Promise<AccountDetail> => {
   
-  return apiFetch<AccountDetail>(getUpdateAccountUrl(accountId),
+  return apiFetch<AccountDetail>(getUpdateAccountUrl(accountId,params),
   {      
     ...options,
     method: 'PATCH',
@@ -595,8 +606,8 @@ export const updateAccount = async (accountId: string,
 
 
 export const getUpdateAccountMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccount>>, TError,{accountId: string;data: AccountPatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateAccount>>, TError,{accountId: string;data: AccountPatch}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccount>>, TError,{accountId: string;data: AccountPatch;params?: UpdateAccountParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAccount>>, TError,{accountId: string;data: AccountPatch;params?: UpdateAccountParams}, TContext> => {
 
 const mutationKey = ['updateAccount'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -608,10 +619,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAccount>>, {accountId: string;data: AccountPatch}> = (props) => {
-          const {accountId,data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAccount>>, {accountId: string;data: AccountPatch;params?: UpdateAccountParams}> = (props) => {
+          const {accountId,data,params} = props ?? {};
 
-          return  updateAccount(accountId,data,requestOptions)
+          return  updateAccount(accountId,data,params,requestOptions)
         }
 
         
@@ -627,11 +638,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Update Account
  */
 export const useUpdateAccount = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccount>>, TError,{accountId: string;data: AccountPatch}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccount>>, TError,{accountId: string;data: AccountPatch;params?: UpdateAccountParams}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateAccount>>,
         TError,
-        {accountId: string;data: AccountPatch},
+        {accountId: string;data: AccountPatch;params?: UpdateAccountParams},
         TContext
       > => {
 

@@ -1427,6 +1427,8 @@ export * from './timelinePage';
 export * from './timelinePageNextCursor';
 export * from './toneChange';
 export * from './toneChangeTone';
+export * from './updateAccountParams';
+export * from './updateAccountSource';
 export * from './usageReport';
 export * from './validationError';
 export * from './validationErrorCtx';

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Beacon CRM",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "See who owns a LinkedIn profile or company in Beacon CRM, log LinkedIn steps, and save buying signals, without leaving the page.",
   "minimum_chrome_version": "127",
   "action": {

@@ -185,8 +185,10 @@ async def update_account(
     patch: AccountPatch,
     session: DbSession,
     actor: Annotated[Actor, Depends(editable_account)],
+    source: Literal["manual", "linkedin"] = Query("manual", description="Where the values came from: typed in, or the company's LinkedIn page (the extension)."),
 ) -> AccountDetail:
-    return await service.update_account(session, actor, account_id, patch)
+    """Edit the account; research leaves every field saved here alone."""
+    return await service.update_account(session, actor, account_id, patch, source=source)
 
 
 @router.get("/{account_id}/history", response_model=list[HistoryEntry])
