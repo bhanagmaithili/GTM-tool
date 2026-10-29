@@ -30,6 +30,7 @@ from gtm.modules.research.sources import Registry, Source
 from gtm.platform import ai
 from gtm.platform.audit import bind_actor
 from gtm.platform.auth import Actor
+from gtm.platform.config import get_settings
 from gtm.platform.db import SessionFactory
 from gtm.platform.types import utc_now_naive
 
@@ -60,7 +61,8 @@ class Claim(BaseModel):
 class Signal(BaseModel):
     direction: Literal["for", "against"] = Field(description="For buying from Beacon now, or against.")
     kind: Literal["funding", "hiring", "leadership", "expansion", "launch", "partnership", "acquisition", "implementation", "reviews", "other"]
-    title: str = Field(description='A few words: "Hiring 6 implementation consultants".')
+    # Haiku sometimes leaves the title off a signal against; the detail's first words stand in rather than redo the brief.
+    title: str = Field("", description='A few words: "Hiring 6 implementation consultants".')
     detail: str = Field(description="What it is and why it matters for Beacon, one or two sentences.")
     when: str = Field("", description="When, as exactly as the source says (2026-09-14, 2026-09, Q3 2026), or empty.")
     sources: list[str] = Field(default_factory=list)
@@ -105,9 +107,10 @@ SYSTEM = """You research B2B software companies for Beacon's sales team, so an S
 
 How to research:
 - Start from the company's own site and the domain you're given (several companies can share a name: confirm it's them).
-- Search for what changes a buying decision: funding, acquisitions, launches, new leaders (Customer Success, Professional Services, \
-Implementation, Onboarding, the CEO), hiring for implementation, onboarding or professional services, expansion, partners and system \
-integrators, and what customers say about implementing their product (G2, Capterra, Reddit, Gartner Peer Insights).
+- Search for what changes a buying decision, giving each of these its own search and using most of your searches before you write: \
+their news from the last three months; new leaders (Customer Success, Professional Services, Implementation, Onboarding, the CEO); \
+hiring for implementation, onboarding or professional services; funding, acquisitions, launches and expansion; partners and system \
+integrators; and what customers say about implementing their product (G2, Capterra, Reddit, Gartner Peer Insights).
 - Read the two to five most useful pages in full with web_fetch: careers pages and job posts, press releases, the about page, reviews.
 - Prefer primary sources and reputable press, and recent ones; say when something happened.
 
@@ -215,7 +218,8 @@ def content(brief: Brief, registry: Registry) -> dict[str, Any]:
     for signal in brief.signals:
         cites = registry.cite(signal.sources)
         if cites:
-            signals.append({**signal.model_dump(exclude={"sources"}), "cites": cites})
+            title = signal.title.strip() or " ".join(signal.detail.split(". ")[0].split()[:8]).rstrip(".")
+            signals.append({**signal.model_dump(exclude={"sources"}), "title": title, "cites": cites})
     approach = brief.approach
     return {
         "thesis": _cite([brief.thesis], registry)[:1],
@@ -304,7 +308,7 @@ async def research(sessions: SessionFactory, brief_id: uuid.UUID, account_id: uu
             system = [{"type": "text", "text": SYSTEM},
                       {"type": "text", "text": f"About Beacon (kept up to date by the team's admins)\n{await beacon.about(session)}", "cache_control": {"type": "ephemeral"}}]  # fmt: skip
             tool = agent.hand_in("hand_in_account_research", "Hand in the finished account research brief, once.", Brief)
-            result = await agent.run(client, session, system=system, prompt=prompt(account, crm, knowledge, now), tool=tool, schema=Brief,
+            result = await agent.run(client, session, model=get_settings().research_model, system=system, prompt=prompt(account, crm, knowledge, now), tool=tool, schema=Brief,
                                      registry=registry, feature=FEATURE, user_id=actor.user_id)  # fmt: skip
             if result.brief is None:
                 await session.commit()  # keep the logged calls

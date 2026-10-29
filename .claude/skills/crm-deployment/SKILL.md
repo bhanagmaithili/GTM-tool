@@ -365,7 +365,9 @@ helm upgrade gtm ./helm/beacon-crm -n gtm -f ./helm/beacon-crm/values-staging.ya
 production's data, and the chart's committed `jwtSecret`/`secretKey` defaults are in git, so
 staging signs sessions with random values kept only in that file. A deploy without it puts the
 git defaults back (anyone with the repo could then sign a staging session) and signs everyone
-out. Whoever deploys staging from another machine needs the same file.
+out. Whoever deploys staging from another machine needs the same file. It also carries
+staging's Claude key and, since 2026-10-28, `tregToken` (research's web search through treg.to);
+without it, research quietly falls back to Anthropic's web search.
 
 Secrets note: this chart renders its Secret from `values.yaml`. As of rev 207
 the live release **does** supply overrides — the two Google OAuth keys, via

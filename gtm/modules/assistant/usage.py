@@ -20,8 +20,15 @@ from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
 
+PROVIDERS = {"serper": "Serper", "tinyfish": "TinyFish", "crawl4ai": "Crawl4AI"}
+
+
 def model_label(key: str) -> str:
-    """ "claude-opus-4-6" → "Claude Opus 4.6"; a dated id ("claude-haiku-4-5-20251001") drops its date. Others stay as they are."""
+    """ "claude-opus-4-6" → "Claude Opus 4.6"; a dated id ("claude-haiku-4-5-20251001") drops its date; research's paid web
+    calls read as what they did ("treg:serper.web.search" → "Web search · Serper"). Others stay as they are."""
+    if key.startswith("treg:"):
+        provider, _, job = key.removeprefix("treg:").partition(".")
+        return f"{'Web search' if 'search' in job else 'Page read'} · {PROVIDERS.get(provider, provider)}"
     match = re.fullmatch(r"claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?", key)
     if not match:
         return key

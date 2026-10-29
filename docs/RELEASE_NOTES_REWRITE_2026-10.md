@@ -4,7 +4,7 @@ Branch `claude/rewrite-impl`, built on `claude/crm-fixes` at c044107. Production
 
 ## Status
 
-- **Local only.** Not pushed, not on staging, not on production. Each deploy needs the owner's explicit go-ahead (CLAUDE.md, Production safety).
+- **On staging since 2026-10-28.** Not pushed, not on production. Each deploy needs the owner's explicit go-ahead (CLAUDE.md, Production safety).
 - **Merge order:** `claude/prod-capture-2026-10-26` and `claude/crm-fixes` reach `main` first; another session owns both. This branch goes on top of them.
 
 Verification on 2026-10-28, local Docker stack, after main was merged in:
@@ -16,6 +16,8 @@ Verification on 2026-10-28, local Docker stack, after main was merged in:
 - **Zippy:** tested live on Haiku 5.5; the whole test spent about $0.17 of Claude.
 
 Engagement, research and prep, later on 2026-10-28: `tests/gtm` 383 pass and vitest 335 pass. An independent review of the engagement rules found that Instantly, Aircall and tl;dv rows were misread; it's fixed, with tests built from rows shaped like theirs. Research, call prep and meeting prep were run live against Claude on an Appian test account (about $2.08 in all) and checked in the browser.
+
+Research on Haiku 5.5 with search through treg, later on 2026-10-28: `tests/gtm` 387 pass. Account research, call prep and meeting prep ran live through treg on the same Appian account (about $0.07 of Claude and $0.024 of treg credit) and were compared claim by claim with Haiku on Anthropic's search.
 
 ## What changes
 
@@ -50,7 +52,7 @@ Engagement, research and prep, later on 2026-10-28: `tests/gtm` 383 pass and vit
   - **States.** Waiting on us, Engaged, Cooling, Chasing, Gone quiet or Not started, each with its reason ("They reached out 2 days ago; nobody on our side has since"). The numbers behind them are set in Settings → Pipeline → Engagement.
   - **Record pages.** A panel shows both sides' latest touch, 12 weeks of touches on each side, the response rate, channels, the people engaging and the latest touches. The account's buying committee counts both sides per person.
   - **The board.** Cards show one engagement chip, with a "Waiting on us" count and an Engagement filter.
-- **Research with sources.** Account research is rebuilt in `gtm`. Claude Opus 5.5 searches and reads the web (Anthropic's web search and fetch tools) and works from our CRM history and Beacon's knowledge library.
+- **Research with sources.** Account research is rebuilt in `gtm`. Claude Haiku 5.5 searches and reads the web and works from our CRM history and Beacon's knowledge library. With `TREG_TOKEN` set, the searches and page reads go through treg.to (Google's results via Serper, pages via TinyFish), and Claude reads trimmed results; without it, Anthropic's web search and fetch tools. `RESEARCH_MODEL`, `CALL_PREP_MODEL` and `MEETING_PREP_MODEL` change the model.
   - Every point cites its sources: web pages by link, CRM emails, calls and meetings by record. A source the run never saw is dropped.
   - It writes an account's thesis, why now, Beacon angle, about, outbound summary and rep feedback only while they're empty or were last written by research; what a person typed is kept.
   - Earlier research shows, without sources, until an account is researched again.
@@ -137,7 +139,8 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
   - A Zippy document costs $0.05–0.25 and is made only on a click; its card shows the cost.
   - The sales brief and each AI email draft are one call each.
   - Every call is in Settings → AI usage.
-- **Claude research and prep** (Opus 5.5, with web search at $10 per 1,000 searches) run only on a click, and each button gives the rough cost. Measured live: account research about $1.00 (10 searches), call prep about $0.30 (3–4 searches), meeting prep about $0.50 (10 searches). The cost logged includes the searches, and it counts toward the monthly allowance.
+- **Claude research and prep** (Haiku 5.5) run only on a click. Measured live on Appian with search through treg: account research about $0.04 (10 searches, 5 pages read), meeting prep about $0.02, call prep about $0.01. With Anthropic's web search ($10 per 1,000 searches) instead: $0.37, $0.19 and $0.02. Every model call and every paid web call is logged with its cost and counts toward the monthly allowance. The buttons still quote the Opus prices ($1, $0.50, $0.30).
+- **treg.to** (research's web searches): a prepaid team balance, charged per call at the provider's price; no call may cost more than $0.01. If the balance runs out or the token is refused, research goes on without the web and logs a warning, so keep auto top-up on. Staging uses the owner's personal token; production needs a team token (`secrets.tregToken`).
 - **Apollo and Hunter** run only on a click that says so. Research with AI uses neither. Enriching more than one account asks first and says how many Apollo credits it can use.
 
 ## Numbers that change
@@ -213,7 +216,7 @@ Nothing changed in the Helm charts, the Dockerfiles or `requirements.txt`.
 
 1. **Build.** Build both images from one commit of this branch, after the merges above, in a clean worktree of that commit (`git worktree add --detach`). A working tree would bake in untracked local files and other work in progress. Check the live image's contents, not just its tag; FE and BE have shipped from different trees before.
 2. **Staging.**
-   - Staging runs the repo's `helm/beacon-crm` chart: pass `values-staging.yaml` and the staging secrets file, and set all five workloads' images (the crm-deployment skill has the command). Alembic goes to 174: from 154 when the database already has main's migrations, otherwise from 151.
+   - Staging runs the repo's `helm/beacon-crm` chart: pass `values-staging.yaml` and the staging secrets files (the signing one carries the Claude key and the treg token), and set all five workloads' images (the crm-deployment skill has the command). Alembic goes to 174: from 154 when the database already has main's migrations, otherwise from 151.
    - Staging is shared: whoever deploys main there next needs it rolled back first (step 6).
    - Smoke-test the flows in WHATS_NEW.md.
 3. **Rehearsal.** Done on a staging copy (see Migrations). On a restored production copy, record timings, `audit_log` growth and record counts, and round-trip 173 on real sequences.

@@ -42,6 +42,15 @@ class Settings(BaseSettings):
     # cost (≈ $0.003 an answer); the heavier starters (meeting debriefs) think one level harder.
     zippy_model: str = "claude-haiku-5-5"
     zippy_effort: str = "medium"
+    # RESEARCH_MODEL, CALL_PREP_MODEL and MEETING_PREP_MODEL: the models account research and the call
+    # and meeting preps run on (gtm.modules.research). Haiku 5.5 by default, for cost; any current Claude
+    # model works, and Opus or Sonnet get the web tools' dynamic filtering and the refusal fallback.
+    research_model: str = "claude-haiku-5-5"
+    call_prep_model: str = "claude-haiku-5-5"
+    meeting_prep_model: str = "claude-haiku-5-5"
+    # TREG_TOKEN: a treg.to team token. Set, research and the preps search and read pages through treg
+    # (gtm.integrations.treg) at the providers' per-call prices; unset, they use Anthropic's web tools ($10 per 1,000 searches).
+    treg_token: str = ""
     # The Drive knowledge index the legacy app builds (Qdrant + OpenAI embeddings).
     qdrant_url: str = ""
     qdrant_api_key: str = ""

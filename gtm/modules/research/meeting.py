@@ -26,6 +26,7 @@ from gtm.modules.research.call import BattleCard, Objection, account_claims
 from gtm.modules.research.sources import Registry, Source
 from gtm.platform import ai
 from gtm.platform.auth import Actor
+from gtm.platform.config import get_settings
 from gtm.platform.db import SessionFactory
 from gtm.platform.domains import is_ours
 from gtm.platform.types import utc_now_naive
@@ -208,7 +209,7 @@ Research the attendees (and the company, if its research is missing) on the web,
             system = [{"type": "text", "text": SYSTEM},
                       {"type": "text", "text": f"About Beacon (kept up to date by the team's admins)\n{await beacon.about(session)}", "cache_control": {"type": "ephemeral"}}]  # fmt: skip
             tool = agent.hand_in("hand_in_meeting_prep", "Hand in the finished meeting prep, once.", Prep)
-            result = await agent.run(client, session, system=system, prompt=prompt, tool=tool, schema=Prep, registry=registry, feature=FEATURE,
+            result = await agent.run(client, session, model=get_settings().meeting_prep_model, system=system, prompt=prompt, tool=tool, schema=Prep, registry=registry, feature=FEATURE,
                                      user_id=actor.user_id, searches=10 if research else 14, fetches=4 if research else 6)  # fmt: skip
             if result.brief is None:
                 await session.commit()

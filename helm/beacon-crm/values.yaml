@@ -193,6 +193,9 @@ secrets:
   recotapProdApiKey: ""
   # OpenAI API key for embeddings / Zippy RAG (PR #5). Empty = mock zero-vectors.
   openaiApiKey: ""
+  # treg.to team token: research and the call and meeting preps search the web through treg,
+  # paid per call from its prepaid balance. Empty = they use Anthropic's web search instead.
+  tregToken: ""
 
 # -- Pod/container hardening (applied to backend, worker, priority-worker, beat,
 # and frontend deployments). runAsUser/runAsGroup/fsGroup 10001 must match the

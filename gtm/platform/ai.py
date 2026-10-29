@@ -1,7 +1,8 @@
 """The AI gateway: the Claude client, model prices, and one log row per model call.
 
 Every model call in gtm goes through here, so model ids come from config, cost is
-worked out one way, and spend shows per person and feature in ``ai_calls``.
+worked out one way, and spend shows per person and feature in ``ai_calls``. Paid web
+calls research makes for the model (searches through treg) are logged there too.
 Calls happen only when someone asks for them; nothing here runs on a schedule.
 """
 from __future__ import annotations
@@ -110,6 +111,13 @@ def log_call(
     session.add(AiCall(user_id=user_id, feature=feature, model=model, input_tokens=inp, output_tokens=out, cache_read_tokens=read,
                        cache_write_tokens=write, cost_usd=spent, latency_ms=latency_ms, outcome=outcome, error=error))  # fmt: skip
     return spent
+
+
+def log_spend(session: AsyncSession, *, user_id: uuid.UUID | None, feature: str, service: str, cost: Decimal, latency_ms: int | None, outcome: str) -> Decimal:
+    """Add one ``ai_calls`` row for a paid call that isn't a model call (research's web searches through treg): its cost, no
+    tokens. ``service`` goes where a model id would ("treg:serper.web.search"), so spend counts toward the same allowance."""
+    session.add(AiCall(user_id=user_id, feature=feature, model=service, cost_usd=cost, latency_ms=latency_ms, outcome=outcome))
+    return cost
 
 
 async def spent_this_month(session: AsyncSession, user_id: uuid.UUID, feature: str) -> Decimal:
