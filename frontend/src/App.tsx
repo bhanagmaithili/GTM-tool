@@ -25,6 +25,7 @@ import { AuthProvider } from "@/shared/session/auth";
 const Login = lazy(() => import("@/features/auth/LoginPage"));
 const AuthCallback = lazy(() => import("@/features/auth/AuthCallbackPage"));
 const DataRoomPage = lazy(() => import("@/features/dataroom/DataRoomPage"));
+const PricingPage = lazy(() => import("@/features/pricing/PricingPage"));
 const Dial = lazy(() => import("@/features/dial/DialPage"));
 // Rebuilt modules (src/features), loaded on demand.
 const AppShell = lazy(() => import("@/app/shell/AppShell"));
@@ -222,6 +223,7 @@ export default function App() {
                     <Route path="inbox" element={<InboxPage />} />
                     <Route path="tasks" element={<TasksPage />} />
                     <Route path="data-room" element={<DataRoomPage />} />
+                    <Route path="pricing" element={<PricingPage />} />
                     <Route
                       path="team"
                       element={<Navigate to="/settings/team" replace />}

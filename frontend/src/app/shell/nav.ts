@@ -1,6 +1,7 @@
 import {
   BriefcaseBusiness,
   Building2,
+  Calculator,
   CalendarDays,
   CalendarPlus,
   ChartColumnBig,
@@ -79,6 +80,7 @@ export const NAV: NavGroup[] = [
       { label: "Sequences", icon: Repeat, to: "/sequences" },
       // The collateral reps share with buyers belongs with the outreach it goes into, not with the numbers.
       { label: "Data room", icon: Database, to: "/data-room" },
+      { label: "Pricing", icon: Calculator, to: "/pricing" },
       { label: "Marketing inbound", icon: Megaphone, to: "/marketing-inbound" },
     ],
   },

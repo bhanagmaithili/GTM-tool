@@ -1,0 +1,35 @@
+{
+  "spec_version": "1.0",
+  "bands": {
+    "onshore": { "label": "Onshore", "price_per_person": 5500, "hourly_rate": 20, "loaded_cost_min": 80000, "default_loaded_cost": 100000 },
+    "nearshore": { "label": "Nearshore", "price_per_person": 3300, "hourly_rate": 15, "loaded_cost_min": 25000, "default_loaded_cost": 45000 },
+    "offshore": { "label": "Offshore", "price_per_person": 700, "hourly_rate": 10, "loaded_cost_min": 0, "default_loaded_cost": 15000 }
+  },
+  "packages": {
+    "P1": { "name": "P1 bundle", "share": 1, "in_bundle": true, "setup": "class" },
+    "P2_OLLIE": { "name": "P2 Ollie", "share": 0.25, "in_bundle": true, "setup": "percent" },
+    "P3_CONFIG": { "name": "P3 Configuration", "share": 0.35, "in_bundle": true, "setup": "class" },
+    "P3_TESTING": { "name": "P3 Testing", "share": 0.4, "in_bundle": true, "setup": "class" },
+    "P3_MIGRATION": { "name": "P3 Data migration", "share": 0.3, "in_bundle": true, "setup": "percent" },
+    "P4_PRESALES": { "name": "P4 PreSales & solution architect", "share": 0.3, "in_bundle": false, "setup": "percent" }
+  },
+  "classes": [
+    { "name": "Very complex", "max_ratio": 1, "uplift": 1.25, "setup": { "P1": [75000, 100000], "P3_CONFIG": [75000, 100000], "P3_TESTING": [60000, 80000] } },
+    { "name": "Complex", "max_ratio": 2, "uplift": 1.25, "setup": { "P1": [50000, 75000], "P3_CONFIG": [60000, 75000], "P3_TESTING": [45000, 60000] } },
+    { "name": "Standard", "max_ratio": 6, "uplift": 1, "setup": { "P1": [30000, 45000], "P3_CONFIG": [20000, 25000], "P3_TESTING": [20000, 25000] } },
+    { "name": "Light", "max_ratio": 12, "uplift": 1, "setup": { "P1": [15000, 25000], "P3_CONFIG": [12000, 15000], "P3_TESTING": [12000, 15000] } },
+    { "name": "Micro", "max_ratio": null, "uplift": 1, "setup": { "P1": [15000, 20000], "P3_CONFIG": [8000, 12000], "P3_TESTING": [8000, 12000] } }
+  ],
+  "default_class": "Standard",
+  "setup_percent_of_module_fee": 0.25,
+  "min_annual_fee": { "P1": 60000, "module": null },
+  "rounding": { "fee": 500, "hours": 10 },
+  "range": { "spread": 0.05, "step": 5000, "cap_display_above": 350000, "cap_label": "$300K and above" },
+  "token": { "share_of_contract": 0.2, "price_per_million": 6 },
+  "byom": { "discount": 0.3 },
+  "overage": { "multiplier": 1.25 },
+  "topup": { "block_hours": 1000 },
+  "productive_hours_per_person": 1350,
+  "pitch": { "capacity_margin": 1.25 },
+  "floor": { "list_ratio": 0.75, "approval_ratio": 0.625 }
+}
