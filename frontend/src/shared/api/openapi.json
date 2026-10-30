@@ -5542,6 +5542,83 @@
         "title": "CurrencyTotal",
         "type": "object"
       },
+      "DataRoomKnowledge": {
+        "description": "What Zippy has read from the Data room.",
+        "properties": {
+          "assets": {
+            "description": "Decks, docs, videos and other assets Zippy knows about.",
+            "title": "Assets",
+            "type": "integer"
+          },
+          "files_read": {
+            "description": "Of them, files whose text Zippy has read.",
+            "title": "Files Read",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/DataRoomProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assets",
+          "files_read",
+          "words",
+          "synced_at",
+          "problems"
+        ],
+        "title": "DataRoomKnowledge",
+        "type": "object"
+      },
+      "DataRoomProblem": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "title",
+          "error",
+          "url"
+        ],
+        "title": "DataRoomProblem",
+        "type": "object"
+      },
       "DayCost": {
         "properties": {
           "calls": {
@@ -29470,6 +29547,28 @@
         "summary": "Get Lead Sources",
         "tags": [
           "intake"
+        ]
+      }
+    },
+    "/api/v2/knowledge/data-room": {
+      "get": {
+        "description": "What Zippy has read from the Data room: how many assets and files, when, and what it couldn't open.",
+        "operationId": "get_data_room_knowledge",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataRoomKnowledge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Data Room Knowledge",
+        "tags": [
+          "knowledge"
         ]
       }
     },

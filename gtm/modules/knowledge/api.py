@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
 
-from gtm.modules.knowledge import retrieval, service, summary
+from gtm.modules.knowledge import dataroom, retrieval, service, summary
 from gtm.modules.knowledge.schemas import (
     KnowledgeBriefWrite,
     KnowledgeHit,
@@ -29,6 +29,12 @@ router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 async def list_knowledge_sources(session: DbSession, actor: CurrentActor) -> KnowledgeLibrary:
     """Every source, newest first, with how much standing brief each audience gets."""
     return await service.library(session, actor)
+
+
+@router.get("/data-room", response_model=dataroom.DataRoomKnowledge)
+async def get_data_room_knowledge(session: DbSession, _actor: CurrentActor) -> dataroom.DataRoomKnowledge:
+    """What Zippy has read from the Data room: how many assets and files, when, and what it couldn't open."""
+    return await dataroom.status(session)
 
 
 @router.post("/sources", response_model=KnowledgeSource, status_code=201)

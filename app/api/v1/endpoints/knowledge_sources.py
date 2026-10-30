@@ -16,11 +16,25 @@ from gtm.platform.identity import ADMIN_ROLES, capabilities_for
 router = APIRouter(prefix="/knowledge-sources", tags=["knowledge-sources"])
 
 
+async def _require_editor(session: DBSession, current_user) -> None:
+    if current_user.role not in ADMIN_ROLES and "manage_knowledge" not in await capabilities_for(session, current_user.role, current_user.id):
+        raise ForbiddenError("Admins and whoever manages the team change team knowledge.")
+
+
+@router.post("/data-room/read", status_code=202)
+async def read_data_room_now(session: DBSession, current_user: DirectUser) -> dict:
+    """Read the Data room into team knowledge now, with the signed-in person's Google account first. It runs in the background."""
+    await _require_editor(session, current_user)
+    from app.tasks.knowledge_sources import read_data_room
+
+    read_data_room.delay(str(current_user.id))
+    return {"status": "started"}
+
+
 @router.post("/{source_id}/fetch")
 async def fetch_knowledge_source(source_id: UUID, session: DBSession, current_user: DirectUser) -> dict:
     """Fetch the file with the signed-in person's connected Google account; returns fetched, unchanged or error."""
-    if current_user.role not in ADMIN_ROLES and "manage_knowledge" not in await capabilities_for(session, current_user.role, current_user.id):
-        raise ForbiddenError("Admins and whoever manages the team change team knowledge.")
+    await _require_editor(session, current_user)
     sources = await knowledge.google_sources(session, source_id)
     if not sources:
         raise NotFoundError("That Google source doesn't exist, or it was removed.")

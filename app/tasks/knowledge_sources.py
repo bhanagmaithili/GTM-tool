@@ -35,3 +35,26 @@ async def _resync() -> dict:
         return counts
     finally:
         await engine.dispose()
+
+
+@celery_app.task(name="app.tasks.knowledge_sources.read_data_room", bind=True, max_retries=0, time_limit=1800, soft_time_limit=1700)
+def read_data_room(self, user_id: str | None = None) -> dict:
+    """Read the Data room's sheets and the files they list into team knowledge, for Zippy (every 6 hours, and on request)."""
+    return _run_async_task(_read_data_room(user_id))
+
+
+async def _read_data_room(user_id: str | None) -> dict:
+    from uuid import UUID
+
+    from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.services.data_room_knowledge import read_data_room as read
+
+    engine = create_async_engine(settings.DATABASE_URL, echo=False)
+    sessions = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    try:
+        async with sessions() as session:
+            return await read(session, user_id=UUID(user_id) if user_id else None)
+    finally:
+        await engine.dispose()

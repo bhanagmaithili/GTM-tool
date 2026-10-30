@@ -92,8 +92,9 @@ async def get_call(ctx: ToolContext, p: CallParams) -> Any:
 
 TOOLS = [
     Tool("search_knowledge", "Search the team's own playbook (team knowledge): the sales SOP, the BDR training manual, the comp plan and "
-         "targets, qualification rules (M1, M2, M4, MEDDPICC), personas, objection handling, proof points, battlecards and call scripts. "
-         "Use it before advising on how Beacon sells, what counts or what to say, and name the document you used in one short line.",
+         "targets, qualification rules (M1, M2, M4, MEDDPICC), personas, objection handling, proof points, battlecards and call scripts; and "
+         "what's inside the Data room (decks, case studies, demo and client videos, the Knowledge Pool, post-POC documents). Use it before "
+         "advising on how Beacon sells, the product, a customer story or what to say; name the document and link it in one short line.",
          TeamKnowledgeParams, search_knowledge, "Checking the team's playbook", lambda p: f"Checked the playbook for “{p.query}”"),
     Tool("get_call", "One recorded phone call: who, when, how long, what the rep logged, the AI summary, and the transcript. Use for call "
          "debriefs and coaching; without a call id it reads the prospect's or deal's latest recorded call.", CallParams, get_call,

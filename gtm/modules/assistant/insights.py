@@ -142,8 +142,8 @@ TOOLS = [
     Tool("search_drive", "Search the team's Google Drive knowledge (the workspace folder and the person's own): decks, battlecards, "
          "security answers, case studies, pricing guides. Use for product, competitor and collateral questions; link the file you used.",
          KnowledgeParams, search_drive, "Searching Drive", lambda p: f"Searched Drive for “{p.query}”"),
-    Tool("search_library", "The team's Data room: decks, case studies, battlecards, guides, demo videos and call recordings, filed by deal stage. "
-         "Use it to link the right collateral, by its url, in an email, a prep or an answer. Items marked internal never go to a customer: "
-         "set for_customer when drafting to one.", LibraryParams, search_library, "Searching the Data room",
+    Tool("search_library", "The Data room's items as filed, by deal stage: its collections (Decks and Collaterals, Demo Videos, the Knowledge "
+         "Pool, Post POC Documents, Client Impact Videos) and single files. What's inside them, each deck, doc and video with its link, is in "
+         "search_knowledge: search that first. Items marked internal never go to a customer: set for_customer when drafting to one.", LibraryParams, search_library, "Searching the Data room",
          lambda p: f"Searched the Data room for “{p.query}”" if p.query else "Searched the Data room"),
 ]

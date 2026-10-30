@@ -118,3 +118,5 @@ export const resetIndex = (scope: Scope) => apiFetch<{ ok: boolean }>(`/api/v1/k
 
 /** Fetch a team knowledge source from Google now; the source itself lives in /api/v2/knowledge. */
 export const fetchKnowledgeSource = (id: string) => apiFetch<{ status: "fetched" | "unchanged" | "error" }>(`/api/v1/knowledge-sources/${id}/fetch`, post);
+/** Read the Data room into team knowledge for Zippy, now, with your Google account first. It runs in the background. */
+export const readDataRoom = () => apiFetch<{ status: "started" }>("/api/v1/knowledge-sources/data-room/read", post);

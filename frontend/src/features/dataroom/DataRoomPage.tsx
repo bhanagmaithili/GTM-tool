@@ -10,6 +10,7 @@ import { ItemForm } from "./ItemForm";
 import { GridSkeleton, ItemGrid } from "./ItemGrid";
 import { ItemPreview } from "./ItemPreview";
 import { LibraryToolbar } from "./LibraryToolbar";
+import { ZippyReads } from "./ZippyReads";
 import { Playbook } from "./Playbook";
 import { playbookMatches, usePlaybook } from "./playbookLinks";
 import { PlaybookMatches } from "./PlaybookMatches";
@@ -97,6 +98,7 @@ export default function DataRoomPage() {
         <Playbook playbook={playbook} anchor={anchor} />
       ) : (
         <div className="flex flex-col gap-5 px-4 py-4 md:px-6">
+          {view.tab === ALL && !view.q ? <ZippyReads /> : null}
           {category?.hint && !view.q ? <p className="-mb-1 text-sm text-fg-muted">{category.hint}</p> : null}
           {query.isLoading ? (
             <GridSkeleton />

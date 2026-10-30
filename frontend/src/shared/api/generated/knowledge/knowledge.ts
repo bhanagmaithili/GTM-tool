@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DataRoomKnowledge,
   HTTPValidationError,
   KnowledgeBriefWrite,
   KnowledgeHit,
@@ -41,6 +42,107 @@ import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * What Zippy has read from the Data room: how many assets and files, when, and what it couldn't open.
+ * @summary Get Data Room Knowledge
+ */
+export const getGetDataRoomKnowledgeUrl = () => {
+
+
+  
+
+  return `/api/v2/knowledge/data-room`
+}
+
+export const getDataRoomKnowledge = async ( options?: RequestInit): Promise<DataRoomKnowledge> => {
+  
+  return apiFetch<DataRoomKnowledge>(getGetDataRoomKnowledgeUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetDataRoomKnowledgeQueryKey = () => {
+    return [
+    `/api/v2/knowledge/data-room`
+    ] as const;
+    }
+
+    
+export const getGetDataRoomKnowledgeQueryOptions = <TData = Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDataRoomKnowledgeQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDataRoomKnowledge>>> = ({ signal }) => getDataRoomKnowledge({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDataRoomKnowledgeQueryResult = NonNullable<Awaited<ReturnType<typeof getDataRoomKnowledge>>>
+export type GetDataRoomKnowledgeQueryError = unknown
+
+
+export function useGetDataRoomKnowledge<TData = Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDataRoomKnowledge>>,
+          TError,
+          Awaited<ReturnType<typeof getDataRoomKnowledge>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDataRoomKnowledge<TData = Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDataRoomKnowledge>>,
+          TError,
+          Awaited<ReturnType<typeof getDataRoomKnowledge>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDataRoomKnowledge<TData = Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Data Room Knowledge
+ */
+
+export function useGetDataRoomKnowledge<TData = Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataRoomKnowledge>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDataRoomKnowledgeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 

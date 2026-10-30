@@ -141,7 +141,9 @@ def brief_used(rows: list[SourceRecord]) -> dict[str, int]:
 
 
 async def library(session: AsyncSession, actor: Actor) -> KnowledgeLibrary:
-    rows = [row for row in await session.scalars(select(SourceRecord).order_by(SourceRecord.created_at.desc())) if can_see(actor, row)]
+    # The Data room's files are read by themselves (gtm.modules.knowledge.dataroom) and shown on the Data room page, not here.
+    query = select(SourceRecord).where(SourceRecord.origin != "dataroom").order_by(SourceRecord.created_at.desc())
+    rows = [row for row in await session.scalars(query) if can_see(actor, row)]
     people = await _people(session, rows)
     return KnowledgeLibrary(
         items=[_view(row, people) for row in rows], can_edit=can_edit(actor), kinds=await picklists.options(session, ENTITY, "kind"),

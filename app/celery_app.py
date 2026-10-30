@@ -138,6 +138,11 @@ celery_app.conf.update(
             "task": "app.tasks.knowledge_sources.resync_knowledge_sources",
             "schedule": 1800,  # every 30 minutes
         },
+        # The Data room's sheets and the files they list, read into team knowledge for Zippy (unchanged files aren't downloaded).
+        "read-data-room": {
+            "task": "app.tasks.knowledge_sources.read_data_room",
+            "schedule": 21600,  # every 6 hours
+        },
         # The alert rules the Head of Sales switches on (Settings → Alerts). Hourly:
         # each alert says itself once, so a run that finds nothing new sends nothing.
         "run-alert-rules-hourly": {
