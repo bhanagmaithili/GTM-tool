@@ -35,6 +35,8 @@ class Studio(Protocol):
 
     async def workflow_exists(self, workflow_id: str) -> bool | None: ...
 
+    async def answer_gate(self, execution_id: str, answer: str) -> None: ...
+
 
 class StudioClient:
     def __init__(self, base_url: str, token: str, transport: httpx.AsyncBaseTransport | None = None) -> None:
@@ -86,3 +88,14 @@ class StudioClient:
         if response.status_code == 404:
             return False
         return True if response.status_code < 300 else None
+
+    async def answer_gate(self, execution_id: str, answer: str) -> None:
+        """Answer a paused review gate, which resumes the workflow.
+
+        The spec leaves the resume API to be confirmed with the Studio team (section 13), so this path and body are our
+        best guess, kept here so the confirmed ones are a one-place change. Until then a refusal only means the
+        reviewer's decision stays queued for delivery; nothing is lost.
+        """
+        response = await self._call("POST", "/api/workflows/executions/resume", body={"id": execution_id, "input": answer})
+        if response.status_code >= 400:
+            raise StudioError(f"Studio answered {response.status_code} when answering a review gate")

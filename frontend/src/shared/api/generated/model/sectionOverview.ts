@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { SectionOverviewIgnoreDefaults } from './sectionOverviewIgnoreDefaults';
 import type { MotionOverview } from './motionOverview';
 import type { SectionOverviewSection } from './sectionOverviewSection';
 import type { SectionOverviewTestDefaults } from './sectionOverviewTestDefaults';
@@ -13,6 +14,8 @@ export interface SectionOverview {
   can_set_up: boolean;
   /** The CRM has credentials for Studio. */
   connected: boolean;
+  /** When an ignored account comes back, per reason that has a window. */
+  ignore_defaults: SectionOverviewIgnoreDefaults;
   label: string;
   motions: MotionOverview[];
   section: SectionOverviewSection;

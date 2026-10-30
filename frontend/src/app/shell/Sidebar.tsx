@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { useGetMyDayCount } from "@/shared/api/generated/my-day/my-day";
+import { useGetSourcingBadges } from "@/shared/api/generated/sourcing/sourcing";
 import { cn } from "@/shared/lib/cn";
 import { useCan, useMe } from "@/shared/session/me";
 import { Button, Kbd, Tooltip } from "@/shared/ui";
@@ -71,6 +72,9 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
   const zippy = useZippy();
   const canManageTeam = useCan("manage_users");
   const { data: me } = useMe();
+  const reviewsSales = useCan("review_sales_sourcing");
+  const reviewsPartners = useCan("review_partner_sourcing");
+  const sourcing = useGetSourcingBadges({ query: { enabled: reviewsSales || reviewsPartners, refetchInterval: 60_000 } });
   // What "Do now" lists (due by tonight, up to a week late), not every open task: a number worth acting on.
   const due = useGetMyDayCount({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { query: { refetchInterval: 60_000, refetchOnWindowFocus: true, staleTime: 30_000 } });
 
@@ -133,7 +137,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
                   collapsed={collapsed}
                   to={item.to}
                   active={isActive(item, pathname)}
-                  count={item.badge === "due" ? due.data?.due_now : undefined}
+                  count={item.badge === "due" ? due.data?.due_now : item.badge === "sales_sourcing" ? sourcing.data?.sales : item.badge === "partner_sourcing" ? sourcing.data?.partner : undefined}
                   onClick={onNavigate}
                 />
               ))}

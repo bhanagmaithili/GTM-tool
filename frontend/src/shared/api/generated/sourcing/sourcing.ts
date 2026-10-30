@@ -24,17 +24,27 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountIds,
+  AssignAccounts,
+  BacklogOverview,
+  BacklogPage,
+  CommentOnAccounts,
+  DismissAccounts,
   ExportSourcingQueueParams,
   GetKnownDomainsParams,
+  GetSourcingBacklogOverviewParams,
   GetSourcingOverviewParams,
   GetSourcingQueueFacetsParams,
   HTTPValidationError,
+  IgnoreAccounts,
   KnownDomain,
+  ListSourcingBacklogParams,
   ListSourcingQueueParams,
   ListSourcingRunsParams,
   MotionChange,
   QueueFacets,
   QueuePage,
+  ReviewResult,
   RunPage,
   RunRead,
   RunStart,
@@ -42,7 +52,9 @@ import type {
   SlotChange,
   SlotCheck,
   SlotCreate,
+  SnoozeAccounts,
   SourcedAccountDetail,
+  SourcingBadges,
   SourcingSettingsView,
   WindowsChange
 } from '.././model';
@@ -51,6 +63,636 @@ import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * @summary List Sourcing Backlog
+ */
+export const getListSourcingBacklogUrl = (params: ListSourcingBacklogParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/sourcing/backlog?${stringifiedParams}` : `/api/v2/sourcing/backlog`
+}
+
+export const listSourcingBacklog = async (params: ListSourcingBacklogParams, options?: RequestInit): Promise<BacklogPage> => {
+  
+  return apiFetch<BacklogPage>(getListSourcingBacklogUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListSourcingBacklogQueryKey = (params?: ListSourcingBacklogParams,) => {
+    return [
+    `/api/v2/sourcing/backlog`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListSourcingBacklogQueryOptions = <TData = Awaited<ReturnType<typeof listSourcingBacklog>>, TError = HTTPValidationError>(params: ListSourcingBacklogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourcingBacklog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSourcingBacklogQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSourcingBacklog>>> = ({ signal }) => listSourcingBacklog(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSourcingBacklog>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSourcingBacklogQueryResult = NonNullable<Awaited<ReturnType<typeof listSourcingBacklog>>>
+export type ListSourcingBacklogQueryError = HTTPValidationError
+
+
+export function useListSourcingBacklog<TData = Awaited<ReturnType<typeof listSourcingBacklog>>, TError = HTTPValidationError>(
+ params: ListSourcingBacklogParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourcingBacklog>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSourcingBacklog>>,
+          TError,
+          Awaited<ReturnType<typeof listSourcingBacklog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSourcingBacklog<TData = Awaited<ReturnType<typeof listSourcingBacklog>>, TError = HTTPValidationError>(
+ params: ListSourcingBacklogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourcingBacklog>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSourcingBacklog>>,
+          TError,
+          Awaited<ReturnType<typeof listSourcingBacklog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSourcingBacklog<TData = Awaited<ReturnType<typeof listSourcingBacklog>>, TError = HTTPValidationError>(
+ params: ListSourcingBacklogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourcingBacklog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Sourcing Backlog
+ */
+
+export function useListSourcingBacklog<TData = Awaited<ReturnType<typeof listSourcingBacklog>>, TError = HTTPValidationError>(
+ params: ListSourcingBacklogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourcingBacklog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSourcingBacklogQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Give these to an AE now. The account's owner is written and the AE told within a minute.
+ * @summary Assign Sourced Accounts
+ */
+export const getAssignSourcedAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/backlog/assign`
+}
+
+export const assignSourcedAccounts = async (assignAccounts: AssignAccounts, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getAssignSourcedAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      assignAccounts,)
+  }
+);}
+
+
+
+
+export const getAssignSourcedAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignSourcedAccounts>>, TError,{data: AssignAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignSourcedAccounts>>, TError,{data: AssignAccounts}, TContext> => {
+
+const mutationKey = ['assignSourcedAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignSourcedAccounts>>, {data: AssignAccounts}> = (props) => {
+          const {data} = props ?? {};
+
+          return  assignSourcedAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignSourcedAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof assignSourcedAccounts>>>
+    export type AssignSourcedAccountsMutationBody = AssignAccounts
+    export type AssignSourcedAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Assign Sourced Accounts
+ */
+export const useAssignSourcedAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignSourcedAccounts>>, TError,{data: AssignAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof assignSourcedAccounts>>,
+        TError,
+        {data: AssignAccounts},
+        TContext
+      > => {
+
+      const mutationOptions = getAssignSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Dismiss Sourced Accounts
+ */
+export const getDismissSourcedAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/backlog/dismiss`
+}
+
+export const dismissSourcedAccounts = async (dismissAccounts: DismissAccounts, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getDismissSourcedAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      dismissAccounts,)
+  }
+);}
+
+
+
+
+export const getDismissSourcedAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissSourcedAccounts>>, TError,{data: DismissAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissSourcedAccounts>>, TError,{data: DismissAccounts}, TContext> => {
+
+const mutationKey = ['dismissSourcedAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissSourcedAccounts>>, {data: DismissAccounts}> = (props) => {
+          const {data} = props ?? {};
+
+          return  dismissSourcedAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissSourcedAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof dismissSourcedAccounts>>>
+    export type DismissSourcedAccountsMutationBody = DismissAccounts
+    export type DismissSourcedAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Dismiss Sourced Accounts
+ */
+export const useDismissSourcedAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissSourcedAccounts>>, TError,{data: DismissAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissSourcedAccounts>>,
+        TError,
+        {data: DismissAccounts},
+        TContext
+      > => {
+
+      const mutationOptions = getDismissSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Counts, the action items card, the floor and the quarterly assignment window.
+ * @summary Get Sourcing Backlog Overview
+ */
+export const getGetSourcingBacklogOverviewUrl = (params: GetSourcingBacklogOverviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/sourcing/backlog/overview?${stringifiedParams}` : `/api/v2/sourcing/backlog/overview`
+}
+
+export const getSourcingBacklogOverview = async (params: GetSourcingBacklogOverviewParams, options?: RequestInit): Promise<BacklogOverview> => {
+  
+  return apiFetch<BacklogOverview>(getGetSourcingBacklogOverviewUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetSourcingBacklogOverviewQueryKey = (params?: GetSourcingBacklogOverviewParams,) => {
+    return [
+    `/api/v2/sourcing/backlog/overview`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetSourcingBacklogOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError = HTTPValidationError>(params: GetSourcingBacklogOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSourcingBacklogOverviewQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSourcingBacklogOverview>>> = ({ signal }) => getSourcingBacklogOverview(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSourcingBacklogOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getSourcingBacklogOverview>>>
+export type GetSourcingBacklogOverviewQueryError = HTTPValidationError
+
+
+export function useGetSourcingBacklogOverview<TData = Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError = HTTPValidationError>(
+ params: GetSourcingBacklogOverviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourcingBacklogOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getSourcingBacklogOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSourcingBacklogOverview<TData = Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError = HTTPValidationError>(
+ params: GetSourcingBacklogOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourcingBacklogOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getSourcingBacklogOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSourcingBacklogOverview<TData = Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError = HTTPValidationError>(
+ params: GetSourcingBacklogOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Sourcing Backlog Overview
+ */
+
+export function useGetSourcingBacklogOverview<TData = Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError = HTTPValidationError>(
+ params: GetSourcingBacklogOverviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBacklogOverview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSourcingBacklogOverviewQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Snooze Sourced Accounts
+ */
+export const getSnoozeSourcedAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/backlog/snooze`
+}
+
+export const snoozeSourcedAccounts = async (snoozeAccounts: SnoozeAccounts, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getSnoozeSourcedAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      snoozeAccounts,)
+  }
+);}
+
+
+
+
+export const getSnoozeSourcedAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snoozeSourcedAccounts>>, TError,{data: SnoozeAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof snoozeSourcedAccounts>>, TError,{data: SnoozeAccounts}, TContext> => {
+
+const mutationKey = ['snoozeSourcedAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof snoozeSourcedAccounts>>, {data: SnoozeAccounts}> = (props) => {
+          const {data} = props ?? {};
+
+          return  snoozeSourcedAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SnoozeSourcedAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof snoozeSourcedAccounts>>>
+    export type SnoozeSourcedAccountsMutationBody = SnoozeAccounts
+    export type SnoozeSourcedAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Snooze Sourced Accounts
+ */
+export const useSnoozeSourcedAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snoozeSourcedAccounts>>, TError,{data: SnoozeAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof snoozeSourcedAccounts>>,
+        TError,
+        {data: SnoozeAccounts},
+        TContext
+      > => {
+
+      const mutationOptions = getSnoozeSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The sidebar's counts. A section this person can't see counts nothing.
+ * @summary Get Sourcing Badges
+ */
+export const getGetSourcingBadgesUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/badges`
+}
+
+export const getSourcingBadges = async ( options?: RequestInit): Promise<SourcingBadges> => {
+  
+  return apiFetch<SourcingBadges>(getGetSourcingBadgesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetSourcingBadgesQueryKey = () => {
+    return [
+    `/api/v2/sourcing/badges`
+    ] as const;
+    }
+
+    
+export const getGetSourcingBadgesQueryOptions = <TData = Awaited<ReturnType<typeof getSourcingBadges>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBadges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSourcingBadgesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSourcingBadges>>> = ({ signal }) => getSourcingBadges({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSourcingBadges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSourcingBadgesQueryResult = NonNullable<Awaited<ReturnType<typeof getSourcingBadges>>>
+export type GetSourcingBadgesQueryError = unknown
+
+
+export function useGetSourcingBadges<TData = Awaited<ReturnType<typeof getSourcingBadges>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBadges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourcingBadges>>,
+          TError,
+          Awaited<ReturnType<typeof getSourcingBadges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSourcingBadges<TData = Awaited<ReturnType<typeof getSourcingBadges>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBadges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourcingBadges>>,
+          TError,
+          Awaited<ReturnType<typeof getSourcingBadges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSourcingBadges<TData = Awaited<ReturnType<typeof getSourcingBadges>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBadges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Sourcing Badges
+ */
+
+export function useGetSourcingBadges<TData = Awaited<ReturnType<typeof getSourcingBadges>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcingBadges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSourcingBadgesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Get Review Comment Audio
+ */
+export const getGetReviewCommentAudioUrl = (commentId: string,) => {
+
+
+  
+
+  return `/api/v2/sourcing/comments/${commentId}/audio`
+}
+
+export const getReviewCommentAudio = async (commentId: string, options?: RequestInit): Promise<Blob> => {
+  
+  return apiFetch<Blob>(getGetReviewCommentAudioUrl(commentId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetReviewCommentAudioQueryKey = (commentId?: string,) => {
+    return [
+    `/api/v2/sourcing/comments/${commentId}/audio`
+    ] as const;
+    }
+
+    
+export const getGetReviewCommentAudioQueryOptions = <TData = Awaited<ReturnType<typeof getReviewCommentAudio>>, TError = HTTPValidationError>(commentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewCommentAudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReviewCommentAudioQueryKey(commentId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReviewCommentAudio>>> = ({ signal }) => getReviewCommentAudio(commentId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(commentId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReviewCommentAudio>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReviewCommentAudioQueryResult = NonNullable<Awaited<ReturnType<typeof getReviewCommentAudio>>>
+export type GetReviewCommentAudioQueryError = HTTPValidationError
+
+
+export function useGetReviewCommentAudio<TData = Awaited<ReturnType<typeof getReviewCommentAudio>>, TError = HTTPValidationError>(
+ commentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewCommentAudio>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewCommentAudio>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewCommentAudio>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewCommentAudio<TData = Awaited<ReturnType<typeof getReviewCommentAudio>>, TError = HTTPValidationError>(
+ commentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewCommentAudio>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReviewCommentAudio>>,
+          TError,
+          Awaited<ReturnType<typeof getReviewCommentAudio>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReviewCommentAudio<TData = Awaited<ReturnType<typeof getReviewCommentAudio>>, TError = HTTPValidationError>(
+ commentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewCommentAudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Review Comment Audio
+ */
+
+export function useGetReviewCommentAudio<TData = Awaited<ReturnType<typeof getReviewCommentAudio>>, TError = HTTPValidationError>(
+ commentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReviewCommentAudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReviewCommentAudioQueryOptions(commentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 
@@ -378,6 +1020,150 @@ export function useListSourcingQueue<TData = Awaited<ReturnType<typeof listSourc
 
 
 /**
+ * Move these to Account Backlog.
+ * @summary Approve Sourced Accounts
+ */
+export const getApproveSourcedAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/queue/approve`
+}
+
+export const approveSourcedAccounts = async (accountIds: AccountIds, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getApproveSourcedAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      accountIds,)
+  }
+);}
+
+
+
+
+export const getApproveSourcedAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveSourcedAccounts>>, TError,{data: AccountIds}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveSourcedAccounts>>, TError,{data: AccountIds}, TContext> => {
+
+const mutationKey = ['approveSourcedAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveSourcedAccounts>>, {data: AccountIds}> = (props) => {
+          const {data} = props ?? {};
+
+          return  approveSourcedAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveSourcedAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof approveSourcedAccounts>>>
+    export type ApproveSourcedAccountsMutationBody = AccountIds
+    export type ApproveSourcedAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Sourced Accounts
+ */
+export const useApproveSourcedAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveSourcedAccounts>>, TError,{data: AccountIds}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveSourcedAccounts>>,
+        TError,
+        {data: AccountIds},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Ask Studio to look at these again, with what should change.
+ * @summary Comment On Sourced Accounts
+ */
+export const getCommentOnSourcedAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/queue/comment`
+}
+
+export const commentOnSourcedAccounts = async (commentOnAccounts: CommentOnAccounts, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getCommentOnSourcedAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      commentOnAccounts,)
+  }
+);}
+
+
+
+
+export const getCommentOnSourcedAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnSourcedAccounts>>, TError,{data: CommentOnAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentOnSourcedAccounts>>, TError,{data: CommentOnAccounts}, TContext> => {
+
+const mutationKey = ['commentOnSourcedAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentOnSourcedAccounts>>, {data: CommentOnAccounts}> = (props) => {
+          const {data} = props ?? {};
+
+          return  commentOnSourcedAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentOnSourcedAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof commentOnSourcedAccounts>>>
+    export type CommentOnSourcedAccountsMutationBody = CommentOnAccounts
+    export type CommentOnSourcedAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Comment On Sourced Accounts
+ */
+export const useCommentOnSourcedAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentOnSourcedAccounts>>, TError,{data: CommentOnAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentOnSourcedAccounts>>,
+        TError,
+        {data: CommentOnAccounts},
+        TContext
+      > => {
+
+      const mutationOptions = getCommentOnSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The queue as CSV, with its filters and order. Every export is logged.
  * @summary Export Sourcing Queue
  */
@@ -563,6 +1349,78 @@ export function useGetSourcingQueueFacets<TData = Awaited<ReturnType<typeof getS
 
 
 /**
+ * Keep these out of research until their review date, or for good if they have none.
+ * @summary Ignore Sourced Accounts
+ */
+export const getIgnoreSourcedAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/queue/ignore`
+}
+
+export const ignoreSourcedAccounts = async (ignoreAccounts: IgnoreAccounts, options?: RequestInit): Promise<ReviewResult> => {
+  
+  return apiFetch<ReviewResult>(getIgnoreSourcedAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      ignoreAccounts,)
+  }
+);}
+
+
+
+
+export const getIgnoreSourcedAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreSourcedAccounts>>, TError,{data: IgnoreAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof ignoreSourcedAccounts>>, TError,{data: IgnoreAccounts}, TContext> => {
+
+const mutationKey = ['ignoreSourcedAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ignoreSourcedAccounts>>, {data: IgnoreAccounts}> = (props) => {
+          const {data} = props ?? {};
+
+          return  ignoreSourcedAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IgnoreSourcedAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof ignoreSourcedAccounts>>>
+    export type IgnoreSourcedAccountsMutationBody = IgnoreAccounts
+    export type IgnoreSourcedAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Ignore Sourced Accounts
+ */
+export const useIgnoreSourcedAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreSourcedAccounts>>, TError,{data: IgnoreAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof ignoreSourcedAccounts>>,
+        TError,
+        {data: IgnoreAccounts},
+        TContext
+      > => {
+
+      const mutationOptions = getIgnoreSourcedAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get Sourcing Account
  */
 export const getGetSourcingAccountUrl = (accountId: string,) => {

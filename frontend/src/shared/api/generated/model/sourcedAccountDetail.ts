@@ -9,6 +9,7 @@ import type { SourcedAccountDetailCategory } from './sourcedAccountDetailCategor
 import type { SourcedAccountDetailChannel } from './sourcedAccountDetailChannel';
 import type { SourcedAccountDetailCompanyId } from './sourcedAccountDetailCompanyId';
 import type { SourcedAccountDetailConfidence } from './sourcedAccountDetailConfidence';
+import type { GateDelivery } from './gateDelivery';
 import type { SourcedAccountDetailDuplicateOfId } from './sourcedAccountDetailDuplicateOfId';
 import type { SourcedAccountDetailDuplicateOfName } from './sourcedAccountDetailDuplicateOfName';
 import type { SourcedAccountDetailEmployees } from './sourcedAccountDetailEmployees';
@@ -25,6 +26,8 @@ import type { SourcedAccountDetailReason } from './sourcedAccountDetailReason';
 import type { SourcedAccountDetailResearch } from './sourcedAccountDetailResearch';
 import type { SourcedAccountDetailResearchHistoryItem } from './sourcedAccountDetailResearchHistoryItem';
 import type { SourcedAccountDetailReviewAfter } from './sourcedAccountDetailReviewAfter';
+import type { SourcedAccountDetailReviewLoopError } from './sourcedAccountDetailReviewLoopError';
+import type { SourcedAccountDetailReviewLoopState } from './sourcedAccountDetailReviewLoopState';
 import type { SourcedAccountDetailRound } from './sourcedAccountDetailRound';
 import type { SourcedAccountDetailRoute } from './sourcedAccountDetailRoute';
 import type { SourcedAccountDetailRoutingNotesItem } from './sourcedAccountDetailRoutingNotesItem';
@@ -32,6 +35,7 @@ import type { SourcedAccountDetailRunId } from './sourcedAccountDetailRunId';
 import type { SourcedAccountDetailSection } from './sourcedAccountDetailSection';
 import type { SourcedAccountDetailSourceId } from './sourcedAccountDetailSourceId';
 import type { SourcedAccountDetailSourceUrl } from './sourcedAccountDetailSourceUrl';
+import type { ReviewComment } from './reviewComment';
 import type { SourcedAccountDetailTier } from './sourcedAccountDetailTier';
 import type { SourcedAccountDetailVerdict } from './sourcedAccountDetailVerdict';
 
@@ -39,10 +43,13 @@ export interface SourcedAccountDetail {
   careers: SourcedAccountDetailCareers;
   category: SourcedAccountDetailCategory;
   channel: SourcedAccountDetailChannel;
+  /** How many comments its thread has. */
+  comments?: number;
   company_id: SourcedAccountDetailCompanyId;
   company_name: string;
   confidence: SourcedAccountDetailConfidence;
   created_at: string;
+  deliveries: GateDelivery[];
   domain: string;
   duplicate_of_id: SourcedAccountDetailDuplicateOfId;
   duplicate_of_name: SourcedAccountDetailDuplicateOfName;
@@ -67,6 +74,9 @@ export interface SourcedAccountDetail {
   research_history: SourcedAccountDetailResearchHistoryItem[];
   returning: boolean;
   review_after: SourcedAccountDetailReviewAfter;
+  review_loop_error: SourcedAccountDetailReviewLoopError;
+  review_loop_state: SourcedAccountDetailReviewLoopState;
+  review_round: number;
   round: SourcedAccountDetailRound;
   route: SourcedAccountDetailRoute;
   routing_notes: SourcedAccountDetailRoutingNotesItem[];
@@ -75,6 +85,7 @@ export interface SourcedAccountDetail {
   source_id: SourcedAccountDetailSourceId;
   source_url: SourcedAccountDetailSourceUrl;
   status: string;
+  thread: ReviewComment[];
   tier: SourcedAccountDetailTier;
   verdict: SourcedAccountDetailVerdict;
 }

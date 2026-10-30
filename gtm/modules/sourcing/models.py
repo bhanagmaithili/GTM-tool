@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -48,8 +48,72 @@ class SourcingAccountRecord(Base):
     duplicate_of_name: Mapped[str | None] = mapped_column(String)
     routing_notes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     is_test: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The account's own review workflow in Studio. "pending": the tick starts it; "none": it never has one.
+    review_execution_id: Mapped[str | None] = mapped_column(String)
+    review_loop_state: Mapped[str] = mapped_column(String(16), default="none")
+    review_loop_error: Mapped[str | None] = mapped_column(Text)
+    review_round: Mapped[int] = mapped_column(Integer, default=1)
+    last_resubmit_key: Mapped[str | None] = mapped_column(String)
+    # Set by intent tracking; the backlog's action items card reads them.
+    high_intent: Mapped[bool] = mapped_column(Boolean, default=False)
+    high_intent_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    intent_trend: Mapped[str | None] = mapped_column(String)
+    snoozed_until: Mapped[date | None] = mapped_column(Date)
+    dismissed_reason: Mapped[str | None] = mapped_column(Text)
+    backlog_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # When the account's owner was written and the AE told. Empty on an assigned row: the tick still has it to do.
+    assign_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ReviewCommentRecord(Base):
+    """One comment on a researched account. A spoken one has no text until it's transcribed."""
+
+    __tablename__ = "review_comments"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    sourcing_account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sourcing_accounts.id", ondelete="CASCADE"))
+    author_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    type: Mapped[str] = mapped_column(String(8))
+    # "comment" asks Studio to look again; "note" sits alongside a decision and is only for people.
+    purpose: Mapped[str] = mapped_column(String(8), default="comment")
+    text: Mapped[str | None] = mapped_column(Text)
+    audio_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sourcing_comment_audio.id", ondelete="SET NULL"))
+    transcript_status: Mapped[str] = mapped_column(String(8), default="none")
+    transcript_error: Mapped[str | None] = mapped_column(Text)
+    round: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class CommentAudioRecord(Base):
+    """A recording. One can back several comments, when spoken over a bulk selection."""
+
+    __tablename__ = "sourcing_comment_audio"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    content_type: Mapped[str] = mapped_column(String)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    uploaded_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class GateAnswerRecord(Base):
+    """A reviewer's decision on its way to Studio: saved at once, delivered by the tick, retried until taken."""
+
+    __tablename__ = "studio_gate_answers"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    sourcing_account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sourcing_accounts.id", ondelete="CASCADE"))
+    event: Mapped[str] = mapped_column(String(32))
+    answer: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(8), default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class SourcingOtherRecord(Base):

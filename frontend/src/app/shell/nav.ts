@@ -49,8 +49,8 @@ export interface NavItem {
   to: string;
   /** Other paths that belong to this item, so it stays highlighted on its records. */
   also?: string[];
-  /** "due": what My day's "Do now" lists. */
-  badge?: "due";
+  /** "due": what My day's "Do now" lists. The others: accounts in that section's backlog needing an owner on priority. */
+  badge?: "due" | "sales_sourcing" | "partner_sourcing";
   /** Only for admins and people with this permission. */
   capability?: string;
 }
@@ -80,8 +80,8 @@ export const NAV: NavGroup[] = [
   {
     label: "Sourcing",
     items: [
-      { label: "Sales sourcing", icon: Radar, to: "/sales-sourcing", capability: "review_sales_sourcing" },
-      { label: "Partner sourcing", icon: Radar, to: "/partner-sourcing", capability: "review_partner_sourcing" },
+      { label: "Sales sourcing", icon: Radar, to: "/sales-sourcing", capability: "review_sales_sourcing", badge: "sales_sourcing" },
+      { label: "Partner sourcing", icon: Radar, to: "/partner-sourcing", capability: "review_partner_sourcing", badge: "partner_sourcing" },
     ],
   },
   {

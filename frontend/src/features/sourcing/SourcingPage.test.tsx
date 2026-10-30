@@ -12,6 +12,7 @@ vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), u
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ isLoading: false }), useCan: () => state.can }));
 vi.mock("./ResearchQueue", () => ({ ResearchQueue: ({ motion }: { motion: string }) => <div>Queue for {motion}</div> }));
 vi.mock("./RunLog", () => ({ RunLog: () => null }));
+vi.mock("./BacklogTab", () => ({ BacklogTab: ({ section }: { section: string }) => <div>Backlog for {section}</div> }));
 vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   useGetSourcingOverview: (_params: unknown, options: { query: { enabled: boolean } }) => {
     state.enabled.push(options.query.enabled);
@@ -27,7 +28,7 @@ const motion = (fields: Partial<SectionOverview["motions"][number]>) =>
   ({ motion: "M1", label: "M1 Enterprise", pending_review: 0, resubmitted: 0, possible_duplicates: 0, test_rows: 0, active_run: null, last_run: null, run_time: "09:00", timezone: "UTC", schedule_on: false, target_qualified: 20, max_researched: 60, max_rounds: 6, ...fields }) as SectionOverview["motions"][number];
 
 const view = (fields: Partial<SectionOverview> = {}): SectionOverview => ({
-  section: "sales", label: "Sales Account Sourcing", connected: true, can_run: true, can_set_up: false, test_defaults: { target_qualified: 5, max_researched: 15, max_rounds: 4 },
+  section: "sales", label: "Sales Account Sourcing", connected: true, can_run: true, can_set_up: false, test_defaults: { target_qualified: 5, max_researched: 15, max_rounds: 4 }, ignore_defaults: { not_a_fit: "2027-04-30", review_later: "2027-01-30" },
   motions: [motion({ pending_review: 3 }), motion({ motion: "M2", label: "M2 Mid-market & SMB" })], ...fields,
 });
 
@@ -66,6 +67,14 @@ describe("Sourcing page", () => {
   it("opens the motion the link names", () => {
     show("/sales-sourcing?motion=M2");
     expect(screen.getByText("Queue for M2")).toBeTruthy();
+  });
+
+  it("opens Account Backlog from the link, in place of the queues and research buttons", () => {
+    show("/sales-sourcing?tab=backlog");
+    expect(screen.getByText("Backlog for sales")).toBeTruthy();
+    expect(screen.queryByText("Queue for M1")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Find new accounts/ })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Account Backlog" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("says when Studio isn't connected", () => {

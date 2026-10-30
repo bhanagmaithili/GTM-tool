@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from gtm.modules.sourcing.vocabulary import Motion, Section
+from gtm.modules.sourcing.vocabulary import IgnoreReason, Motion, Section
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -103,6 +103,8 @@ class QueueRow(BaseModel):
     key_signals: list[str]
     careers: dict[str, Any] | None
     round: int | None
+    review_round: int
+    comments: int = Field(0, description="How many comments its thread has.")
     created_at: UtcDatetime
 
 
@@ -113,12 +115,65 @@ class QueuePage(BaseModel):
     offset: int
 
 
+class ReviewComment(BaseModel):
+    id: uuid.UUID
+    type: Literal["text", "voice"]
+    purpose: Literal["comment", "note"]
+    text: str | None
+    author: PersonRef | None
+    round: int
+    has_audio: bool
+    transcript_status: Literal["none", "pending", "done", "failed"]
+    transcript_error: str | None
+    created_at: UtcDatetime
+
+
+class GateDelivery(BaseModel):
+    """A decision on its way to Studio."""
+
+    event: str
+    answer: str
+    status: Literal["pending", "sent", "failed", "skipped"]
+    attempts: int
+    last_error: str | None
+    created_at: UtcDatetime
+    sent_at: UtcDatetime | None
+
+
 class SourcedAccountDetail(QueueRow):
     research: dict[str, Any]
     research_history: list[dict[str, Any]]
     past_context: dict[str, Any] | None
     review_after: date | None
     ignore_reason: str | None
+    review_loop_state: Literal["none", "pending", "started", "failed"]
+    review_loop_error: str | None
+    thread: list[ReviewComment]
+    deliveries: list[GateDelivery]
+
+
+class AccountIds(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+
+
+class IgnoreAccounts(AccountIds):
+    reason: IgnoreReason
+    review_after: date | None = Field(default=None, description="Review later only; it defaults to the workspace's window.")
+    comment: str | None = None
+
+
+class CommentOnAccounts(AccountIds):
+    text: str = Field(min_length=1, max_length=20000)
+
+
+class SkippedAccount(BaseModel):
+    company: str
+    reason: str
+
+
+class ReviewResult(BaseModel):
+    changed: int
+    skipped: list[SkippedAccount]
 
 
 class QueueFacets(BaseModel):
@@ -149,6 +204,7 @@ class MotionOverview(BaseModel):
 class SectionOverview(BaseModel):
     section: Section
     label: str
+    ignore_defaults: dict[str, date] = Field(description="When an ignored account comes back, per reason that has a window.")
     connected: bool = Field(description="The CRM has credentials for Studio.")
     can_run: bool
     can_set_up: bool
@@ -238,6 +294,91 @@ class SlotCreate(BaseModel):
     kind: Literal["workflow", "agent"] = "workflow"
     studio_id: str | None = None
     schedule: str | None = None
+
+
+BacklogView = Literal["unassigned", "snoozed", "assigned", "dismissed"]
+BacklogSort = Literal["rank", "oldest", "company"]
+
+
+class BacklogRow(BaseModel):
+    id: uuid.UUID
+    section: Section
+    motion: Motion
+    domain: str
+    company_name: str
+    company_id: uuid.UUID | None
+    status: str
+    tier: str | None
+    icp_fit: int | None
+    intent: int | None
+    intent_trend: str | None
+    latest_signals: list[str]
+    days_in_backlog: int | None
+    suggested_ae: PersonRef | None
+    assigned_ae: PersonRef | None
+    assigned_at: UtcDatetime | None
+    snoozed_until: date | None
+    dismissed_reason: str | None
+    high_intent: bool
+    returning: bool
+
+
+class BacklogPage(BaseModel):
+    items: list[BacklogRow]
+    total: int
+    limit: int
+    offset: int
+
+
+class ActionItem(BaseModel):
+    """A backlog account intent tracking says is hot, with nobody to act on it."""
+
+    id: uuid.UUID
+    company_name: str
+    domain: str
+    motion: Motion
+    trigger: str
+    why_now: str | None
+    evidence_url: str | None
+    suggested_ae: PersonRef | None
+
+
+class AssignmentWindow(BaseModel):
+    open: bool = Field(description="It's within two weeks of the quarter's end, so it's time to assign the backlog.")
+    quarter: str
+    opens_on: date
+    closes_on: date
+
+
+class BacklogOverview(BaseModel):
+    section: Section
+    unassigned: int
+    snoozed: int
+    assigned: int
+    dismissed: int
+    floor: int
+    below_floor: bool
+    window: AssignmentWindow
+    action_items: list[ActionItem]
+
+
+class SourcingBadges(BaseModel):
+    """Backlog accounts needing an owner on priority, per section this person may see."""
+
+    sales: int
+    partner: int
+
+
+class AssignAccounts(AccountIds):
+    ae_id: uuid.UUID
+
+
+class SnoozeAccounts(AccountIds):
+    until: date
+
+
+class DismissAccounts(AccountIds):
+    reason: str = Field(min_length=1, max_length=2000)
 
 
 class SlotCheck(BaseModel):

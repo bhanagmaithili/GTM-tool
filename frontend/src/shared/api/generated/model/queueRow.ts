@@ -34,6 +34,8 @@ export interface QueueRow {
   careers: QueueRowCareers;
   category: QueueRowCategory;
   channel: QueueRowChannel;
+  /** How many comments its thread has. */
+  comments?: number;
   company_id: QueueRowCompanyId;
   company_name: string;
   confidence: QueueRowConfidence;
@@ -57,6 +59,7 @@ export interface QueueRow {
   possible_duplicate: boolean;
   reason: QueueRowReason;
   returning: boolean;
+  review_round: number;
   round: QueueRowRound;
   route: QueueRowRoute;
   routing_notes: QueueRowRoutingNotesItem[];

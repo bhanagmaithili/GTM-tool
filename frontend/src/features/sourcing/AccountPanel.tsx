@@ -1,10 +1,14 @@
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { useGetSourcingAccount } from "@/shared/api/generated/sourcing/sourcing";
-import { Badge, Dialog, ErrorState, KeyValue, Skeleton, Tag } from "@/shared/ui";
+import { approveSourcedAccounts, useGetSourcingAccount } from "@/shared/api/generated/sourcing/sourcing";
+import { Badge, Button, Dialog, ErrorState, KeyValue, Skeleton, Tag } from "@/shared/ui";
 import { LinkedText } from "./LinkedText";
+import { latestDiff } from "./researchDiff";
+import { CommentDialog, IgnoreDialog } from "./ReviewDialogs";
+import { StudioDeliveries, ReviewThread } from "./ReviewThread";
 import { tierColor, verdictTone } from "./runLabels";
+import { reportError, reportResult, useRefreshSourcing } from "./useRefreshSourcing";
 
 interface PastDeal {
   name?: string;
@@ -109,13 +113,57 @@ function PastContext({ context }: { context: { deals?: PastDeal[]; sourcing?: Pa
   );
 }
 
-/** One researched account in full. Reviewing it (approve, ignore, comment) comes with the review loop. */
-export function AccountPanel({ accountId, onClose }: { accountId: string | null; onClose: () => void }) {
-  const query = useGetSourcingAccount(accountId ?? "", { query: { enabled: Boolean(accountId) } });
+const STATUS_LABEL: Record<string, string> = { rework_requested: "With Studio for rework", resubmitted: "Resubmitted", approved: "Approved", ignored: "Ignored", backlog: "In backlog", assigned: "Assigned", snoozed: "Snoozed", dismissed: "Dismissed" };
+const REVIEWABLE = new Set(["pending_review", "rework_requested", "resubmitted"]);
+
+/** One researched account in full: what changed, what was said, and the decision. */
+export function AccountPanel({ accountId, ignoreDefaults, onClose }: { accountId: string | null; ignoreDefaults: Record<string, string>; onClose: () => void }) {
+  const query = useGetSourcingAccount(accountId ?? "", { query: { enabled: Boolean(accountId), refetchInterval: 20_000 } });
+  const refresh = useRefreshSourcing();
   const account = query.data;
+  const [dialog, setDialog] = useState<"ignore" | "comment" | null>(null);
+  const [approving, setApproving] = useState(false);
   const notes = (account?.routing_notes ?? []) as { motion?: string; reason?: string | null; routed_from?: string | null }[];
+  const diff = useMemo(() => (account ? latestDiff(account.research, account.research_history) : []), [account]);
+  const changes = (account?.research.changes ?? []) as unknown[];
+  const canReview = Boolean(account && !account.is_test && REVIEWABLE.has(account.status));
+  const approve = async () => {
+    if (!accountId) return;
+    setApproving(true);
+    try {
+      reportResult(await approveSourcedAccounts({ ids: [accountId] }), () => "Approved. It's in the Account Backlog now.");
+      refresh();
+      onClose();
+    } catch (error) {
+      reportError(error, "Couldn't approve that");
+    } finally {
+      setApproving(false);
+    }
+  };
+  const ids = accountId ? [accountId] : [];
   return (
-    <Dialog open={accountId !== null} onOpenChange={(open) => !open && onClose()} side="right" title={account?.company_name ?? "Researched account"} description={account?.domain}>
+    <Dialog
+      open={accountId !== null}
+      onOpenChange={(open) => !open && onClose()}
+      side="right"
+      title={account?.company_name ?? "Researched account"}
+      description={account?.domain}
+      footer={
+        canReview ? (
+          <>
+            <Button variant="ghost" onClick={() => setDialog("comment")}>
+              Comment
+            </Button>
+            <Button variant="ghost" onClick={() => setDialog("ignore")}>
+              Ignore
+            </Button>
+            <Button variant="primary" disabled={approving} onClick={approve}>
+              Approve
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
       {query.isLoading ? <Skeleton className="m-5 h-64" /> : null}
       {query.error ? <ErrorState title="This account didn't load" /> : null}
       {account ? (
@@ -126,8 +174,43 @@ export function AccountPanel({ accountId, onClose }: { accountId: string | null;
             {account.is_test ? <Tag color="purple">Test</Tag> : null}
             {account.returning ? <Tag color="teal">Returning</Tag> : null}
             {account.possible_duplicate ? <Badge tone="warning">Possible duplicate</Badge> : null}
+            {STATUS_LABEL[account.status] ? <Badge tone="info">{STATUS_LABEL[account.status]}</Badge> : null}
           </div>
           {account.past_context ? <PastContext context={account.past_context} /> : null}
+          {changes.length || diff.length ? (
+            <Block title={`What changed in round ${account.review_round}`}>
+              {changes.length ? (
+                <ul className="mb-2 list-disc pl-4 text-sm">
+                  {changes.map((change, index) => (
+                    <li key={index} className="break-words">
+                      {typeof change === "string" ? change : JSON.stringify(change)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <dl className="flex flex-col gap-1.5 text-sm">
+                {diff.map((field) => (
+                  <div key={field.key} className="min-w-0 break-words">
+                    <dt className="text-xs text-fg-muted">{humanKey(field.key)}</dt>
+                    <dd>
+                      {field.before ? <del className="text-fg-muted">{field.before}</del> : null} {field.after ? <ins className="no-underline">{field.after}</ins> : null}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Block>
+          ) : null}
+          {account.thread.length ? (
+            <Block title="Comments">
+              <ReviewThread comments={account.thread} />
+            </Block>
+          ) : null}
+          {account.deliveries.length || account.review_loop_error ? (
+            <Block title="Studio">
+              <StudioDeliveries deliveries={account.deliveries} />
+              {account.review_loop_error ? <p className="mt-1 text-xs break-words text-danger">{account.review_loop_error}</p> : null}
+            </Block>
+          ) : null}
           {account.possible_duplicate ? (
             <Block title="Possible duplicate of">
               {account.duplicate_of_id ? (
@@ -171,6 +254,8 @@ export function AccountPanel({ accountId, onClose }: { accountId: string | null;
           {account.research_history.length ? <Block title="Earlier versions"><p className="text-sm">{account.research_history.length} kept with this account.</p></Block> : null}
         </div>
       ) : null}
+      <IgnoreDialog ids={dialog === "ignore" ? ids : []} defaults={ignoreDefaults} onClose={() => setDialog(null)} onDone={onClose} />
+      <CommentDialog ids={dialog === "comment" ? ids : []} onClose={() => setDialog(null)} />
     </Dialog>
   );
 }

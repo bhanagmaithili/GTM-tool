@@ -753,6 +753,25 @@
         "title": "AccountExport",
         "type": "object"
       },
+      "AccountIds": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "AccountIds",
+        "type": "object"
+      },
       "AccountLink": {
         "properties": {
           "id": {
@@ -1968,6 +1987,82 @@
         "title": "ActionDecision",
         "type": "object"
       },
+      "ActionItem": {
+        "description": "A backlog account intent tracking says is hot, with nobody to act on it.",
+        "properties": {
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "motion": {
+            "enum": [
+              "M1",
+              "M2",
+              "M3",
+              "M4"
+            ],
+            "title": "Motion",
+            "type": "string"
+          },
+          "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "why_now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Now"
+          }
+        },
+        "required": [
+          "id",
+          "company_name",
+          "domain",
+          "motion",
+          "trigger",
+          "why_now",
+          "evidence_url",
+          "suggested_ae"
+        ],
+        "title": "ActionItem",
+        "type": "object"
+      },
       "ActivityGoal": {
         "properties": {
           "rag": {
@@ -2921,6 +3016,62 @@
         "title": "AlertSettingField",
         "type": "object"
       },
+      "AssignAccounts": {
+        "properties": {
+          "ae_id": {
+            "format": "uuid",
+            "title": "Ae Id",
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids",
+          "ae_id"
+        ],
+        "title": "AssignAccounts",
+        "type": "object"
+      },
+      "AssignmentWindow": {
+        "properties": {
+          "closes_on": {
+            "format": "date",
+            "title": "Closes On",
+            "type": "string"
+          },
+          "open": {
+            "description": "It's within two weeks of the quarter's end, so it's time to assign the backlog.",
+            "title": "Open",
+            "type": "boolean"
+          },
+          "opens_on": {
+            "format": "date",
+            "title": "Opens On",
+            "type": "string"
+          },
+          "quarter": {
+            "title": "Quarter",
+            "type": "string"
+          }
+        },
+        "required": [
+          "open",
+          "quarter",
+          "opens_on",
+          "closes_on"
+        ],
+        "title": "AssignmentWindow",
+        "type": "object"
+      },
       "Attainment": {
         "properties": {
           "attainment": {
@@ -3191,6 +3342,296 @@
           "open"
         ],
         "title": "AttainmentRow",
+        "type": "object"
+      },
+      "BacklogOverview": {
+        "properties": {
+          "action_items": {
+            "items": {
+              "$ref": "#/components/schemas/ActionItem"
+            },
+            "title": "Action Items",
+            "type": "array"
+          },
+          "assigned": {
+            "title": "Assigned",
+            "type": "integer"
+          },
+          "below_floor": {
+            "title": "Below Floor",
+            "type": "boolean"
+          },
+          "dismissed": {
+            "title": "Dismissed",
+            "type": "integer"
+          },
+          "floor": {
+            "title": "Floor",
+            "type": "integer"
+          },
+          "section": {
+            "enum": [
+              "sales",
+              "partner"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "snoozed": {
+            "title": "Snoozed",
+            "type": "integer"
+          },
+          "unassigned": {
+            "title": "Unassigned",
+            "type": "integer"
+          },
+          "window": {
+            "$ref": "#/components/schemas/AssignmentWindow"
+          }
+        },
+        "required": [
+          "section",
+          "unassigned",
+          "snoozed",
+          "assigned",
+          "dismissed",
+          "floor",
+          "below_floor",
+          "window",
+          "action_items"
+        ],
+        "title": "BacklogOverview",
+        "type": "object"
+      },
+      "BacklogPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BacklogRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "BacklogPage",
+        "type": "object"
+      },
+      "BacklogRow": {
+        "properties": {
+          "assigned_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assigned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned At"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "days_in_backlog": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days In Backlog"
+          },
+          "dismissed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissed Reason"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "high_intent": {
+            "title": "High Intent",
+            "type": "boolean"
+          },
+          "icp_fit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icp Fit"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "intent_trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Trend"
+          },
+          "latest_signals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Latest Signals",
+            "type": "array"
+          },
+          "motion": {
+            "enum": [
+              "M1",
+              "M2",
+              "M3",
+              "M4"
+            ],
+            "title": "Motion",
+            "type": "string"
+          },
+          "returning": {
+            "title": "Returning",
+            "type": "boolean"
+          },
+          "section": {
+            "enum": [
+              "sales",
+              "partner"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "snoozed_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snoozed Until"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "suggested_ae": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "motion",
+          "domain",
+          "company_name",
+          "company_id",
+          "status",
+          "tier",
+          "icp_fit",
+          "intent",
+          "intent_trend",
+          "latest_signals",
+          "days_in_backlog",
+          "suggested_ae",
+          "assigned_ae",
+          "assigned_at",
+          "snoozed_until",
+          "dismissed_reason",
+          "high_intent",
+          "returning"
+        ],
+        "title": "BacklogRow",
         "type": "object"
       },
       "BattleCard": {
@@ -5019,6 +5460,32 @@
           "typical_days_to_win"
         ],
         "title": "Cohorts",
+        "type": "object"
+      },
+      "CommentOnAccounts": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "text"
+        ],
+        "title": "CommentOnAccounts",
         "type": "object"
       },
       "Commitment": {
@@ -7415,6 +7882,32 @@
         "title": "DigestReport",
         "type": "object"
       },
+      "DismissAccounts": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "reason"
+        ],
+        "title": "DismissAccounts",
+        "type": "object"
+      },
       "DraftEstimate": {
         "properties": {
           "estimate_usd": {
@@ -9751,6 +10244,72 @@
         "title": "FunnelStep",
         "type": "object"
       },
+      "GateDelivery": {
+        "description": "A decision on its way to Studio.",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "sent",
+              "failed",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "answer",
+          "status",
+          "attempts",
+          "last_error",
+          "created_at",
+          "sent_at"
+        ],
+        "title": "GateDelivery",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -9945,6 +10504,60 @@
           "name"
         ],
         "title": "Holiday",
+        "type": "object"
+      },
+      "IgnoreAccounts": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "reason": {
+            "enum": [
+              "not_a_fit",
+              "review_later",
+              "duplicate",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "review_after": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Review later only; it defaults to the workspace's window.",
+            "title": "Review After"
+          }
+        },
+        "required": [
+          "ids",
+          "reason"
+        ],
+        "title": "IgnoreAccounts",
         "type": "object"
       },
       "ImplementationCycle": {
@@ -19751,6 +20364,12 @@
             ],
             "title": "Channel"
           },
+          "comments": {
+            "default": 0,
+            "description": "How many comments its thread has.",
+            "title": "Comments",
+            "type": "integer"
+          },
           "company_id": {
             "anyOf": [
               {
@@ -19943,6 +20562,10 @@
             "title": "Returning",
             "type": "boolean"
           },
+          "review_round": {
+            "title": "Review Round",
+            "type": "integer"
+          },
           "round": {
             "anyOf": [
               {
@@ -20077,6 +20700,7 @@
           "key_signals",
           "careers",
           "round",
+          "review_round",
           "created_at"
         ],
         "title": "QueueRow",
@@ -21324,6 +21948,121 @@
           "steps"
         ],
         "title": "Results",
+        "type": "object"
+      },
+      "ReviewComment": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "has_audio": {
+            "title": "Has Audio",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "comment",
+              "note"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "transcript_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Error"
+          },
+          "transcript_status": {
+            "enum": [
+              "none",
+              "pending",
+              "done",
+              "failed"
+            ],
+            "title": "Transcript Status",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "voice"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "purpose",
+          "text",
+          "author",
+          "round",
+          "has_audio",
+          "transcript_status",
+          "transcript_error",
+          "created_at"
+        ],
+        "title": "ReviewComment",
+        "type": "object"
+      },
+      "ReviewResult": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedAccount"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "skipped"
+        ],
+        "title": "ReviewResult",
         "type": "object"
       },
       "RiskCount": {
@@ -22575,6 +23314,15 @@
             "title": "Connected",
             "type": "boolean"
           },
+          "ignore_defaults": {
+            "additionalProperties": {
+              "format": "date",
+              "type": "string"
+            },
+            "description": "When an ignored account comes back, per reason that has a window.",
+            "title": "Ignore Defaults",
+            "type": "object"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -22605,6 +23353,7 @@
         "required": [
           "section",
           "label",
+          "ignore_defaults",
           "connected",
           "can_run",
           "can_set_up",
@@ -23196,6 +23945,24 @@
         "title": "SequenceSummary",
         "type": "object"
       },
+      "SkippedAccount": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company",
+          "reason"
+        ],
+        "title": "SkippedAccount",
+        "type": "object"
+      },
       "SlotChange": {
         "properties": {
           "enabled": {
@@ -23405,6 +24172,31 @@
         "title": "Snooze",
         "type": "object"
       },
+      "SnoozeAccounts": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "until"
+        ],
+        "title": "SnoozeAccounts",
+        "type": "object"
+      },
       "SourceInfo": {
         "properties": {
           "is_demo": {
@@ -23485,6 +24277,12 @@
             ],
             "title": "Channel"
           },
+          "comments": {
+            "default": 0,
+            "description": "How many comments its thread has.",
+            "title": "Comments",
+            "type": "integer"
+          },
           "company_id": {
             "anyOf": [
               {
@@ -23516,6 +24314,13 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/GateDelivery"
+            },
+            "title": "Deliveries",
+            "type": "array"
           },
           "domain": {
             "title": "Domain",
@@ -23725,6 +24530,31 @@
             ],
             "title": "Review After"
           },
+          "review_loop_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Loop Error"
+          },
+          "review_loop_state": {
+            "enum": [
+              "none",
+              "pending",
+              "started",
+              "failed"
+            ],
+            "title": "Review Loop State",
+            "type": "string"
+          },
+          "review_round": {
+            "title": "Review Round",
+            "type": "integer"
+          },
           "round": {
             "anyOf": [
               {
@@ -23800,6 +24630,13 @@
             "title": "Status",
             "type": "string"
           },
+          "thread": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewComment"
+            },
+            "title": "Thread",
+            "type": "array"
+          },
           "tier": {
             "anyOf": [
               {
@@ -23859,14 +24696,38 @@
           "key_signals",
           "careers",
           "round",
+          "review_round",
           "created_at",
           "research",
           "research_history",
           "past_context",
           "review_after",
-          "ignore_reason"
+          "ignore_reason",
+          "review_loop_state",
+          "review_loop_error",
+          "thread",
+          "deliveries"
         ],
         "title": "SourcedAccountDetail",
+        "type": "object"
+      },
+      "SourcingBadges": {
+        "description": "Backlog accounts needing an owner on priority, per section this person may see.",
+        "properties": {
+          "partner": {
+            "title": "Partner",
+            "type": "integer"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sales",
+          "partner"
+        ],
+        "title": "SourcingBadges",
         "type": "object"
       },
       "SourcingSettingsView": {
@@ -37414,6 +38275,359 @@
         ]
       }
     },
+    "/api/v2/sourcing/backlog": {
+      "get": {
+        "operationId": "list_sourcing_backlog",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sales",
+                "partner"
+              ],
+              "title": "Section",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "unassigned",
+              "enum": [
+                "unassigned",
+                "snoozed",
+                "assigned",
+                "dismissed"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "rank",
+              "enum": [
+                "rank",
+                "oldest",
+                "company"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Sourcing Backlog",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/backlog/assign": {
+      "post": {
+        "description": "Give these to an AE now. The account's owner is written and the AE told within a minute.",
+        "operationId": "assign_sourced_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignAccounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Sourced Accounts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/backlog/dismiss": {
+      "post": {
+        "operationId": "dismiss_sourced_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissAccounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Sourced Accounts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/backlog/overview": {
+      "get": {
+        "description": "Counts, the action items card, the floor and the quarterly assignment window.",
+        "operationId": "get_sourcing_backlog_overview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sales",
+                "partner"
+              ],
+              "title": "Section",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacklogOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sourcing Backlog Overview",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/backlog/snooze": {
+      "post": {
+        "operationId": "snooze_sourced_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeAccounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snooze Sourced Accounts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/badges": {
+      "get": {
+        "description": "The sidebar's counts. A section this person can't see counts nothing.",
+        "operationId": "get_sourcing_badges",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingBadges"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Sourcing Badges",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/comments/{comment_id}/audio": {
+      "get": {
+        "operationId": "get_review_comment_audio",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Comment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review Comment Audio",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
     "/api/v2/sourcing/known-domains": {
       "get": {
         "description": "What research is told to skip. One list for both sections: a company already in the CRM is known to both.",
@@ -37763,6 +38977,90 @@
         ]
       }
     },
+    "/api/v2/sourcing/queue/approve": {
+      "post": {
+        "description": "Move these to Account Backlog.",
+        "operationId": "approve_sourced_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Sourced Accounts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/queue/comment": {
+      "post": {
+        "description": "Ask Studio to look at these again, with what should change.",
+        "operationId": "comment_on_sourced_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentOnAccounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comment On Sourced Accounts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
     "/api/v2/sourcing/queue/export": {
       "post": {
         "description": "The queue as CSV, with its filters and order. Every export is logged.",
@@ -38065,6 +39363,48 @@
           }
         },
         "summary": "Get Sourcing Queue Facets",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/queue/ignore": {
+      "post": {
+        "description": "Keep these out of research until their review date, or for good if they have none.",
+        "operationId": "ignore_sourced_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IgnoreAccounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ignore Sourced Accounts",
         "tags": [
           "sourcing"
         ]

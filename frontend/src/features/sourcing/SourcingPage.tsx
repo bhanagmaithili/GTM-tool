@@ -9,7 +9,8 @@ import { isApiError } from "@/shared/api/http";
 import { datedFilename, downloadBlob } from "@/shared/lib/csv";
 import { formatRelative } from "@/shared/lib/format";
 import { useCan, useMe } from "@/shared/session/me";
-import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
+import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
+import { BacklogTab } from "./BacklogTab";
 import { RUN_STATUS_LABEL, runSummary, runTone } from "./runLabels";
 import { queueFiltersFrom } from "./queueFilters";
 import { ResearchQueue } from "./ResearchQueue";
@@ -62,6 +63,14 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
 
   const view = overview.data;
   const current = view.motions.find((motion) => motion.motion === params.get("motion")) ?? view.motions[0];
+  const tab = params.get("tab") === "backlog" ? "backlog" : "research";
+  const setTab = (next: "research" | "backlog") =>
+    setParams((before) => {
+      const after = new URLSearchParams(before);
+      if (next === "backlog") after.set("tab", "backlog");
+      else after.delete("tab");
+      return after;
+    });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: getGetSourcingOverviewQueryKey({ section }) });
     void queryClient.invalidateQueries({ queryKey: getListSourcingRunsQueryKey() });
@@ -102,18 +111,31 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
         title={view.label}
         actions={
           <>
-            <Button size="sm" variant="ghost" onClick={() => setLogOpen(true)}>
-              <History aria-hidden className="size-3.5" /> Run log
-            </Button>
-            <Button size="sm" variant="ghost" onClick={exportCsv} disabled={exporting}>
-              <Download aria-hidden className="size-3.5" /> Export
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setTesting(true)}>
-              <TestTube2 aria-hidden className="size-3.5" /> Test run
-            </Button>
-            <Button size="sm" variant="primary" onClick={findNew} disabled={starting || runActive}>
-              <Search aria-hidden className="size-3.5" /> {runActive ? "Research running" : "Find new accounts"}
-            </Button>
+            <Segmented
+              label="Sourcing tab"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "research", label: "Account Research" },
+                { value: "backlog", label: "Account Backlog" },
+              ]}
+            />
+            {tab === "research" ? (
+              <>
+                <Button size="sm" variant="ghost" onClick={() => setLogOpen(true)}>
+                  <History aria-hidden className="size-3.5" /> Run log
+                </Button>
+                <Button size="sm" variant="ghost" onClick={exportCsv} disabled={exporting}>
+                  <Download aria-hidden className="size-3.5" /> Export
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setTesting(true)}>
+                  <TestTube2 aria-hidden className="size-3.5" /> Test run
+                </Button>
+                <Button size="sm" variant="primary" onClick={findNew} disabled={starting || runActive}>
+                  <Search aria-hidden className="size-3.5" /> {runActive ? "Research running" : "Find new accounts"}
+                </Button>
+              </>
+            ) : null}
           </>
         }
       />
@@ -122,31 +144,37 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
           Agent Studio isn't connected yet, so runs will fail until its credentials are set.
         </p>
       ) : null}
-      <div className="border-b border-line px-4 pt-1 md:px-6">
-        <Tabs
-          value={current.motion}
-          onValueChange={(motion) =>
-            setParams((before) => {
-              const next = new URLSearchParams(before);
-              next.set("motion", motion);
-              return next;
-            })
-          }
-        >
-          <TabsList className="shadow-none">
-            {view.motions.map((motion) => (
-              <TabsTrigger key={motion.motion} value={motion.motion}>
-                {motion.label}
-                {motion.pending_review + motion.resubmitted > 0 ? <Tag className="tabular-nums">{motion.pending_review + motion.resubmitted}</Tag> : null}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
-      <div className="border-b border-line px-4 py-2 md:px-6">
-        <RunLine motion={current} />
-      </div>
-      <ResearchQueue key={current.motion} section={section} motion={current.motion} />
+      {tab === "backlog" ? (
+        <BacklogTab section={section} />
+      ) : (
+        <>
+          <div className="border-b border-line px-4 pt-1 md:px-6">
+            <Tabs
+              value={current.motion}
+              onValueChange={(motion) =>
+                setParams((before) => {
+                  const next = new URLSearchParams(before);
+                  next.set("motion", motion);
+                  return next;
+                })
+              }
+            >
+              <TabsList className="shadow-none">
+                {view.motions.map((motion) => (
+                  <TabsTrigger key={motion.motion} value={motion.motion}>
+                    {motion.label}
+                    {motion.pending_review + motion.resubmitted > 0 ? <Tag className="tabular-nums">{motion.pending_review + motion.resubmitted}</Tag> : null}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
+          <div className="border-b border-line px-4 py-2 md:px-6">
+            <RunLine motion={current} />
+          </div>
+          <ResearchQueue key={current.motion} section={section} motion={current.motion} ignoreDefaults={view.ignore_defaults} />
+        </>
+      )}
       <TestRunDialog motion={testing ? current.motion : null} label={current.label} defaults={view.test_defaults} onClose={() => setTesting(false)} onStarted={refresh} />
       <Dialog open={logOpen} onOpenChange={setLogOpen} side="right" title="Run log" description={view.label}>
         <div className="-mx-5">

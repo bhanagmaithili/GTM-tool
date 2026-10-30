@@ -36,7 +36,6 @@ DEFAULT_STAGES: list[dict[str, str]] = [
     {"id": "nurture", "label": "NURTURE - FUTURE FIT", "group": "closed", "color": "#2dd4bf"},
     {"id": "closed", "label": "CLOSED", "group": "closed", "color": "#64748b"},
 ]
-_BACKLOG = {"id": "backlog", "label": "BACKLOG", "group": "closed", "color": "#f97316"}
 
 FUNNEL_KEYS = ("active", "inactive", "tofu", "mofu", "bofu")
 SUMMARY_CARDS = (*FUNNEL_KEYS, "total")
@@ -107,7 +106,7 @@ class PipelineSettings:
 
 
 def normalize_stages(value: Any) -> list[Stage]:
-    """The classic ``normalize_deal_stage_settings``: dedupe, clean labels, keep Backlog."""
+    """The classic ``normalize_deal_stage_settings``: dedupe, clean labels."""
     if not isinstance(value, list) or not value:
         return [Stage(s["id"], s["label"], s["group"], s["color"]) for s in DEFAULT_STAGES]
     stages: list[dict[str, str]] = []
@@ -127,14 +126,6 @@ def normalize_stages(value: Any) -> list[Stage]:
         stages.append({"id": stage_id, "label": label, "group": group, "color": color})
     if not stages:
         return normalize_stages(None)
-    ids = [stage["id"] for stage in stages]
-    if "backlog" not in ids:
-        if "closed_won" in ids:
-            stages.insert(ids.index("closed_won") + 1, dict(_BACKLOG))
-        elif "churned" in ids:
-            stages.insert(ids.index("churned"), dict(_BACKLOG))
-        else:
-            stages.append(dict(_BACKLOG))
     return [Stage(s["id"], s["label"], s["group"], s["color"]) for s in stages]
 
 

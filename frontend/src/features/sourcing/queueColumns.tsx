@@ -41,6 +41,8 @@ export const QUEUE_COLUMNS: ColumnDef<QueueRow, unknown>[] = [
         <span className="block truncate font-medium text-fg">{row.original.company_name}</span>
         <span className="mt-0.5 flex flex-wrap gap-1 empty:hidden">
           {row.original.status === "resubmitted" ? <Badge tone="info">Resubmitted</Badge> : null}
+          {row.original.status === "rework_requested" ? <Badge tone="neutral">With Studio</Badge> : null}
+          {row.original.comments ? <Tag className="tabular-nums">{row.original.comments} {row.original.comments === 1 ? "comment" : "comments"}</Tag> : null}
           {row.original.is_test ? <Tag color="purple">Test</Tag> : null}
           {row.original.returning ? <Tag color="teal">Returning</Tag> : null}
           {row.original.possible_duplicate ? <Badge tone="warning">Possible duplicate</Badge> : null}

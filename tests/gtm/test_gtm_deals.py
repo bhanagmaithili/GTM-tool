@@ -166,7 +166,7 @@ async def test_options_use_the_workspace_stages(api, db_session):
     body = (await api.get("/api/v2/deals/options", headers=bearer(token_for(rep)))).json()
 
     assert [(s["id"], s["label"], s["color"]) for s in body["stages"]] == [
-        ("reprospect", "OPEN", "gray"), ("demo_done", "DEMO DONE", "blue"), ("closed_won", "CLOSED WON", "green"), ("backlog", "BACKLOG", "orange"),
+        ("reprospect", "OPEN", "gray"), ("demo_done", "DEMO DONE", "blue"), ("closed_won", "CLOSED WON", "green"),
     ]  # fmt: skip
     assert {"expansion", "q4"} <= set(body["tags"]) and "Ortus Club, London" in body["events"]
     rules = {rule["value"]: rule["flags"] for rule in body["stage_rules"]}

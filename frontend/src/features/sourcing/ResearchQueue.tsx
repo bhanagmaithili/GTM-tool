@@ -2,12 +2,14 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { useGetSourcingQueueFacets, useListSourcingQueue } from "@/shared/api/generated/sourcing/sourcing";
+import { approveSourcedAccounts, useGetSourcingQueueFacets, useListSourcingQueue } from "@/shared/api/generated/sourcing/sourcing";
 import type { ListSourcingQueueSection, ListSourcingQueueSort, MotionOverview, QueueRow } from "@/shared/api/generated/model";
-import { DataTable, EmptyState, Pagination, SearchInput, Select, Switch, Toolbar } from "@/shared/ui";
+import { Button, DataTable, EmptyState, Pagination, SearchInput, Select, Switch, Toolbar } from "@/shared/ui";
 import { AccountPanel } from "./AccountPanel";
 import { QUEUE_COLUMNS } from "./queueColumns";
 import { queueFiltersFrom } from "./queueFilters";
+import { CommentDialog, IgnoreDialog } from "./ReviewDialogs";
+import { reportError, reportResult, useRefreshSourcing } from "./useRefreshSourcing";
 
 const PAGE = 50;
 const SORTS: { value: ListSourcingQueueSort; label: string }[] = [
@@ -35,13 +37,20 @@ function Filter({ label, value, options, onChange }: { label: string; value: str
 const asOptions = (values: (string | number)[] | undefined) => (values ?? []).map((value) => ({ value: String(value), label: String(value) }));
 
 /** One motion's accounts waiting for review. */
-export function ResearchQueue({ section, motion }: { section: ListSourcingQueueSection; motion: MotionOverview["motion"] }) {
+export function ResearchQueue({ section, motion, ignoreDefaults }: { section: ListSourcingQueueSection; motion: MotionOverview["motion"]; ignoreDefaults: Record<string, string> }) {
   const [params, setParams] = useSearchParams();
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [dialog, setDialog] = useState<"ignore" | "comment" | null>(null);
+  const [approving, setApproving] = useState(false);
+  const refresh = useRefreshSourcing();
   const filters = queueFiltersFrom(params);
   const filterKey = JSON.stringify(filters);
-  useEffect(() => setOffset(0), [filterKey, motion]);
+  useEffect(() => {
+    setOffset(0);
+    setSelected(new Set());
+  }, [filterKey, motion]);
   const query = useListSourcingQueue({ section, motion, limit: PAGE, offset, ...filters }, { query: { placeholderData: keepPreviousData, refetchInterval: 60_000 } });
   const facets = useGetSourcingQueueFacets({ section, motion, show_test: filters.show_test });
   const set = (key: string, value: string | null) =>
@@ -54,6 +63,20 @@ export function ResearchQueue({ section, motion }: { section: ListSourcingQueueS
       },
       { replace: true },
     );
+  const ids = [...selected];
+  const clear = () => setSelected(new Set());
+  const approve = async () => {
+    setApproving(true);
+    try {
+      reportResult(await approveSourcedAccounts({ ids }), (count) => `Approved ${count === 1 ? "1 account" : `${count} accounts`}. They're in the Account Backlog now.`);
+      clear();
+      refresh();
+    } catch (error) {
+      reportError(error, "Couldn't approve those");
+    } finally {
+      setApproving(false);
+    }
+  };
   return (
     <>
       <Toolbar>
@@ -85,11 +108,31 @@ export function ResearchQueue({ section, motion }: { section: ListSourcingQueueS
           error={query.error}
           onRetry={() => query.refetch()}
           onRowClick={(row) => setOpen(row.id)}
+          selection={{ selected, onChange: setSelected }}
           empty={<EmptyState title="Nothing waiting for review" description="Accounts appear here when a research run finishes." />}
         />
       </div>
       <Pagination total={query.data?.total ?? 0} limit={PAGE} offset={offset} onOffsetChange={setOffset} />
-      <AccountPanel accountId={open} onClose={() => setOpen(null)} />
+      {ids.length ? (
+        <div role="toolbar" aria-label="Bulk actions" className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface-floating p-1.5 pl-3 text-sm shadow-modal">
+          <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{ids.length} selected</span>
+          <Button size="sm" variant="primary" disabled={approving} onClick={approve}>
+            Approve
+          </Button>
+          <Button size="sm" onClick={() => setDialog("ignore")}>
+            Ignore
+          </Button>
+          <Button size="sm" onClick={() => setDialog("comment")}>
+            Comment
+          </Button>
+          <Button size="sm" variant="ghost" onClick={clear}>
+            Clear
+          </Button>
+        </div>
+      ) : null}
+      <IgnoreDialog ids={dialog === "ignore" ? ids : []} defaults={ignoreDefaults} onClose={() => setDialog(null)} onDone={clear} />
+      <CommentDialog ids={dialog === "comment" ? ids : []} onClose={() => setDialog(null)} onDone={clear} />
+      <AccountPanel accountId={open} ignoreDefaults={ignoreDefaults} onClose={() => setOpen(null)} />
     </>
   );
 }

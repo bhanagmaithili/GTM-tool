@@ -30,6 +30,8 @@ from gtm.modules.prospects.api import router as prospects_router
 from gtm.modules.reports.api import router as reports_router
 from gtm.modules.sequences.api import router as sequences_router
 from gtm.modules.sourcing.api import router as sourcing_router
+from gtm.modules.sourcing.backlog_api import router as sourcing_backlog_router
+from gtm.modules.sourcing.review_api import router as sourcing_review_router
 from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.team.api import router as team_router
 from gtm.modules.timeline.api import router as timeline_router
@@ -66,6 +68,8 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     adoption_router,
     extension_router,
     sourcing_router,
+    sourcing_review_router,
+    sourcing_backlog_router,
 )
 
 

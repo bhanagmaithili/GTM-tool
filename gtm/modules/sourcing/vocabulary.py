@@ -12,7 +12,15 @@ MOTION_LABELS: dict[str, str] = {"M1": "M1 Enterprise", "M2": "M2 Mid-market & S
 MOTIONS: tuple[str, ...] = get_args(Motion)
 REVIEW_CAPABILITY: dict[str, str] = {"sales": "review_sales_sourcing", "partner": "review_partner_sourcing"}
 
+# What waits for a person in Account Research, and so what a queue shows until someone asks for another status.
+OPEN_STATUSES: tuple[str, ...] = ("pending_review", "rework_requested", "resubmitted")
+# In Account Backlog with no owner yet: a freshly approved account, or one moved over from the old deal stage.
+UNASSIGNED_STATUSES: tuple[str, ...] = ("approved", "backlog")
+IgnoreReason = Literal["not_a_fit", "review_later", "duplicate", "other"]
+IGNORE_ANSWERS: dict[str, str] = {"not_a_fit": "ignore: not a fit", "review_later": "ignore: review later", "duplicate": "ignore: duplicate", "other": "ignore: other"}
+
 RESEARCH_SLOT = "sourcing.research"
+REVIEW_SLOT = "sourcing.review_loop"
 # M3's own workflow when one is set (spec 9.1); until then the research workflow runs it, as it takes the motion.
 PARTNER_SLOT = "partner.research"
 

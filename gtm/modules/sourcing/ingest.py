@@ -80,7 +80,7 @@ class Tally:
     skipped: list[dict[str, Any]] = field(default_factory=list)
 
 
-def _apply_research(row: SourcingAccountRecord, account: dict[str, Any], run_id: str | None) -> None:
+def apply_research(row: SourcingAccountRecord, account: dict[str, Any], run_id: str | None) -> None:
     row.research = account
     row.run_id = run_id
     row.company_name = _text(account.get("company")) or row.company_name
@@ -130,9 +130,10 @@ async def _place(session: AsyncSession, run: StudioRunRecord, account: dict[str,
             row.research_history = [*(row.research_history or []), {"research": row.research, "run_id": row.run_id, "at": utc_now_naive().isoformat(), **before}]
             row.past_context = contexts.get(passed.company_id) if passed.returning else {"deals": [], "sourcing": [before]}
             row.company_id = passed.company_id or row.company_id
-            _apply_research(row, account, run_id)
+            apply_research(row, account, run_id)
             row.routing_notes = [*(row.routing_notes or []), _routing_note(motion, account, run_id)]
             row.motion, row.status, row.ignore_reason, row.review_after = motion, "pending_review", None, None
+            row.review_loop_state, row.review_execution_id, row.review_loop_error, row.review_round = "pending", None, None, 1
             row.reviewed_by_id, row.reviewed_at = None, None
             row.updated_at = utc_now_naive()
             tally.inserted += 1
@@ -144,11 +145,12 @@ async def _place(session: AsyncSession, run: StudioRunRecord, account: dict[str,
     row = SourcingAccountRecord(
         section=section, motion=motion, domain=passed.domain, company_name=_text(account.get("company")) or passed.domain, status="pending_review",
         company_id=passed.company_id, is_test=run.is_test, possible_duplicate=passed.possible_duplicate,
+        review_loop_state="none" if run.is_test else "pending",
         duplicate_of_id=passed.duplicate_of_id, duplicate_of_name=passed.duplicate_of_name,
         past_context=contexts.get(passed.company_id) if passed.returning else None, research_history=[], routing_notes=[_routing_note(motion, account, run_id)],
         created_at=utc_now_naive(), updated_at=utc_now_naive(),
     )  # fmt: skip
-    _apply_research(row, account, run_id)
+    apply_research(row, account, run_id)
     session.add(row)
     await session.flush()
     tally.inserted += 1

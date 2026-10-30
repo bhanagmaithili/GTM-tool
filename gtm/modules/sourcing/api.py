@@ -13,7 +13,7 @@ from gtm.modules.sourcing.schemas import (
     SourcedAccountDetail, ExclusionWindows, KnownDomain, MotionChange, MotionSettings, QueueFacets, QueuePage, QueueSort, RunPage, RunRead, RunStart, SectionOverview,
     SlotChange, SlotCheck, SlotCreate, SlotRead, SourcingSettingsView, WindowsChange,
 )  # fmt: skip
-from gtm.modules.sourcing.vocabulary import MOTION_LABELS, MOTIONS, REVIEW_CAPABILITY, SECTION_OF, TEST_RUN_DEFAULTS, Motion, Section
+from gtm.modules.sourcing.vocabulary import MOTION_LABELS, MOTIONS, OPEN_STATUSES, REVIEW_CAPABILITY, SECTION_OF, TEST_RUN_DEFAULTS, Motion, Section
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -43,7 +43,7 @@ def _filters(
     min_intent: int | None, source: str | None, round_filter: int | None, show_test: bool, q: str | None,
 ) -> queue.QueueFilters:  # fmt: skip
     return queue.QueueFilters(
-        section=section, motion=motion, statuses=tuple(status_filter) if status_filter else queue.OPEN_STATUSES, verdict=verdict, tier=tier,
+        section=section, motion=motion, statuses=tuple(status_filter) if status_filter else OPEN_STATUSES, verdict=verdict, tier=tier,
         fit_type=fit_type, min_intent=min_intent, source=source, round=round_filter, show_test=show_test, q=q,
     )  # fmt: skip
 

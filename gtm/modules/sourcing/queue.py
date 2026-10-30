@@ -10,17 +10,19 @@ from typing import Any
 from sqlalchemy import Select, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.sourcing import review
 from gtm.modules.sourcing import runs as sourcing_runs
 from gtm.modules.sourcing import settings as sourcing_settings
-from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
-from gtm.modules.sourcing.schemas import SourcedAccountDetail, HealthIssue, MotionOverview, QueueFacets, QueueRow, QueueSort, RunRead, SectionOverview
-from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTION_LABELS, SECTION_LABELS, SECTION_OF, TEST_RUN_DEFAULTS
+from gtm.modules.sourcing.known import add_months
+from gtm.modules.sourcing.queue_fields import text_list
+from gtm.modules.sourcing.models import ReviewCommentRecord, SourcingAccountRecord, StudioRunRecord
+from gtm.modules.sourcing.schemas import GateDelivery, HealthIssue, MotionOverview, QueueFacets, QueueRow, QueueSort, ReviewComment, RunRead, SectionOverview, SourcedAccountDetail
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTION_LABELS, OPEN_STATUSES, SECTION_LABELS, SECTION_OF, TEST_RUN_DEFAULTS
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
 
 MAX_EXPORT = 5_000
-# What waits for a person, and so what a queue shows until someone asks for another status.
-OPEN_STATUSES = ("pending_review", "rework_requested", "resubmitted")
 _a = SourcingAccountRecord
 
 
@@ -37,22 +39,6 @@ class QueueFilters:
     round: int | None = None
     show_test: bool = False
     q: str | None = None
-
-
-def _text_list(value: Any) -> list[str]:
-    """Personas and signals as display strings: Studio sends plain strings or small objects."""
-    if not isinstance(value, list):
-        return []
-    found = []
-    for item in value:
-        if isinstance(item, dict):
-            parts = [item.get(key) for key in ("title", "name", "label", "detail", "url")]
-            text = " · ".join(str(part) for part in parts if part)
-        else:
-            text = str(item) if item is not None else ""
-        if text.strip():
-            found.append(text.strip())
-    return found
 
 
 def _str(value: Any) -> str | None:
@@ -78,8 +64,8 @@ def row_fields(row: SourcingAccountRecord) -> dict[str, Any]:
         "is_test": row.is_test, "returning": bool(row.past_context), "run_id": row.run_id, "routing_notes": row.routing_notes or [],
         "hq": _str(research.get("hq_country") or research.get("hq")), "category": _str(research.get("category")), "fit_type": _str(research.get("fit_type") or research.get("fit")),
         "money": _str(research.get("money")), "employees": _str(research.get("employees")), "route": _str(research.get("route")), "reason": _str(research.get("reason")),
-        "source_url": _str(research.get("source_url")), "personas": _text_list(research.get("personas")), "key_signals": _text_list(research.get("key_signals")),
-        "careers": careers if isinstance(careers, dict) else None, "round": _int(research.get("round")), "created_at": row.created_at,
+        "source_url": _str(research.get("source_url")), "personas": text_list(research.get("personas")), "key_signals": text_list(research.get("key_signals")),
+        "careers": careers if isinstance(careers, dict) else None, "round": _int(research.get("round")), "review_round": row.review_round, "created_at": row.created_at,
     }  # fmt: skip
 
 
@@ -122,7 +108,11 @@ def _ordered(stmt: Select, sort: QueueSort) -> Select:
 async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSort, limit: int, offset: int) -> tuple[list[QueueRow], int]:
     total = await session.scalar(_filtered(select(func.count()).select_from(_a), filters)) or 0
     rows = (await session.scalars(_ordered(_filtered(select(_a), filters), sort).limit(limit).offset(offset))).all()
-    return [QueueRow(**row_fields(row)) for row in rows], total
+    counts: dict[uuid.UUID, int] = {}
+    if rows:
+        found = await session.execute(select(ReviewCommentRecord.sourcing_account_id, func.count()).where(ReviewCommentRecord.sourcing_account_id.in_([row.id for row in rows])).group_by(ReviewCommentRecord.sourcing_account_id))
+        counts = dict(found.tuples().all())
+    return [QueueRow(**row_fields(row), comments=counts.get(row.id, 0)) for row in rows], total
 
 
 async def facets(session: AsyncSession, filters: QueueFilters) -> QueueFacets:
@@ -142,7 +132,24 @@ async def detail(session: AsyncSession, account_id: uuid.UUID) -> SourcedAccount
     row = await session.get(_a, account_id)
     if row is None:
         return None
-    return SourcedAccountDetail(**row_fields(row), research=row.research or {}, research_history=row.research_history or [], past_context=row.past_context, review_after=row.review_after, ignore_reason=row.ignore_reason)
+    comments = await review.thread(session, row.id)
+    authors = {comment.author_id for comment in comments if comment.author_id}
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(authors)))).tuples().all()) if authors else {}
+    thread = [
+        ReviewComment(
+            id=comment.id, type=comment.type, purpose=comment.purpose, text=comment.text, round=comment.round, has_audio=comment.audio_id is not None, transcript_status=comment.transcript_status,
+            transcript_error=comment.transcript_error, created_at=comment.created_at, author=PersonRef(id=comment.author_id, name=names.get(comment.author_id, "Someone")) if comment.author_id else None,
+        )
+        for comment in comments
+    ]  # fmt: skip
+    deliveries = [
+        GateDelivery(event=sent.event, answer=sent.answer, status=sent.status, attempts=sent.attempts, last_error=sent.last_error, created_at=sent.created_at, sent_at=sent.sent_at)
+        for sent in await review.deliveries(session, row.id)
+    ]
+    return SourcedAccountDetail(
+        **row_fields(row), comments=len(thread), research=row.research or {}, research_history=row.research_history or [], past_context=row.past_context, review_after=row.review_after,
+        ignore_reason=row.ignore_reason, review_loop_state=row.review_loop_state, review_loop_error=row.review_loop_error, thread=thread, deliveries=deliveries,
+    )  # fmt: skip
 
 
 def _safe_cell(value: Any) -> str:
@@ -237,4 +244,9 @@ async def overview(session: AsyncSession, section: str, *, can_run: bool, can_se
             run_time=settings["run_time"], timezone=settings["timezone"], schedule_on=bool(settings["enabled"]),
             target_qualified=settings["target_qualified"], max_researched=settings["max_researched"], max_rounds=settings["max_rounds"],
         ))  # fmt: skip
-    return SectionOverview(section=section, label=SECTION_LABELS[section], connected=sourcing_runs.studio_connected(), can_run=can_run, can_set_up=can_set_up, test_defaults=dict(TEST_RUN_DEFAULTS), motions=motions)
+    windows = sourcing_settings.windows_of(settings_row)
+    today = utc_now_naive().date()
+    return SectionOverview(
+        section=section, label=SECTION_LABELS[section], connected=sourcing_runs.studio_connected(), can_run=can_run, can_set_up=can_set_up, test_defaults=dict(TEST_RUN_DEFAULTS), motions=motions,
+        ignore_defaults={"not_a_fit": add_months(today, windows["not_a_fit"]), "review_later": add_months(today, windows["review_later"])},
+    )  # fmt: skip

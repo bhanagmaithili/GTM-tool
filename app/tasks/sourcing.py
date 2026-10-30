@@ -6,8 +6,18 @@ overlaps the last one just skips what's taken, and a run's progress is in the da
 """
 from __future__ import annotations
 
+import asyncio
+import logging
+import os
+import tempfile
+from uuid import UUID
+
 from app.celery_app import celery_app
 from app.tasks._runner import run_async_task as _run_async_task
+
+logger = logging.getLogger(__name__)
+# A spoken comment is a few sentences; anything this long was left recording by mistake.
+MAX_VOICE_MINUTES = 30
 
 
 @celery_app.task(name="app.tasks.sourcing.sourcing_tick", bind=True, soft_time_limit=300, time_limit=360)
@@ -20,4 +30,78 @@ async def _tick() -> dict:
     from gtm.modules.sourcing.runs import tick
 
     async with task_session() as session:
-        return await tick(session)
+        result = await tick(session)
+        result["assignments_synced"] = await sync_assignments(session)
+        return result
+
+
+async def sync_assignments(session) -> int:
+    """Write the owner of each newly assigned account, with the same cascade to its prospects as any assignment, and tell the AE."""
+    from app.models.company import Company
+    from app.models.user import User
+    from app.services.notifications import create_notification
+    from app.services.sdr_reassignment import sync_company_ae_assignment_to_contacts
+    from gtm.modules.sourcing.backlog import pending_assignments
+    from gtm.platform.types import utc_now_naive
+
+    done = 0
+    for row in await pending_assignments(session):
+        company = await session.get(Company, row.company_id)
+        ae = await session.get(User, row.assigned_ae_id)
+        if company is None or ae is None:
+            logger.warning("sourcing: assignment %s has no company or AE", row.id)
+            continue
+        previous = company.assigned_to_id
+        company.assigned_to_id = ae.id
+        company.assigned_rep = ae.name
+        company.assigned_rep_name = ae.name
+        company.assigned_rep_email = ae.email
+        company.updated_at = utc_now_naive()
+        session.add(company)
+        await sync_company_ae_assignment_to_contacts(session, company, previous)
+        await create_notification(
+            session, user_id=ae.id, type="sourcing_assigned", title=f"New account: {row.company_name}", body="Assigned to you from the Account Backlog.",
+            action_payload={"company_id": str(company.id), "url": f"/accounts/{company.id}"}, dedup_key=f"sourcing:assigned:{row.id}:{row.assigned_at.isoformat()}", commit=False,
+        )
+        row.assign_synced_at = utc_now_naive()
+        done += 1
+    await session.commit()
+    return done
+
+
+@celery_app.task(name="app.tasks.sourcing.transcribe_sourcing_voice", bind=True, soft_time_limit=540, time_limit=600)
+def transcribe_sourcing_voice(self, audio_id: str) -> dict:
+    return _run_async_task(_transcribe(UUID(audio_id)))
+
+
+async def _transcribe(audio_id: UUID) -> dict:
+    from sqlalchemy import select
+
+    from app.database import task_session
+    from app.services.text_extraction import MediaTooLongError, TranscriptionUnavailable, transcribe_audio_path
+    from gtm.modules.sourcing.models import CommentAudioRecord
+    from gtm.modules.sourcing.review import finish_transcript
+    from gtm.platform.types import utc_now_naive
+
+    async with task_session() as session:
+        data = await session.scalar(select(CommentAudioRecord.data).where(CommentAudioRecord.id == audio_id))
+        text, error = None, None
+        if data is None:
+            error = "The recording is gone."
+        else:
+            handle, path = tempfile.mkstemp(prefix="sourcing_voice_", suffix=".webm")
+            try:
+                with os.fdopen(handle, "wb") as out:
+                    out.write(data)
+                text = await asyncio.to_thread(transcribe_audio_path, path, max_minutes=MAX_VOICE_MINUTES)
+            except TranscriptionUnavailable:
+                error = "Transcription isn't set up here. The recording is kept; please type the comment."
+            except MediaTooLongError:
+                error = f"This recording is over {MAX_VOICE_MINUTES} minutes. It's kept; please type the comment."
+            except Exception:
+                logger.exception("sourcing: transcribing %s failed", audio_id)
+                error = "Transcription failed. The recording is kept; please type the comment."
+            finally:
+                os.unlink(path)
+        changed = await finish_transcript(session, audio_id, text, error, utc_now_naive())
+        return {"audio_id": str(audio_id), "comments": changed, "transcribed": bool(text)}

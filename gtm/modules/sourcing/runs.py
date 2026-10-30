@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import Studio, StudioClient, StudioError
-from gtm.modules.sourcing import ingest, known, past_context
+from gtm.modules.sourcing import backlog, ingest, known, loop, past_context, review
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, RUN_TIMEOUT_MINUTES, SCHEDULE_WINDOW_MINUTES, SECTION_OF, TEST_RUN_DEFAULTS
@@ -282,4 +282,7 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     started = await _each(session, "queued", lambda run: _start(session, run, client, current))
     polled = await _each(session, "running", lambda run: _poll(session, run, client, current))
     await _give_up_on_stale(session, current)
-    return {"fired": fired, "started": started, "polled": polled}
+    reviewing = await loop.tick(session, client, current)
+    await review.fail_stale_transcripts(session, current)
+    woken = await backlog.wake_snoozed(session, current.date())
+    return {"fired": fired, "started": started, "polled": polled, "woken": woken, **reviewing}
