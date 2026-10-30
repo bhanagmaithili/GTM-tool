@@ -27,6 +27,7 @@ celery_app = Celery(
         "app.tasks.marketing_assignment_reminders",
         "app.tasks.meeting_relink",
         "app.tasks.ae_meeting_reminder",
+        "app.tasks.sourcing",
         # Sweeps expired rows out of zippy_generated_docs. Pulls in
         # zippy_docs.storage only (model + session), never the document
         # generators — the worker still has no reason to import python-docx.
@@ -236,6 +237,13 @@ celery_app.conf.update(
         "reap-stuck-call-recordings": {
             "task": "app.tasks.transcribe_call.reap_stuck_call_recordings",
             "schedule": 1800,
+        },
+        # Agent Studio research: fire what's scheduled, start what's queued and poll what's
+        # running. Each minute, so a button press starts quickly and a run is read at the
+        # spec's interval; a tick with nothing to do costs two small queries.
+        "sourcing-tick": {
+            "task": "app.tasks.sourcing.sourcing_tick",
+            "schedule": 60,
         },
         # Daily AE meeting reminder to Google Chat — 6 PM IST = 12:30 UTC.
         # Posts tomorrow's account meetings (demo_scheduled or no-deal accounts).

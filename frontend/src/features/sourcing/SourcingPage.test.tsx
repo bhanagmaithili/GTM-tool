@@ -1,0 +1,90 @@
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { SectionOverview } from "@/shared/api/generated/model";
+import { TooltipProvider } from "@/shared/ui";
+import SourcingPage from "./SourcingPage";
+
+const state = vi.hoisted(() => ({ can: true, overview: null as SectionOverview | null, enabled: [] as (boolean | undefined)[] }));
+
+vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock("@/shared/session/me", () => ({ useMe: () => ({ isLoading: false }), useCan: () => state.can }));
+vi.mock("./ResearchQueue", () => ({ ResearchQueue: ({ motion }: { motion: string }) => <div>Queue for {motion}</div> }));
+vi.mock("./RunLog", () => ({ RunLog: () => null }));
+vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
+  useGetSourcingOverview: (_params: unknown, options: { query: { enabled: boolean } }) => {
+    state.enabled.push(options.query.enabled);
+    return { data: state.overview, isLoading: false, error: null };
+  },
+  getGetSourcingOverviewQueryKey: () => ["overview"],
+  getListSourcingRunsQueryKey: () => ["runs"],
+  startSourcingRun: vi.fn(),
+  exportSourcingQueue: vi.fn(),
+}));
+
+const motion = (fields: Partial<SectionOverview["motions"][number]>) =>
+  ({ motion: "M1", label: "M1 Enterprise", pending_review: 0, resubmitted: 0, possible_duplicates: 0, test_rows: 0, active_run: null, last_run: null, run_time: "09:00", timezone: "UTC", schedule_on: false, target_qualified: 20, max_researched: 60, max_rounds: 6, ...fields }) as SectionOverview["motions"][number];
+
+const view = (fields: Partial<SectionOverview> = {}): SectionOverview => ({
+  section: "sales", label: "Sales Account Sourcing", connected: true, can_run: true, can_set_up: false, test_defaults: { target_qualified: 5, max_researched: 15, max_rounds: 4 },
+  motions: [motion({ pending_review: 3 }), motion({ motion: "M2", label: "M2 Mid-market & SMB" })], ...fields,
+});
+
+function show(path = "/sales-sourcing") {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <TooltipProvider>
+        <SourcingPage section="sales" />
+      </TooltipProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe("Sourcing page", () => {
+  beforeEach(() => {
+    state.can = true;
+    state.overview = view();
+    state.enabled = [];
+  });
+
+  it("stays closed, and asks the server for nothing, without the section's permission", () => {
+    state.can = false;
+    show();
+    expect(screen.getByText("This section isn't part of your role")).toBeTruthy();
+    expect(screen.queryByText("Find new accounts")).toBeNull();
+    expect(state.enabled).toEqual([false]);
+  });
+
+  it("shows a queue per motion with what's waiting, opening the first by default", () => {
+    show();
+    expect(screen.getByRole("tab", { name: /M1 Enterprise/ }).textContent).toContain("3");
+    expect(screen.getByRole("tab", { name: /M2 Mid-market/ })).toBeTruthy();
+    expect(screen.getByText("Queue for M1")).toBeTruthy();
+  });
+
+  it("opens the motion the link names", () => {
+    show("/sales-sourcing?motion=M2");
+    expect(screen.getByText("Queue for M2")).toBeTruthy();
+  });
+
+  it("says when Studio isn't connected", () => {
+    state.overview = view({ connected: false });
+    show();
+    expect(screen.getByRole("status").textContent).toContain("isn't connected");
+  });
+
+  it("won't start a second real run while one is going, but a test run doesn't block it", () => {
+    const run = { status: "running", is_test: false, target_qualified: 20, counts: {}, queued_at: new Date().toISOString() };
+    state.overview = view({ motions: [motion({ active_run: run as never })] });
+    show();
+    expect((screen.getByRole("button", { name: /Research running/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("keeps Find new accounts open while only a test run is going", () => {
+    const run = { status: "running", is_test: true, target_qualified: 5, counts: {}, queued_at: new Date().toISOString() };
+    state.overview = view({ motions: [motion({ active_run: run as never })] });
+    show();
+    expect((screen.getByRole("button", { name: /Find new accounts/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

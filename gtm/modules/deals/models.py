@@ -57,6 +57,10 @@ class DealRecord(Base):
     meeting_booked_from: Mapped[str | None] = mapped_column(String)
     email_cc_alias: Mapped[str | None] = mapped_column(String)
     external_source: Mapped[str | None] = mapped_column(String)
+    # When the company may be researched again (gtm.modules.sourcing.known).
+    do_not_target: Mapped[bool] = mapped_column(Boolean, default=False)
+    do_not_target_reason: Mapped[str | None] = mapped_column(Text)
+    revisit_date: Mapped[date | None] = mapped_column(Date)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)

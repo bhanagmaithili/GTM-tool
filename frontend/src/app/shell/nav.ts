@@ -11,6 +11,7 @@ import {
   KanbanSquare,
   ListChecks,
   Megaphone,
+  Radar,
   Repeat,
   Sparkles,
   Sun,
@@ -50,6 +51,8 @@ export interface NavItem {
   also?: string[];
   /** "due": what My day's "Do now" lists. */
   badge?: "due";
+  /** Only for admins and people with this permission. */
+  capability?: string;
 }
 
 export interface NavGroup {
@@ -75,6 +78,13 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Sourcing",
+    items: [
+      { label: "Sales sourcing", icon: Radar, to: "/sales-sourcing", capability: "review_sales_sourcing" },
+      { label: "Partner sourcing", icon: Radar, to: "/partner-sourcing", capability: "review_partner_sourcing" },
+    ],
+  },
+  {
     label: "Engage",
     items: [
       { label: "Sequences", icon: Repeat, to: "/sequences" },
@@ -92,6 +102,11 @@ export const NAV: NavGroup[] = [
     ],
   },
 ];
+
+/** The sidebar as this person sees it: items they may open, and no group left empty. */
+export function navFor(can: (capability: string) => boolean): NavGroup[] {
+  return NAV.map((group) => ({ ...group, items: group.items.filter((item) => !item.capability || can(item.capability)) })).filter((group) => group.items.length > 0);
+}
 
 /** Pages off the sidebar, opened from inside another page; search's "Go to" still offers them. */
 export const MORE_PAGES: NavItem[] = [

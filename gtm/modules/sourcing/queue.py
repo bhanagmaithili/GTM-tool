@@ -1,0 +1,240 @@
+"""Reading the research queues: the list with its filters and order, each section's overview, and the run log."""
+from __future__ import annotations
+
+import csv
+import io
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import Select, case, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.sourcing import runs as sourcing_runs
+from gtm.modules.sourcing import settings as sourcing_settings
+from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
+from gtm.modules.sourcing.schemas import SourcedAccountDetail, HealthIssue, MotionOverview, QueueFacets, QueueRow, QueueSort, RunRead, SectionOverview
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTION_LABELS, SECTION_LABELS, SECTION_OF, TEST_RUN_DEFAULTS
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+MAX_EXPORT = 5_000
+# What waits for a person, and so what a queue shows until someone asks for another status.
+OPEN_STATUSES = ("pending_review", "rework_requested", "resubmitted")
+_a = SourcingAccountRecord
+
+
+@dataclass(frozen=True)
+class QueueFilters:
+    section: str
+    motion: str | None = None
+    statuses: tuple[str, ...] = OPEN_STATUSES
+    verdict: str | None = None
+    tier: str | None = None
+    fit_type: str | None = None
+    min_intent: int | None = None
+    source: str | None = None
+    round: int | None = None
+    show_test: bool = False
+    q: str | None = None
+
+
+def _text_list(value: Any) -> list[str]:
+    """Personas and signals as display strings: Studio sends plain strings or small objects."""
+    if not isinstance(value, list):
+        return []
+    found = []
+    for item in value:
+        if isinstance(item, dict):
+            parts = [item.get(key) for key in ("title", "name", "label", "detail", "url")]
+            text = " · ".join(str(part) for part in parts if part)
+        else:
+            text = str(item) if item is not None else ""
+        if text.strip():
+            found.append(text.strip())
+    return found
+
+
+def _str(value: Any) -> str | None:
+    text = str(value).strip() if value is not None else ""
+    return text or None
+
+
+def _int(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def row_fields(row: SourcingAccountRecord) -> dict[str, Any]:
+    research = row.research if isinstance(row.research, dict) else {}
+    careers = research.get("careers")
+    return {
+        "id": row.id, "section": row.section, "motion": row.motion, "domain": row.domain, "company_name": row.company_name, "company_id": row.company_id,
+        "status": row.status, "verdict": row.verdict, "tier": row.tier, "icp_fit": row.icp_fit, "intent": row.intent, "confidence": row.confidence,
+        "lead_package": row.lead_package, "source_id": row.source_id, "channel": row.channel, "exa_fallback": row.exa_fallback,
+        "possible_duplicate": row.possible_duplicate, "duplicate_of_id": row.duplicate_of_id, "duplicate_of_name": row.duplicate_of_name,
+        "is_test": row.is_test, "returning": bool(row.past_context), "run_id": row.run_id, "routing_notes": row.routing_notes or [],
+        "hq": _str(research.get("hq_country") or research.get("hq")), "category": _str(research.get("category")), "fit_type": _str(research.get("fit_type") or research.get("fit")),
+        "money": _str(research.get("money")), "employees": _str(research.get("employees")), "route": _str(research.get("route")), "reason": _str(research.get("reason")),
+        "source_url": _str(research.get("source_url")), "personas": _text_list(research.get("personas")), "key_signals": _text_list(research.get("key_signals")),
+        "careers": careers if isinstance(careers, dict) else None, "round": _int(research.get("round")), "created_at": row.created_at,
+    }  # fmt: skip
+
+
+def _filtered(stmt: Select, filters: QueueFilters) -> Select:
+    stmt = stmt.where(_a.section == filters.section, _a.status.in_(filters.statuses))
+    if not filters.show_test:
+        stmt = stmt.where(_a.is_test.is_(False))
+    if filters.motion:
+        stmt = stmt.where(_a.motion == filters.motion)
+    if filters.verdict:
+        stmt = stmt.where(_a.verdict == filters.verdict)
+    if filters.tier:
+        stmt = stmt.where(_a.tier == filters.tier)
+    if filters.fit_type:
+        stmt = stmt.where(func.coalesce(_a.research["fit_type"].astext, _a.research["fit"].astext) == filters.fit_type)
+    if filters.min_intent is not None:
+        stmt = stmt.where(_a.intent >= filters.min_intent)
+    if filters.source:
+        stmt = stmt.where(_a.source_id == filters.source)
+    if filters.round is not None:
+        stmt = stmt.where(_a.research["round"].astext == str(filters.round))
+    if filters.q:
+        like = f"%{filters.q.strip()}%"
+        stmt = stmt.where(_a.company_name.ilike(like) | _a.domain.ilike(like))
+    return stmt
+
+
+def _ordered(stmt: Select, sort: QueueSort) -> Select:
+    tier_rank = case((_a.tier == "A", 0), (_a.tier == "B", 1), (_a.tier == "C", 2), else_=3)
+    orders = {
+        "default": (tier_rank, _a.icp_fit.desc().nulls_last()),
+        "icp_fit": (_a.icp_fit.desc().nulls_last(),),
+        "intent": (_a.intent.desc().nulls_last(),),
+        "company": (func.lower(_a.company_name),),
+        "newest": (_a.created_at.desc(),),
+    }
+    return stmt.order_by(*orders[sort], func.lower(_a.company_name), _a.id)
+
+
+async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSort, limit: int, offset: int) -> tuple[list[QueueRow], int]:
+    total = await session.scalar(_filtered(select(func.count()).select_from(_a), filters)) or 0
+    rows = (await session.scalars(_ordered(_filtered(select(_a), filters), sort).limit(limit).offset(offset))).all()
+    return [QueueRow(**row_fields(row)) for row in rows], total
+
+
+async def facets(session: AsyncSession, filters: QueueFilters) -> QueueFacets:
+    """What the queue's filters can pick from, across all of this queue, whatever's picked now."""
+    base = QueueFilters(section=filters.section, motion=filters.motion, statuses=filters.statuses, show_test=filters.show_test)
+    rows = (await session.execute(_filtered(select(_a.verdict, _a.tier, _a.source_id, _a.research["fit_type"].astext, _a.research["fit"].astext, _a.research["round"].astext).select_from(_a), base))).all()
+    return QueueFacets(
+        verdicts=sorted({row[0] for row in rows if row[0]}),
+        tiers=sorted({row[1] for row in rows if row[1]}),
+        sources=sorted({row[2] for row in rows if row[2]}),
+        fit_types=sorted({row[3] or row[4] for row in rows if row[3] or row[4]}),
+        rounds=sorted({found for row in rows if (found := _int(row[5])) is not None}),
+    )
+
+
+async def detail(session: AsyncSession, account_id: uuid.UUID) -> SourcedAccountDetail | None:
+    row = await session.get(_a, account_id)
+    if row is None:
+        return None
+    return SourcedAccountDetail(**row_fields(row), research=row.research or {}, research_history=row.research_history or [], past_context=row.past_context, review_after=row.review_after, ignore_reason=row.ignore_reason)
+
+
+def _safe_cell(value: Any) -> str:
+    """Text from the web can start like a spreadsheet formula; a leading quote keeps it text."""
+    text = "" if value is None else str(value)
+    return f"'{text}" if text[:1] in ("=", "+", "-", "@") else text
+
+
+async def export_csv(session: AsyncSession, filters: QueueFilters, sort: QueueSort) -> tuple[str, int]:
+    rows = (await session.scalars(_ordered(_filtered(select(_a), filters), sort).limit(MAX_EXPORT))).all()
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow([
+        "Company", "Website", "Motion", "Status", "Verdict", "Tier", "ICP fit", "Intent", "Confidence", "Lead package", "HQ", "Category", "Fit type", "Money", "Employees",
+        "Route", "Source", "Source URL", "Top personas", "Key signals", "Reason", "Possible duplicate", "Test", "Added (UTC)",
+    ])  # fmt: skip
+    for row in rows:
+        fields = row_fields(row)
+        writer.writerow([_safe_cell(value) for value in (
+            row.company_name, row.domain, row.motion, row.status, row.verdict, row.tier, row.icp_fit, row.intent, row.confidence, row.lead_package, fields["hq"], fields["category"],
+            fields["fit_type"], fields["money"], fields["employees"], fields["route"], row.source_id, fields["source_url"], "; ".join(fields["personas"]), "; ".join(fields["key_signals"]),
+            fields["reason"], "yes" if row.possible_duplicate else "", "yes" if row.is_test else "", row.created_at.isoformat() if row.created_at else "",
+        )])  # fmt: skip
+    return out.getvalue(), len(rows)
+
+
+def run_view(run: StudioRunRecord, names: dict[uuid.UUID, str]) -> RunRead:
+    counts = run.counts or {}
+    health = run.health if isinstance(run.health, dict) else {}
+    issues = [HealthIssue(**{key: issue.get(key) for key in HealthIssue.model_fields}) for issue in (health.get("issues") or []) if isinstance(issue, dict)]
+    qualified, ended = counts.get("qualified_count"), run.status in ("succeeded", "failed")
+    return RunRead(
+        id=run.id, job_slot=run.job_slot, workflow_id=run.workflow_id, execution_id=run.execution_id, status=run.status, section=run.section, motion=run.motion,
+        is_test=run.is_test, target_qualified=run.target_qualified, max_researched=run.max_researched, max_rounds=run.max_rounds, scheduled=run.scheduled_for is not None,
+        started_by=PersonRef(id=run.started_by_id, name=names.get(run.started_by_id, "Someone")) if run.started_by_id else None,
+        queued_at=run.queued_at, started_at=run.started_at, ended_at=run.ended_at, counts=counts, tokens_or_credits=run.tokens_or_credits,
+        health_ok=health.get("ok") if isinstance(health.get("ok"), bool) else None, issues=issues, skipped=run.skipped or [], error=run.error,
+        shortfall=bool(ended and run.target_qualified and isinstance(qualified, int) and qualified < run.target_qualified),
+    )  # fmt: skip
+
+
+async def person_names(session: AsyncSession, runs: list[StudioRunRecord]) -> dict[uuid.UUID, str]:
+    ids = {run.started_by_id for run in runs if run.started_by_id}
+    if not ids:
+        return {}
+    return dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))).tuples().all())
+
+
+async def list_runs(session: AsyncSession, sections: list[str], motion: str | None, limit: int, offset: int) -> tuple[list[RunRead], int]:
+    conditions = [StudioRunRecord.section.in_(sections)]
+    if motion:
+        conditions.append(StudioRunRecord.motion == motion)
+    total = await session.scalar(select(func.count()).select_from(StudioRunRecord).where(*conditions)) or 0
+    runs = list((await session.scalars(select(StudioRunRecord).where(*conditions).order_by(StudioRunRecord.queued_at.desc()).limit(limit).offset(offset))).all())
+    names = await person_names(session, runs)
+    return [run_view(run, names) for run in runs], total
+
+
+async def last_runs_by_slot(session: AsyncSession) -> dict[str, RunRead]:
+    runs = list((await session.scalars(select(StudioRunRecord).distinct(StudioRunRecord.job_slot).order_by(StudioRunRecord.job_slot, StudioRunRecord.queued_at.desc()))).all())
+    names = await person_names(session, runs)
+    return {run.job_slot: run_view(run, names) for run in runs}
+
+
+async def _latest(session: AsyncSession, motion: str, *, active: bool) -> StudioRunRecord | None:
+    stmt = select(StudioRunRecord).where(StudioRunRecord.motion == motion).order_by(StudioRunRecord.queued_at.desc()).limit(1)
+    stmt = stmt.where(StudioRunRecord.status.in_(ACTIVE_RUN_STATES)) if active else stmt.where(StudioRunRecord.status.not_in(ACTIVE_RUN_STATES))
+    return await session.scalar(stmt)
+
+
+async def overview(session: AsyncSession, section: str, *, can_run: bool, can_set_up: bool) -> SectionOverview:
+    grouped = (await session.execute(
+        select(_a.motion, _a.status, _a.is_test, _a.possible_duplicate, func.count()).where(_a.section == section).group_by(_a.motion, _a.status, _a.is_test, _a.possible_duplicate)
+    )).all()  # fmt: skip
+    settings_row = await sourcing_settings.load(session)
+    motions = []
+    for motion, label in MOTION_LABELS.items():
+        if SECTION_OF[motion] != section:
+            continue
+        rows = [row for row in grouped if row[0] == motion]
+        real = [row for row in rows if not row[2]]
+        active, last = await _latest(session, motion, active=True), await _latest(session, motion, active=False)
+        names = await person_names(session, [run for run in (active, last) if run])
+        settings = sourcing_settings.motion_of(settings_row, motion)
+        motions.append(MotionOverview(
+            motion=motion, label=label,
+            pending_review=sum(row[4] for row in real if row[1] == "pending_review"),
+            resubmitted=sum(row[4] for row in real if row[1] == "resubmitted"),
+            possible_duplicates=sum(row[4] for row in real if row[3] and row[1] in OPEN_STATUSES),
+            test_rows=sum(row[4] for row in rows if row[2]),
+            active_run=run_view(active, names) if active else None, last_run=run_view(last, names) if last else None,
+            run_time=settings["run_time"], timezone=settings["timezone"], schedule_on=bool(settings["enabled"]),
+            target_qualified=settings["target_qualified"], max_researched=settings["max_researched"], max_rounds=settings["max_rounds"],
+        ))  # fmt: skip
+    return SectionOverview(section=section, label=SECTION_LABELS[section], connected=sourcing_runs.studio_connected(), can_run=can_run, can_set_up=can_set_up, test_defaults=dict(TEST_RUN_DEFAULTS), motions=motions)

@@ -1,0 +1,69 @@
+import type { RunRead } from "@/shared/api/generated/model";
+import type { BadgeTone, TagColor } from "@/shared/ui";
+
+/** How a research run reads in a line: "4 of 5 found, 4 rounds". */
+export function runSummary(run: RunRead): string {
+  const counts = run.counts as Record<string, unknown>;
+  if (run.status === "queued") return "Starts within a minute";
+  if (run.status === "running") return `Researching, target ${run.target_qualified ?? "?"}`;
+  const qualified = typeof counts.qualified_count === "number" ? counts.qualified_count : null;
+  if (qualified === null) return run.status === "failed" ? "Failed before finding anything" : "Finished";
+  const rounds = typeof counts.rounds === "number" ? `, ${counts.rounds} ${counts.rounds === 1 ? "round" : "rounds"}` : "";
+  return `${qualified} of ${run.target_qualified ?? "?"} found${rounds}`;
+}
+
+export function runTone(status: RunRead["status"]): BadgeTone {
+  if (status === "succeeded") return "success";
+  if (status === "failed") return "danger";
+  return "info";
+}
+
+export const RUN_STATUS_LABEL: Record<RunRead["status"], string> = { queued: "Queued", running: "Running", succeeded: "Finished", failed: "Failed" };
+
+function minutes(seconds: unknown): string | null {
+  if (typeof seconds !== "number") return null;
+  if (seconds < 60) return `${seconds} s`;
+  return `${Math.round(seconds / 60)} min`;
+}
+
+/** What the run log shows for a finished run. Only what the run reported: nothing is shown as a zero it didn't report. */
+export function runFacts(run: RunRead): { label: string; value: string }[] {
+  const counts = run.counts as Record<string, unknown>;
+  const facts: { label: string; value: string }[] = [];
+  const add = (label: string, value: unknown) => {
+    if (typeof value === "number") facts.push({ label, value: value.toLocaleString() });
+  };
+  add("Researched", counts.researched_count);
+  add("Qualified", counts.qualified_count);
+  add("Added to queues", counts.inserted);
+  add("Cross-routed", counts.cross_routed_count);
+  add("Skipped by Studio", counts.skipped_known_count);
+  add("Duplicates dropped", counts.crm_duplicates_dropped);
+  add("Possible duplicates", counts.possible_duplicates);
+  add("Fallbacks", counts.exa_fallbacks);
+  const duration = minutes(counts.duration_sec);
+  if (duration) facts.push({ label: "Duration", value: duration });
+  if (Array.isArray(counts.sources_used) && counts.sources_used.length) facts.push({ label: "Sources", value: counts.sources_used.join(", ") });
+  return facts;
+}
+
+export function tierColor(tier: string | null): TagColor {
+  if (tier === "A") return "green";
+  if (tier === "B") return "blue";
+  return "gray";
+}
+
+export function verdictTone(verdict: string | null): BadgeTone {
+  if (verdict === "Target") return "success";
+  if (verdict === "Needs review") return "warning";
+  return "neutral";
+}
+
+const URL = /https?:\/\/[^\s<>"')\]]+/;
+
+/** Split text around its first web link, so only real http(s) links ever become anchors. */
+export function splitLink(text: string): { before: string; url: string | null; after: string } {
+  const found = URL.exec(text);
+  if (!found) return { before: text, url: null, after: "" };
+  return { before: text.slice(0, found.index), url: found[0], after: text.slice(found.index + found[0].length) };
+}

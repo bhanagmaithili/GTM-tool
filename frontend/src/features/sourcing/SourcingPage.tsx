@@ -1,0 +1,158 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Download, History, Radar, Search, ShieldAlert, TestTube2 } from "lucide-react";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+
+import { exportSourcingQueue, getGetSourcingOverviewQueryKey, getListSourcingRunsQueryKey, startSourcingRun, useGetSourcingOverview } from "@/shared/api/generated/sourcing/sourcing";
+import type { GetSourcingOverviewSection, MotionOverview } from "@/shared/api/generated/model";
+import { isApiError } from "@/shared/api/http";
+import { datedFilename, downloadBlob } from "@/shared/lib/csv";
+import { formatRelative } from "@/shared/lib/format";
+import { useCan, useMe } from "@/shared/session/me";
+import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
+import { RUN_STATUS_LABEL, runSummary, runTone } from "./runLabels";
+import { queueFiltersFrom } from "./queueFilters";
+import { ResearchQueue } from "./ResearchQueue";
+import { RunLog } from "./RunLog";
+import { TestRunDialog } from "./TestRunDialog";
+
+const CAPABILITY: Record<GetSourcingOverviewSection, string> = { sales: "review_sales_sourcing", partner: "review_partner_sourcing" };
+
+/** The motion's run going now, or how its last one ended. */
+function RunLine({ motion }: { motion: MotionOverview }) {
+  const run = motion.active_run ?? motion.last_run;
+  if (!run) {
+    return <p className="text-xs text-fg-muted">No runs yet. {motion.schedule_on ? `Runs on working days at ${motion.run_time}.` : "The daily run is off."}</p>;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
+      <Badge tone={runTone(run.status)}>{RUN_STATUS_LABEL[run.status]}</Badge>
+      {run.is_test ? <Tag color="purple">Test</Tag> : null}
+      {run.shortfall ? <Badge tone="warning">Below target</Badge> : null}
+      {run.counts.partial ? <Badge tone="warning">Partial results</Badge> : null}
+      <span>{runSummary(run)}</span>
+      <span className="text-fg-subtle">{formatRelative(run.queued_at)}</span>
+      {run.status === "failed" && run.error ? <span className="min-w-0 break-words text-danger">{run.error}</span> : null}
+    </div>
+  );
+}
+
+/** Sales or Partnership Account Sourcing: a research queue per motion, filled from Agent Studio. */
+export default function SourcingPage({ section }: { section: GetSourcingOverviewSection }) {
+  const { isLoading: meLoading } = useMe();
+  const allowed = useCan(CAPABILITY[section]);
+  const [params, setParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const overview = useGetSourcingOverview({ section }, { query: { enabled: allowed, refetchInterval: 30_000 } });
+  const [testing, setTesting] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  if (meLoading) return <Skeleton className="m-6 h-96" />;
+  if (!allowed) {
+    return (
+      <Page>
+        <EmptyState icon={ShieldAlert} title="This section isn't part of your role" description="Ask an admin if you should be reviewing it." />
+      </Page>
+    );
+  }
+  if (overview.isLoading) return <Skeleton className="m-6 h-96" />;
+  if (overview.error || !overview.data) return <ErrorState title="Sourcing didn't load" />;
+
+  const view = overview.data;
+  const current = view.motions.find((motion) => motion.motion === params.get("motion")) ?? view.motions[0];
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: getGetSourcingOverviewQueryKey({ section }) });
+    void queryClient.invalidateQueries({ queryKey: getListSourcingRunsQueryKey() });
+  };
+  const findNew = async () => {
+    setStarting(true);
+    try {
+      await startSourcingRun({ motion: current.motion });
+      toast.success(`${current.label}: research queued. It starts within a minute.`);
+      refresh();
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "Couldn't start the research");
+    } finally {
+      setStarting(false);
+    }
+  };
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const csv = await exportSourcingQueue({ section, motion: current.motion, ...queueFiltersFrom(params) });
+      downloadBlob(datedFilename(`sourcing-${current.motion}`), new Blob(["﻿", csv as unknown as string], { type: "text/csv;charset=utf-8" }));
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "Couldn't export this queue");
+    } finally {
+      setExporting(false);
+    }
+  };
+  const runActive = Boolean(current.active_run && !current.active_run.is_test);
+
+  return (
+    <Page className="h-full">
+      <PageHeader
+        icon={
+          <IconMark>
+            <Radar />
+          </IconMark>
+        }
+        title={view.label}
+        actions={
+          <>
+            <Button size="sm" variant="ghost" onClick={() => setLogOpen(true)}>
+              <History aria-hidden className="size-3.5" /> Run log
+            </Button>
+            <Button size="sm" variant="ghost" onClick={exportCsv} disabled={exporting}>
+              <Download aria-hidden className="size-3.5" /> Export
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setTesting(true)}>
+              <TestTube2 aria-hidden className="size-3.5" /> Test run
+            </Button>
+            <Button size="sm" variant="primary" onClick={findNew} disabled={starting || runActive}>
+              <Search aria-hidden className="size-3.5" /> {runActive ? "Research running" : "Find new accounts"}
+            </Button>
+          </>
+        }
+      />
+      {!view.connected ? (
+        <p role="status" className="border-b border-line bg-tag-amber-bg px-4 py-2 text-xs text-tag-amber-fg md:px-6">
+          Agent Studio isn't connected yet, so runs will fail until its credentials are set.
+        </p>
+      ) : null}
+      <div className="border-b border-line px-4 pt-1 md:px-6">
+        <Tabs
+          value={current.motion}
+          onValueChange={(motion) =>
+            setParams((before) => {
+              const next = new URLSearchParams(before);
+              next.set("motion", motion);
+              return next;
+            })
+          }
+        >
+          <TabsList className="shadow-none">
+            {view.motions.map((motion) => (
+              <TabsTrigger key={motion.motion} value={motion.motion}>
+                {motion.label}
+                {motion.pending_review + motion.resubmitted > 0 ? <Tag className="tabular-nums">{motion.pending_review + motion.resubmitted}</Tag> : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </div>
+      <div className="border-b border-line px-4 py-2 md:px-6">
+        <RunLine motion={current} />
+      </div>
+      <ResearchQueue key={current.motion} section={section} motion={current.motion} />
+      <TestRunDialog motion={testing ? current.motion : null} label={current.label} defaults={view.test_defaults} onClose={() => setTesting(false)} onStarted={refresh} />
+      <Dialog open={logOpen} onOpenChange={setLogOpen} side="right" title="Run log" description={view.label}>
+        <div className="-mx-5">
+          <RunLog section={section} />
+        </div>
+      </Dialog>
+    </Page>
+  );
+}

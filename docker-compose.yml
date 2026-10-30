@@ -12,6 +12,9 @@ x-common-env: &common-env
   QDRANT_API_KEY: ${QDRANT_API_KEY:-}
   QDRANT_COLLECTION: ${QDRANT_COLLECTION:-beacon_knowledge}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  STUDIO_BASE_URL: ${STUDIO_BASE_URL:-https://studio.beacon.li}
+  STUDIO_API_TOKEN: ${STUDIO_API_TOKEN:-}
+  STUDIO_EVENTS_SECRET: ${STUDIO_EVENTS_SECRET:-}
 
 x-common-depends: &common-depends
   postgres:

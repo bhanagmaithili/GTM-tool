@@ -31,7 +31,7 @@ import {
   Spinner,
 } from "@/shared/ui";
 import { useZippy } from "@/features/zippy/context";
-import { MORE_PAGES, NAV, createActionsFor, preferRebuilt } from "./nav";
+import { MORE_PAGES, createActionsFor, navFor, preferRebuilt } from "./nav";
 
 function iconFor(kind: string): LucideIcon {
   const k = kind.toLowerCase();
@@ -74,7 +74,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   };
 
   const q = query.trim();
-  const pages = [...NAV.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
+  const visible = navFor((capability) => Boolean(me && (me.is_admin || me.capabilities.includes(capability))));
+  const pages = [...visible.flatMap((group) => group.items), ...MORE_PAGES].filter((item) => matches(item.label, q));
   const creates = createActionsFor(Boolean(me?.is_admin)).filter((action) => matches(`New ${action.label}`, q));
   const sections = term.length >= 2 ? (search.data?.sections ?? []).filter((section) => section.items.length) : [];
 

@@ -1,0 +1,195 @@
+"""Sales and Partnership Account Sourcing: the research queues, their runs, and Settings → Agents & Workflows."""
+from __future__ import annotations
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response, status
+
+from gtm.integrations.studio import StudioError, looks_like_id
+from gtm.modules.sourcing import known, queue, runs
+from gtm.modules.sourcing import settings as sourcing_settings
+from gtm.modules.sourcing.schemas import (
+    SourcedAccountDetail, ExclusionWindows, KnownDomain, MotionChange, MotionSettings, QueueFacets, QueuePage, QueueSort, RunPage, RunRead, RunStart, SectionOverview,
+    SlotChange, SlotCheck, SlotCreate, SlotRead, SourcingSettingsView, WindowsChange,
+)  # fmt: skip
+from gtm.modules.sourcing.vocabulary import MOTION_LABELS, MOTIONS, REVIEW_CAPABILITY, SECTION_OF, TEST_RUN_DEFAULTS, Motion, Section
+from gtm.platform import access_log
+from gtm.platform.auth import Actor, CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Forbidden, NotFound
+from gtm.platform.pagination import Paging
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/sourcing", tags=["sourcing"])
+
+
+def _may_review(actor: Actor, section: str) -> bool:
+    return actor.can(REVIEW_CAPABILITY[section])
+
+
+def _require_section(actor: Actor, section: str) -> None:
+    if not _may_review(actor, section):
+        raise Forbidden("This sourcing section isn't part of your role.")
+
+
+def _require_set_up(actor: Actor) -> None:
+    if not actor.can("manage_sourcing"):
+        raise Forbidden("Setting up sourcing isn't part of your role.")
+
+
+def _filters(
+    section: Section, motion: Motion | None, status_filter: list[str] | None, verdict: str | None, tier: str | None, fit_type: str | None,
+    min_intent: int | None, source: str | None, round_filter: int | None, show_test: bool, q: str | None,
+) -> queue.QueueFilters:  # fmt: skip
+    return queue.QueueFilters(
+        section=section, motion=motion, statuses=tuple(status_filter) if status_filter else queue.OPEN_STATUSES, verdict=verdict, tier=tier,
+        fit_type=fit_type, min_intent=min_intent, source=source, round=round_filter, show_test=show_test, q=q,
+    )  # fmt: skip
+
+
+@router.get("/overview", response_model=SectionOverview)
+async def get_sourcing_overview(section: Section, session: DbSession, actor: CurrentActor) -> SectionOverview:
+    """Each motion's counts, its run going now, its last run and its schedule."""
+    _require_section(actor, section)
+    return await queue.overview(session, section, can_run=True, can_set_up=actor.can("manage_sourcing"))
+
+
+@router.get("/queue", response_model=QueuePage)
+async def list_sourcing_queue(
+    section: Section, session: DbSession, actor: CurrentActor, paging: Paging, motion: Motion | None = None, status_filter: Annotated[list[str] | None, Query(alias="status")] = None,
+    verdict: str | None = None, tier: str | None = None, fit_type: str | None = None, min_intent: Annotated[int | None, Query(ge=0, le=10)] = None, source: str | None = None,
+    round_filter: Annotated[int | None, Query(alias="round")] = None, show_test: bool = False, q: str | None = None, sort: QueueSort = "default",
+) -> QueuePage:  # fmt: skip
+    _require_section(actor, section)
+    filters = _filters(section, motion, status_filter, verdict, tier, fit_type, min_intent, source, round_filter, show_test, q)
+    items, total = await queue.list_queue(session, filters, sort, paging.limit, paging.offset)
+    return QueuePage(items=items, total=total, limit=paging.limit, offset=paging.offset)
+
+
+@router.get("/queue/facets", response_model=QueueFacets)
+async def get_sourcing_queue_facets(section: Section, session: DbSession, actor: CurrentActor, motion: Motion | None = None, show_test: bool = False) -> QueueFacets:
+    _require_section(actor, section)
+    return await queue.facets(session, queue.QueueFilters(section=section, motion=motion, show_test=show_test))
+
+
+@router.post("/queue/export", response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}})
+async def export_sourcing_queue(
+    section: Section, session: DbSession, actor: CurrentActor, motion: Motion | None = None, status_filter: Annotated[list[str] | None, Query(alias="status")] = None,
+    verdict: str | None = None, tier: str | None = None, fit_type: str | None = None, min_intent: Annotated[int | None, Query(ge=0, le=10)] = None, source: str | None = None,
+    round_filter: Annotated[int | None, Query(alias="round")] = None, show_test: bool = False, q: str | None = None, sort: QueueSort = "default",
+) -> Response:  # fmt: skip
+    """The queue as CSV, with its filters and order. Every export is logged."""
+    _require_section(actor, section)
+    filters = _filters(section, motion, status_filter, verdict, tier, fit_type, min_intent, source, round_filter, show_test, q)
+    content, count = await queue.export_csv(session, filters, sort)
+    await access_log.record(session, actor_id=actor.user_id, action="export", summary=f"Exported {count} sourcing accounts", detail={"section": section, "motion": motion})
+    await session.commit()
+    return Response(content=content, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="sourcing-{motion or section}.csv"'})
+
+
+@router.get("/queue/{account_id}", response_model=SourcedAccountDetail)
+async def get_sourcing_account(account_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> SourcedAccountDetail:
+    found = await queue.detail(session, account_id)
+    if found is None:
+        raise NotFound("That sourced account doesn't exist.")
+    _require_section(actor, found.section)
+    return found
+
+
+@router.post("/runs", response_model=RunRead, status_code=status.HTTP_202_ACCEPTED)
+async def start_sourcing_run(body: RunStart, session: DbSession, actor: CurrentActor) -> RunRead:
+    """Find new accounts, or a test run. It starts in Studio within a minute."""
+    section = SECTION_OF[body.motion]
+    if not (_may_review(actor, section) or actor.can("manage_sourcing")):
+        raise Forbidden("This sourcing section isn't part of your role.")
+    run = await runs.queue_run(
+        session, body.motion, mock_run=body.mock_run, started_by=actor.user_id,
+        target_qualified=body.target_qualified, max_researched=body.max_researched, max_rounds=body.max_rounds,
+    )  # fmt: skip
+    return queue.run_view(run, await queue.person_names(session, [run]))
+
+
+@router.get("/runs", response_model=RunPage)
+async def list_sourcing_runs(session: DbSession, actor: CurrentActor, paging: Paging, section: Section | None = None, motion: Motion | None = None) -> RunPage:
+    """The run log, for the sections this person may see."""
+    if actor.can("manage_sourcing"):
+        allowed = list(REVIEW_CAPABILITY)
+    else:
+        allowed = [name for name in REVIEW_CAPABILITY if _may_review(actor, name)]
+    if not allowed or (section and section not in allowed):
+        raise Forbidden("This sourcing section isn't part of your role.")
+    items, total = await queue.list_runs(session, [section] if section else allowed, motion, paging.limit, paging.offset)
+    return RunPage(items=items, total=total, limit=paging.limit, offset=paging.offset)
+
+
+@router.get("/known-domains", response_model=list[KnownDomain])
+async def get_known_domains(section: Section, session: DbSession, actor: CurrentActor) -> list[KnownDomain]:
+    """What research is told to skip. One list for both sections: a company already in the CRM is known to both."""
+    _require_section(actor, section)
+    return [KnownDomain(**entry) for entry in known.entries_for_api(await known.build(session, utc_now_naive().date()))]
+
+
+async def _settings_view(session: DbSession, actor: Actor) -> SourcingSettingsView:
+    row = await sourcing_settings.load(session)
+    last = await queue.last_runs_by_slot(session)
+    slots = [SlotRead(key=slot.key, kind=slot.kind, studio_id=slot.studio_id, enabled=slot.enabled, schedule=slot.schedule, updated_at=slot.updated_at, last_run=last.get(slot.key)) for slot in await sourcing_settings.slots(session)]
+    motions = [MotionSettings(motion=motion, label=MOTION_LABELS[motion], **sourcing_settings.motion_of(row, motion)) for motion in MOTIONS]
+    return SourcingSettingsView(
+        can_edit=actor.can("manage_sourcing"), connected=runs.studio_connected(), schedule_allowed=runs.schedule_allowed(), test_defaults=dict(TEST_RUN_DEFAULTS),
+        slots=slots, motions=motions, windows=ExclusionWindows(**sourcing_settings.windows_of(row)),
+    )  # fmt: skip
+
+
+@router.get("/settings", response_model=SourcingSettingsView)
+async def get_sourcing_settings(session: DbSession, actor: CurrentActor) -> SourcingSettingsView:
+    _require_set_up(actor)
+    return await _settings_view(session, actor)
+
+
+@router.put("/settings/motions/{motion}", response_model=SourcingSettingsView)
+async def save_sourcing_motion(motion: Motion, body: MotionChange, session: DbSession, actor: CurrentActor) -> SourcingSettingsView:
+    _require_set_up(actor)
+    await sourcing_settings.save_motion(session, actor.user_id, motion, body)
+    return await _settings_view(session, actor)
+
+
+@router.put("/settings/windows", response_model=SourcingSettingsView)
+async def save_sourcing_windows(body: WindowsChange, session: DbSession, actor: CurrentActor) -> SourcingSettingsView:
+    _require_set_up(actor)
+    await sourcing_settings.save_windows(session, actor.user_id, body)
+    return await _settings_view(session, actor)
+
+
+@router.post("/settings/slots", response_model=SourcingSettingsView, status_code=status.HTTP_201_CREATED)
+async def add_sourcing_slot(body: SlotCreate, session: DbSession, actor: CurrentActor) -> SourcingSettingsView:
+    _require_set_up(actor)
+    await sourcing_settings.add_slot(session, actor.user_id, body)
+    return await _settings_view(session, actor)
+
+
+@router.put("/settings/slots/{key}", response_model=SourcingSettingsView)
+async def save_sourcing_slot(key: str, body: SlotChange, session: DbSession, actor: CurrentActor) -> SourcingSettingsView:
+    _require_set_up(actor)
+    await sourcing_settings.save_slot(session, actor.user_id, key, body)
+    return await _settings_view(session, actor)
+
+
+@router.post("/settings/slots/{key}/check", response_model=SlotCheck)
+async def check_sourcing_slot(key: str, session: DbSession, actor: CurrentActor) -> SlotCheck:
+    """Ask Studio whether it knows this slot's ID."""
+    _require_set_up(actor)
+    slot = await sourcing_settings.get_slot(session, key)
+    if not slot.studio_id:
+        return SlotCheck(ok=False, message="This slot has no Studio ID yet.")
+    if not looks_like_id(slot.studio_id):
+        return SlotCheck(ok=False, message="That doesn't look like a Studio ID.")
+    if not runs.studio_connected():
+        return SlotCheck(ok=None, message="Studio isn't connected, so only the ID's format was checked.")
+    try:
+        exists = await runs.studio_client().workflow_exists(slot.studio_id)
+    except StudioError as exc:
+        return SlotCheck(ok=None, message=str(exc))
+    if exists is None:
+        return SlotCheck(ok=None, message="Studio didn't say whether it knows this ID.")
+    return SlotCheck(ok=exists, message="Studio knows this ID." if exists else "Studio doesn't know this ID.")

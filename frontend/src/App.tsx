@@ -58,6 +58,7 @@ const MeetingRecordPage = lazy(
   () => import("@/features/meetings/MeetingRecordPage"),
 );
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
+const SourcingPage = lazy(() => import("@/features/sourcing/SourcingPage"));
 const PlanPage = lazy(() => import("@/features/plan/PlanPage"));
 const InboxPage = lazy(() => import("@/features/inbox/InboxPage"));
 // The UI kit gallery, in development only: a production build replaces import.meta.env.DEV with
@@ -135,6 +136,8 @@ export default function App() {
                       element={<ProspectRedirect />}
                     />
                     <Route path="companies/:id" element={<AccountRedirect />} />
+                    <Route path="sales-sourcing" element={<SourcingPage key="sales" section="sales" />} />
+                    <Route path="partner-sourcing" element={<SourcingPage key="partner" section="partner" />} />
                     <Route path="accounts" element={<AccountsPage />} />
                     <Route
                       path="accounts/find"

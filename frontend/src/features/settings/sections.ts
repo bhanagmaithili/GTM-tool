@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Cable, CalendarClock, Clock, Layers, ListChecks, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, Clock, Layers, ListChecks, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -12,6 +12,7 @@ export type SectionKey =
   | "plan"
   | "alerts"
   | "routing"
+  | "agents"
   | "sequences"
   | "knowledge"
   | "meetings"
@@ -128,6 +129,16 @@ export const SECTIONS: SectionInfo[] = [
     keywords: "alerts rules reminders escalation notify notifications inbox stalled deal review first meeting qualify pace pipeline coverage milestone pip",
     access: "read",
     capability: "manage_alerts",
+  },
+  {
+    key: "agents",
+    label: "Agents & Workflows",
+    group: "Sales process",
+    icon: Radar,
+    summary: "The Agent Studio IDs the CRM calls, when account research runs, how long accounts stay excluded, and every run.",
+    keywords: "studio agent workflow slot sourcing research schedule target motion exclusion window test run log",
+    access: "admin",
+    capability: "manage_sourcing",
   },
   {
     key: "routing",

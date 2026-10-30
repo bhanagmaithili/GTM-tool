@@ -60,6 +60,9 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("view_team_mailboxes", "See team mailboxes", "See who has connected a mailbox, and keep the never-log list for everyone.", "Team"),
     Permission("manage_knowledge", "Keep team knowledge", "Add and change the documents Zippy works from.", "Team", ("marketing_head",)),
     Permission("manage_reports", "Manage pod reports", "Preview, send and schedule the US and India pod call reports.", "Team"),
+    Permission("review_sales_sourcing", "Review sales sourcing", "See Sales Account Sourcing, run its research and review its queues.", "Sourcing"),
+    Permission("review_partner_sourcing", "Review partner sourcing", "See Partnership Account Sourcing, run its research and review its queue.", "Sourcing"),
+    Permission("manage_sourcing", "Set up sourcing", "Change Studio IDs, research schedules and targets, and how long accounts stay excluded.", "Sourcing"),
     Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),
 )
 CAPABILITIES = tuple(p.key for p in PERMISSIONS)

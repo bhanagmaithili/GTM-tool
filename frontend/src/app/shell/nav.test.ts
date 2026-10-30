@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MORE_PAGES, NAV, createActionsFor, isActive, preferRebuilt } from "./nav";
+import { MORE_PAGES, NAV, createActionsFor, isActive, navFor, preferRebuilt } from "./nav";
 
 const accounts = NAV.flatMap((group) => group.items).find((item) => item.label === "Accounts")!;
 const prospects = NAV.flatMap((group) => group.items).find((item) => item.label === "Prospects")!;
@@ -9,6 +9,17 @@ const myDay = NAV.flatMap((group) => group.items).find((item) => item.label === 
 const ID = "7942d8bb-e078-4490-87dd-a3c2c8438b2e";
 
 describe("shell navigation", () => {
+  it("shows sourcing only to people who may review it, and hides the group when they can't see either", () => {
+    const labels = (capabilities: string[]) => navFor((capability) => capabilities.includes(capability)).flatMap((group) => group.items.map((item) => item.label));
+    expect(labels([])).not.toContain("Sales sourcing");
+    expect(labels([])).not.toContain("Partner sourcing");
+    expect(navFor(() => false).map((group) => group.label)).not.toContain("Sourcing");
+    expect(labels(["review_sales_sourcing"])).toContain("Sales sourcing");
+    expect(labels(["review_sales_sourcing"])).not.toContain("Partner sourcing");
+    expect(labels(["review_partner_sourcing"])).toContain("Partner sourcing");
+    expect(labels([])).toContain("Pipeline");
+  });
+
   it("sends everyone to the rebuilt Accounts, and classic account links to the account page", () => {
     expect(accounts.to).toBe("/accounts");
     expect(preferRebuilt(`/account-sourcing/${ID}`)).toBe(`/accounts/${ID}`);

@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     azure_openai_embed_deployment: str = ""
     azure_openai_embed_dims: int = 1536
 
+    # Agent Studio (gtm.integrations.studio). Without STUDIO_API_TOKEN nothing is sent, and a run says Studio isn't connected.
+    studio_base_url: str = "https://studio.beacon.li"
+    studio_api_token: str = ""
+    # What Studio must send to /api/v1/studio/events. Unset, that endpoint refuses everything.
+    studio_events_secret: str = ""
+    # Staging runs on a copy of production's settings, so scheduled research only runs elsewhere when this says so.
+    sourcing_enable_nonprod_schedule: bool = False
+
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() == "production"
