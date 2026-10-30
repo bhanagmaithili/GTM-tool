@@ -14,7 +14,7 @@ from gtm.modules.sequences.schemas import MailboxHealth, SendingSettings, Sendin
 from gtm.modules.sequences.service import FIELDS, _new_version, detail, get
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, Unprocessable
-from gtm.platform.identity import UserRecord
+from gtm.platform.identity import ADMIN_ROLES, UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
@@ -69,7 +69,7 @@ async def sending_view(session: AsyncSession, actor: Actor) -> SendingView:
     conf = await engine.settings(session)
     health = {h["sender_id"]: h for h in await sending.mailbox_health(session, conf)}
     connected = set((await session.scalars(select(_connections.c.user_id).where(_connections.c.is_active.is_(True)))).all())
-    people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True), UserRecord.role.in_(("ae", "sdr", "admin", "superadmin")))
+    people = (await session.scalars(select(UserRecord).where(UserRecord.is_active.is_(True), UserRecord.role.in_(("ae", "sdr", *ADMIN_ROLES)))
                                     .order_by(UserRecord.name))).all()  # fmt: skip
     paused = {str(s) for s in conf.get("paused_senders") or []}
     mailboxes = [MailboxHealth(sender=PersonRef(id=p.id, name=p.name or p.email), connected=p.id in connected, sent_7d=health.get(p.id, {}).get("sent", 0),

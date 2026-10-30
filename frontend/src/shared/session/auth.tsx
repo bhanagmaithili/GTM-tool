@@ -4,6 +4,7 @@ import { apiFetch, SESSION_EXPIRED_EVENT } from "@/shared/api/http";
 import { checkSession, type SessionUser as User } from "./session";
 import { SessionExpired } from "./SessionExpired";
 import { googleLoginUrl } from "./signin";
+import { isAdminRole, isOwner } from "./roles";
 
 // Administrators and superadmins can view as a specific PERSON to see the CRM
 // from their exact perspective (their pipeline, scoped meetings, and tasks).
@@ -227,7 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false); // the cancelled check would otherwise never clear it
   }, []);
 
-  const isSuperAdmin = realUser?.role === "superadmin";
+  const isSuperAdmin = isOwner(realUser?.role);
   const isImpersonating = !!impersonatedUser;
 
   // Switch into a specific teammate's view. Must be invoked with the real
@@ -259,7 +260,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         realUser,
         loading,
-        isAdmin: user?.role === "admin" || user?.role === "superadmin",
+        isAdmin: isAdminRole(user?.role),
         isSuperAdmin,
         isImpersonating,
         impersonatedUser,

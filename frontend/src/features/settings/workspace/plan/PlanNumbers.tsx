@@ -1,6 +1,7 @@
 import { CalendarRange, PhoneCall, Trophy } from "lucide-react";
 
-import { Input, Select } from "@/shared/ui";
+import { useGetDealOptions } from "@/shared/api/generated/deals/deals";
+import { Input, MultiSelect, Select, type TagColor } from "@/shared/ui";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { MONTHS, type FullPlan } from "./planDefaults";
@@ -74,6 +75,8 @@ export function AeNumbers({ plan, set, disabled }: Props) {
 /** When the year starts, the AE's deadlines on first meetings, when a deal goes to review, and currency rates. */
 export function PlanRules({ plan, set, disabled }: Props) {
   const rate = (code: string) => plan.fx_to_usd[code] ?? "";
+  const { data: options } = useGetDealOptions({ query: { staleTime: 5 * 60_000 } });
+  const stages = (options?.stages ?? []).filter((stage) => stage.group !== "closed").map((stage) => ({ value: stage.id, label: stage.label, color: stage.color as TagColor }));
   return (
     <SettingsCard title="Calendar and rules" icon={<CalendarRange aria-hidden className="size-4 text-fg-muted" />}>
       <SettingRow label="Fiscal year starts in" description="FY27 is the year that ends in 2027.">
@@ -84,6 +87,13 @@ export function PlanRules({ plan, set, disabled }: Props) {
             </option>
           ))}
         </Select>
+      </SettingRow>
+      <SettingRow label="Qualified pipeline" description="The stages that count as qualified: pipeline coverage, the Qualified pipeline view on the Pipeline page, and the deal review.">
+        {disabled ? (
+          <span className="text-sm text-fg">{plan.qualified_stages.map((id) => stages.find((stage) => stage.value === id)?.label ?? id).join(", ")}</span>
+        ) : (
+          <MultiSelect label="Stages" options={stages} value={plan.qualified_stages} onChange={(qualified_stages) => qualified_stages.length && set({ ...plan, qualified_stages })} />
+        )}
       </SettingRow>
       <Num label="AE marks a first meeting within" value={plan.qualify_within_days} min={1} max={30} unit="business days" onChange={(n) => set({ ...plan, qualify_within_days: n })} disabled={disabled} />
       <Num label="Unmarked meetings lapse after" hint="An unmarked meeting earns nothing after this, unless its deal reaches a POC." value={plan.qualify_cutoff_days} min={1} max={30} unit="business days" onChange={(n) => set({ ...plan, qualify_cutoff_days: n })} disabled={disabled} />

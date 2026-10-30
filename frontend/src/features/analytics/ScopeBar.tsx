@@ -11,6 +11,7 @@ import { Button, Input, MultiSelect, Popover, PopoverContent, PopoverTrigger, Se
 import { resolveCustomRange } from "./customRange";
 import { utc } from "./labels";
 import { ALL_TIME, GEOGRAPHIES, PRESETS, isCustom, scopeLabel, type AnalyticsScope } from "./useAnalyticsScope";
+import { isOwner } from "@/shared/session/roles";
 
 const FIVE_MINUTES = 5 * 60_000;
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
@@ -94,11 +95,11 @@ interface Props {
 /** One row of filters above everything they scope: period, people, geography. */
 export function ScopeBar({ scope, update, asOf, refreshing, onRefresh }: Props) {
   const { data: me } = useMe();
-  const superadmin = me?.role === "superadmin";
+  const superadmin = isOwner(me?.role);
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const pods = useQuery({ queryKey: ["analytics-pods"], queryFn: listPods, staleTime: FIVE_MINUTES });
   // A superadmin's own (developer) account never shows among the reps.
-  const reps = (team ?? []).filter((member) => !(superadmin && member.role === "superadmin"));
+  const reps = (team ?? []).filter((member) => !(superadmin && isOwner(member.role)));
   const groups = [
     { value: "", label: "Everyone" },
     ...(me && !superadmin ? [{ value: "me", label: "Just me" }] : []),

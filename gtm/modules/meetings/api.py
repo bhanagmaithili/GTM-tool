@@ -13,11 +13,11 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Query
 from sqlalchemy import Text, cast, func, or_, select
 
-from gtm.modules.meetings import recordings, repo, vocabulary
+from gtm.modules.meetings import notetaker, recordings, repo, vocabulary
 from gtm.modules.meetings.levels import suggest_level
 from gtm.modules.meetings.repo import companies, meetings
 from gtm.modules.meetings.schemas import (
-    MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, PastMeeting,
+    MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, NotetakerNote, PastMeeting,
 )  # fmt: skip
 from gtm.modules.research import budget, runs
 from gtm.modules.research import notes as prep_notes
@@ -131,7 +131,8 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
     if twin is not None:
         attendees = recordings.merge_attendees(attendees, repo.attendees_of(twin, internal, lookup))
     ids = {row.deal_ae_id, row.account_ae_id, row.owner_user_id, row.deal_sdr_id, row.account_sdr_id, row.call_level_set_by_id, row.synced_by_user_id}
-    names = await repo.people_names(session, ids)
+    notes_from = await notetaker.for_meeting(session, [row.id, *([twin.id] if twin else [])])
+    names = await repo.people_names(session, ids | {n["user_id"] for n in notes_from})
     item = repo.to_item(row, attendees, names)
     theirs = [{"name": a.name, "email": a.email, "title": a.title} for a in attendees if not a.internal]
 
@@ -158,6 +159,7 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
         recording_page=(recorded.meeting_url or None) if recorded else None, recording_id=recorded.id if recorded else None,
         twin_id=twin.id if twin else None, speakers=await recordings.speakers(session, recording, attendees),
         notes=recordings.notes(recording), duration_minutes=recordings.minutes(recording),
+        notetaker_notes=[NotetakerNote(**{k: v for k, v in n.items() if k != "user_id"}, mailbox=repo.person(names, n["user_id"])) for n in notes_from],
         account_research=await repo.account_research(session, row.company_id),
         outcome=MeetingOutcome(
             notes=told(row.raw_notes, twin.raw_notes if twin else None),

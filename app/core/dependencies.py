@@ -153,7 +153,7 @@ def is_marketing_operator(user: User, marketing_scope: bool = True) -> bool:
     accounts and prospects, uploads, owner picks) and nowhere else, so callers
     pass whether the request is marketing-scoped.
     """
-    return user.is_admin or (marketing_scope and (user.role or "").lower() == "marketing")
+    return user.is_admin or (marketing_scope and (user.role or "").lower() in {"marketing", "marketing_head"})
 
 
 async def require_admin_or_marketing(user: CurrentUser) -> User:

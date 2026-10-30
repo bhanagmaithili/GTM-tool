@@ -21,6 +21,7 @@ from app.core.one_time import OneTimeStoreUnavailable
 from app.models.user import User, UserRead, UserUpdate
 from app.models.user_alias import UserAlias
 from app.services.auth import (
+    OWNER_ROLES,
     SUPERADMIN_EMAILS,
     build_google_login_url,
     create_access_token,
@@ -38,7 +39,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 # `agency` (outsourced prospecting partners) is assignable as an AE/SDR owner in
 # assignments.py / account_sourcing.py, so user management has to accept it too.
-_ROLE_ORDER = ("superadmin", "admin", "ae", "sdr", "marketing", "agency")
+_ROLE_ORDER = ("ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "marketing_head", "marketing", "agency")
+# Admin-level roles (gtm.platform.identity.ADMIN_ROLES), and the owners among them, who hold a superadmin's powers.
+_ADMIN_ROLES = frozenset({"admin", "sales_head", *OWNER_ROLES})
 ALLOWED_USER_ROLES = set(_ROLE_ORDER)
 _ROLE_CHOICES_MESSAGE = "Role must be one of: " + ", ".join(_ROLE_ORDER)
 
@@ -233,7 +236,7 @@ async def google_callback(
             existing_by_email.name = google_info["name"]
             existing_by_email.avatar_url = google_info.get("avatar_url")
             # Always enforce superadmin role for designated emails.
-            if google_info["email"] in SUPERADMIN_EMAILS:
+            if google_info["email"] in SUPERADMIN_EMAILS and existing_by_email.role not in OWNER_ROLES:
                 existing_by_email.role = "superadmin"
             session.add(existing_by_email)
             await session.commit()
@@ -299,7 +302,7 @@ async def google_callback(
         user.name = google_info["name"]
         user.avatar_url = google_info.get("avatar_url")
         # Always enforce superadmin role for designated emails.
-        if google_info["email"] in SUPERADMIN_EMAILS:
+        if google_info["email"] in SUPERADMIN_EMAILS and user.role not in OWNER_ROLES:
             user.role = "superadmin"
         session.add(user)
         await session.commit()
@@ -436,11 +439,11 @@ async def impersonate_user(payload: ImpersonateRequest, session: DBSession, curr
         raise NotFoundError("User not found or inactive.")
     if target.id == current_user.id:
         raise ForbiddenError("You are already signed in as this user.")
-    if target.role == "superadmin" and current_user.role != "superadmin":
-        raise ForbiddenError("Only a superadmin can view as a superadmin.")
+    if target.role in OWNER_ROLES and current_user.role not in OWNER_ROLES:
+        raise ForbiddenError("Only a superadmin can view as a superadmin or the CEO.")
     reason = (payload.reason or "").strip()
     # Superadmins monitor the team, so they aren't asked why; admins say why. Every view is logged either way.
-    if len(reason) < 3 and current_user.role != "superadmin":
+    if len(reason) < 3 and current_user.role not in OWNER_ROLES:
         raise ValidationError("Say why you're viewing as them; it goes in the audit log.")
     token = create_impersonation_token(target.id, target.role, current_user.id, expires_minutes=VIEW_AS_MINUTES)
     from gtm.platform import access_log
@@ -537,14 +540,14 @@ async def update_user(
     # A delegated team manager can administer ordinary teammates but must not
     # be able to create or modify administrator accounts.
     if not current_user.is_admin and (
-        user.is_admin or data.role in {"admin", "superadmin"}
+        user.is_admin or data.role in _ADMIN_ROLES
     ):
         raise ForbiddenError("Only admins can grant or change administrator access")
-    if user.role == "superadmin" and current_user.role != "superadmin":
-        raise ForbiddenError("Only superadmins can change a superadmin account")
-    if current_user.role != "superadmin" and data.role == "superadmin":
-        raise ForbiddenError("Only superadmins can grant superadmin access")
-    if data.role == "superadmin" and user.email.lower() not in SUPERADMIN_EMAILS:
+    if user.role in OWNER_ROLES and current_user.role not in OWNER_ROLES:
+        raise ForbiddenError("Only superadmins can change a superadmin or the CEO's account")
+    if current_user.role not in OWNER_ROLES and data.role in OWNER_ROLES:
+        raise ForbiddenError("Only superadmins can grant superadmin or CEO access")
+    if data.role in OWNER_ROLES and user.email.lower() not in SUPERADMIN_EMAILS:
         raise ForbiddenError("Superadmin access is reserved for the designated workspace owners")
 
     # Keep role changes focused on teammate administration, not self-service,
@@ -554,10 +557,10 @@ async def update_user(
 
     admin_count = (
         await session.execute(
-            select(func.count(User.id)).where(User.role.in_(["admin", "superadmin"]), User.is_active == True)  # noqa: E712
+            select(func.count(User.id)).where(User.role.in_(sorted(_ADMIN_ROLES)), User.is_active == True)  # noqa: E712
         )
     ).scalar_one()
-    demoting_last_admin = user.is_admin and data.role and data.role not in {"admin", "superadmin"} and admin_count <= 1
+    demoting_last_admin = user.is_admin and data.role and data.role not in _ADMIN_ROLES and admin_count <= 1
     deactivating_last_admin = user.is_admin and data.is_active is False and admin_count <= 1
     if demoting_last_admin or deactivating_last_admin:
         raise ForbiddenError("At least one active admin must remain on the workspace")
@@ -595,12 +598,12 @@ async def delete_user(
         raise ForbiddenError("Cannot delete your own account from this screen")
     if not current_user.is_admin and user.is_admin:
         raise ForbiddenError("Only admins can delete administrator accounts")
-    if user.role == "superadmin" and current_user.role != "superadmin":
-        raise ForbiddenError("Only superadmins can delete a superadmin account")
+    if user.role in OWNER_ROLES and current_user.role not in OWNER_ROLES:
+        raise ForbiddenError("Only superadmins can delete a superadmin or the CEO's account")
 
     admin_count = (
         await session.execute(
-            select(func.count(User.id)).where(User.role.in_(["admin", "superadmin"]), User.is_active == True)  # noqa: E712
+            select(func.count(User.id)).where(User.role.in_(sorted(_ADMIN_ROLES)), User.is_active == True)  # noqa: E712
         )
     ).scalar_one()
     deleting_last_admin = user.is_admin and user.is_active and admin_count <= 1
@@ -639,11 +642,11 @@ async def create_user(payload: SeedUserPayload, session: DBSession, current_user
     """Create a placeholder CRM user before their first Google sign-in."""
     await require_workspace_permission(session, current_user, "manage_users")
     email, name, role = _validate_seed_user(payload.email, payload.name, payload.role)
-    if not current_user.is_admin and role in {"admin", "superadmin"}:
+    if not current_user.is_admin and role in _ADMIN_ROLES:
         raise ForbiddenError("Only admins can create administrator accounts")
-    if current_user.role != "superadmin" and role == "superadmin":
-        raise ForbiddenError("Only superadmins can create superadmin accounts")
-    if role == "superadmin" and email not in SUPERADMIN_EMAILS:
+    if current_user.role not in OWNER_ROLES and role in OWNER_ROLES:
+        raise ForbiddenError("Only superadmins can create superadmin or CEO accounts")
+    if role in OWNER_ROLES and email not in SUPERADMIN_EMAILS:
         raise ForbiddenError("Superadmin access is reserved for the designated workspace owners")
 
     existing = (
@@ -679,11 +682,11 @@ async def seed_users(payload: SeedUsersRequest, session: DBSession, current_user
             email, name, role = _validate_seed_user(entry.email, entry.name, entry.role)
         except ForbiddenError:
             continue
-        if not current_user.is_admin and role in {"admin", "superadmin"}:
+        if not current_user.is_admin and role in _ADMIN_ROLES:
             raise ForbiddenError("Only admins can create administrator accounts")
-        if current_user.role != "superadmin" and role == "superadmin":
-            raise ForbiddenError("Only superadmins can create superadmin accounts")
-        if role == "superadmin" and email not in SUPERADMIN_EMAILS:
+        if current_user.role not in OWNER_ROLES and role in OWNER_ROLES:
+            raise ForbiddenError("Only superadmins can create superadmin or CEO accounts")
+        if role in OWNER_ROLES and email not in SUPERADMIN_EMAILS:
             raise ForbiddenError("Superadmin access is reserved for the designated workspace owners")
         existing = (
             await session.execute(select(User).where(func.lower(User.email) == email).limit(1))

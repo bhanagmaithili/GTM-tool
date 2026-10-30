@@ -39,6 +39,7 @@ from app.services import mailbox_capture
 from app.services.activity_signal_classifier import detect_latest_intent_from_segments
 from app.services.reply_alerts import reply_key, tell_about_reply
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
+from gtm.modules.meetings import notetaker
 from app.models.user import User
 from app.models.user_email_connection import UserEmailConnection
 from app.services.tasks import refresh_system_tasks_for_entity
@@ -793,6 +794,12 @@ async def process_personal_emails(
         user_domain = _domain_from_email(connection_email)
         # Bounces of, and out-of-office answers to, sequence emails move the sequence (stop, or pause until they're back).
         if await mailbox_capture.sequence_mail(session, msg):
+            return
+        # A notetaker's notes (Granola, Gemini, Otter, Fathom…) go on the meeting they're from, never into the email log.
+        if await notetaker.capture(
+            session, user_id=sync_user.id, mailbox=connection_email, message_id=msg.message_id, sender=msg.from_addr, subject=msg.subject,
+            text=msg.full_text or msg.body_text, date_header=msg.date, internal_date=msg.internal_date,
+        ):
             return
         if _is_automated_email(msg):
             return

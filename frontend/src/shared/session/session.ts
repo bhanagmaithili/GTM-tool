@@ -6,7 +6,7 @@ export interface SessionUser {
   email: string;
   name: string;
   avatar_url?: string | null;
-  role: "superadmin" | "admin" | "ae" | "sdr" | "marketing" | "agency";
+  role: "ceo" | "superadmin" | "admin" | "sales_head" | "ae" | "sdr" | "marketing_head" | "marketing" | "agency";
   is_active: boolean;
 }
 

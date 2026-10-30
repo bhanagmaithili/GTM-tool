@@ -7,6 +7,7 @@ import { formatDay } from "@/shared/lib/format";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuTrigger, Select, Switch, Tag, Tooltip } from "@/shared/ui";
 import { PRESENCE, presenceText } from "./presence";
 import { assignable, ROLE_INFO } from "./roles";
+import { isAdminRole, isOwner } from "@/shared/session/roles";
 
 export interface RowRules {
   meId: string;
@@ -35,8 +36,8 @@ interface Props {
 function lockedBecause(user: TeamUser, rules: RowRules): string | null {
   if (user.id === rules.meId) return "Your account";
   if (!rules.canManage) return null;
-  if (user.role === "superadmin" && rules.meRole !== "superadmin") return "Admin-managed";
-  if (user.role === "admin" && !rules.isAdmin) return "Admin-managed";
+  if (isOwner(user.role) && !isOwner(rules.meRole)) return "Admin-managed";
+  if (isAdminRole(user.role) && !rules.isAdmin) return "Admin-managed";
   return null;
 }
 
@@ -64,7 +65,7 @@ export function MemberRow({ user, rules, pod, presence, inAnalytics, busy, onRol
         </div>
       </div>
       <div className="w-36">
-        {editable && user.role !== "superadmin" ? (
+        {editable && user.role !== "superadmin" && (user.role !== "ceo" || isOwner(rules.meRole)) ? (
           <Select aria-label={`${user.name}'s role`} value={user.role} disabled={busy} onChange={(event) => onRole(event.target.value as Role)} className="h-8">
             {/* A member with no role, or one this app doesn't know, shows as such instead of breaking the page. */}
             {ROLE_INFO[user.role] ? null : (
@@ -72,7 +73,7 @@ export function MemberRow({ user, rules, pod, presence, inAnalytics, busy, onRol
                 {user.role ? user.role : "No role"}
               </option>
             )}
-            {[...new Set<Role>([user.role, ...assignable(rules.isAdmin)])]
+            {[...new Set<Role>([user.role, ...assignable(rules.isAdmin, isOwner(rules.meRole))])]
               .filter((role) => ROLE_INFO[role])
               .map((role) => (
                 <option key={role} value={role}>

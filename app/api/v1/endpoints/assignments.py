@@ -227,7 +227,7 @@ def _validate_assignment_user(user: User, *, role: str) -> None:
     # team member (superadmin/admin/ae/sdr) may hold either slot. This lets admins (e.g.
     # Shahruk) own prospects as AE *or* SDR, and lets AEs cover the SDR slot.
     # We only reject genuinely non-assignable accounts.
-    assignable = {"superadmin", "admin", "ae", "sdr", "agency"}
+    assignable = {"ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "agency"}
     if (user.role or "").lower() not in assignable:
         raise ValidationError(
             f"Cannot assign {user.name} ({(user.role or 'unknown').upper()}) — not an assignable team member"

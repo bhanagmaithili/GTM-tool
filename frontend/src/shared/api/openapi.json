@@ -2921,6 +2921,278 @@
         "title": "AlertSettingField",
         "type": "object"
       },
+      "Attainment": {
+        "properties": {
+          "attainment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attainment"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "number"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "coverage_multiple": {
+            "title": "Coverage Multiple",
+            "type": "number"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "ends": {
+            "format": "date",
+            "title": "Ends",
+            "type": "string"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "past": {
+            "title": "Past",
+            "type": "boolean"
+          },
+          "pipeline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline"
+          },
+          "pipeline_goal": {
+            "title": "Pipeline Goal",
+            "type": "number"
+          },
+          "qualified_stages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Qualified Stages",
+            "type": "array"
+          },
+          "quarter_label": {
+            "title": "Quarter Label",
+            "type": "string"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "number"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AttainmentRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "starts": {
+            "format": "date",
+            "title": "Starts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quarter_label",
+          "starts",
+          "ends",
+          "offset",
+          "current",
+          "past",
+          "coverage_multiple",
+          "qualified_stages",
+          "quota",
+          "closed",
+          "attainment",
+          "pipeline",
+          "pipeline_goal",
+          "coverage",
+          "rows"
+        ],
+        "title": "Attainment",
+        "type": "object"
+      },
+      "AttainmentDeal": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "amount": {
+            "description": "First-year ACV in USD.",
+            "title": "Amount",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Won on, or the expected close date of an open deal.",
+            "title": "On"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stage's label, for an open deal.",
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "account",
+          "amount",
+          "stage",
+          "on"
+        ],
+        "title": "AttainmentDeal",
+        "type": "object"
+      },
+      "AttainmentRow": {
+        "properties": {
+          "attainment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Closed as a percent of quota.",
+            "title": "Attainment"
+          },
+          "closed": {
+            "description": "First-year ACV won in the quarter, USD.",
+            "title": "Closed",
+            "type": "number"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pipeline as a percent of the pipeline goal.",
+            "title": "Coverage"
+          },
+          "open": {
+            "items": {
+              "$ref": "#/components/schemas/AttainmentDeal"
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "pipeline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Open qualified pipeline today, USD; empty for a past quarter.",
+            "title": "Pipeline"
+          },
+          "pipeline_goal": {
+            "description": "The quota times the plan's coverage multiple.",
+            "title": "Pipeline Goal",
+            "type": "number"
+          },
+          "quota": {
+            "title": "Quota",
+            "type": "number"
+          },
+          "ramp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ramp"
+          },
+          "won": {
+            "items": {
+              "$ref": "#/components/schemas/AttainmentDeal"
+            },
+            "title": "Won",
+            "type": "array"
+          }
+        },
+        "required": [
+          "person",
+          "quota",
+          "closed",
+          "attainment",
+          "pipeline",
+          "pipeline_goal",
+          "coverage",
+          "ramp",
+          "won",
+          "open"
+        ],
+        "title": "AttainmentRow",
+        "type": "object"
+      },
       "BattleCard": {
         "properties": {
           "against": {
@@ -13211,6 +13483,14 @@
             "description": "tl;dv's own notes, markdown.",
             "title": "Notes"
           },
+          "notetaker_notes": {
+            "description": "Notes notetakers emailed the team after this call, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/NotetakerNote"
+            },
+            "title": "Notetaker Notes",
+            "type": "array"
+          },
           "outcome": {
             "$ref": "#/components/schemas/MeetingOutcome"
           },
@@ -14673,6 +14953,74 @@
           "published_at"
         ],
         "title": "NewsSignal",
+        "type": "object"
+      },
+      "NotetakerNote": {
+        "description": "A notetaker's notes, from the email it sent someone after the call (gtm.modules.meetings.notetaker).",
+        "properties": {
+          "doc_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Google Doc the notes live in, when the email links one (Gemini).",
+            "title": "Doc Url"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mailbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose mailbox they came from."
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_label": {
+            "description": "\"Granola\", \"Gemini\", \"Otter\"\u2026",
+            "title": "Provider Label",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "description": "The notes as the notetaker wrote them, plain text.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "provider_label",
+          "subject",
+          "received_at",
+          "text",
+          "doc_url",
+          "mailbox"
+        ],
+        "title": "NotetakerNote",
         "type": "object"
       },
       "Objection": {
@@ -30919,6 +31267,76 @@
         "summary": "Get My Day Count",
         "tags": [
           "my day"
+        ]
+      }
+    },
+    "/api/v2/plan/attainment": {
+      "get": {
+        "description": "Quota attainment and pipeline coverage for a fiscal quarter. Admins and the Head of Sales see every AE; anyone else, their own.",
+        "operationId": "get_attainment",
+        "parameters": [
+          {
+            "description": "Quarters from this one: -1 is last quarter, 1 is next.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Quarters from this one: -1 is last quarter, 1 is next.",
+              "maximum": 4,
+              "minimum": -8,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only these AEs.",
+            "in": "query",
+            "name": "reps",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these AEs.",
+              "title": "Reps"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attainment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Attainment",
+        "tags": [
+          "plan"
         ]
       }
     },

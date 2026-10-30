@@ -21,9 +21,10 @@ import { NewDealDialog } from "./NewDealDialog";
 import { PipelineBoard } from "./PipelineBoard";
 import { PipelineSummary } from "./PipelineSummary";
 import { StageMoveDialog, type PendingMove } from "./StageMoveDialog";
-import { DEAL_SORTS, useDealListState } from "./useDealListState";
+import { DEAL_SORTS, noFilters, useDealListState } from "./useDealListState";
 import { useDealPeek } from "./useDealPeek";
 import { useRefreshDeals } from "./useRefreshDeals";
+import { useSearchOpen } from "./useSearchOpen";
 
 const FIVE_MINUTES = 5 * 60_000;
 const TABLE_PAGE = 50;
@@ -85,8 +86,17 @@ export function DealsPage() {
   // A deal opens in the side panel, so reps can click through deals without leaving the board.
   const peek = useDealPeek({ deals: pageRows, view: state.view, options, onlyStages: state.stage, sort: state.sort });
   const open = (deal: DealCard) => peek.open(deal.id);
+  const openSearch = useSearchOpen({ q: state.q, deals: items, settled: !deals.isFetching && !deals.isPlaceholderData, open: peek.open, search: (q) => update({ q }) });
 
-  const empty = hasFilters ? (
+  // A search that finds nothing here may be someone else's deal: one click searches every deal.
+  const narrowed = state.mine || Object.entries(noFilters()).some(([key, value]) => JSON.stringify(state[key as keyof typeof state]) !== JSON.stringify(value));
+  const empty = state.q && narrowed ? (
+    <EmptyState
+      title={`No deal matches "${state.q}" here`}
+      description={state.mine ? "It may be a teammate's deal." : "A filter may be hiding it."}
+      action={<Button onClick={() => update({ ...noFilters(), mine: false })}>Search all deals</Button>}
+    />
+  ) : hasFilters ? (
     <EmptyState title="No deals match these filters" description="Try removing a filter." action={<Button onClick={reset}>Clear filters</Button>} />
   ) : state.mine ? (
     <EmptyState title="No deals are assigned to you yet" description="Deals where you're the AE or SDR show up here." action={<Button onClick={() => update({ mine: false })}>Show all deals</Button>} />
@@ -124,7 +134,7 @@ export function DealsPage() {
           </>
         }
       />
-      <DealsToolbar state={state} update={update} reset={reset} hasFilters={hasFilters} options={options} team={team} />
+      <DealsToolbar state={state} update={update} reset={reset} hasFilters={hasFilters} options={options} team={team} onOpenSearch={openSearch} />
       <PipelineSummary
         summary={deals.data?.summary}
         visibleCards={options?.visible_cards}

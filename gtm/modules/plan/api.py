@@ -10,8 +10,8 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 
-from gtm.modules.plan import credit, qualify, rules, service
-from gtm.modules.plan.schemas import DealCredit, FirstMeeting, FirstMeetingDetail, PlanPersonUpdate, PlanUpdate, PlanView, QualificationIn, Scorecard, TeamPlan
+from gtm.modules.plan import attainment, credit, qualify, rules, service
+from gtm.modules.plan.schemas import Attainment, DealCredit, FirstMeeting, FirstMeetingDetail, PlanPersonUpdate, PlanUpdate, PlanView, QualificationIn, Scorecard, TeamPlan
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import Forbidden
@@ -61,6 +61,19 @@ async def team_plan(session: DbSession, actor: CurrentActor, on: date | None = Q
     if not actor.can("view_team_scorecards"):
         raise Forbidden("Only admins and the Head of Sales see the team plan.")
     return await service.team(session, on)
+
+
+@router.get("/attainment", response_model=Attainment)
+async def get_attainment(
+    session: DbSession, actor: CurrentActor,
+    offset: int = Query(0, ge=-8, le=4, description="Quarters from this one: -1 is last quarter, 1 is next."),
+    reps: list[uuid.UUID] | None = Query(None, description="Only these AEs."),
+) -> Attainment:  # fmt: skip
+    """Quota attainment and pipeline coverage for a fiscal quarter. Admins and the Head of Sales see every AE; anyone else, their own."""
+    only = set(reps) if reps else None
+    if not actor.can("view_team_scorecards"):
+        only = {actor.user_id}
+    return await attainment.report(session, offset, only)
 
 
 @router.get("/meetings/{meeting_id}", response_model=FirstMeetingDetail)

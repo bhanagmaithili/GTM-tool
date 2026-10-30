@@ -7,6 +7,7 @@ import { humanize } from "@/shared/lib/format";
 import { Button, Input, toast } from "@/shared/ui";
 import type { SectionProps } from "../sectionProps";
 import { SettingsCard } from "../ui/SettingsCard";
+import { isOwner } from "@/shared/session/roles";
 
 const WIPES = [
   {
@@ -70,7 +71,7 @@ function Wipe({ scope, title, phrase, removes, allowed }: (typeof WIPES)[number]
 
 /** Team-wide, permanent wipes: superadmins only, each with its phrase typed exactly, and each one logged. */
 export function DangerZoneSection({ me }: SectionProps) {
-  const allowed = me.role === "superadmin" && !me.impersonated_by;
+  const allowed = isOwner(me.role) && !me.impersonated_by;
   return (
     <SettingsCard
       title="Danger zone"

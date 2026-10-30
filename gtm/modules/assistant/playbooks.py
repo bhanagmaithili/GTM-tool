@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from gtm.platform.identity import ADMIN_ROLES
+
 
 @dataclass(frozen=True)
 class Playbook:
@@ -20,8 +22,10 @@ class Playbook:
     deep: bool = False  # more effort: reads more and drafts several changes
 
 
-SALES = ("ae", "sdr", "admin", "superadmin", "agency")
-LEADS = ("admin", "superadmin")
+ADMINS = tuple(sorted(ADMIN_ROLES))  # admin-level: the Head of Sales and the CEO included
+SALES = ("ae", "sdr", "agency", *ADMINS)
+LEADS = ADMINS
+REPS = ("ae", "sdr", *ADMINS)
 
 # A phone call checked against the team's own bar, as the comp plan and the BDR Training Manual set it. Kept tight: the
 # answer and its cards share one output budget with the model's thinking.
@@ -43,22 +47,25 @@ PLAYBOOKS = [
              "Use get_plan. Lead with the number that matters (an SDR's points against quota, an AE's first-year ACV against the quarter) and "
              "the next line to reach. Say what it takes in plain counts (e.g. two M1 meetings or three M2s), using the plan's points per motion. "
              "Flag first meetings waiting on an AE's call, and which activity target is furthest behind the gate. Never mention pay or money "
-             "a rep earns; the CRM counts attainment only.", "home", ("ae", "sdr", "admin", "superadmin")),
+             "a rep earns; the CRM counts attainment only.", "home", REPS),
     Playbook("call_first", "Who should I call first?", "Who should I call first right now?",
              "Use list_prospects (my follow-ups due today or overdue, then ones never called with a phone). Prefer people whose time zone "
-             "is in business hours now. Give up to eight, each with one line on why and what to open with.", "home", ("sdr", "agency", "admin", "superadmin")),
+             "is in business hours now. Give up to eight, each with one line on why and what to open with.", "home", ("sdr", "agency", *ADMINS)),
     Playbook("deals_attention", "Deals that need me", "Which of my deals need attention this week?",
              "Use list_deals with needs_attention and stalled for me. Rank by value and risk; for each give the one thing to do next. "
-             "Offer next-step updates or tasks as cards only where the next move is clear.", "home", ("ae", "admin", "superadmin")),
+             "Offer next-step updates or tasks as cards only where the next move is clear.", "home", ("ae", *ADMINS)),
     Playbook("pipeline_week", "What changed this week", "What changed in the pipeline this week, and what needs my attention?",
              "Use pipeline_report movement (7 days) and risks. Lead with the numbers that moved (new, advanced, won, lost, pushed), then "
              "the five riskiest deals with the reason and the owner. No cards.", "home", LEADS),
+    Playbook("attainment", "Quota and coverage", "Where is the team against quota this quarter, and is our pipeline coverage enough?",
+             "Use get_attainment for this quarter. Lead with team attainment and coverage, then each AE in one line (attainment, coverage, the "
+             "deal that would move them most). Name who's behind and the one thing to do about each. No cards.", "home", LEADS),
     Playbook("forecast", "Forecast this quarter", "Where do we stand on this quarter's forecast?",
              "Use pipeline_report forecast for this quarter. Give won so far, commit, best case and pipeline with counts, the AEs' split, "
              "and the deals that swing it.", "home", LEADS),
     Playbook("inbound", "How inbound is doing", "How is inbound doing this month, and which leads are waiting on us?",
              "Use marketing_report for 30 days. Give leads added, pickup time against the window, the funnel to won and the best channels; "
-             "then leads still waiting for a first touch.", "home", ("marketing", "admin", "superadmin")),
+             "then leads still waiting for a first touch.", "home", ("marketing", "marketing_head", *ADMINS)),
     # Deal page.
     Playbook("deal_brief", "Brief me", "Brief me on this deal.",
              "Use get_deal. Five lines at most: where it stands and since when, the last real touch, the next step and its date, the "

@@ -6,13 +6,14 @@ import { useTheme } from "@/shared/session/theme";
 import { Avatar, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/shared/ui";
 import { useAuth } from "@/shared/session/auth";
 import { ViewAsPersonDialog } from "./ViewAs";
+import { isAdminRole, roleLabel } from "@/shared/session/roles";
 
 /** Who you are, the theme, viewing as a teammate for admins, and sign out. */
 export function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { user, realUser, logout, isImpersonating, stopImpersonating } = useAuth();
   const [theme, setTheme] = useTheme();
   const [pickingPerson, setPickingPerson] = useState(false);
-  const canImpersonate = realUser?.role === "admin" || realUser?.role === "superadmin";
+  const canImpersonate = isAdminRole(realUser?.role);
   const name = user?.name ?? user?.email ?? "You";
 
   return (
@@ -30,7 +31,7 @@ export function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
             <>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-fg">{name}</span>
-                <span className="block truncate text-2xs text-fg-muted uppercase">{(user?.role ?? "").replace("_", " ")}</span>
+                <span className="block truncate text-2xs text-fg-muted uppercase">{roleLabel(user?.role)}</span>
               </span>
               <ChevronsUpDown className="size-3.5 shrink-0 text-fg-subtle" />
             </>

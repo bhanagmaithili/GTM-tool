@@ -16,6 +16,7 @@ import { Scorecard } from "./Scorecard";
 import type { TabProps } from "./tabProps";
 import { aeColumns, SDR_COLUMNS } from "./teamColumns";
 import { previousLabel, v2Params } from "./useAnalyticsScope";
+import { isOwner } from "@/shared/session/roles";
 
 /** Who's driving the numbers: a scorecard per role, then any one rep up close. */
 export function TeamTab({ scope, dashboard, loading, error, stale }: TabProps) {
@@ -27,8 +28,8 @@ export function TeamTab({ scope, dashboard, loading, error, stale }: TabProps) {
   if (loading) return <Skeleton className="h-96" />;
   if (error || !dashboard) return <ErrorState title="Couldn't load the team's numbers" />;
   // A superadmin's own (developer) account never shows among the reps.
-  const superadmin = me?.role === "superadmin";
-  const reps = dashboard.rep_activity.filter((row) => row.user_id && row.key !== "unassigned" && !(superadmin && row.role === "superadmin"));
+  const superadmin = isOwner(me?.role);
+  const reps = dashboard.rep_activity.filter((row) => row.user_id && row.key !== "unassigned" && !(superadmin && isOwner(row.role)));
   const byOwner = new Map((outcomes.data?.by_owner ?? []).map((row) => [row.key, row]));
   const openMetric = (row: RepActivity, metric: ActivityMetric, title: string) => setActivity({ metric, repId: row.user_id, repName: row.rep_name, title });
   // The spotlight opens on the busiest rep, or on the one rep the filter names.

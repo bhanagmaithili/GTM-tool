@@ -25,9 +25,11 @@ import { DoNow } from "./DoNow";
 import { FirstMeetingsToMark } from "./FirstMeetingsToMark";
 import { MailboxNudge } from "./MailboxNudge";
 import { MeetingsToClose } from "./MeetingsToClose";
+import { LeaderHome } from "./leaders/LeaderHome";
 import { MyNumbers } from "./MyNumbers";
 import { DealsNeedingYou, NewLeads, Replies } from "./WorkLists";
 import { StepRunner } from "./StepRunner";
+import { homeKind } from "@/shared/session/roles";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const TWO_MINUTES = 2 * 60_000;
@@ -66,6 +68,7 @@ export function MyDayPage() {
   const d = day.data;
   const items = useMemo(() => (d ? mergeDay(d.followups, d.tasks) : []), [d]);
   const canAct = isMe && !me?.impersonated_by;
+  const home = homeKind(me?.role);
   const steps = items.flatMap((item) => (item.kind === "task" && item.task.kind === "sequence" && item.task.step && item.task.status === "open" ? [item.task] : []));
 
   // Every callback and call step due today, in the order the list shows them.
@@ -158,7 +161,8 @@ export function MyDayPage() {
         <div className="flex flex-col gap-6 px-4 py-5 md:px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start">
           <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
             {isMe ? <MailboxNudge /> : null}
-            <MyNumbers personId={d.person.id} isMe={isMe} />
+            {/* Leaders see the team (or inbound, or the company) here instead of a rep's weekly targets. */}
+            {isMe && home !== "rep" ? <LeaderHome kind={home} /> : <MyNumbers personId={d.person.id} isMe={isMe} />}
             <Panel title="Do now" count={items.length} tone={d.counts.overdue ? "danger" : undefined}>
               <DoNow
                 items={items}

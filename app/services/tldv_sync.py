@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import re
 import time
@@ -12,10 +11,8 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.clients.lifecycle import closing_client
 from app.repositories.visibility import unscoped_for_background_job
 from app.clients.tldv import TldvClient, TldvError
-from app.clients.claude import ClaudeClient
 from app.config import settings
 from app.models.activity import Activity
 from app.models.company import Company
@@ -26,7 +23,6 @@ from app.models.settings import WorkspaceSettings
 from app.services.call_levels import apply_auto_call_level
 from app.services.internal_domains import get_internal_domains, is_internal_only
 from app.services.tasks import refresh_system_tasks_for_entity
-from app.clients.ai_audit import audited_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -503,63 +499,13 @@ async def _analyze_meeting_intelligence(
     highlights_text: str,
     highlights_payload: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    source_text = "\n\n".join(part for part in [highlights_text, transcript_text] if part).strip()
-    native_summary = _native_meeting_summary(
-        title=title,
-        transcript_text=transcript_text,
-        highlights_payload=highlights_payload,
-    )
-    if len(source_text) < 80 or not settings.claude_api_key:
-        return _fallback_meeting_intelligence(
-            title=title,
-            transcript_text=transcript_text,
-            highlights_text=highlights_text,
-            native_summary=native_summary,
-        )
+    """What a recording says, from tl;dv's own notes and highlights, without an AI.
 
-    try:
-
-        async with closing_client(audited_anthropic("meetings.tldv", api_key=settings.claude_api_key)) as client:
-            response = await client.messages.create(
-                model=settings.CLAUDE_MODEL_SIMPLE,
-                max_tokens=700,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": (
-                            "Analyze this customer meeting and return JSON only with keys: "
-                            "summary (string), action_items (array of strings), topics (array of strings), "
-                            "intents (array of strings), risks (array of strings), next_steps (array of strings), "
-                            "sentiment (string), stage_signal (string), meeting_outcome (string).\n\n"
-                            f"Meeting title: {title}\n\n"
-                            f"{_head_and_tail(source_text)}"
-                        ),
-                    }
-                ],
-            )
-        raw = response.content[0].text.strip()
-        start = raw.find("{")
-        end = raw.rfind("}")
-        payload = json.loads(raw[start : end + 1] if start >= 0 and end > start else raw)
-        summary_text = _clean_text(payload.get("summary"))
-        return {
-            "summary": native_summary if _is_placeholder_summary(summary_text) else summary_text,
-            "action_items": [str(item).strip() for item in payload.get("action_items") or [] if str(item).strip()],
-            "topics": [str(item).strip() for item in payload.get("topics") or [] if str(item).strip()],
-            "intents": [str(item).strip() for item in payload.get("intents") or [] if str(item).strip()],
-            "risks": [str(item).strip() for item in payload.get("risks") or [] if str(item).strip()],
-            "next_steps": [str(item).strip() for item in payload.get("next_steps") or [] if str(item).strip()],
-            "sentiment": str(payload.get("sentiment") or "").strip() or None,
-            "stage_signal": str(payload.get("stage_signal") or "").strip() or None,
-            "meeting_outcome": str(payload.get("meeting_outcome") or "").strip() or None,
-        }
-    except Exception:
-        return _fallback_meeting_intelligence(
-            title=title,
-            transcript_text=transcript_text,
-            highlights_text=highlights_text,
-            native_summary=native_summary,
-        )
+    Meeting summaries come from the notetakers people already use (tl;dv's notes here, the others' emails through
+    gtm.modules.meetings.notetaker), not from a model we run on every call (owner, 2026-10-29).
+    """
+    native_summary = _native_meeting_summary(title=title, transcript_text=transcript_text, highlights_payload=highlights_payload)
+    return _fallback_meeting_intelligence(title=title, transcript_text=transcript_text, highlights_text=highlights_text, native_summary=native_summary)
 
 
 def _fallback_meeting_intelligence(*, title: str, transcript_text: str, highlights_text: str, native_summary: str) -> dict[str, Any]:
@@ -649,40 +595,7 @@ async def _build_followup_email_draft(
     action_items: list[str],
     next_steps: list[str],
 ) -> str:
-    ai = ClaudeClient()
-    bullets = [item.strip() for item in [*action_items, *next_steps] if isinstance(item, str) and item.strip()]
-    bullet_text = "\n".join(f"- {item}" for item in bullets[:5])
-    if ai.mock:
-        return _fallback_followup_email_draft(
-            contact_name=contact_name,
-            company_name=company_name,
-            meeting_title=meeting_title,
-            summary=summary,
-            action_items=action_items,
-            next_steps=next_steps,
-        )
-
-    system = (
-        "You are a senior enterprise account executive writing post-meeting recap emails. "
-        "Write a concise, professional client-facing follow-up email body only. "
-        "Do not invent facts. Keep it crisp, practical, and human."
-    )
-    user = (
-        f"Meeting title: {meeting_title}\n"
-        f"Client company: {company_name}\n"
-        f"Primary recipient: {contact_name or 'client team'}\n"
-        f"Meeting summary: {summary}\n"
-        f"Action items / next steps:\n{bullet_text or '- Confirm next steps'}\n\n"
-        "Write the email body with:\n"
-        "- a thank-you opening\n"
-        "- a short recap paragraph\n"
-        "- 2-4 bullet points for agreed next steps\n"
-        "- a soft closing asking them to confirm or adjust anything\n"
-        "Return only the email body."
-    )
-    draft = await ai.complete(system, user, max_tokens=450, tier="standard")
-    if draft and draft.strip():
-        return draft.strip()
+    """The recap email's starting point, from the template: a rep who wants it rewritten asks Zippy."""
     return _fallback_followup_email_draft(
         contact_name=contact_name,
         company_name=company_name,

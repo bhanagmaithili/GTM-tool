@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
-import { Button, ErrorState } from "@/shared/ui";
+import { Button, ErrorState, Spinner } from "@/shared/ui";
+import { isStaleChunkError, page, staleChunkReload } from "./chunkRecovery";
 
 interface Props {
   children: ReactNode;
@@ -19,6 +20,26 @@ interface Props {
 
 interface State {
   hasError: boolean;
+  /** A deploy replaced the page's code while the tab was open: the page is reloading into the new version. */
+  updating: boolean;
+}
+
+// If the reload into the new version hasn't happened by then, show the error and its Reload button.
+const UPDATE_TIMEOUT_MS = 10_000;
+
+function sessionStore(): Pick<Storage, "getItem" | "setItem"> {
+  return { getItem: (key) => window.sessionStorage.getItem(key), setItem: (key, value) => window.sessionStorage.setItem(key, value) };
+}
+
+/** Shown while the tab reloads into a newer version of the CRM, instead of an error that isn't one. */
+function Updating({ fullScreen }: { fullScreen: boolean }) {
+  return (
+    <div role="status" className={fullScreen ? "fixed inset-0 grid place-items-center bg-surface font-ui" : "grid min-h-64 place-items-center p-6"}>
+      <p className="flex items-center gap-2 text-sm text-fg-muted">
+        <Spinner /> Updating to the latest version…
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -27,25 +48,37 @@ interface State {
  * catch a page's crash before it reaches it.
  */
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false };
+  state: State = { hasError: false, updating: false };
+  private timer: number | undefined;
 
-  static getDerivedStateFromError(): State {
-    return { hasError: true };
+  static getDerivedStateFromError(error: unknown): State {
+    return { hasError: true, updating: isStaleChunkError(error) };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("Uncaught render error:", error, info);
+    if (!isStaleChunkError(error)) {
+      console.error("Uncaught render error:", error, info);
+      return;
+    }
+    // A new deploy, not a crash: reload into it (the preload handler may have started already).
+    if (staleChunkReload(sessionStore(), () => page.reload()) === "failed") this.setState({ updating: false });
+    else this.timer = window.setTimeout(() => this.setState({ updating: false }), UPDATE_TIMEOUT_MS);
   }
 
   componentDidUpdate(previous: Props): void {
-    if (this.state.hasError && previous.resetKey !== this.props.resetKey) this.setState({ hasError: false });
+    if (this.state.hasError && previous.resetKey !== this.props.resetKey) this.setState({ hasError: false, updating: false });
+  }
+
+  componentWillUnmount(): void {
+    window.clearTimeout(this.timer);
   }
 
   private reload = () => window.location.reload();
-  private retry = () => this.setState({ hasError: false });
+  private retry = () => this.setState({ hasError: false, updating: false });
 
   render(): ReactNode {
     if (!this.state.hasError) return this.props.children;
+    if (this.state.updating) return <Updating fullScreen={this.props.variant !== "route"} />;
     if (this.props.variant === "route") {
       return (
         <ErrorState

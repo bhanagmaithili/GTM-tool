@@ -27,3 +27,32 @@ export function installChunkRecovery(
   target.addEventListener("vite:preloadError", recover);
   return () => target.removeEventListener("vite:preloadError", recover);
 }
+
+// A reload asked for this recently is still loading the new version, not a failure of it.
+const IN_FLIGHT_MS = 5_000;
+
+/** A page's code file is gone: a deploy replaced it while this tab was open (each browser words it differently). */
+export function isStaleChunkError(error: unknown): boolean {
+  const text = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Unable to preload CSS/i.test(text);
+}
+
+/** The page's own reload, swappable in tests (jsdom can't spy on location.reload). */
+export const page = { reload: () => window.location.reload() };
+
+/**
+ * Reload into the new version, once a minute at most, sharing the guard with installChunkRecovery: "reloading" when
+ * a reload is under way (started here, or by the preload handler a moment ago), "failed" when one already ran and the
+ * file is still missing, so the caller shows the error with its own Reload button instead.
+ */
+export function staleChunkReload(storage: Pick<Storage, "getItem" | "setItem">, reload: () => void, now: number = Date.now()): "reloading" | "failed" {
+  try {
+    const previous = Number(storage.getItem(KEY));
+    if (previous && now - previous < RETRY_WINDOW_MS) return now - previous < IN_FLIGHT_MS ? "reloading" : "failed";
+    storage.setItem(KEY, String(now));
+  } catch {
+    return "failed";
+  }
+  reload();
+  return "reloading";
+}

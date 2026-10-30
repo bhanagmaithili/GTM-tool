@@ -15,10 +15,11 @@ import { AddMemberDialog } from "./AddMemberDialog";
 import { MemberRow } from "./MemberRow";
 import { PRESENCE, type PresenceState } from "./presence";
 import { ROLE_INFO } from "./roles";
+import { ADMIN_ROLES, isOwner } from "@/shared/session/roles";
 
 const ROLE_FILTERS = [
   { value: "", label: "All roles" },
-  ...(["admin", "ae", "sdr", "marketing", "agency"] as const).map((role) => ({ value: role, label: ROLE_INFO[role].label })),
+  ...(["ceo", "admin", "sales_head", "ae", "sdr", "marketing_head", "marketing", "agency"] as const).map((role) => ({ value: role, label: ROLE_INFO[role].label })),
 ];
 
 /** The team: who's on it, what they can do, and who counts in Sales Analytics. Managers change roles and status here. */
@@ -49,7 +50,7 @@ export function TeamSection({ me, canEdit }: SectionProps) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = all
     .filter((user) => (status === "all" ? true : status === "active" ? user.is_active : !user.is_active))
-    .filter((user) => !role || user.role === role || (role === "admin" && user.role === "superadmin"))
+    .filter((user) => !role || user.role === role || (role === "admin" && isOwner(user.role)))
     .filter((user) => words.every((word) => `${user.name} ${user.email}`.toLowerCase().includes(word)))
     .filter((user) => !online || presenceOf.get(user.id)?.state === online || (online === "inactive" && presenceOf.get(user.id)?.state === "never"))
     .sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name));
@@ -88,7 +89,7 @@ export function TeamSection({ me, canEdit }: SectionProps) {
       <section aria-label="Team size" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { label: "Active members", value: all.filter((user) => user.is_active).length },
-          { label: "Admins", value: count(["admin", "superadmin"]) },
+          { label: "Admins", value: count([...ADMIN_ROLES] as Role[]) },
           { label: "AEs", value: count(["ae"]) },
           { label: "SDRs", value: count(["sdr"]) },
           { label: "Marketing", value: count(["marketing"]) },

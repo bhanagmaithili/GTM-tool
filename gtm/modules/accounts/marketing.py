@@ -25,7 +25,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from gtm.modules.accounts.models import AccountRecord as A
 from gtm.platform.auth import Actor
-from gtm.platform.identity import UserRecord
+from gtm.platform.identity import MARKETING_ROLES, UserRecord
 
 MARKETING = "marketing"
 # Accounts created from this date are the marketing push's own: purely marketing, even when moved and worked.
@@ -110,7 +110,7 @@ def marketing_owner_id(account: Owned, role: Role) -> uuid.UUID | None:
 
 
 def is_marketing_role(actor: Actor) -> bool:
-    return actor.role == MARKETING
+    return actor.role in MARKETING_ROLES
 
 
 def may_edit(actor: Actor, account: Owned) -> bool:

@@ -116,6 +116,19 @@ class MeetingLevel(BaseModel):
     suggestion: LevelSuggestion
 
 
+class NotetakerNote(BaseModel):
+    """A notetaker's notes, from the email it sent someone after the call (gtm.modules.meetings.notetaker)."""
+
+    id: uuid.UUID
+    provider: str
+    provider_label: str = Field(description='"Granola", "Gemini", "Otter"…')
+    subject: str
+    received_at: UtcDatetime
+    text: str = Field(description="The notes as the notetaker wrote them, plain text.")
+    doc_url: str | None = Field(description="The Google Doc the notes live in, when the email links one (Gemini).")
+    mailbox: PersonRef | None = Field(description="Whose mailbox they came from.")
+
+
 class MeetingDetail(MeetingListItem):
     attendees: list[MeetingAttendee]
     level: MeetingLevel
@@ -128,6 +141,7 @@ class MeetingDetail(MeetingListItem):
     twin_id: uuid.UUID | None = Field(description="The same call's other row: the calendar meeting a recording is of, or a calendar meeting's recording.")
     speakers: list[Speaker] = Field(description="Who talked and for how long, from the transcript.")
     notes: str | None = Field(description="tl;dv's own notes, markdown.")
+    notetaker_notes: list[NotetakerNote] = Field(default_factory=list, description="Notes notetakers emailed the team after this call, newest first.")
     duration_minutes: int | None
     account_research: dict[str, Any] | None = Field(description="The account's cached research: ICP analysis, intent, Hunter, competitors, news.")
     outcome: MeetingOutcome

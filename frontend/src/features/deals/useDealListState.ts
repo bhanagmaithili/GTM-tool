@@ -84,6 +84,23 @@ export function toQuery(state: DealListState): ListDealsParams {
   };
 }
 
+/** The parts of the state a saved view keeps: the filters, My/All and the sort, not the search or board/table. */
+export type DealFilters = Omit<DealListState, "view" | "q">;
+
+export function filtersOf(state: DealListState): DealFilters {
+  const { view: _view, q: _q, ...filters } = state;
+  return filters;
+}
+
+/** Every filter off, for applying a view on a clean slate. */
+export function noFilters(): Partial<DealListState> {
+  return {
+    ...(Object.fromEntries(LIST_FIELDS.map((field): [ListField, string[]] => [field, []])) as Record<ListField, string[]>),
+    ...(Object.fromEntries(TOGGLES.map((toggle) => [toggle, false])) as Record<Toggle, boolean>),
+    close_month: "",
+  };
+}
+
 export function secondaryCount(state: DealListState): number {
   return SECONDARY_FIELDS.filter((field) => state[field].length).length;
 }

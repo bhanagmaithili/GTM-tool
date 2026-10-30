@@ -49,6 +49,7 @@ function MeetingRecord({ meeting: m }: { meeting: MeetingDetail }) {
   const refresh = useRefreshMeetings();
   const [linking, setLinking] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [outcomeFocus, setOutcomeFocus] = useState(0);
   // The whole team works every meeting; view-as is read-only. The AI prep needs its own permission.
   const canEdit = Boolean(me && !me.impersonated_by);
   const canIntel = useCan("run_pre_meeting_intel") && canEdit;
@@ -88,7 +89,11 @@ function MeetingRecord({ meeting: m }: { meeting: MeetingDetail }) {
         now={now}
         back={back}
         stageLabel={stageLabel}
-        onOutcome={() => openTab("outcome")}
+        // Once a meeting has ended the Outcome tab is already open, so the button brings the choices to the person, not just the tab.
+        onOutcome={() => {
+          openTab("outcome");
+          setOutcomeFocus((n) => n + 1);
+        }}
         onLink={() => setLinking(true)}
         onDelete={() => setDeleting(true)}
       />
@@ -114,7 +119,7 @@ function MeetingRecord({ meeting: m }: { meeting: MeetingDetail }) {
               <MeetingResearch meeting={m} ai={ai} canIntel={canIntel} />
             </TabsContent>
             <TabsContent value="outcome">
-              <MeetingOutcome meeting={m} options={options} actions={actions} ai={ai} canEdit={canEdit} now={now} team={team} meId={me?.id} />
+              <MeetingOutcome meeting={m} options={options} actions={actions} canEdit={canEdit} now={now} team={team} meId={me?.id} focusSignal={outcomeFocus} />
             </TabsContent>
             {m.account ? (
               <TabsContent value="activity" className="py-5">

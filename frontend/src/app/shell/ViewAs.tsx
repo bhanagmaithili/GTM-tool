@@ -5,6 +5,7 @@ import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { useAuth } from "@/shared/session/auth";
 import { Avatar, Button, Dialog, EmptyState, Input, SearchInput, Skeleton, toast } from "@/shared/ui";
+import { isOwner, roleLabel } from "@/shared/session/roles";
 
 /** Pick a teammate to see the CRM exactly as they do, read-only. */
 export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -13,13 +14,13 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
   const [pending, setPending] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   // Superadmins monitor the team and aren't asked why; everyone else gives a reason for the audit log.
-  const monitor = realUser?.role === "superadmin";
+  const monitor = isOwner(realUser?.role);
   const explained = monitor || reason.trim().length >= 3;
   // Active teammates; the server refuses a superadmin unless you're one, so they aren't offered.
   const people = useListTeamMembers({ query: { enabled: open, staleTime: 5 * 60_000 } });
   const needle = query.trim().toLowerCase();
   const matches = (people.data ?? [])
-    .filter((person) => person.id !== realUser?.id && person.role !== "agency" && (person.role !== "superadmin" || realUser?.role === "superadmin"))
+    .filter((person) => person.id !== realUser?.id && person.role !== "agency" && (!isOwner(person.role) || isOwner(realUser?.role)))
     .filter((person) => !needle || `${person.name ?? ""} ${person.email ?? ""}`.toLowerCase().includes(needle))
     .slice(0, 40);
 
@@ -61,7 +62,7 @@ export function ViewAsPersonDialog({ open, onOpenChange }: { open: boolean; onOp
               <Avatar name={person.name || person.email} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-fg">{person.name || person.email}</span>
-                <span className="block text-xs text-fg-muted uppercase">{(person.role || "").replace("_", " ")}</span>
+                <span className="block text-xs text-fg-muted uppercase">{roleLabel(person.role)}</span>
               </span>
               <span className="text-xs text-fg-muted">{pending === person.id ? "Opening…" : "View"}</span>
             </button>

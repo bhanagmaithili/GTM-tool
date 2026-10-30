@@ -27,14 +27,13 @@ from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.auth import Actor
 from gtm.platform.db import Base
 from gtm.platform.errors import NotFound, Unprocessable
-from gtm.platform.identity import TEAM_ROLES, UserPermissionRecord, UserRecord, resolve_person, role_permissions
+from gtm.platform.identity import ADMIN_ROLES, TEAM_ROLES, UserPermissionRecord, UserRecord, resolve_person, role_permissions
 from gtm.platform.schemas import PersonRef
 
 TERRITORIES = ("us", "outside_us")
 TERRITORY_LABELS = {"us": "US", "outside_us": "outside the US"}
 DEFAULT_HOURS = {"timezone": "Asia/Kolkata", "start": "09:00", "end": "18:00", "days": ["mon", "tue", "wed", "thu", "fri"]}
 DEFAULT_US = ["United States", "United States of America", "USA", "US"]
-ADMIN_ROLES = ("admin", "superadmin")
 
 
 class RoutingRecord(Base):

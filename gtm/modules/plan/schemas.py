@@ -271,3 +271,43 @@ class DealCredit(BaseModel):
 
     first_year_acv: float | None = Field(None, ge=0, description="Leave empty to count the deal value.")
     founder_role: Literal["sourced", "closed"] | None = Field(None, description="Only admins and the Head of Sales set this.")
+
+
+class AttainmentDeal(BaseModel):
+    id: uuid.UUID
+    name: str
+    account: str | None
+    amount: float = Field(description="First-year ACV in USD.")
+    stage: str | None = Field(description="The stage's label, for an open deal.")
+    on: date | None = Field(description="Won on, or the expected close date of an open deal.")
+
+
+class AttainmentRow(BaseModel):
+    person: PersonRef
+    quota: float
+    closed: float = Field(description="First-year ACV won in the quarter, USD.")
+    attainment: float | None = Field(description="Closed as a percent of quota.")
+    pipeline: float | None = Field(description="Open qualified pipeline today, USD; empty for a past quarter.")
+    pipeline_goal: float = Field(description="The quota times the plan's coverage multiple.")
+    coverage: float | None = Field(description="Pipeline as a percent of the pipeline goal.")
+    ramp: str | None
+    won: list[AttainmentDeal]
+    open: list[AttainmentDeal]
+
+
+class Attainment(BaseModel):
+    quarter_label: str
+    starts: date
+    ends: date
+    offset: int
+    current: bool
+    past: bool
+    coverage_multiple: float
+    qualified_stages: list[str]
+    quota: float
+    closed: float
+    attainment: float | None
+    pipeline: float | None
+    pipeline_goal: float
+    coverage: float | None
+    rows: list[AttainmentRow]

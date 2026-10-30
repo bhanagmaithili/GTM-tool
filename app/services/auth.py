@@ -62,10 +62,12 @@ def decode_access_token(token: str) -> Optional[dict]:
 # accidental role edit cannot remove recovery access. The list comes from the
 # SUPERADMIN_EMAILS setting (default: the two workspace owners).
 SUPERADMIN_EMAILS = settings.superadmin_emails
+# The workspace's owners: a superadmin, or the CEO, who holds a superadmin's powers (owner, 2026-10-29).
+OWNER_ROLES = frozenset({"superadmin", "ceo"})
 
 
 def is_superadmin(user) -> bool:
-    return bool(user and getattr(user, "role", None) == "superadmin")
+    return bool(user and getattr(user, "role", None) in OWNER_ROLES)
 
 
 def create_impersonation_token(

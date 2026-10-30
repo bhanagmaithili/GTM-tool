@@ -11,7 +11,7 @@ from typing import Any
 
 import anthropic
 
-from gtm.modules.assistant import engine, prompt, service
+from gtm.modules.assistant import brief, engine, profiles, prompt, service
 from gtm.modules.assistant.insights import TOOLS as INSIGHTS
 from gtm.modules.assistant.knowledge_reads import TOOLS as KNOWLEDGE
 from gtm.modules.assistant.plan_reads import TOOLS as PLAN
@@ -55,7 +55,10 @@ async def turn(
         replay, seq = await service.history(session, thread_id)
         outcomes = await service.decisions_since_last_turn(session, thread_id)
         page_dict = page.model_dump(mode="json") if page else None
-        note = prompt.note(name=actor.name, role=actor.role, now=local_now(tz), tz=tz, page=page_dict, playbook=playbook.instructions if playbook else None)
+        # The first turn says where they stand; later turns replay it from the conversation.
+        standing = await brief.build(session, actor, tz) if seq == 0 else None
+        note = prompt.note(name=actor.name, role=actor.role, now=local_now(tz), tz=tz, page=page_dict, playbook=playbook.instructions if playbook else None,
+                           standing=standing)  # fmt: skip
         opener = engine.opening(model, question, f"{note}\n{outcomes}" if outcomes else note)
         session.add(MessageRecord(id=uuid.uuid4(), thread_id=thread_id, seq=seq, role="user", api_messages=[],
                                   display={"text": question, "playbook": playbook.label if playbook else None}))  # fmt: skip
@@ -72,7 +75,7 @@ async def turn(
         def log(**kwargs: Any) -> Any:
             return ai.log_call(session, user_id=actor.user_id, feature=feature, model=model, **kwargs)
 
-        params = engine.request(model, effort, prompt.system(company, team_brief), DECLARED)
+        params = engine.request(model, effort, prompt.system(company, team_brief, profiles.for_role(actor.role)), DECLARED)
         yield sse({"type": "start"})
         try:
             async for event in engine.run_turn(client, params, replay, opener, TOOLS, ctx, log, result):

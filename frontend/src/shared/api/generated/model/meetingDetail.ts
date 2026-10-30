@@ -17,6 +17,7 @@ import type { MeetingDetailHeldFrom } from './meetingDetailHeldFrom';
 import type { MeetingDetailJoinUrl } from './meetingDetailJoinUrl';
 import type { MeetingLevel } from './meetingLevel';
 import type { MeetingDetailNotes } from './meetingDetailNotes';
+import type { NotetakerNote } from './notetakerNote';
 import type { MeetingOutcome } from './meetingOutcome';
 import type { MeetingPrep } from './meetingPrep';
 import type { PastMeeting } from './pastMeeting';
@@ -61,6 +62,8 @@ export interface MeetingDetail {
   needs_review: boolean;
   /** tl;dv's own notes, markdown. */
   notes: MeetingDetailNotes;
+  /** Notes notetakers emailed the team after this call, newest first. */
+  notetaker_notes?: NotetakerNote[];
   outcome: MeetingOutcome;
   prep: MeetingPrep;
   /** Earlier meetings with the same account (or deal), newest first. */

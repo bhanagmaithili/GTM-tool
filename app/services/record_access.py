@@ -1,9 +1,12 @@
 """Record ownership is independent of workspace-wide viewing access."""
 from fastapi import HTTPException
 
+# Admin-level roles: the same list as gtm.platform.identity.ADMIN_ROLES.
+ADMIN_ROLES = frozenset({"admin", "sales_head", "ceo", "superadmin"})
+
 
 def is_marketing_role(user) -> bool:
-    return str(getattr(user, "role", "")).lower() == "marketing"
+    return str(getattr(user, "role", "")).lower() in {"marketing", "marketing_head"}
 
 
 def is_marketing_record(record) -> bool:
@@ -17,7 +20,7 @@ def has_marketing_authority(user, record) -> bool:
 
 
 def can_edit_record(user, record) -> bool:
-    if getattr(user, "is_admin", False) or str(getattr(user, "role", "")).lower() in {"admin", "superadmin"}:
+    if getattr(user, "is_admin", False) or str(getattr(user, "role", "")).lower() in ADMIN_ROLES:
         return True
     if has_marketing_authority(user, record):
         return True
@@ -34,7 +37,7 @@ def can_edit_record(user, record) -> bool:
 def can_log_call(user) -> bool:
     """Calling is a team activity: any AE, SDR or admin may log a call on any prospect."""
     return getattr(user, "is_admin", False) or str(getattr(user, "role", "")).lower() in {
-        "admin", "superadmin", "ae", "sdr",
+        *ADMIN_ROLES, "ae", "sdr",
     }
 
 
@@ -47,7 +50,7 @@ def authorize_prospect_delete(user, record=None, marketing_scope: bool = False) 
     if is_marketing_role(user) and (marketing_scope or (record is not None and is_marketing_record(record))):
         # Marketing may delete Marketing Inbound prospects; bulk callers narrow the set.
         return
-    if not (getattr(user, "is_admin", False) or str(getattr(user, "role", "")).lower() in {"admin", "superadmin", "ae", "sdr"}):
+    if not (getattr(user, "is_admin", False) or str(getattr(user, "role", "")).lower() in {*ADMIN_ROLES, "ae", "sdr"}):
         raise HTTPException(403, "Only AEs, SDRs and admins can delete prospects.")
 
 

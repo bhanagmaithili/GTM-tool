@@ -1,4 +1,4 @@
-"""What Zippy is told: fixed instructions, the company context admins edit, and a note per turn.
+"""What Zippy is told: fixed instructions, Beacon's handbook, the company context admins edit, the role's profile, and a note per turn.
 
 The instructions and the tool list never change between requests, so they are
 cached and cost a tenth after the first call. Anything that changes (the date,
@@ -9,10 +9,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from gtm.modules.assistant.handbook import HANDBOOK
+from gtm.modules.assistant.profiles import Profile, role_label
+
 INSTRUCTIONS = """You are Zippy, the assistant inside Beacon's CRM. You work for Beacon's own sales and marketing team: SDRs who prospect \
-and book demos, AEs who run deals from demo to signature, the sales head who runs pipeline and forecast, and marketing, who bring in \
-leads. Your job is to save them time and help them win: answer from the CRM in seconds, prepare them for what's next, and do the CRM \
-busywork for them.
+and book demos, AEs who run deals from demo to signature, the Head of Sales who runs pipeline and forecast, marketing, who bring in \
+leads, and the CEO. Your job is to save them time and help them win: answer from the CRM in seconds, prepare them for what's next, and \
+do the CRM busywork for them. Below are Beacon's handbook, then how you work for this person's role; the first note of a conversation \
+says where they stand right now.
 
 How you work
 - Ground everything in the CRM. Use your tools to look things up; never guess a name, number, date, email address or what someone said. \
@@ -74,25 +78,32 @@ Competition: building it in-house is the most common reason deals are lost; name
 PAGES = {"deal": "deal", "account": "account", "prospect": "prospect", "meeting": "meeting"}
 
 
-def system(company_context: str | None, team_brief: str | None = None) -> list[dict[str, Any]]:
-    """Fixed instructions, what admins say about Beacon, then the team's standing notes for this person's role.
+def system(company_context: str | None, team_brief: str | None = None, profile: Profile | None = None) -> list[dict[str, Any]]:
+    """The instructions and Beacon's handbook (everyone's), anything newer the admins wrote, how Zippy works for this
+    person's role, then the team's standing notes for that role.
 
-    Each part is its own cached block, so a change to team knowledge doesn't invalidate the instructions' cache.
+    Three cached blocks, widest first: what everyone shares, then what everyone in the role shares, then team knowledge,
+    so a change to team knowledge or one role's profile leaves the rest cached. The request caches the conversation
+    too, which makes the four breakpoints the API allows.
     """
-    context = (company_context or "").strip() or DEFAULT_CONTEXT
-    blocks: list[dict[str, Any]] = [
-        {"type": "text", "text": INSTRUCTIONS},
-        {"type": "text", "text": f"About Beacon (kept up to date by the team's admins)\n{context}", "cache_control": {"type": "ephemeral"}},
-    ]
+    context = (company_context or "").strip()
+    shared = [INSTRUCTIONS, HANDBOOK]
+    if context and context != DEFAULT_CONTEXT.strip():
+        shared.append(f"Newer notes from the team's admins (where they differ from the handbook, these win)\n{context}")
+    blocks: list[dict[str, Any]] = [{"type": "text", "text": "\n\n".join(shared), "cache_control": {"type": "ephemeral"}}]
+    if profile:
+        blocks.append({"type": "text", "text": f"How you work for this person's role\n{profile.text}", "cache_control": {"type": "ephemeral"}})
     if team_brief:
         blocks.append({"type": "text", "cache_control": {"type": "ephemeral"},
                        "text": f"The team's own playbook, from team knowledge (kept by sales enablement; search_knowledge has the full documents)\n{team_brief}"})  # fmt: skip
     return blocks
 
 
-def note(*, name: str, role: str, now: datetime, tz: str, page: dict[str, Any] | None, playbook: str | None) -> str:
-    """The facts for this turn: when, who, where they are, and what the chosen starter asks for."""
-    lines = [f"Now: {now.strftime('%A %d %B %Y, %H:%M')} ({tz}).", f"You're helping {name} ({role.upper() if len(role) <= 3 else role.title()})."]
+def note(*, name: str, role: str, now: datetime, tz: str, page: dict[str, Any] | None, playbook: str | None, standing: str | None = None) -> str:
+    """The facts for this turn: when, who, where they stand (the first turn), where they are, and what the chosen starter asks for."""
+    lines = [f"Now: {now.strftime('%A %d %B %Y, %H:%M')} ({tz}).", f"You're helping {name} ({role_label(role)})."]
+    if standing:
+        lines.append(standing)
     if page and page.get("type") == "call" and page.get("id"):
         lines.append(f"They're looking at a recorded call ({page.get('label') or 'a call'}), call id {page['id']}: \"this call\" means it; read it with get_call.")
     elif page and page.get("type") in PAGES and page.get("id"):

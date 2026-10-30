@@ -52,6 +52,8 @@ class EmailMessage:
     cc_addrs: list[str] = field(default_factory=list)
     bcc_addrs: list[str] = field(default_factory=list)
     body_text: str = ""      # Plain text body (truncated to 3000 chars)
+    # The whole body, up to 40,000 characters: what a notetaker's notes need (gtm.modules.meetings.notetaker).
+    full_text: str = ""
     date: str = ""           # RFC 2822 date string
     thread_id: str = ""
     # When Gmail received it (epoch seconds) — the clock the after:/before:
@@ -349,6 +351,7 @@ class GmailInboxClient:
             cc_addrs=_extract_addrs(cc_raw),
             bcc_addrs=_extract_addrs(bcc_raw),
             body_text=body_text[:3000],  # Truncate for cost efficiency
+            full_text=body_text[:40000],
             date=date_raw,
             thread_id=msg.get("threadId", ""),
             internal_date=internal_date,

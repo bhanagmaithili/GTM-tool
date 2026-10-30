@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 
-import { researchMore, runIntel, scoreMeeting, writeBrief, writeStory } from "@/shared/api/legacyMeetings";
+import { researchMore, runIntel, writeBrief, writeStory } from "@/shared/api/legacyMeetings";
 import { toast } from "@/shared/ui";
 import { errorText, useRefreshMeetings } from "./useMeetingActions";
 
@@ -24,11 +24,6 @@ export function useMeetingAi(meetingId: string) {
         toast.success(filled ? `Filled ${filled} research ${filled === 1 ? "gap" : "gaps"}` : String(result.message ?? "Nothing new found"));
       },
       onError: failed("Research didn't finish"),
-    }),
-    score: useMutation({
-      mutationFn: (notes: string) => scoreMeeting(meetingId, notes),
-      onSuccess: done("Scored, with minutes and next steps drafted"),
-      onError: failed("Scoring didn't finish"),
     }),
   };
 }

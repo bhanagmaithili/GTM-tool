@@ -1,5 +1,5 @@
-import { Copy, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { Copy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { QualifyMeeting } from "@/features/plan/QualifyMeeting";
 import type { MeetingDetail, MeetingOptions, TeamMember } from "@/shared/api/generated/model";
@@ -8,24 +8,35 @@ import { Button, Textarea, toast } from "@/shared/ui";
 import { Block } from "./BriefSections";
 import { phaseOf } from "./meetingTime";
 import { OutcomeNextMoves } from "./OutcomeNextMoves";
+import { NotetakerNotes } from "./NotetakerNotes";
 import { RecordingInsights } from "./RecordingInsights";
 import type { MeetingActions } from "./useMeetingActions";
-import type { MeetingAi } from "./useMeetingAi";
 
 interface Props {
   meeting: MeetingDetail;
   options: MeetingOptions | undefined;
   actions: MeetingActions;
-  ai: MeetingAi;
   canEdit: boolean;
   now: Date;
   team: TeamMember[] | undefined;
   meId: string | undefined;
+  /** Goes up each time "Log what happened" is clicked: the choices come into view, focused and briefly highlighted. */
+  focusSignal?: number;
 }
 
-/** After the meeting: what happened, the notes and what the AI makes of them, and the moves that follow. */
-export function MeetingOutcome({ meeting: m, options, actions, ai, canEdit, now, team, meId }: Props) {
+/** After the meeting: what happened, the notetaker's notes and the rep's, and the moves that follow. */
+export function MeetingOutcome({ meeting: m, options, actions, canEdit, now, team, meId, focusSignal = 0 }: Props) {
   const [notes, setNotes] = useState<string | null>(null);
+  const choices = useRef<HTMLDivElement>(null);
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    if (!focusSignal || !choices.current) return;
+    choices.current.scrollIntoView({ block: "center", behavior: "smooth" });
+    choices.current.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+    setFlash(true);
+    const timer = window.setTimeout(() => setFlash(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [focusSignal]);
   const draft = notes ?? m.outcome.notes ?? "";
   const outcome = options?.outcomes.find((option) => option.value === m.status);
   const held = Boolean(outcome?.flags?.held);
@@ -41,7 +52,7 @@ export function MeetingOutcome({ meeting: m, options, actions, ai, canEdit, now,
   return (
     <div className="flex flex-col gap-6 py-5">
       <Block title="What happened?" hint={early ? "It hasn't started yet" : undefined}>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div ref={choices} className={cn("grid grid-cols-2 gap-2 rounded-lg transition-shadow sm:grid-cols-4", flash && "ring-2 ring-accent ring-offset-4 ring-offset-surface")}>
           {(options?.outcomes ?? []).map((option) => {
             const active = option.value === m.status;
             return (
@@ -69,16 +80,13 @@ export function MeetingOutcome({ meeting: m, options, actions, ai, canEdit, now,
 
       <OutcomeNextMoves meeting={m} held={held} missed={missed} canEdit={canEdit} team={team} meId={meId} />
 
-      <Block
-        title="Notes"
-        action={
-          canEdit ? (
-            <Button size="sm" variant={scored ? "ghost" : "primary"} loading={ai.score.isPending} disabled={!draft.trim()} onClick={() => ai.score.mutate(draft.trim())}>
-              <Sparkles /> {scored ? "Score again" : "Score it and draft the minutes"}
-            </Button>
-          ) : null
-        }
-      >
+      <NotetakerNotes
+        notes={m.notetaker_notes ?? []}
+        canUse={canEdit}
+        onUse={(text) => void actions.save(m.id, { raw_notes: [draft.trim(), text.trim()].filter(Boolean).join("\n\n") }, "Added to your notes").then((ok) => ok && setNotes(null))}
+      />
+
+      <Block title="Notes">
         <Textarea
           rows={6}
           readOnly={!canEdit}
@@ -87,7 +95,9 @@ export function MeetingOutcome({ meeting: m, options, actions, ai, canEdit, now,
           onBlur={saveNotes}
           placeholder={canEdit ? "What they said, what they care about, objections, who decides, what's next… Saved when you click away." : "No notes yet"}
         />
-        {!scored && canEdit ? <p className="text-xs text-fg-muted">Scoring marks the meeting as held, rates it, and drafts minutes and next steps from your notes.</p> : null}
+        {canEdit && !(m.notetaker_notes ?? []).length ? (
+          <p className="text-xs text-fg-muted">Notes your notetaker emails you (Granola, Gemini, Otter, Fathom, Fireflies…) show up above by themselves.</p>
+        ) : null}
       </Block>
 
       {scored || o.minutes || o.next_steps ? (

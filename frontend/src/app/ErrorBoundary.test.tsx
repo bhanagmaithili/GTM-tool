@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { page } from "./chunkRecovery";
 import ErrorBoundary from "./ErrorBoundary";
 
 let shouldThrow = true;
@@ -64,4 +65,33 @@ it("still shows the full-screen fallback at the app level", () => {
     </ErrorBoundary>,
   );
   expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+});
+
+function StalePage(): never {
+  throw new TypeError("Failed to fetch dynamically imported module: https://crm/assets/MeetingsPage-old.js");
+}
+
+it("shows an update, not an error, when a deploy replaced the page's file, and reloads into the new version", () => {
+  window.sessionStorage.clear();
+  const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+  render(
+    <ErrorBoundary variant="route" resetKey="/meetings">
+      <StalePage />
+    </ErrorBoundary>,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Updating to the latest version");
+  expect(screen.queryByText("This page hit an error")).not.toBeInTheDocument();
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it("shows the error with its Reload button when the file is still missing after a reload", () => {
+  window.sessionStorage.setItem("beacon:stale-chunk-reload", String(Date.now() - 20_000));
+  const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+  render(
+    <ErrorBoundary variant="route" resetKey="/meetings">
+      <StalePage />
+    </ErrorBoundary>,
+  );
+  expect(screen.getByText("This page hit an error")).toBeInTheDocument();
+  expect(reload).not.toHaveBeenCalled();
 });

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from gtm.modules.assistant.toolkit import Tool, ToolContext
+from gtm.modules.plan import attainment
 from gtm.modules.plan import service as plan_service
 from gtm.modules.plan.schemas import FirstMeeting, Measure
 from gtm.platform.identity import UserRecord
@@ -66,9 +67,34 @@ async def get_plan(ctx: ToolContext, p: PlanParams) -> dict[str, Any]:
     return out
 
 
+class AttainmentParams(BaseModel):
+    offset: int = Field(0, ge=-8, le=4, description="Fiscal quarters from this one: 0 this quarter, -1 last, 1 next.")
+
+
+async def get_attainment(ctx: ToolContext, p: AttainmentParams) -> dict[str, Any]:
+    if not ctx.actor.can("view_team_scorecards"):
+        return {"error": "Only admins and the Head of Sales read the team's attainment. get_plan has the person's own."}
+    a = await attainment.report(ctx.session, p.offset)
+    return {
+        "quarter": a.quarter_label, "past": a.past, "coverage_multiple": a.coverage_multiple, "qualified_stages": a.qualified_stages,
+        "team": {"quota_usd": a.quota, "closed_usd": a.closed, "attainment_percent": a.attainment, "qualified_pipeline_usd": a.pipeline,
+                 "pipeline_goal_usd": a.pipeline_goal, "coverage_percent": a.coverage},
+        "by_ae": [{"ae": r.person.name, "quota_usd": r.quota, "closed_usd": r.closed, "attainment_percent": r.attainment, "qualified_pipeline_usd": r.pipeline,
+                   "pipeline_goal_usd": r.pipeline_goal, "coverage_percent": r.coverage, "ramp": r.ramp,
+                   "won": [{"deal": w.name, "url": f"/deals/{w.id}", "acv_usd": w.amount} for w in r.won],
+                   "biggest_open": [{"deal": d.name, "url": f"/deals/{d.id}", "stage": d.stage, "acv_usd": d.amount, "close": d.on} for d in r.open[:5]]}
+                  for r in a.rows],
+        "how": "Attainment: first-year ACV won in the quarter against quota. Coverage: open qualified pipeline against the goal (quota times the multiple).",
+    }  # fmt: skip
+
+
 TOOLS = [
     Tool("get_plan", "Someone's standing on the FY27 sales plan as the CRM counts it: an SDR's points against quota (M1 2, M2 and M4 1) with "
          "first meetings and the activity gate, or an AE's first-year ACV against quota with the activity and pipeline targets. The person "
          "asking by default; admins and the Head of Sales may name a teammate. Use for 'where do I stand', 'what do I need for 70%' and "
          "'will this meeting count'.", PlanParams, get_plan, "Checking the plan", lambda p: f"Checked {p.person}'s plan" if p.person else "Checked the plan"),
+    Tool("get_attainment", "The team's quarter against quota, the Head of Sales' view: each AE's quota, first-year ACV closed, attainment, open "
+         "qualified pipeline and coverage of the pipeline goal (3x quota), with the deals behind them. Admins and the Head of Sales only. Use for "
+         "'where are we against quota', 'pipeline coverage' and 'who's behind'.", AttainmentParams, get_attainment, "Checking attainment",
+         lambda p: "Checked attainment"),
 ]

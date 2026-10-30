@@ -101,6 +101,22 @@ async def pipeline(session: AsyncSession, settings: PlanSettings, start: datetim
     return open_by, new_by
 
 
+async def open_qualified(session: AsyncSession, settings: PlanSettings) -> dict[uuid.UUID, list[dict[str, Any]]]:
+    """The open deals in the plan's qualified stages, by AE, largest first: the deals behind ``pipeline``'s open total."""
+    d, c = _deals, _companies
+    rows = (await session.execute(
+        select(d, c.c.name.label("account_name")).select_from(d.outerjoin(c, c.c.id == d.c.company_id))
+        .where(d.c.stage.in_(settings.qualified_stages), d.c.deleted_at.is_(None), d.c.assigned_to_id.is_not(None))
+    )).all()  # fmt: skip
+    out: dict[uuid.UUID, list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        out[r.assigned_to_id].append({"id": r.id, "name": r.name or "Deal", "account": r.account_name, "stage": r.stage,
+                                      "acv_usd": round(usd(settings, r), 2), "close_date": r.close_date})  # fmt: skip
+    for deals in out.values():
+        deals.sort(key=lambda deal: deal["acv_usd"], reverse=True)
+    return out
+
+
 async def follow_ups(session: AsyncSession, settings: PlanSettings, start: datetime, end: datetime) -> dict[uuid.UUID, tuple[int, int, int]]:
     """By AE: (held client meetings, updated within the follow-up hours, ROI reviews held), meetings in [start, end) naive UTC."""
     m, d, c, h = _meetings, _deals, _companies, _history

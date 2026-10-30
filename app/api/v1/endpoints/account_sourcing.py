@@ -31,6 +31,7 @@ from sqlmodel import SQLModel, select
 from app.services.record_access import authorize_account_owner_update, authorize_company_edit
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination, is_marketing_operator
 from app.core.geo import COUNTRY_TO_CONTINENT, OTHER
+from app.services.auth import OWNER_ROLES
 from app.services.event_options import current_event_names
 from app.services.event_tags import canonicalize, known_events, merge_events, parse_events
 from app.services.marketing_origin import current_channel_labels, current_channel_options, is_complete_channel, normalize_channel
@@ -650,7 +651,7 @@ async def reset_sourcing_data(scope: str, _admin: AdminUser, body: WipeConfirm |
     from gtm.platform import access_log
 
     normalized = (scope or "").strip().lower()
-    if _admin.role != "superadmin":
+    if _admin.role not in OWNER_ROLES:
         raise HTTPException(status_code=403, detail="Only a superadmin wipes workspace data.")
     phrase = WIPE_PHRASES.get(normalized)
     if phrase and (body.confirm if body else "").strip() != phrase:
@@ -2115,7 +2116,7 @@ async def create_manual_company(
     # must be an assignable team member. A brand-new company has no contacts
     # yet, so there is nothing to cascade-sync the way the assignment
     # endpoint does for an existing account.
-    assignable_roles = {"superadmin", "admin", "ae", "sdr", "agency"}
+    assignable_roles = {"ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "agency"}
     if payload.assigned_to_id:
         ae_user = (await session.execute(select(User).where(User.id == payload.assigned_to_id))).scalar_one_or_none()
         if not ae_user:

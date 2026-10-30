@@ -23,7 +23,8 @@ class User(SQLModel, table=True):
     @property
     def is_admin(self) -> bool:
         """Whether this account has workspace-administrator capabilities."""
-        return self.role in {"admin", "superadmin"}
+        # The same admin-level roles as gtm.platform.identity.ADMIN_ROLES: the sales head and the CEO included.
+        return self.role in {"admin", "sales_head", "ceo", "superadmin"}
 
 
 class UserRead(SQLModel):

@@ -7,6 +7,7 @@ import { salesDashboard } from "@/shared/api/legacyDashboard";
 import { cn } from "@/shared/lib/cn";
 import { formatDay } from "@/shared/lib/format";
 import { IconMark, Page, PageHeader } from "@/shared/ui";
+import { AttainmentTab } from "./AttainmentTab";
 import { ForecastTab } from "./ForecastTab";
 import { FunnelTab } from "./FunnelTab";
 import { HowWeCount } from "./HowWeCount";
@@ -20,6 +21,7 @@ const TABS = [
   { key: "overview", label: "Overview" },
   { key: "pipeline", label: "Pipeline" },
   { key: "forecast", label: "Forecast" },
+  { key: "attainment", label: "Attainment" },
   { key: "funnel", label: "Funnel" },
   { key: "team", label: "Team" },
 ] as const;
@@ -100,6 +102,7 @@ export function AnalyticsPage() {
         {tab === "overview" ? <OverviewTab {...props} /> : null}
         {tab === "pipeline" ? <PipelineTab {...props} /> : null}
         {tab === "forecast" ? <ForecastTab {...props} /> : null}
+        {tab === "attainment" ? <AttainmentTab {...props} /> : null}
         {tab === "funnel" ? <FunnelTab {...props} /> : null}
         {tab === "team" ? <TeamTab {...props} /> : null}
       </div>

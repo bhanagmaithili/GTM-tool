@@ -13,6 +13,7 @@ from sqlmodel import SQLModel, select
 from app.services.record_access import can_edit_record, authorize_prospect_delete
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination, is_marketing_operator
 from app.core.exceptions import ForbiddenError, NotFoundError
+from app.services.auth import OWNER_ROLES
 from app.models.company import Company
 from app.models.contact_audit import ContactAuditNoteCreate
 from app.models.contact import Contact, ContactBoardCard, ContactCreate, ContactRead, ContactUpdate
@@ -727,7 +728,7 @@ async def bulk_delete_contacts(session: DBSession, _admin: AdminUser, confirm: s
     """
     from gtm.platform import access_log
 
-    if _admin.role != "superadmin":
+    if _admin.role not in OWNER_ROLES:
         raise ForbiddenError("Only a superadmin deletes every prospect.")
     if confirm.strip() != "DELETE ALL PROSPECTS":
         raise HTTPException(status_code=422, detail="Type DELETE ALL PROSPECTS to confirm.")
@@ -768,7 +769,7 @@ async def bulk_delete_selected_contacts(
     if (_user.role or "").lower() != "admin":
         # Authorized sales roles may delete any visible prospect.
         ids = await get_visible_contact_ids(session, _user, ids)
-        if (_user.role or "").lower() == "marketing" and ids:
+        if (_user.role or "").lower() in {"marketing", "marketing_head"} and ids:
             # Marketing may only delete Marketing Inbound prospects.
             ids = list((await session.execute(
                 select(Contact.id).where(Contact.id.in_(ids), Contact.lead_origin == "marketing")
@@ -1017,7 +1018,7 @@ async def import_contacts_csv(
     # companies during a prospect import. For non-admins, unmatched rows are
     # flagged as missing-company (an admin adds the account, then maps the
     # prospect to it) rather than silently spawning new accounts.
-    if auto_create_companies and (current_user.role or "").lower() not in ("admin", "superadmin") and not marketing_mode:
+    if auto_create_companies and not current_user.is_admin and not marketing_mode:
         auto_create_companies = False
 
     lower_name = (file.filename or "").lower()

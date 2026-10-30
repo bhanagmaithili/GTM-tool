@@ -6,6 +6,7 @@ import type { DealOptions, TeamMember } from "@/shared/api/generated/model";
 import { filterOptions } from "@/shared/lib/picklists";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, MultiSelect, SearchInput, Segmented, Toolbar, type TagColor } from "@/shared/ui";
+import { DealViews } from "./DealViews";
 import { secondaryCount, type DealListState } from "./useDealListState";
 
 const CLOSE = [
@@ -33,10 +34,12 @@ interface Props {
   hasFilters: boolean;
   options: DealOptions | undefined;
   team: TeamMember[] | undefined;
+  /** Enter in the search box: open the best match. */
+  onOpenSearch: (q: string) => void;
 }
 
 /** Scope, search and the filters AEs reach for daily; the rest one click away. */
-export function DealsToolbar({ state, update, reset, hasFilters, options, team }: Props) {
+export function DealsToolbar({ state, update, reset, hasFilters, options, team, onOpenSearch }: Props) {
   const [search, onSearch] = useSearchDraft(state.q, (q) => update({ q }));
   const hidden = secondaryCount(state);
   const [more, setMore] = useState(hidden > 0);
@@ -47,6 +50,7 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team }
 
   return (
     <Toolbar className="gap-y-2">
+      <DealViews state={state} update={update} />
       <Segmented
         label="Whose deals"
         options={[
@@ -56,7 +60,16 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team }
         value={state.mine ? "mine" : "all"}
         onChange={(value) => update({ mine: value === "mine" })}
       />
-      <SearchInput value={search} onChange={onSearch} placeholder="Search deal or account…" className="w-full sm:w-60" aria-label="Search deals" />
+      <SearchInput
+        value={search}
+        onChange={onSearch}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && search.trim()) onOpenSearch(search.trim());
+        }}
+        placeholder="Search deal or account…"
+        className="w-full sm:w-60"
+        aria-label="Search deals"
+      />
       <MultiSelect label="Stage" options={stages} value={state.stage} onChange={(stage) => update({ stage })} />
       <MultiSelect label="AE" options={people} value={state.owner} onChange={(owner) => update({ owner })} />
       <MultiSelect label="Priority" options={filterOptions(options?.priorities)} value={state.priority} onChange={(priority) => update({ priority })} />

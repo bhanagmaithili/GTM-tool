@@ -24,9 +24,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  Attainment,
   DealCredit,
   FirstMeeting,
   FirstMeetingDetail,
+  GetAttainmentParams,
   HTTPValidationError,
   MyScorecardParams,
   PersonScorecardParams,
@@ -43,6 +45,114 @@ import { apiFetch } from '../../http';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * Quota attainment and pipeline coverage for a fiscal quarter. Admins and the Head of Sales see every AE; anyone else, their own.
+ * @summary Get Attainment
+ */
+export const getGetAttainmentUrl = (params?: GetAttainmentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/plan/attainment?${stringifiedParams}` : `/api/v2/plan/attainment`
+}
+
+export const getAttainment = async (params?: GetAttainmentParams, options?: RequestInit): Promise<Attainment> => {
+  
+  return apiFetch<Attainment>(getGetAttainmentUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAttainmentQueryKey = (params?: GetAttainmentParams,) => {
+    return [
+    `/api/v2/plan/attainment`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetAttainmentQueryOptions = <TData = Awaited<ReturnType<typeof getAttainment>>, TError = HTTPValidationError>(params?: GetAttainmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAttainment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAttainmentQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAttainment>>> = ({ signal }) => getAttainment(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAttainment>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAttainmentQueryResult = NonNullable<Awaited<ReturnType<typeof getAttainment>>>
+export type GetAttainmentQueryError = HTTPValidationError
+
+
+export function useGetAttainment<TData = Awaited<ReturnType<typeof getAttainment>>, TError = HTTPValidationError>(
+ params: undefined |  GetAttainmentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAttainment>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAttainment>>,
+          TError,
+          Awaited<ReturnType<typeof getAttainment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAttainment<TData = Awaited<ReturnType<typeof getAttainment>>, TError = HTTPValidationError>(
+ params?: GetAttainmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAttainment>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAttainment>>,
+          TError,
+          Awaited<ReturnType<typeof getAttainment>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAttainment<TData = Awaited<ReturnType<typeof getAttainment>>, TError = HTTPValidationError>(
+ params?: GetAttainmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAttainment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Attainment
+ */
+
+export function useGetAttainment<TData = Awaited<ReturnType<typeof getAttainment>>, TError = HTTPValidationError>(
+ params?: GetAttainmentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAttainment>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAttainmentQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
 
 
 

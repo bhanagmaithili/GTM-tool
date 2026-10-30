@@ -9,8 +9,9 @@ import { isApiError } from "@/shared/api/http";
 import { Button, Select, Tag, toast } from "@/shared/ui";
 import { ROLE_INFO } from "../team/roles";
 import { SettingsCard } from "../ui/SettingsCard";
+import { ADMIN_ROLES } from "@/shared/session/roles";
 
-const ADMINS = ["admin", "superadmin"];
+const ADMINS = [...ADMIN_ROLES];
 
 /** A permission given to, or taken from, one person on top of their role: John managing teammates, Annie approving leads. */
 export function PersonalPermissions({ view, editable }: { view: AccessView; editable: boolean }) {

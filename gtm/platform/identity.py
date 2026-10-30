@@ -19,9 +19,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
 
-ROLES = ("superadmin", "admin", "ae", "sdr", "marketing", "agency")
-ADMIN_ROLES = frozenset({"admin", "superadmin"})
-TEAM_ROLES = ("ae", "sdr", "marketing")
+ROLES = ("ceo", "superadmin", "admin", "sales_head", "ae", "sdr", "marketing_head", "marketing", "agency")
+# The workspace's owners: the CEO and the developers who build the CRM. They hold every power, wipes and view-as included.
+OWNER_ROLES = frozenset({"ceo", "superadmin"})
+# Admin-level: every setting and permission. The sales head runs the team, so he's admin-level too (owner, 2026-10-29).
+ADMIN_ROLES = frozenset({"admin", "sales_head", *OWNER_ROLES})
+MARKETING_ROLES = frozenset({"marketing", "marketing_head"})
+# Who sees the whole team's work (the leaders' home, their Zippy): admins and the marketing head.
+LEADER_ROLES = frozenset({*ADMIN_ROLES, "marketing_head"})
+TEAM_ROLES = ("ae", "sdr", "marketing", "marketing_head")
 # The agency is an owner label for prospects an outside partner works; its members never sign in (owner, 2026-10-28).
 EDITABLE_ROLES = TEAM_ROLES
 
@@ -38,21 +44,21 @@ class Permission:
 
 PERMISSIONS: tuple[Permission, ...] = (
     Permission("export_data", "Export lists", "Download accounts, prospects and the pipeline as CSV. Every export is logged.", "Data",
-               ("ae", "sdr", "marketing")),
+               ("ae", "sdr", "marketing", "marketing_head")),
     Permission("prospect_migration", "Import prospects", "Upload a spreadsheet or CSV of prospects and map its columns.", "Data", ("ae", "sdr")),
     Permission("run_pre_meeting_intel", "Run meeting prep", "Generate a meeting's research, pre-brief and demo strategy on demand.", "Selling", ("ae",)),
-    Permission("approve_leads", "Approve inbound leads", "Accept or reject leads in the lead inbox.", "Selling"),
+    Permission("approve_leads", "Approve inbound leads", "Accept or reject leads in the lead inbox.", "Selling", ("marketing_head",)),
     Permission("manage_sequences", "Set sending rules", "Each mailbox's daily email limit, sending hours and holidays, and turning a mailbox "
                "back on after bounces.", "Selling"),
     Permission("manage_users", "Manage teammates", "Add teammates, change their role and deactivate them. Only admins make admins.", "Team"),
     Permission("view_team_scorecards", "See everyone's scorecard", "Read every person's sales-plan points and attainment, and get alerts that quote them.",
-               "Team"),
+               "Team", ("marketing_head",)),
     Permission("manage_plan", "Run the sales plan", "Change the plan's numbers and who it covers, mark any first meeting, set the CEO's part in a deal.",
                "Team"),
     Permission("manage_alerts", "Set alert rules", "Turn alert rules on and choose who hears and who it goes to next.", "Team"),
     Permission("manage_routing", "Set lead routing", "Choose who leads go to, working hours and the pickup rule.", "Team"),
     Permission("view_team_mailboxes", "See team mailboxes", "See who has connected a mailbox, and keep the never-log list for everyone.", "Team"),
-    Permission("manage_knowledge", "Keep team knowledge", "Add and change the documents Zippy works from.", "Team"),
+    Permission("manage_knowledge", "Keep team knowledge", "Add and change the documents Zippy works from.", "Team", ("marketing_head",)),
     Permission("manage_reports", "Manage pod reports", "Preview, send and schedule the US and India pod call reports.", "Team"),
     Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),
 )
