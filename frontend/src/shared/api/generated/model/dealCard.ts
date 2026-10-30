@@ -12,6 +12,9 @@ import type { DealCardForecastCategory } from './dealCardForecastCategory';
 import type { DealCardGeography } from './dealCardGeography';
 import type { DealCardHealth } from './dealCardHealth';
 import type { DealCardHealthScore } from './dealCardHealthScore';
+import type { DealCardHighIntentTitle } from './dealCardHighIntentTitle';
+import type { DealCardIntentScore } from './dealCardIntentScore';
+import type { DealCardIntentTrend } from './dealCardIntentTrend';
 import type { DealCardLastActivityAt } from './dealCardLastActivityAt';
 import type { DealCardMarketingSource } from './dealCardMarketingSource';
 import type { DealCardMeddpiccScore } from './dealCardMeddpiccScore';
@@ -36,13 +39,19 @@ export interface DealCard {
   created_at: string;
   currency: string;
   days_in_stage: number;
+  do_not_target?: boolean;
   /** How the deal is being worked by us and answered by them. */
   engagement: DealCardEngagement;
   forecast_category: DealCardForecastCategory;
   geography: DealCardGeography;
   health: DealCardHealth;
   health_score: DealCardHealthScore;
+  /** Intent tracking raised an alert nobody has dealt with yet. */
+  high_intent?: boolean;
+  high_intent_title?: DealCardHighIntentTitle;
   id: string;
+  intent_score?: DealCardIntentScore;
+  intent_trend?: DealCardIntentTrend;
   is_marketing_lead: boolean;
   last_activity_at: DealCardLastActivityAt;
   marketing_source: DealCardMarketingSource;

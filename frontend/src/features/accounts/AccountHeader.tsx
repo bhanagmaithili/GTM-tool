@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BrainCircuit, ChevronRight, Combine, Copy, ExternalLink, Flag, ListPlus, MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Radar, ArrowLeft, BrainCircuit, ChevronRight, Combine, Copy, ExternalLink, Flag, ListPlus, MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model";
@@ -7,6 +7,7 @@ import { getListEnrichmentRunsQueryKey, useEnrichAccount } from "@/shared/api/ge
 import { isApiError } from "@/shared/api/http";
 import { formatDate } from "@/shared/lib/format";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast } from "@/shared/ui";
+import { useCheckIntent } from "@/features/intent/useCheckIntent";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
 import type { AccountDialog } from "./AccountDialogs";
@@ -27,6 +28,7 @@ interface Props {
 
 /** Who the account is, how well it fits, where it stands, and what you can do with it. */
 export function AccountHeader({ account, options, canEdit, canMerge, canDelete, backTo, onChangeStatus, onEditAll, onResearch, onDialog }: Props) {
+  const checking = useCheckIntent();
   const queryClient = useQueryClient();
   const enrich = useEnrichAccount({
     mutation: {
@@ -116,6 +118,9 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
               </Button>
             </MenuTrigger>
             <MenuContent>
+              <MenuItem disabled={checking.busy} onSelect={() => void checking.check({ account_id: account.id })}>
+                <Radar /> Check intent now
+              </MenuItem>
               {canEdit ? (
                 <>
                   <MenuItem onSelect={onEditAll}>

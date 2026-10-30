@@ -16,7 +16,7 @@ function RunEntry({ run }: { run: RunRead }) {
   return (
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-sm font-medium text-fg">{run.motion ?? run.job_slot}</span>
+        <span className="text-sm font-medium text-fg">{run.motion ?? (run.job_slot === "intent.tracking" ? "Intent" : run.job_slot)}</span>
         <Badge tone={runTone(run.status)}>{RUN_STATUS_LABEL[run.status]}</Badge>
         {run.is_test ? <Tag color="purple">Test</Tag> : null}
         {run.shortfall ? <Badge tone="warning">Below target</Badge> : null}

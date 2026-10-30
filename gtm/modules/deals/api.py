@@ -49,6 +49,7 @@ def deal_filters(
     committed: bool = False,
     needs_attention: Annotated[bool, Query(description="Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.")] = False,
     stalled: bool = False,
+    high_intent: Annotated[bool, Query(description="Only deals with a High intent alert open.")] = False,
     account_id: uuid.UUID | None = None,
 ) -> DealFilters:
     return DealFilters(
@@ -56,7 +57,7 @@ def deal_filters(
         geographies=tuple(geography), tags=tuple(tag), sources=tuple(source), marketing=tuple(marketing),
         events=tuple(event), priorities=tuple(priority), healths=tuple(h.lower() for h in health), close=tuple(close),
         close_month=close_month, next_step=tuple(next_step), activity=tuple(activity), engagement=tuple(engagement), contacts=tuple(contacts),
-        committed=committed, needs_attention=needs_attention, stalled=stalled, account_id=account_id,
+        committed=committed, needs_attention=needs_attention, stalled=stalled, high_intent=high_intent, account_id=account_id,
     )  # fmt: skip
 
 

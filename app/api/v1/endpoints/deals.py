@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 from urllib.parse import quote, urlsplit
 from uuid import UUID
@@ -25,7 +25,7 @@ from app.schemas.common import PaginatedResponse
 from app.services.close_reason_backfill import backfill_close_reasons
 from app.services.company_stage_milestones import record_deal_stage_milestone
 from app.services.contact_access import get_visible_contact
-from app.services.deal_stage_history import CLOSE_REASONS, record_stage_transition
+from app.services.deal_stage_history import CLOSE_REASONS, REASON_REQUIRED_STAGES, record_stage_transition
 from app.services.deal_stages import get_configured_deal_stage_ids, get_configured_default_deal_stage
 from app.services.json_merge_patch import merge_patch
 from app.services.meddpicc_assist import generate_meddpicc_assist
@@ -109,7 +109,9 @@ def _summarize_text_change(label: str, value: str | None) -> str:
 # Stages whose transitions carry a close reason. Every other target stage
 # ignores/nulls the reason so system moves and ordinary lane changes stay
 # reason-less.
-_CLOSE_REASON_STAGES = frozenset({"closed_won", "closed_lost"})
+_CLOSE_REASON_STAGES = frozenset({"closed_won", "closed_lost", "not_a_fit", "cold", "on_hold"})
+# Where a deal can be marked do-not-target: leaving the pipeline, for now or for good.
+_DO_NOT_TARGET_STAGES = frozenset({"closed_lost", "not_a_fit", "cold", "on_hold"})
 
 
 def _normalize_close_reason(
@@ -117,8 +119,8 @@ def _normalize_close_reason(
 ) -> tuple[str | None, str | None]:
     """Validate and normalize the win/loss reason for a stage move.
 
-    - closed_lost REQUIRES a reason (422 otherwise);
-    - closed_won: reason optional;
+    - closed_lost, not_a_fit and cold REQUIRE a reason (422 otherwise);
+    - closed_won and on_hold: reason optional;
     - any other target stage: reason/detail are ignored (nulled).
     Reasons must come from the shared CLOSE_REASONS enum — the win/loss
     rollup matches on exactly those values.
@@ -129,9 +131,42 @@ def _normalize_close_reason(
         return None, None
     if reason is not None and reason not in CLOSE_REASONS:
         raise ValidationError(f"Invalid close reason. Must be one of: {sorted(CLOSE_REASONS)}")
-    if target_stage == "closed_lost" and reason is None:
-        raise ValidationError("A close reason is required when moving a deal to closed_lost.")
+    if target_stage in REASON_REQUIRED_STAGES and reason is None:
+        raise ValidationError(f"A close reason is required when moving a deal to {target_stage}.")
     return reason, detail
+
+
+def _validate_stage_hold(target_stage: str, do_not_target: bool, do_not_target_reason: str | None, revisit_date: date | None, today: date) -> None:
+    """Refuse a move's do-not-target or revisit date before anything is staged."""
+    if do_not_target and target_stage not in _DO_NOT_TARGET_STAGES:
+        raise ValidationError("A deal can only be marked do not target when it leaves the pipeline.")
+    if do_not_target and not (do_not_target_reason or "").strip():
+        raise ValidationError("Say why this account shouldn't be targeted.")
+    if revisit_date is not None and target_stage in ("on_hold", "nurture") and revisit_date <= today:
+        raise ValidationError("The revisit date has to be in the future.")
+
+
+async def _stage_hold_updates(
+    session, deal: Deal, to_stage: str, do_not_target: bool, do_not_target_reason: str | None, revisit_date: date | None, today: date
+) -> dict:
+    """What a move sets besides the stage: whether to target it again, and when to revisit it."""
+    _validate_stage_hold(to_stage, do_not_target, do_not_target_reason, revisit_date, today)
+    updates: dict = {}
+    if do_not_target:
+        updates.update(do_not_target=True, do_not_target_reason=do_not_target_reason.strip())
+    elif deal.do_not_target and to_stage not in _DO_NOT_TARGET_STAGES and to_stage not in ("churned", "nurture"):
+        # Moved back into work (or won): someone is targeting it after all.
+        updates.update(do_not_target=False, do_not_target_reason=None)
+    if to_stage == "on_hold":
+        from gtm.modules.sourcing.known import add_months
+        from gtm.modules.sourcing.settings import load, windows_of
+
+        updates["revisit_date"] = revisit_date or add_months(today, windows_of(await load(session))["on_hold"])
+    elif to_stage == "nurture":
+        updates["revisit_date"] = revisit_date
+    elif deal.revisit_date is not None:
+        updates["revisit_date"] = None
+    return updates
 
 
 def _close_qualification(
@@ -148,7 +183,7 @@ def _close_qualification(
     qualification = dict(base_qualification) if isinstance(base_qualification, dict) else {}
     qualification["close_reason"] = reason
     qualification["close_reason_detail"] = reason_detail
-    qualification["close_outcome"] = "won" if target_stage == "closed_won" else "lost"
+    qualification["close_outcome"] = "won" if target_stage == "closed_won" else "on_hold" if target_stage == "on_hold" else "lost"
     qualification["closed_reason_at"] = at.isoformat()
     return qualification
 
@@ -183,6 +218,9 @@ async def _begin_stage_transition(
     reason_detail: str | None = None,
     base_qualification: object = None,
     note: str = "",
+    do_not_target: bool = False,
+    do_not_target_reason: str | None = None,
+    revisit_date: date | None = None,
 ) -> dict:
     """Validate a stage move and stage its audit rows; return the column updates.
 
@@ -196,6 +234,7 @@ async def _begin_stage_transition(
     it; it defaults to the stored one.
     """
     close_reason, close_reason_detail = _normalize_close_reason(to_stage, reason, reason_detail)
+    hold = await _stage_hold_updates(session, deal, to_stage, do_not_target, do_not_target_reason, revisit_date, at.date())
     session.add(
         Activity(
             deal_id=deal.id,
@@ -215,7 +254,7 @@ async def _begin_stage_transition(
         changed_at=at,
         reason=close_reason,
     )
-    updates: dict = {"stage": to_stage, "stage_entered_at": at, "days_in_stage": 0}
+    updates: dict = {"stage": to_stage, "stage_entered_at": at, "days_in_stage": 0, **hold}
     if close_reason:
         base = deal.qualification if base_qualification is None else base_qualification
         updates["qualification"] = _close_qualification(
@@ -611,6 +650,10 @@ class BulkDealUpdate(BaseModel):
     # every other stage. Applies to ALL selected deals.
     reason: Optional[str] = None
     reason_detail: Optional[str] = None
+    # Marking them do not target needs a reason. A revisit date applies to on_hold and nurture.
+    do_not_target: bool = False
+    do_not_target_reason: Optional[str] = None
+    revisit_date: Optional[date] = None
     # add_tags: union these tags into each deal's existing tags (no removals)
     add_tags: Optional[list[str]] = None
     # reassign=True applies assigned_to_id (which may be None to unassign);
@@ -675,6 +718,7 @@ async def bulk_update_deals(
             if payload.stage not in valid_cache[deal.pipeline_type]:
                 raise ValidationError(f"Invalid stage. Must be one of: {sorted(valid_cache[deal.pipeline_type])}")
         _normalize_close_reason(payload.stage, payload.reason, payload.reason_detail)
+        _validate_stage_hold(payload.stage, payload.do_not_target, payload.do_not_target_reason, payload.revisit_date, now.date())
 
     for deal_id in payload.deal_ids:
         deal = deals_by_id.get(deal_id)
@@ -711,6 +755,9 @@ async def bulk_update_deals(
                     reason=payload.reason,
                     reason_detail=payload.reason_detail,
                     note=" (bulk)",
+                    do_not_target=payload.do_not_target,
+                    do_not_target_reason=payload.do_not_target_reason,
+                    revisit_date=payload.revisit_date,
                 )
             )
 
@@ -989,6 +1036,11 @@ async def auto_fill_meddpicc(deal_id: UUID, session: DBSession, _user: CurrentUs
 
 class DealStageMoveRequest(BaseModel):
     stage: Optional[str] = None
+    # Marking it do not target needs a reason. A revisit date applies to on_hold (it defaults to
+    # the workspace's window) and nurture.
+    do_not_target: bool = False
+    do_not_target_reason: Optional[str] = None
+    revisit_date: Optional[date] = None
     # Win/loss close reason (shared CLOSE_REASONS enum) + optional free text.
     # Required when stage=closed_lost, optional for closed_won, ignored for
     # every other target stage.
@@ -1193,6 +1245,9 @@ async def move_stage(
         at=transition_at,
         reason=body.reason,
         reason_detail=body.reason_detail,
+        do_not_target=body.do_not_target,
+        do_not_target_reason=body.do_not_target_reason,
+        revisit_date=body.revisit_date,
     )
     update_data["updated_at"] = transition_at
     await repo.update(deal, update_data, commit=False)

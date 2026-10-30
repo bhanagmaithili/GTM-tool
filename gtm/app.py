@@ -16,6 +16,7 @@ from gtm.modules.deals.api import router as deals_router
 from gtm.modules.extension.api import router as extension_router
 from gtm.modules.inbox.api import router as inbox_router
 from gtm.modules.intake.api import router as intake_router
+from gtm.modules.intent.api import router as intent_router
 from gtm.modules.knowledge.api import router as knowledge_router
 from gtm.modules.library.api import router as library_router
 from gtm.modules.mailboxes.api import router as mailboxes_router
@@ -70,6 +71,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     sourcing_router,
     sourcing_review_router,
     sourcing_backlog_router,
+    intent_router,
 )
 
 

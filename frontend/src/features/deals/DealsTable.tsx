@@ -3,6 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { EngagementChip } from "@/features/engagement/EngagementChip";
+import { HighIntentBadge } from "@/features/intent/HighIntent";
 import type { DealCard as Deal, DealOptions } from "@/shared/api/generated/model";
 import { isPlainClick } from "@/shared/lib/clicks";
 import { formatRelative, humanize } from "@/shared/lib/format";
@@ -56,6 +57,11 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
               {d.name}
             </Link>
             <span className="truncate text-xs text-fg-subtle">{d.account?.name ?? "No account"}</span>
+            {d.high_intent ? (
+              <span className="mt-0.5">
+                <HighIntentBadge dealId={d.id} title={d.high_intent_title} />
+              </span>
+            ) : null}
           </span>
         ),
       },

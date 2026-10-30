@@ -120,7 +120,7 @@ async def propose_deal_update(ctx: ToolContext, p: DealParams) -> dict[str, Any]
         (stage,) = await lookup.stages(ctx.session, [p.stage])
         rules = {o.value: o.flags for o in await options(ctx.session, "deal", "stage_rules")}.get(stage, {})
         reason = _pick(p.close_reason, await _values(ctx, "deal", "close_reason"), "close reason")
-        if rules.get("requires_close_reason") and not reason:
+        if (rules.get("requires_close_reason") or stage in ("closed_lost", "not_a_fit", "cold")) and not reason:
             raise BadRequest(f"Moving to {settings.label(stage)} needs a close reason: ask the user which.")
         have = {d.key for d in deal.meddpicc.dimensions if d.notes or d.summary}
         missing = [key for key in DIMENSIONS if rules.get(f"gate_{key}") and key not in have and key not in {e.dimension for e in p.evidence}]

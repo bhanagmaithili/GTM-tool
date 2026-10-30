@@ -4,19 +4,25 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ActionItemAlertId } from './actionItemAlertId';
+import type { ActionItemDealId } from './actionItemDealId';
 import type { ActionItemEvidenceUrl } from './actionItemEvidenceUrl';
+import type { ActionItemKind } from './actionItemKind';
 import type { ActionItemMotion } from './actionItemMotion';
 import type { ActionItemSuggestedAe } from './actionItemSuggestedAe';
 import type { ActionItemWhyNow } from './actionItemWhyNow';
 
 /**
- * A backlog account intent tracking says is hot, with nobody to act on it.
+ * An account or deal intent tracking says is hot, with nobody to act on it.
  */
 export interface ActionItem {
+  alert_id?: ActionItemAlertId;
   company_name: string;
+  deal_id?: ActionItemDealId;
   domain: string;
   evidence_url: ActionItemEvidenceUrl;
   id: string;
+  kind?: ActionItemKind;
   motion: ActionItemMotion;
   suggested_ae: ActionItemSuggestedAe;
   trigger: string;

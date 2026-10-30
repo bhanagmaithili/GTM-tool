@@ -6,7 +6,9 @@ import type { DealOptions } from "@/shared/api/generated/model";
 import { useGetDeal } from "@/shared/api/generated/deals/deals";
 import { hasFlag, labelOf } from "@/shared/lib/picklists";
 import { useMe } from "@/shared/session/me";
-import { Button, Dialog, Field, Input, MultiSelect, Segmented, Select, Skeleton, Textarea } from "@/shared/ui";
+import { Button, Dialog, Field, Input, MultiSelect, Segmented, Skeleton, Textarea } from "@/shared/ui";
+import { closeFields, closeProblem, freshClose, stageAsks, type CloseDraft } from "./stageClose";
+import { StageCloseFields } from "./StageCloseFields";
 import { useMoveDeal, type GateNote } from "./useMoveDeal";
 
 export interface PendingMove {
@@ -36,8 +38,7 @@ const gateKeys = (options: DealOptions | undefined, stage: string) =>
 export function StageMoveDialog({ move, options, onClose }: Props) {
   const to = move?.to ?? "";
   const label = (id: string) => options?.stages.find((stage) => stage.id === id)?.label ?? id;
-  const needsReason = hasFlag(options?.stage_rules, to, "requires_close_reason");
-  const asksReason = needsReason || hasFlag(options?.stage_rules, to, "asks_close_reason");
+  const asks = stageAsks(options, to);
   const needsUseCase = hasFlag(options?.stage_rules, to, "requires_use_case");
   const needsAcv = hasFlag(options?.stage_rules, to, "requires_first_year_acv");
   // The ACV step asks for the value itself when the deal has none, so the value rule only asks on its own.
@@ -46,8 +47,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   const detail = useGetDeal(move?.deal.id ?? "", { query: { enabled: Boolean(move && (gates.length || needsAcv || valueRule)) } });
   const needsValue = valueRule && Boolean(detail.data) && !(Number(detail.data?.value) > 0);
   const { data: me } = useMe();
-  const [reason, setReason] = useState("");
-  const [reasonDetail, setReasonDetail] = useState("");
+  const [close, setClose] = useState<CloseDraft>(() => freshClose(to));
   const [useCases, setUseCases] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, GateNote>>({});
   const [acv, setAcv] = useState<AcvDraft>({ acv: "", value: "" });
@@ -55,8 +55,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   const save = useMoveDeal();
 
   useEffect(() => {
-    setReason("");
-    setReasonDetail("");
+    setClose(freshClose(move?.to ?? ""));
     setValue("");
     setUseCases(move?.deal.use_case ?? []);
   }, [move]);
@@ -72,7 +71,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   const acvCheck = needsAcv && detail.data ? checkAcv(detail.data, acvRecorder(me, detail.data), acv) : null;
   const amount = Number(value.replace(/[^0-9.]/g, ""));
   const blocked =
-    (needsReason && !reason) || (needsUseCase && useCases.length === 0) || (needsAcv && !acvCheck?.ready) || (valueRule && detail.isLoading) || (needsValue && !(amount > 0));
+    closeProblem(asks, close) !== null || (needsUseCase && useCases.length === 0) || (needsAcv && !acvCheck?.ready) || (valueRule && detail.isLoading) || (needsValue && !(amount > 0));
   const confirm = () =>
     save.mutate(
       {
@@ -81,8 +80,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
         accountId: move.deal.account?.id ?? null,
         to,
         toLabel: label(to),
-        reason: asksReason ? reason || null : null,
-        reasonDetail: asksReason ? reasonDetail.trim() || null : null,
+        ...closeFields(asks, close),
         notes: Object.values(notes),
         useCases: needsUseCase ? mergeUseCases(useCases, detail.data?.use_case ?? move.deal.use_case, move.deal.use_case) : undefined,
         credit: acvCheck?.write ?? undefined,
@@ -109,23 +107,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
       }
     >
       <div className="flex flex-col gap-4">
-        {asksReason ? (
-          <>
-            <Field label={needsReason ? "Close reason" : "Close reason (optional)"}>
-              <Select value={reason} onChange={(event) => setReason(event.target.value)}>
-                <option value="">{needsReason ? "Pick a reason" : "No reason"}</option>
-                {options?.close_reasons.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Detail" hint="Powers the win/loss rollup.">
-              <Textarea value={reasonDetail} onChange={(event) => setReasonDetail(event.target.value)} placeholder="What happened, in a sentence" />
-            </Field>
-          </>
-        ) : null}
+        <StageCloseFields asks={asks} draft={close} options={options} onChange={(changes) => setClose((current) => ({ ...current, ...changes }))} />
         {needsAcv ? (
           detail.isLoading ? (
             <Skeleton className="h-16" />
@@ -175,7 +157,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
             </div>
           )
         ) : null}
-        {!asksReason && !needsUseCase && !needsAcv && !needsValue && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
+        {!asks.asksReason && !asks.asksRevisit && !asks.asksDoNotTarget && !needsUseCase && !needsAcv && !needsValue && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
       </div>
     </Dialog>
   );

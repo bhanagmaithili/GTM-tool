@@ -22,7 +22,7 @@ _RUN_TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 async def _row(session: AsyncSession) -> SourcingSettingsRecord:
     row = await session.get(SourcingSettingsRecord, 1)
     if row is None:
-        row = SourcingSettingsRecord(id=1, motions={m: dict(DEFAULT_MOTION) for m in MOTIONS}, windows=dict(DEFAULT_WINDOWS))
+        row = SourcingSettingsRecord(id=1, motions={m: dict(DEFAULT_MOTION) for m in MOTIONS}, windows=dict(DEFAULT_WINDOWS), intent={})
         session.add(row)
         await session.flush()
     return row

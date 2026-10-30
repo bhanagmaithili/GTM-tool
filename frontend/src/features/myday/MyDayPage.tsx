@@ -20,6 +20,8 @@ import { usePreference } from "@/shared/session/preferences";
 import { Button, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, toast } from "@/shared/ui";
 import { mergeDay, weekOf } from "./dayItems";
 import { CloseDates } from "./CloseDates";
+import { useGetMyIntentAlerts } from "@/shared/api/generated/intent/intent";
+import { MyHighIntent } from "@/features/intent/HighIntent";
 import { CatchUpNote, MeetingsToday, Panel, Suggestions } from "./DayPanels";
 import { DoNow } from "./DoNow";
 import { FirstMeetingsToMark } from "./FirstMeetingsToMark";
@@ -55,6 +57,7 @@ export function MyDayPage() {
   const [params, setParams] = useSearchParams();
   const person = me?.is_admin ? params.get("person") : null;
   const isMe = !person || person === me?.id;
+  const intentAlerts = useGetMyIntentAlerts({ query: { enabled: isMe, refetchInterval: 5 * 60_000 } });
   const day = useGetMyDay({ tz: TZ, ...(person && !isMe ? { person } : {}) }, { query: { enabled: Boolean(me), refetchInterval: TWO_MINUTES } });
   const actions = useTaskActions();
   const inboxActions = useInboxActions();
@@ -190,6 +193,11 @@ export function MyDayPage() {
                     <InboxItemRow key={item.id} item={item} actions={inboxActions} now={now} />
                   ))}
                 </ul>
+              </Panel>
+            ) : null}
+            {isMe && intentAlerts.data?.length ? (
+              <Panel title="High intent" count={intentAlerts.data.length} tone="danger" className="order-2">
+                <MyHighIntent alerts={intentAlerts.data} />
               </Panel>
             ) : null}
             {d.replies.length ? (

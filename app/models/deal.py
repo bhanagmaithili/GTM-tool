@@ -174,6 +174,10 @@ class Deal(DealBase, table=True):
     # pipeline value) but its activities + stage history keep counting in
     # historical outcome metrics — deleting a deal must not rewrite last
     # quarter's scorecard. Set only via the DELETE endpoint.
+    # Whether the company may be researched again, and when (gtm.modules.sourcing.known).
+    do_not_target: bool = Field(default=False)
+    do_not_target_reason: Optional[str] = Field(default=None, sa_column=Column(Text))
+    revisit_date: Optional[date] = None
     deleted_at: Optional[datetime] = Field(default=None, index=True)
     email_cc_alias: Optional[str] = Field(default=None, index=True)
     external_source: Optional[str] = Field(default=None, index=True)

@@ -1,0 +1,51 @@
+"""The segments intent tracking works in (spec 15.1) and the defaults for how often it checks them (15.4)."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+SLOT = "intent.tracking"
+JUNK_TAG = "junk_marketing_lead"
+MQL_STAGE = "new_stage_18"
+
+ACTIVE_STAGES = frozenset({MQL_STAGE, "demo_scheduled", "demo_done", "qualified_lead", "poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review"})
+HOT_STAGES = frozenset({"reprospect", "nurture", "backlog"})
+# A deal in one of these sits in the watchlist through its company; these are what deals and backlog rows can become.
+SEGMENT_ORDER = ("active", "hot", "warm", "longtail", "client")
+# What a full check can be scheduled for. Longtail and clients get none unless something triggers one.
+CHECKED_SEGMENTS = frozenset({"active", "hot", "warm"})
+SWEPT_SEGMENTS = frozenset({"active", "hot", "warm", "longtail"})
+
+HOT_WHEN_REVISIT_WITHIN_DAYS = 30
+RECENT_CLOSED_LOST_DAYS = 365
+# A company new to the watchlist counts as newly entering only if it really moved lately: the first run isn't hundreds of triggers.
+ENTERED_RECENTLY_DAYS = 2
+SIGNALS_PER_ITEM = 15
+PREVIOUS_SIGNALS = 5
+KEY_PEOPLE = 5
+
+DEFAULT_INTENT: dict[str, object] = {
+    "enabled": False, "run_time": "04:00", "timezone": "America/Los_Angeles", "nightly_cap": 60, "min_gap_active": 3, "min_gap_other": 7,
+    "hot_every_days": 7, "warm_every_days": 30, "active_weekdays": [0, 3], "batch_items": 25, "batch_size": 2,
+}  # fmt: skip
+
+SEVERITY_FOR_ALERT = {"deal_risk": "risk", "deal_acceleration": "acceleration", "buying_signal": "buying", "champion_moved": "champion"}
+
+
+def segment_of_deal(stage: str, group: str | None, entered: date | None, revisit_date: date | None, today: date) -> str | None:
+    """Which segment a live deal puts its company in, or None for a stage we don't watch."""
+    if stage in ACTIVE_STAGES:
+        return "active"
+    if stage in HOT_STAGES:
+        return "hot"
+    if stage == "on_hold":
+        return "hot" if revisit_date and revisit_date <= today + timedelta(days=HOT_WHEN_REVISIT_WITHIN_DAYS) else "warm"
+    if stage == "cold":
+        return "warm"
+    if stage == "closed_lost":
+        return "warm" if entered and today - entered < timedelta(days=RECENT_CLOSED_LOST_DAYS) else "longtail"
+    if stage in ("not_a_fit", "churned"):
+        return "longtail"
+    if stage == "closed_won":
+        return "client"
+    # A stage the workspace added: an open one is being worked.
+    return "active" if group == "active" else None

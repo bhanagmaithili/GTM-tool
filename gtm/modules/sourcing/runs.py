@@ -17,6 +17,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import Studio, StudioClient, StudioError
+from gtm.modules.intent import payload as intent_payload
+from gtm.modules.intent import results as intent_results
+from gtm.modules.intent import schedule as intent_schedule
+from gtm.modules.intent import sweep as intent_sweep
+from gtm.modules.intent import watchlist as intent_watchlist
+from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
 from gtm.modules.sourcing import backlog, ingest, known, loop, past_context, review
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioRunRecord
@@ -126,13 +132,14 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
         _fail(run, f"The {run.job_slot} slot has no Studio ID.", now)
         return
     try:
-        payload = await build_payload(session, run, now.date())
+        payload = await intent_payload.build(session, run, now) if run.job_slot == INTENT_SLOT else await build_payload(session, run, now.date())
         run.execution_id = await studio.start(workflow_id, payload)
     except StudioError as exc:
         _fail(run, str(exc), now)
         return
     run.status, run.started_at, run.error = "running", now, None
-    run.counts = {**(run.counts or {}), "known_domains_sent": len(payload["known_domains"])}
+    if "known_domains" in payload:
+        run.counts = {**(run.counts or {}), "known_domains_sent": len(payload["known_domains"])}
 
 
 def _counts(run: StudioRunRecord, output: dict[str, Any] | None, tally: ingest.Tally | None, now: datetime, *, partial: bool) -> dict[str, Any]:
@@ -160,6 +167,9 @@ def _counts(run: StudioRunRecord, output: dict[str, Any] | None, tally: ingest.T
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     """End a run and take in its results, once."""
+    if run.job_slot == INTENT_SLOT:
+        await intent_results.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
+        return
     tally: ingest.Tally | None = None
     if output and run.ingested_at is None:
         tally = await ingest.apply(session, run, output, now.date())
@@ -278,11 +288,14 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     """Fire what's due, start what's queued, poll what's running."""
     current = now or utc_now_naive()
     client = studio or studio_client()
+    await intent_watchlist.reconcile(session, current)
     fired = await _fire_schedules(session, current)
+    planned = await intent_schedule.plan_if_due(session, current, allowed=schedule_allowed(), sweep=intent_sweep.run)
     started = await _each(session, "queued", lambda run: _start(session, run, client, current))
     polled = await _each(session, "running", lambda run: _poll(session, run, client, current))
     await _give_up_on_stale(session, current)
+    await intent_schedule.release_finished(session)
     reviewing = await loop.tick(session, client, current)
     await review.fail_stale_transcripts(session, current)
     woken = await backlog.wake_snoozed(session, current.date())
-    return {"fired": fired, "started": started, "polled": polled, "woken": woken, **reviewing}
+    return {"fired": fired, "intent_runs_planned": planned, "started": started, "polled": polled, "woken": woken, **reviewing}

@@ -25,9 +25,10 @@ def _require(actor: CurrentActor, section: str) -> None:
 async def get_sourcing_badges(session: DbSession, actor: CurrentActor) -> SourcingBadges:
     """The sidebar's counts. A section this person can't see counts nothing."""
     allowed = allowed_sections(actor)
+    today = utc_now_naive().date()
     return SourcingBadges(
-        sales=await backlog.action_item_count(session, "sales") if "sales" in allowed else 0,
-        partner=await backlog.action_item_count(session, "partner") if "partner" in allowed else 0,
+        sales=await backlog.action_item_count(session, "sales", today) if "sales" in allowed else 0,
+        partner=await backlog.action_item_count(session, "partner", today) if "partner" in allowed else 0,
     )
 
 

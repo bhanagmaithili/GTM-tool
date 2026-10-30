@@ -1,0 +1,139 @@
+"""Keeping the watchlist in step with deals and the Account Backlog (spec 7.2 and 15.1).
+
+The tick compares what deals say with what's on the list instead of each stage writer calling a hook, so the board, bulk
+moves, Zippy and automations are all covered, and a writer added later can't forget to. A deal joins, moves segment or
+leaves within a minute of changing.
+"""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.deals import stages as deal_stages
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.intent.models import IntentAlertRecord, IntentWatchRecord
+from gtm.modules.intent.vocabulary import CHECKED_SEGMENTS, ENTERED_RECENTLY_DAYS, JUNK_TAG, MQL_STAGE, SEGMENT_ORDER, segment_of_deal
+from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.modules.sourcing.names import root_domain
+from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
+
+_w = IntentWatchRecord
+
+
+@dataclass
+class _Candidate:
+    domain: str
+    segment: str
+    stage: str
+    company_id: uuid.UUID | None
+    company_name: str
+    deal_id: uuid.UUID | None = None
+    sourcing_account_id: uuid.UUID | None = None
+    entered: date | None = None
+    reason: str = "entered_stage"
+
+
+def _better(new: _Candidate, old: _Candidate | None) -> bool:
+    """The company's most urgent record speaks for it; of equals, the one that moved last."""
+    if old is None:
+        return True
+    ranks = (SEGMENT_ORDER.index(new.segment), SEGMENT_ORDER.index(old.segment))
+    return ranks[0] < ranks[1] or (ranks[0] == ranks[1] and (new.entered or date.min) > (old.entered or date.min))
+
+
+async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Candidate], set[str]]:
+    """What should be on the list, by domain, and the domains that must never be."""
+    pipeline = await deal_stages.load(session)
+    groups = {stage.id: stage.group for stage in pipeline.stages}
+    deals = (await session.execute(
+        select(DealRecord.id, DealRecord.stage, DealRecord.stage_entered_at, DealRecord.created_at, DealRecord.revisit_date, DealRecord.do_not_target, DealRecord.tags,
+               DealRecord.motion_fit, AccountRecord.id.label("company_id"), AccountRecord.name, AccountRecord.domain, AccountRecord.disposition)
+        .join(AccountRecord, AccountRecord.id == DealRecord.company_id)
+        .where(DealRecord.deleted_at.is_(None), AccountRecord.deleted_at.is_(None), DealRecord.pipeline_type == "deal")
+    )).all()  # fmt: skip
+    found: dict[str, _Candidate] = {}
+    excluded: set[str] = set()
+    for deal in deals:
+        domain = root_domain(deal.domain)
+        if not domain:
+            continue
+        if deal.do_not_target or deal.disposition == "do_not_target":
+            excluded.add(domain)
+            continue
+        if JUNK_TAG in (deal.tags or []) or deal.motion_fit == "M3":
+            continue  # Junk isn't tracked, and a systems integrator belongs to Partnership sourcing.
+        entered = (deal.stage_entered_at or deal.created_at).date() if (deal.stage_entered_at or deal.created_at) else None
+        segment = segment_of_deal(deal.stage, groups.get(deal.stage), entered, deal.revisit_date, today)
+        if segment is None:
+            continue
+        candidate = _Candidate(domain, segment, deal.stage, deal.company_id, deal.name, deal_id=deal.id, entered=entered, reason="mql_gate" if deal.stage == MQL_STAGE else "entered_stage")
+        if _better(candidate, found.get(domain)):
+            found[domain] = candidate
+    rows = (await session.execute(
+        select(SourcingAccountRecord.id, SourcingAccountRecord.domain, SourcingAccountRecord.company_name, SourcingAccountRecord.company_id, SourcingAccountRecord.status, SourcingAccountRecord.backlog_at)
+        .where(SourcingAccountRecord.status.in_(UNASSIGNED_STATUSES), SourcingAccountRecord.is_test.is_(False))
+    )).all()  # fmt: skip
+    for row in rows:
+        if not root_domain(row.domain):
+            continue
+        candidate = _Candidate(row.domain, "hot", row.status, row.company_id, row.company_name, sourcing_account_id=row.id, entered=row.backlog_at.date() if row.backlog_at else None, reason="approved")
+        if _better(candidate, found.get(row.domain)):
+            found[row.domain] = candidate
+    return found, excluded
+
+
+async def _clear_high_intent(session: AsyncSession, deal_id: uuid.UUID, now: datetime, note: str) -> None:
+    await session.execute(update(DealRecord).where(DealRecord.id == deal_id, DealRecord.high_intent.is_(True)).values(high_intent=False, high_intent_payload=None))
+    await session.execute(update(IntentAlertRecord).where(IntentAlertRecord.deal_id == deal_id, IntentAlertRecord.status == "open").values(status="resolved", resolved_at=now, resolved_note=note))
+
+
+async def reconcile(session: AsyncSession, now: datetime) -> dict[str, int]:
+    """Bring the list in step. Safe to run every minute: it writes only what's different."""
+    today = now.date()
+    found, excluded = await _candidates(session, today)
+    existing = {row.domain: row for row in (await session.scalars(select(_w))).all()}
+    tally = {"added": 0, "moved": 0, "removed": 0}
+    for domain, row in existing.items():
+        if domain in found and domain not in excluded:
+            continue
+        if row.queued_run_id or row.trigger_reason == "manual":
+            continue  # Someone asked for a check. It finishes, and the row goes next time.
+        if domain in excluded and row.deal_id:
+            await _clear_high_intent(session, row.deal_id, now, "Marked do not target")
+        await session.delete(row)
+        tally["removed"] += 1
+    for domain, candidate in found.items():
+        if domain in excluded:
+            continue
+        row = existing.get(domain)
+        if row is None:
+            recent = candidate.entered is not None and today - candidate.entered <= timedelta(days=ENTERED_RECENTLY_DAYS)
+            triggered = candidate.segment in CHECKED_SEGMENTS and (recent or candidate.reason == "mql_gate")
+            session.add(IntentWatchRecord(
+                domain=domain, company_name=candidate.company_name, company_id=candidate.company_id, deal_id=candidate.deal_id, sourcing_account_id=candidate.sourcing_account_id,
+                segment=candidate.segment, stage=candidate.stage, trigger_reason=candidate.reason if triggered else None, triggered_at=now if triggered else None,
+                sweep_state={}, created_at=now, updated_at=now,
+            ))  # fmt: skip
+            tally["added"] += 1
+            continue
+        moved_stage = row.stage != candidate.stage
+        record_changed = row.deal_id != candidate.deal_id or row.sourcing_account_id != candidate.sourcing_account_id
+        if not (moved_stage or record_changed or row.segment != candidate.segment or row.company_id != candidate.company_id or row.company_name != candidate.company_name):
+            continue
+        # Moving into active work or a win means someone's on it: the alert has done its job (spec 7.2).
+        if moved_stage and row.deal_id and candidate.segment in ("active", "client") and row.segment != candidate.segment:
+            await _clear_high_intent(session, row.deal_id, now, "Deal moved on")
+        if moved_stage and candidate.segment in CHECKED_SEGMENTS and not row.trigger_reason:
+            row.trigger_reason, row.triggered_at = candidate.reason, now
+        row.segment, row.stage, row.deal_id, row.sourcing_account_id, row.company_id, row.company_name, row.updated_at = (
+            candidate.segment, candidate.stage, candidate.deal_id, candidate.sourcing_account_id, candidate.company_id, candidate.company_name, now,
+        )  # fmt: skip
+        tally["moved"] += 1
+    if any(tally.values()):
+        await session.commit()
+    return tally

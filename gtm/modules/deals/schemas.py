@@ -53,6 +53,11 @@ class DealCard(BaseModel):
     is_marketing_lead: bool
     marketing_source: str | None
     use_case: list[str]
+    high_intent: bool = Field(False, description="Intent tracking raised an alert nobody has dealt with yet.")
+    high_intent_title: str | None = None
+    intent_score: int | None = None
+    intent_trend: str | None = None
+    do_not_target: bool = False
     created_at: UtcDatetime
     updated_at: UtcDatetime
 

@@ -58,5 +58,9 @@ committed?: boolean;
  */
 needs_attention?: boolean;
 stalled?: boolean;
+/**
+ * Only deals with a High intent alert open.
+ */
+high_intent?: boolean;
 account_id?: string | null;
 };

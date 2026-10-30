@@ -1,0 +1,91 @@
+"""Intent tracking: the owner's alerts, the "Check intent now" button and its settings."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, status
+from sqlalchemy import func, select
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.intent import alerts, schedule
+from gtm.modules.intent.models import IntentWatchRecord
+from gtm.modules.intent.schemas import AlertView, CheckNow, CheckStarted, IntentOverview, IntentSettings, IntentSettingsChange, ResolveAlert, SnoozeAlert
+from gtm.modules.intent.vocabulary import JUNK_TAG
+from gtm.modules.sourcing.settings import load as load_settings
+from gtm.platform.auth import Actor, CurrentActor
+from gtm.platform.config import get_settings
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/intent", tags=["intent"])
+
+
+@router.get("/alerts/mine", response_model=list[AlertView])
+async def get_my_intent_alerts(session: DbSession, actor: CurrentActor) -> list[AlertView]:
+    """High-intent alerts on the deals you own: the High intent list at home."""
+    return await alerts.mine(session, actor.user_id, utc_now_naive().date())
+
+
+@router.get("/deals/{deal_id}/alert", response_model=AlertView)
+async def get_deal_intent_alert(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AlertView:
+    """What's behind a deal's High intent badge."""
+    return await alerts.for_deal(session, deal_id)
+
+
+@router.post("/alerts/{alert_id}/resolve", status_code=status.HTTP_204_NO_CONTENT)
+async def resolve_intent_alert(alert_id: uuid.UUID, body: ResolveAlert, session: DbSession, actor: CurrentActor) -> None:
+    await alerts.resolve(session, alert_id, actor.user_id, body.note, utc_now_naive())
+
+
+@router.post("/alerts/{alert_id}/snooze", status_code=status.HTTP_204_NO_CONTENT)
+async def snooze_intent_alert(alert_id: uuid.UUID, body: SnoozeAlert, session: DbSession, _actor: CurrentActor) -> None:
+    await alerts.snooze(session, alert_id, body.until, utc_now_naive().date())
+
+
+@router.post("/check", response_model=CheckStarted, status_code=status.HTTP_202_ACCEPTED)
+async def check_intent_now(body: CheckNow, session: DbSession, actor: CurrentActor) -> CheckStarted:
+    """Check one deal's or account's intent now. It starts within a minute, whatever the schedule says."""
+    deal = await session.get(DealRecord, body.deal_id) if body.deal_id else None
+    if body.deal_id and (deal is None or deal.deleted_at is not None):
+        raise NotFound("That deal doesn't exist.")
+    account_id = deal.company_id if deal else body.account_id
+    account = await session.get(AccountRecord, account_id) if account_id else None
+    if account is None:
+        raise Unprocessable("Pick a deal or account that has a company to check.")
+    any_flagged = await session.scalar(select(func.count()).select_from(DealRecord).where(DealRecord.company_id == account.id, DealRecord.deleted_at.is_(None), DealRecord.do_not_target.is_(True)))
+    if any_flagged or account.disposition == "do_not_target":
+        raise Conflict("This account is marked do not target, so it isn't checked.")
+    if deal is not None and JUNK_TAG in (deal.tags or []):
+        raise Conflict("This deal is tagged as a junk marketing lead, so it isn't checked. Remove the tag to track it.")
+    run = await schedule.check_now(session, actor.user_id, domain_value=account.domain, company_id=account.id, company_name=account.name, deal_id=deal.id if deal else None, sourcing_account_id=None, now=utc_now_naive())
+    return CheckStarted(run_id=run.id, domain=account.domain or "")
+
+
+def _require_set_up(actor: Actor) -> None:
+    if not actor.can("manage_sourcing"):
+        raise Forbidden("Setting up sourcing isn't part of your role.")
+
+
+async def _overview(session: DbSession, actor: Actor) -> IntentOverview:
+    settings = schedule.settings_of(await load_settings(session))
+    segments = dict((await session.execute(select(IntentWatchRecord.segment, func.count()).group_by(IntentWatchRecord.segment))).tuples().all())
+    triggered = await session.scalar(select(func.count()).select_from(IntentWatchRecord).where(IntentWatchRecord.trigger_reason.is_not(None))) or 0
+    app_settings = get_settings()
+    return IntentOverview(
+        can_edit=actor.can("manage_sourcing"), schedule_allowed=app_settings.is_production or app_settings.sourcing_enable_nonprod_schedule, settings=IntentSettings(**settings), segments=segments, triggered=triggered, last_planned_on=settings.get("last_planned_on"),
+    )  # fmt: skip
+
+
+@router.get("/settings", response_model=IntentOverview)
+async def get_intent_settings(session: DbSession, actor: CurrentActor) -> IntentOverview:
+    _require_set_up(actor)
+    return await _overview(session, actor)
+
+
+@router.put("/settings", response_model=IntentOverview)
+async def save_intent_settings(body: IntentSettingsChange, session: DbSession, actor: CurrentActor) -> IntentOverview:
+    _require_set_up(actor)
+    await schedule.save_settings(session, actor.user_id, body.model_dump(exclude_unset=True, exclude_none=True), utc_now_naive())
+    return await _overview(session, actor)

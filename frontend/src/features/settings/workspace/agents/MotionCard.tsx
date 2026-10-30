@@ -68,8 +68,8 @@ export function MotionCard({ motion, editable, scheduleAllowed, onSaved, onTest 
       <SettingRow label="Most rounds">
         <NumberField label="Most rounds" value={draft.max_rounds} min={1} max={50} disabled={!editable} onChange={(max_rounds) => patch({ max_rounds })} />
       </SettingRow>
-      <SettingRow label="Sources" description="Optional, separated by commas. Blank lets Studio choose.">
-        <Input aria-label="Sources" value={draft.sources} disabled={!editable} onChange={(event) => patch({ sources: event.target.value })} className="w-full sm:w-72" />
+      <SettingRow stacked label="Sources" description="Optional, separated by commas. Blank lets Studio choose.">
+        <Input aria-label="Sources" value={draft.sources} disabled={!editable} onChange={(event) => patch({ sources: event.target.value })} className="w-full" />
       </SettingRow>
     </SettingsCard>
   );

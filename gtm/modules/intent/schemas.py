@@ -1,0 +1,98 @@
+"""What intent tracking's screens read and send."""
+from __future__ import annotations
+
+import uuid
+from datetime import date
+from typing import Annotated
+
+from pydantic import BaseModel, Field
+
+from gtm.platform.types import UtcDatetime
+
+
+class AlertEvidence(BaseModel):
+    url: str
+    label: str | None = None
+
+
+class AlertContact(BaseModel):
+    name: str
+    title: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    linkedin_url: str | None = None
+
+
+class AlertView(BaseModel):
+    id: uuid.UUID
+    domain: str
+    deal_id: uuid.UUID | None
+    deal_name: str | None
+    sourcing_account_id: uuid.UUID | None
+    kind: str | None
+    title: str
+    deal_status: str | None
+    why_now: str | None
+    past_context: str | None
+    suggested_next_step: str | None
+    evidence: list[AlertEvidence]
+    contacts: list[AlertContact]
+    notify: str | None
+    intent_score: int | None
+    trend: str | None
+    created_at: UtcDatetime
+
+
+class ResolveAlert(BaseModel):
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class SnoozeAlert(BaseModel):
+    until: date
+
+
+class CheckNow(BaseModel):
+    deal_id: uuid.UUID | None = None
+    account_id: uuid.UUID | None = None
+
+
+class CheckStarted(BaseModel):
+    run_id: uuid.UUID
+    domain: str
+
+
+class IntentSettings(BaseModel):
+    enabled: bool
+    run_time: str
+    timezone: str
+    nightly_cap: int
+    min_gap_active: int
+    min_gap_other: int
+    hot_every_days: int
+    warm_every_days: int
+    active_weekdays: list[int]
+    batch_items: int
+    batch_size: int
+
+
+class IntentSettingsChange(BaseModel):
+    enabled: bool | None = None
+    run_time: str | None = None
+    timezone: str | None = None
+    nightly_cap: int | None = Field(default=None, ge=1, le=1000)
+    min_gap_active: int | None = Field(default=None, ge=0, le=90)
+    min_gap_other: int | None = Field(default=None, ge=0, le=365)
+    hot_every_days: int | None = Field(default=None, ge=1, le=365)
+    warm_every_days: int | None = Field(default=None, ge=1, le=365)
+    active_weekdays: list[Annotated[int, Field(ge=0, le=6)]] | None = None
+    batch_items: int | None = Field(default=None, ge=1, le=25)
+    batch_size: int | None = Field(default=None, ge=1, le=25)
+
+
+class IntentOverview(BaseModel):
+    can_edit: bool
+    schedule_allowed: bool = Field(description="Nightly runs can fire here: production, or a non-production environment that opted in.")
+    settings: IntentSettings
+    segments: dict[str, int] = Field(description="Accounts on the watchlist, per segment.")
+    triggered: int = Field(description="Accounts waiting for a check tonight because something happened.")
+    last_planned_on: str | None

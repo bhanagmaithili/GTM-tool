@@ -19,6 +19,9 @@ from app.models.deal_stage_history import DealStageHistory
 # frontend/src/lib/closeReasons.ts and the win/loss analytics rollup matches
 # on EXACTLY these values — do not rename/remove entries without coordinating
 # both sides.
+# Moving a deal to one of these needs a reason, whichever path moves it.
+REASON_REQUIRED_STAGES = frozenset({"closed_lost", "not_a_fit", "cold"})
+
 CLOSE_REASONS: tuple[str, ...] = (
     "budget",
     "timing",
@@ -34,6 +37,7 @@ CLOSE_REASONS: tuple[str, ...] = (
     "lost_to_competitor",
     "no_response",
     "not_a_fit",
+    "no_priority",
     "pricing",
     "champion_left",
     # The two exits the Sales Lifecycle SOP marks "RCA-relevant" — the POC that

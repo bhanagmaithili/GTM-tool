@@ -600,7 +600,7 @@ FIELDS YOU CAN UPDATE:
                        "POC WIP" → "poc_wip" etc.)
   value             → "Deal Value / Amount" in USD
   close_date_est    → "Close Date" (YYYY-MM-DD)
-  close_reason      → required with stage closed_lost (ask the user which)
+  close_reason      → required with stage closed_lost, not_a_fit or cold (ask the user which)
   description       → "Notes / Description"
   tags              → "Tags" (replaces full list)
 

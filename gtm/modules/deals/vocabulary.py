@@ -76,6 +76,7 @@ CLOSE_REASONS = register(ENTITY, "close_reason", [
     O(value="lost_to_competitor", label="Lost to competitor"),
     O(value="no_response", label="No response"),
     O(value="not_a_fit", label="Not a fit"),
+    O(value="no_priority", label="No priority"),
     O(value="pricing", label="Pricing"),
     O(value="champion_left", label="Champion left"),
     O(value="poc_failed", label="POC unsuccessful"),
@@ -151,8 +152,9 @@ STAGE_RULES = register(ENTITY, "stage_rules", [
     O(value="closed_won", label="Closed Won", flags={"shows_close_date": True, "asks_close_reason": True, "requires_first_year_acv": True}),
     O(value="closed_lost", label="Closed Lost", flags={"shows_close_date": True, "requires_close_reason": True, "counts_as_lost": True}),
     O(value="churned", label="Churned", flags={"shows_close_date": True}),
-    O(value="not_a_fit", label="Not a Fit", flags={"lost_after_qualified": True}),
-    O(value="cold", label="Cold", flags={"lost_after_qualified": True}),
+    O(value="not_a_fit", label="Not a Fit", flags={"requires_close_reason": True, "lost_after_qualified": True}),
+    O(value="cold", label="Cold", flags={"requires_close_reason": True, "lost_after_qualified": True}),
+    O(value="on_hold", label="On Hold", flags={"asks_close_reason": True}),
     O(value="nurture", label="Nurture", flags={"lost_after_qualified": True}),
 ], FieldMeta(title="Stage rules", description="What a deal needs at each stage.", section="pipeline", groups=(FlagGroup("Close date", {"shows_close_date": "Shows the close date"}), FlagGroup("Close reason", {"requires_close_reason": "Required", "asks_close_reason": "Asked for"}, single=True, none="Not asked"), FlagGroup("Use case", {"requires_use_case": "A use case is required"}), FlagGroup("Value", {"requires_value": "A value is required"}, help="A deal without a value is asked for one when it moves here, so the pipeline and the forecast have a number."), FlagGroup("First-year ACV", {"requires_first_year_acv": "The first-year ACV is required"}, help="What the deal counts toward its AE's quota on the sales plan. The move asks for it, starting from the deal's value."), FlagGroup("Counts as", {"counts_as_lost": "Lost", "lost_after_qualified": "Lost once qualified"}, single=True, none="Neither", help="Decides win rate: a lost deal counts against it. “Lost once qualified” counts as lost only if the deal had been qualified; earlier it's a disqualification, which doesn't."), FlagGroup("Converted prospects", {"starts_converted_prospects": "Converting a prospect starts the deal here"}, one_option=True), FlagGroup("MEDDPICC evidence to enter", {f"gate_{dimension.value}": dimension.label for dimension in MEDDPICC_DIMENSIONS}))))  # fmt: skip
 

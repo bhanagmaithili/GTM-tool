@@ -67,6 +67,7 @@ class DealFilters:
     committed: bool = False
     needs_attention: bool = False
     stalled: bool = False
+    high_intent: bool = False
     account_id: uuid.UUID | None = None
 
 
@@ -134,6 +135,8 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
     if f.contacts and not (("has" in f.contacts and card.contact_count > 0) or ("missing" in f.contacts and card.contact_count == 0)):
         return False
     if f.committed and not card.commit:
+        return False
+    if f.high_intent and not card.deal.high_intent:
         return False
     return not (f.stalled and not card.stalled)
 

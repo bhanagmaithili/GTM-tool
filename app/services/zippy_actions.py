@@ -69,7 +69,7 @@ DEAL_FIELD_LABELS = {
     "tags": "Tags",
 }
 
-_CLOSED_STAGES = frozenset({"closed_won", "closed_lost"})
+_CLOSED_STAGES = frozenset({"closed_won", "closed_lost", "not_a_fit", "cold", "on_hold"})
 
 
 class ActionError(Exception):
@@ -154,7 +154,7 @@ async def _live_deal(session: AsyncSession, deal_id: UUID, user=None) -> Optiona
 
 async def propose_deal_update(session: AsyncSession, args: dict) -> dict:
     """Validate an update_deal call and return a pending action (writes nothing)."""
-    from app.services.deal_stage_history import CLOSE_REASONS
+    from app.services.deal_stage_history import CLOSE_REASONS, REASON_REQUIRED_STAGES
     from app.services.deal_stages import resolve_valid_deal_stage
 
     deal_id = _parse_uuid(args.get("deal_id"), "deal_id")
@@ -186,9 +186,9 @@ async def propose_deal_update(session: AsyncSession, args: dict) -> dict:
             if stage in _CLOSED_STAGES:
                 if reason is not None and reason not in CLOSE_REASONS:
                     raise ActionError(f"close_reason must be one of: {', '.join(CLOSE_REASONS)}.")
-                if stage == "closed_lost" and reason is None:
+                if stage in REASON_REQUIRED_STAGES and reason is None:
                     raise ActionError(
-                        "Moving a deal to closed_lost needs a close_reason "
+                        f"Moving a deal to {stage} needs a close_reason "
                         f"({', '.join(CLOSE_REASONS)}). Ask the user which one."
                     )
                 if reason:
@@ -240,7 +240,7 @@ async def apply_deal_update(session: AsyncSession, *, user, action: dict) -> dic
     """Write a confirmed deal update the way the deals API does. Commits."""
     from app.repositories.deal import DealRepository
     from app.services.company_stage_milestones import record_deal_stage_milestone
-    from app.services.deal_stage_history import CLOSE_REASONS, record_stage_transition
+    from app.services.deal_stage_history import CLOSE_REASONS, REASON_REQUIRED_STAGES, record_stage_transition
     from app.services.deal_stages import resolve_valid_deal_stage
     from app.services.realtime import broadcaster
 
@@ -263,8 +263,8 @@ async def apply_deal_update(session: AsyncSession, *, user, action: dict) -> dic
         if new_stage == previous_stage:
             new_stage = None
     close_reason = payload.get("close_reason")
-    if new_stage == "closed_lost" and close_reason not in CLOSE_REASONS:
-        raise ActionError("Moving a deal to closed_lost needs a close reason.")
+    if new_stage in REASON_REQUIRED_STAGES and close_reason not in CLOSE_REASONS:
+        raise ActionError(f"Moving a deal to {new_stage} needs a close reason.")
 
     if "next_step" in payload:
         next_step = _normalize_text(payload.get("next_step"))
@@ -311,7 +311,7 @@ async def apply_deal_update(session: AsyncSession, *, user, action: dict) -> dic
             qualification = dict(deal.qualification or {})
             qualification["close_reason"] = close_reason
             qualification["close_reason_detail"] = payload.get("close_reason_detail")
-            qualification["close_outcome"] = "won" if new_stage == "closed_won" else "lost"
+            qualification["close_outcome"] = "won" if new_stage == "closed_won" else "on_hold" if new_stage == "on_hold" else "lost"
             qualification["closed_reason_at"] = now.isoformat()
             update_data["qualification"] = qualification
         session.add(

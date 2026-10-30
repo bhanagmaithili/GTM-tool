@@ -10,6 +10,7 @@ import { formatRelative } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { colorOf } from "@/shared/lib/picklists";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
+import { HighIntentBadge } from "@/features/intent/HighIntent";
 import { isPast, shortDate, showsCloseDate } from "./dealSignals";
 
 interface Props {
@@ -101,6 +102,7 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
 
       <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+          {deal.high_intent ? <HighIntentBadge dealId={deal.id} title={deal.high_intent_title} /> : null}
           <EngagementChip engagement={deal.engagement} now={now} />
           {deal.tags.slice(0, 2).map((tag) => (
             <Tag key={tag}>{tag}</Tag>

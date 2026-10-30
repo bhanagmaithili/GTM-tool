@@ -1988,11 +1988,35 @@
         "type": "object"
       },
       "ActionItem": {
-        "description": "A backlog account intent tracking says is hot, with nobody to act on it.",
+        "description": "An account or deal intent tracking says is hot, with nobody to act on it.",
         "properties": {
+          "alert_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Id"
+          },
           "company_name": {
             "title": "Company Name",
             "type": "string"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Id"
           },
           "domain": {
             "title": "Domain",
@@ -2014,15 +2038,31 @@
             "title": "Id",
             "type": "string"
           },
-          "motion": {
+          "kind": {
+            "default": "account",
             "enum": [
-              "M1",
-              "M2",
-              "M3",
-              "M4"
+              "account",
+              "deal"
             ],
-            "title": "Motion",
+            "title": "Kind",
             "type": "string"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3",
+                  "M4"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
           },
           "suggested_ae": {
             "anyOf": [
@@ -2820,6 +2860,87 @@
         "title": "AiSettingsWrite",
         "type": "object"
       },
+      "AlertContact": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AlertContact",
+        "type": "object"
+      },
+      "AlertEvidence": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "AlertEvidence",
+        "type": "object"
+      },
       "AlertRule": {
         "properties": {
           "description": {
@@ -3014,6 +3135,186 @@
           "max"
         ],
         "title": "AlertSettingField",
+        "type": "object"
+      },
+      "AlertView": {
+        "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/AlertContact"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Id"
+          },
+          "deal_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Name"
+          },
+          "deal_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Status"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/AlertEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "intent_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Score"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "notify": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify"
+          },
+          "past_context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Past Context"
+          },
+          "sourcing_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sourcing Account Id"
+          },
+          "suggested_next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Next Step"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          },
+          "why_now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Now"
+          }
+        },
+        "required": [
+          "id",
+          "domain",
+          "deal_id",
+          "deal_name",
+          "sourcing_account_id",
+          "kind",
+          "title",
+          "deal_status",
+          "why_now",
+          "past_context",
+          "suggested_next_step",
+          "evidence",
+          "contacts",
+          "notify",
+          "intent_score",
+          "trend",
+          "created_at"
+        ],
+        "title": "AlertView",
         "type": "object"
       },
       "AssignAccounts": {
@@ -5045,6 +5346,55 @@
         "title": "ChannelRow",
         "type": "object"
       },
+      "CheckNow": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Id"
+          }
+        },
+        "title": "CheckNow",
+        "type": "object"
+      },
+      "CheckStarted": {
+        "properties": {
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "domain"
+        ],
+        "title": "CheckStarted",
+        "type": "object"
+      },
       "CitedApproach": {
         "properties": {
           "channels": {
@@ -6329,6 +6679,11 @@
             "title": "Days In Stage",
             "type": "integer"
           },
+          "do_not_target": {
+            "default": false,
+            "title": "Do Not Target",
+            "type": "boolean"
+          },
           "engagement": {
             "anyOf": [
               {
@@ -6382,10 +6737,49 @@
             ],
             "title": "Health Score"
           },
+          "high_intent": {
+            "default": false,
+            "description": "Intent tracking raised an alert nobody has dealt with yet.",
+            "title": "High Intent",
+            "type": "boolean"
+          },
+          "high_intent_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Intent Title"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "intent_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Score"
+          },
+          "intent_trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Trend"
           },
           "is_marketing_lead": {
             "title": "Is Marketing Lead",
@@ -6731,6 +7125,11 @@
             ],
             "title": "Description"
           },
+          "do_not_target": {
+            "default": false,
+            "title": "Do Not Target",
+            "type": "boolean"
+          },
           "engagement": {
             "anyOf": [
               {
@@ -6823,10 +7222,49 @@
             ],
             "title": "Health Score"
           },
+          "high_intent": {
+            "default": false,
+            "description": "Intent tracking raised an alert nobody has dealt with yet.",
+            "title": "High Intent",
+            "type": "boolean"
+          },
+          "high_intent_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Intent Title"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "intent_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Score"
+          },
+          "intent_trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Trend"
           },
           "is_marketing_lead": {
             "title": "Is Marketing Lead",
@@ -11239,6 +11677,268 @@
           "tests"
         ],
         "title": "IntakeResult",
+        "type": "object"
+      },
+      "IntentOverview": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "last_planned_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Planned On"
+          },
+          "schedule_allowed": {
+            "description": "Nightly runs can fire here: production, or a non-production environment that opted in.",
+            "title": "Schedule Allowed",
+            "type": "boolean"
+          },
+          "segments": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Accounts on the watchlist, per segment.",
+            "title": "Segments",
+            "type": "object"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/IntentSettings"
+          },
+          "triggered": {
+            "description": "Accounts waiting for a check tonight because something happened.",
+            "title": "Triggered",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "can_edit",
+          "schedule_allowed",
+          "settings",
+          "segments",
+          "triggered",
+          "last_planned_on"
+        ],
+        "title": "IntentOverview",
+        "type": "object"
+      },
+      "IntentSettings": {
+        "properties": {
+          "active_weekdays": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Active Weekdays",
+            "type": "array"
+          },
+          "batch_items": {
+            "title": "Batch Items",
+            "type": "integer"
+          },
+          "batch_size": {
+            "title": "Batch Size",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hot_every_days": {
+            "title": "Hot Every Days",
+            "type": "integer"
+          },
+          "min_gap_active": {
+            "title": "Min Gap Active",
+            "type": "integer"
+          },
+          "min_gap_other": {
+            "title": "Min Gap Other",
+            "type": "integer"
+          },
+          "nightly_cap": {
+            "title": "Nightly Cap",
+            "type": "integer"
+          },
+          "run_time": {
+            "title": "Run Time",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "warm_every_days": {
+            "title": "Warm Every Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "run_time",
+          "timezone",
+          "nightly_cap",
+          "min_gap_active",
+          "min_gap_other",
+          "hot_every_days",
+          "warm_every_days",
+          "active_weekdays",
+          "batch_items",
+          "batch_size"
+        ],
+        "title": "IntentSettings",
+        "type": "object"
+      },
+      "IntentSettingsChange": {
+        "properties": {
+          "active_weekdays": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 6.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Weekdays"
+          },
+          "batch_items": {
+            "anyOf": [
+              {
+                "maximum": 25.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Items"
+          },
+          "batch_size": {
+            "anyOf": [
+              {
+                "maximum": 25.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Size"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "hot_every_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hot Every Days"
+          },
+          "min_gap_active": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Gap Active"
+          },
+          "min_gap_other": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Gap Other"
+          },
+          "nightly_cap": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nightly Cap"
+          },
+          "run_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Time"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "warm_every_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warm Every Days"
+          }
+        },
+        "title": "IntentSettingsChange",
         "type": "object"
       },
       "ItemCreate": {
@@ -21890,6 +22590,24 @@
         "title": "ResearchSource",
         "type": "object"
       },
+      "ResolveAlert": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "ResolveAlert",
+        "type": "object"
+      },
       "Results": {
         "properties": {
           "automatic_touches": {
@@ -24195,6 +24913,20 @@
           "until"
         ],
         "title": "SnoozeAccounts",
+        "type": "object"
+      },
+      "SnoozeAlert": {
+        "properties": {
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "title": "SnoozeAlert",
         "type": "object"
       },
       "SourceInfo": {
@@ -31159,6 +31891,18 @@
             }
           },
           {
+            "description": "Only deals with a High intent alert open.",
+            "in": "query",
+            "name": "high_intent",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only deals with a High intent alert open.",
+              "title": "High Intent",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "account_id",
             "required": false,
@@ -32431,6 +33175,270 @@
         "summary": "Get Lead Sources",
         "tags": [
           "intake"
+        ]
+      }
+    },
+    "/api/v2/intent/alerts/mine": {
+      "get": {
+        "description": "High-intent alerts on the deals you own: the High intent list at home.",
+        "operationId": "get_my_intent_alerts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlertView"
+                  },
+                  "title": "Response Get My Intent Alerts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Intent Alerts",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/alerts/{alert_id}/resolve": {
+      "post": {
+        "operationId": "resolve_intent_alert",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveAlert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Intent Alert",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/alerts/{alert_id}/snooze": {
+      "post": {
+        "operationId": "snooze_intent_alert",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeAlert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snooze Intent Alert",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/check": {
+      "post": {
+        "description": "Check one deal's or account's intent now. It starts within a minute, whatever the schedule says.",
+        "operationId": "check_intent_now",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckNow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Intent Now",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/deals/{deal_id}/alert": {
+      "get": {
+        "description": "What's behind a deal's High intent badge.",
+        "operationId": "get_deal_intent_alert",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal Intent Alert",
+        "tags": [
+          "intent"
+        ]
+      }
+    },
+    "/api/v2/intent/settings": {
+      "get": {
+        "operationId": "get_intent_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntentOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Intent Settings",
+        "tags": [
+          "intent"
+        ]
+      },
+      "put": {
+        "operationId": "save_intent_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntentSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntentOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Intent Settings",
+        "tags": [
+          "intent"
         ]
       }
     },

@@ -1,0 +1,178 @@
+import { Flame } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import { resolveIntentAlert, snoozeIntentAlert } from "@/shared/api/generated/intent/intent";
+import { assignSourcedAccounts, dismissSourcedAccounts, snoozeSourcedAccounts } from "@/shared/api/generated/sourcing/sourcing";
+import type { ActionItem, ReviewResult } from "@/shared/api/generated/model";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { updateDeal } from "@/shared/api/legacy";
+import { formatNumber } from "@/shared/lib/format";
+import { Button, Card, Dialog, Field, Input, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, Textarea, toast } from "@/shared/ui";
+import { reportError, reportResult, useRefreshSourcing } from "./useRefreshSourcing";
+
+const FIVE_MINUTES = 5 * 60_000;
+
+function tomorrow(): string {
+  const day = new Date();
+  day.setDate(day.getDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+function plural(count: number): string {
+  return count === 1 ? "1 account" : `${formatNumber(count)} accounts`;
+}
+
+export function AssignButton({ ids, dealId, label, variant, onDone }: { ids: string[]; dealId?: string; label: string; variant?: "primary"; onDone: () => void }) {
+  const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
+  const refresh = useRefreshSourcing();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const assign = async (aeId: string | null) => {
+    setOpen(false);
+    if (!aeId) return;
+    setBusy(true);
+    try {
+      const name = team?.find((member) => member.id === aeId)?.name ?? "The AE";
+      if (dealId) {
+        await updateDeal(dealId, { assigned_to_id: aeId });
+        toast.success(`${name} now owns this deal`);
+      } else {
+        reportResult(await assignSourcedAccounts({ ids, ae_id: aeId }), (count) => `${name} now has ${plural(count)}`);
+      }
+      onDone();
+      refresh();
+    } catch (error) {
+      reportError(error, "Couldn't assign that");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant={variant} disabled={busy}>
+          {label}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="top" className="w-60">
+        <PersonPicker people={team} preferRole="ae" allowUnassigned={false} onPick={assign} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Snooze or dismiss, the two that need a word from the person. */
+export function SetAsideDialog({ ids, alertId, kind, onClose, onDone }: { ids: string[]; alertId?: string | null; kind: "snooze" | "dismiss" | null; onClose: () => void; onDone: () => void }) {
+  const refresh = useRefreshSourcing();
+  const [until, setUntil] = useState("");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    setUntil("");
+    setReason("");
+  }, [kind]);
+  const save = async () => {
+    setSaving(true);
+    try {
+      if (alertId) {
+        if (kind === "snooze") await snoozeIntentAlert(alertId, { until });
+        else await resolveIntentAlert(alertId, { note: reason });
+        toast.success(kind === "snooze" ? "Snoozed" : "Dismissed");
+      } else {
+        const result: ReviewResult = kind === "snooze" ? await snoozeSourcedAccounts({ ids, until }) : await dismissSourcedAccounts({ ids, reason });
+        reportResult(result, (count) => `${kind === "snooze" ? "Snoozed" : "Dismissed"} ${plural(count)}`);
+      }
+      onDone();
+      refresh();
+      onClose();
+    } catch (error) {
+      reportError(error, "That didn't go through");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const ready = kind === "snooze" ? Boolean(until) : Boolean(reason.trim());
+  return (
+    <Dialog
+      open={kind !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={alertId ? (kind === "snooze" ? "Snooze this alert" : "Dismiss this alert") : kind === "snooze" ? `Snooze ${plural(ids.length)}` : `Dismiss ${plural(ids.length)}`}
+      description={alertId ? (kind === "snooze" ? "It comes back to this card on this day." : "The alert closes. The deal stays as it is.") : kind === "snooze" ? "They come back to the backlog on this day." : "They leave the backlog and stay out of research."}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={saving || !ready} onClick={save}>
+            {kind === "snooze" ? "Snooze" : "Dismiss"}
+          </Button>
+        </>
+      }
+    >
+      {kind === "snooze" ? (
+        <Field label="Until">
+          <Input type="date" min={tomorrow()} value={until} onChange={(event) => setUntil(event.target.value)} />
+        </Field>
+      ) : (
+        <Field label="Why?">
+          <Textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
+        </Field>
+      )}
+    </Dialog>
+  );
+}
+
+/** Hot accounts nobody owns: the one thing on this tab that shouldn't wait for the quarter. */
+export function ActionItemsCard({ items }: { items: ActionItem[] }) {
+  const [aside, setAside] = useState<{ item: ActionItem; kind: "snooze" | "dismiss" } | null>(null);
+  if (!items.length) return null;
+  return (
+    <Card className="mx-4 mt-3 border-tag-red-fg/30 md:mx-6">
+      <h2 className="flex items-center gap-2 border-b border-line-subtle px-4 py-2.5 text-sm font-medium text-fg">
+        <Flame aria-hidden className="size-4 text-danger" /> Needs an owner on priority <Tag className="tabular-nums">{items.length}</Tag>
+      </h2>
+      <ul className="divide-y divide-line-subtle">
+        {items.map((item) => (
+          <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+            <div className="min-w-0 flex-1 basis-64">
+              <p className="truncate text-sm font-medium text-fg">
+                {item.deal_id ? (
+                  <Link to={`/deals/${item.deal_id}`} className="hover:underline">
+                    {item.company_name}
+                  </Link>
+                ) : (
+                  item.company_name
+                )}{" "}
+                <span className="font-normal text-fg-muted">{item.domain}</span>
+              </p>
+              <p className="text-xs break-words text-fg-muted">
+                {item.trigger}
+                {item.why_now ? `: ${item.why_now}` : ""}
+                {item.evidence_url ? (
+                  <>
+                    {" · "}
+                    <a href={item.evidence_url} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
+                      Evidence
+                    </a>
+                  </>
+                ) : null}
+                {item.suggested_ae ? ` · Suggested: ${item.suggested_ae.name}` : ""}
+              </p>
+            </div>
+            <div className="flex items-center gap-1">
+              <AssignButton ids={[item.id]} dealId={item.deal_id ?? undefined} label="Assign to AE" variant="primary" onDone={() => undefined} />
+              <Button size="sm" variant="ghost" onClick={() => setAside({ item, kind: "snooze" })}>
+                Snooze
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setAside({ item, kind: "dismiss" })}>
+                Dismiss
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <SetAsideDialog ids={aside ? [aside.item.id] : []} alertId={aside?.item.alert_id} kind={aside?.kind ?? null} onClose={() => setAside(null)} onDone={() => undefined} />
+    </Card>
+  );
+}

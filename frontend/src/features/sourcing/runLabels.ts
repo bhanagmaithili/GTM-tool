@@ -5,6 +5,12 @@ import type { BadgeTone, TagColor } from "@/shared/ui";
 export function runSummary(run: RunRead): string {
   const counts = run.counts as Record<string, unknown>;
   if (run.status === "queued") return "Starts within a minute";
+  if (run.job_slot === "intent.tracking") {
+    if (run.status === "running") return "Checking intent";
+    if (typeof counts.items !== "number") return run.status === "failed" ? "Failed before checking anything" : "Finished";
+    const hot = typeof counts.high_intent === "number" && counts.high_intent ? `, ${counts.high_intent} high intent` : "";
+    return `Checked ${counts.checked ?? 0} of ${counts.items}${hot}`;
+  }
   if (run.status === "running") return `Researching, target ${run.target_qualified ?? "?"}`;
   const qualified = typeof counts.qualified_count === "number" ? counts.qualified_count : null;
   if (qualified === null) return run.status === "failed" ? "Failed before finding anything" : "Finished";
@@ -33,6 +39,11 @@ export function runFacts(run: RunRead): { label: string; value: string }[] {
   const add = (label: string, value: unknown) => {
     if (typeof value === "number") facts.push({ label, value: value.toLocaleString() });
   };
+  add("Accounts", counts.items);
+  add("Checked", counts.checked);
+  add("Errors", counts.errors);
+  add("High intent alerts", counts.high_intent_alerts);
+  add("MQLs qualified", counts.mql_qualified);
   add("Researched", counts.researched_count);
   add("Qualified", counts.qualified_count);
   add("Added to queues", counts.inserted);

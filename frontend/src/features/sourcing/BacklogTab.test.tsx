@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({ overview: null as BacklogOverview | null, page
 vi.mock("./AccountPanel", () => ({ AccountPanel: () => null }));
 vi.mock("./useRefreshSourcing", () => ({ useRefreshSourcing: () => vi.fn(), reportResult: vi.fn(), reportError: vi.fn() }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [] }) }));
+vi.mock("@/shared/api/generated/intent/intent", () => ({ resolveIntentAlert: vi.fn(), snoozeIntentAlert: vi.fn() }));
+vi.mock("@/shared/api/legacy", () => ({ updateDeal: vi.fn() }));
 vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   useGetSourcingBacklogOverview: () => ({ data: state.overview, isLoading: false, error: null }),
   useListSourcingBacklog: () => ({ data: state.page, isLoading: false, error: null, refetch: vi.fn() }),
@@ -57,6 +59,14 @@ describe("Account Backlog", () => {
     expect(screen.getByText(/New VP: Started this week/).textContent).toContain("Suggested: Ada");
     expect((screen.getByRole("link", { name: "Evidence" }) as HTMLAnchorElement).href).toBe("https://example.org/post");
     expect(screen.getByRole("button", { name: "Assign to AE" })).toBeTruthy();
+  });
+
+  it("lists a hot deal nobody owns, linking to the deal", () => {
+    state.overview = overview({
+      action_items: [{ id: "x", kind: "deal", deal_id: "d1", alert_id: "x", company_name: "Acme - Beacon", domain: "acme.com", motion: null, trigger: "New VP", why_now: null, evidence_url: null, suggested_ae: null }],
+    });
+    show();
+    expect((screen.getByRole("link", { name: "Acme - Beacon" }) as HTMLAnchorElement).getAttribute("href")).toBe("/deals/d1");
   });
 
   it("says when it's time to assign and when the backlog runs low", () => {

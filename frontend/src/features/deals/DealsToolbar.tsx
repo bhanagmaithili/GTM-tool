@@ -1,4 +1,4 @@
-import { ListFilter } from "lucide-react";
+import { Flame, ListFilter } from "lucide-react";
 import { useState } from "react";
 
 import { ENGAGEMENT_STATES } from "@/features/engagement/states";
@@ -96,6 +96,9 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team, 
           <MultiSelect label="Contacts" options={HAS} value={state.contacts} onChange={(contacts) => update({ contacts })} />
         </>
       ) : null}
+      <Button variant={state.high_intent ? "secondary" : "ghost"} size="sm" aria-pressed={state.high_intent} onClick={() => update({ high_intent: !state.high_intent })}>
+        <Flame /> High intent only
+      </Button>
       <Button variant="ghost" size="sm" aria-expanded={more} onClick={() => setMore(!more)}>
         <ListFilter /> {more ? "Fewer filters" : hidden ? `More filters · ${hidden}` : "More filters"}
       </Button>

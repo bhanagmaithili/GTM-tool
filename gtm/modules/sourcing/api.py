@@ -119,7 +119,7 @@ async def list_sourcing_runs(session: DbSession, actor: CurrentActor, paging: Pa
         allowed = [name for name in REVIEW_CAPABILITY if _may_review(actor, name)]
     if not allowed or (section and section not in allowed):
         raise Forbidden("This sourcing section isn't part of your role.")
-    items, total = await queue.list_runs(session, [section] if section else allowed, motion, paging.limit, paging.offset)
+    items, total = await queue.list_runs(session, [section] if section else allowed, motion, paging.limit, paging.offset, include_intent=actor.can("manage_sourcing") and not section)
     return RunPage(items=items, total=total, limit=paging.limit, offset=paging.offset)
 
 

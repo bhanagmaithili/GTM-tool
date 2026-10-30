@@ -18,6 +18,9 @@ import type { DealDetailFounderRole } from './dealDetailFounderRole';
 import type { DealDetailGeography } from './dealDetailGeography';
 import type { DealDetailHealth } from './dealDetailHealth';
 import type { DealDetailHealthScore } from './dealDetailHealthScore';
+import type { DealDetailHighIntentTitle } from './dealDetailHighIntentTitle';
+import type { DealDetailIntentScore } from './dealDetailIntentScore';
+import type { DealDetailIntentTrend } from './dealDetailIntentTrend';
 import type { StageVisit } from './stageVisit';
 import type { DealDetailLastActivityAt } from './dealDetailLastActivityAt';
 import type { DealDetailMarketingSource } from './dealDetailMarketingSource';
@@ -51,6 +54,7 @@ export interface DealDetail {
   currency: string;
   days_in_stage: number;
   description: DealDetailDescription;
+  do_not_target?: boolean;
   /** How the deal is being worked by us and answered by them. */
   engagement: DealDetailEngagement;
   external_source: DealDetailExternalSource;
@@ -62,7 +66,12 @@ export interface DealDetail {
   geography: DealDetailGeography;
   health: DealDetailHealth;
   health_score: DealDetailHealthScore;
+  /** Intent tracking raised an alert nobody has dealt with yet. */
+  high_intent?: boolean;
+  high_intent_title?: DealDetailHighIntentTitle;
   id: string;
+  intent_score?: DealDetailIntentScore;
+  intent_trend?: DealDetailIntentTrend;
   is_marketing_lead: boolean;
   journey: StageVisit[];
   last_activity_at: DealDetailLastActivityAt;

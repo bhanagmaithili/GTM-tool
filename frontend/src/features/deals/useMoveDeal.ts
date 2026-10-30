@@ -23,6 +23,9 @@ export interface Move {
   toLabel: string;
   reason?: string | null;
   reasonDetail?: string | null;
+  doNotTarget?: boolean;
+  doNotTargetReason?: string | null;
+  revisitDate?: string | null;
   notes?: GateNote[];
   /** The deal's use cases after the move, when the stage asks for them. */
   useCases?: string[];
@@ -54,7 +57,7 @@ export function useMoveDeal() {
         if (move.credit.value !== null) await updateDeal(move.dealId, { value: move.credit.value });
         await setDealCredit(move.dealId, { first_year_acv: move.credit.firstYearAcv });
       }
-      await moveDeal(move.dealId, move.to, move.reason, move.reasonDetail);
+      await moveDeal(move.dealId, move.to, move.reason, move.reasonDetail, { doNotTarget: move.doNotTarget, doNotTargetReason: move.doNotTargetReason, revisitDate: move.revisitDate });
       const filled = (move.notes ?? []).filter((note) => note.notes.trim());
       const qualification = filled.length
         ? {

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRightLeft, Check, ChevronRight, Copy, MoreHorizontal, PhoneCall, Trash2 } from "lucide-react";
+import { Radar, ArrowLeft, ArrowRightLeft, Check, ChevronRight, Copy, MoreHorizontal, PhoneCall, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -8,6 +8,8 @@ import { money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tag, toast, Tooltip, type TagColor } from "@/shared/ui";
 import type { SaveDeal } from "./useDealPatch";
+import { HighIntentBadge } from "@/features/intent/HighIntent";
+import { useCheckIntent } from "@/features/intent/useCheckIntent";
 import { ZippyMenu } from "./ZippyMenu";
 
 const FORECAST: Record<string, { label: string; color: TagColor; hint: string }> = {
@@ -32,6 +34,7 @@ interface Props {
 
 /** What the deal is worth, where it stands, and the move to make next. */
 export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, save, onMove, onDelete, onLogCall }: Props) {
+  const checking = useCheckIntent();
   const stage = options?.stages.find((s) => s.id === deal.stage);
   // A forecast is a bet on an open deal: a won or lost one already has its answer.
   const forecast = stage?.group === "closed" ? undefined : FORECAST[deal.forecast_category];
@@ -87,6 +90,8 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
                 </span>
               </Tooltip>
             ) : null}
+            {deal.high_intent ? <HighIntentBadge dealId={deal.id} title={deal.high_intent_title} /> : null}
+            {deal.do_not_target ? <Tag color="red">Do not target</Tag> : null}
             {deal.commit ? <Tag color="green">Committed</Tag> : null}
             {deal.stalled ? <Tag color="amber">Stalled · {deal.days_in_stage}d in stage</Tag> : null}
             {deal.is_marketing_lead ? <Tag color="green">Marketing lead</Tag> : null}
@@ -125,6 +130,9 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
               </Button>
             </MenuTrigger>
             <MenuContent>
+              <MenuItem disabled={checking.busy} onSelect={() => void checking.check({ deal_id: deal.id })}>
+                <Radar /> Check intent now
+              </MenuItem>
               <MenuItem onSelect={() => void navigator.clipboard.writeText(`${window.location.origin}/deals/${deal.id}`).then(() => toast.success("Link copied"))}>
                 <Copy /> Copy link
               </MenuItem>

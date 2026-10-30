@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts import service as accounts_service
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.intent import alerts as intent_alerts
 from gtm.modules.plan import rules as plan_rules
 from gtm.modules.plan.calendar import quarter_of
 from gtm.modules.sourcing import settings as sourcing_settings
@@ -52,7 +53,7 @@ class _Suggester:
     load: dict[uuid.UUID, int]
     owners: dict[uuid.UUID, uuid.UUID | None] = field(default_factory=dict)
 
-    def next_for(self, row: SourcingAccountRecord) -> PersonRef | None:
+    def next_for(self, row: Any) -> PersonRef | None:
         owner = self.owners.get(row.company_id) if row.company_id else None
         chosen = owner if owner in self.people else (min(self.people, key=lambda person: (self.load.get(person, 0), self.people[person].lower())) if self.people else None)
         if chosen is None:
@@ -61,7 +62,7 @@ class _Suggester:
         return PersonRef(id=chosen, name=self.people[chosen])
 
 
-async def _suggester(session: AsyncSession, rows: list[SourcingAccountRecord]) -> _Suggester:
+async def _suggester(session: AsyncSession, rows: list[Any]) -> _Suggester:
     people = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.role == "ae", UserRecord.is_active.is_(True)))).tuples().all())
     load = dict((await session.execute(select(_a.assigned_ae_id, func.count()).where(_a.status == "assigned", _a.assigned_ae_id.is_not(None)).group_by(_a.assigned_ae_id))).tuples().all())
     company_ids = {row.company_id for row in rows if row.company_id}
@@ -113,9 +114,11 @@ def _needs_owner(section: str) -> Any:
     return (*_listed(section, UNASSIGNED_STATUSES), _a.high_intent.is_(True))
 
 
-async def action_items(session: AsyncSession, section: str) -> list[ActionItem]:
+async def action_items(session: AsyncSession, section: str, today: date) -> list[ActionItem]:
     rows = list((await session.scalars(select(_a).where(*_needs_owner(section)).order_by(_rank().desc(), func.lower(_a.company_name)))).all())
-    suggester = await _suggester(session, rows)
+    # Deals belong to sales; a hot one with no active owner would otherwise reach nobody.
+    deals = await intent_alerts.unowned_deal_alerts(session, today) if section == "sales" else []
+    suggester = await _suggester(session, [*rows, *(deal for _, deal in deals)])
     found = []
     for row in rows:
         payload = row.high_intent_payload if isinstance(row.high_intent_payload, dict) else {}
@@ -123,11 +126,18 @@ async def action_items(session: AsyncSession, section: str) -> list[ActionItem]:
             id=row.id, company_name=row.company_name, domain=row.domain, motion=row.motion, trigger=str(payload.get("title") or "High intent"), why_now=payload.get("why_now"),
             evidence_url=_evidence_url(payload), suggested_ae=suggester.next_for(row),
         ))  # fmt: skip
+    for alert, deal in deals:
+        payload = alert.payload if isinstance(alert.payload, dict) else {}
+        found.append(ActionItem(
+            id=alert.id, kind="deal", deal_id=deal.id, alert_id=alert.id, company_name=deal.name, domain=alert.domain, motion=None, trigger=alert.title or "High intent", why_now=payload.get("why_now"),
+            evidence_url=_evidence_url(payload), suggested_ae=suggester.next_for(deal),
+        ))  # fmt: skip
     return found
 
 
-async def action_item_count(session: AsyncSession, section: str) -> int:
-    return await session.scalar(select(func.count()).select_from(_a).where(*_needs_owner(section))) or 0
+async def action_item_count(session: AsyncSession, section: str, today: date) -> int:
+    accounts = await session.scalar(select(func.count()).select_from(_a).where(*_needs_owner(section))) or 0
+    return accounts + (len(await intent_alerts.unowned_deal_alerts(session, today)) if section == "sales" else 0)
 
 
 async def overview(session: AsyncSession, section: str, today: date) -> BacklogOverview:
@@ -139,7 +149,7 @@ async def overview(session: AsyncSession, section: str, today: date) -> BacklogO
     opens_on = quarter.end - timedelta(days=_WINDOW_DAYS)
     return BacklogOverview(
         section=section, unassigned=unassigned, snoozed=counted.get("snoozed", 0), assigned=counted.get("assigned", 0), dismissed=counted.get("dismissed", 0), floor=floor, below_floor=unassigned < floor,
-        window=AssignmentWindow(open=opens_on <= today <= quarter.end, quarter=f"Q{index + 1}", opens_on=opens_on, closes_on=quarter.end), action_items=await action_items(session, section),
+        window=AssignmentWindow(open=opens_on <= today <= quarter.end, quarter=f"Q{index + 1}", opens_on=opens_on, closes_on=quarter.end), action_items=await action_items(session, section, today),
     )  # fmt: skip
 
 

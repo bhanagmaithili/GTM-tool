@@ -7,8 +7,10 @@ import { updateDeals, type BulkDealChange } from "@/shared/api/legacy";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import { hasFlag } from "@/shared/lib/picklists";
-import { Button, Dialog, Field, Input, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, PersonPicker, Popover, PopoverContent, PopoverTrigger, Select, Textarea, toast } from "@/shared/ui";
+import { Button, Dialog, Input, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, PersonPicker, Popover, PopoverContent, PopoverTrigger, toast } from "@/shared/ui";
 import { dealsCsv } from "./exportCsv";
+import { closeFields, closeProblem, freshClose, stageAsks, type CloseDraft } from "./stageClose";
+import { StageCloseFields } from "./StageCloseFields";
 import { useRefreshDeals } from "./useRefreshDeals";
 
 const BATCH = 200;
@@ -25,8 +27,7 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
   const refresh = useRefreshDeals();
   const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
-  const [detail, setDetail] = useState("");
+  const [close, setClose] = useState<CloseDraft>(() => freshClose(""));
   const [tag, setTag] = useState("");
   const [picking, setPicking] = useState(false);
   if (selected.length === 0) return null;
@@ -59,14 +60,13 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
       toast.error(`${label(stage)} needs a value on each deal`, { description: `${formatNumber(unvalued)} of these have none. Add them, or move those deals one at a time.` });
       return;
     }
-    const asks = hasFlag(options?.stage_rules, stage, "requires_close_reason") || hasFlag(options?.stage_rules, stage, "asks_close_reason");
-    if (asks) {
-      setReason("");
-      setDetail("");
+    const asks = stageAsks(options, stage);
+    if (asks.asksReason || asks.asksRevisit || asks.asksDoNotTarget) {
+      setClose(freshClose(stage));
       setClosing(stage);
     } else void run({ stage }, `Moved ${count} to ${label(stage)}`);
   };
-  const needsReason = closing ? hasFlag(options?.stage_rules, closing, "requires_close_reason") : false;
+  const closingAsks = stageAsks(options, closing ?? "");
 
   return (
     <div
@@ -149,11 +149,15 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
             <Button onClick={() => setClosing(null)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={needsReason && !reason}
+              disabled={closeProblem(closingAsks, close) !== null}
               onClick={() => {
                 const stage = closing ?? "";
+                const fields = closeFields(closingAsks, close);
                 setClosing(null);
-                void run({ stage, reason: reason || null, reason_detail: detail.trim() || null }, `Moved ${count} to ${label(stage)}`);
+                void run(
+                  { stage, reason: fields.reason, reason_detail: fields.reasonDetail, do_not_target: fields.doNotTarget, do_not_target_reason: fields.doNotTargetReason, revisit_date: fields.revisitDate },
+                  `Moved ${count} to ${label(stage)}`,
+                );
               }}
             >
               Close {count}
@@ -162,19 +166,7 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
         }
       >
         <div className="flex flex-col gap-3">
-          <Field label={needsReason ? "Close reason" : "Close reason (optional)"}>
-            <Select value={reason} onChange={(event) => setReason(event.target.value)}>
-              <option value="">{needsReason ? "Pick a reason" : "No reason"}</option>
-              {options?.close_reasons.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Detail" hint="Powers the win/loss rollup.">
-            <Textarea value={detail} onChange={(event) => setDetail(event.target.value)} />
-          </Field>
+          <StageCloseFields asks={closingAsks} draft={close} options={options} onChange={(changes) => setClose((current) => ({ ...current, ...changes }))} />
         </div>
       </Dialog>
     </div>

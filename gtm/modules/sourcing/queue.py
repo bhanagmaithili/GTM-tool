@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Select, case, func, select
+from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.sourcing import review
@@ -198,8 +198,8 @@ async def person_names(session: AsyncSession, runs: list[StudioRunRecord]) -> di
     return dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ids)))).tuples().all())
 
 
-async def list_runs(session: AsyncSession, sections: list[str], motion: str | None, limit: int, offset: int) -> tuple[list[RunRead], int]:
-    conditions = [StudioRunRecord.section.in_(sections)]
+async def list_runs(session: AsyncSession, sections: list[str], motion: str | None, limit: int, offset: int, *, include_intent: bool = False) -> tuple[list[RunRead], int]:
+    conditions = [or_(StudioRunRecord.section.in_(sections), StudioRunRecord.section.is_(None)) if include_intent else StudioRunRecord.section.in_(sections)]
     if motion:
         conditions.append(StudioRunRecord.motion == motion)
     total = await session.scalar(select(func.count()).select_from(StudioRunRecord).where(*conditions)) or 0

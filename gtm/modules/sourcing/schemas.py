@@ -331,12 +331,15 @@ class BacklogPage(BaseModel):
 
 
 class ActionItem(BaseModel):
-    """A backlog account intent tracking says is hot, with nobody to act on it."""
+    """An account or deal intent tracking says is hot, with nobody to act on it."""
 
     id: uuid.UUID
+    kind: Literal["account", "deal"] = "account"
+    deal_id: uuid.UUID | None = None
+    alert_id: uuid.UUID | None = None
     company_name: str
     domain: str
-    motion: Motion
+    motion: Motion | None
     trigger: str
     why_now: str | None
     evidence_url: str | None

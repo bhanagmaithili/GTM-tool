@@ -113,11 +113,19 @@ export function updateDeal(dealId: string, patch: DealWrite) {
   return apiFetch<unknown>(`/api/v1/deals/${dealId}`, { method: "PATCH", body: JSON.stringify(patch) });
 }
 
-/** Closed Lost requires a close reason; Closed Won takes one optionally. */
-export function moveDeal(dealId: string, stage: string, reason?: string | null, reasonDetail?: string | null) {
+export interface StageHold {
+  doNotTarget?: boolean;
+  doNotTargetReason?: string | null;
+  revisitDate?: string | null;
+}
+
+/** Closed Lost, Not fit and Cold require a reason; Closed Won and On hold take one optionally. On hold has a revisit date. */
+export function moveDeal(dealId: string, stage: string, reason?: string | null, reasonDetail?: string | null, hold: StageHold = {}) {
   return apiFetch<unknown>(`/api/v1/deals/${dealId}/stage`, {
     method: "PATCH",
-    body: JSON.stringify({ stage, reason: reason ?? null, reason_detail: reasonDetail ?? null }),
+    body: JSON.stringify({
+      stage, reason: reason ?? null, reason_detail: reasonDetail ?? null, do_not_target: Boolean(hold.doNotTarget), do_not_target_reason: hold.doNotTargetReason ?? null, revisit_date: hold.revisitDate ?? null,
+    }),
   });
 }
 
@@ -126,6 +134,9 @@ export interface BulkDealChange {
   stage?: string;
   reason?: string | null;
   reason_detail?: string | null;
+  do_not_target?: boolean;
+  do_not_target_reason?: string | null;
+  revisit_date?: string | null;
   add_tags?: string[];
   reassign?: boolean;
   assigned_to_id?: string | null;

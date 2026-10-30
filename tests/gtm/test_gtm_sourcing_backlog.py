@@ -101,12 +101,12 @@ async def test_action_items_are_hot_accounts_with_no_owner(db_session):
         backlog_row("hotpartner.com", section="partner", motion="M3", high_intent=True),
     )  # fmt: skip
 
-    items = await backlog.action_items(db_session, "sales")
+    items = await backlog.action_items(db_session, "sales", TODAY)
 
     assert [item.id for item in items] == [hot.id]
     item = items[0]
     assert (item.trigger, item.why_now, item.evidence_url, item.suggested_ae.name) == ("New VP of Implementation", "Started this week", "https://example.org/post", "Ada AE")
-    assert await backlog.action_item_count(db_session, "sales") == 1
+    assert await backlog.action_item_count(db_session, "sales", TODAY) == 1
 
 
 async def test_assigning_creates_or_links_the_company_and_the_tick_writes_the_owner(db_session):

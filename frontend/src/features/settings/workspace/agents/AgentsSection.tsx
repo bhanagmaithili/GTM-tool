@@ -12,6 +12,7 @@ import type { SectionProps } from "@/features/settings/sectionProps";
 import { NumberField } from "@/features/settings/ui/fields";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
+import { IntentCard } from "./IntentCard";
 import { MotionCard } from "./MotionCard";
 import { SlotsCard } from "./SlotsCard";
 
@@ -78,6 +79,7 @@ export function AgentsSection(_props: SectionProps) {
       {view.motions.map((motion) => (
         <MotionCard key={motion.motion} motion={motion} editable={view.can_edit} scheduleAllowed={view.schedule_allowed} onSaved={onSaved} onTest={(id, label) => setTesting({ motion: id, label })} />
       ))}
+      <IntentCard />
       <WindowsCard view={view} onSaved={onSaved} />
       <div ref={log} className="scroll-mt-20">
         <SettingsCard title="Run log" icon={<History aria-hidden className="size-4 text-fg-muted" />} description="Every Studio run, with what it found and what went wrong.">

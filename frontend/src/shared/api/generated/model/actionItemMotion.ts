@@ -5,13 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ActionItemMotion = typeof ActionItemMotion[keyof typeof ActionItemMotion];
-
-
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-export const ActionItemMotion = {
-  M1: 'M1',
-  M2: 'M2',
-  M3: 'M3',
-  M4: 'M4',
-} as const;
+export type ActionItemMotion = 'M1' | 'M2' | 'M3' | 'M4' | null;

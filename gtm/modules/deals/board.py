@@ -133,8 +133,11 @@ async def attach_engagement(session: AsyncSession, cards: list[Card], now: datet
 
 def to_card(card: Card) -> dict[str, Any]:
     d = card.deal
+    alert = d.high_intent_payload if isinstance(d.high_intent_payload, dict) else {}
     return {
         "id": d.id, "name": d.name, "stage": d.stage,
+        "high_intent": bool(d.high_intent), "high_intent_title": alert.get("title") if d.high_intent else None,
+        "intent_score": d.intent_score, "intent_trend": d.intent_trend, "do_not_target": bool(d.do_not_target),
         "account": AccountLink(id=d.company_id, name=card.account_name) if d.company_id and card.account_name else None,
         "value": float(d.value) if d.value is not None else None, "currency": (d.currency_code or "USD").upper(),
         "owner": card.owner, "sdr": card.sdr, "priority": d.priority_tag, "health": d.health, "health_score": d.health_score,
