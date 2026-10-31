@@ -30,6 +30,8 @@ from gtm.modules.prospecting.api import router as prospecting_router
 from gtm.modules.prospecting.people_api import router as people_router
 from gtm.modules.prospects.api import router as prospects_router
 from gtm.modules.reports.api import router as reports_router
+from gtm.modules.outreach.api import router as outreach_router
+from gtm.modules.prompts.api import router as prompts_router
 from gtm.modules.prospect_runs.api import router as prospect_runs_router
 from gtm.modules.sequences.api import router as sequences_router
 from gtm.modules.notifications.api import router as notifications_router
@@ -51,6 +53,8 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     deals_router,
     timeline_router,
     calls_router,
+    outreach_router,
+    prompts_router,
     prospect_runs_router,
     sequences_router,
     tasks_router,

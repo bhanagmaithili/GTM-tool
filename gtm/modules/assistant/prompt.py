@@ -81,9 +81,9 @@ Competition: building it in-house is the most common reason deals are lost; name
 PAGES = {"deal": "deal", "account": "account", "prospect": "prospect", "meeting": "meeting"}
 
 
-def system(company_context: str | None, team_brief: str | None = None, profile: Profile | None = None) -> list[dict[str, Any]]:
+def system(company_context: str | None, team_brief: str | None = None, profile: Profile | None = None, writing: str | None = None) -> list[dict[str, Any]]:
     """The instructions and Beacon's handbook (everyone's), anything newer the admins wrote, how Zippy works for this
-    person's role, then the team's standing notes for that role.
+    person's role, then the team's standing notes for that role and how it writes to people (Settings → Prompts).
 
     Three cached blocks, widest first: what everyone shares, then what everyone in the role shares, then team knowledge,
     so a change to team knowledge or one role's profile leaves the rest cached. The request caches the conversation
@@ -96,9 +96,11 @@ def system(company_context: str | None, team_brief: str | None = None, profile: 
     blocks: list[dict[str, Any]] = [{"type": "text", "text": "\n\n".join(shared), "cache_control": {"type": "ephemeral"}}]
     if profile:
         blocks.append({"type": "text", "text": f"How you work for this person's role\n{profile.text}", "cache_control": {"type": "ephemeral"}})
-    if team_brief:
-        blocks.append({"type": "text", "cache_control": {"type": "ephemeral"},
-                       "text": f"The team's own playbook, from team knowledge (kept by sales enablement; search_knowledge has the full documents)\n{team_brief}"})  # fmt: skip
+    team = [f"The team's own playbook, from team knowledge (kept by sales enablement; search_knowledge has the full documents)\n{team_brief}"] if team_brief else []
+    if writing:
+        team.append(writing)
+    if team:
+        blocks.append({"type": "text", "text": "\n\n".join(team), "cache_control": {"type": "ephemeral"}})
     return blocks
 
 

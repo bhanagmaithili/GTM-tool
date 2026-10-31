@@ -44,7 +44,7 @@ def sse(event: dict[str, Any]) -> bytes:
 
 async def turn(
     sessions: SessionFactory, client: anthropic.AsyncAnthropic, actor: Actor, thread_id: uuid.UUID, question: str,
-    playbook: Playbook | None, page: PageContext | None, tz: str, company: str | None, team_brief: str | None = None,
+    playbook: Playbook | None, page: PageContext | None, tz: str, company: str | None, team_brief: str | None = None, writing: str | None = None,
 ) -> AsyncIterator[bytes]:  # fmt: skip
     settings = get_settings()
     model = settings.zippy_model
@@ -75,7 +75,7 @@ async def turn(
         def log(**kwargs: Any) -> Any:
             return ai.log_call(session, user_id=actor.user_id, feature=feature, model=model, **kwargs)
 
-        params = engine.request(model, effort, prompt.system(company, team_brief, profiles.for_role(actor.role)), DECLARED)
+        params = engine.request(model, effort, prompt.system(company, team_brief, profiles.for_role(actor.role), writing), DECLARED)
         yield sse({"type": "start"})
         try:
             async for event in engine.run_turn(client, params, replay, opener, TOOLS, ctx, log, result):

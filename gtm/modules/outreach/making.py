@@ -1,0 +1,55 @@
+"""Making and closing a step's draft, as the sequence engine moves someone along. Written steps start empty for Studio to fill, unless the step has its own words."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.outreach.vocabulary import OPEN_DRAFT
+from gtm.modules.sequences.merge import render
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
+from gtm.modules.sequences.vocabulary import outreach_settings
+
+_d = OutreachDraftRecord
+DRAFT_KINDS = frozenset({"email", "call", "linkedin"})
+# Reps work these on Review & send, so they don't also become tasks.
+NO_TASK_KINDS = frozenset({"email", "linkedin"})
+
+
+def channel_of(step: StepRecord) -> str:
+    if step.kind == "email":
+        return "email"
+    if step.kind == "call":
+        return "call_task"
+    return "linkedin_connect" if step.linkedin_category == "connection" else "linkedin_message"
+
+
+def blank_draft(enrollment: EnrollmentRecord, run: RunRecord, step: StepRecord, contact_id: uuid.UUID, company_id: uuid.UUID | None, *, thread: str | None, values: dict[str, str], conf: dict[str, Any], now: datetime) -> OutreachDraftRecord:
+    channel = channel_of(step)
+    subject = body = None
+    if channel != "call_task" and not step.ai_draft:
+        words = step.body if step.kind == "email" else step.notes
+        body = render(words, values)[0] if words else None
+        subject = render(step.subject, values)[0] or None if step.kind == "email" and thread == "new" and step.subject else None
+    return _d(
+        id=uuid.uuid4(), enrollment_id=enrollment.id, run_id=run.id, contact_id=contact_id, account_company_id=company_id, step_index=run.step_number, channel=channel, thread=thread if channel == "email" else None, subject=subject, body=body,
+        ps_line=outreach_settings(conf).get("ps_line") if channel == "email" else None, generated_body=body, generated_at=now if body else None, send_via=step.send_via if channel == "email" else None, status="draft", edited=False, needs_refresh=False,
+        updated_with_signal=False, created_at=now, updated_at=now,
+    )  # fmt: skip
+
+
+async def close_for_run(session: AsyncSession, run_id: uuid.UUID, run_status: str, at: datetime) -> None:
+    """The step's over, however it ended."""
+    status = "skipped" if run_status == "skipped" else "sent" if run_status in ("sent", "done") else None
+    if status is None:
+        return
+    await session.execute(update(_d).where(_d.run_id == run_id, _d.status.in_(OPEN_DRAFT)).values(status=status, updated_at=at, **({"sent_at": at} if status == "sent" else {})))
+
+
+async def close_for_enrollment(session: AsyncSession, enrollment_id: uuid.UUID, at: datetime) -> None:
+    """They've left the campaign, so nothing of theirs can still go."""
+    await session.execute(update(_d).where(_d.enrollment_id == enrollment_id, _d.status.in_(OPEN_DRAFT)).values(status="discarded", updated_at=at))

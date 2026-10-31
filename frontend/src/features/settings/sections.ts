@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, CalendarDays, Clock, Layers, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, CalendarDays, Clock, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -12,6 +12,8 @@ export type SectionKey =
   | "plan"
   | "alerts"
   | "notifications"
+  | "outreach"
+  | "prompts"
   | "routing"
   | "agents"
   | "events"
@@ -173,12 +175,32 @@ export const SECTIONS: SectionInfo[] = [
     capability: "manage_routing",
   },
   {
+    key: "outreach",
+    label: "Outreach",
+    group: "Sales process",
+    icon: Send,
+    summary: "Campaigns' own rules: outreach domains, the default template, the P.S. line, the send window, and how hard each inbox works.",
+    keywords: "outreach campaign domains template ps line send window inbox cap ramp bounce enrollment limit",
+    access: "read",
+    capability: "manage_sequences",
+  },
+  {
     key: "sequences",
     label: "Sequences",
     group: "Sales process",
     icon: Repeat,
     summary: "When sequences send and how fast: sending hours and days, the daily cap per mailbox, holidays, and each mailbox's bounces.",
     keywords: "sequence cadence outreach sending window hours days cap limit throttle gap holidays bounce mailbox deliverability reply company stop",
+    access: "read",
+    capability: "manage_sequences",
+  },
+  {
+    key: "prompts",
+    label: "Prompts",
+    group: "AI & knowledge",
+    icon: PenLine,
+    summary: "How the team's emails and LinkedIn notes get written: the instructions and sample messages behind each kind of draft.",
+    keywords: "prompt prompts templates tone voice writing style drafts email linkedin connection note message samples examples personal robotic signal",
     access: "read",
     capability: "manage_sequences",
   },

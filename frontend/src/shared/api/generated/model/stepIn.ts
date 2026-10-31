@@ -8,9 +8,12 @@ import type { StepInAiInstructions } from './stepInAiInstructions';
 import type { StepInBody } from './stepInBody';
 import type { StepInCondition } from './stepInCondition';
 import type { StepInEmailMode } from './stepInEmailMode';
+import type { StepInGoal } from './stepInGoal';
 import type { StepInInstantlyCampaignId } from './stepInInstantlyCampaignId';
 import type { StepInKind } from './stepInKind';
+import type { StepInLinkedinCategory } from './stepInLinkedinCategory';
 import type { StepInNotes } from './stepInNotes';
+import type { StepInSendVia } from './stepInSendVia';
 import type { StepInSubject } from './stepInSubject';
 import type { StepInTitle } from './stepInTitle';
 import type { StepInVariantB } from './stepInVariantB';
@@ -20,13 +23,19 @@ import type { StepInWaitUnit } from './stepInWaitUnit';
  * One step as the builder saves it; steps are saved whole, in order.
  */
 export interface StepIn {
+  /** Studio writes it for each person. Off, the step's own words go to the rep to check. */
+  ai_draft?: boolean;
   ai_instructions?: StepInAiInstructions;
   body?: StepInBody;
   condition?: StepInCondition;
   email_mode?: StepInEmailMode;
+  /** What this step should do, for whoever writes it. */
+  goal?: StepInGoal;
   instantly_campaign_id?: StepInInstantlyCampaignId;
   kind: StepInKind;
+  linkedin_category?: StepInLinkedinCategory;
   notes?: StepInNotes;
+  send_via?: StepInSendVia;
   subject?: StepInSubject;
   thread_reply?: boolean;
   title?: StepInTitle;

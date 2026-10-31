@@ -1,0 +1,122 @@
+"""Review & send, as one rep sees it (spec 21.6): what to answer, what's due, what's late, what's next, and what went today."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.context import service as context_service
+from gtm.modules.outreach import campaign
+from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, ReviewPage
+from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, OPEN_DRAFT, SHOWN_UPCOMING
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import rules, timing
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Forbidden, NotFound
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+_d = OutreachDraftRecord
+_e = EnrollmentRecord
+_SHOWN_SIGNALS = 3
+_SHOWN_TOUCHES = 5
+
+
+def _select():
+    return (
+        select(_d, _e, ProspectRecord, AccountRecord, RunRecord, StepRecord, SequenceRecord).join(_e, _e.id == _d.enrollment_id).join(ProspectRecord, ProspectRecord.id == _d.contact_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
+        .outerjoin(AccountRecord, AccountRecord.id == _d.account_company_id).outerjoin(RunRecord, RunRecord.id == _d.run_id).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
+    )  # fmt: skip
+
+
+def _card(row: Any, totals: dict[uuid.UUID, int]) -> DraftCard:
+    draft, enrollment, contact, account, run, step, sequence = row
+    return DraftCard(
+        id=draft.id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, step_total=totals.get(enrollment.version_id, 0), goal=step.goal if step is not None else None, sequence_name=sequence.name, status=draft.status,
+        thread=draft.thread, subject=draft.subject, body=draft.body, ps_line=draft.ps_line, edited=draft.edited, updated_with_signal=draft.updated_with_signal, drafting=draft.drafting_run_id is not None, error=draft.error, opened=draft.opened_at is not None,
+        due_at=run.due_at if run is not None else draft.created_at, approved_at=draft.approved_at, scheduled_for=draft.scheduled_for, sent_at=draft.sent_at, hold_reason=draft.hold_reason, task_id=run.task_id if run is not None else None,
+        contact=DraftContact(
+            id=contact.id, name=contact.name, title=contact.title, email=contact.email, email_sendable=rules.can_be_emailed(contact), phone=contact.phone, linkedin_url=contact.linkedin_url, timezone=enrollment.timezone or contact.timezone, buying_role=contact.buying_role,
+            why_this_person=contact.why_this_person,
+        ),
+        account=DraftAccount(id=account.id, name=account.name, domain=account.domain) if account is not None else None,
+    )  # fmt: skip
+
+
+async def _totals(session: AsyncSession, rows: list[Any]) -> dict[uuid.UUID, int]:
+    versions = {row[1].version_id for row in rows if row[1].version_id}
+    if not versions:
+        return {}
+    return dict((await session.execute(select(StepRecord.version_id, func.count()).where(StepRecord.version_id.in_(versions)).group_by(StepRecord.version_id))).tuples().all())
+
+
+async def card_of(session: AsyncSession, draft_id: uuid.UUID) -> DraftCard:
+    row = (await session.execute(_select().where(_d.id == draft_id))).first()
+    if row is None:
+        raise NotFound("That draft isn't there any more.")
+    return _card(row, await _totals(session, [row]))
+
+
+async def detail_of(session: AsyncSession, draft_id: uuid.UUID, now: datetime) -> DraftDetail:
+    """What's behind a draft: the signals and touches a rep wants beside the words."""
+    card = await card_of(session, draft_id)
+    context = await context_service.for_contact(session, card.contact.id, now) or {}
+    draft = await session.get(_d, draft_id)
+    return DraftDetail(card=card, signals=(context.get("signals") or [])[:_SHOWN_SIGNALS], touches=(context.get("touches") or [])[:_SHOWN_TOUCHES], inputs=draft.inputs if draft else None)
+
+
+def rep_for(actor: Actor, rep_id: uuid.UUID | None) -> uuid.UUID:
+    if rep_id and rep_id != actor.user_id:
+        if not actor.is_admin:
+            raise Forbidden("You can only see your own.")
+        return rep_id
+    return actor.user_id
+
+
+async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, tz_name: str | None, now: datetime) -> ReviewPage:
+    rep = rep_for(actor, rep_id)
+    person = await session.get(UserRecord, rep)
+    if person is None:
+        raise NotFound("That person doesn't exist.")
+    start = timing.day_start(now, timing.zone(tz_name))
+    end = start + timedelta(days=1)
+    rows = (await session.execute(_select().where(_e.sender_id == rep, _e.status == "active", SequenceRecord.reviewed.is_(True), _d.status.in_(OPEN_DRAFT)).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
+    sent = (await session.execute(_select().where(_e.sender_id == rep, SequenceRecord.reviewed.is_(True), _d.status == "sent", _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
+    totals = await _totals(session, [*rows, *sent])
+    groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": []}
+    for row in rows:
+        card = _card(row, totals)
+        due = row[4].due_at if row[4] is not None else row[0].created_at
+        if card.status in ("approved", "scheduled"):
+            groups["approved"].append(card)
+        elif card.channel in ("reply_email", "reply_linkedin"):
+            groups["replies"].append(card)
+        elif due is not None and due < start:
+            groups["overdue"].append(card)
+        elif due is None or due < end:
+            groups["due_today"].append(card)
+        else:
+            groups["upcoming"].append(card)
+    waiting = await session.scalar(select(func.count()).select_from(_e).where(_e.sender_id == rep, _e.status == "queued")) or 0
+    return ReviewPage(
+        rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=await campaign.starts_for(session, actor, rep), finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
+        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals) for row in sent], waiting_for_room=waiting,
+    )  # fmt: skip
+
+
+async def count_for(session: AsyncSession, actor: Actor, tz_name: str | None, now: datetime) -> int:
+    """The sidebar's number: what's waiting on this rep today."""
+    end = timing.day_start(now, timing.zone(tz_name)) + timedelta(days=1)
+    drafts = await session.scalar(
+        select(func.count()).select_from(_d).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id)
+        .where(_e.sender_id == actor.user_id, _e.status == "active", SequenceRecord.reviewed.is_(True), _d.status == "draft", func.coalesce(RunRecord.due_at, _d.created_at) < end)
+    ) or 0  # fmt: skip
+    tasks = campaign.tasks
+    decisions = await session.scalar(select(func.count()).select_from(tasks).where(tasks.c.source == campaign.TASK_SOURCE, tasks.c.status == "open", tasks.c.assigned_to_id == actor.user_id, tasks.c.recommended_action.in_((campaign.START_ACTION, campaign.FINISHED_ACTION)))) or 0
+    return drafts + decisions

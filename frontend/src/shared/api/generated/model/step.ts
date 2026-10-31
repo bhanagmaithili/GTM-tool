@@ -8,26 +8,35 @@ import type { StepAiInstructions } from './stepAiInstructions';
 import type { StepBody } from './stepBody';
 import type { StepCondition } from './stepCondition';
 import type { StepEmailMode } from './stepEmailMode';
+import type { StepGoal } from './stepGoal';
 import type { StepInstantlyCampaignId } from './stepInstantlyCampaignId';
 import type { StepKind } from './stepKind';
+import type { StepLinkedinCategory } from './stepLinkedinCategory';
 import type { StepNotes } from './stepNotes';
+import type { StepSendVia } from './stepSendVia';
 import type { StepSubject } from './stepSubject';
 import type { StepTitle } from './stepTitle';
 import type { StepVariantB } from './stepVariantB';
 import type { StepWaitUnit } from './stepWaitUnit';
 
 export interface Step {
+  /** Studio writes it for each person. Off, the step's own words go to the rep to check. */
+  ai_draft?: boolean;
   ai_instructions?: StepAiInstructions;
   body?: StepBody;
   condition?: StepCondition;
   email_mode?: StepEmailMode;
+  /** What this step should do, for whoever writes it. */
+  goal?: StepGoal;
   id: string;
   instantly_campaign_id?: StepInstantlyCampaignId;
   kind: StepKind;
+  linkedin_category?: StepLinkedinCategory;
   notes?: StepNotes;
   number: number;
   /** What stops this version going live, e.g. a first email with no subject. */
   problems: string[];
+  send_via?: StepSendVia;
   subject?: StepSubject;
   /** In plain words, e.g. "Wait 2 business days, then email (sent automatically)". */
   summary: string;

@@ -659,6 +659,8 @@ async def accept_task(task_id: UUID, session: DBSession, current_user: CurrentUs
         raise NotFoundError("Task not found")
     if task.task_type != "system":
         raise ValidationError("Only system tasks can be accepted")
+    if task.source == "outreach":
+        raise ValidationError("Open Review & send to do this.")
     if not _can_manage_task(task, current_user):
         raise ForbiddenError("Only the assigned user or an admin can act on this task")
     await _visible_entity_or_raise(

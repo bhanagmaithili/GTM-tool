@@ -29,6 +29,8 @@ import { SequencesSection } from "./workspace/SequencesSection";
 import { AgentsSection } from "./workspace/agents/AgentsSection";
 import { EventsSection } from "./workspace/events/EventsSection";
 import { NotificationsSection } from "./workspace/notifications/NotificationsSection";
+import { OutreachSection } from "./workspace/outreach/OutreachSection";
+import { PromptsSection } from "./workspace/prompts/PromptsSection";
 import { AlertRulesSection } from "./workspace/alerts/AlertRulesSection";
 import { SalesPlanSection } from "./workspace/plan/SalesPlanSection";
 import { LeadRoutingSection } from "./workspace/routing/LeadRoutingSection";
@@ -46,6 +48,8 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   agents: AgentsSection,
   events: EventsSection,
   notifications: NotificationsSection,
+  outreach: OutreachSection,
+  prompts: PromptsSection,
   routing: LeadRoutingSection,
   sequences: SequencesSection,
   knowledge: KnowledgeSection,
@@ -61,7 +65,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
 };
 
 // Sections that moved: old links and bookmarks land where the settings went.
-const MOVED: Record<string, SectionKey> = { targets: "plan", outreach: "sequences" };
+const MOVED: Record<string, SectionKey> = { targets: "plan" };
 
 /** Who may change what: your own settings always; workspace ones as admin, or with the permission a section names. */
 function editableBy(section: SectionInfo, isAdmin: boolean, capabilities: string[]): boolean {

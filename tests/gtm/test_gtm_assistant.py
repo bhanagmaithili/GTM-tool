@@ -90,6 +90,7 @@ async def test_zippy_reads_the_crm_streams_and_links_what_it_used(api, db_sessio
     assert "server-side-fallback" not in claude.requests[0]["beta"] and first["cache_control"] == {"type": "ephemeral"}
     assert engine.request("claude-sonnet-5-5", "low", [], [])["fallbacks"] == "default"
     assert all(tool.get("eager_input_streaming") for tool in first["tools"]) and first["system"][-1]["cache_control"]["type"] == "ephemeral"
+    assert "How this team writes" in first["system"][-1]["text"] and "60-120 words" in first["system"][-1]["text"]
     assert first["messages"][0] == {"role": "user", "content": "Brief me on this deal."}
     assert first["messages"][1]["role"] == "system" and "Ada Lovelace" in first["messages"][1]["content"] and "Five lines at most" in first["messages"][1]["content"]
     result = second["messages"][-1]["content"][0]

@@ -8,5 +8,7 @@ import type { EnrollCheck } from './enrollCheck';
 
 export interface EnrollResult {
   enrolled: number;
+  /** Waiting for room in the rep's day, and started by themselves as it opens. */
+  queued?: number;
   skipped: EnrollCheck[];
 }

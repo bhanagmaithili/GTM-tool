@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type StageOptionStallDays = number | null;
+export type DraftDetailSignalsItem = { [key: string]: unknown };

@@ -36,6 +36,10 @@ class StepIn(BaseModel):
     condition: Condition | None = None
     variant_b: Variant | None = None
     instantly_campaign_id: str | None = Field(None, max_length=100)
+    ai_draft: bool = Field(True, description="Studio writes it for each person. Off, the step's own words go to the rep to check.")
+    goal: str | None = Field(None, max_length=1000, description="What this step should do, for whoever writes it.")
+    send_via: Literal["gmail_api", "personal", "instantly"] | None = None
+    linkedin_category: Literal["connection", "dm", "inmail", "follow_up"] | None = None
 
 
 class Step(StepIn):
@@ -54,9 +58,11 @@ class SequenceSettings(BaseModel):
     reply_scope: Literal["person", "company"] | None = None
     stop_on_meeting: bool = True
     stop_on_deal: bool = True
+    general_prompt: str | None = Field(None, max_length=4000, description="Anything this campaign's drafts should do beyond Settings → Prompts.")
 
 
 class PeopleCounts(BaseModel):
+    queued: int = 0
     active: int = 0
     paused: int = 0
     completed: int = 0
@@ -71,6 +77,8 @@ class SequenceSummary(BaseModel):
     status: str
     status_label: str
     shared: bool
+    reviewed: bool = Field(default=False, description="Nothing goes without a rep's click.")
+    closed_to_new: bool = Field(default=False, description="It sends on its own, so the people in it finish and nobody new joins.")
     owner: PersonRef | None
     mine: bool
     kinds: list[str] = Field(description="The live version's step kinds, in order.")
@@ -142,6 +150,7 @@ class EnrollCheck(BaseModel):
     name: str
     ok: bool
     reason: str | None
+    note: str | None = None
 
 
 class EnrollIn(EnrollCheckIn):
@@ -152,6 +161,7 @@ class EnrollIn(EnrollCheckIn):
 
 class EnrollResult(BaseModel):
     enrolled: int
+    queued: int = Field(default=0, description="Waiting for room in the rep's day, and started by themselves as it opens.")
     skipped: list[EnrollCheck]
 
 

@@ -31,7 +31,7 @@ async def preview(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, b
     account = await session.get(AccountRecord, contact.company_id) if contact and contact.company_id else None
     tz_name = (contact.timezone if contact else None) or conf["workspace_timezone"]
     tz = timing.zone(tz_name, conf["workspace_timezone"])
-    window = timing.window_for(conf, sequence.settings, tz_name)
+    window = engine.window_of(conf, sequence, tz_name)
     values = values_for(first_name=contact.first_name if contact else "Ada", last_name=contact.last_name if contact else "Example",
                         title=contact.title if contact else "Head of Operations", company=account.name if account else "Example Co",
                         sender_name=actor.name)  # fmt: skip

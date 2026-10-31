@@ -42,6 +42,7 @@ async def sync_assignments(session) -> int:
     from app.models.user import User
     from app.services.notifications import create_notification
     from app.services.sdr_reassignment import sync_company_ae_assignment_to_contacts
+    from gtm.modules.outreach import campaign as outreach_campaign
     from gtm.modules.sourcing.backlog import pending_assignments
     from gtm.platform.types import utc_now_naive
 
@@ -65,6 +66,7 @@ async def sync_assignments(session) -> int:
             action_payload={"company_id": str(company.id), "url": f"/accounts/{company.id}"}, dedup_key=f"sourcing:assigned:{row.id}:{row.assigned_at.isoformat()}", commit=False,
         )
         row.assign_synced_at = utc_now_naive()
+        await outreach_campaign.on_assigned(session, row, utc_now_naive())
         done += 1
     await session.commit()
     return done

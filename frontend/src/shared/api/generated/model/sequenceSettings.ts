@@ -5,6 +5,7 @@
  * OpenAPI spec version: 2
  */
 import type { SequenceSettingsDays } from './sequenceSettingsDays';
+import type { SequenceSettingsGeneralPrompt } from './sequenceSettingsGeneralPrompt';
 import type { SequenceSettingsReplyScope } from './sequenceSettingsReplyScope';
 import type { SequenceSettingsWindowEnd } from './sequenceSettingsWindowEnd';
 import type { SequenceSettingsWindowStart } from './sequenceSettingsWindowStart';
@@ -14,6 +15,8 @@ import type { SequenceSettingsWindowStart } from './sequenceSettingsWindowStart'
  */
 export interface SequenceSettings {
   days?: SequenceSettingsDays;
+  /** Anything this campaign's drafts should do beyond Settings → Prompts. */
+  general_prompt?: SequenceSettingsGeneralPrompt;
   reply_scope?: SequenceSettingsReplyScope;
   stop_on_deal?: boolean;
   stop_on_meeting?: boolean;

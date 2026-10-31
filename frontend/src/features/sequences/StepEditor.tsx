@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { InstantlyCampaign } from "@/shared/api/legacyOutreach";
 import { cn } from "@/shared/lib/cn";
 import { Button, Field, Input, Select, Textarea } from "@/shared/ui";
+import { DraftedStepFields } from "./DraftedStepFields";
 import { EmailFields, VariantFields } from "./EmailFields";
 import { MergeChips } from "./MergeFields";
 import { useFieldInsert } from "./useFieldInsert";
@@ -19,6 +20,8 @@ interface Props {
   index: number;
   problems: string[];
   editable: boolean;
+  /** A reviewed campaign: nothing goes on its own, and Studio can draft the words. */
+  reviewed?: boolean;
   campaigns: Campaigns;
   onChange: (patch: Partial<DraftStep>) => void;
   onRemove: () => void;
@@ -61,7 +64,7 @@ function TaskFields({ step, onChange }: { step: DraftStep; onChange: (patch: Par
 }
 
 /** The selected step: when, what, only if, and (for emails) more options. Changes save into the draft on their own. */
-export function StepEditor({ steps, index, problems, editable, campaigns, onChange, onRemove, onDone }: Props) {
+export function StepEditor({ steps, index, problems, editable, reviewed = false, campaigns, onChange, onRemove, onDone }: Props) {
   const step = steps[index];
   const Icon = KIND_ICON[step.kind];
   const afterEmail = steps.slice(0, index).some((s) => s.kind === "email");
@@ -115,8 +118,9 @@ export function StepEditor({ steps, index, problems, editable, campaigns, onChan
           </p>
         </Section>
         <Section title="What">
-          {step.kind === "email" ? (
-            <EmailFields step={step} afterEmail={afterEmail} threadSubject={threadSubject} onChange={onChange} />
+          {reviewed && (step.kind === "email" || step.kind === "linkedin") ? <DraftedStepFields step={step} afterEmail={afterEmail} onChange={onChange} /> : null}
+          {reviewed && step.ai_draft !== false && (step.kind === "email" || step.kind === "linkedin") ? null : step.kind === "email" ? (
+            <EmailFields step={step} afterEmail={afterEmail} threadSubject={threadSubject} reviewed={reviewed} onChange={onChange} />
           ) : step.kind === "instantly" ? (
             <Field
               label="Instantly campaign"
@@ -153,7 +157,7 @@ export function StepEditor({ steps, index, problems, editable, campaigns, onChan
               : "Checked when it's due; pick a condition to skip this step for some people."}
           </p>
         </Section>
-        {step.kind === "email" ? (
+        {step.kind === "email" && !reviewed ? (
           <details className="group rounded-md border border-line">
             <summary className="cursor-pointer px-3 py-2 text-sm text-fg-muted select-none hover:text-fg">More options</summary>
             <div className="border-t border-line-subtle px-3 py-3">

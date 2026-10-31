@@ -1,0 +1,103 @@
+"""Review & send and Settings → Outreach."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, status
+
+from gtm.modules.outreach import actions, campaign, page
+from gtm.modules.outreach import settings as outreach_settings_module
+from gtm.modules.outreach.schemas import (
+    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, FinishedChoice, OutreachSettings, OutreachSettingsView, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
+)  # fmt: skip
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/outreach", tags=["outreach"])
+
+
+@router.get("/review", response_model=ReviewPage)
+async def get_review_page(session: DbSession, actor: CurrentActor, tz: str | None = None, rep_id: uuid.UUID | None = None) -> ReviewPage:
+    """One rep's Review & send: yours, or for an admin, anyone's."""
+    return await page.build(session, actor, rep_id, tz, utc_now_naive())
+
+
+@router.get("/review/count", response_model=ReviewCount)
+async def get_review_count(session: DbSession, actor: CurrentActor, tz: str | None = None) -> ReviewCount:
+    return ReviewCount(count=await page.count_for(session, actor, tz, utc_now_naive()))
+
+
+@router.post("/drafts/{draft_id}/open", response_model=DraftDetail)
+async def open_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftDetail:
+    """Read it. A draft has to have been opened before it can be bulk approved."""
+    return await actions.open_draft(session, actor, draft_id, utc_now_naive())
+
+
+@router.patch("/drafts/{draft_id}", response_model=DraftCard)
+async def edit_outreach_draft(draft_id: uuid.UUID, body: DraftEdit, session: DbSession, actor: CurrentActor) -> DraftCard:
+    return await actions.edit(session, actor, draft_id, body, utc_now_naive())
+
+
+@router.post("/drafts/approve", response_model=BulkResult)
+async def bulk_approve_outreach_drafts(body: BulkApprove, session: DbSession, actor: CurrentActor) -> BulkResult:
+    """Approve several of one step type, each opened first."""
+    return await actions.bulk_approve(session, actor, body, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/approve", response_model=DraftCard)
+async def approve_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
+    return await actions.approve(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/unapprove", response_model=DraftCard)
+async def unapprove_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
+    return await actions.unapprove(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/regenerate", response_model=DraftCard, status_code=status.HTTP_202_ACCEPTED)
+async def regenerate_outreach_draft(draft_id: uuid.UUID, body: RegenerateDraft, session: DbSession, actor: CurrentActor) -> DraftCard:
+    """Studio rewrites it, within a minute, following this instruction."""
+    return await actions.regenerate(session, actor, draft_id, body, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/skip", status_code=status.HTTP_204_NO_CONTENT)
+async def skip_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await actions.skip(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/discard", status_code=status.HTTP_204_NO_CONTENT)
+async def discard_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await actions.discard(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/mark-sent", status_code=status.HTTP_204_NO_CONTENT)
+async def mark_outreach_draft_sent(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """A LinkedIn step sent by hand: it's logged, and the campaign moves on."""
+    await actions.mark_sent(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/campaign-starts/{task_id}", response_model=StartResult)
+async def start_outreach_campaign(task_id: uuid.UUID, body: StartCampaign, session: DbSession, actor: CurrentActor) -> StartResult:
+    return await campaign.start(session, actor, task_id, body, utc_now_naive())
+
+
+@router.post("/campaign-starts/{task_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+async def dismiss_outreach_campaign(task_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await campaign.dismiss_start(session, actor, task_id, utc_now_naive())
+
+
+@router.post("/finished/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def decide_finished_campaign(task_id: uuid.UUID, body: FinishedChoice, session: DbSession, actor: CurrentActor) -> None:
+    """Nurture brings them back in 90 days. Close leaves it there."""
+    await campaign.decide_finished(session, actor, task_id, body.choice, utc_now_naive())
+
+
+@router.get("/settings", response_model=OutreachSettingsView)
+async def get_outreach_settings(session: DbSession, actor: CurrentActor) -> OutreachSettingsView:
+    return await outreach_settings_module.view(session, actor)
+
+
+@router.put("/settings", response_model=OutreachSettingsView)
+async def save_outreach_settings(body: OutreachSettings, session: DbSession, actor: CurrentActor) -> OutreachSettingsView:
+    return await outreach_settings_module.save(session, actor, body)

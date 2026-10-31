@@ -37,6 +37,7 @@ SEQUENCE_STATUSES = register(ENTITY, "sequence_status", [
     O(value="sent", label="Sent", color="amber"),
     O(value="interested", label="Interested", color="blue"),
     O(value="replied", label="Replied", color="green"),
+    O(value="no_response", label="No response", color="gray"),
     O(value="meeting_booked", label="Meeting Booked", color="purple"),
     O(value="meeting_completed", label="Meeting Done", color="teal"),
     O(value="not_interested", label="Not Interested", color="red"),

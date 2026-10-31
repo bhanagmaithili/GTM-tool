@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type StageOptionProbability = number | null;
+export type OutreachSettingsViewDefaultSequenceId = string | null;

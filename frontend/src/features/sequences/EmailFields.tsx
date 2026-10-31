@@ -11,11 +11,13 @@ interface Props {
   afterEmail: boolean;
   /** The subject the thread started with, for "Re: …". */
   threadSubject: string | null;
+  /** A reviewed campaign: always checked before it goes, and Studio drafts rather than Zippy. */
+  reviewed?: boolean;
   onChange: (patch: Partial<DraftStep>) => void;
 }
 
 /** An email step: how it sends, its words with fields per person, and whether Zippy writes it for each person. */
-export function EmailFields({ step, afterEmail, threadSubject, onChange }: Props) {
+export function EmailFields({ step, afterEmail, threadSubject, reviewed = false, onChange }: Props) {
   const threaded = afterEmail && step.thread_reply !== false;
   const zippy = typeof step.ai_instructions === "string";
   const { bind, insert } = useFieldInsert({
@@ -26,21 +28,25 @@ export function EmailFields({ step, afterEmail, threadSubject, onChange }: Props
 
   return (
     <div className="flex flex-col gap-3">
-      <Segmented
-        label="How it sends"
-        value={review ? "review" : "auto"}
-        onChange={(mode) => onChange({ email_mode: mode })}
-        options={[
-          { value: "auto", label: "Sends on its own" },
-          { value: "review", label: "I check it first" },
-        ]}
-        className="self-start"
-      />
-      <p className="-mt-1 text-xs text-fg-muted">
-        {review
-          ? "When it's due it waits on your My day: you read it, change anything, then send."
-          : "Sent from your Gmail as plain text, in their business hours. An email with a blank field waits for you instead."}
-      </p>
+      {reviewed ? null : (
+        <>
+          <Segmented
+            label="How it sends"
+            value={review ? "review" : "auto"}
+            onChange={(mode) => onChange({ email_mode: mode })}
+            options={[
+              { value: "auto", label: "Sends on its own" },
+              { value: "review", label: "I check it first" },
+            ]}
+            className="self-start"
+          />
+          <p className="-mt-1 text-xs text-fg-muted">
+            {review
+              ? "When it's due it waits on your My day: you read it, change anything, then send."
+              : "Sent from your Gmail as plain text, in their business hours. An email with a blank field waits for you instead."}
+          </p>
+        </>
+      )}
       {afterEmail ? (
         <label className="flex items-center justify-between gap-3 text-sm text-fg">
           <span>
@@ -59,6 +65,7 @@ export function EmailFields({ step, afterEmail, threadSubject, onChange }: Props
         <Textarea {...bind("body")} rows={9} value={step.body ?? ""} onChange={(event) => onChange({ body: event.target.value })} placeholder={"Hi {{first_name}},\n\n…\n\n{{sender_first_name}}"} />
       </Field>
       <MergeChips onInsert={insert} />
+      {reviewed ? null : (
       <div className="rounded-md border border-line px-3 py-2.5">
         <label className="flex items-center justify-between gap-3">
           <span className="text-sm text-fg">
@@ -83,6 +90,7 @@ export function EmailFields({ step, afterEmail, threadSubject, onChange }: Props
           </Field>
         ) : null}
       </div>
+      )}
     </div>
   );
 }

@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
@@ -72,7 +72,8 @@ class ProspectRecord(Base):
     phone_status: Mapped[str] = mapped_column(String, default="unknown")
     role_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
     prospected_at: Mapped[datetime | None] = mapped_column(DateTime)
-    prospect_run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("studio_run_log.id", ondelete="SET NULL"))
+    # A foreign key in the database (migration 191), left out here so this model needs nothing else loaded.
+    prospect_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     rank: Mapped[int | None] = mapped_column(Integer)
     why_this_person: Mapped[str | None] = mapped_column(Text)
     evidence_url: Mapped[str | None] = mapped_column(Text)

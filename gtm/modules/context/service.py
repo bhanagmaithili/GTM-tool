@@ -1,7 +1,7 @@
 """One object with everything an agent should know about a person, an account or a deal (spec section 27).
 
-The outreach drafter, the reply agent, the prospecting agent and the deal assistant all read this. Drafts and engagement
-stay empty until those features exist; the fields are here now so what calls this needn't change when they do.
+The outreach drafter, the reply agent, the prospecting agent and the deal assistant all read this. Engagement stays
+empty until that feature exists; the field is here now so what calls this needn't change when it does.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from gtm.modules.deals import stage_notes
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.intent.models import IntentSignalRecord
+from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospect_runs.payload import latest_research
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.identity import UserRecord
@@ -43,11 +44,14 @@ _runs = table("sequence_step_runs", column("activity_id", UUID(as_uuid=True)), c
 
 
 def _iso(value: Any) -> str | None:
-    return value.isoformat() if isinstance(value, datetime) else (str(value) if value else None)
+    """Times here are UTC with no zone on them, so whoever reads this is told."""
+    if isinstance(value, datetime):
+        return value.isoformat() + ("Z" if value.tzinfo is None else "")
+    return str(value) if value else None
 
 
 def _json_safe(value: Any) -> Any:
-    return value.isoformat() if isinstance(value, datetime) else value
+    return _iso(value) if isinstance(value, datetime) else value
 
 
 def _meta(row: Any) -> dict[str, Any]:
@@ -127,6 +131,16 @@ async def _activity_parts(session: AsyncSession, contact_ids: list[uuid.UUID], d
     return empty
 
 
+async def _drafts(session: AsyncSession, contact_ids: list[uuid.UUID]) -> list[dict[str, Any]]:
+    """What reps approved, against what was drafted, so whoever writes next can learn from the difference."""
+    if not contact_ids:
+        return []
+    rows = (await session.scalars(
+        select(OutreachDraftRecord).where(OutreachDraftRecord.contact_id.in_(contact_ids), OutreachDraftRecord.status.in_(("approved", "scheduled", "sent"))).order_by(OutreachDraftRecord.approved_at.desc().nulls_last()).limit(MAX_TOUCHES)
+    )).all()  # fmt: skip
+    return [{"channel": row.channel, "step_index": row.step_index, "status": row.status, "generated_body": row.generated_body, "final_body": row.body, "edited": row.edited, "approved_at": _iso(row.approved_at), "sent_at": _iso(row.sent_at)} for row in rows]
+
+
 async def _meetings_of(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str, Any]]:
     rows = (await session.execute(
         select(_meetings).where(_meetings.c.company_id == company_id, _meetings.c.is_internal.is_not(True), func.coalesce(_meetings.c.status, "scheduled") != "cancelled").order_by(_meetings.c.scheduled_at.desc().nulls_last()).limit(MAX_MEETINGS)
@@ -157,7 +171,7 @@ async def _build(session: AsyncSession, company: AccountRecord | None, contact: 
         "signals": await _signals(session, company, contact, deal, now),
         "events": await _events(session, company.id) if company is not None else [],
         "touches": parts["touches"],
-        "drafts": [],
+        "drafts": await _drafts(session, contact_ids),
         "replies": parts["replies"],
         "calls": parts["calls"],
         "engagement": [],

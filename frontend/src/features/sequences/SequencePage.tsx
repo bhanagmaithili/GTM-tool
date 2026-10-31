@@ -49,11 +49,16 @@ function SequenceView({ detail }: { detail: SequenceDetail }) {
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
         <TabsContent value="steps" className="flex min-h-0 flex-1 flex-col">
+          {detail.closed_to_new ? (
+            <p role="note" className="mx-4 mt-3 rounded-md bg-warning-soft px-3 py-2 text-sm text-fg md:mx-6">
+              This sequence sends on its own, so nobody new can join it. The people in it finish as they are. Copy it to make a reviewed one.
+            </p>
+          ) : null}
           <DraftBanner detail={detail} draft={draft} />
           <Builder detail={detail} draft={draft} onRules={() => open("settings")} />
         </TabsContent>
         <TabsContent value="people">
-          <PeopleTab detail={detail} onEnroll={detail.status === "active" ? () => setEnrolling(true) : undefined} />
+          <PeopleTab detail={detail} onEnroll={detail.status === "active" && !detail.closed_to_new ? () => setEnrolling(true) : undefined} />
         </TabsContent>
         <TabsContent value="results">
           <ResultsTab detail={detail} />

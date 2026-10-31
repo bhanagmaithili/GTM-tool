@@ -4,10 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EnrollCheckNote } from './enrollCheckNote';
 import type { EnrollCheckReason } from './enrollCheckReason';
 
 export interface EnrollCheck {
   name: string;
+  note?: EnrollCheckNote;
   ok: boolean;
   prospect_id: string;
   reason: EnrollCheckReason;

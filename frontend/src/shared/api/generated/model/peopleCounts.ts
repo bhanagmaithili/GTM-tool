@@ -9,6 +9,7 @@ export interface PeopleCounts {
   active?: number;
   completed?: number;
   paused?: number;
+  queued?: number;
   removed?: number;
   stopped?: number;
 }

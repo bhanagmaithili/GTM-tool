@@ -29,13 +29,14 @@ LINKEDIN_CONNECTED = frozenset({"accepted", "follow_up", "meeting_booked"})
 
 SEQUENCE_STATUSES: dict[str, str] = {"draft": "Draft", "active": "Live", "paused": "Paused", "archived": "Archived"}
 ENROLLMENT_STATUSES: dict[str, str] = {
+    "queued": "Waiting for room",
     "active": "In progress",
     "paused": "Paused",
     "completed": "Finished",
     "stopped": "Stopped",
     "removed": "Taken out",
 }
-OPEN_ENROLLMENT = ("active", "paused")
+OPEN_ENROLLMENT = ("active", "paused", "queued")
 
 # A step run: what happened to one person at one step.
 RUN_STATUSES: dict[str, str] = {
@@ -92,5 +93,25 @@ DEFAULT_SETTINGS: dict = {
     "holidays": [],
     "paused_senders": [],
 }
+# Campaigns' own rules (Settings → Outreach, spec section 28).
+DEFAULT_OUTREACH: dict = {
+    "domains": [],
+    "default_sequence_id": None,
+    "ps_line": "P.S. If this isn't a priority, just reply 'no thanks' and I won't follow up.",
+    "window_start": "08:00",
+    "window_end": "17:30",
+    "days": [0, 1, 2, 3, 4],
+    "inboxes_per_rep": 2,
+    "inbox_cap": 30,
+    "ramp_week_1": 15,
+    "ramp_week_2": 25,
+    "bounce_pause_rate": 0.02,
+    "new_per_day": None,
+    "late_stages": ["poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "msa_review"],
+}
 REPLY_SCOPES: dict[str, str] = {"person": "Only that person stops", "company": "Everyone at their company stops"}
 HOLIDAY_REGIONS: dict[str, str] = {"all": "Everywhere", "americas": "The Americas", "europe": "Europe", "india": "India", "apac": "Asia-Pacific"}
+
+
+def outreach_settings(conf: dict) -> dict:
+    return {**DEFAULT_OUTREACH, **(conf.get("outreach") or {})}

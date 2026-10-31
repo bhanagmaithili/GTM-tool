@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import type { SequenceDetail } from "@/shared/api/generated/model";
-import { useGetSendingSettings } from "@/shared/api/generated/sequences/sequences";
 import { listInstantlyCampaigns } from "@/shared/api/legacyOutreach";
 import { Dialog, Segmented } from "@/shared/ui";
 import { AddStepMenu, FirstStepCard } from "./AddStepMenu";
@@ -12,6 +11,7 @@ import { RulesCard } from "./RulesCard";
 import { StepEditor } from "./StepEditor";
 import { chips, dayNumbers, detailText, newStep, timingText, typeText, type ChoiceId } from "./stepCopy";
 import type { DraftSteps } from "./useDraftSteps";
+import { useWorkspaceRules } from "./useWorkspaceRules";
 
 const WIDE = "(min-width: 1024px)";
 
@@ -45,7 +45,7 @@ export function Builder({ detail, draft, onRules }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = useState<"edit" | "preview">("preview");
   const [phoneView, setPhoneView] = useState<"steps" | "preview">("steps");
-  const sending = useGetSendingSettings({ query: { staleTime: 5 * 60_000 } });
+  const workspace = useWorkspaceRules(detail);
   const { steps, editing, undo } = draft;
   const campaigns = useQuery({
     queryKey: ["instantly-campaigns"],
@@ -77,7 +77,7 @@ export function Builder({ detail, draft, onRules }: Props) {
     setPanel("preview");
   };
   const add = (at: number, choice: ChoiceId) => {
-    const step = newStep(choice, at);
+    const step = newStep(choice, at, detail.reviewed);
     draft.insert(at, step);
     select(step.key);
   };
@@ -87,7 +87,7 @@ export function Builder({ detail, draft, onRules }: Props) {
   };
   const campaignName = (id: string | null | undefined) => campaigns.data?.campaigns.find((campaign) => campaign.id === id)?.name;
   const plus = (at: number) =>
-    editing ? <AddStepMenu label={at === 0 ? "Add a step at the start" : `Add a step after step ${at}`} onPick={(choice) => add(at, choice)} /> : undefined;
+    editing ? <AddStepMenu label={at === 0 ? "Add a step at the start" : `Add a step after step ${at}`} reviewed={detail.reviewed} onPick={(choice) => add(at, choice)} /> : undefined;
 
   const editor = current ? (
     <StepEditor
@@ -95,6 +95,7 @@ export function Builder({ detail, draft, onRules }: Props) {
       index={index}
       problems={draft.problems[index] ?? []}
       editable={editing}
+      reviewed={Boolean(detail.reviewed)}
       campaigns={{ data: campaigns.data?.campaigns, failed: campaigns.isError }}
       onChange={(patch) => draft.update(current.key, patch)}
       onRemove={() => remove(current.key)}
@@ -105,7 +106,7 @@ export function Builder({ detail, draft, onRules }: Props) {
 
   const flow = (
     <div className="mx-auto flex w-full max-w-xl flex-col">
-      <RulesCard own={detail.settings} workspace={sending.data?.settings} onChange={detail.can_edit ? onRules : undefined} />
+      <RulesCard own={detail.settings} workspace={workspace} onChange={detail.can_edit ? onRules : undefined} />
       {steps.length ? (
         <ol aria-label="Steps" className="flex flex-col">
           {steps.map((step, i) => (
@@ -133,7 +134,7 @@ export function Builder({ detail, draft, onRules }: Props) {
       ) : editing ? (
         <>
           <Connector />
-          <FirstStepCard onPick={(choice) => add(0, choice)} />
+          <FirstStepCard reviewed={detail.reviewed} onPick={(choice) => add(0, choice)} />
         </>
       ) : (
         <p className="mt-4 text-sm text-fg-muted">This version has no steps.</p>

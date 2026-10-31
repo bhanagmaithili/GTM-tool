@@ -1,0 +1,64 @@
+import { ChevronDown, Linkedin, Mail, Phone } from "lucide-react";
+
+import type { DraftCard } from "@/shared/api/generated/model";
+import { cn } from "@/shared/lib/cn";
+import { formatDateTime, formatRelative } from "@/shared/lib/format";
+import { useNow } from "@/shared/lib/useNow";
+import { Badge, Tag, Tooltip } from "@/shared/ui";
+import { DraftPanel } from "./DraftPanel";
+
+const ICON: Record<string, typeof Mail> = { email: Mail, reply_email: Mail, linkedin_connect: Linkedin, linkedin_message: Linkedin, reply_linkedin: Linkedin, call_task: Phone };
+function whenText(card: DraftCard, now: Date): string | null {
+  if (card.sent_at) return `Sent ${formatRelative(card.sent_at, now)}`;
+  if (card.status === "approved" || card.status === "scheduled") return card.scheduled_for ? `Goes ${formatDateTime(card.scheduled_for)}` : "Approved";
+  return card.due_at ? `Due ${formatDateTime(card.due_at)}` : null;
+}
+
+interface Props {
+  card: DraftCard;
+  open: boolean;
+  selected: boolean;
+  readOnly: boolean;
+  onToggle: () => void;
+  onTick: (on: boolean) => void;
+  onDone: () => void;
+  onChanged: () => void;
+  onCall: () => void;
+}
+
+/** One step for one person, in a line, opening to everything you need to approve it. */
+export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall }: Props) {
+  const now = useNow();
+  const Icon = ICON[card.channel] ?? Mail;
+  const canTick = !readOnly && card.status === "draft" && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
+  return (
+    <li>
+      <div className={cn("flex items-center gap-2 px-3 py-2.5", open && "bg-surface-overlay")}>
+        {!readOnly && card.status === "draft" && card.channel !== "call_task" ? (
+          <Tooltip content={card.opened ? "Select to approve together" : "Open it first"}>
+            <input type="checkbox" aria-label={`Select ${card.contact.name}`} className="size-3.5 shrink-0 accent-accent" checked={selected} disabled={!canTick} onChange={(event) => onTick(event.target.checked)} />
+          </Tooltip>
+        ) : (
+          <span className="size-3.5 shrink-0" />
+        )}
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-left">
+          <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
+          <span className="font-medium break-words text-fg">{card.contact.name}</span>
+          {card.contact.title ? <span className="min-w-0 text-sm break-words text-fg-muted">{card.contact.title}</span> : null}
+          {card.account ? <span className="min-w-0 text-sm break-words text-fg-muted">· {card.account.name}</span> : null}
+          <span className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
+            <Tag>{card.channel_label}</Tag>
+            {card.step_index ? <span>Step {card.step_index} of {card.step_total}</span> : <Tag color="purple">Signal touch</Tag>}
+            {card.updated_with_signal ? <Tag color="purple">Updated with new signal</Tag> : null}
+            {card.drafting ? <Badge tone="info">Being written</Badge> : null}
+            {card.status === "draft" && card.channel !== "call_task" && card.body === null && !card.drafting ? <Badge tone="neutral">No draft yet</Badge> : null}
+            {card.error ? <Badge tone="warning">Needs you</Badge> : null}
+            <span>{whenText(card, now)}</span>
+          </span>
+        </button>
+        <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-fg-muted transition-transform", open && "rotate-180")} />
+      </div>
+      {open ? <DraftPanel card={card} readOnly={readOnly} onDone={onDone} onChanged={onChanged} onCall={onCall} /> : null}
+    </li>
+  );
+}

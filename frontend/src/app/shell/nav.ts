@@ -1,25 +1,4 @@
-import {
-  BriefcaseBusiness,
-  Building2,
-  Calculator,
-  CalendarDays,
-  CalendarPlus,
-  ChartColumnBig,
-  CheckSquare,
-  Database,
-  Inbox,
-  KanbanSquare,
-  ListChecks,
-  Megaphone,
-  Radar,
-  Repeat,
-  Sparkles,
-  Sun,
-  Target,
-  UserPlus,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sparkles, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck } from "lucide-react";
 
 export interface CreateAction {
   label: string;
@@ -50,7 +29,7 @@ export interface NavItem {
   /** Other paths that belong to this item, so it stays highlighted on its records. */
   also?: string[];
   /** "due": what My day's "Do now" lists. The others: accounts in that section's backlog needing an owner on priority. */
-  badge?: "due" | "sales_sourcing" | "partner_sourcing";
+  badge?: "due" | "sales_sourcing" | "partner_sourcing" | "review";
   /** Only for admins and people with this permission. */
   capability?: string;
 }
@@ -87,6 +66,7 @@ export const NAV: NavGroup[] = [
   {
     label: "Engage",
     items: [
+      { label: "Review & send", icon: ClipboardCheck, to: "/review-send", badge: "review" },
       { label: "Sequences", icon: Repeat, to: "/sequences" },
       // The collateral reps share with buyers belongs with the outreach it goes into, not with the numbers.
       { label: "Data room", icon: Database, to: "/data-room" },

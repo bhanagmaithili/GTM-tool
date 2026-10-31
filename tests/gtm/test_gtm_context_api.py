@@ -64,8 +64,8 @@ async def test_a_contacts_context_has_everything_about_them_in_one_object(db_ses
     assert [(item["name"], item["buying_role"], item["status"]) for item in found["other_contacts"]] == [("Sam Fox", "economic_buyer", "ready")]
     assert [item["detail"] for item in found["signals"]] == ["New VP"]
     assert [(item["channel"], item["direction"], item["subject"], item["rep"]) for item in found["touches"]] == [("call", "out", None, "Ada Rep"), ("email", "in", "Re: Hello", None), ("email", "out", "Hello", "Ada Rep")]
-    assert found["replies"] == [{"date": (NOW - timedelta(days=4)).isoformat(), "category": "interested", "summary": "Interested", "text": "Tell me more"}]
-    assert found["calls"] == [{"date": (NOW - timedelta(days=3)).isoformat(), "disposition": "interested_follow_up_required", "ai_summary": "Asked about pricing"}]
+    assert found["replies"] == [{"date": (NOW - timedelta(days=4)).isoformat() + "Z", "category": "interested", "summary": "Interested", "text": "Tell me more"}]
+    assert found["calls"] == [{"date": (NOW - timedelta(days=3)).isoformat() + "Z", "disposition": "interested_follow_up_required", "ai_summary": "Asked about pricing"}]
     assert found["meetings"][0]["title"] == "Demo" and found["meetings"][0]["summary"] == "Good demo"
     assert found["stage_notes"][0]["to_stage"] == "demo_done"
     assert found["drafts"] == [] and found["engagement"] == []

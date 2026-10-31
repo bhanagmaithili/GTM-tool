@@ -25,7 +25,9 @@ from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
 
 FIELDS = ("kind", "wait_amount", "wait_unit", "email_mode", "subject", "body", "thread_reply", "ai_instructions", "title", "notes", "condition",
-          "instantly_campaign_id")  # fmt: skip
+          "instantly_campaign_id", "ai_draft", "goal", "send_via", "linkedin_category")  # fmt: skip
+# Everything made from now on is reviewed: nothing goes without a rep's click (spec section 21).
+NEW_ARE_REVIEWED = True
 
 
 def wait_words(amount: int, unit: str, first: bool) -> str:
@@ -37,6 +39,14 @@ def wait_words(amount: int, unit: str, first: bool) -> str:
 
 def summarize(step: Any, first: bool) -> str:
     kind = step.kind
+    if getattr(step, "ai_draft", False) and kind in ("email", "linkedin"):
+        what = "an email" if kind == "email" else "a LinkedIn connection request" if step.linkedin_category == "connection" else "a LinkedIn message"
+        what += ", drafted for each person for you to check"
+        if step.goal:
+            what += f": {step.goal}"
+        if step.condition:
+            what += f", only if {CONDITIONS.get(step.condition, step.condition)}"
+        return f"{wait_words(step.wait_amount, step.wait_unit, first)}, then {what}"
     if kind == "email":
         subject = (step.subject or "").strip()
         what = f"email “{subject}”" if subject else ("email (no subject yet)" if first else "a follow-up email in the same thread")
@@ -58,7 +68,9 @@ def problems(steps: list[Any]) -> list[list[str]]:
     emailed = False
     for step in steps:
         found: list[str] = []
-        if step.kind == "email":
+        if step.kind == "email" and getattr(step, "ai_draft", False):
+            emailed = True
+        elif step.kind == "email":
             if not (step.body or "").strip() and not (step.ai_instructions or "").strip():
                 found.append("Write the email, or let Zippy write it for each person.")
             if not emailed and not (step.subject or "").strip():
@@ -116,15 +128,22 @@ async def counts(session: AsyncSession, sequence_ids: list[uuid.UUID]) -> dict[u
     return out
 
 
+def closed_to_new(sequence: SequenceRecord, steps: list[tuple[str, str | None]]) -> bool:
+    """It sends something on its own, so the people in it finish and nobody new joins."""
+    return not sequence.reviewed and any(kind == "instantly" or (kind == "email" and mode != "review") for kind, mode in steps)
+
+
 async def summaries(session: AsyncSession, actor: Actor, sequences: list[SequenceRecord]) -> list[SequenceSummary]:
     ids = [s.id for s in sequences]
     tallies = await counts(session, ids)
     versions = {v.id: v.number for v in (await session.scalars(select(VersionRecord).where(VersionRecord.sequence_id.in_(ids)))).all()} if ids else {}
     live = [s.current_version_id or s.draft_version_id for s in sequences]
     kinds: dict[uuid.UUID, list[str]] = {}
-    for version_id, kind in (await session.execute(select(StepRecord.version_id, StepRecord.kind).where(
+    steps_by_version: dict[uuid.UUID, list[Any]] = {}
+    for version_id, kind, email_mode in (await session.execute(select(StepRecord.version_id, StepRecord.kind, StepRecord.email_mode).where(
             StepRecord.version_id.in_([v for v in live if v])).order_by(StepRecord.version_id, StepRecord.order))).all():  # fmt: skip
         kinds.setdefault(version_id, []).append(kind)
+        steps_by_version.setdefault(version_id, []).append((kind, email_mode))
     owners = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({s.owner_id for s in sequences})))).all()) if sequences else {}
     out = []
     for s in sequences:
@@ -134,7 +153,7 @@ async def summaries(session: AsyncSession, actor: Actor, sequences: list[Sequenc
             id=s.id, name=s.name, description=s.description, status=s.status, status_label=SEQUENCE_STATUSES.get(s.status, s.status), shared=s.shared,
             owner=PersonRef(id=s.owner_id, name=owners.get(s.owner_id, "Former teammate")), mine=s.owner_id == actor.user_id,
             kinds=version_kinds, step_count=len(version_kinds), version=versions.get(s.current_version_id) if s.current_version_id else None,
-            has_draft=s.draft_version_id is not None, people=PeopleCounts(**{k: v for k, v in t.items() if k in PeopleCounts.model_fields}),
+            has_draft=s.draft_version_id is not None, reviewed=s.reviewed, closed_to_new=closed_to_new(s, steps_by_version.get(s.current_version_id, [])), people=PeopleCounts(**{k: v for k, v in t.items() if k in PeopleCounts.model_fields}),
             replied=t.get("replied", 0), meetings=t.get("meeting_booked", 0), updated_at=s.updated_at,
         ))  # fmt: skip
     return out
@@ -180,6 +199,14 @@ async def _write_steps(session: AsyncSession, sequence: SequenceRecord, version:
     await session.flush()
     for order, raw in enumerate(steps):
         data = raw.model_dump() if isinstance(raw, StepIn) else dict(raw)
+        if sequence.reviewed:
+            if data["kind"] == "instantly":
+                raise Unprocessable("A reviewed sequence can't hand off to Instantly.")
+            data["ai_draft"] = bool(data.get("ai_draft", True)) and data["kind"] in ("email", "linkedin")
+            if data["kind"] == "email":
+                data["email_mode"], data["send_via"] = "review", data.get("send_via") or "gmail_api"
+        else:
+            data["ai_draft"] = False
         if data["kind"] == "email" and not data.get("email_mode"):
             data["email_mode"] = "auto"
         wait = int(data.get("wait_amount") or 0)
@@ -197,7 +224,7 @@ async def create(session: AsyncSession, actor: Actor, *, name: str, template: st
         raise Unprocessable("No such template.")
     now = utc_now_naive()
     sequence = SequenceRecord(id=uuid.uuid4(), name=name.strip(), description=description or TEMPLATES[template]["summary"] if template != "blank" else description,
-                              shared=shared, owner_id=actor.user_id, status="draft", settings={}, created_at=now, updated_at=now)  # fmt: skip
+                              shared=shared, reviewed=NEW_ARE_REVIEWED, owner_id=actor.user_id, status="draft", settings={}, created_at=now, updated_at=now)  # fmt: skip
     session.add(sequence)
     await session.flush()
     version = await _new_version(session, sequence, actor, TEMPLATES[template]["steps"])

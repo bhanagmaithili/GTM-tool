@@ -1,0 +1,176 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { ClipboardCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+
+import { TaskWork } from "@/features/tasks/TaskWork";
+import { useTaskWork } from "@/features/tasks/useTaskWork";
+import type { DraftCard } from "@/shared/api/generated/model";
+import { bulkApproveOutreachDrafts, getGetReviewCountQueryKey, getGetReviewPageQueryKey, useGetReviewPage } from "@/shared/api/generated/outreach/outreach";
+import { useListTeamMembers } from "@/shared/api/generated/team/team";
+import { isApiError } from "@/shared/api/http";
+import { formatNumber } from "@/shared/lib/format";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, Tag, toast } from "@/shared/ui";
+import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
+import { DraftRow } from "./DraftRow";
+
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function Section({ title, count, hint, children }: { title: string; count: number; hint?: string; children: ReactNode }) {
+  if (!count) return null;
+  return (
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
+        {title} <Tag className="tabular-nums">{formatNumber(count)}</Tag>
+        {hint ? <span className="text-xs font-normal text-fg-muted">{hint}</span> : null}
+      </h2>
+      <ul className="divide-y divide-line-subtle rounded-lg border border-line">{children}</ul>
+    </section>
+  );
+}
+
+/** Every step of a rep's campaigns that needs them: read it, change it, approve it. Nothing goes without this. */
+export default function ReviewSendPage() {
+  const queryClient = useQueryClient();
+  const [repId, setRepId] = useState<string | undefined>();
+  const query = useGetReviewPage({ tz: TZ, rep_id: repId }, { query: { refetchInterval: 20_000 } });
+  const data = query.data;
+  const { data: team } = useListTeamMembers({ query: { enabled: Boolean(data?.can_choose_rep), staleTime: 5 * 60_000 } });
+  const work = useTaskWork();
+  const [open, setOpen] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: getGetReviewPageQueryKey({ tz: TZ, rep_id: repId }) });
+    void queryClient.invalidateQueries({ queryKey: getGetReviewCountQueryKey({ tz: TZ }) });
+  }, [queryClient, repId]);
+
+  const workable = useMemo(() => [...(data?.replies ?? []), ...(data?.overdue ?? []), ...(data?.due_today ?? [])], [data]);
+  const cards = useMemo(() => new Map(workable.map((card) => [card.id, card])), [workable]);
+  // A card that's been dealt with leaves the page, and its tick goes with it.
+  useEffect(() => {
+    setSelected((current) => {
+      const kept = [...current].filter((id) => cards.has(id));
+      return kept.length === current.size ? current : new Set(kept);
+    });
+  }, [cards]);
+
+  const next = useCallback(
+    (after: string) => {
+      const index = workable.findIndex((card) => card.id === after);
+      const following = workable.slice(index + 1).find((card) => card.channel !== "call_task");
+      setOpen(following?.id ?? null);
+      refresh();
+    },
+    [refresh, workable],
+  );
+
+  const tick = (card: DraftCard, on: boolean) => {
+    setSelected((current) => {
+      const chosen = [...current].filter((id) => cards.get(id)?.channel === card.channel);
+      return new Set(on ? [...chosen, card.id] : chosen.filter((id) => id !== card.id));
+    });
+  };
+
+  const bulk = async () => {
+    try {
+      const result = await bulkApproveOutreachDrafts({ ids: [...selected] });
+      toast.success(`${formatNumber(result.approved)} approved`, { description: result.skipped.length ? `${result.skipped.length} left: ${result.skipped[0].reason}` : undefined });
+      setSelected(new Set());
+      refresh();
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "They weren't approved");
+    }
+  };
+
+  const row = (card: DraftCard, readOnly = false) => (
+    <DraftRow
+      key={card.id}
+      card={card}
+      open={open === card.id}
+      selected={selected.has(card.id)}
+      readOnly={readOnly}
+      onToggle={() => setOpen((current) => (current === card.id ? null : card.id))}
+      onTick={(on) => tick(card, on)}
+      onDone={() => next(card.id)}
+      onChanged={refresh}
+      onCall={() => work.setCall({ prospectId: card.contact.id, phone: card.contact.phone, cadenceTaskId: card.task_id ?? undefined, dialOnOpen: true })}
+    />
+  );
+
+  const nothing = data && !data.starts.length && !data.finished.length && !data.replies.length && !data.due_today.length && !data.overdue.length && !data.approved.length && !data.upcoming.length && !data.sent_today.length;
+  return (
+    <Page>
+      <PageHeader
+        icon={
+          <IconMark>
+            <ClipboardCheck />
+          </IconMark>
+        }
+        title="Review & send"
+        description="Every campaign step that needs you. Nothing goes without your click."
+        actions={
+          data?.can_choose_rep ? (
+            <Select aria-label="Whose steps" value={repId ?? ""} onChange={(event) => setRepId(event.target.value || undefined)} className="h-8 w-44">
+              <option value="">My steps</option>
+              {(team ?? []).map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </Select>
+          ) : null
+        }
+      />
+      <div className="flex flex-col gap-5 overflow-y-auto px-4 pt-4 pb-24 md:px-6">
+        {query.isLoading ? <Skeleton className="h-64" /> : null}
+        {query.error ? <ErrorState title="Review & send didn't load" action={<Button onClick={() => void query.refetch()}>Try again</Button>} /> : null}
+        {nothing ? <EmptyState title="Nothing waiting" description="Campaign steps land here as they come due, and a task appears here when an account's assigned to you." /> : null}
+        {data ? (
+          <>
+            <CampaignStarts starts={data.starts} onChanged={refresh} />
+            {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
+            <Section title="Replies to answer" count={data.replies.length}>
+              {data.replies.map((card) => row(card))}
+            </Section>
+            <Section title="Due today" count={data.due_today.length}>
+              {data.due_today.map((card) => row(card))}
+            </Section>
+            <Section title="Overdue" count={data.overdue.length}>
+              {data.overdue.map((card) => row(card))}
+            </Section>
+            <FinishedCampaigns finished={data.finished} onChanged={refresh} />
+            <Section title="Approved" count={data.approved.length} hint="They can be cancelled until they go.">
+              {data.approved.map((card) => row(card))}
+            </Section>
+            <Section title="Upcoming" count={data.upcoming.length}>
+              {data.upcoming.map((card) => row(card, true))}
+            </Section>
+            <Section title="Sent today" count={data.sent_today.length}>
+              {data.sent_today.map((card) => row(card, true))}
+            </Section>
+          </>
+        ) : null}
+      </div>
+      {selected.size ? (
+        <div role="toolbar" aria-label="Bulk actions" className="fixed bottom-5 left-1/2 z-[250] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-line bg-surface-raised px-2 py-1.5 text-sm shadow-card">
+          <span className="mr-1.5 font-medium whitespace-nowrap tabular-nums">{selected.size} selected</span>
+          <Button size="sm" variant="primary" onClick={() => void bulk()}>
+            Approve
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+            Clear
+          </Button>
+        </div>
+      ) : null}
+      <TaskWork
+        work={{
+          ...work,
+          setCall: (target) => {
+            work.setCall(target);
+            if (!target) refresh();
+          },
+        }}
+      />
+    </Page>
+  );
+}

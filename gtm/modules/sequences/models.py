@@ -19,6 +19,8 @@ class SequenceRecord(Base):
     name: Mapped[str] = mapped_column(String)
     description: Mapped[str | None] = mapped_column(Text)
     shared: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Nothing goes without a rep's click (spec section 21). Everything made from now on is.
+    reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
     owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     status: Mapped[str] = mapped_column(String(16), default="draft")
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
@@ -65,6 +67,8 @@ class StepRecord(Base):
     instantly_campaign_id: Mapped[str | None] = mapped_column(String)
     send_via: Mapped[str | None] = mapped_column(String)
     linkedin_category: Mapped[str | None] = mapped_column(String)
+    ai_draft: Mapped[bool] = mapped_column(Boolean, default=False)
+    goal: Mapped[str | None] = mapped_column(Text)
 
 
 class EnrollmentRecord(Base):
@@ -77,6 +81,8 @@ class EnrollmentRecord(Base):
     enrolled_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     sender_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     enrolled_at: Mapped[datetime] = mapped_column(DateTime)
+    # A waiting enrollment doesn't start before this (a nurture coming back).
+    start_after: Mapped[datetime | None] = mapped_column(DateTime)
     current_step: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String, default="active")
     completed_at: Mapped[datetime | None] = mapped_column(DateTime)

@@ -1,0 +1,91 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Inbox, PenLine, Send } from "lucide-react";
+import { useState } from "react";
+
+import type { OutreachSettings } from "@/shared/api/generated/model";
+import { getGetOutreachSettingsQueryKey, saveOutreachSettings, useGetOutreachSettings } from "@/shared/api/generated/outreach/outreach";
+import { isApiError } from "@/shared/api/http";
+import { ErrorState, Input, MultiSelect, Select, Skeleton, toast } from "@/shared/ui";
+import type { SectionProps } from "@/features/settings/sectionProps";
+import { NumberField } from "@/features/settings/ui/fields";
+import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+import { useDraft } from "@/features/settings/useDraft";
+
+const toList = (text: string) => text.split(/[\s,;]+/).map((part) => part.trim()).filter(Boolean); // prettier-ignore
+
+/** Campaigns' own rules: where they send from, when, how fast, and what every cold email ends with. */
+export function OutreachSection({ canEdit }: SectionProps) {
+  const queryClient = useQueryClient();
+  const query = useGetOutreachSettings();
+  const { draft, patch, dirty, discard } = useDraft<OutreachSettings>(query.data);
+  const [domains, setDomains] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (query.isLoading) return <Skeleton className="h-96" />;
+  if (query.error || !query.data || !draft) return <ErrorState title="Outreach settings didn't load" />;
+  const view = query.data;
+  const editable = canEdit && view.can_edit;
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { can_edit: _canEdit, templates: _templates, stages: _stages, ...body } = draft as typeof view;
+      queryClient.setQueryData(getGetOutreachSettingsQueryKey(), await saveOutreachSettings(body));
+      setDomains(null);
+      toast.success("Outreach saved");
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "Couldn't save that");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const saveBar = editable ? { dirty, saving, onSave: save, onDiscard: discard } : undefined;
+  return (
+    <div className="flex flex-col gap-4">
+      <SettingsCard title="Campaigns" icon={<PenLine aria-hidden className="size-4 text-fg-muted" />} description="What a new campaign starts from, and who it leaves alone." save={saveBar}>
+        <SettingRow label="Default template" description="What an assigned account's campaign starts from.">
+          <Select aria-label="Default template" value={draft.default_sequence_id ?? ""} disabled={!editable} onChange={(event) => patch({ default_sequence_id: event.target.value || null })} className="w-full sm:w-64">
+            {view.templates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.name}
+              </option>
+            ))}
+          </Select>
+        </SettingRow>
+        <SettingRow label="P.S. line" description="Added to every cold email, and not to replies. There's no unsubscribe link or postal address." stacked>
+          <Input aria-label="P.S. line" value={draft.ps_line} disabled={!editable} maxLength={500} onChange={(event) => patch({ ps_line: event.target.value })} />
+        </SettingRow>
+        <SettingRow label="Stages that keep someone out" description="Someone whose account has an open deal in one of these can't join a campaign.">
+          <MultiSelect label="Stages" options={view.stages.map((stage) => ({ value: stage.id, label: stage.label }))} value={draft.late_stages ?? []} onChange={(late_stages) => patch({ late_stages })} />
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Sending" icon={<Send aria-hidden className="size-4 text-fg-muted" />} description="When campaign emails go, in each contact's own time zone." save={saveBar}>
+        <SettingRow label="Send window" description="Monday to Friday.">
+          <span className="flex items-center gap-2 text-sm text-fg">
+            <Input type="time" aria-label="Send window start" value={draft.window_start} disabled={!editable} onChange={(event) => patch({ window_start: event.target.value })} className="w-28" />
+            to
+            <Input type="time" aria-label="Send window end" value={draft.window_end} disabled={!editable} onChange={(event) => patch({ window_end: event.target.value })} className="w-28" />
+          </span>
+        </SettingRow>
+        <SettingRow label="New people a day, per rep" description="Empty: whatever their inboxes can carry after follow-ups.">
+          <Input type="number" min={0} max={500} aria-label="New people a day, per rep" value={draft.new_per_day ?? ""} disabled={!editable} onChange={(event) => patch({ new_per_day: event.target.value === "" ? null : Number(event.target.value) })} className="w-24" />
+        </SettingRow>
+      </SettingsCard>
+      <SettingsCard title="Outreach inboxes" icon={<Inbox aria-hidden className="size-4 text-fg-muted" />} description="The domains reps' outreach inboxes live on, and how hard each one works." save={saveBar}>
+        <SettingRow label="Outreach domains" description="Never beacon.li." stacked>
+          <Input aria-label="Outreach domains" placeholder="getbeacon.io, trybeacon.co" value={domains ?? (draft.domains ?? []).join(", ")} disabled={!editable} onChange={(event) => { setDomains(event.target.value); patch({ domains: toList(event.target.value) }); }} /> {/* prettier-ignore */}
+        </SettingRow>
+        <SettingRow label="Emails a day, per inbox">
+          <NumberField label="Emails a day, per inbox" value={draft.inbox_cap} min={1} max={200} disabled={!editable} onChange={(inbox_cap) => patch({ inbox_cap })} />
+        </SettingRow>
+        <SettingRow label="Ramp, week 1" description="A day, for an inbox's first week after warm-up.">
+          <NumberField label="Ramp, week 1" value={draft.ramp_week_1} min={1} max={200} disabled={!editable} onChange={(ramp_week_1) => patch({ ramp_week_1 })} />
+        </SettingRow>
+        <SettingRow label="Ramp, week 2">
+          <NumberField label="Ramp, week 2" value={draft.ramp_week_2} min={1} max={200} disabled={!editable} onChange={(ramp_week_2) => patch({ ramp_week_2 })} />
+        </SettingRow>
+        <SettingRow label="Pause an inbox at" description="Bounces over 7 days, with at least 20 sends.">
+          <NumberField label="Pause an inbox at" value={Math.round(draft.bounce_pause_rate * 1000) / 10} min={0.5} max={20} unit="%" disabled={!editable} onChange={(percent) => patch({ bounce_pause_rate: percent / 100 })} />
+        </SettingRow>
+      </SettingsCard>
+    </div>
+  );
+}

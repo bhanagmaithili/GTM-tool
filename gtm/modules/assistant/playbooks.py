@@ -100,10 +100,9 @@ PLAYBOOKS = [
     Playbook("prospect_last_call", "Debrief my last call", "Debrief my last call with this prospect.",
              f"Use get_call with this prospect's id for their latest recorded call. {DEBRIEF}", "prospect", SALES),
     Playbook("prospect_email", "Write a first email", "Write a first email to this prospect.",
-             "Use get_prospect and their account. Under 120 words: a specific reason for writing, one line on how Beacon helps teams like "
-             "theirs, one easy ask. As a propose_email card.", "prospect", SALES),
+             "Use get_prospect and their account. Write it the way this team writes a new email, as a propose_email card.", "prospect", SALES),
     Playbook("prospect_linkedin", "Write a LinkedIn note", "Write a LinkedIn connection note for this prospect.",
-             "Use get_prospect and their account. Under 300 characters, specific, no pitch. Give the text in your answer (no card).", "prospect", SALES),
+             "Use get_prospect and their account. Write it the way this team writes a connection note, and give the text in your answer (no card).", "prospect", SALES),
     # Account page.
     Playbook("account_brief", "Brief me", "Brief me on this account.",
              "Use get_account. Give fit and intent, who we know and where they sit, open deals, the last touches, and the best next move.", "account"),

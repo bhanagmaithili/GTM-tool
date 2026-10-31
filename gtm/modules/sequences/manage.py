@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.sequences import engine, sending
 from gtm.modules.sequences.models import SequenceRecord, SettingsRecord, StepRecord
 from gtm.modules.sequences.schemas import MailboxHealth, SendingSettings, SendingView, SequenceDetail, SequencePatch
-from gtm.modules.sequences.service import FIELDS, _new_version, detail, get
+from gtm.modules.sequences.service import FIELDS, NEW_ARE_REVIEWED, _new_version, detail, get
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, Unprocessable
 from gtm.platform.identity import ADMIN_ROLES, UserRecord
@@ -42,7 +42,7 @@ async def clone(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID) -> 
     version_id = source.current_version_id or source.draft_version_id
     steps = list((await session.scalars(select(StepRecord).where(StepRecord.version_id == version_id).order_by(StepRecord.order))).all())
     now = utc_now_naive()
-    copy = SequenceRecord(id=uuid.uuid4(), name=f"{source.name} (copy)"[:200], description=source.description, shared=False, owner_id=actor.user_id,
+    copy = SequenceRecord(id=uuid.uuid4(), name=f"{source.name} (copy)"[:200], description=source.description, shared=False, reviewed=NEW_ARE_REVIEWED, owner_id=actor.user_id,
                           status="draft", settings=dict(source.settings or {}), created_at=now, updated_at=now)  # fmt: skip
     session.add(copy)
     await session.flush()

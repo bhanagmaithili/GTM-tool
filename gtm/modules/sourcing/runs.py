@@ -26,6 +26,9 @@ from gtm.modules.intent import sweep as intent_sweep
 from gtm.modules.intent import watchlist as intent_watchlist
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
 from gtm.modules.notifications import events as notification_events
+from gtm.modules.outreach import drafter as outreach_drafter
+from gtm.modules.outreach import tick as outreach_tick
+from gtm.modules.outreach.vocabulary import DRAFTER_SLOT
 from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
@@ -132,14 +135,21 @@ def _fail(run: StudioRunRecord, error: str, now: datetime) -> None:
     run.status, run.error, run.ended_at = "failed", error, now
 
 
+async def _after_failure(session: AsyncSession, run: StudioRunRecord) -> None:
+    """A run that ended without reaching ``finish``. What it was working on shouldn't look as if it's still going."""
+    if run.job_slot == PROSPECT_SLOT:
+        await prospect_results.note_failure(session, run)
+    elif run.job_slot == DRAFTER_SLOT:
+        await outreach_drafter.note_failure(session, run)
+
+
 async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, now: datetime) -> None:
     slot_row = await sourcing_settings.get_slot(session, run.job_slot)
     workflow_id = slot_row.studio_id
     run.workflow_id = workflow_id
     if not workflow_id:
         _fail(run, f"The {run.job_slot} slot has no Studio ID.", now)
-        if run.job_slot == PROSPECT_SLOT:
-            await prospect_results.note_failure(session, run)
+        await _after_failure(session, run)
         return
     try:
         if run.job_slot == INTENT_SLOT:
@@ -148,13 +158,14 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
             payload = await event_sweeps.build_payload(session, run, now.date())
         elif run.job_slot == PROSPECT_SLOT:
             payload = await prospect_payload.build(session, run, now)
+        elif run.job_slot == DRAFTER_SLOT:
+            payload = await outreach_drafter.build(session, run, now)
         else:
             payload = await build_payload(session, run, now.date())
         run.execution_id = await studio.start(workflow_id, payload)
     except StudioError as exc:
         _fail(run, str(exc), now)
-        if run.job_slot == PROSPECT_SLOT:
-            await prospect_results.note_failure(session, run)
+        await _after_failure(session, run)
         return
     run.status, run.started_at, run.error = "running", now, None
     if "known_domains" in payload:
@@ -194,6 +205,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         return
     if run.job_slot == PROSPECT_SLOT:
         await prospect_results.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
+        return
+    if run.job_slot == DRAFTER_SLOT:
+        await outreach_drafter.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     tally: ingest.Tally | None = None
     if output and run.ingested_at is None:
@@ -269,8 +283,7 @@ async def _give_up_on_stale(session: AsyncSession, now: datetime) -> None:
     for run in stale:
         run.status, run.ended_at, run.error = "failed", now, "The CRM couldn't process this run, so it stopped trying. The worker logs have the error."
         await notification_events.run_finished(session, run, failed=True, now=now)
-        if run.job_slot == PROSPECT_SLOT:
-            await prospect_results.note_failure(session, run)
+        await _after_failure(session, run)
     await session.commit()
 
 
@@ -322,6 +335,7 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     planned = await intent_schedule.plan_if_due(session, current, allowed=schedule_allowed(), sweep=intent_sweep.run)
     await event_sweeps.plan_due(session, current, allowed=schedule_allowed())
     await prospect_planning.plan_backlogged(session, current, allowed=schedule_allowed())
+    outreach = await outreach_tick.run(session, current, allowed=schedule_allowed())
     started = await _each(session, "queued", lambda run: _start(session, run, client, current), due_by=current)
     polled = await _each(session, "running", lambda run: _poll(session, run, client, current), due_by=current)
     await _give_up_on_stale(session, current)
@@ -330,4 +344,4 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     await review.fail_stale_transcripts(session, current)
     await stage_notes.fail_stale_transcripts(session, current)
     woken = await backlog.wake_snoozed(session, current.date())
-    return {"fired": fired, "intent_runs_planned": planned, "started": started, "polled": polled, "woken": woken, **reviewing}
+    return {"fired": fired, "intent_runs_planned": planned, "started": started, "polled": polled, "woken": woken, **outreach, **reviewing}

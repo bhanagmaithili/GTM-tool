@@ -3,13 +3,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import type { SequenceDetail, SequenceSettings } from "@/shared/api/generated/model";
-import { getGetSequenceDetailQueryKey, getListSequencesQueryKey, useGetSendingSettings, useUpdateSequence } from "@/shared/api/generated/sequences/sequences";
+import { getGetSequenceDetailQueryKey, getListSequencesQueryKey, useUpdateSequence } from "@/shared/api/generated/sequences/sequences";
 import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
 import { formatDate } from "@/shared/lib/format";
 import { Input, Select, Switch, Textarea, toast } from "@/shared/ui";
 import { people } from "./labels";
 import { daysText, effectiveRules } from "./rules";
+import { useWorkspaceRules } from "./useWorkspaceRules";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -30,7 +31,7 @@ const formOf = (detail: SequenceDetail): Form => ({
 /** The sequence's own name, sharing, sending hours and stop rules, and its versions. */
 export function SettingsTab({ detail }: { detail: SequenceDetail }) {
   const queryClient = useQueryClient();
-  const workspace = useGetSendingSettings({ query: { staleTime: 5 * 60_000 } }).data?.settings;
+  const workspace = useWorkspaceRules(detail);
   const { draft, patch, dirty, discard, commit } = useDraft<Form>(formOf(detail));
   const update = useUpdateSequence();
   if (!draft) return null;
@@ -60,7 +61,7 @@ export function SettingsTab({ detail }: { detail: SequenceDetail }) {
       <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
         <SettingsCard
           title="This sequence"
-          description="Its own rules come first; anything left to the workspace follows Settings → Sequences."
+          description={`Its own rules come first; anything left to the workspace follows Settings → ${detail.reviewed ? "Outreach" : "Sequences"}.`}
           readOnlyNote={readOnly ? `Only ${detail.owner?.name ?? "its owner"} or an admin changes these.` : undefined}
           save={{ dirty, saving: update.isPending, onSave: () => void save(), onDiscard: discard }}
         >
@@ -75,7 +76,7 @@ export function SettingsTab({ detail }: { detail: SequenceDetail }) {
           </SettingRow>
           <SettingRow
             label="Its own sending hours"
-            description={own ? "In each person's time zone." : `Off: the workspace's ${daysText(base.days)}, ${base.start}–${base.end}.`}
+            description={own ? "In each person's time zone." : `Off: ${detail.reviewed ? "Settings → Outreach's" : "the workspace's"} ${daysText(base.days)}, ${base.start}–${base.end}.`}
           >
             <Switch
               label="Its own sending hours"
@@ -109,6 +110,11 @@ export function SettingsTab({ detail }: { detail: SequenceDetail }) {
                   })}
                 </div>
               </div>
+            </SettingRow>
+          ) : null}
+          {detail.reviewed ? (
+            <SettingRow label="This campaign's own prompt" description="Optional. Anything its drafts should do beyond Settings → Prompts." stacked>
+              <Textarea aria-label="This campaign's own prompt" rows={3} maxLength={4000} value={s.general_prompt ?? ""} onChange={(event) => set({ general_prompt: event.target.value || null })} placeholder="Say, this one's for existing Beacon champions who changed jobs, so open with that" />
             </SettingRow>
           ) : null}
           <SettingRow label="When someone replies" description="A reply always stops that person.">

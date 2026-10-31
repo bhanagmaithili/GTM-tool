@@ -1,0 +1,15 @@
+"""Campaigns' share of the minute: people waiting for room, new signals, and anything that needs writing."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.outreach import campaign, drafter, signals
+
+
+async def run(session: AsyncSession, now: datetime, *, allowed: bool) -> dict[str, int]:
+    released = await campaign.release_queued(session, now)
+    handled = await signals.scan(session, now) if allowed else 0
+    planned = await drafter.plan(session, now, allowed=allowed)
+    return {"campaigns_released": released, "signals_handled": handled, "draft_runs_planned": planned}

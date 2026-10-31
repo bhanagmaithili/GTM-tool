@@ -10,6 +10,8 @@ import type { PeopleCounts } from './peopleCounts';
 import type { SequenceSummaryVersion } from './sequenceSummaryVersion';
 
 export interface SequenceSummary {
+  /** It sends on its own, so the people in it finish and nobody new joins. */
+  closed_to_new?: boolean;
   description: SequenceSummaryDescription;
   has_draft: boolean;
   id: string;
@@ -21,6 +23,8 @@ export interface SequenceSummary {
   owner: SequenceSummaryOwner;
   people: PeopleCounts;
   replied: number;
+  /** Nothing goes without a rep's click. */
+  reviewed?: boolean;
   shared: boolean;
   status: string;
   status_label: string;

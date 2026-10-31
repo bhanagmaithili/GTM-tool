@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules
-from gtm.modules.sequences.models import EnrollmentRecord, RunRecord
+from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
 from gtm.modules.sequences.schemas import EnrollmentView, RunEdit
 from gtm.modules.sequences.views import enrollment_view
 from gtm.modules.sequences.vocabulary import REPLY_TONES
@@ -36,6 +36,13 @@ async def run_for(session: AsyncSession, actor: Actor, run_id: uuid.UUID) -> tup
     if run is None:
         raise NotFound("No such step.")
     return run, await enrollment_for(session, actor, run.enrollment_id)
+
+
+async def _not_reviewed(session: AsyncSession, enrollment: EnrollmentRecord) -> None:
+    """A reviewed campaign's words go through Review & send, so nothing here can send around it."""
+    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+    if sequence is not None and sequence.reviewed:
+        raise Unprocessable("This campaign's steps are checked and sent from Review & send.")
 
 
 async def _done(session: AsyncSession, enrollment: EnrollmentRecord) -> EnrollmentView:
@@ -73,6 +80,7 @@ async def tone(session: AsyncSession, actor: Actor, enrollment_id: uuid.UUID, va
 async def edit(session: AsyncSession, actor: Actor, run_id: uuid.UUID, body: RunEdit) -> EnrollmentView:
     """Change one person's email before it goes: it's theirs from now on (the step's own words stay for everyone else)."""
     run, enrollment = await run_for(session, actor, run_id)
+    await _not_reviewed(session, enrollment)
     if run.kind != "email" or run.status not in ("scheduled", "waiting", "attention"):
         raise Unprocessable("Only an email that hasn't gone yet can change.")
     if not body.body.strip():
@@ -86,6 +94,7 @@ async def edit(session: AsyncSession, actor: Actor, run_id: uuid.UUID, body: Run
 async def send(session: AsyncSession, actor: Actor, run_id: uuid.UUID) -> EnrollmentView:
     """Approve an email to go now: it leaves within a minute, through the same checks as every send."""
     run, enrollment = await run_for(session, actor, run_id)
+    await _not_reviewed(session, enrollment)
     if run.kind != "email" or run.status not in ("waiting", "attention", "scheduled"):
         raise Unprocessable("This email has already gone or can't be sent.")
     if enrollment.status != "active":
@@ -104,6 +113,7 @@ async def skip(session: AsyncSession, actor: Actor, run_id: uuid.UUID) -> Enroll
 
 async def retry(session: AsyncSession, actor: Actor, run_id: uuid.UUID) -> EnrollmentView:
     run, enrollment = await run_for(session, actor, run_id)
+    await _not_reviewed(session, enrollment)
     if run.status not in ("attention", "failed"):
         raise Unprocessable("Only a step that needs you can be tried again.")
     run.status, run.due_at, run.attention, run.attempts = "scheduled", engine.now_utc(), None, 0

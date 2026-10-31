@@ -1,0 +1,153 @@
+"""Starting and finishing campaigns (spec 21.4 and 21.8): a task when an account's assigned, a queue when the day's full, and a choice at the end."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.outreach import capacity, settings as outreach_settings_module
+from gtm.modules.outreach import system_tasks
+from gtm.modules.outreach.schemas import CampaignStart, FinishedCampaign, StartCampaign, StartContact, StartResult, TemplateOption
+from gtm.modules.outreach.system_tasks import tasks
+from gtm.modules.outreach.vocabulary import FINISHED_ACTION, REENROLL_AFTER_DAYS, START_ACTION, TASK_SOURCE
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences import engine, enroll, rules
+from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
+from gtm.modules.sequences.schemas import EnrollIn
+from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+
+_e = EnrollmentRecord
+_p = ProspectRecord
+_PRESELECTED = frozenset({"economic_buyer", "champion"})
+
+
+async def on_assigned(session: AsyncSession, row: SourcingAccountRecord, now: datetime) -> None:
+    """One task for the rep the account's just gone to. It lists who's ready, and they choose who starts."""
+    if row.company_id is None or row.assigned_ae_id is None:
+        return
+    people = (await session.scalars(select(_p).where(_p.company_id == row.company_id, _p.prospect_status == "ready", _p.do_not_contact.is_(False)).order_by(_p.rank.asc().nulls_last()))).all()
+    await system_tasks.add(
+        session, action=START_ACTION, title=f"Start campaign for {row.company_name}", description="\n".join(f"{person.name}{f' ({person.title})' if person.title else ''}" for person in people) or "No ready contacts yet.", entity_type="company",
+        entity_id=row.company_id, assigned_to=row.assigned_ae_id, payload={"sourcing_account_id": str(row.id)}, system_key=f"start_campaign:{row.company_id}:{row.assigned_ae_id}", now=now,
+    )  # fmt: skip
+
+
+async def _open_tasks(session: AsyncSession, rep_id: uuid.UUID, action: str) -> list:
+    return list((await session.execute(select(tasks).where(tasks.c.source == TASK_SOURCE, tasks.c.status == "open", tasks.c.recommended_action == action, tasks.c.assigned_to_id == rep_id).order_by(tasks.c.created_at))).all())
+
+
+async def starts_for(session: AsyncSession, actor: Actor, rep_id: uuid.UUID) -> list[CampaignStart]:
+    rows = await _open_tasks(session, rep_id, START_ACTION)
+    if not rows:
+        return []
+    template = await outreach_settings_module.default_sequence(session, actor)
+    templates = await outreach_settings_module.reviewed_templates(session, actor)
+    conf = await engine.settings(session)
+    found = []
+    for task in rows:
+        company = await session.get(AccountRecord, task.entity_id)
+        if company is None:
+            continue
+        people = (await session.scalars(select(_p).where(_p.company_id == company.id, _p.prospect_status == "ready").order_by(_p.rank.asc().nulls_last(), func.lower(_p.first_name)))).all()
+        checks = {check.prospect_id: check for check in await rules.checks(session, actor_id=actor.user_id, is_admin=actor.is_admin, prospect_ids=[person.id for person in people], emails=False, settings=conf, reviewed=True)} if people else {}
+        found.append(CampaignStart(
+            task_id=task.id, company_id=company.id, company_name=company.name, template=TemplateOption(id=template.id, name=template.name), templates=templates,
+            contacts=[
+                StartContact(id=person.id, name=person.name, title=person.title, buying_role=person.buying_role, ticked=checks[person.id].ok and person.buying_role in _PRESELECTED, ok=checks[person.id].ok, reason=checks[person.id].reason, note=checks[person.id].note)
+                for person in people
+            ],
+        ))  # fmt: skip
+    return found
+
+
+async def finished_for(session: AsyncSession, rep_id: uuid.UUID) -> list[FinishedCampaign]:
+    found = []
+    for task in await _open_tasks(session, rep_id, FINISHED_ACTION):
+        contact = await session.get(_p, task.entity_id)
+        if contact is None:
+            continue
+        company = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
+        found.append(FinishedCampaign(task_id=task.id, contact_id=contact.id, contact_name=contact.name, company_name=company.name if company else None))
+    return found
+
+
+async def _task_for(session: AsyncSession, actor: Actor, task_id: uuid.UUID, action: str):
+    task = (await session.execute(select(tasks).where(tasks.c.id == task_id, tasks.c.source == TASK_SOURCE, tasks.c.recommended_action == action, tasks.c.status == "open"))).first()
+    if task is None:
+        raise NotFound("That's already been dealt with.")
+    if not actor.is_admin and task.assigned_to_id != actor.user_id:
+        raise Forbidden("This is someone else's to decide.")
+    return task
+
+
+async def start(session: AsyncSession, actor: Actor, task_id: uuid.UUID, body: StartCampaign, now: datetime) -> StartResult:
+    task = await _task_for(session, actor, task_id, START_ACTION)
+    sequence_id = body.sequence_id or (await outreach_settings_module.default_sequence(session, actor)).id
+    sequence = await session.get(SequenceRecord, sequence_id)
+    if sequence is None or not sequence.reviewed:
+        raise Unprocessable("Pick a reviewed sequence.")
+    result = await enroll.enroll(session, actor, sequence_id, EnrollIn(prospect_ids=body.contact_ids))
+    if not result.enrolled and not result.queued:
+        raise Unprocessable(" ".join(f"{item.name}: {item.reason}" for item in result.skipped[:3]) or "Nobody could join.")
+    await system_tasks.close(session, now=now, status="completed", task_id=task.id)
+    await session.commit()
+    return StartResult(enrolled=result.enrolled, queued=result.queued, skipped=[f"{item.name}: {item.reason}" for item in result.skipped])
+
+
+async def dismiss_start(session: AsyncSession, actor: Actor, task_id: uuid.UUID, now: datetime) -> None:
+    task = await _task_for(session, actor, task_id, START_ACTION)
+    await system_tasks.close(session, now=now, status="dismissed", task_id=task.id)
+    await session.commit()
+
+
+async def decide_finished(session: AsyncSession, actor: Actor, task_id: uuid.UUID, choice: str, now: datetime) -> None:
+    """Nurture brings them back to the same campaign in 90 days, by itself. Close leaves it there."""
+    task = await _task_for(session, actor, task_id, FINISHED_ACTION)
+    if choice == "nurture":
+        payload = task.action_payload if isinstance(task.action_payload, dict) else {}
+        sequence = await session.get(SequenceRecord, uuid.UUID(str(payload.get("sequence_id"))))
+        contact = await session.get(_p, task.entity_id)
+        if sequence is None or sequence.current_version_id is None or contact is None:
+            raise Unprocessable("That campaign isn't there any more.")
+        if not await session.scalar(select(_e.id).where(_e.contact_id == contact.id, _e.status.in_(("active", "paused", "queued"))).limit(1)):
+            account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
+            session.add(_e(
+                id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, version_id=sequence.current_version_id, enrolled_by=actor.user_id, sender_id=task.assigned_to_id or actor.user_id, enrolled_at=now, current_step=0, status="queued",
+                start_after=now + timedelta(days=REENROLL_AFTER_DAYS), timezone=capacity.timezone_for(contact, account),
+            ))  # fmt: skip
+    await system_tasks.close(session, now=now, status="completed", task_id=task.id)
+    await session.commit()
+
+
+async def release_queued(session: AsyncSession, now: datetime) -> int:
+    """People waiting start in the order they were added, as each rep's day has room. Follow-ups already took theirs."""
+    rows = (await session.scalars(
+        select(_e).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).where(_e.status == "queued", SequenceRecord.status == "active", (_e.start_after.is_(None)) | (_e.start_after <= now)).order_by(_e.enrolled_at, _e.id).limit(200).with_for_update(of=_e, skip_locked=True)
+    )).all()  # fmt: skip
+    if not rows:
+        await session.commit()
+        return 0
+    conf = await engine.settings(session)
+    released = 0
+    full: set[uuid.UUID | None] = set()
+    for enrollment in rows:
+        if enrollment.sender_id in full:
+            continue
+        if enrollment.sender_id is None or await capacity.room_today(session, enrollment.sender_id, conf, now) <= 0:
+            full.add(enrollment.sender_id)
+            continue
+        if (reason := await rules.stop_now(session, enrollment, conf)) is not None:
+            enrollment.status = "active"
+            await engine.end(session, enrollment, reason, now=now)
+            continue
+        enrollment.status, enrollment.enrolled_at, enrollment.start_after = "active", now, None
+        await session.flush()
+        await engine.schedule_next(session, enrollment, after=0, base=now, conf=conf)
+        released += 1
+    await session.commit()
+    return released

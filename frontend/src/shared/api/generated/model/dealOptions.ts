@@ -6,7 +6,7 @@
  */
 import type { PicklistOption } from './picklistOption';
 import type { DealOptionsFunnel } from './dealOptionsFunnel';
-import type { StageOption } from './stageOption';
+import type { GtmModulesDealsSchemasStageOption } from './gtmModulesDealsSchemasStageOption';
 
 export interface DealOptions {
   close_reasons: PicklistOption[];
@@ -24,7 +24,7 @@ export interface DealOptions {
   priorities: PicklistOption[];
   sources: PicklistOption[];
   stage_rules: PicklistOption[];
-  stages: StageOption[];
+  stages: GtmModulesDealsSchemasStageOption[];
   tags: string[];
   use_cases: PicklistOption[];
   visible_cards: string[];

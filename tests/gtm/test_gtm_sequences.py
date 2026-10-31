@@ -5,10 +5,11 @@ import json
 import uuid
 from datetime import date, datetime, timedelta
 
+import pytest
 from sqlalchemy import select, text, update
 
 from app.services.sequences import complete_cadence_step, skip_cadence_step
-from gtm.modules.sequences import engine, inbound, sending
+from gtm.modules.sequences import engine, enroll as enroll_module, inbound, manage, sending, service
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
 from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
 
@@ -17,6 +18,20 @@ CALL = {"kind": "call", "wait_amount": 0, "wait_unit": "business_days", "title":
 EMAIL = {"kind": "email", "wait_amount": 0, "wait_unit": "business_days", "email_mode": "auto", "subject": "Hi {{first_name}}",
          "body": "Hello {{first_name}} at {{company}}.\n\n{{sender_first_name}}"}  # fmt: skip
 FOLLOW_UP = {**EMAIL, "subject": None, "body": "Following up, {{first_name}}.", "wait_amount": 1, "wait_unit": "hours"}
+
+
+@pytest.fixture(autouse=True)
+def automatic_sequences(monkeypatch):
+    """These are about the engine people already in an automatic sequence still run on. New sequences are reviewed; see test_gtm_outreach."""
+
+    async def open_to_everyone(session, sequence):
+        return False
+
+    monkeypatch.setattr(service, "NEW_ARE_REVIEWED", False)
+    monkeypatch.setattr(manage, "NEW_ARE_REVIEWED", False)
+    monkeypatch.setattr(enroll_module, "closed_to_new_people", open_to_everyone)
+
+
 
 
 async def live(api, headers, steps, *, name="Outbound", settings=None) -> str:
@@ -369,6 +384,33 @@ async def test_a_zippy_draft_waits_for_the_rep_even_on_a_step_that_sends_on_its_
     assert run.status == "waiting" and run.task_id is not None and run.body.startswith("Hi Ada")
     sent = (await api.post(f"/api/v2/sequences/runs/{run.id}/send", headers=rep)).json()
     assert sent["runs"][0]["status"] == "queued"
+
+
+async def test_a_zippy_draft_follows_the_teams_prompts(api, db_session, gtm_app):
+    from types import SimpleNamespace
+
+    from gtm.platform import ai
+
+    asked = []
+
+    class Messages:
+        async def create(self, **kwargs):
+            asked.append(kwargs["messages"][0]["content"])
+            text_block = SimpleNamespace(type="text", text='{"subject": "Onboarding", "body": "Is onboarding slow at Acme?"}')
+            return SimpleNamespace(content=[text_block], usage=SimpleNamespace(input_tokens=120, output_tokens=40))
+
+    gtm_app.dependency_overrides[ai.claude_client] = lambda: SimpleNamespace(messages=Messages())
+    admin = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
+    assert (await api.put("/api/v2/prompts/voice", json={"instructions": "Sound like a neighbour"}, headers=admin)).status_code == 200
+    assert (await api.put("/api/v2/prompts/email_new", json={"instructions": "Open with a question", "samples": ["Is onboarding slow?"]}, headers=admin)).status_code == 200
+    rep_id = await make_user(db_session, role="sdr")
+    rep = bearer(token_for(rep_id, "sdr"))
+    sequence_id = await live(api, rep, [{**EMAIL, "body": None, "ai_instructions": "Ask about their onboarding."}])
+    prospect = await make_prospect(db_session, await make_account(db_session, name="Acme"), first_name="Ada", sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)]}, headers=rep)
+    run, = await runs_of(db_session, prospect)
+    assert (await api.post("/api/v2/sequences/drafts", json={"run_ids": [str(run.id)]}, headers=rep)).status_code == 200
+    assert "Sound like a neighbour" in asked[0] and "Open with a question" in asked[0] and "Is onboarding slow?" in asked[0] and "Ask about their onboarding." in asked[0]
 
 
 async def test_spacing_the_starts_applies_without_treating_them_as_one_account(api, db_session):

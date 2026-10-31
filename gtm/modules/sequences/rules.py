@@ -17,7 +17,7 @@ from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.deals import stages
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord
-from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT
+from gtm.modules.sequences.vocabulary import OPEN_ENROLLMENT, outreach_settings
 from gtm.platform.identity import UserRecord
 
 _deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID), column("stage", String),
@@ -93,6 +93,16 @@ class Check:
     name: str
     ok: bool
     reason: str | None = None
+    # Something to know that doesn't stop them joining.
+    note: str | None = None
+
+
+SENDABLE_GRADES = frozenset({"A", "B"})
+
+
+def can_be_emailed(contact: Any) -> bool:
+    """A campaign only emails an address graded A or B that hasn't bounced (spec 20.5)."""
+    return bool((contact.email or "").strip()) and contact.email_grade in SENDABLE_GRADES and contact.email_status != "bounced" and not contact.do_not_contact
 
 
 def may_enroll(actor_id: uuid.UUID, is_admin: bool, contact: ProspectRecord, account: AccountRecord | None) -> bool:
@@ -102,7 +112,7 @@ def may_enroll(actor_id: uuid.UUID, is_admin: bool, contact: ProspectRecord, acc
 
 
 async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, prospect_ids: list[uuid.UUID], emails: bool,
-                 settings: dict, send_as: str | None = None) -> list[Check]:  # fmt: skip
+                 settings: dict, send_as: str | None = None, reviewed: bool = False) -> list[Check]:  # fmt: skip
     """Whether each person can join a sequence now, and if not, why, in plain words. A teammate's recent touch blocks
     them; the touches of whoever would send (the actor, or the SDR or AE an admin sends as) don't."""
     contacts = {c.id: c for c in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(prospect_ids)))).all()}
@@ -114,12 +124,13 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
     )).all())  # fmt: skip
     pipeline = await stages.load(session)
     open_deals = (await session.execute(
-        select(_deals.c.company_id, _deals.c.assigned_to_id, _deals.c.name).where(
+        select(_deals.c.company_id, _deals.c.assigned_to_id, _deals.c.name, _deals.c.stage).where(
             _deals.c.company_id.in_(account_ids), _deals.c.deleted_at.is_(None), _deals.c.stage.not_in(pipeline.closed_ids))
     )).all() if account_ids else []  # fmt: skip
     deals_by_account: dict[uuid.UUID, list[Any]] = {}
     for row in open_deals:
         deals_by_account.setdefault(row.company_id, []).append(row)
+    late_stages = set(outreach_settings(settings)["late_stages"])
     days = int(settings.get("recent_contact_days") or 0)
     recent: dict[uuid.UUID, list[Any]] = {}
     if days > 0:
@@ -146,12 +157,19 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
         deals = deals_by_account.get(contact.company_id, []) if contact.company_id else []
         sender = sender_for(actor_id, is_admin, send_as, contact, account)
         touched = sorted((r for r in recent.get(prospect_id, []) if r.created_by_id != sender), key=lambda r: r.at, reverse=True)
-        reason = None
+        reason = note = None
+        stop = contact_stop(contact)
+        if reviewed:
+            # A bad address only costs them the email steps, and the rest of the campaign can still reach them.
+            stop = None if stop == "bounced" else stop
+            if (contact.email or "").strip() and not can_be_emailed(contact) or not (contact.email or "").strip():
+                note = "No A or B email, so the email steps are skipped."
+        late = next((deal for deal in deals if deal.stage in late_stages), None) if reviewed else None
         if not may_enroll(actor_id, is_admin, contact, account):
             reason = "Only their AE or SDR, or an admin, can add them."
         elif prospect_id in busy:
             reason = f"Already in “{busy[prospect_id]}”."
-        elif stop := contact_stop(contact):
+        elif stop:
             reason = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
                       "meeting_booked": "A meeting is already booked.", "not_interested": "Marked not interested.",
                       "replied": "They've already replied."}[stop]  # fmt: skip
@@ -161,11 +179,13 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = "In an Instantly campaign."
         elif account is not None and (account.account_status or "").lower() in INACTIVE_STATUSES:
             reason = "Their account is set aside."
+        elif late is not None:
+            reason = f"Their account has a deal in a late stage ({late.name})."
         elif deals and not any(d.assigned_to_id == actor_id for d in deals):
             reason = f"Their account has an open deal ({deals[0].name})."
         elif touched:
             reason = f"{names.get(touched[0].created_by_id, 'A teammate')} contacted them on {touched[0].at:%d %b}."
-        out.append(Check(prospect_id, name, reason is None, reason))
+        out.append(Check(prospect_id, name, reason is None, reason, note if reason is None else None))
     return out
 
 

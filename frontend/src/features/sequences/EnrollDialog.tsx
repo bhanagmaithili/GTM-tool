@@ -89,7 +89,8 @@ export function EnrollDialog({ sequence, prospectIds, resolve, account, onClose,
         data: { prospect_ids: ids, send_as: sendAs, start_at: later && start ? new Date(start).toISOString() : null, stagger_days: ids.length > 1 ? stagger : 0, as_account: together },
       });
       const reasons = [...new Set(result.skipped.map((row) => row.reason).filter(Boolean))].slice(0, 2).join("; ");
-      toast.success(`${people(result.enrolled)} added to ${name}`, { description: result.skipped.length ? `${result.skipped.length} skipped: ${reasons}` : undefined });
+      const waiting = result.queued ? `${people(result.queued)} waiting for room in the day.` : "";
+      toast.success(`${people(result.enrolled)} added to ${name}`, { description: [waiting, result.skipped.length ? `${result.skipped.length} skipped: ${reasons}` : ""].filter(Boolean).join(" ") || undefined });
       refresh({ sequenceId, prospectId: ids.length === 1 ? ids[0] : null });
       onDone?.();
       onClose();

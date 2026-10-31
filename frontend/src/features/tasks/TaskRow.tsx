@@ -13,6 +13,9 @@ import { useRefreshTasks, type TaskActions } from "./useTaskActions";
 
 const RECORD_ICON = { contact: User, deal: Handshake, company: Building2 } as const;
 
+// A campaign's tasks are decided on Review & send, where the choices are.
+const CAMPAIGN_ACTIONS = new Set(["start_campaign", "campaign_finished", "add_signal_touch"]);
+
 interface Props {
   task: TaskItem;
   now: Date;
@@ -112,7 +115,12 @@ export function TaskRow({ task, now, actions, onOpen, onCall, onTouch, selection
         {open && task.kind === "sequence" && task.step ? (
           <StepActionButton step={task.step} taskId={task.id} prospectId={task.prospect?.id} onCall={() => onCall(task)} onTouch={(channel, _id, initial) => onTouch(channel, task, initial)} onChanged={() => refresh(task.id)} />
         ) : null}
-        {open && task.kind === "suggested" && task.recommended_action && task.can_manage ? (
+        {open && task.kind === "suggested" && task.recommended_action && CAMPAIGN_ACTIONS.has(task.recommended_action) ? (
+          <Button size="sm" asChild>
+            <Link to="/review-send">Open Review & send</Link>
+          </Button>
+        ) : null}
+        {open && task.kind === "suggested" && task.recommended_action && !CAMPAIGN_ACTIONS.has(task.recommended_action) && task.can_manage ? (
           <Button size="sm" onClick={() => void actions.accept(task.id)}>
             <Sparkles /> Do it
           </Button>

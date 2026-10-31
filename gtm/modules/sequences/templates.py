@@ -7,15 +7,43 @@ from typing import Any
 def _email(wait: int, subject: str | None, body: str, *, mode: str = "auto", unit: str = "business_days") -> dict[str, Any]:
     # No subject: a follow-up in the same thread as the email before it.
     return {"kind": "email", "wait_amount": wait, "wait_unit": unit, "email_mode": mode, "subject": subject, "body": body,
-            "thread_reply": subject is None}  # fmt: skip
+            "thread_reply": subject is None, "ai_draft": False}  # fmt: skip
 
 
 def _task(kind: str, wait: int, title: str, notes: str = "", condition: str | None = None, unit: str = "business_days") -> dict[str, Any]:
-    return {"kind": kind, "wait_amount": wait, "wait_unit": unit, "title": title, "notes": notes, "condition": condition}
+    return {"kind": kind, "wait_amount": wait, "wait_unit": unit, "title": title, "notes": notes, "condition": condition, "ai_draft": False}
+
+
+def _drafted(kind: str, wait: int, goal: str, *, category: str | None = None, condition: str | None = None, thread_reply: bool = True) -> dict[str, Any]:
+    """A step Studio writes for each person, and a rep checks."""
+    return {"kind": kind, "wait_amount": wait, "wait_unit": "business_days", "goal": goal, "ai_draft": True, "linkedin_category": category, "condition": condition, "thread_reply": thread_reply}
+
+
+def _call(wait: int, title: str, notes: str = "") -> dict[str, Any]:
+    return _task("call", wait, title, notes)
+
+
+BEACON_19_DAY = "beacon_19_day"
 
 
 TEMPLATES: dict[str, dict[str, Any]] = {
     "blank": {"name": "New sequence", "summary": "Start from nothing and add the steps you want.", "steps": []},
+    BEACON_19_DAY: {
+        "name": "Beacon 19-day",
+        "summary": "Ten touches over 19 working days across LinkedIn, email and calls, each drafted for the person and checked by the rep.",
+        "steps": [
+            _drafted("linkedin", 0, "A short connection note. An empty note is fine for C-level.", category="connection"),
+            _drafted("email", 0, "New thread: their pain, and one signal or research point.", thread_reply=False),
+            _call(1, "Call {{first_name}}", "Mention the email."),
+            _drafted("linkedin", 1, "A short message following up on the connection.", category="dm", condition="linkedin_connected"),
+            _drafted("email", 2, "A reply in the same thread, adding one useful point."),
+            _call(2, "Call {{first_name}} again", "A voicemail is fine."),
+            _drafted("linkedin", 2, "A new angle: a case study, an event or a post.", category="dm", condition="linkedin_connected"),
+            _drafted("email", 3, "A new thread with a different angle.", thread_reply=False),
+            _call(3, "Call {{first_name}} one more time"),
+            _drafted("email", 4, "A reply in the same thread that closes the loop."),
+        ],
+    },
     "enterprise_outbound": {
         "name": "Enterprise cold outbound",
         "summary": "Seven touches over three weeks: LinkedIn, email and calls, with a polite close.",

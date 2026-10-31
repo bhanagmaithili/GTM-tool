@@ -17,11 +17,14 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.outreach import making as outreach_making
+from gtm.modules.outreach import system_tasks
+from gtm.modules.outreach.vocabulary import FINISHED_ACTION
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import rules, timing
 from gtm.modules.sequences.merge import render, values_for
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, SettingsRecord, StepRecord
-from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, OPEN_RUN
+from gtm.modules.sequences.vocabulary import DEFAULT_SETTINGS, KINDS, LINKEDIN_CONNECTED, MANUAL_KINDS, OPEN_ENROLLMENT, OPEN_RUN, outreach_settings
 from gtm.platform.identity import UserRecord
 
 tasks = table(
@@ -44,6 +47,15 @@ async def settings(session: AsyncSession) -> dict[str, Any]:
     analytics = await session.scalar(select(_workspace.c.analytics_settings).where(_workspace.c.id == 1))
     tz = analytics.get("workspace_timezone") if isinstance(analytics, dict) else None
     return {**DEFAULT_SETTINGS, **stored, "workspace_timezone": tz or "UTC"}
+
+
+def window_of(conf: dict, sequence: SequenceRecord | None, tz_name: str | None) -> timing.Window:
+    """When this sequence works for someone: its own hours, else for a reviewed campaign the Outreach settings', else the workspace's."""
+    overrides = dict(sequence.settings or {}) if sequence else {}
+    if sequence is not None and sequence.reviewed:
+        outreach = outreach_settings(conf)
+        overrides = {"window_start": outreach["window_start"], "window_end": outreach["window_end"], "days": outreach["days"], **{k: v for k, v in overrides.items() if v not in (None, "", [])}}
+    return timing.window_for(conf, overrides, tz_name)
 
 
 async def steps_of(session: AsyncSession, version_id: uuid.UUID | None) -> list[StepRecord]:
@@ -115,27 +127,40 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
     contact, _account, _sender = await person(session, enrollment)
     sequence = await session.get(SequenceRecord, enrollment.sequence_id)
     tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
-    window = timing.window_for(conf, sequence.settings if sequence else None, enrollment.timezone)
+    window = window_of(conf, sequence, enrollment.timezone)
+    reviewed = bool(sequence and sequence.reviewed)
     now = now_utc()
     for index in range(after, len(steps)):
         step, number = steps[index], index + 1
-        if contact is None or not condition_holds(step, contact):
+        no_email = reviewed and contact is not None and step.kind == "email" and not rules.can_be_emailed(contact)
+        if contact is None or not condition_holds(step, contact) or no_email:
             session.add(RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind,
-                                  status="skipped", outcome="condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
+                                  status="skipped", outcome="no_usable_email" if no_email else "condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
             continue
-        jitter = random.randint(0, 25) if step.kind in ("email", "instantly") else 0
+        jitter = random.randint(0, 25) if step.kind in ("email", "instantly") and not reviewed else 0
         due = timing.due_after(base, step.wait_amount, step.wait_unit, tz, window, jitter)
-        review = step.kind == "email" and step.email_mode == "review"
+        review = step.kind == "email" and (reviewed or step.email_mode == "review")
         run = RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind,
                         status="waiting" if step.kind in MANUAL_KINDS or review else "scheduled", due_at=due,
-                        variant=variant_for(enrollment.id, step), created_at=now, updated_at=now)  # fmt: skip
+                        variant=None if reviewed else variant_for(enrollment.id, step), created_at=now, updated_at=now)  # fmt: skip
         session.add(run)
         await session.flush()
-        if run.status == "waiting":
+        if run.status == "waiting" and not (reviewed and step.kind in outreach_making.NO_TASK_KINDS):
             run.task_id = await task_for(session, enrollment, step, run, now)
+        if reviewed and step.kind in outreach_making.DRAFT_KINDS:
+            account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
+            sender = await session.get(UserRecord, enrollment.sender_id) if enrollment.sender_id else None
+            thread = "reply" if step.thread_reply and any(earlier.kind == "email" for earlier in steps[:index]) else "new"
+            session.add(outreach_making.blank_draft(enrollment, run, step, contact.id, contact.company_id, thread=thread, values=merge_values(contact, account, sender), conf=conf, now=now))
         enrollment.current_step = number
         return run
     enrollment.status, enrollment.completed_at, enrollment.stop_reason = "completed", base, "out_of_steps"
+    if reviewed and contact is not None:
+        contact.sequence_status = "no_response"
+        await system_tasks.add(
+            session, action=FINISHED_ACTION, title=f"Campaign finished: {contact.name}", description="No reply after the last step. Nurture them and try again in 90 days, or close.", entity_type="contact", entity_id=contact.id,
+            assigned_to=enrollment.sender_id or enrollment.enrolled_by, payload={"sequence_id": str(enrollment.sequence_id)}, system_key=f"campaign_finished:{enrollment.id}", now=now, enrollment_id=enrollment.id,
+        )  # fmt: skip
     return None
 
 
@@ -147,13 +172,14 @@ async def _dismiss_tasks(session: AsyncSession, enrollment_id: uuid.UUID, now: d
 async def end(session: AsyncSession, enrollment: EnrollmentRecord, reason: str, *, now: datetime | None = None) -> None:
     """Stop (or take out, for reason "removed") an enrollment: nothing more is sent, its open tasks go."""
     now = now or now_utc()
-    if enrollment.status not in ("active", "paused"):
+    if enrollment.status not in OPEN_ENROLLMENT:
         return
     enrollment.status = "removed" if reason == "removed" else "stopped"
     enrollment.stop_reason, enrollment.stopped_at, enrollment.paused_until = reason, now, None
     await session.execute(update(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.status.in_(OPEN_RUN))
                           .values(status="cancelled", updated_at=now))  # fmt: skip
     await _dismiss_tasks(session, enrollment.id, now)
+    await outreach_making.close_for_enrollment(session, enrollment.id, now)
     handed = await session.scalar(select(RunRecord.id).where(RunRecord.enrollment_id == enrollment.id, RunRecord.kind == "instantly",
                                                              RunRecord.status == "sent").limit(1))  # fmt: skip
     enrollment.instantly_cleanup = handed is not None
@@ -181,12 +207,12 @@ async def resume(session: AsyncSession, enrollment: EnrollmentRecord, conf: dict
         return
     tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
     sequence = await session.get(SequenceRecord, enrollment.sequence_id)
-    window = timing.window_for(conf, sequence.settings if sequence else None, enrollment.timezone)
+    window = window_of(conf, sequence, enrollment.timezone)
     runs = (await session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.status.in_(OPEN_RUN)))).all()
     for run in runs:
         if run.due_at is None or run.due_at < now:
             run.due_at = timing.next_open(now, tz, window, random.randint(0, 25))
-        if run.status == "waiting" and run.task_id is None:
+        if run.status == "waiting" and run.task_id is None and not (sequence is not None and sequence.reviewed and run.kind in outreach_making.NO_TASK_KINDS):
             step = await session.get(StepRecord, run.step_id) if run.step_id else None
             run.task_id = await task_for(session, enrollment, step, run, now)
     if not runs:
@@ -213,6 +239,7 @@ async def advance(session: AsyncSession, run: RunRecord, *, status: str, outcome
     """A step is over (done, sent or skipped): unless the person must stop now, schedule what comes next."""
     at = at or now_utc()
     run.status, run.done_at, run.outcome, run.updated_at = status, at, outcome or run.outcome, at
+    await outreach_making.close_for_run(session, run.id, status, at)
     enrollment = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.id == run.enrollment_id).with_for_update())).first()
     if enrollment is None or enrollment.status != "active":
         return
@@ -248,7 +275,7 @@ async def skip(session: AsyncSession, run: RunRecord) -> None:
 
 async def follow_owner_change(session: AsyncSession, contact_id: uuid.UUID, new_owner: uuid.UUID, old_owner: uuid.UUID | None) -> int:
     """A prospect changed hands: their sequence now sends as, and gives tasks to, the new owner."""
-    query = select(EnrollmentRecord).where(EnrollmentRecord.contact_id == contact_id, EnrollmentRecord.status.in_(("active", "paused")))
+    query = select(EnrollmentRecord).where(EnrollmentRecord.contact_id == contact_id, EnrollmentRecord.status.in_(OPEN_ENROLLMENT))
     if old_owner is not None:
         query = query.where(EnrollmentRecord.sender_id == old_owner)
     moved = (await session.scalars(query)).all()

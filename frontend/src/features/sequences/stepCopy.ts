@@ -6,7 +6,7 @@ import type { TagColor } from "@/shared/ui";
 /** A step being edited: what's saved, plus a key that stays with it when it moves. */
 export type DraftStep = StepIn & { key: string };
 
-export type ChoiceId = "email" | "review" | "call" | "linkedin" | "whatsapp" | "task" | "instantly";
+export type ChoiceId = "email" | "review" | "call" | "linkedin" | "connect" | "whatsapp" | "task" | "instantly";
 
 /** What the "+" offers: seven kinds of step in three groups. Email comes twice: on its own, or checked first. */
 export interface Choice {
@@ -26,6 +26,16 @@ export const CHOICES: Choice[] = [
   { id: "whatsapp", kind: "whatsapp", label: "WhatsApp", hint: "A message you send from your phone, then log.", group: "Tasks for you", icon: MessageCircle },
   { id: "task", kind: "task", label: "Other task", hint: "Anything else: research, a video, a gift.", group: "Tasks for you", icon: ClipboardList },
   { id: "instantly", kind: "instantly", label: "Add to an Instantly campaign", hint: "Instantly emails them from your sending domains.", group: "Hand-off", icon: Send },
+];
+
+/** A reviewed campaign's steps: nothing goes on its own, and nothing hands off to Instantly. */
+export const REVIEWED_CHOICES: Choice[] = [
+  { id: "email", kind: "email", label: "Email", hint: "Drafted for each person. You check it before it goes.", group: "Emails", icon: MailCheck },
+  { id: "call", kind: "call", label: "Call", hint: "A call on your My day and Review & send.", group: "Tasks for you", icon: Phone },
+  { id: "connect", kind: "linkedin", label: "LinkedIn connect", hint: "A connection request, with a short note you check.", group: "Tasks for you", icon: Linkedin },
+  { id: "linkedin", kind: "linkedin", label: "LinkedIn message", hint: "A message you check, usually once they've accepted.", group: "Tasks for you", icon: Linkedin },
+  { id: "whatsapp", kind: "whatsapp", label: "WhatsApp", hint: "A message you send from your phone, then log.", group: "Tasks for you", icon: MessageCircle },
+  { id: "task", kind: "task", label: "Other task", hint: "Anything else: research, a video, a gift.", group: "Tasks for you", icon: ClipboardList },
 ];
 
 export const KIND_ICON: Record<string, LucideIcon> = { email: Mail, call: Phone, linkedin: Linkedin, whatsapp: MessageCircle, task: ClipboardList, instantly: Send };
@@ -98,6 +108,8 @@ export function dayNumbers(steps: Timed[]): number[] {
 
 /** What kind of step it is, as a sentence: "Email you check before it sends". */
 export function typeText(step: StepIn): string {
+  if (step.ai_draft && step.kind === "email") return "Email, drafted for you to check";
+  if (step.ai_draft && step.kind === "linkedin") return step.linkedin_category === "connection" ? "LinkedIn connect, drafted for you to check" : "LinkedIn message, drafted for you to check";
   if (step.kind === "email") return step.email_mode === "review" ? "Email you check before it sends" : "Email from your Gmail · sends on its own";
   if (step.kind === "instantly") return "Hand off to Instantly";
   if (step.kind === "whatsapp") return "WhatsApp message";
@@ -118,6 +130,7 @@ export function repliesInThread(steps: StepIn[], index: number): boolean {
 /** The line under the type: the subject, the task's title, or what a hand-off does. */
 export function detailText(steps: StepIn[], index: number): string | null {
   const step = steps[index];
+  if (step.ai_draft && step.goal?.trim()) return step.goal.trim();
   if (step.kind === "email") {
     if (repliesInThread(steps, index)) return "Replies in the same thread";
     const subject = step.subject?.trim();
@@ -142,7 +155,9 @@ export function problemsOf(steps: StepIn[]): string[][] {
   let emailed = false;
   return steps.map((step) => {
     const found: string[] = [];
-    if (step.kind === "email") {
+    if (step.kind === "email" && step.ai_draft) {
+      emailed = true;
+    } else if (step.kind === "email") {
       if (!step.body?.trim() && !step.ai_instructions?.trim()) found.push("Write the email, or let Zippy write it for each person.");
       if (!emailed && !step.subject?.trim()) found.push("The first email needs a subject.");
       const bad = unknownFields(step.subject, step.body, step.variant_b?.subject, step.variant_b?.body);
@@ -161,10 +176,14 @@ export const newKey = () => `step-${Date.now().toString(36)}-${(counter += 1)}`;
  * A new step with sensible defaults: the first starts right away, later ones wait 2 business days, a call or
  * WhatsApp only happens with a phone number, and an email after an email replies in the same thread.
  */
-export function newStep(choice: ChoiceId, index: number): DraftStep {
-  const kind = CHOICES.find((c) => c.id === choice)?.kind ?? "task";
-  const step: DraftStep = { key: newKey(), kind, wait_amount: index === 0 ? 0 : 2, wait_unit: "business_days", thread_reply: true };
-  if (kind === "email") Object.assign(step, { email_mode: choice === "review" ? "review" : "auto", subject: "", body: "" });
+export function newStep(choice: ChoiceId, index: number, reviewed = false): DraftStep {
+  const kind = (reviewed ? REVIEWED_CHOICES : CHOICES).find((c) => c.id === choice)?.kind ?? "task";
+  const step: DraftStep = { key: newKey(), kind, wait_amount: index === 0 ? 0 : 2, wait_unit: "business_days", thread_reply: true, ai_draft: false };
+  if (reviewed && (kind === "email" || kind === "linkedin")) {
+    Object.assign(step, { ai_draft: true, goal: "", ...(kind === "email" ? { email_mode: "review", send_via: "gmail_api" } : { linkedin_category: choice === "connect" ? "connection" : "dm", condition: choice === "connect" ? null : "linkedin_connected" }) });
+    return step;
+  }
+  if (kind === "email") Object.assign(step, { email_mode: reviewed || choice === "review" ? "review" : "auto", subject: "", body: "" });
   if (kind === "call" || kind === "whatsapp") step.condition = "has_phone";
   if (kind === "call") step.title = "Call {{first_name}}";
   if (kind === "linkedin") step.title = "Connect with {{first_name}} on LinkedIn";

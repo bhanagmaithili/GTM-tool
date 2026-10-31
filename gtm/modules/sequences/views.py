@@ -19,7 +19,7 @@ from gtm.modules.sequences.schemas import (
     EnrollmentView, LegacyDraft, PeopleCounts, PeoplePage, PersonRow, ProspectSequences, Results, RunView, StepResult,
 )  # fmt: skip
 from gtm.modules.sequences.service import get, summarize
-from gtm.modules.sequences.vocabulary import ENROLLMENT_STATUSES, KINDS, OPEN_RUN, RUN_STATUSES, STOP_REASONS
+from gtm.modules.sequences.vocabulary import ENROLLMENT_STATUSES, KINDS, OPEN_ENROLLMENT, OPEN_RUN, RUN_STATUSES, STOP_REASONS
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
@@ -31,7 +31,7 @@ _ai_steps = table("outreach_steps", column("sequence_id", UUID), column("step_nu
                   column("status", String))  # fmt: skip
 
 
-def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, values: dict[str, str]) -> RunView:
+def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, values: dict[str, str], reviewed: bool = False) -> RunView:
     kind = run.kind if run else step.kind if step else "task"
     status = run.status if run else "planned"
     subject = body = None
@@ -48,9 +48,9 @@ def _run_view(run: RunRecord | None, step: StepRecord | None, number: int, value
         id=run.id if run else None, number=number, kind=kind, kind_label=KINDS.get(kind, kind), status=status,
         status_label=RUN_STATUSES.get(status, "Coming up"), summary=summarize(step, number == 1) if step else KINDS.get(kind, kind),
         due_at=run.due_at if run else None, done_at=run.done_at if run else None, subject=subject, body=body, attention=run.attention if run else None,
-        outcome=run.outcome if run else None, task_id=run.task_id if run else None, can_edit=bool(run) and open_email,
-        can_send=bool(run) and kind == "email" and status in ("waiting", "attention"),
-        can_draft=bool(run) and open_email and bool(step and step.ai_instructions) and not (run and run.drafted_by_ai),
+        outcome=run.outcome if run else None, task_id=run.task_id if run else None, can_edit=not reviewed and bool(run) and open_email,
+        can_send=not reviewed and bool(run) and kind == "email" and status in ("waiting", "attention"),
+        can_draft=not reviewed and bool(run) and open_email and bool(step and step.ai_instructions) and not (run and run.drafted_by_ai),
     )  # fmt: skip
 
 
@@ -63,8 +63,9 @@ async def enrollment_view(session: AsyncSession, enrollment: EnrollmentRecord) -
     contact, account, sender = await engine.person(session, enrollment)
     values = engine.merge_values(contact, account, sender) if contact else {}
     numbers = sorted({*range(1, len(steps) + 1), *runs})
-    open_ = enrollment.status in ("active", "paused")
-    views = [_run_view(runs.get(n), steps[n - 1] if n <= len(steps) else None, n, values) for n in numbers if n in runs or open_]
+    open_ = enrollment.status in OPEN_ENROLLMENT
+    reviewed = bool(sequence and sequence.reviewed)
+    views = [_run_view(runs.get(n), steps[n - 1] if n <= len(steps) else None, n, values, reviewed) for n in numbers if n in runs or open_]
     return EnrollmentView(
         id=enrollment.id, sequence_id=enrollment.sequence_id, sequence_name=sequence.name if sequence else "Sequence", version=version.number if version else None,
         status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status), stop_reason=enrollment.stop_reason,
@@ -90,7 +91,7 @@ async def prospect(session: AsyncSession, actor: Actor, prospect_id: uuid.UUID) 
         raise NotFound("No such prospect.")
     account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
     rows = (await session.scalars(select(EnrollmentRecord).where(EnrollmentRecord.contact_id == prospect_id).order_by(EnrollmentRecord.enrolled_at.desc()))).all()
-    current = next((e for e in rows if e.status in ("active", "paused")), None)
+    current = next((e for e in rows if e.status in OPEN_ENROLLMENT), None)
     reason = rules.contact_stop(contact)
     blocked = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
                "meeting_booked": "A meeting is booked.", "not_interested": "Marked not interested.", "replied": "They replied."}.get(reason or "")  # fmt: skip
@@ -130,7 +131,7 @@ async def people(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, st
             title=contact.title, account=account.name if account else None, status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status),
             step=enrollment.current_step, total=totals.get(enrollment.version_id, 0), next_label=f"{KINDS.get(nxt.kind, nxt.kind)} · {RUN_STATUSES.get(nxt.status, '')}" if nxt else None,
             next_at=nxt.due_at if nxt else None, sender=PersonRef(id=enrollment.sender_id, name=senders.get(enrollment.sender_id, "Former teammate")) if enrollment.sender_id else None,
-            stop_label=STOP_REASONS.get(enrollment.stop_reason or "") if enrollment.status not in ("active", "paused") else None,
+            stop_label=STOP_REASONS.get(enrollment.stop_reason or "") if enrollment.status not in OPEN_ENROLLMENT else None,
             replied_at=enrollment.replied_at, reply_tone=enrollment.reply_tone, enrolled_at=enrollment.enrolled_at,
         ))  # fmt: skip
     return PeoplePage(items=items, counts=counts)

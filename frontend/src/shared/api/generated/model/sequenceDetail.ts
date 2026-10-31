@@ -15,6 +15,8 @@ import type { VersionRef } from './versionRef';
 
 export interface SequenceDetail {
   can_edit: boolean;
+  /** It sends on its own, so the people in it finish and nobody new joins. */
+  closed_to_new?: boolean;
   description: SequenceDetailDescription;
   /** The draft being edited, when there is one. */
   draft_steps: SequenceDetailDraftSteps;
@@ -28,6 +30,8 @@ export interface SequenceDetail {
   owner: SequenceDetailOwner;
   people: PeopleCounts;
   replied: number;
+  /** Nothing goes without a rep's click. */
+  reviewed?: boolean;
   settings: SequenceSettings;
   shared: boolean;
   status: string;

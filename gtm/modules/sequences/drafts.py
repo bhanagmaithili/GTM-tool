@@ -13,6 +13,8 @@ import anthropic
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.prompts import service as prompts
+from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY
 from gtm.modules.sequences import actions, engine
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
 from gtm.modules.sequences.schemas import DraftEstimate, EnrollmentView
@@ -26,9 +28,8 @@ FEATURE = "sequence_draft"
 # What one draft costs on the default model, shown before anyone clicks (a short prompt and a short email).
 ESTIMATE_USD = 0.002
 SYSTEM = (
-    "You write one short B2B sales email for a sales rep at Beacon.li. Plain text, under 100 words, no subject line in the body, "
-    "no links, no emoji, no flattery, one clear ask. Write as the rep, in the first person. Follow the rep's instructions. "
-    'Reply with JSON only: {"subject": "...", "body": "..."}; subject is "" when the email continues an earlier thread.'
+    "You write one short B2B sales email for a sales rep at Beacon.li, as the rep, in the first person. Follow how the team writes and the rep's instructions, both below. "
+    'Reply with JSON only: {"subject": "...", "body": "..."}; no subject line in the body, and subject is "" when the email continues an earlier thread.'
 )
 
 
@@ -48,7 +49,8 @@ async def _prompt(session: AsyncSession, run: RunRecord, step: StepRecord) -> tu
         "rep": sender.name if sender else None,
     }  # fmt: skip
     threaded = bool(sent) and step.thread_reply
-    return (f"Instructions from the rep: {step.ai_instructions}\n\nAbout them: {json.dumps(facts)}\n\nEmails already sent in this thread:\n{earlier}\n\n"
+    team = await prompts.brief_for(session, EMAIL_REPLY if threaded else EMAIL_NEW)
+    return (f"How the team writes:\n{team}\n\nInstructions from the rep: {step.ai_instructions}\n\nAbout them: {json.dumps(facts)}\n\nEmails already sent in this thread:\n{earlier}\n\n"
             f"{'This continues the thread: leave subject empty.' if threaded else 'This starts a new email: write a short subject.'}", threaded)  # fmt: skip
 
 
@@ -61,6 +63,7 @@ async def draft(session: AsyncSession, actor: Actor, client: anthropic.AsyncAnth
     touched = {}
     for run_id in run_ids:
         run, enrollment = await actions.run_for(session, actor, run_id)
+        await actions._not_reviewed(session, enrollment)
         step = await session.get(StepRecord, run.step_id) if run.step_id else None
         if run.kind != "email" or step is None or not step.ai_instructions or run.status not in ("scheduled", "waiting", "attention"):
             continue

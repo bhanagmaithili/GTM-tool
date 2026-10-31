@@ -4673,6 +4673,25 @@
         "title": "BriefSignal",
         "type": "object"
       },
+      "BulkApprove": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "BulkApprove",
+        "type": "object"
+      },
       "BulkEnrichRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4739,6 +4758,46 @@
           "prospect_ids"
         ],
         "title": "BulkProspectEnrichRequest",
+        "type": "object"
+      },
+      "BulkResult": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/BulkSkipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approved",
+          "skipped"
+        ],
+        "title": "BulkResult",
+        "type": "object"
+      },
+      "BulkSkipped": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "BulkSkipped",
         "type": "object"
       },
       "Calibration": {
@@ -5686,6 +5745,58 @@
           "last_disposition"
         ],
         "title": "Callable",
+        "type": "object"
+      },
+      "CampaignStart": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/StartContact"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateOption"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateOption"
+            },
+            "title": "Templates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "task_id",
+          "company_id",
+          "company_name",
+          "contacts",
+          "template",
+          "templates"
+        ],
+        "title": "CampaignStart",
         "type": "object"
       },
       "Card": {
@@ -8469,7 +8580,7 @@
           },
           "stages": {
             "items": {
-              "$ref": "#/components/schemas/StageOption"
+              "$ref": "#/components/schemas/gtm__modules__deals__schemas__StageOption"
             },
             "title": "Stages",
             "type": "array"
@@ -8985,6 +9096,454 @@
           "reason"
         ],
         "title": "DismissAccounts",
+        "type": "object"
+      },
+      "DraftAccount": {
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "domain"
+        ],
+        "title": "DraftAccount",
+        "type": "object"
+      },
+      "DraftCard": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "channel_label": {
+            "title": "Channel Label",
+            "type": "string"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/DraftContact"
+          },
+          "drafting": {
+            "description": "Studio is writing it now.",
+            "title": "Drafting",
+            "type": "boolean"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "edited": {
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "hold_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Reason"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "opened": {
+            "title": "Opened",
+            "type": "boolean"
+          },
+          "ps_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ps Line"
+          },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled For"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "sequence_name": {
+            "title": "Sequence Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for a signal touch, which sits outside the schedule.",
+            "title": "Step Index"
+          },
+          "step_total": {
+            "title": "Step Total",
+            "type": "integer"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A call step's task, for the call screen to complete.",
+            "title": "Task Id"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "new or reply, for an email.",
+            "title": "Thread"
+          },
+          "updated_with_signal": {
+            "title": "Updated With Signal",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "channel_label",
+          "step_index",
+          "step_total",
+          "goal",
+          "sequence_name",
+          "status",
+          "thread",
+          "subject",
+          "body",
+          "ps_line",
+          "edited",
+          "updated_with_signal",
+          "drafting",
+          "error",
+          "opened",
+          "due_at",
+          "approved_at",
+          "scheduled_for",
+          "sent_at",
+          "hold_reason",
+          "task_id",
+          "contact",
+          "account"
+        ],
+        "title": "DraftCard",
+        "type": "object"
+      },
+      "DraftContact": {
+        "properties": {
+          "buying_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buying Role"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_sendable": {
+            "title": "Email Sendable",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "why_this_person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why This Person"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "email",
+          "email_sendable",
+          "phone",
+          "linkedin_url",
+          "timezone",
+          "buying_role",
+          "why_this_person"
+        ],
+        "title": "DraftContact",
+        "type": "object"
+      },
+      "DraftDetail": {
+        "description": "What went into a draft, for whoever's reading it.",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/DraftCard"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs"
+          },
+          "signals": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "touches": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Touches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "card",
+          "signals",
+          "touches",
+          "inputs"
+        ],
+        "title": "DraftDetail",
+        "type": "object"
+      },
+      "DraftEdit": {
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "DraftEdit",
         "type": "object"
       },
       "DraftEstimate": {
@@ -9971,6 +10530,17 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "ok": {
             "title": "Ok",
             "type": "boolean"
@@ -10101,6 +10671,12 @@
         "properties": {
           "enrolled": {
             "title": "Enrolled",
+            "type": "integer"
+          },
+          "queued": {
+            "default": 0,
+            "description": "Waiting for room in the rep's day, and started by themselves as it opens.",
+            "title": "Queued",
             "type": "integer"
           },
           "skipped": {
@@ -11193,6 +11769,60 @@
           "detail"
         ],
         "title": "FindStarted",
+        "type": "object"
+      },
+      "FinishedCampaign": {
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "contact_name": {
+            "title": "Contact Name",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "contact_id",
+          "contact_name",
+          "company_name"
+        ],
+        "title": "FinishedCampaign",
+        "type": "object"
+      },
+      "FinishedChoice": {
+        "properties": {
+          "choice": {
+            "enum": [
+              "nurture",
+              "close"
+            ],
+            "title": "Choice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "FinishedChoice",
         "type": "object"
       },
       "FirstMeeting": {
@@ -18463,6 +19093,215 @@
         "title": "Outcomes",
         "type": "object"
       },
+      "OutreachSettings": {
+        "properties": {
+          "bounce_pause_rate": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Bounce Pause Rate",
+            "type": "number"
+          },
+          "default_sequence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Sequence Id"
+          },
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Domains",
+            "type": "array"
+          },
+          "inbox_cap": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Inbox Cap",
+            "type": "integer"
+          },
+          "late_stages": {
+            "description": "Someone whose account has an open deal in one of these can't join a campaign.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Late Stages",
+            "type": "array"
+          },
+          "new_per_day": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most new people a rep starts in a day. Empty: whatever their inboxes can carry.",
+            "title": "New Per Day"
+          },
+          "ps_line": {
+            "maxLength": 500,
+            "title": "Ps Line",
+            "type": "string"
+          },
+          "ramp_week_1": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Ramp Week 1",
+            "type": "integer"
+          },
+          "ramp_week_2": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Ramp Week 2",
+            "type": "integer"
+          },
+          "window_end": {
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ps_line",
+          "window_start",
+          "window_end",
+          "inbox_cap",
+          "ramp_week_1",
+          "ramp_week_2",
+          "bounce_pause_rate"
+        ],
+        "title": "OutreachSettings",
+        "type": "object"
+      },
+      "OutreachSettingsView": {
+        "properties": {
+          "bounce_pause_rate": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Bounce Pause Rate",
+            "type": "number"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "default_sequence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Sequence Id"
+          },
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Domains",
+            "type": "array"
+          },
+          "inbox_cap": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Inbox Cap",
+            "type": "integer"
+          },
+          "late_stages": {
+            "description": "Someone whose account has an open deal in one of these can't join a campaign.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Late Stages",
+            "type": "array"
+          },
+          "new_per_day": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most new people a rep starts in a day. Empty: whatever their inboxes can carry.",
+            "title": "New Per Day"
+          },
+          "ps_line": {
+            "maxLength": 500,
+            "title": "Ps Line",
+            "type": "string"
+          },
+          "ramp_week_1": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Ramp Week 1",
+            "type": "integer"
+          },
+          "ramp_week_2": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Ramp Week 2",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/gtm__modules__outreach__schemas__StageOption"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateOption"
+            },
+            "title": "Templates",
+            "type": "array"
+          },
+          "window_end": {
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ps_line",
+          "window_start",
+          "window_end",
+          "inbox_cap",
+          "ramp_week_1",
+          "ramp_week_2",
+          "bounce_pause_rate",
+          "can_edit",
+          "templates",
+          "stages"
+        ],
+        "title": "OutreachSettingsView",
+        "type": "object"
+      },
       "PageContext": {
         "properties": {
           "id": {
@@ -18776,6 +19615,11 @@
           "paused": {
             "default": 0,
             "title": "Paused",
+            "type": "integer"
+          },
+          "queued": {
+            "default": 0,
+            "title": "Queued",
             "type": "integer"
           },
           "removed": {
@@ -21132,6 +21976,127 @@
           "missing"
         ],
         "title": "PreviewItem",
+        "type": "object"
+      },
+      "PromptChange": {
+        "properties": {
+          "instructions": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "samples": {
+            "description": "Messages the team likes, for whoever's writing to learn from.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Samples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "instructions"
+        ],
+        "title": "PromptChange",
+        "type": "object"
+      },
+      "PromptView": {
+        "properties": {
+          "default_instructions": {
+            "title": "Default Instructions",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "edited": {
+            "description": "Someone has changed it from how it started.",
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "description",
+          "instructions",
+          "samples",
+          "default_instructions",
+          "edited",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "PromptView",
+        "type": "object"
+      },
+      "PromptsOverview": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "max_samples": {
+            "title": "Max Samples",
+            "type": "integer"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/PromptView"
+            },
+            "title": "Prompts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "max_samples",
+          "prompts"
+        ],
+        "title": "PromptsOverview",
         "type": "object"
       },
       "ProspectDetail": {
@@ -23745,6 +24710,24 @@
         "title": "Ref",
         "type": "object"
       },
+      "RegenerateDraft": {
+        "properties": {
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          }
+        },
+        "title": "RegenerateDraft",
+        "type": "object"
+      },
       "Relationship": {
         "description": "A teammate who knows the account, by how recently and often they've been in touch with it, either way.",
         "properties": {
@@ -24497,6 +25480,106 @@
           "created_at"
         ],
         "title": "ReviewComment",
+        "type": "object"
+      },
+      "ReviewCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "ReviewCount",
+        "type": "object"
+      },
+      "ReviewPage": {
+        "properties": {
+          "approved": {
+            "items": {
+              "$ref": "#/components/schemas/DraftCard"
+            },
+            "title": "Approved",
+            "type": "array"
+          },
+          "can_choose_rep": {
+            "title": "Can Choose Rep",
+            "type": "boolean"
+          },
+          "due_today": {
+            "items": {
+              "$ref": "#/components/schemas/DraftCard"
+            },
+            "title": "Due Today",
+            "type": "array"
+          },
+          "finished": {
+            "items": {
+              "$ref": "#/components/schemas/FinishedCampaign"
+            },
+            "title": "Finished",
+            "type": "array"
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/components/schemas/DraftCard"
+            },
+            "title": "Overdue",
+            "type": "array"
+          },
+          "rep": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/DraftCard"
+            },
+            "title": "Replies",
+            "type": "array"
+          },
+          "sent_today": {
+            "items": {
+              "$ref": "#/components/schemas/DraftCard"
+            },
+            "title": "Sent Today",
+            "type": "array"
+          },
+          "starts": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignStart"
+            },
+            "title": "Starts",
+            "type": "array"
+          },
+          "upcoming": {
+            "items": {
+              "$ref": "#/components/schemas/DraftCard"
+            },
+            "title": "Upcoming",
+            "type": "array"
+          },
+          "waiting_for_room": {
+            "description": "People waiting for room in this rep's day.",
+            "title": "Waiting For Room",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rep",
+          "can_choose_rep",
+          "starts",
+          "finished",
+          "replies",
+          "due_today",
+          "overdue",
+          "approved",
+          "upcoming",
+          "sent_today",
+          "waiting_for_room"
+        ],
+        "title": "ReviewPage",
         "type": "object"
       },
       "ReviewResult": {
@@ -26913,6 +27996,12 @@
             "title": "Can Edit",
             "type": "boolean"
           },
+          "closed_to_new": {
+            "default": false,
+            "description": "It sends on its own, so the people in it finish and nobody new joins.",
+            "title": "Closed To New",
+            "type": "boolean"
+          },
           "description": {
             "anyOf": [
               {
@@ -26984,6 +28073,12 @@
           "replied": {
             "title": "Replied",
             "type": "integer"
+          },
+          "reviewed": {
+            "default": false,
+            "description": "Nothing goes without a rep's click.",
+            "title": "Reviewed",
+            "type": "boolean"
           },
           "settings": {
             "$ref": "#/components/schemas/SequenceSettings"
@@ -27131,6 +28226,19 @@
             ],
             "title": "Days"
           },
+          "general_prompt": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Anything this campaign's drafts should do beyond Settings \u2192 Prompts.",
+            "title": "General Prompt"
+          },
           "reply_scope": {
             "anyOf": [
               {
@@ -27186,6 +28294,12 @@
       },
       "SequenceSummary": {
         "properties": {
+          "closed_to_new": {
+            "default": false,
+            "description": "It sends on its own, so the people in it finish and nobody new joins.",
+            "title": "Closed To New",
+            "type": "boolean"
+          },
           "description": {
             "anyOf": [
               {
@@ -27242,6 +28356,12 @@
           "replied": {
             "title": "Replied",
             "type": "integer"
+          },
+          "reviewed": {
+            "default": false,
+            "description": "Nothing goes without a rep's click.",
+            "title": "Reviewed",
+            "type": "boolean"
           },
           "shared": {
             "title": "Shared",
@@ -28707,62 +29827,6 @@
         "title": "StageNoteView",
         "type": "object"
       },
-      "StageOption": {
-        "properties": {
-          "color": {
-            "title": "Color",
-            "type": "string"
-          },
-          "group": {
-            "enum": [
-              "active",
-              "closed"
-            ],
-            "title": "Group",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "probability": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Probability"
-          },
-          "stall_days": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stall Days"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "color",
-          "group",
-          "probability",
-          "stall_days"
-        ],
-        "title": "StageOption",
-        "type": "object"
-      },
       "StageRead": {
         "properties": {
           "built_in": {
@@ -29120,6 +30184,142 @@
         "title": "Stakeholder",
         "type": "object"
       },
+      "StartCampaign": {
+        "properties": {
+          "contact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Contact Ids",
+            "type": "array"
+          },
+          "sequence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence Id"
+          }
+        },
+        "required": [
+          "contact_ids"
+        ],
+        "title": "StartCampaign",
+        "type": "object"
+      },
+      "StartContact": {
+        "properties": {
+          "buying_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buying Role"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why they can't join.",
+            "title": "Reason"
+          },
+          "ticked": {
+            "description": "An economic buyer or champion who can join.",
+            "title": "Ticked",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "buying_role",
+          "ticked",
+          "ok",
+          "reason",
+          "note"
+        ],
+        "title": "StartContact",
+        "type": "object"
+      },
+      "StartResult": {
+        "properties": {
+          "enrolled": {
+            "title": "Enrolled",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enrolled",
+          "queued",
+          "skipped"
+        ],
+        "title": "StartResult",
+        "type": "object"
+      },
       "Starter": {
         "properties": {
           "ask": {
@@ -29163,6 +30363,12 @@
       },
       "Step": {
         "properties": {
+          "ai_draft": {
+            "default": true,
+            "description": "Studio writes it for each person. Off, the step's own words go to the rep to check.",
+            "title": "Ai Draft",
+            "type": "boolean"
+          },
           "ai_instructions": {
             "anyOf": [
               {
@@ -29219,6 +30425,19 @@
             ],
             "title": "Email Mode"
           },
+          "goal": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What this step should do, for whoever writes it.",
+            "title": "Goal"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -29248,6 +30467,23 @@
             "title": "Kind",
             "type": "string"
           },
+          "linkedin_category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "connection",
+                  "dm",
+                  "inmail",
+                  "follow_up"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Category"
+          },
           "notes": {
             "anyOf": [
               {
@@ -29271,6 +30507,22 @@
             },
             "title": "Problems",
             "type": "array"
+          },
+          "send_via": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gmail_api",
+                  "personal",
+                  "instantly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Via"
           },
           "subject": {
             "anyOf": [
@@ -29347,6 +30599,12 @@
       "StepIn": {
         "description": "One step as the builder saves it; steps are saved whole, in order.",
         "properties": {
+          "ai_draft": {
+            "default": true,
+            "description": "Studio writes it for each person. Off, the step's own words go to the rep to check.",
+            "title": "Ai Draft",
+            "type": "boolean"
+          },
           "ai_instructions": {
             "anyOf": [
               {
@@ -29403,6 +30661,19 @@
             ],
             "title": "Email Mode"
           },
+          "goal": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What this step should do, for whoever writes it.",
+            "title": "Goal"
+          },
           "instantly_campaign_id": {
             "anyOf": [
               {
@@ -29427,6 +30698,23 @@
             "title": "Kind",
             "type": "string"
           },
+          "linkedin_category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "connection",
+                  "dm",
+                  "inmail",
+                  "follow_up"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Category"
+          },
           "notes": {
             "anyOf": [
               {
@@ -29438,6 +30726,22 @@
               }
             ],
             "title": "Notes"
+          },
+          "send_via": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gmail_api",
+                  "personal",
+                  "instantly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Send Via"
           },
           "subject": {
             "anyOf": [
@@ -30430,6 +31734,25 @@
           "kinds"
         ],
         "title": "Template",
+        "type": "object"
+      },
+      "TemplateOption": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TemplateOption",
         "type": "object"
       },
       "ThinAccount": {
@@ -31515,6 +32838,80 @@
           "starters"
         ],
         "title": "ZippyStatus",
+        "type": "object"
+      },
+      "gtm__modules__deals__schemas__StageOption": {
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "group": {
+            "enum": [
+              "active",
+              "closed"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "probability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probability"
+          },
+          "stall_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stall Days"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "color",
+          "group",
+          "probability",
+          "stall_days"
+        ],
+        "title": "StageOption",
+        "type": "object"
+      },
+      "gtm__modules__outreach__schemas__StageOption": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "StageOption",
         "type": "object"
       }
     }
@@ -39809,6 +41206,706 @@
         ]
       }
     },
+    "/api/v2/outreach/campaign-starts/{task_id}": {
+      "post": {
+        "operationId": "start_outreach_campaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartCampaign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Outreach Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/campaign-starts/{task_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_outreach_campaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Outreach Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/approve": {
+      "post": {
+        "description": "Approve several of one step type, each opened first.",
+        "operationId": "bulk_approve_outreach_drafts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkApprove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bulk Approve Outreach Drafts",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}": {
+      "patch": {
+        "operationId": "edit_outreach_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/approve": {
+      "post": {
+        "operationId": "approve_outreach_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/discard": {
+      "post": {
+        "operationId": "discard_outreach_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/mark-sent": {
+      "post": {
+        "description": "A LinkedIn step sent by hand: it's logged, and the campaign moves on.",
+        "operationId": "mark_outreach_draft_sent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Outreach Draft Sent",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/open": {
+      "post": {
+        "description": "Read it. A draft has to have been opened before it can be bulk approved.",
+        "operationId": "open_outreach_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/regenerate": {
+      "post": {
+        "description": "Studio rewrites it, within a minute, following this instruction.",
+        "operationId": "regenerate_outreach_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegenerateDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Regenerate Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/skip": {
+      "post": {
+        "operationId": "skip_outreach_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/unapprove": {
+      "post": {
+        "operationId": "unapprove_outreach_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unapprove Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/finished/{task_id}": {
+      "post": {
+        "description": "Nurture brings them back in 90 days. Close leaves it there.",
+        "operationId": "decide_finished_campaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishedChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Finished Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/review": {
+      "get": {
+        "description": "One rep's Review & send: yours, or for an admin, anyone's.",
+        "operationId": "get_review_page",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tz"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rep_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rep Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review Page",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/review/count": {
+      "get": {
+        "operationId": "get_review_count",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review Count",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/settings": {
+      "get": {
+        "operationId": "get_outreach_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutreachSettingsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Outreach Settings",
+        "tags": [
+          "outreach"
+        ]
+      },
+      "put": {
+        "operationId": "save_outreach_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutreachSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutreachSettingsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Outreach Settings",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/plan/attainment": {
       "get": {
         "description": "Quota attainment and pipeline coverage for a fiscal quarter. Admins and the Head of Sales see every AE; anyone else, their own.",
@@ -40291,6 +42388,120 @@
         "summary": "Team Plan",
         "tags": [
           "plan"
+        ]
+      }
+    },
+    "/api/v2/prompts": {
+      "get": {
+        "operationId": "get_prompts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Prompts",
+        "tags": [
+          "prompts"
+        ]
+      }
+    },
+    "/api/v2/prompts/{key}": {
+      "delete": {
+        "description": "Back to how it started, samples and all.",
+        "operationId": "reset_prompt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Prompt",
+        "tags": [
+          "prompts"
+        ]
+      },
+      "put": {
+        "operationId": "save_prompt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Prompt",
+        "tags": [
+          "prompts"
         ]
       }
     },

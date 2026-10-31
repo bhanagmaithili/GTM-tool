@@ -5,11 +5,11 @@
  * OpenAPI spec version: 2
  */
 
-export type StageOptionGroup = typeof StageOptionGroup[keyof typeof StageOptionGroup];
+export type GtmModulesDealsSchemasStageOptionGroup = typeof GtmModulesDealsSchemasStageOptionGroup[keyof typeof GtmModulesDealsSchemasStageOptionGroup];
 
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export const StageOptionGroup = {
+export const GtmModulesDealsSchemasStageOptionGroup = {
   active: 'active',
   closed: 'closed',
 } as const;

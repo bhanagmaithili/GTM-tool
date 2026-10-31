@@ -11,11 +11,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.outreach import capacity
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules, timing
-from gtm.modules.sequences.models import EnrollmentRecord, StepRecord
+from gtm.modules.sequences.models import EnrollmentRecord, SequenceRecord, StepRecord
 from gtm.modules.sequences.schemas import EnrollCheck, EnrollIn, EnrollResult
-from gtm.modules.sequences.service import get
+from gtm.modules.sequences.service import closed_to_new, get
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Unprocessable
 
@@ -26,13 +27,20 @@ async def _sends_email(session: AsyncSession, version_id: uuid.UUID | None) -> b
     return await session.scalar(select(StepRecord.id).where(StepRecord.version_id == version_id, StepRecord.kind.in_(("email", "instantly"))).limit(1)) is not None
 
 
+async def closed_to_new_people(session: AsyncSession, sequence: SequenceRecord) -> bool:
+    steps = (await session.execute(select(StepRecord.kind, StepRecord.email_mode).where(StepRecord.version_id == sequence.current_version_id))).all()
+    return closed_to_new(sequence, [(kind, mode) for kind, mode in steps])
+
+
 async def check(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, prospect_ids: list[uuid.UUID],
                 send_as: str | None = None) -> list[EnrollCheck]:  # fmt: skip
     sequence = await get(session, actor, sequence_id)
     conf = await engine.settings(session)
+    # A reviewed campaign skips the email steps of someone with no good address, and works them on the other channels.
+    emails = not sequence.reviewed and await _sends_email(session, sequence.current_version_id)
     found = await rules.checks(session, actor_id=actor.user_id, is_admin=actor.is_admin, prospect_ids=list(dict.fromkeys(prospect_ids)),
-                               emails=await _sends_email(session, sequence.current_version_id), settings=conf, send_as=send_as)  # fmt: skip
-    return [EnrollCheck(prospect_id=c.prospect_id, name=c.name, ok=c.ok, reason=c.reason) for c in found]
+                               emails=emails, settings=conf, send_as=send_as, reviewed=sequence.reviewed)  # fmt: skip
+    return [EnrollCheck(prospect_id=c.prospect_id, name=c.name, ok=c.ok, reason=c.reason, note=c.note) for c in found]
 
 
 async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, body: EnrollIn) -> EnrollResult:
@@ -41,6 +49,8 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
     sequence = await get(session, actor, sequence_id)
     if sequence.status != "active" or sequence.current_version_id is None:
         raise Unprocessable("Publish the sequence (and set it live) before adding people.")
+    if await closed_to_new_people(session, sequence):
+        raise Unprocessable("This sequence sends on its own, so nobody new can join it. Copy it to make a reviewed one.")
     conf = await engine.settings(session)
     results = await check(session, actor, sequence_id, body.prospect_ids, body.send_as)
     ready = [r for r in results if r.ok]
@@ -48,15 +58,17 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
     start = (body.start_at.replace(tzinfo=None) if body.start_at and body.start_at.tzinfo is None
              else body.start_at.astimezone(timing.UTC).replace(tzinfo=None) if body.start_at else engine.now_utc())  # fmt: skip
     start = max(start, engine.now_utc())
-    enrolled = 0
+    enrolled = queued = 0
     skipped = [r for r in results if not r.ok]
     for position, item in enumerate(ready):
         contact = await session.get(ProspectRecord, item.prospect_id)
         account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
         sender = rules.sender_for(actor.user_id, actor.is_admin, body.send_as, contact, account)
+        # Follow-ups go first: when a rep's day is full, new people wait for room rather than crowd them out.
+        waits = sequence.reviewed and await capacity.room_today(session, sender, conf, engine.now_utc()) <= 0
         enrollment = EnrollmentRecord(id=uuid.uuid4(), contact_id=contact.id, sequence_id=sequence.id, version_id=sequence.current_version_id,
-                                      enrolled_by=actor.user_id, sender_id=sender, enrolled_at=engine.now_utc(), current_step=0, status="active",
-                                      group_id=group, timezone=contact.timezone or None)  # fmt: skip
+                                      enrolled_by=actor.user_id, sender_id=sender, enrolled_at=engine.now_utc(), current_step=0, status="queued" if waits else "active",
+                                      group_id=group, timezone=(capacity.timezone_for(contact, account) if sequence.reviewed else contact.timezone) or None)  # fmt: skip
         try:
             async with session.begin_nested():
                 session.add(enrollment)
@@ -64,13 +76,16 @@ async def enroll(session: AsyncSession, actor: Actor, sequence_id: uuid.UUID, bo
         except IntegrityError:
             skipped.append(EnrollCheck(prospect_id=item.prospect_id, name=item.name, ok=False, reason="Already in a sequence."))
             continue
+        if waits:
+            queued += 1
+            continue
         base = start
         if body.stagger_days and position:
             tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])
-            window = timing.window_for(conf, sequence.settings, enrollment.timezone)
+            window = engine.window_of(conf, sequence, enrollment.timezone)
             base = timing.due_after(start, body.stagger_days * position, "business_days", tz, window)
         await engine.schedule_next(session, enrollment, after=0, base=base, conf=conf)
         enrolled += 1
     await session.commit()
-    return EnrollResult(enrolled=enrolled, skipped=skipped)
+    return EnrollResult(enrolled=enrolled, queued=queued, skipped=skipped)
 
