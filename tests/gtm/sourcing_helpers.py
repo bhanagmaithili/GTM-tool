@@ -7,8 +7,8 @@ from typing import Any
 
 from sqlalchemy import select
 
-from gtm.modules.sourcing import runs
-from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
+from gtm.modules.sourcing import results, runs
+from gtm.modules.sourcing.models import SourcingAccountRecord, StudioConnectionRecord, StudioJobSlotRecord, StudioRunRecord
 
 NOW = datetime(2026, 10, 30, 17, 0)  # Friday, 10:00 in Los Angeles.
 
@@ -26,37 +26,46 @@ def output(accounts: list[dict] | None = None, **fields: Any) -> dict[str, Any]:
 
 
 class FakeStudio:
+    """Records what was started. A result posted with ``finish`` arrives through the real endpoint code at the next tick (see conftest)."""
+
     def __init__(self) -> None:
         self.started: list[tuple[str, dict[str, Any]]] = []
-        self.executions: dict[str, dict[str, Any]] = {}
+        self.agent_calls: list[dict[str, Any]] = []
+        self.pending: list[dict[str, Any]] = []
         self.fail_start: Exception | None = None
-        self.fail_read: Exception | None = None
-        self.fail_answer: Exception | None = None
-        self.answers: list[tuple[str, str]] = []
 
-    async def start(self, workflow_id: str, payload: dict[str, Any]) -> str:
+    def _record(self, target: str, text: str) -> None:
+        self.started.append((target, {**json.loads(text), "data": text}))
+
+    async def trigger_workflow(self, url: str, body: dict[str, Any]) -> None:
         if self.fail_start:
             raise self.fail_start
-        self.started.append((workflow_id, payload))
-        execution_id = f"ex-{len(self.started)}"
-        self.executions[execution_id] = {"status": "running"}
-        return execution_id
+        self._record(url.split("/webhook/")[1].split("/")[0], body["data"])
 
-    async def execution(self, execution_id: str) -> dict[str, Any]:
-        if self.fail_read:
-            raise self.fail_read
-        return self.executions[execution_id]
+    async def run_agent(self, access: Any, *, agent_id: str, query: str, metadata: dict[str, str]) -> None:
+        if self.fail_start:
+            raise self.fail_start
+        self.agent_calls.append({"agent_id": agent_id, "metadata": metadata, "access": access})
+        self._record(agent_id, query)
 
-    async def workflow_exists(self, workflow_id: str) -> bool | None:
-        return True
+    def finish(self, crm_run_id: str, result: dict[str, Any], status: str = "succeeded", error: str | None = None) -> None:
+        self.pending.append({"workflow": "test", "crm_run_id": crm_run_id, "status": status, "output": json.dumps(json.dumps(result)), "error": error})
 
-    async def answer_gate(self, execution_id: str, answer: str) -> None:
-        if self.fail_answer:
-            raise self.fail_answer
-        self.answers.append((execution_id, answer))
+    async def post_pending(self, session: Any, now: datetime) -> None:
+        pending, self.pending = self.pending, []
+        for body in pending:
+            await results.receive(session, body, now)
 
-    def finish(self, execution_id: str, result: dict[str, Any], status: str = "succeeded") -> None:
-        self.executions[execution_id] = {"status": status, "context": {"vars": {"publish": {"output": json.dumps(json.dumps(result))}}}}
+
+async def wire_agents(session, *keys: str) -> None:
+    """The key, secret and token an agent call needs, and an ID for each job named."""
+    row = await session.get(StudioConnectionRecord, 1)
+    if row is None:
+        session.add(StudioConnectionRecord(id=1, agent_key_sealed="key", agent_secret_sealed="secret", token_sealed="service-token", token_hash="0" * 64))
+    for key in keys:
+        slot = await session.get(StudioJobSlotRecord, key)
+        slot.studio_id, slot.enabled = f"agent-{key}", True
+    await session.flush()
 
 
 async def run_through(session, studio: FakeStudio, motion: str = "M1", result: dict | None = None, now: datetime = NOW, **kwargs: Any) -> StudioRunRecord:

@@ -47,6 +47,7 @@ from app.api.v1.endpoints import (
     signals,
     salesnav,
     sourcing,
+    studio_results,
     tasks,
     tldv,
     webhooks,
@@ -83,6 +84,7 @@ router.include_router(sales_reports.router)
 router.include_router(account_sourcing.router)
 router.include_router(sourcing.router)
 router.include_router(context.router)
+router.include_router(studio_results.router)
 router.include_router(salesnav.router)
 router.include_router(settings.router)
 router.include_router(personal_email_sync.router)

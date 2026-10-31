@@ -6,15 +6,22 @@
  */
 import type { SlotReadKind } from './slotReadKind';
 import type { SlotReadLastRun } from './slotReadLastRun';
+import type { SlotReadMaxRunMinutes } from './slotReadMaxRunMinutes';
 import type { SlotReadStudioId } from './slotReadStudioId';
 import type { SlotReadUpdatedAt } from './slotReadUpdatedAt';
+import type { SlotReadWebhookHint } from './slotReadWebhookHint';
 
 export interface SlotRead {
+  default_max_run_minutes?: number;
   enabled: boolean;
   key: string;
   kind: SlotReadKind;
   last_run: SlotReadLastRun;
+  max_run_minutes?: SlotReadMaxRunMinutes;
   schedule: string;
   studio_id: SlotReadStudioId;
   updated_at: SlotReadUpdatedAt;
+  /** Enough to recognise it. The address holds a key, so it never comes back whole. */
+  webhook_hint?: SlotReadWebhookHint;
+  webhook_set?: boolean;
 }

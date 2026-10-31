@@ -40,7 +40,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     contacts = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company.id).order_by(ProspectRecord.created_at))).all()
     today = now.date()
     suppressed = [contact for contact in contacts if is_suppressed(contact, today)]
-    return {
+    found = {
         "mode": request.get("mode"),
         "company_id": str(company.id),
         "company_name": company.name,
@@ -60,3 +60,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "min_count": MIN_READY,
         "contact_id": request.get("contact_id"),
     }  # fmt: skip
+    if request.get("mode") == "reverify":
+        # With contacts listed, Prospecting 1 skips the search and only fills in what's missing (spec 29.1).
+        found["accounts"] = [{"company_id": found["company_id"], "company_name": found["company_name"], "domain": found["domain"], "contacts": found["existing_contacts"]}]
+    return found

@@ -20,6 +20,7 @@ import psycopg2
 import pytest
 import pytest_asyncio
 from sqlalchemy.engine import make_url
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -94,6 +95,8 @@ async def db_session(gtm_database_url: str) -> AsyncIterator[AsyncSession]:
     async with engine.connect() as conn:
         outer = await conn.begin()
         session = AsyncSession(bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint")
+        # Every workflow slot Studio IDs were seeded for has its webhook, as it will once someone pastes them in.
+        await session.execute(text("UPDATE studio_job_slots SET webhook_sealed = 'https://external.beacon.li/api/v1/webhook/' || studio_id || '/runWorkflow?apiKey=test' WHERE kind = 'workflow' AND studio_id IS NOT NULL"))
         try:
             yield session
         finally:
@@ -129,3 +132,20 @@ async def api(gtm_app) -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=gtm_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
+
+
+@pytest.fixture(autouse=True)
+def results_arrive_by_the_next_tick(monkeypatch):
+    """Studio posts results on its own schedule. In tests, what a FakeStudio was told to post has landed by the next tick."""
+    from gtm.modules.sourcing import runs
+    from gtm.platform.types import utc_now_naive
+    from tests.gtm.sourcing_helpers import FakeStudio
+
+    real = runs.tick
+
+    async def tick(session, studio=None, now=None):
+        if isinstance(studio, FakeStudio):
+            await studio.post_pending(session, now or utc_now_naive())
+        return await real(session, studio, now)
+
+    monkeypatch.setattr(runs, "tick", tick)

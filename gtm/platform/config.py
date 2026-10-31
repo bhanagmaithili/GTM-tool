@@ -69,15 +69,12 @@ class Settings(BaseSettings):
     azure_openai_embed_deployment: str = ""
     azure_openai_embed_dims: int = 1536
 
-    # Agent Studio (gtm.integrations.studio). Without STUDIO_API_TOKEN nothing is sent, and a run says Studio isn't connected.
-    studio_base_url: str = "https://studio.beacon.li"
-    studio_api_token: str = ""
-    # What Studio must send to /api/v1/studio/events. Unset, that endpoint refuses everything.
-    studio_events_secret: str = ""
+    # Agent Studio (gtm.integrations.studio). Webhook addresses must be on this host. Its keys and the service token are kept in Settings, sealed.
+    studio_external_base: str = "https://external.beacon.li"
+    # Where agents post back. Empty: this app's own address.
+    studio_results_url: str = ""
     # What Signado must send to /api/v1/signals/webhook/signado. Unset, that endpoint refuses everything.
     signado_webhook_secret: str = ""
-    # What agents must send to /api/v1/context/*. Unset, that API refuses everything.
-    crm_service_token: str = ""
     # Google Chat. The webhook is the demos space's until someone pastes one in Settings → Notifications. Outside
     # production, only the spaces listed here hear anything. The base is what webhook addresses must start with.
     google_chat_webhook_url: str = ""

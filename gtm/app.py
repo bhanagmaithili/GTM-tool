@@ -38,6 +38,7 @@ from gtm.modules.sequences.api import router as sequences_router
 from gtm.modules.notifications.api import router as notifications_router
 from gtm.modules.sourcing.api import router as sourcing_router
 from gtm.modules.sourcing.backlog_api import router as sourcing_backlog_router
+from gtm.modules.sourcing.connection_api import router as studio_connection_router
 from gtm.modules.sourcing.review_api import router as sourcing_review_router
 from gtm.modules.watchtower.api import router as watchtower_router
 from gtm.modules.tasks.api import router as tasks_router
@@ -57,6 +58,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     outreach_router,
     outreach_inboxes_router,
     prompts_router,
+    studio_connection_router,
     prospect_runs_router,
     sequences_router,
     tasks_router,

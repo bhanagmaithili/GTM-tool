@@ -62,7 +62,7 @@ PERMISSIONS: tuple[Permission, ...] = (
     Permission("manage_reports", "Manage pod reports", "Preview, send and schedule the US and India pod call reports.", "Team"),
     Permission("review_sales_sourcing", "Review sales sourcing", "See Sales Account Sourcing, run its research and review its queues.", "Sourcing"),
     Permission("review_partner_sourcing", "Review partner sourcing", "See Partnership Account Sourcing, run its research and review its queue.", "Sourcing"),
-    Permission("manage_sourcing", "Set up sourcing", "Change Studio IDs, research schedules and targets, and how long accounts stay excluded.", "Sourcing"),
+    Permission("manage_sourcing", "Set up sourcing", "Change Studio webhooks and agent IDs, research schedules and targets, and how long accounts stay excluded.", "Sourcing"),
     Permission("view_audit_log", "Read the audit log", "See who viewed as whom, changed permissions, exported, wiped or deleted in bulk.", "Admin"),
 )
 CAPABILITIES = tuple(p.key for p in PERMISSIONS)

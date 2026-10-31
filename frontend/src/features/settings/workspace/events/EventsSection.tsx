@@ -131,7 +131,7 @@ export function EventsSection({ canEdit }: SectionProps) {
         <SettingRow label="Weekly sweep" description={view.schedule_allowed ? "Every event in the next 120 days, once a week." : "Scheduled runs don't fire in this environment. Sweep still works."}>
           <Switch checked={view.weekly_enabled} disabled={!editable || busy} label={view.weekly_enabled ? "On" : "Off"} onChange={(weekly_enabled) => void act(async () => onSaved(await saveEventSettings({ weekly_enabled })), "Couldn't change the sweep")} />
         </SettingRow>
-        {!view.slot_ready ? <p className="px-4 py-2.5 text-sm text-fg-muted">The events.participation slot is off or has no Studio ID, so nothing can be swept. Set it in Agents & Workflows.</p> : !view.connected ? <p className="px-4 py-2.5 text-sm text-fg-muted">Agent Studio isn't connected, so sweeps will fail until its credentials are set.</p> : null}
+        {!view.slot_ready ? <p className="px-4 py-2.5 text-sm text-fg-muted">The events.participation slot is off or has no webhook, so nothing can be swept. Set it in Agents & Workflows.</p> : !view.connected ? <p className="px-4 py-2.5 text-sm text-fg-muted">Agent Studio isn't connected, so sweeps will fail until its credentials are set.</p> : null}
       </SettingsCard>
       <div className="min-w-0 overflow-hidden rounded-lg border border-line">
         <DataTable<EventRow>

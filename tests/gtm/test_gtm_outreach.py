@@ -28,7 +28,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import bearer, make_account, make_deal, make_prospect, make_user, token_for
-from tests.gtm.sourcing_helpers import FakeStudio
+from tests.gtm.sourcing_helpers import FakeStudio, wire_agents
 
 _d = OutreachDraftRecord
 
@@ -119,6 +119,7 @@ async def set_slot(session, studio_id: str | None = "wf-drafter") -> None:
     slot = await session.get(StudioJobSlotRecord, "outreach_drafter")
     slot.studio_id, slot.enabled = studio_id, True
     await session.flush()
+    await wire_agents(session)
 
 
 async def open_tasks(session, action: str) -> list[Any]:
@@ -462,7 +463,7 @@ async def test_when_studio_fails_the_card_says_so_and_a_rep_can_write_their_own(
 async def test_regenerate_says_when_studio_isnt_set_up(db_session):
     rep, _, draft = await drafter_scene(db_session)
     await set_slot(db_session, None)
-    with pytest.raises(Conflict, match="no Studio ID"):
+    with pytest.raises(Conflict, match="no agent ID"):
         await actions.regenerate(db_session, rep, draft.id, RegenerateDraft(), now())
 
 

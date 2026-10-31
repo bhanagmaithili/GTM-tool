@@ -1,8 +1,8 @@
-"""Studio writing the words (spec 21.5): a nightly batch per rep for the next 24 hours, whatever's due now as it comes up, and one draft on demand.
+"""An agent writing the words (spec 21.5 and 29.3): what's due in the next 24 hours each night, whatever's due now as it comes up, and one on demand.
 
-Each item's ``team_prompt`` is how the team wants that kind of text written (Settings → Prompts), samples included, and the workflow has to use it.
-The output shape isn't in the spec. This is what the CRM reads until the Studio team confirms it:
-``{"drafts": [{"draft_id": "", "subject": "", "body": "", "inputs": {"signal_ids": [], "research_fields": [], "touches": []}}]}``.
+Each draft is its own ``runAgent`` call, so a nightly batch is many small runs, started at most 20 a minute. Each item's ``team_prompt`` is how the
+team wants that kind of text written (Settings → Prompts), samples included, and the agent has to use it. The output shape isn't in the spec. This
+is what the CRM reads until the Studio team confirms it: ``{"subject": "", "body": "", "inputs": {"signal_ids": [], "research_fields": [], "touches": []}}``.
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def prompt_key(draft: OutreachDraftRecord) -> str:
 
 async def usable_slot(session: AsyncSession) -> StudioJobSlotRecord | None:
     slot = await session.get(StudioJobSlotRecord, DRAFTER_SLOT)
-    return slot if slot is not None and slot.enabled and slot.studio_id else None
+    return slot if slot is not None and slot.ready else None
 
 
 async def _queue(session: AsyncSession, slot: StudioJobSlotRecord, drafts: list[OutreachDraftRecord], rep_id: uuid.UUID | None, mode: str, now: datetime, *, instruction: str | None = None, started_by: uuid.UUID | None = None) -> StudioRunRecord:
@@ -109,7 +109,7 @@ async def queue_one(session: AsyncSession, draft: OutreachDraftRecord, rep_id: u
     """A rep asked for this one, so it starts within a minute, whatever the schedule says."""
     slot = await usable_slot(session)
     if slot is None:
-        raise Conflict("The outreach drafter slot is switched off or has no Studio ID. An admin can set it in Settings → Agents & Workflows.")
+        raise Conflict("The outreach drafter job is switched off or has no agent ID. An admin can set it in Settings → Agents & Workflows.")
     if draft.drafting_run_id:
         raise Conflict("It's already being rewritten.")
     return await _queue(session, slot, [draft], rep_id, "single", now, instruction=instruction, started_by=actor_id)
@@ -163,6 +163,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     raw = (output or {}).get("drafts")
     found = {str(item.get("draft_id")): item for item in raw if isinstance(item, dict)} if isinstance(raw, list) else {}
     drafts = (await session.scalars(select(_d).where(_d.drafting_run_id == run.id))).all()
+    # An agent writes one draft, so its answer needn't say which.
+    if not found and output and len(drafts) == 1 and output.get("body") is not None:
+        found = {str(drafts[0].id): output}
     for draft in drafts:
         draft.drafting_run_id = None
         item = found.get(str(draft.id))

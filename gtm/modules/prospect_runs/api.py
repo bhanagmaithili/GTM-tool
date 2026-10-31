@@ -58,6 +58,6 @@ async def start_prospecting_backfill(session: DbSession, actor: CurrentActor) ->
     """Prospect all backlog and assigned accounts with fewer than 3 ready contacts, 20 an hour."""
     sections = _sections_for_backfill(actor)
     if await queueing.usable_slot(session) is None:
-        raise Conflict("The prospecting slot is switched off or has no Studio ID.")
+        raise Conflict("The prospecting slot is switched off or has no webhook.")
     queued = await planning.backfill(session, actor, sections, utc_now_naive())
     return BackfillResult(queued=queued, hours=round(queued * BACKFILL_GAP.total_seconds() / 3600, 1))

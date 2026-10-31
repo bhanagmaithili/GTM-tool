@@ -9,7 +9,7 @@ import pytest
 from openpyxl import load_workbook
 from sqlalchemy import select
 
-from gtm.modules.sourcing import derive, loop, review
+from gtm.modules.sourcing import derive, review, rework
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.queue_export import HEADER
 from tests.gtm.factories import bearer, make_user, token_for
@@ -125,7 +125,7 @@ async def test_resubmission_recomputes_the_columns(db_session, studio):
     await review.comment(db_session, actor, {"sales"}, [row.id], "Recheck", NOW)
 
     research = {"revenue_metrics": [{"value": "£100M", "metric": "revenue", "source_name": "Press release", "as_of": "2025-01"}], "negative_signals": {}, "changes": ["Found newer revenue"]}
-    assert loop.apply_resubmission(row, research, ["Found newer revenue"], "k1", NOW, derive.DEFAULT_RATES) is True
+    assert rework.apply_resubmission(row, research, ["Found newer revenue"], "k1", NOW, derive.DEFAULT_RATES) is True
 
     assert (float(row.revenue_best_usd), row.revenue_best_source, row.has_negative_signal, row.category) == (127e6, "Press release", False, "HR tech")
 

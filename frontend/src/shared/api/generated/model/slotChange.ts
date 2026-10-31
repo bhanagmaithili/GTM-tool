@@ -6,12 +6,17 @@
  */
 import type { SlotChangeEnabled } from './slotChangeEnabled';
 import type { SlotChangeKind } from './slotChangeKind';
+import type { SlotChangeMaxRunMinutes } from './slotChangeMaxRunMinutes';
 import type { SlotChangeSchedule } from './slotChangeSchedule';
 import type { SlotChangeStudioId } from './slotChangeStudioId';
+import type { SlotChangeWebhookUrl } from './slotChangeWebhookUrl';
 
 export interface SlotChange {
   enabled?: SlotChangeEnabled;
   kind?: SlotChangeKind;
+  max_run_minutes?: SlotChangeMaxRunMinutes;
   schedule?: SlotChangeSchedule;
   studio_id?: SlotChangeStudioId;
+  /** Empty clears it. */
+  webhook_url?: SlotChangeWebhookUrl;
 }

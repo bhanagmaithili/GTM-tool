@@ -1,0 +1,373 @@
+"""How the CRM talks to Agent Studio (spec section 29): webhooks, runAgent, results posted back, and the service token."""
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from datetime import timedelta
+
+import httpx
+import pytest
+from sqlalchemy import select, text
+
+from gtm.integrations.studio import AgentAccess, StudioClient, StudioError
+from gtm.modules.notifications.models import NotificationSendRecord
+from gtm.modules.outreach import drafter
+from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.prospect_runs import payload as prospect_payload
+from gtm.modules.sourcing import connection, results, runs
+from gtm.modules.sourcing import settings as sourcing_settings
+from gtm.modules.sourcing.models import StudioConnectionRecord, StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.schemas import AgentAccessChange, SlotChange
+from gtm.platform.auth import Actor
+from gtm.platform.config import get_settings
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
+from gtm.platform.secrets import unseal
+from tests.gtm.factories import bearer, make_account, make_user, token_for
+from tests.gtm.sourcing_helpers import NOW, FakeStudio, account, output, rows, run_through, wire_agents
+
+WEBHOOK = "https://external.beacon.li/api/v1/webhook/abcd1234/runWorkflow?apiKey=the-secret-key"
+ACCESS = AgentAccess(api_key="key-1", api_secret="secret-1", user_id="user-1", callback_url="https://gtm.beacon.li/api/v1/studio/results", callback_token="service-1")
+
+
+@pytest.fixture
+def studio() -> FakeStudio:
+    return FakeStudio()
+
+
+async def admin_of(session) -> Actor:
+    user = await make_user(session, role="admin", name="Ada Admin", email=f"ada.{uuid.uuid4().hex[:6]}@beacon.li")
+    return Actor(user_id=user, email="ada@beacon.li", name="Ada Admin", role="admin")
+
+
+# The client
+
+
+async def test_a_workflow_is_started_as_the_spec_says_and_a_bad_answer_hides_the_key():
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200 if len(seen) == 1 else 500, json={"result": True}, text=None) if len(seen) == 1 else httpx.Response(500, text="the-secret-key leaked?")
+
+    client = StudioClient("https://external.beacon.li", httpx.MockTransport(answer))
+    await client.trigger_workflow(WEBHOOK, {"data": '{"crm_run_id": "x"}'})
+    assert str(seen[0].url) == WEBHOOK and json.loads(seen[0].content) == {"data": '{"crm_run_id": "x"}'}
+    with pytest.raises(StudioError) as caught:
+        await client.trigger_workflow(WEBHOOK, {"data": "{}"})
+    assert "500" in str(caught.value) and "the-secret-key" not in str(caught.value) and "abcd1234" not in str(caught.value)
+
+
+async def test_an_unreachable_webhook_doesnt_name_its_address():
+    def answer(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(f"couldn't reach {request.url}")
+
+    with pytest.raises(StudioError) as caught:
+        await StudioClient("https://external.beacon.li", httpx.MockTransport(answer)).trigger_workflow(WEBHOOK, {"data": "{}"})
+    assert "the-secret-key" not in str(caught.value)
+
+
+def test_request_logging_stays_off_because_the_address_holds_a_key():
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
+async def test_an_agent_is_started_as_the_spec_says():
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"ok": True})
+
+    client = StudioClient("https://external.beacon.li/", httpx.MockTransport(answer))
+    await client.run_agent(ACCESS, agent_id="agent-1", query='{"a": 1}', metadata={"crm_run_id": "r1", "job": "outreach_drafter", "entity_type": "outreach_draft", "entity_id": "d1"})
+    request = seen[0]
+    body = json.loads(request.content)
+    assert str(request.url) == "https://external.beacon.li/api/v1/runAgent" and request.headers["x-api-key"] == "key-1" and request.headers["x-api-secret"] == "secret-1"
+    assert (body["id"], body["type"], body["userId"], body["query"], body["source"], body["createNewSession"]) == ("agent-1", "agent", "user-1", '{"a": 1}', "beacon-crm", True)
+    config = body["callback"]["config"]
+    assert body["callback"]["transport"] == "https" and config["url"] == ACCESS.callback_url and config["headers"] == {"Authorization": "Bearer service-1"}
+    assert config["requestMetadata"]["metadata"]["crm_run_id"] == "r1"
+
+
+# Settings
+
+
+async def test_a_webhook_is_sealed_masked_and_only_on_studios_host(db_session, monkeypatch):
+    monkeypatch.setattr(get_settings(), "token_encryption_key", "OPgmKyVYKBKMOaG_Y4cDPnr4O7XwNPVqTAvlqLgEefM=")
+    user = await make_user(db_session, role="admin")
+    await sourcing_settings.save_slot(db_session, user, "prospecting", SlotChange(webhook_url=WEBHOOK))
+    slot = await db_session.get(StudioJobSlotRecord, "prospecting")
+    assert slot.webhook_sealed.startswith("fernet:") and unseal(slot.webhook_sealed) == WEBHOOK and sourcing_settings.webhook_hint(slot) == "…1234" and slot.ready
+    for bad in ("https://evil.example/api/v1/webhook/x/runWorkflow?apiKey=k", "http://external.beacon.li/api/v1/webhook/x/runWorkflow?apiKey=k", "https://external.beacon.li/api/v1/webhook/x", "https://external.beacon.li.evil.example/api/v1/webhook/x/runWorkflow?apiKey=k"):
+        with pytest.raises(Unprocessable) as caught:
+            await sourcing_settings.save_slot(db_session, user, "prospecting", SlotChange(webhook_url=bad))
+        assert bad not in str(caught.value)
+    await sourcing_settings.save_slot(db_session, user, "prospecting", SlotChange(webhook_url=""))
+    assert slot.webhook_sealed is None and not slot.ready
+
+
+async def test_settings_never_return_the_webhook(api, db_session):
+    admin = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
+    saved = await api.put("/api/v2/sourcing/settings/slots/prospecting", json={"webhook_url": WEBHOOK, "max_run_minutes": 40}, headers=admin)
+    assert saved.status_code == 200 and "the-secret-key" not in saved.text and "abcd1234" not in saved.text
+    row = next(item for item in saved.json()["slots"] if item["key"] == "prospecting")
+    assert row["webhook_set"] is True and row["webhook_hint"] == "…1234" and row["max_run_minutes"] == 40 and row["default_max_run_minutes"] == 20
+    assert "the-secret-key" not in (await api.get("/api/v2/sourcing/settings", headers=admin)).text
+    check = (await api.post("/api/v2/sourcing/settings/slots/prospecting/check", headers=admin)).json()
+    assert check["ok"] is None and "format" in check["message"]
+
+
+async def test_the_token_is_shown_once_and_a_new_one_ends_the_last(db_session):
+    admin = await admin_of(db_session)
+    made = await connection.generate_token(db_session, admin, NOW)
+    assert made.token.startswith("bstudio_") and made.connection.token_set and made.connection.token_last4 == made.token[-4:] and made.connection.token_created_by.name == "Ada Admin"
+    assert made.token not in (await connection.view(db_session)).model_dump_json()
+    assert await connection.token_ok(db_session, made.token) and not await connection.token_ok(db_session, "wrong") and not await connection.token_ok(db_session, None)
+    again = await connection.generate_token(db_session, admin, NOW)
+    assert not await connection.token_ok(db_session, made.token) and await connection.token_ok(db_session, again.token)
+    await connection.revoke_token(db_session, admin, NOW)
+    assert not await connection.token_ok(db_session, again.token) and not (await connection.view(db_session)).token_set
+
+
+async def test_only_an_admin_touches_the_connection(api, db_session):
+    rep_id = await make_user(db_session, role="sdr")
+    rep = Actor(user_id=rep_id, email="r@beacon.li", name="R", role="sdr")
+    with pytest.raises(Forbidden):
+        await connection.generate_token(db_session, rep, NOW)
+    with pytest.raises(Forbidden):
+        await connection.save_agent_access(db_session, rep, AgentAccessChange(api_key="k"), NOW)
+    assert (await api.get("/api/v2/studio-connection", headers=bearer(token_for(rep_id, "sdr")))).status_code == 403
+    assert (await api.post("/api/v2/studio-connection/token", headers=bearer(token_for(rep_id, "sdr")))).status_code == 403
+
+
+async def test_production_wont_keep_these_in_the_clear(db_session, monkeypatch):
+    admin = await admin_of(db_session)
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    monkeypatch.setattr(get_settings(), "token_encryption_key", "")
+    with pytest.raises(Conflict, match="TOKEN_ENCRYPTION_KEY"):
+        await connection.generate_token(db_session, admin, NOW)
+    with pytest.raises(Conflict, match="TOKEN_ENCRYPTION_KEY"):
+        await connection.save_agent_access(db_session, admin, AgentAccessChange(api_key="k"), NOW)
+
+
+async def test_saving_one_field_keeps_the_others_and_nothing_comes_back(db_session):
+    admin = await admin_of(db_session)
+    await connection.save_agent_access(db_session, admin, AgentAccessChange(api_key="key-1", api_secret="secret-1", user_id="u1"), NOW)
+    await connection.generate_token(db_session, admin, NOW)
+    view = await connection.save_agent_access(db_session, admin, AgentAccessChange(api_key=""), NOW)
+    assert view.agent_key_set and view.agent_secret_set and view.agent_user_id == "u1" and "key-1" not in view.model_dump_json()
+    access = await connection.agent_access(db_session)
+    assert (access.api_key, access.api_secret, access.user_id) == ("key-1", "secret-1", "u1") and access.callback_url.endswith("/api/v1/studio/results")
+
+
+# Starting
+
+
+async def test_every_payload_goes_inside_data_with_its_run_id(db_session, studio):
+    run = await run_through(db_session, studio, "M1")
+    target, payload = studio.started[-1]
+    assert target == "6ae4de1829c58bb191244238"
+    assert payload["crm_run_id"] == str(run.id) and json.loads(payload["data"])["crm_run_id"] == str(run.id) and payload["motion"] == "M1" and "past_context" in payload
+    assert run.payload_hash and run.execution_id == str(run.id)
+
+
+async def test_a_run_with_no_webhook_says_so(db_session, studio):
+    run = await runs.queue_run(db_session, "M1")
+    slot = await db_session.get(StudioJobSlotRecord, run.job_slot)
+    slot.webhook_sealed = None
+    await db_session.flush()
+    await runs.tick(db_session, studio, NOW)
+    await db_session.refresh(run)
+    assert run.status == "failed_to_start" and "no webhook" in run.error and studio.started == []
+
+
+async def test_an_agent_job_needs_its_key_and_says_so(db_session, studio):
+    slot = await db_session.get(StudioJobSlotRecord, "prospecting.fix")
+    slot.studio_id = "agent-fix"
+    company = await make_account(db_session, name="Acme", domain="acme-fix.com")
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot="prospecting.fix", status="queued", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"mode": "fix_contact", "company_id": str(company), "company_name": "Acme"})
+    db_session.add(run)
+    await db_session.flush()
+    await runs.tick(db_session, studio, NOW)
+    await db_session.refresh(run)
+    assert run.status == "failed_to_start" and "key and secret" in run.error
+    assert (await db_session.get(StudioConnectionRecord, 1)) is None
+
+
+async def test_an_agent_job_carries_its_run_id_back(db_session, studio):
+    await wire_agents(db_session, "prospecting.fix")
+    company = await make_account(db_session, name="Acme", domain="acme-agent.com")
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot="prospecting.fix", status="queued", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"mode": "fix_contact", "company_id": str(company), "company_name": "Acme"})
+    db_session.add(run)
+    await db_session.flush()
+    await runs.tick(db_session, studio, NOW)
+    await db_session.refresh(run)
+    call = studio.agent_calls[-1]
+    assert run.status == "running" and call["agent_id"] == "agent-prospecting.fix"
+    assert call["metadata"] == {"crm_run_id": str(run.id), "job": "prospecting.fix", "entity_type": "company", "entity_id": str(company)}
+    assert (run.entity_type, run.entity_id) == ("company", company)
+
+
+async def test_reverify_lists_the_contacts_so_only_gaps_get_looked_up(db_session):
+    company = await make_account(db_session, name="Acme", domain="acme-verify.com")
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot="prospecting", status="queued", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"mode": "reverify", "company_id": str(company)})
+    built = await prospect_payload.build(db_session, run, NOW)
+    assert built["accounts"][0]["company_id"] == str(company) and "contacts" in built["accounts"][0]
+    run.request = {"mode": "new", "company_id": str(company)}
+    assert "accounts" not in await prospect_payload.build(db_session, run, NOW)
+
+
+# Results
+
+
+def workflow_body(run: StudioRunRecord, result: dict, status: str = "succeeded", **fields) -> dict:
+    return {"workflow": "Sourcing 1", "crm_run_id": str(run.id), "status": status, "output": json.dumps(result), "error": None, **fields}
+
+
+async def test_a_workflows_result_reaches_its_handler_once(db_session, studio):
+    run = await run_through(db_session, studio, "M1")
+    body = workflow_body(run, output([account("acme.com", "Acme")], usage={"exa_searches": 3}))
+    assert await results.receive(db_session, body, NOW) == {"ok": True}
+    await db_session.refresh(run)
+    assert run.status == "succeeded" and run.usage == {"exa_searches": 3} and run.output_hash and [row.domain for row in await rows(db_session)] == ["acme.com"]
+    assert (await results.receive(db_session, body, NOW))["duplicate"] is True
+    assert len(await rows(db_session)) == 1
+
+
+async def test_a_different_result_after_a_good_one_doesnt_overwrite_it(db_session, studio):
+    run = await run_through(db_session, studio, "M1")
+    await results.receive(db_session, workflow_body(run, output([account("acme.com", "Acme")])), NOW)
+    assert (await results.receive(db_session, workflow_body(run, output([account("other.com", "Other")])), NOW))["ignored"] is True
+    assert [row.domain for row in await rows(db_session)] == ["acme.com"]
+
+
+async def test_a_partial_result_is_taken_in_and_says_so(db_session, studio):
+    run = await run_through(db_session, studio, "M1")
+    await results.receive(db_session, workflow_body(run, output([account("acme.com", "Acme")]), status="partial"), NOW)
+    await db_session.refresh(run)
+    assert run.status == "succeeded" and run.counts["partial"] is True and len(await rows(db_session)) == 1
+
+
+async def test_a_result_can_arrive_before_the_retry_it_made_unnecessary(db_session, studio):
+    """The webhook timed out but Studio had heard. The result lands, and the CRM doesn't start it again."""
+    from gtm.integrations.studio import StudioError as Refused
+
+    studio.fail_start = Refused("Studio couldn't be reached when starting a workflow (ReadTimeout)")
+    run = await runs.queue_run(db_session, "M1")
+    await runs.tick(db_session, studio, NOW)
+    await db_session.refresh(run)
+    assert run.status == "queued"
+    studio.fail_start = None
+    await results.receive(db_session, workflow_body(run, output([account("acme.com", "Acme")])), NOW + timedelta(seconds=10))
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=1))
+    await db_session.refresh(run)
+    assert run.status == "succeeded" and studio.started == []
+
+
+async def test_an_unknown_or_missing_run_is_refused(db_session):
+    with pytest.raises(NotFound):
+        await results.receive(db_session, {"crm_run_id": str(uuid.uuid4()), "status": "succeeded", "output": "{}"}, NOW)
+    with pytest.raises(Unprocessable):
+        await results.receive(db_session, {"status": "succeeded", "output": "{}"}, NOW)
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        lambda run_id, words: {"requestMetadata": {"metadata": {"crm_run_id": run_id, "job": "outreach_drafter"}}, "output": words},
+        lambda run_id, words: {"requestMetadata": {"metadata": {"crm_run_id": run_id}}, "response": words},
+        lambda run_id, words: {"metadata": {"crm_run_id": run_id}, "data": {"answer": words}, "status": "completed"},
+    ],
+)
+async def test_an_agents_callback_is_read_however_it_holds_the_answer(db_session, studio, shape):
+    from tests.gtm.test_gtm_outreach import drafter_scene
+
+    soon_tick = NOW + timedelta(days=30)
+    _rep, _contact, draft = await drafter_scene(db_session)
+    await wire_agents(db_session)
+    assert await drafter.queue_one(db_session, draft, None, None, _rep.user_id, soon_tick) is not None
+    await db_session.commit()
+    await runs.tick(db_session, studio, soon_tick)
+    await db_session.refresh(draft)
+    run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == "outreach_drafter").order_by(StudioRunRecord.queued_at.desc()))
+    words = json.dumps({"subject": "Quick question", "body": "Hello Dana"})
+    await results.receive(db_session, shape(str(run.id), words), soon_tick)
+    found = await db_session.get(OutreachDraftRecord, draft.id, populate_existing=True)
+    await db_session.refresh(run)
+    assert run.status == "succeeded" and (found.subject, found.body) == ("Quick question", "Hello Dana") and run.output["requestMetadata" if "requestMetadata" in run.output else "metadata"]
+
+
+async def test_a_failed_agent_says_so_on_the_card(db_session, studio):
+    from tests.gtm.test_gtm_outreach import drafter_scene
+
+    rep, _contact, draft = await drafter_scene(db_session)
+    await wire_agents(db_session)
+    await drafter.queue_one(db_session, draft, None, None, rep.user_id, NOW)
+    await db_session.commit()
+    await runs.tick(db_session, studio, NOW + timedelta(days=30))
+    run = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == "outreach_drafter").order_by(StudioRunRecord.queued_at.desc()))
+    await results.receive(db_session, {"requestMetadata": {"metadata": {"crm_run_id": str(run.id)}}, "status": "failed", "error": "The agent ran out of tokens"}, NOW + timedelta(days=30))
+    found = await db_session.get(OutreachDraftRecord, draft.id, populate_existing=True)
+    assert found.drafting_run_id is None and "out of tokens" in found.error
+
+
+# The endpoint
+
+
+@pytest.fixture
+async def v1_api(db_session):
+    from app.database import get_session
+    from app.main import app
+
+    async def same_session():
+        yield db_session
+
+    app.dependency_overrides[get_session] = same_session
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+    app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong"}, {"Authorization": "Basic abc"}])
+async def test_the_endpoint_refuses_without_the_token(v1_api, headers):
+    assert (await v1_api.post("/api/v1/studio/results", json={"crm_run_id": str(uuid.uuid4())}, headers=headers)).status_code == 401
+
+
+async def test_the_endpoint_takes_a_result_with_the_token(v1_api, db_session, studio):
+    made = await connection.generate_token(db_session, await admin_of(db_session), NOW)
+    run = await run_through(db_session, studio, "M1")
+    answer = await v1_api.post("/api/v1/studio/results", json=workflow_body(run, output([account("acme.com", "Acme")])), headers={"Authorization": f"Bearer {made.token}"})
+    assert answer.status_code == 200 and answer.json() == {"ok": True}
+    assert [row.domain for row in await rows(db_session)] == ["acme.com"]
+    unknown = await v1_api.post("/api/v1/studio/results", json={"crm_run_id": str(uuid.uuid4()), "output": "{}"}, headers={"Authorization": f"Bearer {made.token}"})
+    assert unknown.status_code == 404
+
+
+# Telling people
+
+
+async def test_a_workflow_that_never_answers_tells_someone(db_session, studio):
+    await db_session.execute(text("UPDATE notification_settings SET sales_reviewers = '[\"annie@beacon.li\"]'::jsonb, paused = false"))
+    company = await make_account(db_session, name="Acme", domain="acme-quiet.com")
+    slot = await db_session.get(StudioJobSlotRecord, "prospecting")
+    slot.webhook_sealed = WEBHOOK
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot="prospecting", status="queued", section="sales", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"mode": "new", "company_id": str(company)})
+    db_session.add(run)
+    await db_session.flush()
+    await runs.tick(db_session, studio, NOW)
+    await db_session.refresh(run)
+    assert run.status == "running"
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=21))
+    await db_session.refresh(run)
+    assert run.status == "no_result"
+    sent = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "run.problem"))).all()
+    assert any("sent no result" in (row.subject or "") for row in sent)
+    assert run.status == "no_result" and "20 minutes" in run.error
+
+
+def test_prospecting_gets_more_time_per_ten_accounts():
+    slot = StudioJobSlotRecord(key="prospecting", kind="workflow", enabled=True, schedule="")
+    run = StudioRunRecord(request={"company_ids": [str(index) for index in range(25)]})
+    assert runs.max_minutes(slot, run) == 60
+    run.request = {"company_id": "one"}
+    assert runs.max_minutes(slot, run) == 20

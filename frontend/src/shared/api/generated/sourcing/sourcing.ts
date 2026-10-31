@@ -27,12 +27,14 @@ import type {
   AccountContacts,
   AccountIds,
   AddContact,
+  AgentAccessChange,
   AssignAccounts,
   BackfillPreview,
   BackfillResult,
   BacklogOverview,
   BacklogPage,
   CommentOnAccounts,
+  ConnectionView,
   ContactReview,
   DismissAccounts,
   ExportSourcingQueueParams,
@@ -50,6 +52,7 @@ import type {
   ListSourcingQueueParams,
   ListSourcingRunsParams,
   MotionChange,
+  NewServiceToken,
   QueueFacets,
   QueuePage,
   ReviewResult,
@@ -2718,7 +2721,7 @@ export const useSaveSourcingSlot = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Ask Studio whether it knows this slot's ID.
+ * Only its format: Studio has no way to check a webhook or an agent without starting it.
  * @summary Check Sourcing Slot
  */
 export const getCheckSourcingSlotUrl = (key: string,) => {
@@ -2856,6 +2859,318 @@ export const useSaveSourcingWindows = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveSourcingWindowsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get Studio Connection
+ */
+export const getGetStudioConnectionUrl = () => {
+
+
+  
+
+  return `/api/v2/studio-connection`
+}
+
+export const getStudioConnection = async ( options?: RequestInit): Promise<ConnectionView> => {
+  
+  return apiFetch<ConnectionView>(getGetStudioConnectionUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetStudioConnectionQueryKey = () => {
+    return [
+    `/api/v2/studio-connection`
+    ] as const;
+    }
+
+    
+export const getGetStudioConnectionQueryOptions = <TData = Awaited<ReturnType<typeof getStudioConnection>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudioConnection>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStudioConnectionQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStudioConnection>>> = ({ signal }) => getStudioConnection({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStudioConnection>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStudioConnectionQueryResult = NonNullable<Awaited<ReturnType<typeof getStudioConnection>>>
+export type GetStudioConnectionQueryError = unknown
+
+
+export function useGetStudioConnection<TData = Awaited<ReturnType<typeof getStudioConnection>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudioConnection>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStudioConnection>>,
+          TError,
+          Awaited<ReturnType<typeof getStudioConnection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStudioConnection<TData = Awaited<ReturnType<typeof getStudioConnection>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudioConnection>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStudioConnection>>,
+          TError,
+          Awaited<ReturnType<typeof getStudioConnection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStudioConnection<TData = Awaited<ReturnType<typeof getStudioConnection>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudioConnection>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Studio Connection
+ */
+
+export function useGetStudioConnection<TData = Awaited<ReturnType<typeof getStudioConnection>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStudioConnection>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStudioConnectionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Save Studio Agent Access
+ */
+export const getSaveStudioAgentAccessUrl = () => {
+
+
+  
+
+  return `/api/v2/studio-connection/agent`
+}
+
+export const saveStudioAgentAccess = async (agentAccessChange: AgentAccessChange, options?: RequestInit): Promise<ConnectionView> => {
+  
+  return apiFetch<ConnectionView>(getSaveStudioAgentAccessUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      agentAccessChange,)
+  }
+);}
+
+
+
+
+export const getSaveStudioAgentAccessMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveStudioAgentAccess>>, TError,{data: AgentAccessChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveStudioAgentAccess>>, TError,{data: AgentAccessChange}, TContext> => {
+
+const mutationKey = ['saveStudioAgentAccess'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveStudioAgentAccess>>, {data: AgentAccessChange}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveStudioAgentAccess(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveStudioAgentAccessMutationResult = NonNullable<Awaited<ReturnType<typeof saveStudioAgentAccess>>>
+    export type SaveStudioAgentAccessMutationBody = AgentAccessChange
+    export type SaveStudioAgentAccessMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Studio Agent Access
+ */
+export const useSaveStudioAgentAccess = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveStudioAgentAccess>>, TError,{data: AgentAccessChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveStudioAgentAccess>>,
+        TError,
+        {data: AgentAccessChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveStudioAgentAccessMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Revoke Studio Token
+ */
+export const getRevokeStudioTokenUrl = () => {
+
+
+  
+
+  return `/api/v2/studio-connection/token`
+}
+
+export const revokeStudioToken = async ( options?: RequestInit): Promise<ConnectionView> => {
+  
+  return apiFetch<ConnectionView>(getRevokeStudioTokenUrl(),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getRevokeStudioTokenMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeStudioToken>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeStudioToken>>, TError,void, TContext> => {
+
+const mutationKey = ['revokeStudioToken'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeStudioToken>>, void> = () => {
+          
+
+          return  revokeStudioToken(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeStudioTokenMutationResult = NonNullable<Awaited<ReturnType<typeof revokeStudioToken>>>
+    
+    export type RevokeStudioTokenMutationError = unknown
+
+    /**
+ * @summary Revoke Studio Token
+ */
+export const useRevokeStudioToken = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeStudioToken>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeStudioToken>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getRevokeStudioTokenMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Shown this once. A new one ends the last one.
+ * @summary Generate Studio Token
+ */
+export const getGenerateStudioTokenUrl = () => {
+
+
+  
+
+  return `/api/v2/studio-connection/token`
+}
+
+export const generateStudioToken = async ( options?: RequestInit): Promise<NewServiceToken> => {
+  
+  return apiFetch<NewServiceToken>(getGenerateStudioTokenUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getGenerateStudioTokenMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateStudioToken>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateStudioToken>>, TError,void, TContext> => {
+
+const mutationKey = ['generateStudioToken'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateStudioToken>>, void> = () => {
+          
+
+          return  generateStudioToken(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateStudioTokenMutationResult = NonNullable<Awaited<ReturnType<typeof generateStudioToken>>>
+    
+    export type GenerateStudioTokenMutationError = unknown
+
+    /**
+ * @summary Generate Studio Token
+ */
+export const useGenerateStudioToken = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateStudioToken>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generateStudioToken>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getGenerateStudioTokenMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

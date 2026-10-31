@@ -23,6 +23,10 @@ EVIDENCE_SHOWN = 2
 RESEARCH_SLOTS = (RESEARCH_SLOT, PARTNER_SLOT)
 
 
+# The workflows with a webhook, besides research. Each needs someone to hear when it stops.
+STOP_NOTIFIED_SLOTS = frozenset({"prospecting", "intent.tracking", "events.participation"})
+
+
 def crm_url(path: str) -> str:
     return f"{get_settings().frontend_url.rstrip('/')}{path}"
 
@@ -109,13 +113,22 @@ async def run_finished(session: AsyncSession, run: StudioRunRecord, *, failed: b
     issues = health.get("issues") if isinstance(health.get("issues"), list) else []
     if not failed and health.get("ok") is False and issues:
         lines = [", ".join(f"Round {item[key]}" if key == "round" else str(item[key]) for key in ("round", "step", "type", "source_id") if isinstance(item, dict) and item.get(key) is not None) + (f": {item.get('error')}" if isinstance(item, dict) and item.get("error") else "") for item in issues]
-        execution = f"{get_settings().studio_base_url.rstrip('/')}/executions/{run.execution_id}" if run.execution_id else ""
         fired += await service.emit(session, RUN_ISSUES, {
             **base, "dedupe": f"issues:{run.id}",
-            "tokens": {"motion": run.motion, "run_id": str(run.id), "issues": "\n".join(lines), "execution_url": execution, "url": log_url},
+            "tokens": {"motion": run.motion, "run_id": str(run.id), "issues": "\n".join(lines), "execution_url": "", "url": log_url},
         }, now)  # fmt: skip
     fired += await section_ready(session, section, "The morning's research has finished.", f"ready:{run.id}", now, exclude_run=run.id)
     return fired
+
+
+async def run_stopped(session: AsyncSession, run: StudioRunRecord, problem: str, now: datetime) -> int:
+    """A workflow that didn't start or never answered (spec 29). Research already says so when it ends, and one agent call isn't worth an email."""
+    if run.is_test or run.job_slot in RESEARCH_SLOTS or run.job_slot not in STOP_NOTIFIED_SLOTS:
+        return 0
+    return await service.emit(session, RUN_PROBLEM, {
+        "run_id": str(run.id), "motion": run.job_slot, "section": run.section or "sales", "failed": True, "qualified": None, "dedupe": f"stopped:{run.id}",
+        "tokens": {"motion": run.job_slot, "problem": problem, "qualified": "0", "target": "0", "error": run.error, "url": crm_url("/settings/agents")},
+    }, now)  # fmt: skip
 
 
 async def waiting_counts(session: AsyncSession, section: str) -> dict[str, int]:

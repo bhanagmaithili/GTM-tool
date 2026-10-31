@@ -130,7 +130,7 @@ async def add_by_linkedin(session: AsyncSession, actor: Actor, allowed: set[str]
         mark_provenance(contact, ["linkedin_url"], "manual", by=actor.user_id)
     contact.prospect_status, contact.prospect_suppressed_until = "ready", None
     await session.flush()
-    slot = await queueing.usable_slot(session)
+    slot = await queueing.usable_slot(session, "fix_contact")
     if slot is not None:
         await queueing.queue_run(session, slot, company_id, "fix_contact", now, section=row.section, contact_id=contact.id, started_by=actor.user_id)
     await session.commit()
@@ -141,7 +141,7 @@ async def find_again(session: AsyncSession, actor: Actor, allowed: set[str], acc
     row = await _row(session, allowed, account_id)
     slot = await queueing.usable_slot(session)
     if slot is None:
-        raise Conflict("The prospecting slot is switched off or has no Studio ID. An admin can set it in Settings → Agents & Workflows.")
+        raise Conflict("The prospecting slot is switched off or has no webhook. An admin can set it in Settings → Agents & Workflows.")
     if row.company_id is None:
         await planning.apply_companies(session, actor, [row])
     company = await session.get(AccountRecord, row.company_id) if row.company_id else None

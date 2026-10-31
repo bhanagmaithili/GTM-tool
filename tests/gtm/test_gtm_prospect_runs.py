@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from gtm.integrations.studio import StudioError
+from gtm.integrations.studio import StudioNotConnected
 from gtm.modules.accounts import repo as accounts_repo
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.notifications import render, schedule
@@ -28,7 +28,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserPermissionRecord
 from tests.gtm.factories import bearer, make_account, make_prospect, make_user, token_for
-from tests.gtm.sourcing_helpers import NOW, FakeStudio
+from tests.gtm.sourcing_helpers import wire_agents, NOW, FakeStudio
 
 SALES = {"sales", "partner"}
 
@@ -46,7 +46,10 @@ def allowed(monkeypatch):
 
 async def set_slot(session, studio_id: str | None = "wf-prospect", enabled: bool = True) -> None:
     slot = await session.get(StudioJobSlotRecord, "prospecting")
-    slot.studio_id, slot.enabled = studio_id, enabled
+    slot.webhook_sealed, slot.enabled = f"https://external.beacon.li/api/v1/webhook/{studio_id}/runWorkflow?apiKey=test" if studio_id else None, enabled
+    fix = await session.get(StudioJobSlotRecord, "prospecting.fix")
+    fix.studio_id, fix.enabled = studio_id, enabled
+    await wire_agents(session)
     await session.flush()
 
 
@@ -75,7 +78,7 @@ async def backlog_row(session, domain: str = "acme.com", *, company_id: uuid.UUI
 
 
 async def run_of(session, company_id: uuid.UUID, mode: str | None = None) -> StudioRunRecord:
-    conditions = [StudioRunRecord.job_slot == "prospecting", StudioRunRecord.request["company_id"].astext == str(company_id)]
+    conditions = [StudioRunRecord.job_slot.in_(("prospecting", "prospecting.fix")), StudioRunRecord.request["company_id"].astext == str(company_id)]
     if mode:
         conditions.append(StudioRunRecord.request["mode"].astext == mode)
     return await session.scalar(select(StudioRunRecord).where(*conditions).order_by(StudioRunRecord.queued_at.desc()).execution_options(populate_existing=True).limit(1))
@@ -435,7 +438,7 @@ async def test_a_run_that_fails_says_so_on_the_account(db_session, studio):
     slot = await queueing.usable_slot(db_session)
     await queueing.queue_run(db_session, slot, company, "new", NOW, section="sales")
     await db_session.flush()
-    studio.fail_start = StudioError("Studio isn't connected")
+    studio.fail_start = StudioNotConnected("Studio isn't connected")
     await runs.tick(db_session, studio, NOW)
     row = await db_session.get(AccountRecord, company, populate_existing=True)
     assert row.prospect_state == "failed" and "isn't connected" in row.prospect_error

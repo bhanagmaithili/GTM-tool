@@ -36,7 +36,7 @@ export function ProspectingCard({ editable }: { editable: boolean }) {
     <SettingsCard
       title="Prospecting"
       icon={<Users aria-hidden className="size-4 text-fg-muted" />}
-      description={connected ? "Accounts get contacts as they enter the backlog. This reaches the ones already here." : "Set the prospecting slot's Studio ID above, and accounts get contacts as they enter the backlog."}
+      description={connected ? "Accounts get contacts as they enter the backlog. This reaches the ones already here." : "Set the prospecting slot's webhook above, and accounts get contacts as they enter the backlog."}
       actions={
         <Button size="sm" disabled={!connected || !count} onClick={() => setConfirming(true)}>
           Prospect {formatNumber(count)} {count === 1 ? "account" : "accounts"}

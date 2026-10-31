@@ -76,7 +76,7 @@ def _queue(session: AsyncSession, slot: StudioJobSlotRecord, rows: list[IntentWa
 
 async def _usable_slot(session: AsyncSession) -> StudioJobSlotRecord | None:
     slot = await session.get(StudioJobSlotRecord, SLOT)
-    return slot if slot is not None and slot.enabled and slot.studio_id else None
+    return slot if slot is not None and slot.ready else None
 
 
 async def plan_tonight(session: AsyncSession, settings: dict[str, Any], now: datetime, local_weekday: int) -> int:
@@ -136,7 +136,7 @@ async def check_now(session: AsyncSession, actor_id: uuid.UUID, *, domain_value:
         raise Unprocessable("This account has no real domain to check.")
     slot = await _usable_slot(session)
     if slot is None:
-        raise Conflict(f"The {SLOT} slot is switched off or has no Studio ID.")
+        raise Conflict(f"The {SLOT} slot is switched off or has no webhook.")
     row = await session.scalar(select(_w).where(_w.domain == domain).with_for_update())
     if row is not None and row.queued_run_id:
         raise Conflict("A check for this account is already going.")

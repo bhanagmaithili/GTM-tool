@@ -4,7 +4,9 @@ import type { BadgeTone, TagColor } from "@/shared/ui";
 /** How a research run reads in a line: "4 of 5 found, 4 rounds". */
 export function runSummary(run: RunRead): string {
   const counts = run.counts as Record<string, unknown>;
-  if (run.status === "queued") return "Starts within a minute";
+  if (run.status === "queued") return run.error ? "Trying again shortly" : "Starts within a minute";
+  if (run.status === "failed_to_start") return run.error ?? "Didn't start";
+  if (run.status === "no_result") return run.error ?? "Studio never answered";
   if (run.job_slot === "intent.tracking") {
     if (run.status === "running") return "Checking intent";
     if (typeof counts.items !== "number") return run.status === "failed" ? "Failed before checking anything" : "Finished";
@@ -16,7 +18,7 @@ export function runSummary(run: RunRead): string {
     if (typeof counts.participations !== "number") return run.status === "failed" ? "Failed before finding anything" : "Finished";
     return `Found ${counts.participations}, ${counts.new ?? 0} new`;
   }
-  if (run.job_slot === "prospecting") {
+  if (run.job_slot === "prospecting" || run.job_slot === "prospecting.fix") {
     const company = typeof counts.company === "string" ? counts.company : "";
     if (run.status === "running") return company ? `Finding contacts at ${company}` : "Finding contacts";
     if (typeof counts.created !== "number") return run.status === "failed" ? "Failed before finding anyone" : "Finished";
@@ -32,11 +34,11 @@ export function runSummary(run: RunRead): string {
 
 export function runTone(status: RunRead["status"]): BadgeTone {
   if (status === "succeeded") return "success";
-  if (status === "failed") return "danger";
+  if (status === "failed" || status === "failed_to_start" || status === "no_result") return "danger";
   return "info";
 }
 
-export const RUN_STATUS_LABEL: Record<RunRead["status"], string> = { queued: "Queued", running: "Running", succeeded: "Finished", failed: "Failed" };
+export const RUN_STATUS_LABEL: Record<RunRead["status"], string> = { queued: "Queued", running: "Running", succeeded: "Succeeded", failed: "Failed", failed_to_start: "Didn't start", no_result: "No result" };
 
 function minutes(seconds: unknown): string | null {
   if (typeof seconds !== "number") return null;

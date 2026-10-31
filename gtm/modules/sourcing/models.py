@@ -186,6 +186,16 @@ class StudioRunRecord(Base):
     # What this run was asked (intent checks: which accounts, in which mode), and every account's full result.
     request: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     results: Mapped[list[Any] | None] = mapped_column(JSONB)
+    # What came back, as Studio sent it, and how to tell the same result arriving twice.
+    payload_hash: Mapped[str | None] = mapped_column(String(64))
+    output: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    output_hash: Mapped[str | None] = mapped_column(String(64))
+    usage: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # A webhook that didn't answer 200 is tried again at these times, before the run's marked failed_to_start.
+    start_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime)
+    entity_type: Mapped[str | None] = mapped_column(String(24))
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
 
 class StudioJobSlotRecord(Base):
@@ -198,8 +208,33 @@ class StudioJobSlotRecord(Base):
     studio_id: Mapped[str | None] = mapped_column(String)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     schedule: Mapped[str] = mapped_column(String, default="")
+    # A workflow's webhook address holds its own key, so it stays sealed. An agent job uses studio_id.
+    webhook_sealed: Mapped[str | None] = mapped_column(Text)
+    max_run_minutes: Mapped[int | None] = mapped_column(Integer)
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    @property
+    def ready(self) -> bool:
+        """On, with what it needs to start: a webhook for a workflow, an ID for an agent."""
+        return self.enabled and bool(self.studio_id if self.kind == "agent" else self.webhook_sealed)
+
+
+class StudioConnectionRecord(Base):
+    """One row: the service token Studio answers with, and the key the CRM's agent calls use. All sealed (spec 29.2 and 29.3)."""
+
+    __tablename__ = "studio_connection"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    token_sealed: Mapped[str | None] = mapped_column(Text)
+    token_hash: Mapped[str | None] = mapped_column(String(64))
+    token_last4: Mapped[str | None] = mapped_column(String(4))
+    token_created_at: Mapped[datetime | None] = mapped_column(DateTime)
+    token_created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    agent_key_sealed: Mapped[str | None] = mapped_column(Text)
+    agent_secret_sealed: Mapped[str | None] = mapped_column(Text)
+    agent_user_id: Mapped[str | None] = mapped_column(String(64))
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class SourcingSettingsRecord(Base):

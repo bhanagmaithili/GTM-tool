@@ -1,4 +1,5 @@
 import type { SectionProps } from "../sectionProps";
+import { AgentStudioCard } from "./AgentStudioCard";
 import { InboundKeysCard } from "./InboundKeysCard";
 import { ReportSenderCard } from "./MailboxCards";
 import { TldvCard, ZippyCalendarCard } from "./SyncCards";
@@ -11,6 +12,7 @@ export function IntegrationsSection({ me, canEdit }: SectionProps) {
   return (
     <div className="flex flex-col gap-4">
       {seesTeam ? <TeamConnectionsCard /> : null}
+      {me.is_admin && !me.impersonated_by ? <AgentStudioCard /> : null}
       <InboundKeysCard canEdit={canEdit} />
       <ReportSenderCard canEdit={canEdit} />
       <TldvCard canEdit={canEdit} />

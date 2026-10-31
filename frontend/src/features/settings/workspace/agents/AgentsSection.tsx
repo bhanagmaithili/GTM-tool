@@ -76,7 +76,7 @@ export function AgentsSection(_props: SectionProps) {
         title="Agent Studio"
         icon={<Link2 aria-hidden className="size-4 text-fg-muted" />}
         status={view.connected ? <Badge tone="success">Connected</Badge> : <Badge tone="warning">Not connected</Badge>}
-        description={view.connected ? "The CRM has credentials for Studio." : "Set STUDIO_API_TOKEN on the server. Until then, runs fail with a clear message and nothing is sent."}
+        description={view.connected ? "Research can start. Results come back with the service token in Settings → Integrations." : "Paste each workflow's webhook below, and generate the service token in Settings → Integrations. Until then, runs say what's missing and nothing is sent."}
       />
       <SlotsCard view={view} onSaved={onSaved} onOpenLog={() => log.current?.scrollIntoView({ behavior: "smooth" })} />
       <ProspectingCard editable={view.can_edit} />

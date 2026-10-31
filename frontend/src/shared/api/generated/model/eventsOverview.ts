@@ -12,7 +12,7 @@ export interface EventsOverview {
   items: EventRow[];
   /** False where scheduled runs don't fire, as on staging. */
   schedule_allowed: boolean;
-  /** Whether the events.participation slot is on and has a Studio ID. */
+  /** Whether the events.participation slot is on and has a webhook. */
   slot_ready: boolean;
   weekly_enabled: boolean;
 }

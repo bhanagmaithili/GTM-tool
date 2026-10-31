@@ -2932,6 +2932,48 @@
         "title": "AeDeal",
         "type": "object"
       },
+      "AgentAccessChange": {
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "api_secret": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Secret"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "title": "AgentAccessChange",
+        "type": "object"
+      },
       "AiSettingsRead": {
         "properties": {
           "company_context": {
@@ -6927,6 +6969,83 @@
           "url"
         ],
         "title": "ConnectLink",
+        "type": "object"
+      },
+      "ConnectionView": {
+        "description": "Whether each secret is set, never what it is.",
+        "properties": {
+          "agent_key_set": {
+            "title": "Agent Key Set",
+            "type": "boolean"
+          },
+          "agent_secret_set": {
+            "title": "Agent Secret Set",
+            "type": "boolean"
+          },
+          "agent_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent User Id"
+          },
+          "results_url": {
+            "title": "Results Url",
+            "type": "string"
+          },
+          "token_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Created At"
+          },
+          "token_created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "token_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Last4"
+          },
+          "token_set": {
+            "title": "Token Set",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "token_set",
+          "token_last4",
+          "token_created_at",
+          "token_created_by",
+          "agent_key_set",
+          "agent_secret_set",
+          "agent_user_id",
+          "results_url"
+        ],
+        "title": "ConnectionView",
         "type": "object"
       },
       "ContactConflict": {
@@ -11383,7 +11502,7 @@
             "type": "boolean"
           },
           "slot_ready": {
-            "description": "Whether the events.participation slot is on and has a Studio ID.",
+            "description": "Whether the events.participation slot is on and has a webhook.",
             "title": "Slot Ready",
             "type": "boolean"
           },
@@ -18910,6 +19029,24 @@
           "prospects"
         ],
         "title": "NewLead",
+        "type": "object"
+      },
+      "NewServiceToken": {
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/ConnectionView"
+          },
+          "token": {
+            "description": "Shown this once.",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "connection"
+        ],
+        "title": "NewServiceToken",
         "type": "object"
       },
       "NewsSignal": {
@@ -27197,7 +27334,9 @@
               "queued",
               "running",
               "succeeded",
-              "failed"
+              "failed",
+              "failed_to_start",
+              "no_result"
             ],
             "title": "Status",
             "type": "string"
@@ -28840,6 +28979,19 @@
             ],
             "title": "Kind"
           },
+          "max_run_minutes": {
+            "anyOf": [
+              {
+                "maximum": 2880.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Run Minutes"
+          },
           "schedule": {
             "anyOf": [
               {
@@ -28861,6 +29013,19 @@
               }
             ],
             "title": "Studio Id"
+          },
+          "webhook_url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty clears it.",
+            "title": "Webhook Url"
           }
         },
         "title": "SlotChange",
@@ -28940,6 +29105,11 @@
       },
       "SlotRead": {
         "properties": {
+          "default_max_run_minutes": {
+            "default": 180,
+            "title": "Default Max Run Minutes",
+            "type": "integer"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -28965,6 +29135,17 @@
                 "type": "null"
               }
             ]
+          },
+          "max_run_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Run Minutes"
           },
           "schedule": {
             "title": "Schedule",
@@ -28992,6 +29173,23 @@
               }
             ],
             "title": "Updated At"
+          },
+          "webhook_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Enough to recognise it. The address holds a key, so it never comes back whole.",
+            "title": "Webhook Hint"
+          },
+          "webhook_set": {
+            "default": false,
+            "title": "Webhook Set",
+            "type": "boolean"
           }
         },
         "required": [
@@ -49324,7 +49522,7 @@
     },
     "/api/v2/sourcing/settings/slots/{key}/check": {
       "post": {
-        "description": "Ask Studio whether it knows this slot's ID.",
+        "description": "Only its format: Studio has no way to check a webhook or an agent without starting it.",
         "operationId": "check_sourcing_slot",
         "parameters": [
           {
@@ -49401,6 +49599,109 @@
           }
         },
         "summary": "Save Sourcing Windows",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/studio-connection": {
+      "get": {
+        "operationId": "get_studio_connection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Studio Connection",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/studio-connection/agent": {
+      "put": {
+        "operationId": "save_studio_agent_access",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAccessChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Studio Agent Access",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/studio-connection/token": {
+      "delete": {
+        "operationId": "revoke_studio_token",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revoke Studio Token",
+        "tags": [
+          "sourcing"
+        ]
+      },
+      "post": {
+        "description": "Shown this once. A new one ends the last one.",
+        "operationId": "generate_studio_token",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewServiceToken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Generate Studio Token",
         "tags": [
           "sourcing"
         ]

@@ -15,7 +15,8 @@ LINKEDIN_CHANNELS = ("linkedin_connect", "linkedin_message", "reply_linkedin")
 OPEN_DRAFT = ("draft", "approved", "scheduled", "held")
 # A LinkedIn invite's limit.
 CONNECT_NOTE_LIMIT = 200
-DRAFT_BATCH = 25
+# Each draft is its own agent call (spec 29.3).
+DRAFT_BATCH = 1
 # How many of a rep's edits the drafter learns from (spec 21.5).
 STYLE_EXAMPLES = 20
 REENROLL_AFTER_DAYS = 90

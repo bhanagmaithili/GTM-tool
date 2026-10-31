@@ -12,7 +12,7 @@ from gtm.modules.sourcing.vocabulary import IgnoreReason, Motion, Section
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
-RunStatus = Literal["queued", "running", "succeeded", "failed"]
+RunStatus = Literal["queued", "running", "succeeded", "failed", "failed_to_start", "no_result"]
 
 
 class HealthIssue(BaseModel):
@@ -135,6 +135,10 @@ class SlotRead(BaseModel):
     schedule: str
     updated_at: UtcDatetime | None
     last_run: RunRead | None
+    webhook_set: bool = False
+    webhook_hint: str | None = Field(None, description="Enough to recognise it. The address holds a key, so it never comes back whole.")
+    max_run_minutes: int | None = None
+    default_max_run_minutes: int = 180
 
 
 class MotionSettings(BaseModel):
@@ -198,6 +202,8 @@ class WindowsChange(BaseModel):
 
 class SlotChange(BaseModel):
     studio_id: str | None = None
+    webhook_url: str | None = Field(None, max_length=1000, description="Empty clears it.")
+    max_run_minutes: int | None = Field(None, ge=1, le=2880)
     enabled: bool | None = None
     schedule: str | None = None
     kind: Literal["workflow", "agent"] | None = None
@@ -317,3 +323,27 @@ class DismissAccounts(AccountIds):
 class SlotCheck(BaseModel):
     ok: bool | None = Field(description="True: Studio knows this ID. False: it doesn't. None: it couldn't be checked.")
     message: str
+
+
+class ConnectionView(BaseModel):
+    """Whether each secret is set, never what it is."""
+
+    token_set: bool
+    token_last4: str | None
+    token_created_at: UtcDatetime | None
+    token_created_by: PersonRef | None
+    agent_key_set: bool
+    agent_secret_set: bool
+    agent_user_id: str | None
+    results_url: str
+
+
+class NewServiceToken(BaseModel):
+    token: str = Field(description="Shown this once.")
+    connection: ConnectionView
+
+
+class AgentAccessChange(BaseModel):
+    api_key: str | None = Field(None, max_length=500)
+    api_secret: str | None = Field(None, max_length=500)
+    user_id: str | None = Field(None, max_length=64)

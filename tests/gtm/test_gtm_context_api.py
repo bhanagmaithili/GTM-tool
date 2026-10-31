@@ -91,18 +91,36 @@ async def test_a_record_that_isnt_there_is_none(db_session):
 
 
 @pytest.fixture
-async def v1_api():
+async def v1_api(db_session):
+    from app.database import get_session
     from app.main import app
 
+    async def same_session():
+        yield db_session
+
+    app.dependency_overrides[get_session] = same_session
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         yield client
+    app.dependency_overrides.pop(get_session, None)
 
 
-@pytest.mark.parametrize("configured,sent", [("", None), ("", "anything"), ("right", None), ("right", "wrong")])
-async def test_the_api_refuses_without_the_right_token(v1_api, monkeypatch, configured, sent):
-    from gtm.platform.config import get_settings
-
-    monkeypatch.setattr(get_settings(), "crm_service_token", configured)
+@pytest.mark.parametrize("sent", [None, "anything"])
+async def test_the_api_refuses_without_the_right_token(v1_api, sent):
     headers = {"X-Beacon-Service-Token": sent} if sent else {}
     for path in ("contact", "account", "deal"):
         assert (await v1_api.get(f"/api/v1/context/{path}/{uuid.uuid4()}", headers=headers)).status_code == 401
+
+
+@pytest.mark.parametrize("header", ["X-Beacon-Service-Token", "Authorization"])
+async def test_the_generated_token_opens_it_until_its_revoked(v1_api, db_session, header):
+    from gtm.modules.sourcing import connection
+    from gtm.platform.auth import Actor
+
+    admin = Actor(user_id=await make_user(db_session, role="admin"), email="a@beacon.li", name="A", role="admin")
+    made = await connection.generate_token(db_session, admin, NOW)
+    headers = {header: f"Bearer {made.token}" if header == "Authorization" else made.token}
+    assert (await v1_api.get(f"/api/v1/context/contact/{uuid.uuid4()}", headers=headers)).status_code == 404
+    await connection.revoke_token(db_session, admin, NOW)
+    assert (await v1_api.get(f"/api/v1/context/contact/{uuid.uuid4()}", headers=headers)).status_code == 401
+
+

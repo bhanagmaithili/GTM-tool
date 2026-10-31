@@ -1,18 +1,17 @@
-"""A research run from button to queue, against a fake Studio: start, poll, gate, insert, recover, log."""
+"""A research run from button to queue, against a fake Studio: start, result, gate, insert, recover, log."""
 from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta
 from typing import Any
 
-import httpx
 import pytest
 from sqlalchemy import select
 
-from gtm.integrations.studio import StudioClient, StudioError, StudioNotConnected
-from gtm.modules.sourcing import events, ingest, runs
+from gtm.integrations.studio import StudioError, StudioNotConnected
+from gtm.modules.sourcing import ingest, results, runs
 from gtm.modules.sourcing import settings as sourcing_settings
-from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingOtherRecord, StudioJobSlotRecord
+from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingOtherRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.platform.identity import UserPermissionRecord
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 from tests.gtm.sourcing_helpers import NOW, FakeStudio, account, output, rows, run_through
@@ -39,11 +38,6 @@ def test_output_parses_however_it_is_wrapped(value):
 @pytest.mark.parametrize("value", ["not json", "[1, 2]", None, 7])
 def test_unreadable_output_is_none(value):
     assert ingest.parse_output(value) is None
-
-
-def test_final_output_prefers_publish_then_last_output():
-    assert ingest.read_final({"context": {"vars": {"publish": {"output": '{"a": 1}'}}}, "lastOutput": '{"a": 2}'}) == {"a": 1}
-    assert ingest.read_final({"context": {"vars": {}}, "lastOutput": '{"a": 2}'}) == {"a": 2}
 
 
 async def test_payload_follows_the_contract(db_session, studio):
@@ -123,7 +117,7 @@ async def test_taking_in_the_same_output_twice_changes_nothing(db_session, studi
 async def test_failed_run_keeps_what_it_found(db_session, studio):
     run = await run_through(db_session, studio, "M1")
     tally = {"accounts": [account("partial.com", "Partial")], "cross_routed": [], "others": [], "qualified_count": 1}
-    studio.executions[run.execution_id] = {"status": "failed", "error": "AI step timed out", "context": {"vars": {"tally": {"output": json.dumps(tally)}}}}
+    studio.finish(run.execution_id, tally, status="failed", error="AI step timed out")
 
     await runs.tick(db_session, studio, NOW + timedelta(minutes=30))
     await db_session.refresh(run)
@@ -133,50 +127,74 @@ async def test_failed_run_keeps_what_it_found(db_session, studio):
     assert [row.domain for row in await rows(db_session)] == ["partial.com"]
 
 
-async def test_run_past_the_timeout_ends_and_keeps_what_it_found(db_session, studio):
+async def test_a_run_that_never_answers_ends_as_no_result_and_a_late_answer_still_counts(db_session, studio):
     run = await run_through(db_session, studio, "M1")
-    studio.executions[run.execution_id] = {"status": "running", "context": {"vars": {"tally": {"output": {"accounts": [account("slow.com", "Slow")]}}}}}
 
-    await runs.tick(db_session, studio, NOW + timedelta(minutes=119))
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=179))
     await db_session.refresh(run)
     assert run.status == "running"
 
-    await runs.tick(db_session, studio, NOW + timedelta(minutes=121))
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=181))
     await db_session.refresh(run)
-    assert run.status == "failed" and "Timed out" in run.error and run.counts["partial"] is True
-    assert [row.domain for row in await rows(db_session)] == ["slow.com"]
+    assert run.status == "no_result" and "180 minutes" in run.error and await rows(db_session) == []
+
+    studio.finish(run.execution_id, output([account("slow.com", "Slow")]))
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=200))
+    await db_session.refresh(run)
+    assert run.status == "succeeded" and [row.domain for row in await rows(db_session)] == ["slow.com"]
 
 
-async def test_a_blip_reading_studio_keeps_the_run_going(db_session, studio):
+async def test_a_slots_own_time_limit_wins(db_session, studio):
+    slot = await db_session.get(StudioJobSlotRecord, "sourcing.research")
+    slot.max_run_minutes = 10
     run = await run_through(db_session, studio, "M1")
-    studio.fail_read = StudioError("Studio answered 502 when reading an execution")
-
-    await runs.tick(db_session, studio, NOW + timedelta(minutes=2))
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=11))
     await db_session.refresh(run)
-    assert run.status == "running" and "502" in run.error
+    assert run.status == "no_result"
 
-    studio.fail_read = None
-    studio.finish(run.execution_id, output([account("acme.com", "Acme")]))
-    await runs.tick(db_session, studio, NOW + timedelta(minutes=3))
+
+async def test_a_webhook_that_refuses_is_tried_on_the_specs_schedule_then_gives_up(db_session, studio):
+    studio.fail_start = StudioError("Studio answered 503 when starting a workflow")
+    run = await runs.queue_run(db_session, "M1")
+
+    for minutes, attempts, wait in ((0, 1, 30), (1, 2, 120), (4, 3, 600)):
+        await runs.tick(db_session, studio, NOW + timedelta(minutes=minutes))
+        await db_session.refresh(run)
+        assert (run.status, run.start_attempts, run.next_attempt_at) == ("queued", attempts, NOW + timedelta(minutes=minutes, seconds=wait)) and "503" in run.error
+
+    # Not due yet: it isn't called again before its time.
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=5))
     await db_session.refresh(run)
-    assert run.status == "succeeded" and run.error is None
+    assert run.status == "queued" and run.start_attempts == 3
+
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=15))
+    await db_session.refresh(run)
+    assert run.status == "failed_to_start" and "503" in run.error and run.ended_at is not None
 
 
-async def test_without_credentials_a_run_says_so(db_session, studio):
-    studio.fail_start = StudioNotConnected("Studio isn't connected: STUDIO_API_TOKEN isn't set")
+async def test_a_retry_that_works_starts_the_run(db_session, studio):
+    studio.fail_start = StudioError("Studio answered 503 when starting a workflow")
+    run = await runs.queue_run(db_session, "M1")
+    await runs.tick(db_session, studio, NOW)
+    studio.fail_start = None
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=1))
+    await db_session.refresh(run)
+    assert run.status == "running" and run.error is None and run.next_attempt_at is None and len(studio.started) == 1
+
+
+async def test_without_what_it_needs_a_run_says_so_and_doesnt_retry(db_session, studio):
+    studio.fail_start = StudioNotConnected("The sourcing.research slot has no webhook.")
     run = await runs.queue_run(db_session, "M1")
 
     await runs.tick(db_session, studio, NOW)
     await db_session.refresh(run)
 
-    assert run.status == "failed" and "isn't connected" in run.error
+    assert run.status == "failed_to_start" and "no webhook" in run.error and run.start_attempts == 0
 
 
 async def test_success_with_unreadable_output_fails_clearly(db_session, studio):
     run = await run_through(db_session, studio, "M1")
-    studio.executions[run.execution_id] = {"status": "succeeded", "lastOutput": "not json"}
-
-    await runs.tick(db_session, studio, NOW + timedelta(minutes=2))
+    await results.receive(db_session, {"workflow": "Sourcing 1", "crm_run_id": str(run.id), "status": "succeeded", "output": "not json"}, NOW + timedelta(minutes=2))
     await db_session.refresh(run)
 
     assert run.status == "failed" and "couldn't be read" in run.error
@@ -209,20 +227,20 @@ async def test_a_slot_with_no_id_or_switched_off_refuses_a_run(db_session):
     await db_session.flush()
     with pytest.raises(Conflict, match="switched off"):
         await runs.queue_run(db_session, "M1")
-    slot.enabled, slot.studio_id = True, None
+    slot.enabled, slot.webhook_sealed = True, None
     await db_session.flush()
-    with pytest.raises(Conflict, match="no Studio ID"):
+    with pytest.raises(Conflict, match="switched off|no webhook"):
         await runs.queue_run(db_session, "M1")
 
 
 async def test_m3_uses_its_own_workflow_once_it_has_one(db_session, studio):
-    await run_through(db_session, studio, "M3")
+    first = await run_through(db_session, studio, "M3")
     assert studio.started[-1][0] == "6ae4de1829c58bb191244238"
 
     partner = await db_session.get(StudioJobSlotRecord, "partner.research")
-    partner.studio_id = "a" * 24
+    partner.webhook_sealed = f"https://external.beacon.li/api/v1/webhook/{'a' * 24}/runWorkflow?apiKey=test"
     await db_session.flush()
-    studio.executions["ex-1"] = {"status": "failed"}
+    studio.finish(first.execution_id, {}, status="failed")
     await runs.tick(db_session, studio, NOW + timedelta(minutes=1))
 
     await run_through(db_session, studio, "M3")
@@ -293,7 +311,8 @@ async def test_a_schedule_fires_once_on_working_days_in_its_time_zone(db_session
     assert (await runs.tick(db_session, studio, friday_nine_la))["fired"] == 1
     # It's now running, so a second tick in the window can't start another.
     assert (await runs.tick(db_session, studio, friday_nine_la + timedelta(minutes=1)))["fired"] == 0
-    studio.executions["ex-1"] = {"status": "failed"}
+    fired = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.scheduled_for.is_not(None)).limit(1))
+    studio.finish(fired.execution_id, {}, status="failed")
     await runs.tick(db_session, studio, friday_nine_la + timedelta(minutes=2))
     # Ended, but this morning's slot was used: the unique schedule key holds.
     assert (await runs.tick(db_session, studio, friday_nine_la + timedelta(minutes=3)))["fired"] == 0
@@ -319,11 +338,10 @@ async def test_schedules_stay_quiet_when_off_or_outside_production(db_session, s
     assert (await runs.tick(db_session, studio, friday_nine_la))["fired"] == 0
 
 
-async def test_one_bad_run_does_not_stop_the_others(db_session, studio, monkeypatch):
+async def test_one_bad_result_does_not_stop_the_others(db_session, studio, monkeypatch):
     first = await run_through(db_session, studio, "M1")
     second = await run_through(db_session, studio, "M2")
-    studio.finish(first.execution_id, output([account("first.com", "First")]))
-    studio.finish(second.execution_id, output([account("second.com", "Second")]))
+    first_id, second_id = str(first.id), str(second.id)
     real_apply = ingest.apply
 
     async def explode_for_first(session, run, result, today):
@@ -332,65 +350,19 @@ async def test_one_bad_run_does_not_stop_the_others(db_session, studio, monkeypa
         return await real_apply(session, run, result, today)
 
     monkeypatch.setattr(ingest, "apply", explode_for_first)
-    await runs.tick(db_session, studio, NOW + timedelta(minutes=2))
+    body = {"status": "succeeded", "output": json.dumps(output([account("first.com", "First")]))}
+    with pytest.raises(RuntimeError):
+        await results.receive(db_session, {**body, "crm_run_id": first_id}, NOW + timedelta(minutes=2))
+    await db_session.rollback()
+    await results.receive(db_session, {"status": "succeeded", "output": json.dumps(output([account("second.com", "Second")])), "crm_run_id": second_id}, NOW + timedelta(minutes=2))
     await db_session.refresh(first)
     await db_session.refresh(second)
 
     assert first.status == "running" and second.status == "succeeded"
-    # It's retried, then given up on past the timeout, with a reason.
+    # Studio gets an error, so it can post again. If it never does, the time limit ends the run.
     await runs.tick(db_session, studio, NOW + timedelta(minutes=200))
     await db_session.refresh(first)
-    assert first.status == "failed" and "couldn't process" in first.error
-
-
-async def test_events_end_a_run_once(db_session, studio):
-    run = await run_through(db_session, studio, "M1")
-    event = {**output([account("acme.com", "Acme")]), "execution_id": run.execution_id}
-
-    assert (await events.handle(db_session, event))["handled"] is True
-    assert (await events.handle(db_session, event)).get("already_ended") is True
-    assert (await events.handle(db_session, {"event": "intent.updated"}))["handled"] is False
-    await db_session.refresh(run)
-    assert run.status == "succeeded" and len(await rows(db_session)) == 1
-
-    # Polling after the event changes nothing.
-    studio.finish(run.execution_id, output([account("other.com", "Other")]))
-    await runs.tick(db_session, studio, NOW + timedelta(minutes=5))
-    assert len(await rows(db_session)) == 1
-
-
-def test_events_need_the_secret(monkeypatch):
-    from gtm.platform.config import get_settings
-
-    monkeypatch.setattr(get_settings(), "studio_events_secret", "")
-    assert not events.authorized("anything")
-    monkeypatch.setattr(get_settings(), "studio_events_secret", "right")
-    assert events.authorized("right")
-    assert not events.authorized("wrong")
-    assert not events.authorized(None)
-
-
-async def test_client_sends_the_contract_and_hides_the_token():
-    seen: list[httpx.Request] = []
-
-    def respond(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        if request.url.path.endswith("/start"):
-            return httpx.Response(200, json={"_id": "ex-9"})
-        if request.url.path.endswith("/executions/get"):
-            return httpx.Response(500, text="secret-token leaked?")
-        return httpx.Response(404)
-
-    client = StudioClient("https://studio.test/", "secret-token", httpx.MockTransport(respond))
-    assert await client.start("wf", {"motion": "M1"}) == "ex-9"
-    assert json.loads(seen[0].content) == {"workflowId": "wf", "payload": {"motion": "M1"}}
-    assert seen[0].headers["authorization"] == "Bearer secret-token"
-    with pytest.raises(StudioError) as caught:
-        await client.execution("ex-9")
-    assert "secret-token" not in str(caught.value)
-    assert await client.workflow_exists("nope") is False
-    with pytest.raises(StudioNotConnected):
-        await StudioClient("https://studio.test", "", httpx.MockTransport(respond)).start("wf", {})
+    assert first.status == "no_result"
 
 
 async def grant(session, user_id, capability: str) -> None:
@@ -479,7 +451,7 @@ async def test_settings_save_and_validate(api, db_session):
     admin = bearer(token_for(await make_user(db_session, role="admin"), "admin"))
 
     view = (await api.get("/api/v2/sourcing/settings", headers=admin)).json()
-    assert {slot["key"] for slot in view["slots"]} >= {"sourcing.research", "sourcing.review_loop", "intent.tracking", "intent.agent_direct", "partner.research"}
+    assert {slot["key"] for slot in view["slots"]} >= {"sourcing.research", "sourcing.rework", "prospecting.fix", "intent.tracking", "intent.agent_direct", "partner.research"}
     assert all(motion["enabled"] is False for motion in view["motions"])  # Nothing runs until someone turns it on.
     assert view["windows"]["not_a_fit"] == 6 and view["windows"]["backlog_floor"] == 200
 

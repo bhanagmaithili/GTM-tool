@@ -69,7 +69,7 @@ async def found(session) -> list[EventParticipationRecord]:
 
 async def test_the_slots_and_seed_events_are_there(db_session):
     slots = {slot.key: slot for slot in (await db_session.scalars(select(StudioJobSlotRecord))).all()}
-    assert slots["events.participation"].studio_id == WORKFLOW and slots["events.participation"].kind == "workflow"
+    assert slots["events.participation"].ready and slots["events.participation"].kind == "workflow"
     assert slots["intent.event_page_finder"].kind == "agent"
     names = {row.name for row in await service.list_events(db_session)}
     assert {"TSIA World Envision", "CCO Summit San Francisco", "TSIA World Interact", "Pavilion CCO events"} <= names
@@ -88,7 +88,7 @@ async def test_adding_an_event_sweeps_it_once_with_the_watchlist(db_session, stu
     workflow, payload = studio.started[-1]
     assert workflow == WORKFLOW
     assert json.loads(payload["events"]) == [{"name": "TSIA World", "website": "https://tsia.example", "year": 2026, "date": "2026-11-20"}]
-    assert json.loads(payload["data"]) == {"watch": [{"company": "Acme", "domain": "acme.com", "deal_id": str(deal), "segment": "warm"}]}
+    assert json.loads(payload["data"])["watch"] == [{"company": "Acme", "domain": "acme.com", "deal_id": str(deal), "segment": "warm"}]
     assert company
 
 
@@ -229,7 +229,7 @@ async def test_a_failed_sweep_says_so_and_keeps_what_it_recovered(db_session, st
     await runs.tick(db_session, studio, NOW)
     run = await db_session.get(StudioRunRecord, row.last_run_id)
     await db_session.refresh(run)
-    studio.executions[run.execution_id] = {"status": "failed", "error": "AI step timed out", "context": {"vars": {"tally": {"output": json.dumps(result(taking_part()))}}}}
+    studio.finish(run.execution_id, result(taking_part()), status="failed", error="AI step timed out")
     await runs.tick(db_session, studio, NOW + timedelta(minutes=5))
     await db_session.refresh(run)
     assert (run.status, run.error, run.counts["partial"]) == ("failed", "AI step timed out", True)

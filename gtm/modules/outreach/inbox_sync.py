@@ -58,7 +58,7 @@ async def _fix_contact(session: AsyncSession, contact: ProspectRecord, now: date
     """Prospecting looks for a good address. A step that's already waiting stays held until it does."""
     if contact.company_id is None or not queueing.automatic_allowed():
         return
-    slot = await queueing.usable_slot(session)
+    slot = await queueing.usable_slot(session, "fix_contact")
     if slot is None:
         return
     section = await session.scalar(select(SourcingAccountRecord.section).where(SourcingAccountRecord.company_id == contact.company_id).limit(1))

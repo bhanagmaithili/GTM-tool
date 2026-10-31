@@ -38,18 +38,6 @@ def parse_output(value: Any) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-def read_final(execution: dict[str, Any]) -> dict[str, Any] | None:
-    """The finished run's output: the publish step's, else the last step's."""
-    variables = (execution.get("context") or {}).get("vars") or {}
-    return parse_output((variables.get("publish") or {}).get("output")) or parse_output(execution.get("lastOutput"))
-
-
-def read_partial(execution: dict[str, Any]) -> dict[str, Any] | None:
-    """What a failed or timed-out run had found: the running tally, else whatever it published."""
-    variables = (execution.get("context") or {}).get("vars") or {}
-    return parse_output((variables.get("tally") or {}).get("output")) or parse_output((variables.get("publish") or {}).get("output"))
-
-
 def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
@@ -135,7 +123,7 @@ async def _place(session: AsyncSession, run: StudioRunRecord, account: dict[str,
             apply_research(row, account, run_id, rates)
             row.routing_notes = [*(row.routing_notes or []), _routing_note(motion, account, run_id)]
             row.motion, row.status, row.ignore_reason, row.review_after = motion, "pending_review", None, None
-            row.review_loop_state, row.review_execution_id, row.review_loop_error, row.review_round = "pending", None, None, 1
+            row.review_loop_state, row.review_execution_id, row.review_loop_error, row.review_round = "none", None, None, 1
             row.reviewed_by_id, row.reviewed_at = None, None
             row.updated_at = utc_now_naive()
             tally.inserted += 1
@@ -147,7 +135,7 @@ async def _place(session: AsyncSession, run: StudioRunRecord, account: dict[str,
     row = SourcingAccountRecord(
         section=section, motion=motion, domain=passed.domain, company_name=_text(account.get("company")) or passed.domain, status="pending_review",
         company_id=passed.company_id, is_test=run.is_test, possible_duplicate=passed.possible_duplicate,
-        review_loop_state="none" if run.is_test else "pending",
+        review_loop_state="none",
         duplicate_of_id=passed.duplicate_of_id, duplicate_of_name=passed.duplicate_of_name,
         past_context=contexts.get(passed.company_id) if passed.returning else None, research_history=[], routing_notes=[_routing_note(motion, account, run_id)],
         created_at=utc_now_naive(), updated_at=utc_now_naive(),

@@ -1,5 +1,4 @@
 """The context API under /api/v1, for agents rather than people: Studio calls it with the service token (spec section 27)."""
-import hmac
 from typing import Any
 from uuid import UUID
 
@@ -7,14 +6,14 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from app.core.dependencies import DBSession
 from gtm.modules.context import service
-from gtm.platform.config import get_settings
+from gtm.modules.sourcing import connection
 from gtm.platform.types import utc_now_naive
 
 
-def _require_service_token(x_beacon_service_token: str | None = Header(default=None)) -> None:
-    """With no token set on the server, nothing gets in."""
-    expected = get_settings().crm_service_token
-    if not expected or not x_beacon_service_token or not hmac.compare_digest(x_beacon_service_token.encode("utf-8"), expected.encode("utf-8")):
+async def _require_service_token(session: DBSession, authorization: str | None = Header(default=None), x_beacon_service_token: str | None = Header(default=None)) -> None:
+    """The token from Settings → Integrations → Agent Studio. With none made, nothing gets in."""
+    scheme, _, bearer = (authorization or "").partition(" ")
+    if not await connection.token_ok(session, x_beacon_service_token or (bearer if scheme.lower() == "bearer" else None)):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "A service token is required.")
 
 

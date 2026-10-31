@@ -74,7 +74,7 @@ class EventsOverview(BaseModel):
     can_edit: bool
     weekly_enabled: bool
     schedule_allowed: bool = Field(description="False where scheduled runs don't fire, as on staging.")
-    slot_ready: bool = Field(description="Whether the events.participation slot is on and has a Studio ID.")
+    slot_ready: bool = Field(description="Whether the events.participation slot is on and has a webhook.")
     connected: bool
     items: list[EventRow]
 

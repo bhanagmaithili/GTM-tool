@@ -2,11 +2,11 @@
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Body, File, Form, Header, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 
 from app.core.dependencies import CurrentUser, DBSession
 from app.services.upload_limits import read_upload_limited
-from gtm.modules.sourcing import events, known, review
+from gtm.modules.sourcing import known, review
 from gtm.modules.sourcing.models import CommentAudioRecord
 from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY
 from gtm.platform.identity import capabilities_for
@@ -63,11 +63,3 @@ async def stage_note_audio(session: DBSession, user: CurrentUser, audio: UploadF
     session.add(record)
     await session.commit()
     return {"audio_id": record.id}
-
-
-@router.post("/studio/events")
-async def studio_events(session: DBSession, body: dict[str, Any] = Body(...), x_studio_secret: str | None = Header(default=None)) -> dict[str, Any]:
-    """Results from Agent Studio (spec 8.6). No user signs in here: Studio proves itself with a shared secret."""
-    if not events.authorized(x_studio_secret):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Studio's secret is missing or wrong.")
-    return await events.handle(session, body)

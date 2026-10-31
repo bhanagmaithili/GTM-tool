@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from gtm.integrations.studio import StudioError, looks_like_id
+from gtm.integrations.studio import looks_like_id
 from gtm.modules.sourcing import known, queue, queue_export, runs
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.schemas import (
@@ -145,10 +145,16 @@ async def get_known_domains(section: Section, session: DbSession, actor: Current
 async def _settings_view(session: DbSession, actor: Actor) -> SourcingSettingsView:
     row = await sourcing_settings.load(session)
     last = await queue.last_runs_by_slot(session)
-    slots = [SlotRead(key=slot.key, kind=slot.kind, studio_id=slot.studio_id, enabled=slot.enabled, schedule=slot.schedule, updated_at=slot.updated_at, last_run=last.get(slot.key)) for slot in await sourcing_settings.slots(session)]
+    slots = [
+        SlotRead(
+            key=slot.key, kind=slot.kind, studio_id=slot.studio_id, enabled=slot.enabled, schedule=slot.schedule, updated_at=slot.updated_at, last_run=last.get(slot.key), webhook_set=bool(slot.webhook_sealed), webhook_hint=sourcing_settings.webhook_hint(slot),
+            max_run_minutes=slot.max_run_minutes, default_max_run_minutes=sourcing_settings.default_max_minutes(slot.key),
+        )
+        for slot in await sourcing_settings.slots(session)
+    ]  # fmt: skip
     motions = [MotionSettings(motion=motion, label=MOTION_LABELS[motion], **sourcing_settings.motion_of(row, motion)) for motion in MOTIONS]
     return SourcingSettingsView(
-        can_edit=actor.can("manage_sourcing"), fx_rates=FxRates(**sourcing_settings.rates_of(row)), connected=runs.studio_connected(), schedule_allowed=runs.schedule_allowed(), test_defaults=dict(TEST_RUN_DEFAULTS),
+        can_edit=actor.can("manage_sourcing"), fx_rates=FxRates(**sourcing_settings.rates_of(row)), connected=await runs.studio_connected(session), schedule_allowed=runs.schedule_allowed(), test_defaults=dict(TEST_RUN_DEFAULTS),
         slots=slots, motions=motions, windows=ExclusionWindows(**sourcing_settings.windows_of(row)),
     )  # fmt: skip
 
@@ -197,19 +203,15 @@ async def save_sourcing_slot(key: str, body: SlotChange, session: DbSession, act
 
 @router.post("/settings/slots/{key}/check", response_model=SlotCheck)
 async def check_sourcing_slot(key: str, session: DbSession, actor: CurrentActor) -> SlotCheck:
-    """Ask Studio whether it knows this slot's ID."""
+    """Only its format: Studio has no way to check a webhook or an agent without starting it."""
     _require_set_up(actor)
     slot = await sourcing_settings.get_slot(session, key)
-    if not slot.studio_id:
-        return SlotCheck(ok=False, message="This slot has no Studio ID yet.")
-    if not looks_like_id(slot.studio_id):
-        return SlotCheck(ok=False, message="That doesn't look like a Studio ID.")
-    if not runs.studio_connected():
-        return SlotCheck(ok=None, message="Studio isn't connected, so only the ID's format was checked.")
-    try:
-        exists = await runs.studio_client().workflow_exists(slot.studio_id)
-    except StudioError as exc:
-        return SlotCheck(ok=None, message=str(exc))
-    if exists is None:
-        return SlotCheck(ok=None, message="Studio didn't say whether it knows this ID.")
-    return SlotCheck(ok=exists, message="Studio knows this ID." if exists else "Studio doesn't know this ID.")
+    if slot.kind == "agent":
+        if not slot.studio_id:
+            return SlotCheck(ok=False, message="This job has no agent ID yet.")
+        if not looks_like_id(slot.studio_id):
+            return SlotCheck(ok=False, message="That doesn't look like an agent ID.")
+        return SlotCheck(ok=None, message="The ID's format is right. Agent Studio can only confirm it when the agent runs.")
+    if not slot.webhook_sealed:
+        return SlotCheck(ok=False, message="This slot has no webhook yet.")
+    return SlotCheck(ok=None, message="The webhook's format is right. Agent Studio can only confirm it when a run starts.")

@@ -1,4 +1,4 @@
-"""Settings → Agents & Workflows: the Studio IDs, each motion's research parameters and the exclusion windows."""
+"""Settings → Agents & Workflows: the Studio webhooks and agent IDs, each motion's research parameters and the exclusion windows."""
 from __future__ import annotations
 
 import re
@@ -13,8 +13,10 @@ from gtm.integrations.studio import looks_like_id
 from gtm.modules.sourcing.derive import DEFAULT_RATES
 from gtm.modules.sourcing.models import SourcingSettingsRecord, StudioJobSlotRecord
 from gtm.modules.sourcing.schemas import MotionChange, SlotChange, SlotCreate, WindowsChange
-from gtm.modules.sourcing.vocabulary import DEFAULT_MOTION, DEFAULT_WINDOWS, MOTIONS, PARTNER_SLOT, RESEARCH_SLOT, WINDOW_KEYS
+from gtm.modules.sourcing.vocabulary import DEFAULT_AGENT_MAX_RUN_MINUTES, DEFAULT_MAX_RUN_MINUTES, DEFAULT_MOTION, DEFAULT_WINDOWS, MOTIONS, PARTNER_SLOT, RESEARCH_SLOT, WINDOW_KEYS
+from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
+from gtm.platform.secrets import seal, unseal
 from gtm.platform.types import utc_now_naive
 
 _RUN_TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
@@ -54,7 +56,7 @@ async def slot_for_motion(session: AsyncSession, motion: str) -> StudioJobSlotRe
     """The slot a motion's research runs from: M3's own once it has an ID, otherwise the research workflow."""
     if motion == "M3":
         partner = await session.get(StudioJobSlotRecord, PARTNER_SLOT)
-        if partner is not None and partner.studio_id:
+        if partner is not None and partner.ready:
             return partner
     found = await session.get(StudioJobSlotRecord, RESEARCH_SLOT)
     if found is None:
@@ -106,8 +108,35 @@ async def _slot(session: AsyncSession, key: str) -> StudioJobSlotRecord:
 def _clean_id(value: str | None) -> str | None:
     cleaned = (value or "").strip() or None
     if cleaned and not looks_like_id(cleaned):
-        raise Unprocessable("A Studio ID is 24 letters and numbers, as in Studio's address bar.")
+        raise Unprocessable("An agent ID is 24 letters and numbers, as in Studio's address bar.")
     return cleaned
+
+
+def webhook_pattern() -> re.Pattern[str]:
+    base = get_settings().studio_external_base.rstrip("/")
+    return re.compile(rf"{re.escape(base)}/api/v1/webhook/([^/?#\s]+)/runWorkflow\?apiKey=[^\s#]+")
+
+
+def _seal_webhook(value: str | None) -> str | None:
+    """Only an address on Studio's own host, so a mistyped or planted one can't send a payload anywhere else. The message never repeats what was typed."""
+    cleaned = (value or "").strip()
+    if not cleaned:
+        return None
+    if not webhook_pattern().fullmatch(cleaned):
+        raise Unprocessable(f"Use the webhook address from Agent Studio's Triggers page: it starts {get_settings().studio_external_base.rstrip('/')}/api/v1/webhook/ and ends with its apiKey.")
+    return seal(cleaned)
+
+
+def webhook_hint(slot: StudioJobSlotRecord) -> str | None:
+    """The webhook's own ID, shortened. Never its key."""
+    if not slot.webhook_sealed:
+        return None
+    found = webhook_pattern().fullmatch(unseal(slot.webhook_sealed) or "")
+    return f"…{found.group(1)[-4:]}" if found else "Set"
+
+
+def default_max_minutes(key: str) -> int:
+    return DEFAULT_MAX_RUN_MINUTES.get(key, DEFAULT_AGENT_MAX_RUN_MINUTES)
 
 
 async def save_slot(session: AsyncSession, actor_id: uuid.UUID, key: str, change: SlotChange) -> None:
@@ -115,6 +144,10 @@ async def save_slot(session: AsyncSession, actor_id: uuid.UUID, key: str, change
     updates = change.model_dump(exclude_unset=True)
     if "studio_id" in updates:
         found.studio_id = _clean_id(updates["studio_id"])
+    if "webhook_url" in updates:
+        found.webhook_sealed = _seal_webhook(updates["webhook_url"])
+    if "max_run_minutes" in updates:
+        found.max_run_minutes = updates["max_run_minutes"]
     if "enabled" in updates:
         found.enabled = updates["enabled"]
     if "schedule" in updates:

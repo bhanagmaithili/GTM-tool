@@ -335,7 +335,7 @@ async def test_a_failed_run_gives_its_accounts_back(db_session, studio):
     run = await schedule.check_now(db_session, await make_user(db_session, role="ae"), domain_value="acme.com", company_id=None, company_name="Acme", deal_id=None, sourcing_account_id=None, now=NOW)
     await runs.tick(db_session, studio, NOW)
     await db_session.refresh(run)
-    studio.executions[run.execution_id] = {"status": "failed", "error": "No accounts checked"}
+    studio.finish(run.execution_id, {}, status="failed", error="No accounts checked")
 
     await runs.tick(db_session, studio, NOW + timedelta(minutes=1))
     await db_session.refresh(run)

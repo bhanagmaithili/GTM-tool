@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, REVERIFY_AFTER, SLOT
+from gtm.modules.prospect_runs.vocabulary import ACCOUNT_MODES, FIX_SLOT, PERSON_MODES, REVERIFY_AFTER, SLOT, SLOTS
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform.config import get_settings
@@ -20,14 +20,14 @@ def automatic_allowed() -> bool:
     return settings.is_production or settings.sourcing_enable_nonprod_schedule
 
 
-async def usable_slot(session: AsyncSession) -> StudioJobSlotRecord | None:
-    slot = await session.get(StudioJobSlotRecord, SLOT)
-    return slot if slot is not None and slot.enabled and slot.studio_id else None
+async def usable_slot(session: AsyncSession, mode: str = "new") -> StudioJobSlotRecord | None:
+    slot = await session.get(StudioJobSlotRecord, FIX_SLOT if mode in PERSON_MODES else SLOT)
+    return slot if slot is not None and slot.ready else None
 
 
 async def _active(session: AsyncSession, company_id: uuid.UUID, mode: str, contact_id: uuid.UUID | None) -> StudioRunRecord | None:
     conditions = [
-        StudioRunRecord.job_slot == SLOT, StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["company_id"].astext == str(company_id), StudioRunRecord.request["mode"].astext == mode,
+        StudioRunRecord.job_slot.in_(SLOTS), StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["company_id"].astext == str(company_id), StudioRunRecord.request["mode"].astext == mode,
     ]  # fmt: skip
     if contact_id:
         conditions.append(StudioRunRecord.request["contact_id"].astext == str(contact_id))
@@ -44,7 +44,7 @@ async def queue_run(
     if company is None or company.deleted_at is not None:
         return None
     request = {"mode": mode, "company_id": str(company_id), "company_name": company.name, **({"contact_id": str(contact_id)} if contact_id else {})}
-    run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", section=section, is_test=False, started_by_id=started_by, queued_at=due or now, counts={"company": company.name}, skipped=[], request=request)
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot=slot.key, workflow_id=slot.studio_id, status="queued", section=section, is_test=False, started_by_id=started_by, queued_at=due or now, counts={"company": company.name}, skipped=[], request=request)
     session.add(run)
     if mode in ACCOUNT_MODES:
         company.prospect_state, company.prospect_error = "finding", None

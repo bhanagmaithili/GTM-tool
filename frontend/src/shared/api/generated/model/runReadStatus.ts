@@ -14,4 +14,6 @@ export const RunReadStatus = {
   running: 'running',
   succeeded: 'succeeded',
   failed: 'failed',
+  failed_to_start: 'failed_to_start',
+  no_result: 'no_result',
 } as const;

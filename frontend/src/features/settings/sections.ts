@@ -159,7 +159,7 @@ export const SECTIONS: SectionInfo[] = [
     label: "Agents & Workflows",
     group: "Sales process",
     icon: Radar,
-    summary: "The Agent Studio IDs the CRM calls, when account research runs, how long accounts stay excluded, and every run.",
+    summary: "The Agent Studio webhooks and agents the CRM calls, when account research runs, how long accounts stay excluded, and every run.",
     keywords: "studio agent workflow slot sourcing research schedule target motion exclusion window test run log",
     access: "admin",
     capability: "manage_sourcing",

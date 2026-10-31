@@ -158,7 +158,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
       />
       {!view.connected ? (
         <p role="status" className="border-b border-line bg-tag-amber-bg px-4 py-2 text-xs text-tag-amber-fg md:px-6">
-          Agent Studio isn't connected yet, so runs will fail until its credentials are set.
+          Agent Studio isn't connected yet, so runs won't start until an admin adds this workflow's webhook.
         </p>
       ) : null}
       {tab === "backlog" ? (

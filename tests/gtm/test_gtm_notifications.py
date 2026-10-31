@@ -288,7 +288,7 @@ async def test_a_short_run_and_a_failed_one_tell_the_reviewer_but_never_rakesh_o
     run = await runs.queue_run(db_session, "M2")
     await runs.tick(db_session, studio, NOW)
     await db_session.refresh(run)
-    studio.executions[run.execution_id] = {"status": "failed", "error": "AI step timed out"}
+    studio.finish(run.execution_id, {}, status="failed", error="AI step timed out")
     await runs.tick(db_session, studio, NOW + timedelta(minutes=5))
     failed = [row for row in await sends(db_session, event="run.problem") if "failed" in (row.subject or "")]
     assert [row.recipients for row in failed] == [["annie@beacon.li"]] and "AI step timed out" in failed[0].body
@@ -300,7 +300,7 @@ async def test_a_run_with_issues_sends_one_email_to_rakesh_and_deepak(db_session
     rows = await sends(db_session, event="run.issues")
     assert sorted(row.recipients[0] for row in rows) == ["dk@beacon.li", "rakesh@beacon.li"]
     assert rows[0].subject == f"Sourcing issues: M1 run {run.id}"
-    assert "2, research, output_cut_off, SRC-7: AI output cut off" in rows[0].body and f"/executions/{run.execution_id}" in rows[0].body and "/settings/agents" in rows[0].body
+    assert "2, research, output_cut_off, SRC-7: AI output cut off" in rows[0].body and str(run.id) in rows[0].body
 
 
 async def test_a_test_run_sets_nothing_off(db_session):

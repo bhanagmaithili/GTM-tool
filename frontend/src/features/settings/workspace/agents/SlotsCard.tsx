@@ -16,7 +16,10 @@ function complain(error: unknown, fallback: string) {
 
 function SlotRow({ slot, editable, onSaved, onOpenLog }: { slot: SlotRead; editable: boolean; onSaved: Saved; onOpenLog: () => void }) {
   const [studioId, setStudioId] = useState(slot.studio_id ?? "");
+  const [webhook, setWebhook] = useState("");
+  const [minutes, setMinutes] = useState(slot.max_run_minutes?.toString() ?? "");
   const [schedule, setSchedule] = useState(slot.schedule);
+  const agent = slot.kind === "agent";
   const [busy, setBusy] = useState(false);
   const save = async (body: Parameters<typeof saveSourcingSlot>[1], message?: string) => {
     setBusy(true);
@@ -37,12 +40,17 @@ function SlotRow({ slot, editable, onSaved, onOpenLog }: { slot: SlotRead; edita
       else if (result.ok === false) toast.error(result.message);
       else toast.info(result.message);
     } catch (error) {
-      complain(error, "Couldn't check this ID");
+      complain(error, "Couldn't check this");
     } finally {
       setBusy(false);
     }
   };
-  const dirty = studioId.trim() !== (slot.studio_id ?? "") || schedule.trim() !== slot.schedule;
+  const savedMinutes = slot.max_run_minutes?.toString() ?? "";
+  const dirty = (agent ? studioId.trim() !== (slot.studio_id ?? "") : Boolean(webhook.trim())) || schedule.trim() !== slot.schedule || minutes.trim() !== savedMinutes;
+  const saveAll = async () => {
+    await save({ ...(agent ? { studio_id: studioId } : webhook.trim() ? { webhook_url: webhook.trim() } : {}), schedule, max_run_minutes: minutes.trim() ? Number(minutes) : null }, "Slot saved");
+    setWebhook("");
+  };
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
       <div className="flex items-center justify-between gap-3">
@@ -54,9 +62,18 @@ function SlotRow({ slot, editable, onSaved, onOpenLog }: { slot: SlotRead; edita
           <option value="workflow">Workflow</option>
           <option value="agent">Agent</option>
         </Select>
-        <Input aria-label={`${slot.key} Studio ID`} placeholder="Studio ID" value={studioId} disabled={!editable} onChange={(event) => setStudioId(event.target.value)} className="font-mono" />
+        {agent ? (
+          <Input aria-label={`${slot.key} agent ID`} placeholder="Agent ID" value={studioId} disabled={!editable} onChange={(event) => setStudioId(event.target.value)} className="font-mono" />
+        ) : (
+          <Input type="password" autoComplete="off" aria-label={`${slot.key} webhook`} placeholder={slot.webhook_set ? `Webhook set (${slot.webhook_hint}). Paste a new one to replace it.` : "Webhook address from Studio's Triggers page"} value={webhook} disabled={!editable} onChange={(event) => setWebhook(event.target.value)} className="font-mono" />
+        )}
         <Input aria-label={`${slot.key} schedule`} placeholder="When it runs" value={schedule} disabled={!editable} onChange={(event) => setSchedule(event.target.value)} />
       </div>
+      <label className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+        Marked no result after
+        <Input type="number" min={1} max={2880} aria-label={`${slot.key} max run time in minutes`} value={minutes} placeholder={String(slot.default_max_run_minutes)} disabled={!editable} onChange={(event) => setMinutes(event.target.value)} className="h-7 w-20" />
+        minutes{slot.key === "prospecting" ? ", per 10 accounts" : ""}
+      </label>
       <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
         {slot.last_run ? (
           <>
@@ -69,11 +86,16 @@ function SlotRow({ slot, editable, onSaved, onOpenLog }: { slot: SlotRead; edita
           <span>No runs yet</span>
         )}
         <span className="ml-auto flex gap-2">
-          <Button size="sm" variant="ghost" disabled={busy || !slot.studio_id} onClick={check}>
-            Check ID
+          <Button size="sm" variant="ghost" disabled={busy || !(agent ? slot.studio_id : slot.webhook_set)} onClick={check}>
+            Check format
           </Button>
+          {editable && !agent && slot.webhook_set ? (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => save({ webhook_url: "" }, "Webhook removed")}>
+              Remove webhook
+            </Button>
+          ) : null}
           {editable ? (
-            <Button size="sm" disabled={busy || !dirty} onClick={() => save({ studio_id: studioId, schedule }, "Slot saved")}>
+            <Button size="sm" disabled={busy || !dirty} onClick={() => void saveAll()}>
               Save
             </Button>
           ) : null}
@@ -83,7 +105,7 @@ function SlotRow({ slot, editable, onSaved, onOpenLog }: { slot: SlotRead; edita
   );
 }
 
-/** The Studio workflows and agents the CRM calls, by ID: swapping one is a settings change, not a deploy. */
+/** The Studio workflows and agents the CRM calls: a webhook for a workflow, an ID for an agent. Swapping one is a settings change, not a deploy. */
 export function SlotsCard({ view, onSaved, onOpenLog }: { view: SourcingSettingsView; onSaved: Saved; onOpenLog: () => void }) {
   const [key, setKey] = useState("");
   const [adding, setAdding] = useState(false);
@@ -99,7 +121,7 @@ export function SlotsCard({ view, onSaved, onOpenLog }: { view: SourcingSettings
     }
   };
   return (
-    <SettingsCard title="Job slots" icon={<Plug aria-hidden className="size-4 text-fg-muted" />} description="Each job the CRM runs in Agent Studio, and the ID it runs it with.">
+    <SettingsCard title="Job slots" icon={<Plug aria-hidden className="size-4 text-fg-muted" />} description="Each job the CRM runs in Agent Studio, and the webhook or agent ID it runs it with.">
       {view.slots.map((slot) => (
         <SlotRow key={slot.key} slot={slot} editable={view.can_edit} onSaved={onSaved} onOpenLog={onOpenLog} />
       ))}

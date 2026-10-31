@@ -27,7 +27,7 @@ async def _overview(session: DbSession, actor: Actor) -> EventsOverview:
     settings = get_settings()
     return EventsOverview(
         can_edit=actor.can("manage_sourcing"), weekly_enabled=sweeps.settings_of(await load_settings(session))["weekly_enabled"], schedule_allowed=settings.is_production or settings.sourcing_enable_nonprod_schedule,
-        slot_ready=await sweeps.usable_slot(session) is not None, connected=bool(settings.studio_api_token), items=await service.list_events(session),
+        slot_ready=await sweeps.usable_slot(session) is not None, connected=await sweeps.usable_slot(session) is not None, items=await service.list_events(session),
     )  # fmt: skip
 
 

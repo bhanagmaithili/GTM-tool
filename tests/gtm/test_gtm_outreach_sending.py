@@ -692,8 +692,9 @@ async def test_a_manual_send_nobody_asked_for_still_counts(db_session, gmail):
 
 async def test_a_bounce_marks_the_address_holds_what_waits_and_starts_a_fix(db_session, gmail, monkeypatch):
     monkeypatch.setattr(queueing, "automatic_allowed", lambda: True)
-    slot = await db_session.get(StudioJobSlotRecord, "prospecting")
+    slot = await db_session.get(StudioJobSlotRecord, "prospecting.fix")
     slot.studio_id, slot.enabled = "wf-prospect", True
+    await db_session.flush()
     rep, contact, enrollment, draft, inbox = await sent_scene(db_session, gmail, steps=[new_step(), reply_step(), StepIn(kind="call", wait_amount=1, title="Call", notes="Call")])
     following = await written(db_session, contact, "Following up", None)
     gmail.arrives("b1", thread_id=draft.gmail_thread_id, from_="mailer-daemon@googlemail.com", subject="Delivery Status Notification (Failure)", text_body="Address not found")
@@ -706,7 +707,7 @@ async def test_a_bounce_marks_the_address_holds_what_waits_and_starts_a_fix(db_s
     assert following.status == "held" and following.hold_reason == BOUNCE_HOLD
     # Only a stop reason for older sequences: LinkedIn and calls can still reach them here.
     assert (await fresh(db_session, enrollment)).status == "active" and await engine.settings(db_session) is not None
-    fix = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == "prospecting", StudioRunRecord.request["mode"].astext == "fix_contact"))
+    fix = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == "prospecting.fix", StudioRunRecord.request["mode"].astext == "fix_contact"))
     assert fix is not None and fix.status == "queued" and fix.request["contact_id"] == str(contact)
     assert (await fresh(db_session, inbox)).sent_7d == 1 and inbox.bounces_7d == 1
     review = await page.build(db_session, rep, None, "UTC", moment(hour=15))

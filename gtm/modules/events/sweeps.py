@@ -42,7 +42,7 @@ def settings_of(row: SourcingSettingsRecord) -> dict[str, Any]:
 
 async def usable_slot(session: AsyncSession) -> StudioJobSlotRecord | None:
     slot = await session.get(StudioJobSlotRecord, SLOT)
-    return slot if slot is not None and slot.enabled and slot.studio_id else None
+    return slot if slot is not None and slot.ready else None
 
 
 async def is_sweeping(session: AsyncSession, event: EventRecord) -> bool:
@@ -55,7 +55,7 @@ async def queue_sweep(session: AsyncSession, event: EventRecord, now: datetime, 
     """Put a sweep in line for the tick. The caller commits."""
     slot = await usable_slot(session)
     if slot is None:
-        raise Conflict(f"The {SLOT} slot is switched off or has no Studio ID.")
+        raise Conflict(f"The {SLOT} slot is switched off or has no webhook.")
     if await is_sweeping(session, event):
         raise Conflict("A sweep for this event is already going.")
     run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[], request={"event_id": str(event.id)})

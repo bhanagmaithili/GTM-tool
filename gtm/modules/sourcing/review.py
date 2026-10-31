@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.known import add_months
 from gtm.modules.sourcing.models import CommentAudioRecord, GateAnswerRecord, ReviewCommentRecord, SourcingAccountRecord
-from gtm.modules.sourcing.vocabulary import IGNORE_ANSWERS, OPEN_STATUSES
+from gtm.modules.sourcing.vocabulary import OPEN_STATUSES
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 
 _a = SourcingAccountRecord
@@ -47,12 +47,6 @@ def _why_not(row: SourcingAccountRecord) -> str | None:
     return None
 
 
-def _queue_answer(session: AsyncSession, row: SourcingAccountRecord, event: str, answer: str, now: datetime) -> None:
-    # An account with no review workflow has nothing in Studio waiting to hear.
-    if row.review_loop_state in ("pending", "started"):
-        session.add(GateAnswerRecord(sourcing_account_id=row.id, event=event, answer=answer, status="pending", attempts=0, next_attempt_at=now, created_at=now))
-
-
 def _mark_reviewed(row: SourcingAccountRecord, actor_id: uuid.UUID, now: datetime) -> None:
     row.reviewed_by_id, row.reviewed_at, row.updated_at = actor_id, now, now
 
@@ -70,7 +64,6 @@ async def approve(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str],
             continue
         row.status, row.backlog_at = "approved", now
         _mark_reviewed(row, actor_id, now)
-        _queue_answer(session, row, "account.approved", "approve", now)
         outcome.changed += 1
     await session.commit()
     return outcome
@@ -92,9 +85,6 @@ async def ignore(
     session: AsyncSession, actor_id: uuid.UUID, allowed: set[str], ids: list[uuid.UUID], reason: str, chosen: date | None, note: str | None, now: datetime,
 ) -> Outcome:  # fmt: skip
     review_after = await review_after_for(session, reason, chosen, now.date())
-    answer = IGNORE_ANSWERS[reason]
-    if reason == "review_later" and review_after:
-        answer = f"{answer} {review_after.isoformat()}"
     outcome = Outcome()
     for row in await locked_rows(session, allowed, ids):
         why_not = _why_not(row)
@@ -105,7 +95,6 @@ async def ignore(
         _mark_reviewed(row, actor_id, now)
         if note and note.strip():
             _note(session, row, actor_id, note.strip(), "note", now)
-        _queue_answer(session, row, "account.rejected", answer, now)
         outcome.changed += 1
     await session.commit()
     return outcome
@@ -124,7 +113,6 @@ async def comment(session: AsyncSession, actor_id: uuid.UUID, allowed: set[str],
         row.status = "rework_requested"
         _mark_reviewed(row, actor_id, now)
         _note(session, row, actor_id, said, "comment", now)
-        _queue_answer(session, row, "account.comment", f"comment: {said}", now)
         outcome.changed += 1
     await session.commit()
     return outcome
@@ -175,8 +163,7 @@ async def finish_transcript(session: AsyncSession, audio_id: uuid.UUID, text: st
         if said:
             found.text, found.transcript_status = said, "done"
             if found.purpose == "comment" and row.status == "rework_requested":
-                _queue_answer(session, row, "account.comment", f"comment: {said}", now)
-            continue
+                    continue
         found.transcript_status, found.transcript_error = "failed", error or "No speech was heard in this recording."
         if found.purpose == "comment" and row.status == "rework_requested" and not await _has_other_request(session, row, found.id):
             row.status, row.updated_at = "pending_review", now

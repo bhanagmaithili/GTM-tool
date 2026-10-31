@@ -5,18 +5,20 @@ rows are claimed with SKIP LOCKED, and a crash before the commit leaves the run 
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import math
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.integrations.studio import Studio, StudioClient, StudioError
+from gtm.integrations.studio import Studio, StudioError, StudioNotConnected, studio_client
 from gtm.modules.deals import stage_notes
 from gtm.modules.events import sweeps as event_sweeps
 from gtm.modules.intent import payload as intent_payload
@@ -33,14 +35,16 @@ from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
-from gtm.modules.sourcing import backlog, ingest, known, loop, past_context, review
+from gtm.modules.prospect_runs.vocabulary import SLOTS as PROSPECT_SLOTS
+from gtm.modules.sourcing import backlog, connection, ingest, known, past_context, review, rework
 from gtm.modules.sourcing import settings as sourcing_settings
-from gtm.modules.sourcing.models import StudioRunRecord
-from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, RUN_TIMEOUT_MINUTES, SCHEDULE_WINDOW_MINUTES, SECTION_OF, TEST_RUN_DEFAULTS
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, SCHEDULE_WINDOW_MINUTES, SECTION_OF, START_RETRY_SECONDS, TEST_RUN_DEFAULTS
 from gtm.modules.watchtower import queue as watch_queue
 from gtm.platform.clock import zone_for
 from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict
+from gtm.platform.secrets import unseal
 from gtm.platform.types import utc_now_naive
 
 logger = logging.getLogger(__name__)
@@ -48,16 +52,12 @@ logger = logging.getLogger(__name__)
 # How many returning companies' context goes in the run payload. The cards always get theirs at insert.
 PAST_CONTEXT_IN_PAYLOAD = 200
 _BATCH = 20
-_GIVE_UP_GRACE_MINUTES = 30
+_STALE_QUEUED = timedelta(days=1)
 
 
-def studio_client() -> StudioClient:
-    settings = get_settings()
-    return StudioClient(settings.studio_base_url, settings.studio_api_token)
-
-
-def studio_connected() -> bool:
-    return bool(get_settings().studio_api_token)
+async def studio_connected(session: AsyncSession) -> bool:
+    """Whether research could start: its webhook is in Settings."""
+    return (await sourcing_settings.slot_for_motion(session, "M1")).ready
 
 
 def schedule_allowed() -> bool:
@@ -80,8 +80,8 @@ async def queue_run(
     slot = await sourcing_settings.slot_for_motion(session, motion)
     if not slot.enabled:
         raise Conflict(f"The {slot.key} slot is switched off in Settings → Agents & Workflows.")
-    if not slot.studio_id:
-        raise Conflict(f"The {slot.key} slot has no Studio ID yet. Add it in Settings → Agents & Workflows.")
+    if not slot.ready:
+        raise Conflict(f"The {slot.key} slot has no webhook yet. Add it in Settings → Agents & Workflows.")
     motion_settings = sourcing_settings.motion_of(await sourcing_settings.load(session), motion)
     defaults = TEST_RUN_DEFAULTS if mock_run else motion_settings
     run = StudioRunRecord(
@@ -135,39 +135,86 @@ def _fail(run: StudioRunRecord, error: str, now: datetime) -> None:
     run.status, run.error, run.ended_at = "failed", error, now
 
 
-async def _after_failure(session: AsyncSession, run: StudioRunRecord) -> None:
-    """A run that ended without reaching ``finish``. What it was working on shouldn't look as if it's still going."""
-    if run.job_slot == PROSPECT_SLOT:
+async def _after_failure(session: AsyncSession, run: StudioRunRecord, now: datetime) -> None:
+    """A run that ended with nothing to take in. What it was working on shouldn't look as if it's still going."""
+    if run.job_slot in PROSPECT_SLOTS:
         await prospect_results.note_failure(session, run)
     elif run.job_slot == DRAFTER_SLOT:
         await outreach_drafter.note_failure(session, run)
+    elif run.job_slot == rework.SLOT:
+        await rework.note_failure(session, run, run.error, now)
+
+
+async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
+    if run.job_slot == INTENT_SLOT:
+        return await intent_payload.build(session, run, now)
+    if run.job_slot == event_sweeps.SLOT:
+        return await event_sweeps.build_payload(session, run, now.date())
+    if run.job_slot in PROSPECT_SLOTS:
+        return await prospect_payload.build(session, run, now)
+    if run.job_slot == DRAFTER_SLOT:
+        return await outreach_drafter.build(session, run, now)
+    if run.job_slot == rework.SLOT:
+        return await rework.build(session, run)
+    return await build_payload(session, run, now.date())
+
+
+def _flatten(run: StudioRunRecord, payload: dict[str, Any]) -> dict[str, Any]:
+    """Everything goes inside ``data`` now, with the ID Studio has to send back (spec 29.1)."""
+    nested = json.loads(payload["data"]) if isinstance(payload.get("data"), str) else {}
+    return {**{key: value for key, value in payload.items() if key != "data"}, **nested, "crm_run_id": str(run.id)}
+
+
+def _entity_of(run: StudioRunRecord) -> tuple[str | None, uuid.UUID | None]:
+    request = run.request or {}
+    drafts = request.get("draft_ids") or []
+    found = ("company", request.get("company_id")) if request.get("company_id") else ("sourcing_account", request.get("sourcing_account_id")) if request.get("sourcing_account_id") else ("outreach_draft", drafts[0]) if len(drafts) == 1 else (None, None)
+    return (found[0], uuid.UUID(str(found[1]))) if found[1] else (None, None)
+
+
+async def _could_not_start(session: AsyncSession, run: StudioRunRecord, error: str, now: datetime) -> None:
+    _fail(run, error, now)
+    await _after_failure(session, run, now)
+    await notification_events.run_stopped(session, run, "didn't start", now)
+    run.status = "failed_to_start"
 
 
 async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, now: datetime) -> None:
-    slot_row = await sourcing_settings.get_slot(session, run.job_slot)
-    workflow_id = slot_row.studio_id
-    run.workflow_id = workflow_id
-    if not workflow_id:
-        _fail(run, f"The {run.job_slot} slot has no Studio ID.", now)
-        await _after_failure(session, run)
-        return
+    slot = await sourcing_settings.get_slot(session, run.job_slot)
+    # Studio gives no run ID, so this is what the run's known by.
+    run.execution_id = str(run.id)
     try:
-        if run.job_slot == INTENT_SLOT:
-            payload = await intent_payload.build(session, run, now)
-        elif run.job_slot == event_sweeps.SLOT:
-            payload = await event_sweeps.build_payload(session, run, now.date())
-        elif run.job_slot == PROSPECT_SLOT:
-            payload = await prospect_payload.build(session, run, now)
-        elif run.job_slot == DRAFTER_SLOT:
-            payload = await outreach_drafter.build(session, run, now)
-        else:
-            payload = await build_payload(session, run, now.date())
-        run.execution_id = await studio.start(workflow_id, payload)
+        payload = await _payload_for(session, run, now)
     except StudioError as exc:
         _fail(run, str(exc), now)
-        await _after_failure(session, run)
+        await _after_failure(session, run, now)
         return
-    run.status, run.started_at, run.error = "running", now, None
+    data = _flatten(run, payload)
+    text = json.dumps(data, default=str)
+    run.payload_hash = hashlib.sha256(text.encode()).hexdigest()
+    run.entity_type, run.entity_id = _entity_of(run)
+    try:
+        if slot.kind == "agent":
+            if not slot.studio_id:
+                raise StudioNotConnected(f"The {run.job_slot} job has no agent ID. An admin can add it in Settings → Agents & Workflows.")
+            metadata = {"crm_run_id": str(run.id), "job": run.job_slot, "entity_type": run.entity_type or "", "entity_id": str(run.entity_id or "")}
+            await studio.run_agent(await connection.agent_access(session), agent_id=slot.studio_id, query=text, metadata=metadata)
+        else:
+            url = unseal(slot.webhook_sealed)
+            if not url:
+                raise StudioNotConnected(f"The {run.job_slot} slot has no webhook. An admin can add it in Settings → Agents & Workflows.")
+            await studio.trigger_workflow(url, {"data": text})
+    except StudioNotConnected as exc:
+        await _could_not_start(session, run, str(exc), now)
+        return
+    except StudioError as exc:
+        if run.start_attempts >= len(START_RETRY_SECONDS):
+            await _could_not_start(session, run, str(exc), now)
+            return
+        # It stays queued for the next try. If the call did reach Studio after all, the result still lands on this run, once.
+        run.next_attempt_at, run.start_attempts, run.error = now + timedelta(seconds=START_RETRY_SECONDS[run.start_attempts]), run.start_attempts + 1, str(exc)
+        return
+    run.status, run.started_at, run.error, run.next_attempt_at = "running", now, None, None
     if "known_domains" in payload:
         run.counts = {**(run.counts or {}), "known_domains_sent": len(payload["known_domains"])}
 
@@ -203,11 +250,14 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if run.job_slot == event_sweeps.SLOT:
         await event_sweeps.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
-    if run.job_slot == PROSPECT_SLOT:
+    if run.job_slot in PROSPECT_SLOTS:
         await prospect_results.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     if run.job_slot == DRAFTER_SLOT:
         await outreach_drafter.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
+        return
+    if run.job_slot == rework.SLOT:
+        await rework.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     tally: ingest.Tally | None = None
     if output and run.ingested_at is None:
@@ -224,31 +274,23 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     await notification_events.run_finished(session, run, failed=status == "failed", now=now)
 
 
-async def _poll(session: AsyncSession, run: StudioRunRecord, studio: Studio, now: datetime) -> None:
-    timed_out = run.started_at is not None and now - run.started_at > timedelta(minutes=RUN_TIMEOUT_MINUTES)
-    try:
-        execution = await studio.execution(run.execution_id or "")
-    except StudioError as exc:
-        if timed_out:
-            await finish(session, run, status="failed", output=None, error=f"Timed out after {RUN_TIMEOUT_MINUTES} minutes; last check: {exc}", now=now)
-        else:
-            # A blip: the next tick asks again, and the timeout bounds it.
-            run.error = str(exc)
-            logger.warning("sourcing: couldn't read execution %s: %s", run.execution_id, exc)
+def max_minutes(slot: StudioJobSlotRecord, run: StudioRunRecord) -> int:
+    """How long this run has. Prospecting's limit is per 10 accounts (spec 29.2)."""
+    limit = slot.max_run_minutes or sourcing_settings.default_max_minutes(slot.key)
+    accounts = (run.request or {}).get("company_ids")
+    return limit * max(1, math.ceil(len(accounts) / 10)) if slot.key == PROSPECT_SLOT and isinstance(accounts, list) else limit
+
+
+async def _check_time(session: AsyncSession, run: StudioRunRecord, now: datetime) -> None:
+    """Studio tells the CRM when a run ends, so all that's left to watch for is one that never does."""
+    slot = await session.get(StudioJobSlotRecord, run.job_slot)
+    minutes = max_minutes(slot, run) if slot is not None else sourcing_settings.default_max_minutes(run.job_slot)
+    if run.started_at is None or now - run.started_at <= timedelta(minutes=minutes):
         return
-    status = execution.get("status")
-    if status == "succeeded":
-        output = ingest.read_final(execution)
-        if output is None:
-            await finish(session, run, status="failed", output=ingest.read_partial(execution), error="Studio finished, but its output couldn't be read.", now=now, partial=True)
-        else:
-            await finish(session, run, status="succeeded", output=output, error=None, now=now)
-    elif status == "failed":
-        await finish(session, run, status="failed", output=ingest.read_partial(execution), error=str(execution.get("error") or "Studio marked the run failed."), now=now, partial=True)
-    elif timed_out:
-        await finish(session, run, status="failed", output=ingest.read_partial(execution), error=f"Timed out after {RUN_TIMEOUT_MINUTES} minutes.", now=now, partial=True)
-    else:
-        run.error = None
+    await finish(session, run, status="failed", output=None, error=f"No result within {minutes} minute{'s' if minutes != 1 else ''}.", now=now)
+    await _after_failure(session, run, now)
+    await notification_events.run_stopped(session, run, "sent no result", now)
+    run.status = "no_result"
 
 
 async def _claim(session: AsyncSession, run_id: uuid.UUID, status: str) -> StudioRunRecord | None:
@@ -257,7 +299,7 @@ async def _claim(session: AsyncSession, run_id: uuid.UUID, status: str) -> Studi
 
 async def _each(session: AsyncSession, status: str, work: Any, *, due_by: datetime) -> int:
     # A backfill's runs are queued for later, so one big one doesn't start all at once.
-    ids = (await session.scalars(select(StudioRunRecord.id).where(StudioRunRecord.status == status, or_(StudioRunRecord.job_slot != PROSPECT_SLOT, StudioRunRecord.queued_at <= due_by)).order_by(StudioRunRecord.queued_at).limit(_BATCH))).all()
+    ids = (await session.scalars(select(StudioRunRecord.id).where(StudioRunRecord.status == status, or_(StudioRunRecord.next_attempt_at.is_(None), StudioRunRecord.next_attempt_at <= due_by), or_(StudioRunRecord.job_slot != PROSPECT_SLOT, StudioRunRecord.queued_at <= due_by)).order_by(StudioRunRecord.queued_at).limit(_BATCH))).all()
     await session.commit()
     done = 0
     for run_id in ids:
@@ -277,13 +319,12 @@ async def _each(session: AsyncSession, status: str, work: Any, *, due_by: dateti
 
 
 async def _give_up_on_stale(session: AsyncSession, now: datetime) -> None:
-    """A run the tick keeps failing on stops being retried once it's past the timeout, and says so."""
-    cutoff = now - timedelta(minutes=RUN_TIMEOUT_MINUTES + _GIVE_UP_GRACE_MINUTES)
-    stale = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.status.in_(ACTIVE_RUN_STATES), func.coalesce(StudioRunRecord.started_at, StudioRunRecord.queued_at) < cutoff))).all()
+    """A queued run the tick keeps failing on stops being retried after a day, and says so."""
+    stale = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.status == "queued", StudioRunRecord.queued_at < now - _STALE_QUEUED).with_for_update(skip_locked=True))).all()
     for run in stale:
-        run.status, run.ended_at, run.error = "failed", now, "The CRM couldn't process this run, so it stopped trying. The worker logs have the error."
+        run.status, run.ended_at, run.error = "failed", now, "The CRM couldn't start this run, so it stopped trying. The worker logs have the error."
         await notification_events.run_finished(session, run, failed=True, now=now)
-        await _after_failure(session, run)
+        await _after_failure(session, run, now)
     await session.commit()
 
 
@@ -311,7 +352,7 @@ async def _fire_schedules(session: AsyncSession, now: datetime) -> int:
         if due is None:
             continue
         slot = await sourcing_settings.slot_for_motion(session, motion)
-        if not slot.enabled:
+        if not slot.ready:
             continue
         result = await session.execute(
             insert(StudioRunRecord).values(
@@ -326,7 +367,7 @@ async def _fire_schedules(session: AsyncSession, now: datetime) -> int:
 
 
 async def tick(session: AsyncSession, studio: Studio | None = None, now: datetime | None = None) -> dict[str, int]:
-    """Fire what's due, start what's queued, poll what's running."""
+    """Fire what's due, start what's queued, and notice anything that's gone quiet. Results themselves arrive at the results endpoint."""
     current = now or utc_now_naive()
     client = studio or studio_client()
     await intent_watchlist.reconcile(session, current)
@@ -336,12 +377,12 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     await event_sweeps.plan_due(session, current, allowed=schedule_allowed())
     await prospect_planning.plan_backlogged(session, current, allowed=schedule_allowed())
     outreach = await outreach_tick.run(session, current, allowed=schedule_allowed())
+    reworks = await rework.plan(session, current)
     started = await _each(session, "queued", lambda run: _start(session, run, client, current), due_by=current)
-    polled = await _each(session, "running", lambda run: _poll(session, run, client, current), due_by=current)
+    checked = await _each(session, "running", lambda run: _check_time(session, run, current), due_by=current)
     await _give_up_on_stale(session, current)
     await intent_schedule.release_finished(session)
-    reviewing = await loop.tick(session, client, current)
     await review.fail_stale_transcripts(session, current)
     await stage_notes.fail_stale_transcripts(session, current)
     woken = await backlog.wake_snoozed(session, current.date())
-    return {"fired": fired, "intent_runs_planned": planned, "started": started, "polled": polled, "woken": woken, **outreach, **reviewing}
+    return {"fired": fired, "intent_runs_planned": planned, "reworks_planned": reworks, "started": started, "checked": checked, "woken": woken, **outreach}
