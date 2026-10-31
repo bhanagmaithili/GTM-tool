@@ -100,7 +100,7 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
         waiting_domains=[WaitingDomain(company_id=item["company_id"], company=item.get("company") or "", domain=item["domain"], reason=item.get("reason")) for item in waiting],
         budgets=guards.budgets_of(row),
         reps=await _reps(session), unmatched=unmatched, unmatched_total=unmatched_total, sheets_in_at=row.sheets_in_at, first_pass_over=row.sheets_in_at is not None or utc_now_naive() >= SHEETS_DUE,
-        jobs=views, batches=batch_views, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, starts=starts.buttons(row, jobs, actor.email), estimate=estimate, hold_choices=await starts.hold_choices(session), held_users=await starts.held_people(session, row), release_held=starts.release_button(jobs, actor.email, estimate.held.accounts), held_accounts=[HeldAccount(company_id=plan.company_id, company=company, owner=owner or "Unassigned", mode=plan.mode, status=eligibility.HELD_LABEL) for plan, company, owner in held], existing_folder_link=row.existing_folder_link, existing_fields=list(sheets.EXISTING_FIELDS),
+        jobs=views, batches=batch_views, last_tick_at=row.last_tick_at, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, starts=starts.buttons(row, jobs, actor.email), estimate=estimate, hold_choices=await starts.hold_choices(session), held_users=await starts.held_people(session, row), release_held=starts.release_button(jobs, actor.email, estimate.held.accounts), held_accounts=[HeldAccount(company_id=plan.company_id, company=company, owner=owner or "Unassigned", mode=plan.mode, status=eligibility.HELD_LABEL) for plan, company, owner in held], existing_folder_link=row.existing_folder_link, existing_fields=list(sheets.EXISTING_FIELDS),
         merge_stop_percent=row.merge_stop_percent, merge_stop_group=row.merge_stop_group, merge_stop_cross_domain=row.merge_stop_cross_domain, drafts_per_rep_per_day=row.drafts_per_rep_per_day,
     )  # fmt: skip
 
@@ -208,8 +208,8 @@ async def import_existing_folder(session: AsyncSession, actor: Actor, body: Exis
         unknown = {field for mapping in choice.tabs.values() for field in mapping.values() if field and field not in allowed}
         if unknown:
             raise Unprocessable(f"Not a field this can import: {', '.join(sorted(unknown))}.")
-        if set(choice.roles.values()) - {"import", "fill", "tracking"}:
-            raise Unprocessable("A tab can be imported, filled or kept for tracking.")
+        if set(choice.roles.values()) - existing_import.ROLES:
+            raise Unprocessable("A tab can be imported, filled, kept for tracking, taken as accounts only or skipped.")
         if choice.tabs:
             choices[file_id] = {"rep_id": str(choice.rep_id) if choice.rep_id else None, "tabs": choice.tabs, "roles": choice.roles}
     if not choices:

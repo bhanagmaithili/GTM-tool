@@ -109,7 +109,7 @@ class Sheet:
     source: str = SOURCE
     # Where it came from, for source_detail. A rep's sheet says whose.
     detail: str | None = None
-    # A folder tab's job: plain import, "fill" (prospecting only finds what's missing) or "tracking" (spec 31.16, handoff log).
+    # A folder tab's job: plain import, "fill" (prospecting only finds what's missing), "tracking" or "accounts" (companies, no contacts) (spec 31.16, handoff log).
     role: str = "import"
 
     @property
@@ -122,12 +122,12 @@ def _person_from(values: dict[str, Any], company: Company) -> Person:
 
 
 def _phone_fields(row: Row, source: str) -> dict[str, Any]:
-    """The best number goes in phone, and any others beside it. A mobile column beats anything else, unless the number's marked as a direct line."""
+    """The best number goes in phone, and any others beside it. A mobile beats anything else, and a number's own mark beats its column's name."""
     numbers = []
     for raw, kind in ((row.mobile, "mobile"), (row.phone, "direct"), (row.phone_2, "direct")):
         if raw:
             number, marked = sheets.phone_number(raw)
-            numbers.append((number, "direct" if marked else kind))
+            numbers.append((number, marked or kind))
     numbers.sort(key=lambda item: item[1] != "mobile")
     if not numbers:
         return {}
@@ -279,7 +279,7 @@ async def import_tabs(session: AsyncSession, batch: MigrationBatchRecord, rep_id
             continue
         sheet = Sheet(session, batch, rep_id, rep_name, file_name, tab.name, companies, index, tally, now)
         for position, values in enumerate(tab.rows):
-            row_number = tab.first_row + position
+            row_number = tab.number_of(position)
             if (tab.name, row_number) in done:
                 continue
             await take_row(sheet, read_row(tab.headers, list(values), mapping), row_number)

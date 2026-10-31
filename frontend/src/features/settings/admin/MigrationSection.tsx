@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Database, Play, Rocket, Square, Undo2 } from "lucide-react";
+import { CheckCircle2, Database, Play, Rocket, Square, TriangleAlert, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 import type { JobView, MigrationOverview } from "@/shared/api/generated/model";
@@ -35,6 +35,14 @@ const countsLine = (counts: Record<string, unknown>) =>
     .join(", ");
 
 /** How long a job took, for the rehearsal's notes (spec 31.15). */
+const QUIET_MINUTES = 10;
+
+/** A tick runs every two minutes and says so as it goes, so this long without one means there's no worker. */
+function workerIsQuiet(view: MigrationOverview): boolean {
+  const seen = view.last_tick_at ?? view.snapshot_confirmed_at;
+  return Boolean(view.snapshot_confirmed_at && seen && Date.now() - new Date(seen).getTime() > QUIET_MINUTES * 60_000);
+}
+
 function took(job: JobView): string | null {
   if (!job.started_at || !job.finished_at) return null;
   const seconds = Math.round((new Date(job.finished_at).getTime() - new Date(job.started_at).getTime()) / 1000);
@@ -151,6 +159,12 @@ export function MigrationSection(_props: SectionProps) {
           </div>
         )}
       </SettingsCard>
+      {workerIsQuiet(view) ? (
+        <p role="alert" className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+          <span className="min-w-0 break-words">No worker has run these jobs since {formatDateTime(view.last_tick_at ?? view.snapshot_confirmed_at ?? "")}. Anything marked running isn't moving until one's back, and it carries on from where it stopped.</span>
+        </p>
+      ) : null}
       <SettingsCard
         tour="migration-jobs"
         title="Jobs"

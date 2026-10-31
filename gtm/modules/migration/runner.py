@@ -1,9 +1,10 @@
 """Running M2 to M5 in order, each with its dry run first and no human check between (spec 31.1). The only gate is the snapshot.
 
-A tick holds a lease so two never overlap, stops at its time budget and picks up on the next one, so nothing here depends on one long run.
+A tick holds a lease so two never overlap, stops at its time budget and picks up on the next one, so nothing here depends on one long run. It keeps renewing the lease while it works: a worker that dies mid-tick lets it lapse within minutes, and the next tick carries on from where that one got to.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import datetime, timedelta
@@ -20,8 +21,10 @@ from gtm.modules.migration.models import MigrationBatchRecord, MigrationJobRecor
 from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M2, M2B, M3, M4, M5, NOT_STARTED, RUNNING, SHEETS_DUE, SHEETS_LAST, STOPPED
 
 logger = logging.getLogger(__name__)
-BUDGET_SECONDS = 1200
-LEASE = timedelta(seconds=BUDGET_SECONDS + 300)
+# Short enough that someone who's just clicked Read folder isn't waiting behind a long M3, M4 or M9. They all pick up where they stopped.
+BUDGET_SECONDS = 300
+LEASE = timedelta(minutes=5)
+RENEW_SECONDS = 60
 _MERGES_PER_COMMIT = 25
 _FIELD_STAGES = (history.LEADS, history.EMAILS, history.LINK, history.FIELDS)
 MAX_READ_ERRORS = 5
@@ -35,10 +38,24 @@ def first_pass_over(state: MigrationSettingsRecord, now: datetime) -> bool:
 
 async def _lease(session: AsyncSession, now: datetime) -> bool:
     taken = await session.execute(
-        update(_s).where(_s.id == 1, _s.snapshot_confirmed_at.is_not(None), (_s.tick_until.is_(None)) | (_s.tick_until < now)).values(tick_until=now + LEASE)
+        update(_s).where(_s.id == 1, _s.snapshot_confirmed_at.is_not(None), (_s.tick_until.is_(None)) | (_s.tick_until < now)).values(tick_until=now + LEASE, last_tick_at=now)
     )  # fmt: skip
     await session.commit()
     return bool(taken.rowcount)
+
+
+async def _keep_lease(sessions: Any, now: datetime) -> None:
+    """Its own session, as the job's transaction can be open for as long as a big file takes."""
+    started = time.monotonic()
+    while True:
+        await asyncio.sleep(RENEW_SECONDS)
+        at = now + timedelta(seconds=time.monotonic() - started)
+        try:
+            async with sessions() as session:
+                await session.execute(update(_s).where(_s.id == 1).values(tick_until=at + LEASE, last_tick_at=at))
+                await session.commit()
+        except SQLAlchemyError as error:
+            logger.warning("Renewing the migration lease failed: %s", type(error).__name__)
 
 
 async def _job(session: AsyncSession, key: str) -> MigrationJobRecord:
@@ -224,6 +241,7 @@ async def tick(sessions: Any, source: history.HistorySource | None, now: datetim
     async with sessions() as session:
         if not await _lease(session, now):
             return {"skipped": "Not confirmed yet, or a tick is already running."}
+        renewing = asyncio.create_task(_keep_lease(sessions, now))
         try:
             state = await session.get(_s, 1, populate_existing=True)
             await run_sheets_job(session, now)
@@ -242,6 +260,8 @@ async def tick(sessions: Any, source: history.HistorySource | None, now: datetim
             await linkedin.run_mapping(session, state, linkedin.source_of(state), now, deadline)
             await monday_drafts.run_drafts(session, state, now)
         finally:
+            renewing.cancel()
+            await asyncio.gather(renewing, return_exceptions=True)
             await session.rollback()
             await session.execute(update(_s).where(_s.id == 1).values(tick_until=None))
             await session.commit()

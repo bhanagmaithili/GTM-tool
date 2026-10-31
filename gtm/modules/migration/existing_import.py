@@ -19,7 +19,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.google_workspace import GoogleError, Workspace, file_id_of
-from gtm.modules.migration import existing_rows, journal, sheet_import, sheets
+from gtm.modules.migration import existing_accounts, existing_rows, journal, sheet_import, sheets
 from gtm.modules.migration.matching import Index, load_people
 from gtm.modules.migration.models import MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
 from gtm.modules.migration.records import load_companies
@@ -36,6 +36,11 @@ _COMMIT_EVERY = 200
 _READ_ME = re.compile(r"^\s*(read ?me|notes?|instructions?|about)\s*$", re.I)
 _FILL_TAB = re.compile(r"need(s)?\s*prospect", re.I)
 _TRACKING_TAB = re.compile(r"not needed|only for tracking|tracking only|^dump", re.I)
+# Research notes and investor lists have no contacts to take.
+_NOT_CONTACTS_TAB = re.compile(r"research|investor", re.I)
+_INVESTORS = re.compile(r"investor", re.I)
+IMPORT, FILL, TRACKING, ACCOUNTS, SKIP = "import", "fill", "tracking", "accounts", "skip"
+ROLES = frozenset({IMPORT, FILL, TRACKING, ACCOUNTS, SKIP})
 _SHOWN_NOTES = 20
 _DIRECT_MARK = re.compile(r"^\s*d\+", re.I)
 _u = MigrationUnmatchedRowRecord
@@ -58,14 +63,28 @@ async def _reps(session: AsyncSession) -> list[UserRecord]:
     return list((await session.scalars(select(UserRecord).where(UserRecord.role.in_(("ae", "sdr")), UserRecord.is_active.is_(True)))).all())
 
 
-def _rep_in(name: str, reps: list[UserRecord]) -> uuid.UUID | None:
-    """A rep's own sheet says whose it is in its name: their full name, or a first name nobody else has. It can be changed before importing."""
+def _rep_in(name: str, reps: list[UserRecord], owner: str | None = None) -> uuid.UUID | None:
+    """A rep's own sheet says whose it is in its name: their full name, or a first name nobody else has. Failing that, it's the rep's whose Drive it's in. It can be changed before importing."""
     words = f" {re.sub(r'[^a-z0-9]+', ' ', name.lower())} "
     full = [rep for rep in reps if f" {rep.name.strip().lower()} " in words]
     if len(full) == 1:
         return full[0].id
     first = [rep for rep in reps if rep.name.strip() and f" {rep.name.split()[0].lower()} " in words]
-    return first[0].id if len(first) == 1 else None
+    if len(first) == 1:
+        return first[0].id
+    return next((rep.id for rep in reps if owner and (rep.email or "").lower() == owner.lower()), None)
+
+
+def _role_of(tab: sheets.Tab, mapping: dict[str, str | None]) -> str:
+    """What a tab is for, from its name and its columns. It can be changed before importing."""
+    people = sheets.holds_people(mapping)
+    if _READ_ME.match(tab.name) or _NOT_CONTACTS_TAB.search(tab.name) or (not people and any(_INVESTORS.search(header) for header in tab.headers)):
+        return SKIP
+    if _FILL_TAB.search(tab.name):
+        return FILL
+    if _TRACKING_TAB.search(tab.name):
+        return TRACKING
+    return ACCOUNTS if not people and "company" in mapping.values() else IMPORT
 
 
 def _preview_tab(tab: sheets.Tab) -> dict[str, Any]:
@@ -74,7 +93,7 @@ def _preview_tab(tab: sheets.Tab) -> dict[str, Any]:
     for position, header in enumerate(tab.headers):
         example = next((sheets.cell_text(row[position]) for row in tab.rows if position < len(row) and sheets.cell_text(row[position])), None)
         columns.append({"header": header, "field": mapping[header], "example": example[:80] if example else None})
-    found = {"name": tab.name, "rows": len(tab.rows), "columns": columns, "role": "fill" if _FILL_TAB.search(tab.name) else "tracking" if _TRACKING_TAB.search(tab.name) else "import"}
+    found = {"name": tab.name, "rows": len(tab.rows), "columns": columns, "role": _role_of(tab, mapping)}
     if _READ_ME.match(tab.name):
         # It's for reading, not importing, so it starts unticked with its words on the page.
         lines = [": ".join(part for part in (sheets.cell_text(cell) for cell in row) if part) for row in [tab.headers, *tab.rows]]
@@ -130,7 +149,7 @@ async def _list(session: AsyncSession, google: Workspace, job: MigrationJobRecor
         elif entry.modified and (imported.get(entry.id) or {}).get("modified") == entry.modified:
             item["already_imported"] = True
         else:
-            rep = _rep_in(entry.name, reps)
+            rep = _rep_in(entry.name, reps, entry.owner)
             item["rep_id"] = str(rep) if rep else None
             try:
                 item["tabs"] = [_preview_tab(tab) for tab in await _tabs_of(google, reader, {"id": entry.id, "mime": entry.mime, "name": entry.name})]
@@ -177,28 +196,28 @@ async def _take_file(session: AsyncSession, job: MigrationJobRecord, batch: Migr
     # A row already waiting isn't added again. The same place in a sheet that's since changed is a different row.
     waiting = {(item.tab, item.row_number): _who(item.data or {}) for item in (await session.scalars(select(_u).where(_u.file_name == entry["name"], _u.rep_id.is_not_distinct_from(rep_id)))).all()}
     tally = existing_rows.Tally()
-    for tab in tabs:
+    roles = chosen.get("roles") or {}
+    # Contacts first: they know each company's real domain, and an account list only has its name.
+    for tab in sorted(tabs, key=lambda item: roles.get(item.name) == ACCOUNTS):
         mapping = chosen["tabs"].get(tab.name)
-        if mapping is None:
+        role = roles.get(tab.name) or IMPORT
+        if mapping is None or role == SKIP:
             continue
-        role = (chosen.get("roles") or {}).get(tab.name) or "import"
         where = {"source": sheet_import.SOURCE, "detail": None} if rep is not None else {"source": existing_rows.SOURCE, "detail": f"{entry['name']}/{tab.name}"}
         sheet = sheet_import.Sheet(session, batch, rep_id, rep.name if rep is not None else entry["name"], entry["name"], tab.name, context["companies"], context["index"], tally, now, role=role, **where)
         mobiles = _unmarked_are_mobiles(tab, mapping)
-        previous = None
-        for position, values in enumerate(tab.rows):
-            number = tab.first_row + position
-            row = sheet_import.read_row(tab.headers, list(values), mapping)
-            existing_rows.fill_down(sheet, row, previous)
-            if row.company or row.domain:
-                previous = row
+        rows = [sheet_import.read_row(tab.headers, list(values), mapping) for values in tab.rows]
+        numbers = [tab.number_of(position) for position in range(len(rows))]
+        existing_accounts.fill_blocks(sheet, rows, numbers, has_company_column=bool({"company", "domain"} & set(mapping.values())))
+        for position, (row, number) in enumerate(zip(rows, numbers, strict=True)):
             if waiting.get((tab.name, number)) == _who(asdict(row)):
                 continue
             if mobiles and row.phone and not row.mobile and not _DIRECT_MARK.match(row.phone):
                 row.mobile, row.phone = row.phone, ""
             try:
                 async with session.begin_nested():
-                    await existing_rows.take_row(sheet, context["book"], row, number)
+                    take = existing_accounts.take_account if role == ACCOUNTS else existing_rows.take_row
+                    await take(sheet, context["book"], row, number)
             except SQLAlchemyError as error:
                 # One row the database won't take waits on the list, and the others still go in.
                 logger.warning("An existing-data row failed: %s", type(error).__name__)

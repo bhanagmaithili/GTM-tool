@@ -188,6 +188,7 @@ class MigrationOverview(BaseModel):
     unmatched_total: int
     sheets_in_at: UtcDatetime | None
     first_pass_over: bool
+    last_tick_at: UtcDatetime | None = Field(description="When a worker last ran the jobs, so the page can say if none has for a while.")
     snapshot_confirmed_at: UtcDatetime | None
     snapshot_confirmed_by: PersonRef | None
     snapshot_note: str | None

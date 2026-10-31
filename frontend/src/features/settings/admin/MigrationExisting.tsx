@@ -30,7 +30,7 @@ interface PreviewFile {
 }
 type Choices = ExistingImportFiles;
 
-const ROLES: [string, string][] = [["import", "Import"], ["fill", "Import, then find what's missing"], ["tracking", "Tracking only"]];
+const ROLES: [string, string][] = [["import", "Import"], ["fill", "Import, then find what's missing"], ["tracking", "Tracking only"], ["accounts", "Accounts only, no contacts"], ["skip", "Skip"]];
 
 const count = (value: unknown, word: string) => `${Number(value ?? 0)} ${word}${Number(value ?? 0) === 1 ? "" : "s"}`;
 
@@ -41,8 +41,8 @@ const startingChoices = (files: PreviewFile[]): Choices =>
     files
       .filter((file) => file.tabs.length)
       .map((file) => {
-        // A Read me tab is for reading, so it starts unticked with its words on show.
-        const tabs = file.tabs.filter((tab) => !tab.read_me);
+        // A Read me tab is for reading, so it starts unticked with its words on show, as does anything with no contacts or companies to take.
+        const tabs = file.tabs.filter((tab) => !tab.read_me && tab.role !== "skip");
         return [file.id, { rep_id: file.rep_id, tabs: Object.fromEntries(tabs.map((tab) => [tab.name, mappingOf(tab)])), roles: Object.fromEntries(tabs.map((tab) => [tab.name, tab.role])) }];
       }),
   );
@@ -54,7 +54,8 @@ function FileRow({ file, view, choice, onChange }: { file: PreviewFile; view: Mi
     const next = { ...tabs };
     if (on) next[tab.name] = mappingOf(tab);
     else delete next[tab.name];
-    onChange({ rep_id: choice?.rep_id ?? null, tabs: next, roles: { ...roles, [tab.name]: roles[tab.name] ?? tab.role } });
+    // Ticking something that starts as skip means it should go in.
+    onChange({ rep_id: choice?.rep_id ?? null, tabs: next, roles: { ...roles, [tab.name]: on && (roles[tab.name] ?? tab.role) === "skip" ? "import" : (roles[tab.name] ?? tab.role) } });
   };
   const setField = (tab: string, header: string, field: string) => onChange({ rep_id: choice?.rep_id ?? null, roles, tabs: { ...tabs, [tab]: { ...tabs[tab], [header]: field || null } } });
   const fields = view.existing_fields;

@@ -20893,6 +20893,19 @@
             "title": "Jobs",
             "type": "array"
           },
+          "last_tick_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a worker last ran the jobs, so the page can say if none has for a while.",
+            "title": "Last Tick At"
+          },
           "merge_stop_cross_domain": {
             "title": "Merge Stop Cross Domain",
             "type": "boolean"
@@ -21007,6 +21020,7 @@
           "unmatched_total",
           "sheets_in_at",
           "first_pass_over",
+          "last_tick_at",
           "snapshot_confirmed_at",
           "snapshot_confirmed_by",
           "snapshot_note",

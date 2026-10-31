@@ -36,7 +36,7 @@ vi.mock("@/shared/api/generated/migration/migration", () => ({
 const job = (fields: Partial<JobView> = {}): JobView => ({ key: "M3", label: "Contact dedupe", what: "One record per person.", needs: ["M2"], studio: false, status: "not_started", counts: {}, report: {}, credits: {}, stop_reason: null, started_at: null, finished_at: null, can_stop: false, can_resume: false, ...fields });
 const emptyEstimate = (fields: Partial<ProspectingEstimate> = {}): ProspectingEstimate => ({ part_1: { accounts: 0 }, held: { accounts: 0 }, left_out: {}, moltsets_tokens_left: null, tokens_warning: null, export_31_oct: {}, ...fields });
 const overview = (fields: Partial<MigrationOverview> = {}): MigrationOverview => ({
-  jobs: [job()], batches: [], done_means: [], heyreach_key_set: false, failed_accounts: [], waiting_domains: [], budgets: { moltsets_records_per_5_hours: 12000, moltsets_records_per_account_stop: 400, moltsets_tokens_floor: 10, exa_per_account: 6, exa_per_account_stop: 8, exa_per_day: 2000, heyreach_actions: 0 }, reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null, heyreach_sender_id: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, merge_stop_percent: 25, merge_stop_group: 5, merge_stop_cross_domain: true, starts: [start("intent", "Start intent (M6)", "M6"), start("resourcing", "Start re-sourcing (M8)", "M8"), start("prospecting", "Start prospecting (M7)", "M7")], estimate: emptyEstimate(), hold_choices: [], held_users: [], release_held: null, held_accounts: [], existing_folder_link: null, existing_fields: [], drafts_per_rep_per_day: 30, ...fields,
+  jobs: [job()], batches: [], done_means: [], heyreach_key_set: false, failed_accounts: [], waiting_domains: [], budgets: { moltsets_records_per_5_hours: 12000, moltsets_records_per_account_stop: 400, moltsets_tokens_floor: 10, exa_per_account: 6, exa_per_account_stop: 8, exa_per_day: 2000, heyreach_actions: 0 }, reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null, heyreach_sender_id: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, merge_stop_percent: 25, merge_stop_group: 5, merge_stop_cross_domain: true, starts: [start("intent", "Start intent (M6)", "M6"), start("resourcing", "Start re-sourcing (M8)", "M8"), start("prospecting", "Start prospecting (M7)", "M7")], last_tick_at: new Date().toISOString(), estimate: emptyEstimate(), hold_choices: [], held_users: [], release_held: null, held_accounts: [], existing_folder_link: null, existing_fields: [], drafts_per_rep_per_day: 30, ...fields,
 }); // prettier-ignore
 const page = () => render(<MigrationSection canEdit me={{} as MeRead} />);
 const start = (key: string, label: string, jobKey: string, fields: Partial<StartButton> = {}): StartButton => ({ key, label, job: jobKey, started_at: null, can_click: false, why_not: "Confirm the snapshot first.", ...fields });
@@ -107,6 +107,17 @@ describe("Settings: Migration", () => {
     expect(screen.getByText(/POC or later, never prospected: 26 \(export 26\)/)).toBeTruthy();
     expect(screen.getByText(/Agency: 3/)).toBeTruthy();
     expect(screen.getByText(/Acme \(Sam, new\): 400 records, 8 tokens, 6 Exa/)).toBeTruthy();
+  });
+
+  it("says when no worker has run the jobs for a while, and only then", () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    api.data = overview({ snapshot_confirmed_at: ago(600), last_tick_at: ago(2) });
+    const { unmount } = page();
+    expect(screen.queryByText(/No worker has run these jobs/)).toBeNull();
+    unmount();
+    api.data = overview({ snapshot_confirmed_at: ago(600), last_tick_at: ago(30) });
+    page();
+    expect(screen.getByRole("alert").textContent).toMatch(/No worker has run these jobs since .*carries on from where it stopped/);
   });
 
   it("says when a file's already in, and when there's nothing new", () => {

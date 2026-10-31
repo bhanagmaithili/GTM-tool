@@ -133,8 +133,8 @@ async def test_reading_the_client_walks_subfolders_and_pages():
         seen.append(str(request.url))
         if request.url.params.get("alt") == "media":
             return httpx.Response(200, content=b"bytes")
-        if request.url.params.get("fields") == "modifiedTime":
-            return httpx.Response(200, json={"modifiedTime": "2026-11-01T00:00:00Z"})
+        if request.url.params.get("fields", "").startswith("modifiedTime"):
+            return httpx.Response(200, json={"modifiedTime": "2026-11-01T00:00:00Z", "owners": [{"emailAddress": "mahesh@beacon.li"}]})
         folder = request.url.params["q"].split("'")[1]
         return httpx.Response(200, json=pages[(folder, request.url.params.get("pageToken"))])
 
@@ -398,7 +398,7 @@ async def test_only_a_checked_folder_can_be_imported_and_only_known_files_and_fi
     ("d+1 336-555-0101", "+13365550101", True), ("D+44 20 7946 0958", "+442079460958", True), ("336-555-0101", "336-555-0101", False), ("+12", "+12", False), ("ask reception", "ask reception", False),
 ])  # fmt: skip
 def test_phones_get_their_plus_and_direct_lines_are_told_apart(raw, number, direct):
-    assert sheets.phone_number(raw) == (number, direct)
+    assert sheets.phone_number(raw) == (number, "direct" if direct else None)
 
 
 def test_not_revealed_is_blank_and_personal_addresses_stay_out_of_the_email_field():

@@ -23,6 +23,8 @@ class MigrationSettingsRecord(Base):
     sheets_in_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Who's running the jobs: a tick holds this while it works, so two never overlap.
     tick_until: Mapped[datetime | None] = mapped_column(DateTime)
+    # When a worker last said it's here, so the page can say when none is.
+    last_tick_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Pasted on Settings → Migration, sealed, and never sent back.
     heyreach_key_sealed: Mapped[str | None] = mapped_column(Text)
     # One button per kind of Studio job, as each spends something different (spec 31.16).

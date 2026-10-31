@@ -72,6 +72,8 @@ class DriveEntry:
     mime: str
     path: str
     modified: str | None = None
+    # The email of whoever's Drive the file is in.
+    owner: str | None = None
 
 
 @dataclass(frozen=True)
@@ -215,7 +217,7 @@ class GoogleWorkspace:
             current, prefix = waiting.pop(0)
             page_token = None
             while True:
-                params = {"q": f"'{current}' in parents and trashed = false", "fields": "nextPageToken,files(id,name,mimeType,modifiedTime,shortcutDetails(targetId,targetMimeType))", "pageSize": "200", "supportsAllDrives": "true", "includeItemsFromAllDrives": "true", **({"pageToken": page_token} if page_token else {})}
+                params = {"q": f"'{current}' in parents and trashed = false", "fields": "nextPageToken,files(id,name,mimeType,modifiedTime,owners(emailAddress),shortcutDetails(targetId,targetMimeType))", "pageSize": "200", "supportsAllDrives": "true", "includeItemsFromAllDrives": "true", **({"pageToken": page_token} if page_token else {})}
                 body = (await self._call(user_id, "GET", f"{DRIVE}/files", "listing a folder", params=params)).json()
                 for item in body.get("files", []):
                     # A shortcut stands for the file it points at, under its own name.
@@ -227,16 +229,18 @@ class GoogleWorkspace:
                     if mime == FOLDER_MIME:
                         waiting.append((file_id, f"{prefix}{item['name']}/"))
                     else:
-                        found.append(DriveEntry(id=file_id, name=item["name"], mime=mime, path=f"{prefix}{item['name']}", modified=await self._modified(user_id, file_id) if target else item.get("modifiedTime")))
+                        details = await self._details(user_id, file_id) if target else item
+                        owners = details.get("owners") or [{}]
+                        found.append(DriveEntry(id=file_id, name=item["name"], mime=mime, path=f"{prefix}{item['name']}", modified=details.get("modifiedTime"), owner=owners[0].get("emailAddress")))
                 page_token = body.get("nextPageToken")
                 if not page_token:
                     break
         return found
 
-    async def _modified(self, user_id: uuid.UUID, file_id: str) -> str | None:
-        """When a shortcut's file last changed. The shortcut's own time doesn't move when it does."""
-        response = await self._call(user_id, "GET", f"{DRIVE}/files/{file_id}", "reading a file's details", params={"fields": "modifiedTime", "supportsAllDrives": "true"})
-        return response.json().get("modifiedTime")
+    async def _details(self, user_id: uuid.UUID, file_id: str) -> dict[str, Any]:
+        """When a shortcut's file last changed and whose it is. The shortcut's own time doesn't move with it, and the shortcut's owner is whoever made it."""
+        response = await self._call(user_id, "GET", f"{DRIVE}/files/{file_id}", "reading a file's details", params={"fields": "modifiedTime,owners(emailAddress)", "supportsAllDrives": "true"})
+        return response.json()
 
     async def download(self, user_id: uuid.UUID, file_id: str) -> bytes:
         response = await self._call(user_id, "GET", f"{DRIVE}/files/{file_id}", "reading a file", params={"alt": "media", "supportsAllDrives": "true"})

@@ -379,13 +379,13 @@ async def test_undoing_a_file_makes_it_new_again(db_session):
 
 async def test_the_client_says_when_a_file_changed_with_a_shortcuts_from_the_file_it_points_at():
     def answer(request: httpx.Request) -> httpx.Response:
-        if request.url.params.get("fields") == "modifiedTime":
+        if request.url.params.get("fields", "").startswith("modifiedTime"):
             assert request.url.path.endswith("/target")
-            return httpx.Response(200, json={"modifiedTime": "2026-11-01T00:00:00Z"})
+            return httpx.Response(200, json={"modifiedTime": "2026-11-01T00:00:00Z", "owners": [{"emailAddress": "mahesh@beacon.li"}]})
         return httpx.Response(200, json={"files": [
-            {"id": "a", "name": "A.xlsx", "mimeType": XLSX, "modifiedTime": "2026-10-30T00:00:00Z"},
+            {"id": "a", "name": "A.xlsx", "mimeType": XLSX, "modifiedTime": "2026-10-30T00:00:00Z", "owners": [{"emailAddress": "rakesh@beacon.li"}]},
             {"id": "s", "name": "Mahesh", "mimeType": "application/vnd.google-apps.shortcut", "modifiedTime": "2026-01-01T00:00:00Z", "shortcutDetails": {"targetId": "target", "targetMimeType": XLSX}},
         ]})  # fmt: skip
 
     found = await GoogleWorkspace(FakeTokens(), transport=httpx.MockTransport(answer)).list_folder(uuid.uuid4(), "root")
-    assert [(entry.id, entry.modified) for entry in found] == [("a", "2026-10-30T00:00:00Z"), ("target", "2026-11-01T00:00:00Z")]
+    assert [(entry.id, entry.modified, entry.owner) for entry in found] == [("a", "2026-10-30T00:00:00Z", "rakesh@beacon.li"), ("target", "2026-11-01T00:00:00Z", "mahesh@beacon.li")]

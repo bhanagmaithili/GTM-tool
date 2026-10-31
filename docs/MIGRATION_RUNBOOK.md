@@ -78,13 +78,21 @@ What it does: no contacts is `new`, 1 or 2 is `fill`, 3 or more with something m
 4. When the late sheet arrives, add it to the folder and read it again. Only new or changed files are offered, and M3 to M5 run again over them.
 5. Release held accounts (Rakesh only) opens the estimate for the held accounts, then runs only them. It stays locked until M3 to M5 have caught up.
 
+M4 needs Instantly (`secrets.instantlyApiKey`), and only reads from it. While M4 is stopped M5 can't run, so there's no estimate and Start prospecting stays locked.
+
+If a worker restarts mid-tick, jobs pick up within about seven minutes: the lease lapses within five and a tick starts every two. If no worker has run for ten minutes, the page says so. M2 shows running until Sunday noon, as sheets can still come, so that alone doesn't mean anything is stuck.
+
 M10 starts on Part 1 and adds the held accounts' drafts once they've run. An account with an open deal gets no cold campaign drafts.
 
 M2b reads the existing-data folder: paste its link on Settings → Migration under "Import existing data folder". The folder has to be shared with whoever pastes it, and they need Google connected in Settings. The worker lists it within two minutes, you untick anything that shouldn't go in, and it imports. Reading a folder again locks prospecting until what's new is in. If nothing's new, it goes straight back to done. Undoing a file's batch makes that file new again.
 
 What M2b does with a row, so nobody has to guess when reading the Unmatched list:
 
-- A file with a rep chosen goes in as that rep's sheet. A company the CRM doesn't have comes in owned by them, and the CRM's owner stays on one it does have. Accounts on more than one rep's sheet are listed in M2b's report.
+- A file goes in as a rep's sheet if its name says whose it is, or if it's in that rep's Drive. You can change it before importing. A company the CRM doesn't have comes in owned by them, and the CRM's owner stays on one it does have. Accounts on more than one rep's sheet are listed in M2b's report.
+- A blank company is the row above's, until the next blank line or account. A tab with no company column takes it from each person's work email, then from the rest of their block.
+- Phones marked "d+" are direct lines and "m+" are mobiles, whichever column they're in. The mobile becomes the main number, with the other beside it.
+- A tab with companies and no people columns is "Accounts only": each row links to a company or creates one, with no contact, and its Status and other columns go on the account's log. A name with no domain gets a `.unknown` placeholder for M8, and takes its real domain as soon as a row shows it. Contact tabs in a file go in before its account lists.
+- Read me, research and investor tabs start as Skip and unticked. Ticking one imports it.
 - A tab called "Need Prospecting" means M7 only enriches those contacts, with no search, whatever else the account lacks. A "Dump" or "Only for Tracking" tab adds no owner to a new company, so it's never prospected. A Read me tab is shown and not imported.
 - Someone whose email is at a different company waits with a flag, as they may have moved. Choose company places them.
 - Personal addresses (Gmail, Hotmail, ProtonMail and so on) are kept in `enrichment_data.sheet_extra.personal_email`, never in the email field, so nothing can send to them.

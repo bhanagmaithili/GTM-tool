@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.accounts.vocabulary import UNRESOLVED_DOMAIN_SUFFIX
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.migration import journal, sheet_import, sheets
 from gtm.modules.migration.matching import email_key, slug_of
@@ -153,12 +154,15 @@ def _looks_moved(companies: Companies, company: Company, row: sheet_import.Row) 
     return f"Their email is at {domain}, and the sheet has them at {company.name}. They may have moved."
 
 
-def fill_down(sheet: sheet_import.Sheet, row: sheet_import.Row, previous: sheet_import.Row | None) -> None:
-    """A company column with merged cells only has the name on its first row. A blank takes the row above's, unless the row's own email names a company we know."""
-    if row.company or row.domain or previous is None or not _names_someone(row):
+def fill_down(sheet: sheet_import.Sheet, row: sheet_import.Row, previous: sheet_import.Row | None, *, has_company_column: bool = True) -> None:
+    """A company column with merged cells only has the name on its first row. A blank takes the row above's, unless the row's own email names a company we know. With no company column at all, their own work email says where they belong."""
+    if row.company or row.domain or not _names_someone(row):
         return
     domain = _email_domain(row)
-    if domain and domain in sheet.companies.by_domain:
+    if domain and not has_company_column:
+        row.domain = domain
+        return
+    if previous is None or (domain and domain in sheet.companies.by_domain):
         return
     row.company, row.domain, row.company_page = previous.company, previous.domain, previous.company_page
 
@@ -173,10 +177,28 @@ async def _sourcing_batch(sheet: sheet_import.Sheet, book: Book) -> str:
     return book.sourcing_batch_id
 
 
-async def _new_company(sheet: sheet_import.Sheet, book: Book, row: sheet_import.Row, companies: Companies) -> Company | None:
-    """Only with a domain to know it by. A name alone waits for Annie, as two companies can share one and none may share a domain."""
+async def _settle_placeholder(sheet: sheet_import.Sheet, companies: Companies, company: Company, row: sheet_import.Row) -> None:
+    """A company an account list named with no domain gets its real one as soon as a row shows it, so M8 needn't spend on finding it."""
     domain = _domain_of(row)
-    name = (row.company or "").strip() or domain
+    if not (company.domain or "").endswith(UNRESOLVED_DOMAIN_SUFFIX) or not domain or domain in companies.by_domain:
+        return
+    await journal.update_row(sheet.session, sheet.batch, "companies", {"id": str(company.id)}, {"domain": domain, "migration_batch_id": str(sheet.batch.id), "updated_at": sheet.now.isoformat()}, sheet.now)
+    company.domain = domain
+    companies.by_domain[domain] = company
+
+
+def touch(sheet: sheet_import.Sheet, book: Book, company: Company) -> None:
+    """Which reps' sheets an account turned up in, for the overlap list."""
+    if sheet.rep_id:
+        seen = book.touched.setdefault(str(company.id), {"company": company.name, "owner_id": str(company.assigned_to_id or company.sdr_id or ""), "reps": []})
+        if sheet.rep_name not in seen["reps"]:
+            seen["reps"].append(sheet.rep_name)
+
+
+async def new_company(sheet: sheet_import.Sheet, book: Book, row: sheet_import.Row, companies: Companies, *, domain: str | None = None) -> Company | None:
+    """Only with a domain to know it by, or one the caller gives it. A name alone waits for Annie, as two companies can share one and none may share a domain."""
+    domain = domain or _domain_of(row)
+    name = (row.company or "").strip() or (domain.split(".")[0].title() if domain else "")
     if not domain or not name:
         return None
     existing = companies.by_domain.get(domain)
@@ -200,7 +222,7 @@ async def _new_company(sheet: sheet_import.Sheet, book: Book, row: sheet_import.
     return company
 
 
-async def _fill_company(sheet: sheet_import.Sheet, book: Book, row: sheet_import.Row, company: Company) -> None:
+async def fill_company(sheet: sheet_import.Sheet, book: Book, row: sheet_import.Row, company: Company) -> None:
     wanted = {**_company_fields(row), **_owner_columns(row, book)}
     if not wanted:
         return
@@ -306,7 +328,7 @@ async def take_row(sheet: sheet_import.Sheet, book: Book, row: sheet_import.Row,
             by_email = companies.by_domain.get(_email_domain(row) or "")
             company = by_email if by_email is not None and row.company and names_agree(row.company, _email_domain(row)) else None
         if company is None and (row.domain or row.company):
-            company = await _new_company(sheet, book, row, companies)
+            company = await new_company(sheet, book, row, companies)
         if company is None and row.company and _email_domain(row):
             sheet_import.hold(sheet, row, f"Their email is at {_email_domain(row)}, and the sheet has them at {row.company}, which isn't in the CRM. They may have moved.", row_number)
             sheet.tally.rows += 1
@@ -317,11 +339,9 @@ async def take_row(sheet: sheet_import.Sheet, book: Book, row: sheet_import.Row,
             sheet.tally.rows += 1
             return
     if company is not None:
-        await _fill_company(sheet, book, row, company)
-        if sheet.rep_id:
-            seen = book.touched.setdefault(str(company.id), {"company": company.name, "owner_id": str(company.assigned_to_id or company.sdr_id or ""), "reps": []})
-            if sheet.rep_name not in seen["reps"]:
-                seen["reps"].append(sheet.rep_name)
+        await fill_company(sheet, book, row, company)
+        await _settle_placeholder(sheet, companies, company, row)
+        touch(sheet, book, company)
     if company is not None and not chosen and _names_someone(row):
         moved = _looks_moved(companies, company, row)
         if moved and sheet.index.find(slug=slug_of(row.linkedin_url), email=email_key(row.email)) is None:

@@ -23,22 +23,26 @@ FIELDS = ("first_name", "last_name", "full_name", "title", "company", "domain", 
 # Stored, but never written to (handoff log, 2026-10-31).
 PERSONAL_MAIL = frozenset({"gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "pm.me", "gmx.com", "mail.com"})
 _BLANKS = frozenset({"not revealed", "n/a", "na", "-", "--", "none", "null"})
+_PHONE_MARKS = {"d": "direct", "m": "mobile"}
 # What only the existing-data folder holds (spec 31.16): rows there can be companies and deals too.
 EXISTING_FIELDS = (*FIELDS, "phone_2", "owner", "deal_name", "deal_stage", "deal_amount", "deal_close_date", "deal_next_step", "company_industry", "company_employees", "company_hq")
+# "Ph number", "Ph.no", and "Ph.numer" as it's sometimes typed.
+_PH = r"^ph\.? ?(no|num|number|numer)\b|^ph$"
 # In order: the first that fits a header wins, so a more specific one comes before a looser one.
 _HEADERS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((name, re.compile(pattern)) for name, pattern in (
     ("linkedin_company_url", r"^(company|account|organi[sz]ation).*linkedin|linkedin.*(company|account|organi[sz]ation)"),
-    ("linkedin_url", r"linkedin|^li$|^li url$|^profile( url| link)?$"),
+    ("linkedin_url", r"linkedin|^li$|^li (url|profile)$|^profile( url| link)?$"),
     ("first_name", r"^first( ?name)?$|^given name$|^fname$"),
     ("last_name", r"^last( ?name)?$|^surname$|^family name$|^lname$"),
-    ("full_name", r"^(full |contact |prospect |lead |person )?name$|^contact$|^prospect$|^person$"),
+    ("full_name", r"^(full |contact |prospect |lead |person )?name$|^contact$|^prospect$|^person$|^attendee( name)?$"),
     ("domain", r"domain|website|^web$|^url$|company url|site"),
-    ("company", r"^(company|account|organi[sz]ation|employer|business)( ?name)?$"),
+    ("company", r"^(company|accounts?|organi[sz]ation|employer|business)( ?names?)?$"),
     ("title", r"title|designation|^role$|^position$|^job$"),
     ("email_status", r"e-?mail.*(status|valid|verif|quality|grade|deliver|bounce)"),
-    ("email", r"e-?mail"),
+    # "Email hook" and the like are message text, not an address.
+    ("email", r"^(?!.*(hook|subject|body|template|message|draft|opener|sequence|pitch|copy)).*e-?mail"),
     ("mobile", r"mobile|^cell|cell phone"),
-    ("phone", r"phone|^tel|contact number|^number$|direct"),
+    ("phone", rf"phone|^tel|contact number|^number$|direct|{_PH}"),
     ("location", r"location|^city$|^region$|^country$|^state$|geography"),
     ("last_contacted", r"last.*(contact|touch|email|call|reach)|contacted (on|date)"),
     ("status", r"status|stage|outcome|disposition"),
@@ -47,7 +51,7 @@ _HEADERS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((name, re.compile(patt
 
 
 _EXISTING_HEADERS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((name, re.compile(pattern)) for name, pattern in (
-    ("phone_2", r"phone ?2|(second|other|alt|alternate|corporate|company) phone"),
+    ("phone_2", r"phone ?2|(second|other|alt|alternate|corporate|company) phone|^(phone|ph\.? ?(no|num|number|numer)) ?\(2\)$"),
     ("deal_name", r"^(deal|opportunity|opp)( ?name)?$"),
     ("deal_stage", r"^(deal |pipeline |opportunity )?stage$"),
     ("deal_amount", r"^(deal )?(amount|value|acv|arr)$|deal (amount|value|size)"),
@@ -58,6 +62,9 @@ _EXISTING_HEADERS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((name, re.com
     ("company_employees", r"employee|headcount|company size|^size$"),
     ("company_hq", r"headquarter|^hq$|company (location|city|country)"),
 ))  # fmt: skip
+# A second column of numbers, once the first has gone to phone.
+_SECOND_PHONE = ("phone_2", re.compile(rf"phone|{_PH}"))
+_PERSON_FIELDS = frozenset({"first_name", "last_name", "full_name", "email", "phone", "mobile", "phone_2", "linkedin_url"})
 
 
 @dataclass
@@ -66,10 +73,20 @@ class Tab:
     headers: list[str]
     rows: list[list[Any]] = field(default_factory=list)
     first_row: int = 2
+    # Each row's line in the sheet. Blank lines aren't rows, but they do end a block.
+    numbers: list[int] = field(default_factory=list)
 
     @property
     def mapping(self) -> dict[str, str | None]:
         return detect(self.headers)
+
+    def number_of(self, position: int) -> int:
+        return self.numbers[position] if position < len(self.numbers) else self.first_row + position
+
+
+def holds_people(mapping: dict[str, str | None]) -> bool:
+    """Whether a tab's columns can name a person, rather than only a company."""
+    return bool(_PERSON_FIELDS & set(mapping.values()))
 
 
 def _clean_header(value: Any) -> str:
@@ -78,7 +95,7 @@ def _clean_header(value: Any) -> str:
 
 def detect(headers: list[str], *, existing: bool = False) -> dict[str, str | None]:
     """Which field each header holds. Each field goes to its first column; what's left is kept as extra (spec 31.4)."""
-    patterns = (*_EXISTING_HEADERS, *_HEADERS) if existing else _HEADERS
+    patterns = (*_EXISTING_HEADERS, *_HEADERS, _SECOND_PHONE) if existing else _HEADERS
     taken: set[str] = set()
     found: dict[str, str | None] = {}
     for header in headers:
@@ -106,8 +123,8 @@ def tab_from(name: str, rows: list[list[Any]]) -> Tab | None:
         header = _clean_header(cell) or f"Column {position + 1}"
         seen[header] = seen.get(header, 0) + 1
         headers.append(header if seen[header] == 1 else f"{header} ({seen[header]})")
-    body = [row for row in rows[start + 1:] if any(str(cell or "").strip() for cell in row)]
-    return Tab(name=name, headers=headers, rows=body, first_row=start + 2)
+    body = [(index + 1, row) for index, row in enumerate(rows) if index > start and any(str(cell or "").strip() for cell in row)]
+    return Tab(name=name, headers=headers, rows=[row for _, row in body], first_row=start + 2, numbers=[number for number, _ in body])
 
 
 def _read_csv(data: bytes) -> list[Tab]:
@@ -164,11 +181,11 @@ def cell_text(value: Any) -> str:
     return "" if text.lower() in _BLANKS else text
 
 
-def phone_number(value: str) -> tuple[str, bool]:
-    """The number, and whether it's marked as a direct line ("d+1 555..."). One with its country code but no plus gets the plus. What can't be read stays as written."""
+def phone_number(value: str) -> tuple[str, str | None]:
+    """The number, and what its sheet marks it as: "d+1 555..." a direct line, "m+1 555..." a mobile. One with its country code but no plus gets the plus. What can't be read stays as written."""
     text = value.strip()
-    direct = text.lower().startswith("d+")
-    if direct:
+    mark = _PHONE_MARKS.get(text[:1].lower()) if text[1:2] == "+" else None
+    if mark:
         text = text[1:]
     digits = re.sub(r"\D", "", text)
     candidate = text if text.startswith("+") else f"+{digits}" if len(digits) >= 11 else None
@@ -176,10 +193,10 @@ def phone_number(value: str) -> tuple[str, bool]:
         try:
             parsed = phonenumbers.parse(candidate, None)
             if phonenumbers.is_possible_number(parsed):
-                return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164), direct
+                return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164), mark
         except phonenumbers.NumberParseException:
             pass
-    return text, direct
+    return text, mark
 
 
 def email_verdict(stated: str) -> tuple[str | None, str]:

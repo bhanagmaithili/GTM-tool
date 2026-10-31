@@ -13,6 +13,7 @@ import type { FailedAccount } from './failedAccount';
 import type { HeldAccount } from './heldAccount';
 import type { PersonRef } from './personRef';
 import type { JobView } from './jobView';
+import type { MigrationOverviewLastTickAt } from './migrationOverviewLastTickAt';
 import type { MigrationOverviewReleaseHeld } from './migrationOverviewReleaseHeld';
 import type { RepSheets } from './repSheets';
 import type { MigrationOverviewSheetsInAt } from './migrationOverviewSheetsInAt';
@@ -40,6 +41,8 @@ export interface MigrationOverview {
   /** Everyone who owns an eligible account, for the hold list. */
   hold_choices: PersonRef[];
   jobs: JobView[];
+  /** When a worker last ran the jobs, so the page can say if none has for a while. */
+  last_tick_at: MigrationOverviewLastTickAt;
   merge_stop_cross_domain: boolean;
   merge_stop_group: number;
   merge_stop_percent: number;
