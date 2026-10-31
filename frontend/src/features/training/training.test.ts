@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { EARLIER_VERSIONS, guideOf, SIMULATIONS } from "./catalog";
+import { placeCard } from "./TrainingCards";
 import { advance, backToChoice, choose, END, followingStep, goBack, otherPath, problemsWith, startRun, stepOf, wrongClick, type Run } from "./engine";
 import { answer, applyPatch, createSandbox, fill, installSandbox, removeSandbox } from "./sandbox";
 import type { Simulation } from "./types";
@@ -56,6 +57,18 @@ const simulation: Simulation = {
     { id: "d", text: "D", action: "next" },
   ],
 }; // prettier-ignore
+
+describe("where the card goes on a phone", () => {
+  const rect = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 100, width: 100, height: bottom - top }) as DOMRect;
+
+  it("sits along the bottom unless that would cover what it's pointing at", () => {
+    vi.stubGlobal("innerWidth", 375);
+    vi.stubGlobal("innerHeight", 800);
+    expect(placeCard(rect(100, 140)).bottom).toBe(12);
+    expect(placeCard(rect(600, 640)).top).toBe(44);
+    vi.unstubAllGlobals();
+  });
+});
 
 describe("the engine", () => {
   it("goes through in order, back, and on through a choice", () => {

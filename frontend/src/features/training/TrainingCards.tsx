@@ -36,12 +36,13 @@ export function FakeCursor({ at }: { at: { x: number; y: number } | null }) {
   return <MousePointer2 aria-hidden className="pointer-events-none fixed z-[10003] size-6 fill-accent text-white transition-all duration-500 ease-out" style={{ left: at.x, top: at.y }} />;
 }
 
-/** Below the element if there's room, else above. On a phone it sits along the bottom. */
-function placeCard(rect: DOMRect | null): CSSProperties {
+const PHONE_CARD_HEIGHT = 260;
+
+/** Below the element if there's room, else above. On a phone it sits along the bottom, or the top if that would cover the element. */
+export function placeCard(rect: DOMRect | null): CSSProperties {
   const width = Math.min(360, window.innerWidth - 24);
-  if (!rect || window.innerWidth < 640) {
-    return rect ? { left: 12, right: 12, bottom: 12 } : { left: (window.innerWidth - width) / 2, width, top: Math.max(56, window.innerHeight / 2 - 140) };
-  }
+  if (!rect) return { left: (window.innerWidth - width) / 2, width, top: Math.max(56, window.innerHeight / 2 - 140) };
+  if (window.innerWidth < 640) return rect.bottom > window.innerHeight - PHONE_CARD_HEIGHT ? { left: 12, right: 12, top: 44 } : { left: 12, right: 12, bottom: 12 };
   const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
   const below = rect.bottom + 12;
   if (below + 240 < window.innerHeight) return { left, width, top: below };

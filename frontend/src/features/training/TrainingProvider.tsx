@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { getGetTrainingQueryKey, recordTrainingProgress } from "@/shared/api/generated/training/training";
 import { API_BASE } from "@/shared/api/http";
+import { toast } from "@/shared/ui";
 import { loadSandbox, simulationById } from "./catalog";
 import { startRun, type Run } from "./engine";
 import { TrainingOverlay } from "./TrainingOverlay";
@@ -66,6 +67,8 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
       try {
         const [file, openapi] = await Promise.all([loadSandbox(found.sandbox), import("@/shared/api/openapi.json")]);
         cameFrom.current = pathname;
+        // What the last page or run said doesn't belong in front of the first step.
+        toast.dismiss();
         await queryClient.cancelQueries();
         const made = createSandbox(file, openapi.default as never);
         installSandbox(made, API_BASE);
@@ -84,6 +87,7 @@ export function TrainingProvider({ children }: { children: ReactNode }) {
     (ended: Run, completed: boolean) => {
       const finishedSimulation = simulation;
       removeSandbox();
+      toast.dismiss();
       sandbox.current = null;
       setSimulation(null);
       setRun(null);
