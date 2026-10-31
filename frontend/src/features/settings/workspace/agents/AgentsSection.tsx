@@ -18,6 +18,7 @@ import { RatesCard } from "./RatesCard";
 import { ProspectingCard } from "./ProspectingCard";
 import { SalesNavCard } from "./SalesNavCard";
 import { SlotsCard } from "./SlotsCard";
+import { CreditGuards } from "@/features/settings/admin/CreditGuards";
 
 const WINDOWS: { key: keyof ExclusionWindows; label: string; description?: string; max: number; unit: string }[] = [
   { key: "not_a_fit", label: "Not a fit", description: "Deals in Not fit, and accounts ignored as not a fit.", max: 120, unit: "months" },
@@ -85,6 +86,7 @@ export function AgentsSection(_props: SectionProps) {
       ))}
       <IntentCard />
       <SalesNavCard />
+      <CreditGuards />
       <WindowsCard view={view} onSaved={onSaved} />
       <RatesCard view={view} onSaved={onSaved} />
       <div ref={log} className="scroll-mt-20">

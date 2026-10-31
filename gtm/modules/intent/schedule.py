@@ -68,7 +68,7 @@ def order_key(row: IntentWatchRecord) -> tuple[Any, ...]:
     return (0 if row.trigger_reason else 1, SEGMENT_ORDER.index(row.segment), row.last_checked_at or datetime.min, row.domain)
 
 
-def _queue(session: AsyncSession, slot: StudioJobSlotRecord, rows: list[IntentWatchRecord], mode: str, now: datetime, *, started_by: uuid.UUID | None = None) -> StudioRunRecord:
+def queue_run(session: AsyncSession, slot: StudioJobSlotRecord, rows: list[IntentWatchRecord], mode: str, now: datetime, *, started_by: uuid.UUID | None = None) -> StudioRunRecord:
     run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", is_test=False, started_by_id=started_by, queued_at=now, counts={}, skipped=[], request={"mode": mode, "watch_ids": [str(row.id) for row in rows]})
     session.add(run)
     return run
@@ -91,7 +91,7 @@ async def plan_tonight(session: AsyncSession, settings: dict[str, Any], now: dat
     for mode, chosen in (("event", [row for row in due if row.trigger_reason]), ("scan", [row for row in due if not row.trigger_reason])):
         for start in range(0, len(chosen), size):
             batch = chosen[start : start + size]
-            run = _queue(session, slot, batch, mode, now)
+            run = queue_run(session, slot, batch, mode, now)
             await session.flush()
             for row in batch:
                 row.queued_run_id = run.id
@@ -146,7 +146,7 @@ async def check_now(session: AsyncSession, actor_id: uuid.UUID, *, domain_value:
         session.add(row)
     row.trigger_reason, row.triggered_at = "manual", now
     await session.flush()
-    run = _queue(session, slot, [row], "event", now, started_by=actor_id)
+    run = queue_run(session, slot, [row], "event", now, started_by=actor_id)
     await session.flush()
     row.queued_run_id = run.id
     await session.commit()

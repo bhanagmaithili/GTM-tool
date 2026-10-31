@@ -11,7 +11,9 @@ import { formatDateTime } from "@/shared/lib/format";
 import { Badge, Button, Dialog, ErrorState, Field, Input, Skeleton, toast } from "@/shared/ui";
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+import { CreditGuards } from "./CreditGuards";
 import { JobReport } from "./MigrationReport";
+import { MigrationStudio } from "./MigrationStudio";
 import { MigrationSheets } from "./MigrationSheets";
 
 const STATUS: Record<string, { label: string; tone: "neutral" | "info" | "success" | "warning" | "danger" }> = {
@@ -153,6 +155,8 @@ export function MigrationSection(_props: SectionProps) {
         </ul>
       </SettingsCard>
       <MigrationSheets view={view} confirmed={confirmed} />
+      <MigrationStudio view={view} busy={busy} onAct={(work) => void act(work)} />
+      <CreditGuards />
       <StopLines key={`${view.merge_stop_percent}-${view.merge_stop_group}-${view.drafts_per_rep_per_day}`} view={view} busy={busy} onSave={(work) => void act(work, "Saved")} />
       <SettingsCard title="Batches" icon={<Undo2 aria-hidden className="size-4 text-fg-muted" />} description="Everything one go of a job changed. Undoing puts it all back, including contacts it merged.">
         {view.batches.length ? (

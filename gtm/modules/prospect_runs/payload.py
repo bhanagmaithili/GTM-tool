@@ -35,13 +35,17 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     company = await session.get(AccountRecord, uuid.UUID(str(request.get("company_id"))))
     if company is None or company.deleted_at is not None:
         raise StudioError("That company was deleted before prospecting started.")
+    return await account_payload(session, company, request.get("mode"), request.get("contact_id"), now)
+
+
+async def account_payload(session: AsyncSession, company: AccountRecord, mode: str | None, contact_id: str | None, now: datetime) -> dict[str, Any]:
     row = await latest_research(session, company.id)
     research = row.research if row is not None and isinstance(row.research, dict) else {}
     contacts = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company.id).order_by(ProspectRecord.created_at))).all()
     today = now.date()
     suppressed = [contact for contact in contacts if is_suppressed(contact, today)]
     found = {
-        "mode": request.get("mode"),
+        "mode": mode,
         "company_id": str(company.id),
         "company_name": company.name,
         "domain": company.domain,
@@ -58,9 +62,9 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "suppressed_emails": [contact.email for contact in suppressed if contact.email],
         "target_count": TARGET_COUNT,
         "min_count": MIN_READY,
-        "contact_id": request.get("contact_id"),
+        "contact_id": contact_id,
     }  # fmt: skip
-    if request.get("mode") == "reverify":
+    if mode == "reverify":
         # With contacts listed, Prospecting 1 skips the search and only fills in what's missing (spec 29.1).
         found["accounts"] = [{"company_id": found["company_id"], "company_name": found["company_name"], "domain": found["domain"], "contacts": found["existing_contacts"]}]
     return found

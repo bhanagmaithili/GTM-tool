@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.accounts.vocabulary import AGENCY_TAG
 from gtm.modules.intent.models import IntentAlertRecord, IntentWatchRecord
 from gtm.modules.intent.vocabulary import CHECKED_SEGMENTS, ENTERED_RECENTLY_DAYS, JUNK_TAG, MQL_STAGE, SEGMENT_ORDER, is_watching, segment_of_deal
 from gtm.modules.sourcing.models import SourcingAccountRecord
@@ -89,6 +90,12 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
         candidate = _Candidate(row.domain, "hot", row.status, row.company_id, row.company_name, sourcing_account_id=row.id, entered=row.backlog_at.date() if row.backlog_at else None, reason="approved")
         if _better(candidate, found.get(row.domain)):
             found[row.domain] = candidate
+    # Agency accounts the migration looked at and left with Agency come up on the warm schedule (spec 31.8).
+    agency = (await session.execute(select(AccountRecord.id, AccountRecord.name, AccountRecord.domain).where(AccountRecord.priority_tag == AGENCY_TAG, AccountRecord.deleted_at.is_(None)))).all()
+    for company in agency:
+        domain = root_domain(company.domain)
+        if domain and _better(_Candidate(domain, "warm", AGENCY_TAG, company.id, company.name), found.get(domain)):
+            found[domain] = _Candidate(domain, "warm", AGENCY_TAG, company.id, company.name)
     return found, excluded, not_watched
 
 

@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { BatchView } from './batchView';
+import type { MigrationOverviewBudgets } from './migrationOverviewBudgets';
+import type { FailedAccount } from './failedAccount';
 import type { JobView } from './jobView';
 import type { RepSheets } from './repSheets';
 import type { MigrationOverviewSheetsInAt } from './migrationOverviewSheetsInAt';
@@ -13,11 +15,14 @@ import type { MigrationOverviewSnapshotConfirmedBy } from './migrationOverviewSn
 import type { MigrationOverviewSnapshotNote } from './migrationOverviewSnapshotNote';
 import type { MigrationOverviewStudioStartedAt } from './migrationOverviewStudioStartedAt';
 import type { UnmatchedView } from './unmatchedView';
+import type { WaitingDomain } from './waitingDomain';
 
 export interface MigrationOverview {
   batches: BatchView[];
+  budgets: MigrationOverviewBudgets;
   can_start_studio: boolean;
   drafts_per_rep_per_day: number;
+  failed_accounts: FailedAccount[];
   first_pass_over: boolean;
   jobs: JobView[];
   merge_stop_group: number;
@@ -30,4 +35,5 @@ export interface MigrationOverview {
   studio_started_at: MigrationOverviewStudioStartedAt;
   unmatched: UnmatchedView[];
   unmatched_total: number;
+  waiting_domains: WaitingDomain[];
 }

@@ -14,6 +14,8 @@ REVIEW_CAPABILITY: dict[str, str] = {"sales": "review_sales_sourcing", "partner"
 
 # What waits for a person in Account Research, and so what a queue shows until someone asks for another status.
 OPEN_STATUSES: tuple[str, ...] = ("pending_review", "rework_requested", "resubmitted")
+# A queue also shows Agency accounts with real intent, which have their own actions rather than Approve (spec 31.8).
+SHOWN_STATUSES: tuple[str, ...] = (*OPEN_STATUSES, "agency_review")
 # In Account Backlog with no owner yet: a freshly approved account, or one moved over from the old deal stage.
 UNASSIGNED_STATUSES: tuple[str, ...] = ("approved", "backlog")
 IgnoreReason = Literal["not_a_fit", "review_later", "duplicate", "other"]

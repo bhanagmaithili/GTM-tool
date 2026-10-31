@@ -1,0 +1,103 @@
+"""Prospecting several accounts in one workflow run (spec 31.7): the migration's ten at a time. Each account is taken in as a single run's would be."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.integrations.studio import StudioError
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.prospect_runs import payload, results
+from gtm.modules.prospect_runs.vocabulary import MIN_READY, SLOT, TARGET_COUNT
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+
+BATCH = "batch"
+FILL = "fill"
+LARGE_TARGET = 12
+LARGE_ACCOUNT = 1000
+
+
+def is_batch(run: StudioRunRecord) -> bool:
+    return (run.request or {}).get("mode") == BATCH
+
+
+def queue(session: AsyncSession, slot: StudioJobSlotRecord, accounts: list[tuple[uuid.UUID, str]], now: datetime, *, job: str, limits: dict[str, Any] | None = None) -> StudioRunRecord:
+    request = {"mode": BATCH, "migration_job": job, "accounts": [{"company_id": str(company_id), "mode": mode} for company_id, mode in accounts], "company_ids": [str(company_id) for company_id, _ in accounts], "limits": limits or {}}
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot=SLOT, workflow_id=slot.studio_id, status="queued", section="sales", is_test=False, queued_at=now, counts={}, skipped=[], request=request)
+    session.add(run)
+    return run
+
+
+async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
+    from gtm.modules.meetings.levels import seniority
+
+    request = run.request or {}
+    accounts = []
+    directors = 0
+    for item in request.get("accounts", []):
+        company = await session.get(AccountRecord, uuid.UUID(str(item["company_id"])))
+        if company is None or company.deleted_at is not None:
+            continue
+        found = await payload.account_payload(session, company, item["mode"], None, now)
+        found["target_count"] = LARGE_TARGET if (company.employee_count or 0) >= LARGE_ACCOUNT else TARGET_COUNT
+        if item["mode"] == FILL:
+            # With contacts listed, Prospecting 1 skips the search and only looks up what's missing (spec 29.1).
+            found["contacts"] = found["existing_contacts"]
+        directors += sum(1 for contact in found["existing_contacts"] if seniority(contact.get("title")))
+        accounts.append(found)
+        company.prospect_state, company.prospect_error = "finding", None
+    if not accounts:
+        raise StudioError("Every account in that batch was deleted before prospecting started.")
+    run.counts = {**(run.counts or {}), "directors_sent": directors}
+    return {"mode": BATCH, "accounts": accounts, "target_count": TARGET_COUNT, "min_count": MIN_READY, "limits": request.get("limits") or {}}
+
+
+async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
+    """Each account's result goes in on its own. One that comes back with nothing, or an error, is failed, and the rest still count."""
+    request = run.request or {}
+    wanted = {str(item["company_id"]) for item in request.get("accounts", [])}
+    done: list[str] = []
+    failed: dict[str, str] = {}
+    usage: dict[str, Any] = {}
+    totals = {"created": 0, "updated": 0, "kept": 0, "to_review": 0, "suppressed": 0, "elsewhere": 0, "conflicts": 0, "thin": 0}
+    if output and run.ingested_at is None:
+        raw = output.get("accounts")
+        for item in raw if isinstance(raw, list) else []:
+            if not isinstance(item, dict) or str(item.get("company_id")) not in wanted or str(item.get("company_id")) in done:
+                continue
+            company_id = str(item["company_id"])
+            company = await session.get(AccountRecord, uuid.UUID(company_id))
+            if company is None:
+                failed[company_id] = "That company has gone."
+                continue
+            if isinstance(item.get("usage"), dict):
+                usage[company_id] = item["usage"]
+            if item.get("error"):
+                company.prospect_state, company.prospect_error = "failed", str(item["error"])[:500]
+                failed[company_id] = str(item["error"])[:500]
+                continue
+            tally = await results.apply(session, run, company, item, now)
+            for name in totals:
+                totals[name] += getattr(tally, name, 0)
+            run.skipped = [*(run.skipped or []), *tally.skipped]
+            await results.settle(session, run, company, item, now, tell=False)
+            totals["thin"] += bool((run.counts or {}).get("thin"))
+            done.append(company_id)
+        run.ingested_at = now
+    for company_id in wanted - set(done) - set(failed):
+        failed[company_id] = error or "Studio's result didn't include this account."
+        company = await session.get(AccountRecord, uuid.UUID(company_id))
+        if company is not None:
+            company.prospect_state, company.prospect_error = "failed", failed[company_id][:500]
+    run.counts = {**(run.counts or {}), **totals, "partial": partial, "accounts_done": done, "accounts_failed": failed, "account_usage": usage, "duration_sec": int((now - run.started_at).total_seconds()) if run.started_at else None}
+    run.status, run.ended_at, run.error = status, now, error
+
+
+async def note_failure(session: AsyncSession, run: StudioRunRecord) -> None:
+    """A batch that ended without reaching ``finish``."""
+    for item in (run.request or {}).get("accounts", []):
+        company = await session.get(AccountRecord, uuid.UUID(str(item["company_id"])))
+        if company is not None:
+            company.prospect_state, company.prospect_error = "failed", run.error

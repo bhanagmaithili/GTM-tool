@@ -3574,6 +3574,20 @@
         "title": "AssignAccounts",
         "type": "object"
       },
+      "AssignAgencyAccount": {
+        "properties": {
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id"
+        ],
+        "title": "AssignAgencyAccount",
+        "type": "object"
+      },
       "AssignmentWindow": {
         "properties": {
           "closes_on": {
@@ -11773,6 +11787,42 @@
         "title": "ExportNote",
         "type": "object"
       },
+      "FailedAccount": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "tries": {
+            "title": "Tries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "company_id",
+          "company",
+          "error",
+          "tries"
+        ],
+        "title": "FailedAccount",
+        "type": "object"
+      },
       "FeatureOpened": {
         "properties": {
           "feature": {
@@ -18701,6 +18751,13 @@
             "title": "Batches",
             "type": "array"
           },
+          "budgets": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Budgets",
+            "type": "object"
+          },
           "can_start_studio": {
             "title": "Can Start Studio",
             "type": "boolean"
@@ -18708,6 +18765,13 @@
           "drafts_per_rep_per_day": {
             "title": "Drafts Per Rep Per Day",
             "type": "integer"
+          },
+          "failed_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/FailedAccount"
+            },
+            "title": "Failed Accounts",
+            "type": "array"
           },
           "first_pass_over": {
             "title": "First Pass Over",
@@ -18802,10 +18866,20 @@
           "unmatched_total": {
             "title": "Unmatched Total",
             "type": "integer"
+          },
+          "waiting_domains": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingDomain"
+            },
+            "title": "Waiting Domains",
+            "type": "array"
           }
         },
         "required": [
           "jobs",
+          "failed_accounts",
+          "waiting_domains",
+          "budgets",
           "batches",
           "reps",
           "unmatched",
@@ -18826,6 +18900,20 @@
       },
       "MigrationSettingsChange": {
         "properties": {
+          "budgets": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budgets"
+          },
           "drafts_per_rep_per_day": {
             "anyOf": [
               {
@@ -26555,6 +26643,20 @@
         "title": "ReviewResult",
         "type": "object"
       },
+      "RevisitAgencyAccount": {
+        "properties": {
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "RevisitAgencyAccount",
+        "type": "object"
+      },
       "RiskCount": {
         "properties": {
           "code": {
@@ -33703,6 +33805,42 @@
           "people"
         ],
         "title": "VersionRef",
+        "type": "object"
+      },
+      "WaitingDomain": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "company_id",
+          "company",
+          "domain",
+          "reason"
+        ],
+        "title": "WaitingDomain",
         "type": "object"
       },
       "WarmIntro": {
@@ -41766,6 +41904,177 @@
         ]
       }
     },
+    "/api/v2/migration/accounts/{company_id}/retry": {
+      "post": {
+        "operationId": "retry_migration_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Migration Account",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/agency/{row_id}/assign": {
+      "post": {
+        "operationId": "assign_agency_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignAgencyAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Agency Account",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/agency/{row_id}/ignore": {
+      "post": {
+        "operationId": "ignore_agency_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ignore Agency Account",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/agency/{row_id}/revisit": {
+      "post": {
+        "operationId": "revisit_agency_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisitAgencyAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revisit Agency Account",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
     "/api/v2/migration/batches/{batch_id}/undo": {
       "post": {
         "operationId": "undo_migration_batch",
@@ -41804,6 +42113,49 @@
           }
         },
         "summary": "Undo Migration Batch",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/domains/{company_id}/accept": {
+      "post": {
+        "operationId": "accept_migration_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Migration Domain",
         "tags": [
           "migration"
         ]

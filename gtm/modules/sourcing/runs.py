@@ -31,6 +31,8 @@ from gtm.modules.notifications import events as notification_events
 from gtm.modules.outreach import drafter as outreach_drafter
 from gtm.modules.outreach import tick as outreach_tick
 from gtm.modules.outreach.vocabulary import DRAFTER_SLOT
+from gtm.modules.migration import unknown_domains
+from gtm.modules.prospect_runs import batches as prospect_batches
 from gtm.modules.prospect_runs import payload as prospect_payload
 from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
@@ -138,7 +140,7 @@ def _fail(run: StudioRunRecord, error: str, now: datetime) -> None:
 async def _after_failure(session: AsyncSession, run: StudioRunRecord, now: datetime) -> None:
     """A run that ended with nothing to take in. What it was working on shouldn't look as if it's still going."""
     if run.job_slot in PROSPECT_SLOTS:
-        await prospect_results.note_failure(session, run)
+        await (prospect_batches.note_failure(session, run) if prospect_batches.is_batch(run) else prospect_results.note_failure(session, run))
     elif run.job_slot == DRAFTER_SLOT:
         await outreach_drafter.note_failure(session, run)
     elif run.job_slot == rework.SLOT:
@@ -151,7 +153,9 @@ async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetim
     if run.job_slot == event_sweeps.SLOT:
         return await event_sweeps.build_payload(session, run, now.date())
     if run.job_slot in PROSPECT_SLOTS:
-        return await prospect_payload.build(session, run, now)
+        return await (prospect_batches.build(session, run, now) if prospect_batches.is_batch(run) else prospect_payload.build(session, run, now))
+    if (run.request or {}).get("mode") == unknown_domains.MODE and (run.request or {}).get("migration_job"):
+        return unknown_domains.build(run)
     if run.job_slot == DRAFTER_SLOT:
         return await outreach_drafter.build(session, run, now)
     if run.job_slot == rework.SLOT:
@@ -251,7 +255,8 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         await event_sweeps.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     if run.job_slot in PROSPECT_SLOTS:
-        await prospect_results.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
+        ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
+        await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     if run.job_slot == DRAFTER_SLOT:
         await outreach_drafter.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
@@ -260,7 +265,8 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         await rework.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     tally: ingest.Tally | None = None
-    if output and run.ingested_at is None:
+    # The gate drops a company that's already in the CRM, which is every one the migration looks up. It places those itself.
+    if output and run.ingested_at is None and not (run.request or {}).get("migration_job"):
         tally = await ingest.apply(session, run, output, now.date())
         run.ingested_at = now
         run.skipped = tally.skipped
@@ -271,7 +277,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         usage = output.get("tokens_or_credits") or output.get("usage") or output.get("credits")
         run.tokens_or_credits = usage if isinstance(usage, dict) else run.tokens_or_credits
     run.status, run.ended_at, run.error = status, now, error
-    await notification_events.run_finished(session, run, failed=status == "failed", now=now)
+    # The migration's runs add up on Settings → Migration. Dozens of finished emails wouldn't help anyone.
+    if not (run.request or {}).get("migration_job"):
+        await notification_events.run_finished(session, run, failed=status == "failed", now=now)
 
 
 def max_minutes(slot: StudioJobSlotRecord, run: StudioRunRecord) -> int:

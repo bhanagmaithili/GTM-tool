@@ -48,6 +48,8 @@ UNSET_STATUS = "unset"
 
 # Imported accounts whose website couldn't be resolved get a placeholder domain.
 UNRESOLVED_DOMAIN_SUFFIX = ".unknown"
+# An Agency account the migration checked and left with Agency (spec 31.8).
+AGENCY_TAG = "agency_2026"
 
 # The account status picklist (labels and colours the workspace may change).
 # "parks" and "requires_reason" mirror the sets above, which the legacy app

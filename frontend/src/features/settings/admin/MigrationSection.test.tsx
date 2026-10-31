@@ -4,13 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobView, MeRead, MigrationOverview } from "@/shared/api/generated/model";
 import { MigrationSection } from "./MigrationSection";
 
-const api = vi.hoisted(() => ({ data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn(), invalidateQueries: vi.fn(), settings: vi.fn(), preview: vi.fn(), importSheet: vi.fn(), sheetsIn: vi.fn(), retry: vi.fn(), discard: vi.fn(), map: vi.fn() }));
+const api = vi.hoisted(() => ({ data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn(), invalidateQueries: vi.fn(), settings: vi.fn(), preview: vi.fn(), importSheet: vi.fn(), sheetsIn: vi.fn(), retry: vi.fn(), discard: vi.fn(), map: vi.fn(), retryAccount: vi.fn(), accept: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData, invalidateQueries: api.invalidateQueries }) }));
 vi.mock("@/features/prospects/AccountSearch", () => ({ AccountSearch: ({ onPick }: { onPick: (account: { id: string }) => void }) => <button onClick={() => onPick({ id: "c1" })}>Acme</button> }));
 vi.mock("@/shared/api/generated/migration/migration", () => ({
   useGetMigration: () => ({ data: api.data, isLoading: false, error: null }),
   changeMigrationSettings: api.settings,
+  retryMigrationAccount: api.retryAccount,
+  acceptMigrationDomain: api.accept,
   previewRepSheet: api.preview,
   importRepSheet: api.importSheet,
   saySheetsAreIn: api.sheetsIn,
@@ -27,13 +29,13 @@ vi.mock("@/shared/api/generated/migration/migration", () => ({
 
 const job = (fields: Partial<JobView> = {}): JobView => ({ key: "M3", label: "Contact dedupe", what: "One record per person.", needs: ["M2"], studio: false, status: "not_started", counts: {}, report: {}, credits: {}, stop_reason: null, started_at: null, finished_at: null, can_stop: false, can_resume: false, ...fields });
 const overview = (fields: Partial<MigrationOverview> = {}): MigrationOverview => ({
-  jobs: [job()], batches: [], reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, studio_started_at: null, can_start_studio: true, merge_stop_percent: 30, merge_stop_group: 25, drafts_per_rep_per_day: 30, ...fields,
+  jobs: [job()], batches: [], failed_accounts: [], waiting_domains: [], budgets: { moltsets_records_per_5_hours: 12000, moltsets_records_per_account_stop: 400, moltsets_tokens_floor: 10, exa_per_account: 6, exa_per_account_stop: 8, exa_per_day: 2000, heyreach_actions: 0 }, reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, studio_started_at: null, can_start_studio: true, merge_stop_percent: 30, merge_stop_group: 25, drafts_per_rep_per_day: 30, ...fields,
 }); // prettier-ignore
 const page = () => render(<MigrationSection canEdit me={{} as MeRead} />);
 
 describe("Settings: Migration", () => {
   beforeEach(() => {
-    for (const mock of [api.confirm, api.start, api.stop, api.resume, api.undo, api.setQueryData, api.settings, api.preview, api.importSheet, api.sheetsIn, api.retry, api.discard, api.map]) mock.mockReset();
+    for (const mock of [api.confirm, api.start, api.stop, api.resume, api.undo, api.setQueryData, api.settings, api.preview, api.importSheet, api.sheetsIn, api.retry, api.discard, api.map, api.retryAccount, api.accept]) mock.mockReset();
     api.data = overview();
   });
 
@@ -131,5 +133,26 @@ describe("Settings: Migration", () => {
     fireEvent.change(screen.getByLabelText("Most contacts merged away (%)"), { target: { value: "45" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.settings).toHaveBeenCalledWith({ merge_stop_percent: 45, merge_stop_group: 25, drafts_per_rep_per_day: 30 }));
+  });
+
+  it("retries a failed account, accepts a domain, and saves a budget", async () => {
+    for (const mock of [api.retryAccount, api.accept, api.settings]) mock.mockResolvedValue(overview());
+    api.data = overview({
+      jobs: [job({ key: "M7", credits: { moltsets_records: 1200, exa_searches: 40 } }), job({ key: "M8", credits: { exa_searches: 2 } })],
+      failed_accounts: [{ company_id: "c1", company: "Lost Co", error: "No result.", tries: 1 }],
+      waiting_domains: [{ company_id: "c2", company: "Unsure Co", domain: "unsure.com", reason: "Confidence is medium" }],
+    });
+    page();
+    expect(screen.getByText("1,200")).toBeTruthy();
+    expect(screen.getByText("42")).toBeTruthy();
+    fireEvent.click(within(screen.getByText("Lost Co").closest("li") as HTMLElement).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(api.retryAccount).toHaveBeenCalledWith("c1"));
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(api.accept).toHaveBeenCalledWith("c2"));
+    const save = screen.getByRole("button", { name: "Save budgets" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Exa searches per day"), { target: { value: "3000" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.settings).toHaveBeenCalledWith({ budgets: { exa_per_day: 3000 } }));
   });
 });

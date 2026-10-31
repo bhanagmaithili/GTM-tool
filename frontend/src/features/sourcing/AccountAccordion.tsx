@@ -4,6 +4,7 @@ import { useState } from "react";
 import { commentOnSourcedAccounts, useGetSourcingAccount } from "@/shared/api/generated/sourcing/sourcing";
 import { Button, ErrorState, Skeleton } from "@/shared/ui";
 import { EvidenceDetails } from "./EvidenceDetails";
+import { AgencyActions } from "./AgencyActions";
 import { canReview } from "./evidence";
 import type { ReviewAction } from "./QueueRowActions";
 import { reportError, reportResult, useRefreshSourcing } from "./useRefreshSourcing";
@@ -41,6 +42,11 @@ export function AccountAccordion({ accountId, onAction }: { accountId: string; o
         </div>
       ) : null}
       <EvidenceDetails account={account} />
+      {account.status === "agency_review" ? (
+        <div className="flex justify-end border-t border-line-subtle px-4 py-2.5 md:px-6">
+          <AgencyActions id={accountId} company={account.company_name} />
+        </div>
+      ) : null}
       {reviewable ? (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-subtle px-4 py-2.5 md:px-6">
           <Button size="sm" variant="ghost" onClick={() => onAction("comment", accountId)}>

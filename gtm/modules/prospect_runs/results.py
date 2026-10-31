@@ -248,14 +248,14 @@ async def apply(session: AsyncSession, run: StudioRunRecord, company: AccountRec
     return tally
 
 
-async def _settle(session: AsyncSession, run: StudioRunRecord, company: AccountRecord, output: dict[str, Any] | None, now: datetime) -> None:
+async def settle(session: AsyncSession, run: StudioRunRecord, company: AccountRecord, output: dict[str, Any] | None, now: datetime, *, tell: bool = True) -> None:
     company.prospected_at, company.prospect_state, company.prospect_error = now, "done", None
     output = output or {}
     company.prospect_missing_roles = output.get("missing_roles") if isinstance(output.get("missing_roles"), list) else []
     company.prospect_notes = _text(output.get("notes"))
     state = (await readiness.for_companies(session, [company.id]))[company.id]
     run.counts = {**(run.counts or {}), "ready": state.ready, "pending": state.pending, "thin": not state.complete}
-    if not state.complete:
+    if not state.complete and tell:
         await notification_events.contacts_thin(session, run.section or "sales", company.id, company.name, state.ready, state.pending, state.missing, company.prospect_notes, now)
 
 
@@ -276,7 +276,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if company is None or request.get("mode") not in ACCOUNT_MODES:
         return
     if status == "succeeded":
-        await _settle(session, run, company, output, now)
+        await settle(session, run, company, output, now)
     else:
         company.prospect_state, company.prospect_error = "failed", error
 

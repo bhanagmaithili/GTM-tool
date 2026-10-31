@@ -52,6 +52,11 @@ def _note(session: AsyncSession, batch: MigrationBatchRecord, table: str, action
     session.add(_c(batch_id=batch.id, table_name=table, action=action, pk=json.loads(_dumps(pk)), before=before, created_at=now))
 
 
+def note_insert(session: AsyncSession, batch: MigrationBatchRecord, table: str, pk: dict[str, Any], now: datetime) -> None:
+    """For a row added some other way: undoing the batch removes it."""
+    _note(session, batch, _name(table), INSERT, pk, None, now)
+
+
 async def read_row(session: AsyncSession, table: str, pk: dict[str, Any]) -> dict[str, Any] | None:
     return await session.scalar(text(f"SELECT to_jsonb(t) FROM {_name(table)} t WHERE {_where(table, pk)}"), {"pk": _dumps(pk)})
 

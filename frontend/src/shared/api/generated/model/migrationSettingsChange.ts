@@ -4,11 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { MigrationSettingsChangeBudgets } from './migrationSettingsChangeBudgets';
 import type { MigrationSettingsChangeDraftsPerRepPerDay } from './migrationSettingsChangeDraftsPerRepPerDay';
 import type { MigrationSettingsChangeMergeStopGroup } from './migrationSettingsChangeMergeStopGroup';
 import type { MigrationSettingsChangeMergeStopPercent } from './migrationSettingsChangeMergeStopPercent';
 
 export interface MigrationSettingsChange {
+  budgets?: MigrationSettingsChangeBudgets;
   drafts_per_rep_per_day?: MigrationSettingsChangeDraftsPerRepPerDay;
   merge_stop_group?: MigrationSettingsChangeMergeStopGroup;
   merge_stop_percent?: MigrationSettingsChangeMergeStopPercent;

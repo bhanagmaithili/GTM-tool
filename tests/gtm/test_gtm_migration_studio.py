@@ -1,0 +1,491 @@
+"""M6 to M8 and the credit guards (spec 31.7 to 31.10), against a fake Studio. Nothing here is the real contract: it's the one the plan proposed."""
+from __future__ import annotations
+
+import json
+import uuid
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import select, text
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.intent.models import IntentAlertRecord
+from gtm.modules.migration import agency, guards, runner, service, studio_jobs
+from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationJobRecord, MigrationSettingsRecord
+from gtm.modules.migration.schemas import MigrationSettingsChange, SnapshotConfirm
+from gtm.modules.notifications.models import NotificationSendRecord
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sourcing import results, runs
+from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+from tests.gtm.factories import make_account, make_deal, make_prospect, make_user
+from tests.gtm.sourcing_helpers import FakeStudio
+
+NOW = datetime(2026, 11, 1, 22, 0)
+PROSPECTING = "prospecting"
+
+
+@pytest.fixture(autouse=True)
+async def slots_wired(db_session):
+    """Each workflow has its webhook, as it will once someone pastes them in."""
+    await db_session.execute(text("UPDATE studio_job_slots SET studio_id = coalesce(studio_id, key), enabled = true, webhook_sealed = 'https://external.beacon.li/api/v1/webhook/' || key || '/runWorkflow?apiKey=k' WHERE key IN ('prospecting', 'intent.tracking', 'sourcing.research')"))
+    await db_session.commit()
+
+
+class NoInstantly:
+    async def campaigns(self) -> list[dict[str, Any]]:
+        return []
+
+    async def leads(self, campaign_id: str, after: str | None) -> tuple[list[dict[str, Any]], str | None]:
+        return [], None
+
+    async def emails(self, campaign_id: str, after: str | None) -> tuple[list[dict[str, Any]], str | None]:
+        return [], None
+
+
+def sessions_of(session):
+    @asynccontextmanager
+    async def factory():
+        yield session
+
+    return factory
+
+
+async def tick(session, when: datetime = NOW) -> dict[str, Any]:
+    return await runner.tick(sessions_of(session), NoInstantly(), when)
+
+
+async def rakesh(session) -> Actor:
+    user = await make_user(session, role="admin", name="Rakesh V", email=f"{uuid.uuid4().hex[:6]}@beacon.li")
+    return Actor(user_id=user, email="rakesh@beacon.li", name="Rakesh V", role="admin")
+
+
+async def start(session, *, go: bool = True) -> Actor:
+    admin = await rakesh(session)
+    await service.confirm_snapshot(session, admin, SnapshotConfirm(note="Backup"), NOW)
+    await service.change_settings(session, admin, MigrationSettingsChange(merge_stop_percent=100), NOW)
+    if go:
+        await service.start_studio(session, admin, NOW)
+    return admin
+
+
+async def job(session, key: str) -> MigrationJobRecord:
+    return await session.get(MigrationJobRecord, key, populate_existing=True)
+
+
+async def rep_account(session, name: str, *, role: str = "sdr") -> tuple[uuid.UUID, uuid.UUID]:
+    rep = await make_user(session, role=role, name=f"{name} rep")
+    company = await make_account(session, name=name, domain=f"{name.lower().replace(' ', '-')}.com", sdr_id=rep)
+    return company, rep
+
+
+async def queued_runs(session, key: str = "M7") -> list[StudioRunRecord]:
+    return list((await session.scalars(select(StudioRunRecord).where(StudioRunRecord.request["migration_job"].astext == key).order_by(StudioRunRecord.queued_at))).all())
+
+
+async def plan_of(session, company: uuid.UUID) -> MigrationAccountPlanRecord | None:
+    return await session.get(MigrationAccountPlanRecord, company, populate_existing=True)
+
+
+async def end_with(session, studio: FakeStudio, run: StudioRunRecord, output: dict[str, Any], *, status: str = "succeeded", error: str | None = None, when: datetime = NOW) -> None:
+    await results.receive(session, {"workflow": "test", "crm_run_id": str(run.id), "status": status, "output": json.dumps(output), "error": error}, when)
+
+
+def person_out(first: str, *, email: str | None = None, **fields: Any) -> dict[str, Any]:
+    return {"action": "create", "contact_id": None, "first_name": first, "last_name": "Found", "title": "VP Services", "linkedin_url": f"https://linkedin.com/in/{first.lower()}-{uuid.uuid4().hex[:6]}", "email": email or f"{first.lower()}.{uuid.uuid4().hex[:6]}@found.example", "email_grade": "A", "email_source": "moltsets", "buying_role": "economic_buyer", "persona_match": "core", **fields}
+
+
+# Before the click
+
+
+async def test_nothing_goes_to_studio_until_rakesh_says_so_and_each_job_shows_what_it_would_do(db_session):
+    admin = await start(db_session, go=False)
+    await rep_account(db_session, "Eligible Co")
+    agency_user = await make_user(db_session, role="agency", name="Agency")
+    await make_account(db_session, name="Agency Co", domain="agency-co.com", assigned_to_id=agency_user)
+    await make_account(db_session, name="No Domain", domain="no-domain.unknown")
+    await db_session.commit()
+    await tick(db_session)
+    await tick(db_session)
+    m6, m7, m8 = await job(db_session, "M6"), await job(db_session, "M7"), await job(db_session, "M8")
+    assert (m6.status, m7.status, m8.status) == ("dry_run_done", "dry_run_done", "dry_run_done")
+    assert m6.report["agency"] == 1 and m7.report["new"] == 1 and m8.report["unknown_domains"] == 1
+    assert await queued_runs(db_session, "M6") == [] and await queued_runs(db_session, "M7") == [] and await queued_runs(db_session, "M8") == []
+    await service.start_studio(db_session, admin, NOW)
+    await tick(db_session)
+    assert (await job(db_session, "M7")).status == "running" and len(await queued_runs(db_session, "M7")) == 1
+
+
+async def test_only_rakesh_can_click_it(db_session):
+    admin = await start(db_session, go=False)
+    other = Actor(user_id=admin.user_id, email="annie@beacon.li", name="Annie", role="admin")
+    with pytest.raises(Forbidden, match="Rakesh"):
+        await service.start_studio(db_session, other, NOW)
+
+
+# M7
+
+
+async def test_ten_accounts_to_a_run_three_runs_at_a_time(db_session):
+    await start(db_session)
+    companies = [(await rep_account(db_session, f"Bulk {number}"))[0] for number in range(35)]
+    await db_session.commit()
+    await tick(db_session)
+    made = await queued_runs(db_session)
+    assert [len(run.request["accounts"]) for run in made] == [10, 10, 10]
+    assert (await job(db_session, "M7")).counts["accounts_queued"] == 30
+    await tick(db_session, NOW + timedelta(minutes=2))
+    assert len(await queued_runs(db_session)) == 3  # Three are still going.
+    states = [(await plan_of(db_session, company)).status for company in companies]
+    assert states.count("queued") == 30 and states.count("planned") == 5
+
+
+async def test_what_studio_is_told_for_each_mode_and_what_comes_back(db_session):
+    await start(db_session)
+    thin, _ = await rep_account(db_session, "Thin Co")
+    gaps, _ = await rep_account(db_session, "Gaps Co")
+    buyer = await make_prospect(db_session, gaps, first_name="Bee", title="VP Services", email="bee@gaps-co.com", prospect_status="ready", buying_role="economic_buyer", persona_match="core")
+    await make_prospect(db_session, gaps, first_name="Cee", title="Director Implementation", email="cee@gaps-co.com", phone="+1", prospect_status="ready", buying_role="champion", persona_match="core")
+    await make_prospect(db_session, gaps, first_name="Dee", title="Implementation Manager", prospect_status="ready", buying_role="adjacent", persona_match="core", email=None)
+    deal_co, _ = await rep_account(db_session, "Deal Co")
+    await make_deal(db_session, deal_co, name="Any", stage="closed_won")
+    await db_session.commit()
+    await tick(db_session)
+    studio = FakeStudio()
+    await runs.tick(db_session, studio, NOW)
+    assert len(studio.started) == 1
+    sent = json.loads(studio.started[0][1]["data"])
+    by_name = {item["company_name"]: item for item in sent["accounts"]}
+    assert set(by_name) == {"Thin Co", "Gaps Co"}  # An account with a deal at any stage never goes.
+    assert by_name["Thin Co"]["mode"] == "new" and by_name["Thin Co"]["existing_contacts"] == [] and "contacts" not in by_name["Thin Co"]
+    assert by_name["Gaps Co"]["mode"] == "fill" and {item["name"] for item in by_name["Gaps Co"]["contacts"]} == {"Bee Lee", "Cee Lee", "Dee Lee"}
+    assert sent["limits"]["exa_per_account"] == 6 and sent["crm_run_id"]
+
+    run = (await queued_runs(db_session))[0]
+    await end_with(db_session, studio, run, {
+        "accounts": [
+            {"company_id": str(thin), "contacts": [person_out("Newt")], "usage": {"moltsets_records": 20, "exa_searches": 2}},
+            {"company_id": str(gaps), "contacts": [{"action": "update", "contact_id": str(buyer), "first_name": "Bee", "last_name": "Lee", "phone": "+1 777", "phone_type": "mobile", "phone_source": "moltsets"}]},
+        ],
+        "usage": {"moltsets_records": 25, "moltsets_phone_tokens": 1, "exa_searches": 3, "heyreach_actions": 0},
+    })  # fmt: skip
+    await tick(db_session, NOW + timedelta(minutes=3))
+    assert (await plan_of(db_session, thin)).status == "done" and (await plan_of(db_session, gaps)).status == "done"
+    assert await db_session.scalar(select(ProspectRecord.id).where(ProspectRecord.company_id == thin, ProspectRecord.first_name == "Newt"))
+    assert (await db_session.get(ProspectRecord, buyer, populate_existing=True)).phone == "+1 777"
+    state = await job(db_session, "M7")
+    assert state.credits == {"moltsets_records": 25, "moltsets_phone_tokens": 1, "exa_searches": 3}
+    assert state.status == "done"
+    # Thin accounts wait in Annie's queue. Hundreds of emails about them wouldn't help anyone.
+    assert (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "contacts.thin"))).all() == []
+
+
+async def test_an_account_left_out_of_the_result_fails_on_its_own_and_can_be_retried(db_session):
+    admin = await start(db_session)
+    found, _ = await rep_account(db_session, "Found Co")
+    lost, _ = await rep_account(db_session, "Lost Co")
+    await db_session.commit()
+    await tick(db_session)
+    studio = FakeStudio()
+    await runs.tick(db_session, studio, NOW)
+    run = (await queued_runs(db_session))[0]
+    await end_with(db_session, studio, run, {"accounts": [{"company_id": str(found), "contacts": []}], "usage": {}})
+    await tick(db_session, NOW + timedelta(minutes=3))
+    row = await plan_of(db_session, lost)
+    assert row.status == "failed" and "didn't include" in row.error and (await plan_of(db_session, found)).status == "done"
+    view = await service.overview(db_session, admin)
+    assert [item.company for item in view.failed_accounts] == ["Lost Co"]
+    await service.retry_account(db_session, admin, lost, NOW)
+    assert (await plan_of(db_session, lost)).status == "planned"
+    await tick(db_session, NOW + timedelta(minutes=5))
+    assert (await plan_of(db_session, lost)).status == "queued"
+
+
+# The guards
+
+
+async def _used(session, **usage: Any) -> None:
+    session.add(StudioRunRecord(id=uuid.uuid4(), job_slot=PROSPECTING, status="succeeded", is_test=False, queued_at=NOW, ended_at=NOW, counts={}, skipped=[], request={}, usage=usage))
+    await session.flush()
+
+
+async def test_a_budget_pauses_the_job_and_it_carries_on_when_the_window_allows(db_session):
+    await start(db_session)
+    await rep_account(db_session, "Waits Co")
+    await _used(db_session, moltsets_records=12_000)
+    await db_session.commit()
+    await tick(db_session)
+    state = await job(db_session, "M7")
+    assert state.status == "paused_budget" and "12000 records" in state.stop_reason and await queued_runs(db_session) == []
+    await tick(db_session, NOW + timedelta(hours=5, minutes=1))
+    state = await job(db_session, "M7")
+    assert state.status == "running" and state.stop_reason is None and len(await queued_runs(db_session)) == 1
+
+
+async def test_exa_per_day_and_tokens_left_also_pause_it(db_session):
+    admin = await start(db_session, go=False)
+    state = await service.settings_of(db_session)
+    await _used(db_session, exa_searches=2_000)
+    assert "Exa" in await guards.out_of_room(db_session, state, NOW)
+    later = NOW + timedelta(days=1, minutes=1)
+    assert await guards.out_of_room(db_session, state, later) is None
+    await _used(db_session, moltsets_tokens_left=9)
+    assert "phone tokens left" in await guards.out_of_room(db_session, state, later)
+    await service.change_settings(db_session, admin, MigrationSettingsChange(budgets={"moltsets_tokens_floor": 5, "exa_per_day": 9_000}), NOW)
+    assert await guards.out_of_room(db_session, await service.settings_of(db_session), later) is None
+
+
+@pytest.mark.parametrize(("usage", "counts", "says"), [
+    ({"moltsets_records": 500}, {"account_usage": {"a": {"moltsets_records": 401}}}, "401 MoltSets records on account a"),
+    ({"exa_searches": 30}, {"account_usage": {"a": {"exa_searches": 9}}}, "9 Exa searches on account a"),
+    ({"moltsets_records": 401}, {}, "over the line of 400 each"),
+    ({"heyreach_actions": 1}, {}, "HeyReach"),
+    ({"moltsets_phone_tokens": 5}, {"directors_sent": 2, "created": 1}, "5 phone tokens"),
+])  # fmt: skip
+def test_what_counts_as_abnormal(usage, counts, says):
+    run = StudioRunRecord(id=uuid.uuid4(), usage=usage, counts=counts, request={"company_ids": ["a"]})
+    assert says in guards.abnormal(run, guards.DEFAULT_BUDGETS)
+
+
+def test_ordinary_use_isnt_abnormal():
+    run = StudioRunRecord(id=uuid.uuid4(), usage={"moltsets_records": 3000, "exa_searches": 50, "moltsets_phone_tokens": 3, "heyreach_actions": 0}, counts={"directors_sent": 2, "created": 4}, request={"company_ids": [str(number) for number in range(10)]})
+    assert guards.abnormal(run, guards.DEFAULT_BUDGETS) is None
+
+
+async def test_abnormal_use_stops_the_job_and_emails_rakesh_and_dk(db_session):
+    admin = await start(db_session)
+    companies = [(await rep_account(db_session, f"Stop {number}"))[0] for number in range(35)]
+    await db_session.commit()
+    await tick(db_session)
+    studio = FakeStudio()
+    await runs.tick(db_session, studio, NOW)
+    run = (await queued_runs(db_session))[0]
+    await end_with(db_session, studio, run, {"accounts": [{"company_id": str(company), "contacts": []} for company in companies], "usage": {"heyreach_actions": 2}})
+    await tick(db_session, NOW + timedelta(minutes=3))
+    state = await job(db_session, "M7")
+    assert state.status == "stopped" and "HeyReach" in state.stop_reason
+    sends = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "migration.stopped"))).all()
+    assert {person for send in sends for person in send.recipients} == {"rakesh@beacon.li", "dk@beacon.li"} and all("HeyReach" in send.body for send in sends)
+    before = len(await queued_runs(db_session))
+    await tick(db_session, NOW + timedelta(minutes=5))
+    assert len(await queued_runs(db_session)) == before  # Nothing new, until Rakesh restarts it.
+    await service.resume(db_session, admin, "M7", NOW)
+    await tick(db_session, NOW + timedelta(minutes=6))
+    assert len(await queued_runs(db_session)) > before
+
+
+async def test_three_failed_batches_in_a_row_stop_it_and_a_good_one_resets_the_count(db_session):
+    await start(db_session)
+    companies = [(await rep_account(db_session, f"Fail {number}"))[0] for number in range(55)]
+    await db_session.commit()
+    await tick(db_session)
+    studio = FakeStudio()
+    await runs.tick(db_session, studio, NOW)
+    first = await queued_runs(db_session)
+    await end_with(db_session, studio, first[0], {}, status="failed", error="Boom")
+    await end_with(db_session, studio, first[1], {}, status="failed", error="Boom")
+    wanted = [item["company_id"] for item in first[2].request["accounts"]]
+    await end_with(db_session, studio, first[2], {"accounts": [{"company_id": company, "contacts": []} for company in wanted], "usage": {}}, when=NOW + timedelta(seconds=30))
+    await tick(db_session, NOW + timedelta(minutes=3))
+    state = await job(db_session, "M7")
+    assert state.status == "running" and state.cursor["failed_in_a_row"] == 0 and companies
+    await runs.tick(db_session, studio, NOW + timedelta(minutes=4))
+    for run in [run for run in await queued_runs(db_session) if run.status == "running"]:
+        await end_with(db_session, studio, run, {}, status="failed", error="Boom again")
+    await tick(db_session, NOW + timedelta(minutes=5))
+    state = await job(db_session, "M7")
+    assert state.status == "stopped" and "3 batches failed in a row" in state.stop_reason and "Boom again" in state.stop_reason
+
+
+async def test_a_run_counts_once_however_many_ticks_see_it(db_session):
+    await start(db_session)
+    company, _ = await rep_account(db_session, "Once Co")
+    await db_session.commit()
+    await tick(db_session)
+    studio = FakeStudio()
+    await runs.tick(db_session, studio, NOW)
+    run = (await queued_runs(db_session))[0]
+    await end_with(db_session, studio, run, {"accounts": [{"company_id": str(company), "contacts": []}], "usage": {"exa_searches": 4}})
+    await tick(db_session, NOW + timedelta(minutes=3))
+    await tick(db_session, NOW + timedelta(minutes=5))
+    assert (await job(db_session, "M7")).credits == {"exa_searches": 4}
+
+
+# M6
+
+
+async def _agency_scene(session) -> dict[str, uuid.UUID]:
+    owner = await make_user(session, role="agency", name="Agency")
+    scene = {"owner": owner}
+    for name in ("hot", "signal", "quiet", "silent"):
+        scene[name] = await make_account(session, name=f"{name.title()} Agency", domain=f"{name}-agency.com", assigned_to_id=owner)
+    await session.commit()
+    return scene
+
+
+def event(domain: str, **fields: Any) -> dict[str, Any]:
+    return {"event": "intent.updated", "domain": domain, "intent_score": 2, "trend": "flat", "checked_at": "2026-11-01", **fields}
+
+
+async def test_agency_triage_and_silent_mode_tells_nobody(db_session):
+    await start(db_session)
+    scene = await _agency_scene(db_session)
+    await tick(db_session)
+    studio = FakeStudio()
+    await runs.tick(db_session, studio, NOW)
+    sent = json.loads(next(item for _, item in studio.started if json.loads(item["data"]).get("mode") == "baseline")["data"])
+    assert sent["mode"] == "baseline" and sent["silent"] is True
+    assert {item["domain"] for item in sent["items"]} == {"hot-agency.com", "signal-agency.com", "quiet-agency.com", "silent-agency.com"}
+    run = (await queued_runs(db_session, "M6"))[0]
+    await end_with(db_session, studio, run, {"events": [
+        event("hot-agency.com", intent_level="high", intent_score=9, new_signals=[{"type": "new_vp", "detail": "New VP"}]),
+        {"event": "intent.high_trigger", "domain": "signal-agency.com", "idempotency_key": "s1", "intent_score": 8, "alert": {"title": "Budget", "kind": "buying_signal", "why_now": "RFP out"}},
+        event("quiet-agency.com", intent_level="low"),
+    ]})  # fmt: skip
+    await tick(db_session, NOW + timedelta(minutes=3))
+
+    hot = await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "hot-agency.com"))
+    assert (hot.status, hot.company_id) == ("agency_review", scene["hot"]) and hot.research["key_signals"]
+    signal = await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "signal-agency.com"))
+    assert signal.status == "agency_review" and signal.research["reason"] == "RFP out"
+    quiet = await db_session.get(AccountRecord, scene["quiet"], populate_existing=True)
+    assert quiet.priority_tag == "agency_2026" and quiet.assigned_to_id == scene["owner"]
+    assert (await db_session.get(AccountRecord, scene["silent"], populate_existing=True)).priority_tag is None  # No result, so nothing's decided.
+    counts = (await job(db_session, "M6")).counts
+    assert (counts["agency_to_annie"], counts["agency_tagged"], counts["agency_no_result"]) == (2, 1, 1)
+    alert = await db_session.scalar(select(IntentAlertRecord).where(IntentAlertRecord.domain == "signal-agency.com"))
+    assert alert.silent is True
+    assert (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "intent.high_trigger"))).all() == []
+
+
+async def test_baselines_are_capped_and_agency_goes_first(db_session, monkeypatch):
+    monkeypatch.setattr(studio_jobs, "BASELINE_CAP", 3)
+    await start(db_session)
+    await _agency_scene(db_session)
+    for number in range(6):
+        await db_session.execute(text("INSERT INTO intent_watch (id, domain, company_name, segment, sweep_state, created_at, updated_at) VALUES (:id, :domain, :name, 'hot', '{}', :at, :at)"), {"id": uuid.uuid4(), "domain": f"hot{number}.com", "name": f"Hot {number}", "at": NOW})
+    await db_session.commit()
+    await tick(db_session)
+    first = await queued_runs(db_session, "M6")
+    assert sum(1 for run in first if run.request.get("agency")) == 1 and first[0].request.get("agency")
+    studio = FakeStudio()
+    await runs.tick(db_session, studio, NOW)
+    for run in first:
+        await end_with(db_session, studio, run, {"events": []})
+    await tick(db_session, NOW + timedelta(minutes=3))
+    later = [run for run in await queued_runs(db_session, "M6") if not run.request.get("agency")]
+    assert sum(len(run.request["watch_ids"]) for run in later) == 3
+
+
+# Annie's actions
+
+
+async def _review_row(session) -> SourcingAccountRecord:
+    owner = await make_user(session, role="agency", name="Agency")
+    company = await make_account(session, name="Review Co", domain="review-co.com", assigned_to_id=owner)
+    row = SourcingAccountRecord(id=uuid.uuid4(), section="sales", motion="M1", domain="review-co.com", company_name="Review Co", company_id=company, status="agency_review", research={}, research_history=[], routing_notes=[], review_loop_state="none", created_at=NOW, updated_at=NOW)
+    session.add(row)
+    await session.commit()
+    return row
+
+
+async def test_assign_to_ae_makes_the_account_eligible_and_prospecting_follows(db_session):
+    admin = await start(db_session)
+    row = await _review_row(db_session)
+    await tick(db_session)
+    assert await plan_of(db_session, row.company_id) is None  # Owned by Agency.
+    ae = await make_user(db_session, role="ae", name="Ada AE", email=f"{uuid.uuid4().hex[:6]}@beacon.li")
+    await db_session.commit()
+    with pytest.raises(Unprocessable, match="AE or SDR"):
+        await agency.assign(db_session, admin, row.id, admin.user_id, NOW)
+    await agency.assign(db_session, admin, row.id, ae, NOW)
+    company = await db_session.get(AccountRecord, row.company_id, populate_existing=True)
+    assert company.assigned_to_id == ae and row.status == "assigned"
+    await tick(db_session, NOW + timedelta(minutes=3))
+    assert (await plan_of(db_session, company.id)).status in ("planned", "queued")
+    with pytest.raises(NotFound):
+        await agency.ignore(db_session, admin, row.id, NOW)
+
+
+async def test_ignore_and_revisit(db_session):
+    admin = await start(db_session, go=False)
+    row = await _review_row(db_session)
+    await agency.ignore(db_session, admin, row.id, NOW)
+    assert (row.status, row.ignore_reason) == ("ignored", "agency_low_fit")
+
+    row.status = "agency_review"
+    await db_session.commit()
+    with pytest.raises(Unprocessable, match="future"):
+        await agency.revisit(db_session, admin, row.id, date(2026, 1, 1), NOW)
+    annie = await make_user(db_session, role="admin", name="Annie", email="annie@beacon.li")
+    await db_session.commit()
+    await agency.revisit(db_session, admin, row.id, date(2026, 12, 1), NOW)
+    assert row.review_after == date(2026, 12, 1) and row.status == "ignored"
+    assert (await db_session.get(AccountRecord, row.company_id, populate_existing=True)).priority_tag == "agency_2026"
+    task = (await db_session.execute(text("SELECT title, assigned_to_id, due_at FROM tasks WHERE system_key = :key"), {"key": f"migration:revisit:{row.id}"})).one()
+    assert task.title == "Revisit Review Co" and task.assigned_to_id == annie and task.due_at == datetime(2026, 12, 1)
+
+
+# M8
+
+
+async def test_a_domain_is_written_only_at_high_confidence_and_undo_takes_it_back(db_session):
+    admin = await start(db_session)
+    sure = await make_account(db_session, name="Sure Co", domain="sure.unknown")
+    unsure = await make_account(db_session, name="Unsure Co", domain="unsure.unknown")
+    taken = await make_account(db_session, name="Taken Co", domain="taken.unknown")
+    await make_account(db_session, name="Holder", domain="holder.com")
+    await db_session.commit()
+    await tick(db_session)
+    studio = FakeStudio()
+    await runs.tick(db_session, studio, NOW)
+    sent = json.loads(next(item for _, item in studio.started if json.loads(item["data"]).get("mode") == "REWORK")["data"])
+    assert {item["company"] for item in sent["accounts"]} == {"Sure Co", "Unsure Co", "Taken Co"} and sent["find"] == ["domain", "linkedin_company_url"]
+    run = (await queued_runs(db_session, "M8"))[0]
+    research = {"verdict": "Target", "tier": "A", "icp_fit": 8, "intent": 6, "reason": "Found it"}
+    await end_with(db_session, studio, run, {"accounts": [
+        {"company_id": str(sure), "company": "Sure Co", "domain": "sure-real.com", "confidence": "high", **research},
+        {"company_id": str(unsure), "company": "Unsure Co", "domain": "unsure-real.com", "confidence": "medium", **research},
+        {"company_id": str(taken), "company": "Taken Co", "domain": "holder.com", "confidence": "high", **research},
+    ], "cross_routed": [], "others": []})  # fmt: skip
+    await tick(db_session, NOW + timedelta(minutes=3))
+    assert (await db_session.get(AccountRecord, sure, populate_existing=True)).domain == "sure-real.com"
+    assert (await db_session.get(AccountRecord, unsure, populate_existing=True)).domain == "unsure.unknown"
+    assert (await db_session.get(AccountRecord, taken, populate_existing=True)).domain == "taken.unknown"
+    state = await job(db_session, "M8")
+    assert (state.counts["domains_written"], state.counts["waiting_for_annie"], state.status) == (1, 2, "done")
+    assert {item["domain"]: item["reason"] for item in state.report["waiting"]} == {"unsure-real.com": "Confidence is medium", "holder.com": "Another company already has that domain"}
+    placed = await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "sure-real.com"))
+    assert placed.status == "pending_review" and placed.company_id == sure
+
+    # Annie says the unsure one's right.
+    await service.accept_domain(db_session, admin, unsure, NOW)
+    assert (await db_session.get(AccountRecord, unsure, populate_existing=True)).domain == "unsure-real.com"
+    assert (await job(db_session, "M5")).status == "done" or (await job(db_session, "M5")).status == "not_started"
+
+    for batch in (await db_session.execute(text("SELECT id FROM migration_batch WHERE job_key = 'M8'"))).scalars().all():
+        await service.undo_batch(db_session, admin, batch, NOW)
+    assert (await db_session.get(AccountRecord, sure, populate_existing=True)).domain == "sure.unknown"
+    assert (await db_session.get(AccountRecord, unsure, populate_existing=True)).domain == "unsure.unknown"
+    assert await db_session.scalar(select(SourcingAccountRecord).where(SourcingAccountRecord.domain == "sure-real.com")) is None
+
+
+async def test_a_domain_nobody_found_stays_a_placeholder(db_session):
+    await start(db_session)
+    company = await make_account(db_session, name="Lost Co", domain="lost.unknown")
+    await db_session.commit()
+    await tick(db_session)
+    studio = FakeStudio()
+    await runs.tick(db_session, studio, NOW)
+    run = (await queued_runs(db_session, "M8"))[0]
+    await end_with(db_session, studio, run, {"accounts": [{"company_id": str(company), "company": "Lost Co", "domain": "", "confidence": "low"}]})
+    await tick(db_session, NOW + timedelta(minutes=3))
+    assert (await job(db_session, "M8")).counts["not_found"] == 1
+    assert (await db_session.get(AccountRecord, company, populate_existing=True)).domain == "lost.unknown"
+
+
+async def test_the_settings_row_exists_for_budgets(db_session):
+    assert await db_session.get(MigrationSettingsRecord, 1) is not None

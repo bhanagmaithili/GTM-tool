@@ -16,7 +16,7 @@ from gtm.modules.sourcing.known import add_months
 from gtm.modules.sourcing.queue_fields import text_list
 from gtm.modules.sourcing.models import ReviewCommentRecord, SourcingAccountRecord, StudioRunRecord
 from gtm.modules.sourcing.schemas import GateDelivery, HealthIssue, MotionOverview, QueueFacets, QueueRow, QueueSort, ReviewComment, RunRead, SectionOverview, SourcedAccountDetail
-from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTION_LABELS, OPEN_STATUSES, SECTION_LABELS, SECTION_OF, TEST_RUN_DEFAULTS
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTION_LABELS, OPEN_STATUSES, SECTION_LABELS, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
@@ -29,7 +29,7 @@ _a = SourcingAccountRecord
 class QueueFilters:
     section: str
     motion: str | None = None
-    statuses: tuple[str, ...] = OPEN_STATUSES
+    statuses: tuple[str, ...] = SHOWN_STATUSES
     verdict: str | None = None
     tier: str | None = None
     fit_type: str | None = None

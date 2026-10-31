@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -57,8 +58,25 @@ class UnmatchedView(BaseModel):
     reason: str | None
 
 
+class FailedAccount(BaseModel):
+    company_id: uuid.UUID
+    company: str
+    error: str | None
+    tries: int
+
+
+class WaitingDomain(BaseModel):
+    company_id: uuid.UUID
+    company: str
+    domain: str
+    reason: str | None
+
+
 class MigrationOverview(BaseModel):
     jobs: list[JobView]
+    failed_accounts: list[FailedAccount]
+    waiting_domains: list[WaitingDomain]
+    budgets: dict[str, int]
     batches: list[BatchView]
     reps: list[RepSheets]
     unmatched: list[UnmatchedView]
@@ -83,6 +101,7 @@ class MigrationSettingsChange(BaseModel):
     merge_stop_percent: int | None = Field(None, ge=1, le=100)
     merge_stop_group: int | None = Field(None, ge=2, le=1000)
     drafts_per_rep_per_day: int | None = Field(None, ge=1, le=500)
+    budgets: dict[str, int] | None = None
 
 
 class ColumnView(BaseModel):
@@ -116,3 +135,11 @@ class SheetResult(BaseModel):
 
 class MapRow(BaseModel):
     company_id: uuid.UUID
+
+
+class AssignAgencyAccount(BaseModel):
+    owner_id: uuid.UUID
+
+
+class RevisitAgencyAccount(BaseModel):
+    on: date

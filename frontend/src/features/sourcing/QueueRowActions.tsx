@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 
 import type { QueueRow } from "@/shared/api/generated/model";
 import { Button, Menu, MenuContent, MenuItem, MenuTrigger } from "@/shared/ui";
+import { AgencyActions } from "./AgencyActions";
 import { canReview } from "./evidence";
 
 export type ReviewAction = "approve" | "ignore" | "comment";
@@ -22,6 +23,7 @@ interface Props {
 
 /** Approve, Ignore with its reason, Comment, right on the row. */
 export function QueueRowActions({ row, onAction, onIgnore }: Props) {
+  if (row.status === "agency_review") return <AgencyActions id={row.id} company={row.company_name} />;
   if (!canReview(row)) return <span className="text-fg-subtle">—</span>;
   // Menus open in a portal, but their clicks still bubble through React to the row.
   return (

@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.migration import dedupe, eligibility, history, history_fields, journal
+from gtm.modules.migration import dedupe, eligibility, history, history_fields, journal, studio_jobs
 from gtm.modules.migration.matching import load_people
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M2, M3, M4, M5, NOT_STARTED, RUNNING, SHEETS_DUE, SHEETS_LAST, STOPPED
@@ -230,9 +230,15 @@ async def tick(sessions: Any, source: history.HistorySource | None, now: datetim
             await run_dedupe(session, state, now, deadline)
             await run_history(session, source, now, deadline)
             await run_eligibility(session, now)
+            # The history step can roll back after a failed read, which expires what was loaded.
+            state = await session.get(_s, 1, populate_existing=True)
+            await studio_jobs.reconcile(session, state, now)
+            await studio_jobs.run_intent(session, state, now)
+            await studio_jobs.run_prospecting(session, state, now)
+            await studio_jobs.run_domains(session, state, now)
         finally:
             await session.rollback()
             await session.execute(update(_s).where(_s.id == 1).values(tick_until=None))
             await session.commit()
-        jobs = (await session.scalars(select(_j).where(_j.key.in_((M2, M3, M4, M5))))).all()
+        jobs = (await session.scalars(select(_j))).all()
         return {job.key: job.status for job in jobs}

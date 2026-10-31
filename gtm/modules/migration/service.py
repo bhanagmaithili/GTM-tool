@@ -7,12 +7,13 @@ from datetime import datetime
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.migration import journal
-from gtm.modules.migration.models import MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
-from gtm.modules.migration.schemas import BatchView, JobView, MigrationOverview, MigrationSettingsChange, RepSheets, SnapshotConfirm, UnmatchedView
-from gtm.modules.migration.vocabulary import DONE, JOBS, M0, M1, M2, NOT_STARTED, PAUSED_BUDGET, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.migration import guards, journal, unknown_domains
+from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
+from gtm.modules.migration.schemas import BatchView, FailedAccount, JobView, MigrationOverview, MigrationSettingsChange, RepSheets, SnapshotConfirm, UnmatchedView, WaitingDomain
+from gtm.modules.migration.vocabulary import DONE, JOBS, M0, M1, M2, M5, M8, NOT_STARTED, PAUSED_BUDGET, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
 from gtm.platform.auth import Actor
-from gtm.platform.errors import Conflict, Forbidden, NotFound
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import utc_now_naive
@@ -81,7 +82,12 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
     batches = sorted(found, key=lambda row: (row[0].created_at, order.index(row[0].job_key)), reverse=True)
     batch_views = [BatchView(id=batch.id, job_key=batch.job_key, label=batch.label, status=batch.status, counts=batch.counts or {}, changes=changes, by=await _person(session, batch.created_by_id), created_at=batch.created_at, undone_at=batch.undone_at) for batch, changes in batches]
     unmatched, unmatched_total = await _unmatched(session)
+    failed = (await session.execute(select(MigrationAccountPlanRecord, AccountRecord.name).join(AccountRecord, AccountRecord.id == MigrationAccountPlanRecord.company_id).where(MigrationAccountPlanRecord.status == "failed").order_by(AccountRecord.name).limit(_SHOWN_ROWS))).all()
+    waiting = (jobs[M8].report or {}).get("waiting") or []
     return MigrationOverview(
+        failed_accounts=[FailedAccount(company_id=plan.company_id, company=name, error=plan.error, tries=plan.tries) for plan, name in failed],
+        waiting_domains=[WaitingDomain(company_id=item["company_id"], company=item.get("company") or "", domain=item["domain"], reason=item.get("reason")) for item in waiting],
+        budgets=guards.budgets_of(row),
         reps=await _reps(session), unmatched=unmatched, unmatched_total=unmatched_total, sheets_in_at=row.sheets_in_at, first_pass_over=row.sheets_in_at is not None or utc_now_naive() >= SHEETS_DUE,
         jobs=views, batches=batch_views, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, studio_started_at=row.studio_started_at, can_start_studio=actor.email.lower() in STUDIO_STARTERS and row.studio_started_at is None,
         merge_stop_percent=row.merge_stop_percent, merge_stop_group=row.merge_stop_group, drafts_per_rep_per_day=row.drafts_per_rep_per_day,
@@ -162,9 +168,16 @@ async def undo_batch(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, n
 async def change_settings(session: AsyncSession, actor: Actor, body: MigrationSettingsChange, now: datetime) -> MigrationOverview:
     require_admin(actor)
     row = await settings_of(session)
-    for name, value in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    budgets = changes.pop("budgets", None)
+    for name, value in changes.items():
         if value is not None:
             setattr(row, name, value)
+    if budgets:
+        unknown = set(budgets) - set(guards.DEFAULT_BUDGETS)
+        if unknown or any(value < 0 for value in budgets.values()):
+            raise Unprocessable("That isn't a budget this can set.")
+        row.budgets = {**(row.budgets or {}), **budgets}
     row.updated_at = now
     await session.commit()
     return await overview(session, actor)
@@ -177,5 +190,33 @@ async def sheets_are_in(session: AsyncSession, actor: Actor, now: datetime) -> M
     if row.snapshot_confirmed_at is None:
         raise Conflict("Confirm the snapshot first.")
     row.sheets_in_at, row.updated_at = row.sheets_in_at or now, now
+    await session.commit()
+    return await overview(session, actor)
+
+
+async def retry_account(session: AsyncSession, actor: Actor, company_id: uuid.UUID, now: datetime) -> MigrationOverview:
+    require_admin(actor)
+    plan = await session.get(MigrationAccountPlanRecord, company_id, with_for_update=True)
+    if plan is None or plan.status != "failed":
+        raise NotFound("That account isn't waiting for a retry.")
+    plan.status, plan.error, plan.run_id, plan.updated_at = "planned", None, None, now
+    job = await session.get(_j, "M7", with_for_update=True)
+    if job.status == DONE:
+        job.status, job.finished_at, job.updated_at = RUNNING, None, now
+    await session.commit()
+    return await overview(session, actor)
+
+
+async def accept_domain(session: AsyncSession, actor: Actor, company_id: uuid.UUID, now: datetime) -> MigrationOverview:
+    """A domain the look-up wasn't sure of, that someone's checked. The company can be prospected on the next pass (spec 31.9)."""
+    require_admin(actor)
+    job = await session.get(_j, M8, with_for_update=True)
+    batch = await journal.open_batch(session, M8, f"{actor.name} accepted a domain", actor.user_id, now)
+    reason = await unknown_domains.accept(session, batch, job, company_id, now)
+    if reason:
+        raise Conflict(reason)
+    earlier = await session.get(_j, M5, with_for_update=True)
+    if earlier.status == DONE:
+        earlier.status, earlier.finished_at, earlier.updated_at = NOT_STARTED, None, now
     await session.commit()
     return await overview(session, actor)

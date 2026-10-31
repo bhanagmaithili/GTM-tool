@@ -13,7 +13,7 @@ from gtm.modules.sourcing.schemas import (
     SourcedAccountDetail, ExclusionWindows, KnownDomain, MotionChange, MotionSettings, QueueFacets, QueuePage, QueueSort, RunPage, RunRead, RunStart, SectionOverview,
     SlotChange, SlotCheck, SlotCreate, SlotRead, SourcingSettingsView, WindowsChange, FxRates,
 )  # fmt: skip
-from gtm.modules.sourcing.vocabulary import MOTION_LABELS, MOTIONS, OPEN_STATUSES, REVIEW_CAPABILITY, SECTION_OF, TEST_RUN_DEFAULTS, Motion, Section
+from gtm.modules.sourcing.vocabulary import MOTION_LABELS, MOTIONS, REVIEW_CAPABILITY, SECTION_OF, SHOWN_STATUSES, TEST_RUN_DEFAULTS, Motion, Section
 from gtm.platform import access_log
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.db import DbSession
@@ -48,7 +48,7 @@ def queue_filters(
     show_test: bool = False, q: str | None = None,
 ) -> queue.QueueFilters:  # fmt: skip
     return queue.QueueFilters(
-        section=section, motion=motion, statuses=tuple(status_filter) if status_filter else OPEN_STATUSES, verdict=verdict, tier=tier, fit_type=fit_type, confidence=confidence, money_band=money_band, ownership=ownership, region=region,
+        section=section, motion=motion, statuses=tuple(status_filter) if status_filter else SHOWN_STATUSES, verdict=verdict, tier=tier, fit_type=fit_type, confidence=confidence, money_band=money_band, ownership=ownership, region=region,
         categories=tuple(category), negative=negative, min_icp_fit=min_icp_fit, min_intent=min_intent, min_revenue_usd=min_revenue_usd, min_funding_usd=min_funding_usd, round_within_months=round_within_months,
         min_impl_months=min_impl_months, ps_hiring=ps_hiring, has_past_context=has_past_context, source=source, round=round_filter, show_test=show_test, q=q,
     )  # fmt: skip

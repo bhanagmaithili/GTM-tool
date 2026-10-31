@@ -6,8 +6,8 @@ import uuid
 
 from fastapi import APIRouter, File, Form, UploadFile
 
-from gtm.modules.migration import service, sheet_service
-from gtm.modules.migration.schemas import MapRow, MigrationOverview, MigrationSettingsChange, SheetPreview, SheetResult, SnapshotConfirm
+from gtm.modules.migration import agency, service, sheet_service
+from gtm.modules.migration.schemas import AssignAgencyAccount, MapRow, MigrationOverview, MigrationSettingsChange, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm
 from gtm.modules.migration.sheets import MAX_BYTES
 from gtm.platform.errors import Unprocessable
 from gtm.platform.auth import CurrentActor
@@ -97,3 +97,28 @@ async def retry_unmatched_row(row_id: uuid.UUID, session: DbSession, actor: Curr
 @router.post("/unmatched/{row_id}/discard", response_model=MigrationOverview)
 async def discard_unmatched_row(row_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MigrationOverview:
     return await sheet_service.discard_row(session, actor, row_id, utc_now_naive())
+
+
+@router.post("/accounts/{company_id}/retry", response_model=MigrationOverview)
+async def retry_migration_account(company_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    return await service.retry_account(session, actor, company_id, utc_now_naive())
+
+
+@router.post("/domains/{company_id}/accept", response_model=MigrationOverview)
+async def accept_migration_domain(company_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    return await service.accept_domain(session, actor, company_id, utc_now_naive())
+
+
+@router.post("/agency/{row_id}/assign", status_code=204)
+async def assign_agency_account(row_id: uuid.UUID, body: AssignAgencyAccount, session: DbSession, actor: CurrentActor) -> None:
+    await agency.assign(session, actor, row_id, body.owner_id, utc_now_naive())
+
+
+@router.post("/agency/{row_id}/ignore", status_code=204)
+async def ignore_agency_account(row_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await agency.ignore(session, actor, row_id, utc_now_naive())
+
+
+@router.post("/agency/{row_id}/revisit", status_code=204)
+async def revisit_agency_account(row_id: uuid.UUID, body: RevisitAgencyAccount, session: DbSession, actor: CurrentActor) -> None:
+    await agency.revisit(session, actor, row_id, body.on, utc_now_naive())
