@@ -28,6 +28,14 @@ def settings_of(row: SourcingSettingsRecord) -> dict[str, Any]:
     return {**DEFAULT_SALESNAV, **(row.salesnav or {})}
 
 
+def cap_for(settings: dict[str, Any], person: SalesNavPersonRecord | None) -> int:
+    """Their own limit, else the org default. Always a positive number, whatever's been stored."""
+    for value in (person.save_cap if person else None, settings.get("save_cap")):
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value
+    return int(DEFAULT_SALESNAV["save_cap"])  # type: ignore[call-overload]
+
+
 async def ensure_person(session: AsyncSession, user_id: uuid.UUID) -> SalesNavPersonRecord:
     """Their switches, created at the defaults the first time their extension calls or someone changes them."""
     await session.execute(insert(SalesNavPersonRecord).values(user_id=user_id).on_conflict_do_nothing(index_elements=["user_id"]))
@@ -49,7 +57,7 @@ async def config_for(session: AsyncSession, user_id: uuid.UUID, client: str | No
     await session.commit()
     enabled = bool(settings["enabled"]) and person.enabled
     return ExtensionConfig(
-        enabled=enabled, saves_enabled=enabled and person.saves_enabled, save_cap=settings["save_cap"], max_alert_pages=settings["max_alert_pages"], list_name=settings["list_name"], min_delay_s=settings["min_delay_s"], max_delay_s=settings["max_delay_s"],
+        enabled=enabled, saves_enabled=enabled and person.saves_enabled, save_cap=cap_for(settings, person), max_alert_pages=settings["max_alert_pages"], list_name=settings["list_name"], min_delay_s=settings["min_delay_s"], max_delay_s=settings["max_delay_s"],
     )  # fmt: skip
 
 
@@ -95,7 +103,7 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> S
     for user in users:
         person, run = rows.get(user.id), last_runs.get(user.id)
         people.append(SalesNavPersonView(
-            user=PersonRef(id=user.id, name=user.name), enabled=person.enabled if person else True, saves_enabled=person.saves_enabled if person else False, last_sync_at=person.last_sync_at if person else None,
+            user=PersonRef(id=user.id, name=user.name), enabled=person.enabled if person else True, saves_enabled=person.saves_enabled if person else False, save_cap=person.save_cap if person else None, last_sync_at=person.last_sync_at if person else None,
             last_client=person.last_client if person else None, alerts_read=run.alerts_read if run else 0, signals_stored=run.signals_stored if run else 0, saves_today=saves.get(user.id, 0), errors_today=errors.get(user.id, 0),
             last_error=last_errors.get(user.id), pending=pending.get(user.id, 0), saved_total=saved.get(user.id, 0), calibration_at=person.calibration_at if person else None,
         ))  # fmt: skip
@@ -123,5 +131,7 @@ async def save_person(session: AsyncSession, user_id: uuid.UUID, change: SalesNa
         person.enabled = change.enabled
     if change.saves_enabled is not None:
         person.saves_enabled = change.saves_enabled
+    if "save_cap" in change.model_fields_set:
+        person.save_cap = change.save_cap
     person.updated_at = now
     await session.commit()

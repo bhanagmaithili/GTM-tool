@@ -1,0 +1,188 @@
+"""One object with everything an agent should know about a person, an account or a deal (spec section 27).
+
+The outreach drafter, the reply agent, the prospecting agent and the deal assistant all read this. Drafts and engagement
+stay empty until those features exist; the fields are here now so what calls this needn't change when they do.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import String, Text, column, func, or_, select, table
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.deals import stage_notes
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.events.models import EventParticipationRecord, EventRecord
+from gtm.modules.intent.models import IntentSignalRecord
+from gtm.modules.prospect_runs.payload import latest_research
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform.identity import UserRecord
+
+SIGNAL_WINDOW = timedelta(days=90)
+MAX_TOUCHES = 200
+MAX_MEETINGS = 50
+_MATCH_CALL = timedelta(hours=3)
+_RESEARCH_FIELDS = ("verdict", "tier", "icp_fit", "intent", "reason", "fit_type", "category", "key_signals", "icp_why", "intent_why")
+_CONTACT_FIELDS = (
+    "first_name", "last_name", "title", "seniority", "email", "phone", "linkedin_url", "persona", "buying_role", "persona_match", "prospect_status", "email_grade", "email_source", "email_status", "phone_type", "phone_source",
+    "phone_status", "role_verified_at", "prospected_at", "rank", "why_this_person", "evidence_url", "do_not_contact", "do_not_contact_reason", "do_not_contact_at", "timezone", "sequence_status", "linkedin_status",
+)  # fmt: skip
+_TOUCH_TYPES = ("email", "call", "linkedin", "whatsapp", "sms")
+
+_activities = table(
+    "activities", column("id", UUID(as_uuid=True)), column("type", String), column("medium", String), column("source", String), column("content", Text), column("ai_summary", Text), column("created_at"), column("created_by_id", UUID(as_uuid=True)),
+    column("contact_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("call_outcome", String), column("email_subject", String), column("email_from", String), column("metadata", JSONB),
+)  # fmt: skip
+_recordings = table("call_recordings", column("contact_id", UUID(as_uuid=True)), column("ai_disposition", String), column("ai_summary", Text), column("created_at"), column("deleted_at"))
+_meetings = table("meetings", column("title", String), column("company_id", UUID(as_uuid=True)), column("scheduled_at"), column("status", String), column("ai_summary", Text), column("is_internal"))
+_runs = table("sequence_step_runs", column("activity_id", UUID(as_uuid=True)), column("step_number"))
+
+
+def _iso(value: Any) -> str | None:
+    return value.isoformat() if isinstance(value, datetime) else (str(value) if value else None)
+
+
+def _json_safe(value: Any) -> Any:
+    return value.isoformat() if isinstance(value, datetime) else value
+
+
+def _meta(row: Any) -> dict[str, Any]:
+    return row.metadata if isinstance(row.metadata, dict) else {}
+
+
+def _is_inbound(row: Any, contact_emails: set[str]) -> bool:
+    event = str(_meta(row).get("event") or "")
+    return event in ("reply_received", "email_replied") or (bool(row.email_from) and row.email_from.strip().lower() in contact_emails)
+
+
+async def _account(session: AsyncSession, company: AccountRecord) -> dict[str, Any]:
+    row = await latest_research(session, company.id)
+    research = row.research if row is not None and isinstance(row.research, dict) else {}
+    return {
+        "company_id": str(company.id), "name": company.name, "domain": company.domain, "research_summary": {name: research[name] for name in _RESEARCH_FIELDS if research.get(name) not in (None, "", [])},
+        "bucket": research.get("bucket"), "motion": row.motion if row is not None else None, "lead_package": row.lead_package if row is not None else None, "personas": research.get("personas") if isinstance(research.get("personas"), list) else [],
+        "prospected_at": _iso(company.prospected_at),
+    }  # fmt: skip
+
+
+async def _signals(session: AsyncSession, company: AccountRecord | None, contact: ProspectRecord | None, deal: DealRecord | None, now: datetime) -> list[dict[str, Any]]:
+    who = []
+    if company is not None:
+        who.append(IntentSignalRecord.company_id == company.id)
+        if company.domain:
+            who.append(IntentSignalRecord.domain == company.domain)
+    if contact is not None:
+        who.append(IntentSignalRecord.contact_id == contact.id)
+    if deal is not None:
+        who.append(IntentSignalRecord.deal_id == deal.id)
+    if not who:
+        return []
+    rows = (await session.scalars(select(IntentSignalRecord).where(or_(*who), IntentSignalRecord.created_at >= now - SIGNAL_WINDOW).order_by(IntentSignalRecord.created_at.desc()))).all()
+    return [
+        {"source": row.source, "type": row.type, "polarity": row.polarity, "strength": row.strength, "is_trigger": row.is_trigger, "detail": row.detail, "person": row.person, "date": row.date, "source_url": row.source_url, "seen_at": _iso(row.created_at)}
+        for row in rows
+    ]  # fmt: skip
+
+
+async def _events(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str, Any]]:
+    rows = await session.execute(
+        select(EventParticipationRecord, EventRecord).join(EventRecord, EventRecord.id == EventParticipationRecord.event_id)
+        .where(EventParticipationRecord.company_id == company_id, EventParticipationRecord.confirmed.is_(True), EventParticipationRecord.rejected.is_(False)).order_by(EventRecord.date_start.desc().nulls_last())
+    )  # fmt: skip
+    return [{"name": event.name, "date": _iso(event.date_start), "location": event.location, "role": item.role, "edition_year": item.edition_year, "source_url": item.source_url} for item, event in rows.all()]
+
+
+async def _activity_parts(session: AsyncSession, contact_ids: list[uuid.UUID], deal_ids: list[uuid.UUID], contact_emails: set[str]) -> dict[str, list[dict[str, Any]]]:
+    empty: dict[str, list[dict[str, Any]]] = {"touches": [], "replies": [], "calls": []}
+    who = [*([_activities.c.contact_id.in_(contact_ids)] if contact_ids else []), *([_activities.c.deal_id.in_(deal_ids)] if deal_ids else [])]
+    if not who:
+        return empty
+    channel = func.coalesce(_activities.c.medium, _activities.c.type)
+    rows = (await session.execute(
+        select(_activities, _runs.c.step_number).outerjoin(_runs, _runs.c.activity_id == _activities.c.id).where(or_(*who), or_(_activities.c.type.in_(_TOUCH_TYPES), channel.in_(_TOUCH_TYPES)))
+        .order_by(_activities.c.created_at.desc()).limit(MAX_TOUCHES)
+    )).all()  # fmt: skip
+    authors = {row.created_by_id for row in rows if row.created_by_id}
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(authors)))).tuples().all()) if authors else {}
+    recordings = (await session.execute(select(_recordings).where(_recordings.c.contact_id.in_(contact_ids), _recordings.c.deleted_at.is_(None)).order_by(_recordings.c.created_at.desc()))).all() if contact_ids else []
+    for row in rows:
+        meta = _meta(row)
+        inbound = _is_inbound(row, contact_emails)
+        kind = row.medium or row.type
+        if meta.get("event") in ("email_opened", "email_link_clicked"):
+            continue
+        empty["touches"].append({
+            "channel": kind, "direction": "in" if inbound else "out", "date": _iso(row.created_at), "subject": row.email_subject or meta.get("subject"), "body": row.content or meta.get("body"), "step_index": row.step_number,
+            "rep": names.get(row.created_by_id),
+        })  # fmt: skip
+        if inbound:
+            empty["replies"].append({"date": _iso(row.created_at), "category": meta.get("reply_category"), "summary": row.ai_summary, "text": row.content or meta.get("body")})
+        if row.type == "call":
+            summary = row.ai_summary or next((item.ai_summary for item in recordings if item.ai_summary and abs(item.created_at - row.created_at) <= _MATCH_CALL), None)
+            empty["calls"].append({"date": _iso(row.created_at), "disposition": meta.get("call_disposition") or row.call_outcome, "ai_summary": summary})
+    return empty
+
+
+async def _meetings_of(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str, Any]]:
+    rows = (await session.execute(
+        select(_meetings).where(_meetings.c.company_id == company_id, _meetings.c.is_internal.is_not(True), func.coalesce(_meetings.c.status, "scheduled") != "cancelled").order_by(_meetings.c.scheduled_at.desc().nulls_last()).limit(MAX_MEETINGS)
+    )).all()  # fmt: skip
+    return [{"date": _iso(row.scheduled_at), "title": row.title, "summary": row.ai_summary} for row in rows]
+
+
+def _contact_view(contact: ProspectRecord) -> dict[str, Any]:
+    return {"contact_id": str(contact.id), "name": contact.name, **{name: _json_safe(getattr(contact, name)) for name in _CONTACT_FIELDS}}
+
+
+async def _build(session: AsyncSession, company: AccountRecord | None, contact: ProspectRecord | None, deal: DealRecord | None, now: datetime) -> dict[str, Any]:
+    people = list((await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company.id).order_by(ProspectRecord.rank.asc().nulls_last(), func.lower(ProspectRecord.first_name))))) if company is not None else []
+    others = [person for person in people if contact is None or person.id != contact.id]
+    deals = list((await session.scalars(select(DealRecord.id).where(DealRecord.company_id == company.id, DealRecord.deleted_at.is_(None))))) if company is not None else []
+    if deal is not None and deal.id not in deals:
+        deals.append(deal.id)
+    # A person's own view is theirs alone. An account's or deal's covers everyone on it.
+    contact_ids = [contact.id] if contact is not None else [person.id for person in people]
+    deal_ids = [] if contact is not None else deals
+    emails = {person.email.strip().lower() for person in ([contact] if contact is not None else people) if person.email}
+    parts = await _activity_parts(session, contact_ids, deal_ids, emails)
+    notes = await stage_notes.for_agents(session, {company.id}) if company is not None else {}
+    return {
+        "account": await _account(session, company) if company is not None else None,
+        "contact": _contact_view(contact) if contact is not None else None,
+        "other_contacts": [{"contact_id": str(person.id), "name": person.name, "title": person.title, "buying_role": person.buying_role, "status": person.prospect_status} for person in others],
+        "signals": await _signals(session, company, contact, deal, now),
+        "events": await _events(session, company.id) if company is not None else [],
+        "touches": parts["touches"],
+        "drafts": [],
+        "replies": parts["replies"],
+        "calls": parts["calls"],
+        "engagement": [],
+        "stage_notes": notes.get(company.id, []) if company is not None else [],
+        "meetings": await _meetings_of(session, company.id) if company is not None else [],
+    }
+
+
+async def for_contact(session: AsyncSession, contact_id: uuid.UUID, now: datetime) -> dict[str, Any] | None:
+    contact = await session.get(ProspectRecord, contact_id)
+    if contact is None:
+        return None
+    return await _build(session, await session.get(AccountRecord, contact.company_id) if contact.company_id else None, contact, None, now)
+
+
+async def for_account(session: AsyncSession, company_id: uuid.UUID, now: datetime) -> dict[str, Any] | None:
+    company = await session.get(AccountRecord, company_id)
+    if company is None or company.deleted_at is not None:
+        return None
+    return await _build(session, company, None, None, now)
+
+
+async def for_deal(session: AsyncSession, deal_id: uuid.UUID, now: datetime) -> dict[str, Any] | None:
+    deal = await session.get(DealRecord, deal_id)
+    if deal is None or deal.deleted_at is not None:
+        return None
+    built = await _build(session, await session.get(AccountRecord, deal.company_id) if deal.company_id else None, None, deal, now)
+    return {**built, "deal": {"deal_id": str(deal.id), "name": deal.name, "stage": deal.stage}}

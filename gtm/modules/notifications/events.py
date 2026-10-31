@@ -12,7 +12,7 @@ from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentWatchRecord
 from gtm.modules.notifications import service
-from gtm.modules.notifications.vocabulary import CALIBRATION, HIGH_INTENT, PRE_EVENT, RESEARCH_READY, RUN_ISSUES, RUN_PROBLEM
+from gtm.modules.notifications.vocabulary import CALIBRATION, CONTACTS_THIN, HIGH_INTENT, PRE_EVENT, RESEARCH_READY, RUN_ISSUES, RUN_PROBLEM
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTION_LABELS, OPEN_STATUSES, RESEARCH_SLOT, PARTNER_SLOT, SECTION_LABELS, SECTION_OF
 from gtm.platform.config import get_settings
@@ -148,6 +148,14 @@ async def pre_event(session: AsyncSession, event_id: uuid.UUID, name: str, days:
     return await service.emit(session, PRE_EVENT, {
         "attendees": emails, "dedupe": f"{event_id}:{days}",
         "tokens": {"event": name, "days": str(days), "date": date_text, "location": location, "count": str(len(lines)), "companies": "\n".join(lines) or "No watched companies found yet.", "url": crm_url("/settings/events")},
+    }, now)  # fmt: skip
+
+
+async def contacts_thin(session: AsyncSession, section: str, company_id: uuid.UUID, company: str, ready: int, pending: int, missing: list[str], notes: str | None, now: datetime) -> int:
+    path = "/partner-sourcing?tab=backlog" if section == "partner" else "/sales-sourcing?tab=backlog"
+    return await service.emit(session, CONTACTS_THIN, {
+        "section": section, "dedupe": f"thin:{company_id}",
+        "tokens": {"company": company, "ready": str(ready), "pending": str(pending), "missing": ", ".join(missing), "notes": notes, "url": crm_url(path)},
     }, now)  # fmt: skip
 
 

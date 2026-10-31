@@ -84,6 +84,7 @@ class SourcingAccountRecord(Base):
     snoozed_until: Mapped[date | None] = mapped_column(Date)
     dismissed_reason: Mapped[str | None] = mapped_column(Text)
     backlog_at: Mapped[datetime | None] = mapped_column(DateTime)
+    prospect_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
     # When the account's owner was written and the AE told. Empty on an assigned row: the tick still has it to do.
     assign_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

@@ -24,14 +24,20 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountContacts,
   AccountIds,
+  AddContact,
   AssignAccounts,
+  BackfillPreview,
+  BackfillResult,
   BacklogOverview,
   BacklogPage,
   CommentOnAccounts,
+  ContactReview,
   DismissAccounts,
   ExportSourcingQueueParams,
   ExportSourcingQueueXlsxParams,
+  FindStarted,
   FxRates,
   GetKnownDomainsParams,
   GetSourcingBacklogOverviewParams,
@@ -498,6 +504,325 @@ export const useSnoozeSourcedAccounts = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Get Backlog Contacts
+ */
+export const getGetBacklogContactsUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/sourcing/backlog/${accountId}/contacts`
+}
+
+export const getBacklogContacts = async (accountId: string, options?: RequestInit): Promise<AccountContacts> => {
+  
+  return apiFetch<AccountContacts>(getGetBacklogContactsUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetBacklogContactsQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/sourcing/backlog/${accountId}/contacts`
+    ] as const;
+    }
+
+    
+export const getGetBacklogContactsQueryOptions = <TData = Awaited<ReturnType<typeof getBacklogContacts>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBacklogContacts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBacklogContactsQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBacklogContacts>>> = ({ signal }) => getBacklogContacts(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBacklogContacts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBacklogContactsQueryResult = NonNullable<Awaited<ReturnType<typeof getBacklogContacts>>>
+export type GetBacklogContactsQueryError = HTTPValidationError
+
+
+export function useGetBacklogContacts<TData = Awaited<ReturnType<typeof getBacklogContacts>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBacklogContacts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBacklogContacts>>,
+          TError,
+          Awaited<ReturnType<typeof getBacklogContacts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBacklogContacts<TData = Awaited<ReturnType<typeof getBacklogContacts>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBacklogContacts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBacklogContacts>>,
+          TError,
+          Awaited<ReturnType<typeof getBacklogContacts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBacklogContacts<TData = Awaited<ReturnType<typeof getBacklogContacts>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBacklogContacts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Backlog Contacts
+ */
+
+export function useGetBacklogContacts<TData = Awaited<ReturnType<typeof getBacklogContacts>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBacklogContacts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBacklogContactsQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Add someone by their LinkedIn address, say from Sales Navigator. Studio fills in the rest.
+ * @summary Add Backlog Contact
+ */
+export const getAddBacklogContactUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/sourcing/backlog/${accountId}/contacts`
+}
+
+export const addBacklogContact = async (accountId: string,
+    addContact: AddContact, options?: RequestInit): Promise<AccountContacts> => {
+  
+  return apiFetch<AccountContacts>(getAddBacklogContactUrl(accountId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      addContact,)
+  }
+);}
+
+
+
+
+export const getAddBacklogContactMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addBacklogContact>>, TError,{accountId: string;data: AddContact}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addBacklogContact>>, TError,{accountId: string;data: AddContact}, TContext> => {
+
+const mutationKey = ['addBacklogContact'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addBacklogContact>>, {accountId: string;data: AddContact}> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  addBacklogContact(accountId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddBacklogContactMutationResult = NonNullable<Awaited<ReturnType<typeof addBacklogContact>>>
+    export type AddBacklogContactMutationBody = AddContact
+    export type AddBacklogContactMutationError = HTTPValidationError
+
+    /**
+ * @summary Add Backlog Contact
+ */
+export const useAddBacklogContact = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addBacklogContact>>, TError,{accountId: string;data: AddContact}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addBacklogContact>>,
+        TError,
+        {accountId: string;data: AddContact},
+        TContext
+      > => {
+
+      const mutationOptions = getAddBacklogContactMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Run prospecting on this account now, or check its people again if it's been done before.
+ * @summary Find Backlog Contacts
+ */
+export const getFindBacklogContactsUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/sourcing/backlog/${accountId}/contacts/find`
+}
+
+export const findBacklogContacts = async (accountId: string, options?: RequestInit): Promise<FindStarted> => {
+  
+  return apiFetch<FindStarted>(getFindBacklogContactsUrl(accountId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getFindBacklogContactsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof findBacklogContacts>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof findBacklogContacts>>, TError,{accountId: string}, TContext> => {
+
+const mutationKey = ['findBacklogContacts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof findBacklogContacts>>, {accountId: string}> = (props) => {
+          const {accountId} = props ?? {};
+
+          return  findBacklogContacts(accountId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FindBacklogContactsMutationResult = NonNullable<Awaited<ReturnType<typeof findBacklogContacts>>>
+    
+    export type FindBacklogContactsMutationError = HTTPValidationError
+
+    /**
+ * @summary Find Backlog Contacts
+ */
+export const useFindBacklogContacts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof findBacklogContacts>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof findBacklogContacts>>,
+        TError,
+        {accountId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getFindBacklogContactsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Approve, reject (they stay out for 180 days), or change their buying role.
+ * @summary Review Backlog Contact
+ */
+export const getReviewBacklogContactUrl = (accountId: string,
+    contactId: string,) => {
+
+
+  
+
+  return `/api/v2/sourcing/backlog/${accountId}/contacts/${contactId}`
+}
+
+export const reviewBacklogContact = async (accountId: string,
+    contactId: string,
+    contactReview: ContactReview, options?: RequestInit): Promise<AccountContacts> => {
+  
+  return apiFetch<AccountContacts>(getReviewBacklogContactUrl(accountId,contactId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      contactReview,)
+  }
+);}
+
+
+
+
+export const getReviewBacklogContactMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewBacklogContact>>, TError,{accountId: string;contactId: string;data: ContactReview}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewBacklogContact>>, TError,{accountId: string;contactId: string;data: ContactReview}, TContext> => {
+
+const mutationKey = ['reviewBacklogContact'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewBacklogContact>>, {accountId: string;contactId: string;data: ContactReview}> = (props) => {
+          const {accountId,contactId,data} = props ?? {};
+
+          return  reviewBacklogContact(accountId,contactId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewBacklogContactMutationResult = NonNullable<Awaited<ReturnType<typeof reviewBacklogContact>>>
+    export type ReviewBacklogContactMutationBody = ContactReview
+    export type ReviewBacklogContactMutationError = HTTPValidationError
+
+    /**
+ * @summary Review Backlog Contact
+ */
+export const useReviewBacklogContact = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewBacklogContact>>, TError,{accountId: string;contactId: string;data: ContactReview}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewBacklogContact>>,
+        TError,
+        {accountId: string;contactId: string;data: ContactReview},
+        TContext
+      > => {
+
+      const mutationOptions = getReviewBacklogContactMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * The sidebar's counts. A section this person can't see counts nothing.
  * @summary Get Sourcing Badges
  */
@@ -915,6 +1240,177 @@ export function useGetSourcingOverview<TData = Awaited<ReturnType<typeof getSour
 
 
 /**
+ * @summary Get Prospecting Backfill
+ */
+export const getGetProspectingBackfillUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/prospecting/backfill`
+}
+
+export const getProspectingBackfill = async ( options?: RequestInit): Promise<BackfillPreview> => {
+  
+  return apiFetch<BackfillPreview>(getGetProspectingBackfillUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectingBackfillQueryKey = () => {
+    return [
+    `/api/v2/sourcing/prospecting/backfill`
+    ] as const;
+    }
+
+    
+export const getGetProspectingBackfillQueryOptions = <TData = Awaited<ReturnType<typeof getProspectingBackfill>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingBackfill>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectingBackfillQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectingBackfill>>> = ({ signal }) => getProspectingBackfill({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectingBackfill>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectingBackfillQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectingBackfill>>>
+export type GetProspectingBackfillQueryError = unknown
+
+
+export function useGetProspectingBackfill<TData = Awaited<ReturnType<typeof getProspectingBackfill>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingBackfill>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectingBackfill>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectingBackfill>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectingBackfill<TData = Awaited<ReturnType<typeof getProspectingBackfill>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingBackfill>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectingBackfill>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectingBackfill>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectingBackfill<TData = Awaited<ReturnType<typeof getProspectingBackfill>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingBackfill>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospecting Backfill
+ */
+
+export function useGetProspectingBackfill<TData = Awaited<ReturnType<typeof getProspectingBackfill>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectingBackfill>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectingBackfillQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Prospect all backlog and assigned accounts with fewer than 3 ready contacts, 20 an hour.
+ * @summary Start Prospecting Backfill
+ */
+export const getStartProspectingBackfillUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/prospecting/backfill`
+}
+
+export const startProspectingBackfill = async ( options?: RequestInit): Promise<BackfillResult> => {
+  
+  return apiFetch<BackfillResult>(getStartProspectingBackfillUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getStartProspectingBackfillMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startProspectingBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startProspectingBackfill>>, TError,void, TContext> => {
+
+const mutationKey = ['startProspectingBackfill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startProspectingBackfill>>, void> = () => {
+          
+
+          return  startProspectingBackfill(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartProspectingBackfillMutationResult = NonNullable<Awaited<ReturnType<typeof startProspectingBackfill>>>
+    
+    export type StartProspectingBackfillMutationError = unknown
+
+    /**
+ * @summary Start Prospecting Backfill
+ */
+export const useStartProspectingBackfill = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startProspectingBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startProspectingBackfill>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getStartProspectingBackfillMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary List Sourcing Queue
  */
 export const getListSourcingQueueUrl = (params: ListSourcingQueueParams,) => {

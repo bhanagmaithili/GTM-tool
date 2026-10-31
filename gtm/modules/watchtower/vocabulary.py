@@ -25,5 +25,5 @@ RETRY_AFTER_DAYS = 2
 COUNTED_SAVES = ("saved", "saved_no_list")
 UNMATCHED_KEEP_DAYS = 30
 
-DEFAULT_SALESNAV: dict[str, object] = {"enabled": True, "save_cap": 10, "max_alert_pages": 3, "list_name": "Beacon Watch", "min_delay_s": 20, "max_delay_s": 45}
+DEFAULT_SALESNAV: dict[str, object] = {"enabled": True, "save_cap": 50, "max_alert_pages": 3, "list_name": "Beacon Watch", "min_delay_s": 20, "max_delay_s": 45}
 MAX_CALIBRATION_BYTES = 1_000_000

@@ -19,11 +19,13 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent import alerts as intent_alerts
 from gtm.modules.plan import rules as plan_rules
 from gtm.modules.plan.calendar import quarter_of
+from gtm.modules.prospect_runs import queueing as prospect_queueing
+from gtm.modules.prospect_runs import readiness as prospect_readiness
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.queue_fields import latest_signals
 from gtm.modules.sourcing.review import Outcome, locked_rows
-from gtm.modules.sourcing.schemas import ActionItem, AssignmentWindow, BacklogOverview, BacklogRow, BacklogSort, BacklogView
+from gtm.modules.sourcing.schemas import ActionItem, AssignmentWindow, BacklogOverview, BacklogRow, BacklogSort, BacklogView, ThinAccount
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Unprocessable
@@ -37,7 +39,7 @@ _WINDOW_DAYS = 14
 _SIGNALS_SHOWN = 3
 
 
-def _rank():
+def rank_expression():
     return func.coalesce(_a.icp_fit, 0) + func.coalesce(_a.intent, 0)
 
 
@@ -70,15 +72,19 @@ async def _suggester(session: AsyncSession, rows: list[Any]) -> _Suggester:
     return _Suggester(people, load, owners)
 
 
-def _row_view(row: SourcingAccountRecord, today: date, suggested: PersonRef | None, names: dict[uuid.UUID, str]) -> BacklogRow:
+def _row_view(row: SourcingAccountRecord, today: date, suggested: PersonRef | None, names: dict[uuid.UUID, str], states: dict[uuid.UUID, prospect_readiness.Readiness], companies: dict[uuid.UUID, Any]) -> BacklogRow:
     research = row.research if isinstance(row.research, dict) else {}
     since = (row.backlog_at or row.created_at)
+    state = states.get(row.company_id) if row.company_id else None
+    company = companies.get(row.company_id) if row.company_id else None
     return BacklogRow(
         id=row.id, section=row.section, motion=row.motion, domain=row.domain, company_name=row.company_name, company_id=row.company_id, status=row.status, tier=row.tier,
         icp_fit=row.icp_fit, intent=row.intent, intent_trend=row.intent_trend, latest_signals=latest_signals(research)[:_SIGNALS_SHOWN],
         days_in_backlog=(today - since.date()).days if since else None, suggested_ae=suggested,
         assigned_ae=PersonRef(id=row.assigned_ae_id, name=names.get(row.assigned_ae_id, "Someone")) if row.assigned_ae_id else None, assigned_at=row.assigned_at,
         snoozed_until=row.snoozed_until, dismissed_reason=row.dismissed_reason, high_intent=row.high_intent, returning=bool(row.past_context),
+        contacts_ready=state.ready if state else 0, contacts_pending=state.pending if state else 0, contacts_thin=bool(company is not None and company.prospected_at and state and not state.complete),
+        contacts_state=(company.prospect_state if company is not None else None) or "waiting",
     )  # fmt: skip
 
 
@@ -90,7 +96,7 @@ async def list_backlog(session: AsyncSession, section: str, view: BacklogView, s
     total = await session.scalar(select(func.count()).select_from(_a).where(*conditions)) or 0
     tier = case((_a.tier == "A", 0), (_a.tier == "B", 1), (_a.tier == "C", 2), else_=3)
     orders = {
-        "rank": (_rank().desc(), tier),
+        "rank": (rank_expression().desc(), tier),
         "oldest": (func.coalesce(_a.backlog_at, _a.created_at).asc(),),
         "company": (func.lower(_a.company_name),),
     }
@@ -98,7 +104,9 @@ async def list_backlog(session: AsyncSession, section: str, view: BacklogView, s
     ae_ids = {row.assigned_ae_id for row in rows if row.assigned_ae_id}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(ae_ids)))).tuples().all()) if ae_ids else {}
     suggester = await _suggester(session, rows) if view in ("unassigned", "snoozed") else None
-    return [_row_view(row, today, suggester.next_for(row) if suggester else None, names) for row in rows], total
+    states = await prospect_readiness.for_companies(session, [row.company_id for row in rows])
+    companies = {company.id: company for company in (await session.scalars(select(AccountRecord).where(AccountRecord.id.in_(states.keys())))).all()} if states else {}
+    return [_row_view(row, today, suggester.next_for(row) if suggester else None, names, states, companies) for row in rows], total
 
 
 def _evidence_url(payload: dict[str, Any]) -> str | None:
@@ -115,7 +123,7 @@ def _needs_owner(section: str) -> Any:
 
 
 async def action_items(session: AsyncSession, section: str, today: date) -> list[ActionItem]:
-    rows = list((await session.scalars(select(_a).where(*_needs_owner(section)).order_by(_rank().desc(), func.lower(_a.company_name)))).all())
+    rows = list((await session.scalars(select(_a).where(*_needs_owner(section)).order_by(rank_expression().desc(), func.lower(_a.company_name)))).all())
     # Deals belong to sales; a hot one with no active owner would otherwise reach nobody.
     deals = await intent_alerts.unowned_deal_alerts(session, today) if section == "sales" else []
     suggester = await _suggester(session, [*rows, *(deal for _, deal in deals)])
@@ -135,9 +143,22 @@ async def action_items(session: AsyncSession, section: str, today: date) -> list
     return found
 
 
+async def thin_accounts(session: AsyncSession, section: str) -> list[ThinAccount]:
+    """Looked for, and short of what a rep needs. They stay here until someone's approved or added enough people (spec 20.6)."""
+    rows = list((await session.scalars(
+        select(_a).join(AccountRecord, AccountRecord.id == _a.company_id).where(*_listed(section, UNASSIGNED_STATUSES), AccountRecord.prospected_at.is_not(None)).order_by(rank_expression().desc(), func.lower(_a.company_name))
+    )).all())  # fmt: skip
+    states = await prospect_readiness.for_companies(session, [row.company_id for row in rows])
+    return [
+        ThinAccount(id=row.id, company_name=row.company_name, domain=row.domain, ready=states[row.company_id].ready, pending=states[row.company_id].pending, missing=states[row.company_id].missing)
+        for row in rows if not states[row.company_id].complete
+    ]  # fmt: skip
+
+
 async def action_item_count(session: AsyncSession, section: str, today: date) -> int:
     accounts = await session.scalar(select(func.count()).select_from(_a).where(*_needs_owner(section))) or 0
-    return accounts + (len(await intent_alerts.unowned_deal_alerts(session, today)) if section == "sales" else 0)
+    thin = len(await thin_accounts(session, section))
+    return accounts + thin + (len(await intent_alerts.unowned_deal_alerts(session, today)) if section == "sales" else 0)
 
 
 async def overview(session: AsyncSession, section: str, today: date) -> BacklogOverview:
@@ -149,18 +170,21 @@ async def overview(session: AsyncSession, section: str, today: date) -> BacklogO
     opens_on = quarter.end - timedelta(days=_WINDOW_DAYS)
     return BacklogOverview(
         section=section, unassigned=unassigned, snoozed=counted.get("snoozed", 0), assigned=counted.get("assigned", 0), dismissed=counted.get("dismissed", 0), floor=floor, below_floor=unassigned < floor,
-        window=AssignmentWindow(open=opens_on <= today <= quarter.end, quarter=f"Q{index + 1}", opens_on=opens_on, closes_on=quarter.end), action_items=await action_items(session, section, today),
+        window=AssignmentWindow(open=opens_on <= today <= quarter.end, quarter=f"Q{index + 1}", opens_on=opens_on, closes_on=quarter.end), action_items=await action_items(session, section, today), thin_accounts=await thin_accounts(session, section),
     )  # fmt: skip
 
 
-async def _ensure_companies(session: AsyncSession, actor: Actor, rows: list[SourcingAccountRecord]) -> dict[str, uuid.UUID]:
-    """A company for every row, creating what the CRM doesn't have. Commits, as creating accounts does."""
+async def ensure_companies(session: AsyncSession, actor: Actor, rows: list[SourcingAccountRecord], *, hidden: bool = False) -> dict[str, uuid.UUID]:
+    """A company for every row, creating what the CRM doesn't have. Commits, as creating accounts does.
+
+    ``hidden`` is for one that's only here so its contacts have somewhere to go: it stays off the Accounts list until it has an owner.
+    """
     domains = [row.domain for row in rows if not row.company_id]
     found = await accounts_repo.find_by_domains(session, domains)
     missing = {row.domain: row for row in rows if not row.company_id and row.domain not in found}
     if missing:
         await accounts_service.create_accounts(
-            session, actor, [accounts_service.NewAccount(row.company_name, domain, "studio_research", row.research or {}) for domain, row in missing.items()], batch_label="Account Sourcing",
+            session, actor, [accounts_service.NewAccount(row.company_name, domain, "studio_research", {**(row.research or {}), **({"hidden_until_assigned": True} if hidden else {})}) for domain, row in missing.items()], batch_label="Account Sourcing",
         )  # fmt: skip
         found = await accounts_repo.find_by_domains(session, domains)
     return found
@@ -171,7 +195,7 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
     if ae is None or not ae.is_active:
         raise Unprocessable("That person isn't an active teammate.")
     candidates = await locked_rows(session, allowed, ids)
-    companies = await _ensure_companies(session, actor, [row for row in candidates if row.status in (*UNASSIGNED_STATUSES, "snoozed")])
+    companies = await ensure_companies(session, actor, [row for row in candidates if row.status in (*UNASSIGNED_STATUSES, "snoozed")])
     outcome = Outcome()
     # Creating companies committed, so the rows are locked again before they change.
     for row in await locked_rows(session, allowed, ids):
@@ -180,6 +204,7 @@ async def assign(session: AsyncSession, actor: Actor, allowed: set[str], ids: li
             continue
         row.company_id = row.company_id or companies.get(row.domain)
         row.status, row.assigned_ae_id, row.assigned_at, row.assign_synced_at, row.snoozed_until, row.updated_at = "assigned", ae_id, now, None, None, now
+        await prospect_queueing.on_assignment(session, row, now)
         outcome.changed += 1
     await session.commit()
     return outcome

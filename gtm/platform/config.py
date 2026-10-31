@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     studio_events_secret: str = ""
     # What Signado must send to /api/v1/signals/webhook/signado. Unset, that endpoint refuses everything.
     signado_webhook_secret: str = ""
+    # What agents must send to /api/v1/context/*. Unset, that API refuses everything.
+    crm_service_token: str = ""
     # Google Chat. The webhook is the demos space's until someone pastes one in Settings → Notifications. Outside
     # production, only the spaces listed here hear anything. The base is what webhook addresses must start with.
     google_chat_webhook_url: str = ""

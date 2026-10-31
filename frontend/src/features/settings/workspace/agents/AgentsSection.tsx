@@ -15,6 +15,7 @@ import { useDraft } from "@/features/settings/useDraft";
 import { IntentCard } from "./IntentCard";
 import { MotionCard } from "./MotionCard";
 import { RatesCard } from "./RatesCard";
+import { ProspectingCard } from "./ProspectingCard";
 import { SalesNavCard } from "./SalesNavCard";
 import { SlotsCard } from "./SlotsCard";
 
@@ -78,6 +79,7 @@ export function AgentsSection(_props: SectionProps) {
         description={view.connected ? "The CRM has credentials for Studio." : "Set STUDIO_API_TOKEN on the server. Until then, runs fail with a clear message and nothing is sent."}
       />
       <SlotsCard view={view} onSaved={onSaved} onOpenLog={() => log.current?.scrollIntoView({ behavior: "smooth" })} />
+      <ProspectingCard editable={view.can_edit} />
       {view.motions.map((motion) => (
         <MotionCard key={motion.motion} motion={motion} editable={view.can_edit} scheduleAllowed={view.schedule_allowed} onSaved={onSaved} onTest={(id, label) => setTesting({ motion: id, label })} />
       ))}

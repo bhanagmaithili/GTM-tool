@@ -224,8 +224,39 @@ async def test_saves_cant_go_on_before_theres_a_calibration_to_review(db_session
 async def test_config_starts_with_saves_off_and_the_specs_defaults(db_session):
     ae = await make_user(db_session, role="ae")
     found = await config.config_for(db_session, ae, "watchtower/0.2.0", NOW)
-    assert found.model_dump() == {"enabled": True, "saves_enabled": False, "save_cap": 10, "max_alert_pages": 3, "list_name": "Beacon Watch", "min_delay_s": 20, "max_delay_s": 45}
+    assert found.model_dump() == {"enabled": True, "saves_enabled": False, "save_cap": 50, "max_alert_pages": 3, "list_name": "Beacon Watch", "min_delay_s": 20, "max_delay_s": 45}
     assert (await db_session.get(SalesNavPersonRecord, ae)).last_client == "watchtower/0.2.0"
+
+
+async def test_an_ae_can_have_their_own_cap_and_blank_goes_back_to_the_default(db_session):
+    ae = await make_user(db_session, role="ae")
+    await config.save_person(db_session, ae, SalesNavPersonChange(save_cap=7), NOW)
+    assert (await config.config_for(db_session, ae, None, NOW)).save_cap == 7
+    # Changing something else leaves it alone.
+    await config.save_person(db_session, ae, SalesNavPersonChange(enabled=True), NOW)
+    assert (await config.config_for(db_session, ae, None, NOW)).save_cap == 7
+    await config.save_person(db_session, ae, SalesNavPersonChange(save_cap=None), NOW)
+    assert (await config.config_for(db_session, ae, None, NOW)).save_cap == 50
+
+
+def test_the_cap_is_always_a_positive_number():
+    person = lambda cap: SalesNavPersonRecord(save_cap=cap)  # noqa: E731
+    assert config.cap_for({"save_cap": 30}, None) == 30
+    assert config.cap_for({"save_cap": 30}, person(5)) == 5
+    assert config.cap_for({"save_cap": 0}, None) == 50
+    assert config.cap_for({"save_cap": "lots"}, person(-1)) == 50
+
+
+async def test_the_queue_follows_the_aes_own_cap(db_session):
+    ae = await make_user(db_session, role="ae")
+    company, _ = await account_with(db_session, "acme.com", owner=ae)
+    for index in range(4):
+        await make_prospect(db_session, company, title="VP Services", linkedin_url=f"https://linkedin.com/in/p{index}")
+    await watchlist.reconcile(db_session, NOW)
+    await queue.fill(db_session, NOW)
+    await on_the_list(db_session, ae)
+    await config.save_person(db_session, ae, SalesNavPersonChange(save_cap=2), NOW)
+    assert len(await queue.next_items(db_session, ae, None, NOW)) == 2
 
 
 async def test_the_queue_is_empty_until_saves_are_on_and_never_goes_over_the_cap(db_session):

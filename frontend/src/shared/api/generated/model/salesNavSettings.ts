@@ -28,7 +28,7 @@ export interface SalesNavSettings {
    */
   min_delay_s: number;
   /**
-   * @minimum 0
+   * @minimum 1
    * @maximum 100
    */
   save_cap: number;

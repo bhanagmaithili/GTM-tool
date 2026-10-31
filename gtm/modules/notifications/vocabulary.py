@@ -12,6 +12,8 @@ BACKLOG_FLOOR = "backlog.below_floor"
 PRE_EVENT = "event.pre_alert"
 CALIBRATION = "salesnav.calibration"
 DEMOS = "demos.digest"
+CONTACTS_THIN = "contacts.thin"
+CONTACTS_REVIEW = "contacts.to_review"
 DEMOS_RULE = "demos_tomorrow"
 DEMOS_SPACE = "demos_tomorrow"
 
@@ -46,5 +48,7 @@ EVENTS: dict[str, EventInfo] = {
     BACKLOG_FLOOR: EventInfo("The backlog is below its floor", "Checked weekly: unassigned sales backlog against the floor in Agents & Workflows.", ("unassigned", "floor", "url"), scheduled="weekly", sample={"unassigned": "120", "floor": "200", "url": ""}),
     PRE_EVENT: EventInfo("An event is coming up", "14 and 3 days before an event Beacon is going to.", ("event", "days", "date", "location", "count", "companies", "url"), sample={"event": "Example Summit", "days": "14", "date": "2026-11-14", "location": "Las Vegas", "count": "1", "companies": "Acme Example: Sponsor, Active, owner Dana", "url": ""}),
     CALIBRATION: EventInfo("A Watchtower calibration arrived", "An AE's extension sent its calibration, so someone can turn their saves on.", ("person", "url"), sample={"person": "Pravalika", "url": ""}),
+    CONTACTS_THIN: EventInfo("An account came up thin", "Prospecting finished, and the account doesn't have 3 ready contacts with a buyer and a champion.", ("company", "ready", "pending", "missing", "notes", "url"), sample={"company": "Acme Example", "ready": "2", "pending": "1", "missing": "a champion, 1 more ready contact", "notes": "Small services team.", "url": ""}),
+    CONTACTS_REVIEW: EventInfo("Contacts are waiting for review", "Checked daily: adjacent contacts on backlog accounts, waiting for someone to approve or reject them.", ("section", "total", "accounts", "url"), scheduled="daily", sample={"section": "Sales Account Sourcing", "total": "3", "accounts": "Acme Example: 2\nGlobex: 1", "url": ""}),
     DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily"),
 }

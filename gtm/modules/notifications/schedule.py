@@ -15,7 +15,8 @@ from gtm.modules.notifications import audience as who
 from gtm.modules.notifications import events, render, service
 from gtm.modules.notifications import settings as notification_settings
 from gtm.modules.notifications.models import NotificationRuleRecord, NotificationSendRecord, NotificationSettingsRecord
-from gtm.modules.notifications.vocabulary import BACKLOG_FLOOR, DEMOS, EVENTS
+from gtm.modules.notifications.vocabulary import BACKLOG_FLOOR, CONTACTS_REVIEW, DEMOS, EVENTS
+from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
@@ -33,6 +34,7 @@ DIGEST_SEPARATOR = "\n\n---\n\n"
 class Due:
     demos: bool = False
     backlog: int = 0
+    contacts_review: int = 0
     digests: int = 0
     rework: int = 0
     followups: int = 0
@@ -78,6 +80,25 @@ async def _backlog(session: AsyncSession, settings: NotificationSettingsRecord, 
         unassigned = await session.scalar(select(func.count()).select_from(_a).where(_a.section == "sales", _a.is_test.is_(False), _a.status.in_(UNASSIGNED_STATUSES))) or 0
         if unassigned < floor:
             details = {"section": "sales", "dedupe": f"backlog:{day}", "tokens": {"unassigned": str(unassigned), "floor": str(floor), "url": events.crm_url("/sales-sourcing?tab=backlog")}}
+            fired += await service.fire(session, rule, details, settings, now)
+    await session.commit()
+    return fired
+
+
+async def _contacts_review(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> int:
+    """One email per section, on the days someone's waiting to be looked at."""
+    fired = 0
+    for rule, day in await _due_rules(session, now, _r.event == CONTACTS_REVIEW):
+        rule.last_run_on = day
+        rows = (await session.execute(
+            select(_a.section, _a.company_name, func.count(ProspectRecord.id)).join(ProspectRecord, ProspectRecord.company_id == _a.company_id)
+            .where(_a.is_test.is_(False), _a.status.in_(UNASSIGNED_STATUSES), ProspectRecord.prospect_status == "pending_review", ProspectRecord.do_not_contact.is_(False))
+            .group_by(_a.section, _a.company_name).order_by(_a.section, func.lower(_a.company_name))
+        )).all()  # fmt: skip
+        for section in {row.section for row in rows}:
+            mine = [row for row in rows if row.section == section]
+            path = "/partner-sourcing?tab=backlog" if section == "partner" else "/sales-sourcing?tab=backlog"
+            details = {"section": section, "dedupe": f"contacts-review:{section}:{day}", "tokens": {"section": events.SECTION_LABELS.get(section, section), "total": str(sum(row[2] for row in mine)), "accounts": "\n".join(f"{row.company_name}: {row[2]}" for row in mine), "url": events.crm_url(path)}}
             fired += await service.fire(session, rule, details, settings, now)
     await session.commit()
     return fired
@@ -173,5 +194,5 @@ async def run_due(session: AsyncSession, now: datetime) -> Due:
     settings = await notification_settings.load(session)
     await session.commit()
     return Due(
-        demos=await _demos(session, settings, now), backlog=await _backlog(session, settings, now), digests=await _digests(session, now), rework=await _rework(session, settings, now), followups=await _followups(session, settings, now),
+        demos=await _demos(session, settings, now), backlog=await _backlog(session, settings, now), contacts_review=await _contacts_review(session, settings, now), digests=await _digests(session, now), rework=await _rework(session, settings, now), followups=await _followups(session, settings, now),
     )  # fmt: skip

@@ -11,7 +11,7 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +26,10 @@ from gtm.modules.intent import sweep as intent_sweep
 from gtm.modules.intent import watchlist as intent_watchlist
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
 from gtm.modules.notifications import events as notification_events
+from gtm.modules.prospect_runs import payload as prospect_payload
+from gtm.modules.prospect_runs import planning as prospect_planning
+from gtm.modules.prospect_runs import results as prospect_results
+from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.sourcing import backlog, ingest, known, loop, past_context, review
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioRunRecord
@@ -134,17 +138,23 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
     run.workflow_id = workflow_id
     if not workflow_id:
         _fail(run, f"The {run.job_slot} slot has no Studio ID.", now)
+        if run.job_slot == PROSPECT_SLOT:
+            await prospect_results.note_failure(session, run)
         return
     try:
         if run.job_slot == INTENT_SLOT:
             payload = await intent_payload.build(session, run, now)
         elif run.job_slot == event_sweeps.SLOT:
             payload = await event_sweeps.build_payload(session, run, now.date())
+        elif run.job_slot == PROSPECT_SLOT:
+            payload = await prospect_payload.build(session, run, now)
         else:
             payload = await build_payload(session, run, now.date())
         run.execution_id = await studio.start(workflow_id, payload)
     except StudioError as exc:
         _fail(run, str(exc), now)
+        if run.job_slot == PROSPECT_SLOT:
+            await prospect_results.note_failure(session, run)
         return
     run.status, run.started_at, run.error = "running", now, None
     if "known_domains" in payload:
@@ -181,6 +191,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         return
     if run.job_slot == event_sweeps.SLOT:
         await event_sweeps.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
+        return
+    if run.job_slot == PROSPECT_SLOT:
+        await prospect_results.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     tally: ingest.Tally | None = None
     if output and run.ingested_at is None:
@@ -228,8 +241,9 @@ async def _claim(session: AsyncSession, run_id: uuid.UUID, status: str) -> Studi
     return await session.scalar(select(StudioRunRecord).where(StudioRunRecord.id == run_id, StudioRunRecord.status == status).with_for_update(skip_locked=True).execution_options(populate_existing=True))
 
 
-async def _each(session: AsyncSession, status: str, work: Any) -> int:
-    ids = (await session.scalars(select(StudioRunRecord.id).where(StudioRunRecord.status == status).order_by(StudioRunRecord.queued_at).limit(_BATCH))).all()
+async def _each(session: AsyncSession, status: str, work: Any, *, due_by: datetime) -> int:
+    # A backfill's runs are queued for later, so one big one doesn't start all at once.
+    ids = (await session.scalars(select(StudioRunRecord.id).where(StudioRunRecord.status == status, or_(StudioRunRecord.job_slot != PROSPECT_SLOT, StudioRunRecord.queued_at <= due_by)).order_by(StudioRunRecord.queued_at).limit(_BATCH))).all()
     await session.commit()
     done = 0
     for run_id in ids:
@@ -255,6 +269,8 @@ async def _give_up_on_stale(session: AsyncSession, now: datetime) -> None:
     for run in stale:
         run.status, run.ended_at, run.error = "failed", now, "The CRM couldn't process this run, so it stopped trying. The worker logs have the error."
         await notification_events.run_finished(session, run, failed=True, now=now)
+        if run.job_slot == PROSPECT_SLOT:
+            await prospect_results.note_failure(session, run)
     await session.commit()
 
 
@@ -305,8 +321,9 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     await watch_queue.nightly_if_due(session, current)
     planned = await intent_schedule.plan_if_due(session, current, allowed=schedule_allowed(), sweep=intent_sweep.run)
     await event_sweeps.plan_due(session, current, allowed=schedule_allowed())
-    started = await _each(session, "queued", lambda run: _start(session, run, client, current))
-    polled = await _each(session, "running", lambda run: _poll(session, run, client, current))
+    await prospect_planning.plan_backlogged(session, current, allowed=schedule_allowed())
+    started = await _each(session, "queued", lambda run: _start(session, run, client, current), due_by=current)
+    polled = await _each(session, "running", lambda run: _poll(session, run, client, current), due_by=current)
     await _give_up_on_stale(session, current)
     await intent_schedule.release_finished(session)
     reviewing = await loop.tick(session, client, current)

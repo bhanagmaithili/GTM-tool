@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,6 +59,28 @@ class ProspectRecord(Base):
     marketing_channel: Mapped[str | None] = mapped_column(String)
     enrichment_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     enriched_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    # Prospecting (spec 20.5).
+    buying_role: Mapped[str | None] = mapped_column(String)
+    persona_match: Mapped[str | None] = mapped_column(String)
+    prospect_status: Mapped[str | None] = mapped_column(String)
+    email_grade: Mapped[str | None] = mapped_column(String)
+    email_source: Mapped[str | None] = mapped_column(String)
+    email_status: Mapped[str] = mapped_column(String, default="unknown")
+    phone_type: Mapped[str | None] = mapped_column(String)
+    phone_source: Mapped[str | None] = mapped_column(String)
+    phone_status: Mapped[str] = mapped_column(String, default="unknown")
+    role_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    prospected_at: Mapped[datetime | None] = mapped_column(DateTime)
+    prospect_run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("studio_run_log.id", ondelete="SET NULL"))
+    rank: Mapped[int | None] = mapped_column(Integer)
+    why_this_person: Mapped[str | None] = mapped_column(Text)
+    evidence_url: Mapped[str | None] = mapped_column(Text)
+    do_not_contact: Mapped[bool] = mapped_column(Boolean, default=False)
+    do_not_contact_reason: Mapped[str | None] = mapped_column(Text)
+    do_not_contact_at: Mapped[datetime | None] = mapped_column(DateTime)
+    prospect_suppressed_until: Mapped[date | None] = mapped_column(Date)
+
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)
     version: Mapped[int] = mapped_column(Integer, default=1)

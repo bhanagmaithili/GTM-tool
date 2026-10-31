@@ -45,6 +45,8 @@ class SalesNavPersonRecord(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     saves_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Their own daily limit. Empty uses the org default (spec 14.3).
+    save_cap: Mapped[int | None] = mapped_column(Integer)
     calibration: Mapped[Any] = mapped_column(JSONB)
     calibration_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime)

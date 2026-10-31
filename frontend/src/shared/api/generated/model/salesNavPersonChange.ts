@@ -5,9 +5,12 @@
  * OpenAPI spec version: 2
  */
 import type { SalesNavPersonChangeEnabled } from './salesNavPersonChangeEnabled';
+import type { SalesNavPersonChangeSaveCap } from './salesNavPersonChangeSaveCap';
 import type { SalesNavPersonChangeSavesEnabled } from './salesNavPersonChangeSavesEnabled';
 
 export interface SalesNavPersonChange {
   enabled?: SalesNavPersonChangeEnabled;
+  /** Send null to go back to the org default. */
+  save_cap?: SalesNavPersonChangeSaveCap;
   saves_enabled?: SalesNavPersonChangeSavesEnabled;
 }

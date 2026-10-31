@@ -63,8 +63,8 @@ export function SalesNavCard() {
       <SettingRow label="Extension" description="Off stops saves and alerts for everyone at once.">
         <Switch checked={draft.enabled} disabled={!editable} label={draft.enabled ? "On" : "Off"} onChange={(enabled) => patch({ enabled })} />
       </SettingRow>
-      <SettingRow label="Saves a day, per AE" description="Counted over the last 24 hours.">
-        <NumberField label="Saves a day, per AE" value={draft.save_cap} min={0} max={100} disabled={!editable} onChange={(save_cap) => patch({ save_cap })} />
+      <SettingRow label="Saves a day, per AE" description="The default, counted over the last 24 hours. Give someone their own number in the table below.">
+        <NumberField label="Saves a day, per AE" value={draft.save_cap} min={1} max={100} disabled={!editable} onChange={(save_cap) => patch({ save_cap })} />
       </SettingRow>
       <SettingRow label="Alert pages to read" description="It stops sooner, at the last alert it has seen.">
         <NumberField label="Alert pages to read" value={draft.max_alert_pages} min={1} max={10} disabled={!editable} onChange={(max_alert_pages) => patch({ max_alert_pages })} />

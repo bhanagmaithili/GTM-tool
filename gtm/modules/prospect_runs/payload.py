@@ -1,0 +1,62 @@
+"""What the prospecting workflow is told (spec 20.3)."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.integrations.studio import StudioError
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.prospect_runs.vocabulary import MIN_READY, TARGET_COUNT
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences.rules import contact_stop
+from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
+
+_a = SourcingAccountRecord
+DO_NOT_REACH = frozenset({"do_not_contact", "unsubscribed"})
+
+
+def is_suppressed(contact: Any, today: date) -> bool:
+    """Do not contact, or rejected and still inside its 180 days."""
+    if contact.do_not_contact or contact_stop(contact) in DO_NOT_REACH:
+        return True
+    return contact.prospect_status == "rejected" and contact.prospect_suppressed_until is not None and contact.prospect_suppressed_until >= today
+
+
+async def latest_research(session: AsyncSession, company_id: uuid.UUID) -> SourcingAccountRecord | None:
+    return await session.scalar(select(_a).where(_a.company_id == company_id, _a.is_test.is_(False)).order_by(_a.updated_at.desc().nulls_last(), _a.created_at.desc()).limit(1))
+
+
+async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
+    request = run.request or {}
+    company = await session.get(AccountRecord, uuid.UUID(str(request.get("company_id"))))
+    if company is None or company.deleted_at is not None:
+        raise StudioError("That company was deleted before prospecting started.")
+    row = await latest_research(session, company.id)
+    research = row.research if row is not None and isinstance(row.research, dict) else {}
+    contacts = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company.id).order_by(ProspectRecord.created_at))).all()
+    today = now.date()
+    suppressed = [contact for contact in contacts if is_suppressed(contact, today)]
+    return {
+        "mode": request.get("mode"),
+        "company_id": str(company.id),
+        "company_name": company.name,
+        "domain": company.domain,
+        "linkedin_company_url": research.get("linkedin_company_url") or research.get("linkedin_url"),
+        "bucket": research.get("bucket"),
+        "motion": row.motion if row is not None else None,
+        "lead_package": row.lead_package if row is not None else None,
+        "personas": research.get("personas") if isinstance(research.get("personas"), list) else [],
+        "existing_contacts": [
+            {"contact_id": str(contact.id), "name": contact.name, "title": contact.title, "email": contact.email, "linkedin_url": contact.linkedin_url, "buying_role": contact.buying_role, "prospect_status": contact.prospect_status}
+            for contact in contacts if contact not in suppressed
+        ],
+        "suppressed_linkedin_urls": [contact.linkedin_url for contact in suppressed if contact.linkedin_url],
+        "suppressed_emails": [contact.email for contact in suppressed if contact.email],
+        "target_count": TARGET_COUNT,
+        "min_count": MIN_READY,
+        "contact_id": request.get("contact_id"),
+    }  # fmt: skip

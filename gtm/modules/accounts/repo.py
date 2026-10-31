@@ -91,10 +91,12 @@ def visible_accounts() -> Select[tuple[AccountRecord]]:
     hidden_clickup = AccountRecord.enrichment_sources.contains(
         {"clickup_import": {"hidden_from_account_sourcing": True}}
     )
+    # Made so a backlog account's contacts have somewhere to go. It joins the list when someone owns it.
+    hidden_backlog = AccountRecord.enrichment_sources.contains({"studio_research": {"hidden_until_assigned": True}})
     has_deal = exists().where(_deals.c.company_id == AccountRecord.id)
     return select(AccountRecord).where(
         AccountRecord.deleted_at.is_(None),
-        or_(AccountRecord.enrichment_sources.is_(None), ~hidden_clickup, assigned),
+        or_(AccountRecord.enrichment_sources.is_(None), and_(~hidden_clickup, ~hidden_backlog), assigned),
         or_(
             AccountRecord.sourcing_batch_id.is_not(None),
             AccountRecord.enrichment_sources.contains({"prospect_import_placeholder": {}}),

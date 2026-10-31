@@ -83,7 +83,7 @@ class CalibrationBody(BaseModel):
 
 class SalesNavSettings(BaseModel):
     enabled: bool
-    save_cap: int = Field(ge=0, le=100)
+    save_cap: int = Field(ge=1, le=100)
     max_alert_pages: int = Field(ge=1, le=10)
     list_name: str = Field(min_length=1, max_length=100)
     min_delay_s: int = Field(ge=5, le=600)
@@ -94,6 +94,7 @@ class SalesNavPersonView(BaseModel):
     user: PersonRef
     enabled: bool
     saves_enabled: bool
+    save_cap: int | None = Field(default=None, description="Their own limit. Empty uses the org default.")
     last_sync_at: UtcDatetime | None = None
     last_client: str | None = None
     alerts_read: int = Field(default=0, description="In the last sync.")
@@ -117,6 +118,7 @@ class SalesNavOverview(BaseModel):
 class SalesNavPersonChange(BaseModel):
     enabled: bool | None = None
     saves_enabled: bool | None = None
+    save_cap: int | None = Field(default=None, ge=1, le=100, description="Send null to go back to the org default.")
 
 
 class FillResult(BaseModel):

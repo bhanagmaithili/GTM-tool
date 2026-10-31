@@ -8,6 +8,7 @@ import type { SalesNavPersonViewCalibrationAt } from './salesNavPersonViewCalibr
 import type { SalesNavPersonViewLastClient } from './salesNavPersonViewLastClient';
 import type { SalesNavPersonViewLastError } from './salesNavPersonViewLastError';
 import type { SalesNavPersonViewLastSyncAt } from './salesNavPersonViewLastSyncAt';
+import type { SalesNavPersonViewSaveCap } from './salesNavPersonViewSaveCap';
 import type { PersonRef } from './personRef';
 
 export interface SalesNavPersonView {
@@ -20,6 +21,8 @@ export interface SalesNavPersonView {
   last_error?: SalesNavPersonViewLastError;
   last_sync_at?: SalesNavPersonViewLastSyncAt;
   pending?: number;
+  /** Their own limit. Empty uses the org default. */
+  save_cap?: SalesNavPersonViewSaveCap;
   saved_total?: number;
   saves_enabled: boolean;
   saves_today?: number;

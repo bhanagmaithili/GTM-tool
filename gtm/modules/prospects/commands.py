@@ -34,7 +34,11 @@ _LINKEDIN = re.compile(r"^(https?://)?([a-z0-9-]+\.)*linkedin\.com/\S+$", re.IGN
 TRACKED = ("first_name", "last_name", "title", "seniority", "email", "phone", "linkedin_url", "timezone")
 # Enrichment fills these when empty, or refreshes values a provider set before.
 ENRICHABLE = ("email", "phone", "title", "seniority", "linkedin_url", "timezone")
-ENRICHMENT_SOURCES = frozenset({"apollo", "demo", "hunter", "prospeo"})
+ENRICHMENT_SOURCES = frozenset({"apollo", "demo", "hunter", "prospeo", "studio"})
+
+
+def is_email(value: str) -> bool:
+    return bool(_EMAIL.match(value))
 
 
 def mark_provenance(p: ProspectRecord, fields: list[str], source: str, by: uuid.UUID | None = None) -> None:

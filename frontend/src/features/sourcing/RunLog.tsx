@@ -8,7 +8,7 @@ import { RUN_STATUS_LABEL, runFacts, runSummary, runTone } from "./runLabels";
 
 const PAGE = 20;
 
-const SLOT_LABEL: Record<string, string> = { "intent.tracking": "Intent", "events.participation": "Events" };
+const SLOT_LABEL: Record<string, string> = { "intent.tracking": "Intent", "events.participation": "Events", prospecting: "Prospecting" };
 
 function RunEntry({ run }: { run: RunRead }) {
   const [open, setOpen] = useState(false);

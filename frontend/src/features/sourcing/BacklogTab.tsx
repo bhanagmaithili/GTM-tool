@@ -9,6 +9,7 @@ import { formatDay, formatNumber } from "@/shared/lib/format";
 import { Badge, Button, DataTable, EmptyState, ErrorState, Pagination, SearchInput, Segmented, Select, Skeleton, Tag, Toolbar } from "@/shared/ui";
 import { AccountPanel } from "./AccountPanel";
 import { ActionItemsCard, AssignButton, SetAsideDialog } from "./BacklogActions";
+import { ContactsCell, ThinAccountsCard } from "./BacklogContacts";
 import { LinkedText } from "./LinkedText";
 import { tierColor } from "./runLabels";
 
@@ -32,6 +33,7 @@ const COLUMNS: ColumnDef<BacklogRow, unknown>[] = [
       </div>
     ),
   },
+  { id: "contacts", header: "Contacts", cell: ({ row }) => <ContactsCell row={row.original} /> },
   { id: "motion", header: "Motion", cell: ({ row }) => row.original.motion },
   { id: "tier", header: "Tier", cell: ({ row }) => (row.original.tier ? <Tag color={tierColor(row.original.tier)}>{row.original.tier}</Tag> : NONE) },
   { id: "icp_fit", header: "ICP fit", cell: ({ row }) => (row.original.icp_fit === null ? NONE : <span className="tabular-nums">{row.original.icp_fit}/10</span>) },
@@ -89,6 +91,7 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
   return (
     <>
       <ActionItemsCard items={data.action_items} />
+      <ThinAccountsCard items={data.thin_accounts ?? []} onOpen={setOpen} />
       {data.window.open ? (
         <p role="status" className="mx-4 mt-3 flex items-center gap-2 rounded-md bg-tag-blue-bg px-3 py-2 text-xs text-tag-blue-fg md:mx-6">
           <CalendarClock aria-hidden className="size-4 shrink-0" />

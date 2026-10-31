@@ -154,6 +154,93 @@
         "title": "AccessView",
         "type": "object"
       },
+      "AccountContacts": {
+        "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/BacklogContact"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "prospected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospected At"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "finding",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "thin": {
+            "title": "Thin",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "error",
+          "ready",
+          "pending",
+          "thin",
+          "missing",
+          "notes",
+          "prospected_at",
+          "contacts"
+        ],
+        "title": "AccountContacts",
+        "type": "object"
+      },
       "AccountDetail": {
         "properties": {
           "account_status": {
@@ -2516,6 +2603,21 @@
         "title": "AddCompaniesResult",
         "type": "object"
       },
+      "AddContact": {
+        "properties": {
+          "linkedin_url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Linkedin Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "linkedin_url"
+        ],
+        "title": "AddContact",
+        "type": "object"
+      },
       "AddPeopleRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3728,6 +3830,263 @@
         "title": "AttainmentRow",
         "type": "object"
       },
+      "BackfillPreview": {
+        "properties": {
+          "accounts": {
+            "description": "Backlog and assigned accounts with fewer than 3 ready contacts.",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "connected": {
+            "description": "Whether the prospecting slot is set up, so a backfill can run.",
+            "title": "Connected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accounts",
+          "connected"
+        ],
+        "title": "BackfillPreview",
+        "type": "object"
+      },
+      "BackfillResult": {
+        "properties": {
+          "hours": {
+            "description": "Roughly how long it takes, at 20 accounts an hour.",
+            "title": "Hours",
+            "type": "number"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued",
+          "hours"
+        ],
+        "title": "BackfillResult",
+        "type": "object"
+      },
+      "BacklogContact": {
+        "properties": {
+          "buying_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buying Role"
+          },
+          "conflicts": {
+            "description": "Where Studio disagrees with something a person set. The person's value stays.",
+            "items": {
+              "$ref": "#/components/schemas/ContactConflict"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "do_not_contact": {
+            "title": "Do Not Contact",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Grade"
+          },
+          "email_sendable": {
+            "description": "Graded A or B, and hasn't bounced. Anything else is kept, and never sent to.",
+            "title": "Email Sendable",
+            "type": "boolean"
+          },
+          "email_status": {
+            "title": "Email Status",
+            "type": "string"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "persona_match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persona Match"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "phone_status": {
+            "title": "Phone Status",
+            "type": "string"
+          },
+          "phone_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Type"
+          },
+          "prospect_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Status"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "role_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Verified At"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "why_this_person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why This Person"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "email",
+          "email_grade",
+          "email_status",
+          "email_sendable",
+          "phone",
+          "phone_type",
+          "phone_status",
+          "linkedin_url",
+          "timezone",
+          "buying_role",
+          "persona_match",
+          "prospect_status",
+          "rank",
+          "why_this_person",
+          "evidence_url",
+          "role_verified_at",
+          "do_not_contact",
+          "conflicts"
+        ],
+        "title": "BacklogContact",
+        "type": "object"
+      },
       "BacklogOverview": {
         "properties": {
           "action_items": {
@@ -3764,6 +4123,14 @@
           "snoozed": {
             "title": "Snoozed",
             "type": "integer"
+          },
+          "thin_accounts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ThinAccount"
+            },
+            "title": "Thin Accounts",
+            "type": "array"
           },
           "unassigned": {
             "title": "Unassigned",
@@ -3857,6 +4224,32 @@
           "company_name": {
             "title": "Company Name",
             "type": "string"
+          },
+          "contacts_pending": {
+            "default": 0,
+            "title": "Contacts Pending",
+            "type": "integer"
+          },
+          "contacts_ready": {
+            "default": 0,
+            "title": "Contacts Ready",
+            "type": "integer"
+          },
+          "contacts_state": {
+            "default": "waiting",
+            "enum": [
+              "waiting",
+              "finding",
+              "done",
+              "failed"
+            ],
+            "title": "Contacts State",
+            "type": "string"
+          },
+          "contacts_thin": {
+            "default": false,
+            "title": "Contacts Thin",
+            "type": "boolean"
           },
           "days_in_backlog": {
             "anyOf": [
@@ -6410,6 +6803,82 @@
           "domain"
         ],
         "title": "CompanyToAdd",
+        "type": "object"
+      },
+      "ContactConflict": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "ours": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ours"
+          },
+          "studio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studio"
+          }
+        },
+        "required": [
+          "field",
+          "ours",
+          "studio"
+        ],
+        "title": "ContactConflict",
+        "type": "object"
+      },
+      "ContactReview": {
+        "properties": {
+          "buying_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "economic_buyer",
+                  "champion",
+                  "second_budget",
+                  "signer",
+                  "adjacent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buying Role"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approve",
+                  "reject"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          }
+        },
+        "title": "ContactReview",
         "type": "object"
       },
       "CostLine": {
@@ -10706,6 +11175,24 @@
           }
         },
         "title": "FillResult",
+        "type": "object"
+      },
+      "FindStarted": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued",
+          "detail"
+        ],
+        "title": "FindStarted",
         "type": "object"
       },
       "FirstMeeting": {
@@ -25647,6 +26134,20 @@
             ],
             "title": "Enabled"
           },
+          "save_cap": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send null to go back to the org default.",
+            "title": "Save Cap"
+          },
           "saves_enabled": {
             "anyOf": [
               {
@@ -25730,6 +26231,18 @@
             "title": "Pending",
             "type": "integer"
           },
+          "save_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Their own limit. Empty uses the org default.",
+            "title": "Save Cap"
+          },
           "saved_total": {
             "default": 0,
             "title": "Saved Total",
@@ -25794,7 +26307,7 @@
           },
           "save_cap": {
             "maximum": 100.0,
-            "minimum": 0.0,
+            "minimum": 1.0,
             "title": "Save Cap",
             "type": "integer"
           }
@@ -29917,6 +30430,49 @@
           "kinds"
         ],
         "title": "Template",
+        "type": "object"
+      },
+      "ThinAccount": {
+        "description": "Prospecting has been, and it isn't ready for a rep: fewer than 3 ready contacts, or no buyer or champion.",
+        "properties": {
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "company_name",
+          "domain",
+          "ready",
+          "pending",
+          "missing"
+        ],
+        "title": "ThinAccount",
         "type": "object"
       },
       "ThreadCreate": {
@@ -43562,6 +44118,209 @@
         ]
       }
     },
+    "/api/v2/sourcing/backlog/{account_id}/contacts": {
+      "get": {
+        "operationId": "get_backlog_contacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountContacts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Backlog Contacts",
+        "tags": [
+          "sourcing"
+        ]
+      },
+      "post": {
+        "description": "Add someone by their LinkedIn address, say from Sales Navigator. Studio fills in the rest.",
+        "operationId": "add_backlog_contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddContact"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountContacts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Backlog Contact",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/backlog/{account_id}/contacts/find": {
+      "post": {
+        "description": "Run prospecting on this account now, or check its people again if it's been done before.",
+        "operationId": "find_backlog_contacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Backlog Contacts",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/backlog/{account_id}/contacts/{contact_id}": {
+      "patch": {
+        "description": "Approve, reject (they stay out for 180 days), or change their buying role.",
+        "operationId": "review_backlog_contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountContacts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Backlog Contact",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
     "/api/v2/sourcing/badges": {
       "get": {
         "description": "The sidebar's counts. A section this person can't see counts nothing.",
@@ -43721,6 +44480,47 @@
           }
         },
         "summary": "Get Sourcing Overview",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/prospecting/backfill": {
+      "get": {
+        "operationId": "get_prospecting_backfill",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackfillPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Prospecting Backfill",
+        "tags": [
+          "sourcing"
+        ]
+      },
+      "post": {
+        "description": "Prospect all backlog and assigned accounts with fewer than 3 ready contacts, 20 an hour.",
+        "operationId": "start_prospecting_backfill",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackfillResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start Prospecting Backfill",
         "tags": [
           "sourcing"
         ]

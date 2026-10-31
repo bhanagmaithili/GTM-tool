@@ -6,6 +6,7 @@
  */
 import type { ActionItem } from './actionItem';
 import type { BacklogOverviewSection } from './backlogOverviewSection';
+import type { ThinAccount } from './thinAccount';
 import type { AssignmentWindow } from './assignmentWindow';
 
 export interface BacklogOverview {
@@ -16,6 +17,7 @@ export interface BacklogOverview {
   floor: number;
   section: BacklogOverviewSection;
   snoozed: number;
+  thin_accounts?: ThinAccount[];
   unassigned: number;
   window: AssignmentWindow;
 }

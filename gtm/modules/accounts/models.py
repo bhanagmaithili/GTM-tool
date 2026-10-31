@@ -79,6 +79,12 @@ class AccountRecord(Base):
     created_by_name: Mapped[str | None] = mapped_column(String)
 
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Prospecting (spec section 20): when its people were last looked for, and how that went.
+    prospected_at: Mapped[datetime | None] = mapped_column(DateTime)
+    prospect_state: Mapped[str | None] = mapped_column(String)
+    prospect_missing_roles: Mapped[list[str] | None] = mapped_column(JSONB)
+    prospect_notes: Mapped[str | None] = mapped_column(Text)
+    prospect_error: Mapped[str | None] = mapped_column(Text)
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)

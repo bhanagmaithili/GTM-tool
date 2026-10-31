@@ -16,6 +16,13 @@ export function runSummary(run: RunRead): string {
     if (typeof counts.participations !== "number") return run.status === "failed" ? "Failed before finding anything" : "Finished";
     return `Found ${counts.participations}, ${counts.new ?? 0} new`;
   }
+  if (run.job_slot === "prospecting") {
+    const company = typeof counts.company === "string" ? counts.company : "";
+    if (run.status === "running") return company ? `Finding contacts at ${company}` : "Finding contacts";
+    if (typeof counts.created !== "number") return run.status === "failed" ? "Failed before finding anyone" : "Finished";
+    const review = typeof counts.to_review === "number" && counts.to_review ? `, ${counts.to_review} to review` : "";
+    return `${company ? `${company}: ` : ""}${counts.created} new, ${counts.updated ?? 0} updated${review}`;
+  }
   if (run.status === "running") return `Researching, target ${run.target_qualified ?? "?"}`;
   const qualified = typeof counts.qualified_count === "number" ? counts.qualified_count : null;
   if (qualified === null) return run.status === "failed" ? "Failed before finding anything" : "Finished";

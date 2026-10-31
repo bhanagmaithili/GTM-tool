@@ -235,6 +235,10 @@ class BacklogRow(BaseModel):
     dismissed_reason: str | None
     high_intent: bool
     returning: bool
+    contacts_ready: int = 0
+    contacts_pending: int = 0
+    contacts_thin: bool = False
+    contacts_state: Literal["waiting", "finding", "done", "failed"] = "waiting"
 
 
 class BacklogPage(BaseModel):
@@ -260,6 +264,17 @@ class ActionItem(BaseModel):
     suggested_ae: PersonRef | None
 
 
+class ThinAccount(BaseModel):
+    """Prospecting has been, and it isn't ready for a rep: fewer than 3 ready contacts, or no buyer or champion."""
+
+    id: uuid.UUID
+    company_name: str
+    domain: str
+    ready: int
+    pending: int
+    missing: list[str]
+
+
 class AssignmentWindow(BaseModel):
     open: bool = Field(description="It's within two weeks of the quarter's end, so it's time to assign the backlog.")
     quarter: str
@@ -277,6 +292,7 @@ class BacklogOverview(BaseModel):
     below_floor: bool
     window: AssignmentWindow
     action_items: list[ActionItem]
+    thin_accounts: list[ThinAccount] = []
 
 
 class SourcingBadges(BaseModel):

@@ -15,7 +15,7 @@ from gtm.modules.intent.schedule import settings_of as intent_settings_of
 from gtm.modules.intent.vocabulary import MQL_STAGE
 from gtm.modules.sourcing.models import SourcingSettingsRecord
 from gtm.modules.sourcing.settings import load as load_settings
-from gtm.modules.watchtower.config import settings_of
+from gtm.modules.watchtower.config import cap_for, settings_of
 from gtm.modules.watchtower.matching import clip
 from gtm.modules.watchtower.models import SalesNavPersonRecord, SalesNavQueueRecord
 from gtm.modules.watchtower.schemas import FillResult, QueueItem
@@ -87,7 +87,7 @@ async def next_items(session: AsyncSession, user_id: uuid.UUID, limit: int | Non
     person = await session.get(SalesNavPersonRecord, user_id)
     if not settings["enabled"] or person is None or not person.enabled or not person.saves_enabled:
         return []
-    room = int(settings["save_cap"]) - await saves_today(session, user_id, now)
+    room = cap_for(settings, person) - await saves_today(session, user_id, now)
     if room <= 0:
         return []
     rows = (await session.scalars(select(_q).where(_q.ae_user_id == user_id, _q.status == "pending").order_by(_q.created_at, _q.id).limit(min(limit, room) if limit else room))).all()

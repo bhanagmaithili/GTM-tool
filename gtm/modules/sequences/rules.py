@@ -36,6 +36,8 @@ TOUCHES = ("email", "call", "linkedin", "whatsapp")
 
 def contact_stop(row: Any) -> str | None:
     """Why this prospect must get no more outreach (a STOP_REASONS key), from their own record."""
+    if getattr(row, "do_not_contact", False):
+        return "do_not_contact"
     disposition, status = (row.call_disposition or "").lower(), (row.account_status or "").lower()
     funnel, email, linkedin = (row.sequence_status or "").lower(), (row.instantly_status or "").lower(), (row.linkedin_status or "").lower()
     if disposition == "do_not_contact_dnc" or status == "dnd":

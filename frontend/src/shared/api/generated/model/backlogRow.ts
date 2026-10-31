@@ -7,6 +7,7 @@
 import type { BacklogRowAssignedAe } from './backlogRowAssignedAe';
 import type { BacklogRowAssignedAt } from './backlogRowAssignedAt';
 import type { BacklogRowCompanyId } from './backlogRowCompanyId';
+import type { BacklogRowContactsState } from './backlogRowContactsState';
 import type { BacklogRowDaysInBacklog } from './backlogRowDaysInBacklog';
 import type { BacklogRowDismissedReason } from './backlogRowDismissedReason';
 import type { BacklogRowIcpFit } from './backlogRowIcpFit';
@@ -23,6 +24,10 @@ export interface BacklogRow {
   assigned_at: BacklogRowAssignedAt;
   company_id: BacklogRowCompanyId;
   company_name: string;
+  contacts_pending?: number;
+  contacts_ready?: number;
+  contacts_state?: BacklogRowContactsState;
+  contacts_thin?: boolean;
   days_in_backlog: BacklogRowDaysInBacklog;
   dismissed_reason: BacklogRowDismissedReason;
   domain: string;

@@ -4,7 +4,7 @@ import type { SalesNavOverview, SalesNavPersonView } from "@/shared/api/generate
 import { saveSalesnavPerson, useGetSalesnavCalibration } from "@/shared/api/generated/watchtower/watchtower";
 import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
-import { Button, Dialog, ErrorState, Skeleton, Switch, Tooltip, toast } from "@/shared/ui";
+import { Button, Dialog, ErrorState, Input, Skeleton, Switch, Tooltip, toast } from "@/shared/ui";
 
 function CalibrationDialog({ person, onClose }: { person: SalesNavPersonView | null; onClose: () => void }) {
   const query = useGetSalesnavCalibration(person?.user.id ?? "", { query: { enabled: Boolean(person) } });
@@ -21,7 +21,7 @@ function CalibrationDialog({ person, onClose }: { person: SalesNavPersonView | n
 export function SalesNavPeople({ view, onSaved }: { view: SalesNavOverview; onSaved: (next: SalesNavOverview) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [calibration, setCalibration] = useState<SalesNavPersonView | null>(null);
-  const change = async (person: SalesNavPersonView, body: { enabled?: boolean; saves_enabled?: boolean }) => {
+  const change = async (person: SalesNavPersonView, body: { enabled?: boolean; saves_enabled?: boolean; save_cap?: number | null }) => {
     setBusy(person.user.id);
     try {
       onSaved(await saveSalesnavPerson(person.user.id, body));
@@ -36,7 +36,7 @@ export function SalesNavPeople({ view, onSaved }: { view: SalesNavOverview; onSa
       <table className="w-full min-w-[46rem] text-left text-sm">
         <thead className="text-xs text-fg-muted">
           <tr>
-            {["AE", "On", "Saves", "Last sync", "Last sync read", "Stored", "Saved today", "Errors today", "Waiting", "Calibration"].map((label) => (
+            {["AE", "On", "Saves", "Saves a day", "Last sync", "Last sync read", "Stored", "Saved today", "Errors today", "Waiting", "Calibration"].map((label) => (
               <th key={label} scope="col" className="px-4 py-2 font-normal whitespace-nowrap first:pl-4">
                 {label}
               </th>
@@ -62,6 +62,24 @@ export function SalesNavPeople({ view, onSaved }: { view: SalesNavOverview; onSa
                       </span>
                     </Tooltip>
                   )}
+                </td>
+                <td className="px-4 py-2">
+                  <Input
+                    key={person.save_cap ?? "default"}
+                    type="number"
+                    min={1}
+                    max={100}
+                    aria-label={`Saves a day for ${person.user.name}`}
+                    placeholder={String(view.settings.save_cap)}
+                    defaultValue={person.save_cap ?? ""}
+                    disabled={off}
+                    onBlur={(event) => {
+                      const typed = event.target.value.trim();
+                      const next = typed ? Number(typed) : null;
+                      if (next !== (person.save_cap ?? null)) void change(person, { save_cap: next });
+                    }}
+                    className="h-8 w-20"
+                  />
                 </td>
                 <td className="px-4 py-2 whitespace-nowrap text-fg-muted">{person.last_sync_at ? formatRelative(person.last_sync_at) : "Never"}</td>
                 <td className="px-4 py-2 tabular-nums">{person.alerts_read}</td>
