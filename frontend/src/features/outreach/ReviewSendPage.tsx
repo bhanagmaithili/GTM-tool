@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -127,6 +128,14 @@ export default function ReviewSendPage() {
         {nothing ? <EmptyState title="Nothing waiting" description="Campaign steps land here as they come due, and a task appears here when an account's assigned to you." /> : null}
         {data ? (
           <>
+            {data.inbox_note ? (
+              <p className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">
+                {data.inbox_note}{" "}
+                <Link to="/settings/inboxes" className="text-accent hover:underline">
+                  Open it
+                </Link>
+              </p>
+            ) : null}
             <CampaignStarts starts={data.starts} onChanged={refresh} />
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
             <Section title="Replies to answer" count={data.replies.length}>

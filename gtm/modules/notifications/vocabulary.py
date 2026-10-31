@@ -14,6 +14,8 @@ CALIBRATION = "salesnav.calibration"
 DEMOS = "demos.digest"
 CONTACTS_THIN = "contacts.thin"
 CONTACTS_REVIEW = "contacts.to_review"
+INBOX_PAUSED = "outreach.inbox_paused"
+CAPACITY_SHORT = "outreach.capacity_short"
 DEMOS_RULE = "demos_tomorrow"
 DEMOS_SPACE = "demos_tomorrow"
 
@@ -50,5 +52,7 @@ EVENTS: dict[str, EventInfo] = {
     CALIBRATION: EventInfo("A Watchtower calibration arrived", "An AE's extension sent its calibration, so someone can turn their saves on.", ("person", "url"), sample={"person": "Pravalika", "url": ""}),
     CONTACTS_THIN: EventInfo("An account came up thin", "Prospecting finished, and the account doesn't have 3 ready contacts with a buyer and a champion.", ("company", "ready", "pending", "missing", "notes", "url"), sample={"company": "Acme Example", "ready": "2", "pending": "1", "missing": "a champion, 1 more ready contact", "notes": "Small services team.", "url": ""}),
     CONTACTS_REVIEW: EventInfo("Contacts are waiting for review", "Checked daily: adjacent contacts on backlog accounts, waiting for someone to approve or reject them.", ("section", "total", "accounts", "url"), scheduled="daily", sample={"section": "Sales Account Sourcing", "total": "3", "accounts": "Acme Example: 2\nGlobex: 1", "url": ""}),
+    INBOX_PAUSED: EventInfo("An outreach inbox paused", "An inbox's bounces passed the line, or Gmail returned a limit or abuse error.", ("inbox", "reason", "rep", "url"), sample={"inbox": "ada@trybeacon.example", "reason": "3 bounces in 40 sends this week.", "rep": "Ada Rep", "url": ""}),
+    CAPACITY_SHORT: EventInfo("A rep's campaigns are waiting for room", "Checked daily: people waiting to start a campaign because their rep's outreach inboxes are full.", ("waiting", "active", "capacity", "url"), scheduled="daily", sample={"waiting": "6", "active": "1", "capacity": "15", "url": ""}),
     DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily"),
 }

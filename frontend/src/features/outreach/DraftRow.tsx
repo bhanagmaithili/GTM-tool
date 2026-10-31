@@ -10,7 +10,8 @@ import { DraftPanel } from "./DraftPanel";
 const ICON: Record<string, typeof Mail> = { email: Mail, reply_email: Mail, linkedin_connect: Linkedin, linkedin_message: Linkedin, reply_linkedin: Linkedin, call_task: Phone };
 function whenText(card: DraftCard, now: Date): string | null {
   if (card.sent_at) return `Sent ${formatRelative(card.sent_at, now)}`;
-  if (card.status === "approved" || card.status === "scheduled") return card.scheduled_for ? `Goes ${formatDateTime(card.scheduled_for)}` : "Approved";
+  if (card.capacity_wait) return "Tomorrow (capacity)";
+  if (card.status === "approved" || card.status === "scheduled") return card.status === "scheduled" && card.scheduled_for ? `Goes ${formatDateTime(card.scheduled_for)}` : "Approved";
   return card.due_at ? `Due ${formatDateTime(card.due_at)}` : null;
 }
 
@@ -52,7 +53,8 @@ export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onD
             {card.updated_with_signal ? <Tag color="purple">Updated with new signal</Tag> : null}
             {card.drafting ? <Badge tone="info">Being written</Badge> : null}
             {card.status === "draft" && card.channel !== "call_task" && card.body === null && !card.drafting ? <Badge tone="neutral">No draft yet</Badge> : null}
-            {card.error ? <Badge tone="warning">Needs you</Badge> : null}
+            {card.bounced ? <Badge tone="danger">Bounced</Badge> : card.error ? <Badge tone="warning">Needs you</Badge> : null}
+            {card.status === "held" ? <Badge tone="warning">Held</Badge> : null}
             <span>{whenText(card, now)}</span>
           </span>
         </button>

@@ -1,0 +1,162 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Inbox, Plus, RefreshCw, Unplug } from "lucide-react";
+import { useState } from "react";
+
+import type { InboxesOverview, InboxView } from "@/shared/api/generated/model";
+import {
+  changeOutreachInbox, connectOutreachInbox, disconnectOutreachInbox, getGetOutreachInboxesQueryKey, refreshOutreachInboxSignature, resumeOutreachInbox, useGetOutreachInboxes, waiveOutreachInboxWarmup,
+} from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
+import { isApiError } from "@/shared/api/http";
+import { formatDate, formatRelative } from "@/shared/lib/format";
+import { useNow } from "@/shared/lib/useNow";
+import { Badge, Button, Dialog, ErrorState, Input, Skeleton, toast } from "@/shared/ui";
+import type { SectionProps } from "@/features/settings/sectionProps";
+import { NumberField } from "@/features/settings/ui/fields";
+import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+
+const STATUS: Record<string, { label: string; tone: "success" | "info" | "warning" | "neutral" }> = {
+  active: { label: "Sending", tone: "success" },
+  warming: { label: "Warming up", tone: "info" },
+  paused: { label: "Paused", tone: "warning" },
+  disconnected: { label: "Disconnected", tone: "neutral" },
+};
+
+function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox: InboxView; isAdmin: boolean; showOwner: boolean; defaultCap: number; onChange: (next: InboxesOverview) => void }) {
+  const now = useNow();
+  const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const act = async (work: () => Promise<InboxesOverview>, done: string) => {
+    setBusy(true);
+    try {
+      onChange(await work());
+      toast.success(done);
+      setLeaving(false);
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "That didn't work");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const status = STATUS[inbox.status] ?? STATUS.disconnected;
+  const connected = inbox.status !== "disconnected";
+  const warming = inbox.status === "warming";
+  return (
+    <SettingsCard
+      title={inbox.email}
+      icon={<Inbox aria-hidden className="size-4 text-fg-muted" />}
+      status={<Badge tone={status.tone}>{status.label}</Badge>}
+      description={showOwner ? inbox.owner.name : undefined}
+      actions={
+        <>
+          {isAdmin && inbox.status === "paused" ? (
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => resumeOutreachInbox(inbox.id), "Inbox resumed")}>
+              Resume
+            </Button>
+          ) : null}
+          {isAdmin && warming ? (
+            <Button size="sm" disabled={busy} onClick={() => void act(() => waiveOutreachInboxWarmup(inbox.id), "It can send now")}>
+              Skip warm-up
+            </Button>
+          ) : null}
+          {inbox.can_change && connected ? (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setLeaving(true)}>
+              <Unplug aria-hidden className="size-3.5" /> Disconnect
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      {inbox.paused_reason ? <SettingRow label="Why it's paused" description={`${inbox.paused_reason} Only an admin can resume it.`} /> : null}
+      {inbox.last_error && inbox.last_error !== inbox.paused_reason ? <SettingRow label="Last problem" description={inbox.last_error} /> : null}
+      <SettingRow label="Warm-up" description={warming ? `Can send campaign email from ${formatDate(inbox.can_send_from)}.` : inbox.warmup_waived ? "An admin skipped the rest of its warm-up." : `Warm-up started ${formatDate(inbox.warmup_started_at)}.`}>
+        {isAdmin ? (
+          <Input type="date" aria-label={`Warm-up start for ${inbox.email}`} className="w-40" disabled={busy} value={inbox.warmup_started_at.slice(0, 10)} onChange={(event) => event.target.value && void act(() => changeOutreachInbox(inbox.id, { warmup_started_on: event.target.value }), "Warm-up date changed")} />
+        ) : null}
+      </SettingRow>
+      <SettingRow label="Today" description={inbox.sent_today_manual ? `${inbox.sent_today_manual} of those by hand.` : "Sends by hand count too."}>
+        <span className="text-sm whitespace-nowrap text-fg tabular-nums">
+          {inbox.sent_today + inbox.sent_today_manual}
+          {inbox.cap_today ? ` of ${inbox.cap_today}` : " sent"}
+        </span>
+      </SettingRow>
+      {isAdmin ? (
+        <SettingRow label="Cap for this inbox" description={inbox.daily_cap ? "Its own. The ramp still applies." : "From Settings → Outreach, until it's changed here. The ramp still applies."}>
+          <NumberField label={`Cap for ${inbox.email}`} value={inbox.daily_cap ?? defaultCap} min={1} max={200} disabled={busy} onChange={(daily_cap) => void act(() => changeOutreachInbox(inbox.id, { daily_cap }), "Cap changed")} />
+        </SettingRow>
+      ) : null}
+      <SettingRow label="This week" description="An inbox pauses itself over the bounce line in Settings → Outreach.">
+        <span className="text-sm whitespace-nowrap text-fg tabular-nums">
+          {inbox.sent_7d} sent, {inbox.bounces_7d} bounced
+        </span>
+      </SettingRow>
+      {connected ? (
+        <SettingRow label="Signature" description={inbox.last_synced_at ? `Mail last read ${formatRelative(inbox.last_synced_at, now)}.` : "From Gmail's settings for this inbox."} stacked>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="min-w-0 flex-1 text-sm break-words whitespace-pre-line text-fg">{inbox.signature || "None set in Gmail."}</p>
+            {inbox.can_change ? (
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => refreshOutreachInboxSignature(inbox.id), "Signature refreshed")}>
+                <RefreshCw aria-hidden className="size-3.5" /> Refresh
+              </Button>
+            ) : null}
+          </div>
+        </SettingRow>
+      ) : null}
+      <Dialog
+        open={leaving}
+        onOpenChange={(open) => !open && setLeaving(false)}
+        title={`Disconnect ${inbox.email}?`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLeaving(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" disabled={busy} onClick={() => void act(() => disconnectOutreachInbox(inbox.id), "Inbox disconnected")}>
+              Disconnect
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-fg">It stops sending and being read. People already emailed from it wait until it's connected again, because their follow-ups stay on one inbox.</p>
+      </Dialog>
+    </SettingsCard>
+  );
+}
+
+/** A rep's outreach inboxes, or everyone's for an admin: what each can send today, and why it can't. */
+export function InboxesSection({ me }: SectionProps) {
+  const queryClient = useQueryClient();
+  const query = useGetOutreachInboxes();
+  const [connecting, setConnecting] = useState(false);
+  if (query.isLoading) return <Skeleton className="h-64" />;
+  if (query.error || !query.data) return <ErrorState title="Outreach inboxes didn't load" />;
+  const { inboxes, connect_blocked: blocked, max_inboxes: most, default_cap: defaultCap, domains, is_admin: isAdmin } = query.data;
+  const connect = async () => {
+    setConnecting(true);
+    try {
+      window.location.assign((await connectOutreachInbox()).url);
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "Couldn't start connecting");
+      setConnecting(false);
+    }
+  };
+  const mine = inboxes.filter((inbox) => inbox.owner.id === me.id);
+  const others = inboxes.filter((inbox) => inbox.owner.id !== me.id);
+  const card = (inbox: InboxView, showOwner: boolean) => <InboxCard key={inbox.id} inbox={inbox} isAdmin={isAdmin} showOwner={showOwner} defaultCap={defaultCap} onChange={(next) => queryClient.setQueryData(getGetOutreachInboxesQueryKey(), next)} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="min-w-0 flex-1 basis-72 text-sm text-fg-muted">
+          Campaign email goes from up to {most} inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}. A new inbox warms up for 21 days outside the CRM before it can send. Your main mailbox stays connected as it is.
+        </p>
+        <Button variant="primary" disabled={Boolean(blocked) || connecting} title={blocked ?? undefined} onClick={() => void connect()}>
+          <Plus aria-hidden className="size-4" /> {connecting ? "Opening Google…" : "Connect an inbox"}
+        </Button>
+      </div>
+      {blocked ? <p className="text-sm text-fg-muted">{blocked}</p> : null}
+      {mine.map((inbox) => card(inbox, false))}
+      {!mine.length && !others.length ? <p className="text-sm text-fg-muted">No inboxes connected yet.</p> : null}
+      {others.length ? <h2 className="pt-2 text-sm font-medium text-fg">Everyone else's</h2> : null}
+      {others.map((inbox) => card(inbox, true))}
+    </div>
+  );
+}

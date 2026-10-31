@@ -11,6 +11,7 @@ from sqlalchemy import select, text, update
 from app.services.sequences import complete_cadence_step, skip_cadence_step
 from gtm.modules.sequences import engine, enroll as enroll_module, inbound, manage, sending, service
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
+from gtm.platform.config import get_settings
 from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
 
 ALL_DAY = {"window_start": "00:00", "window_end": "23:59", "days": [0, 1, 2, 3, 4, 5, 6]}
@@ -462,6 +463,7 @@ async def test_an_email_gmail_took_is_never_sent_again_when_recording_it_fails(a
 
     monkeypatch.setattr(gmail_sender, "send_gmail_email", gmail)
     monkeypatch.setattr(sending, "record_sent", blinks_once)
+    monkeypatch.setattr(get_settings(), "outreach_nonprod_recipients", job.to)
 
     @asynccontextmanager
     async def same_session():
@@ -472,6 +474,44 @@ async def test_an_email_gmail_took_is_never_sent_again_when_recording_it_fails(a
     assert sends == [job.to]
     assert sent.status == "sent" and sent.message_id == "<once@mail>"  # not "scheduled" for a retry that emails them again
     assert follow.status == "scheduled"
+
+
+async def test_outside_production_a_sequence_email_only_reaches_whos_listed(api, db_session, monkeypatch):
+    """Staging runs on a copy of production's contacts, and this is what stops it emailing them."""
+    from contextlib import asynccontextmanager
+
+    from app.clients import gmail_sender
+    from app.clients.instantly import InstantlyClient
+    from app.tasks import sequence_runner
+
+    rep_id = await make_user(db_session, role="sdr")
+    rep = bearer(token_for(rep_id, "sdr"))
+    sequence_id = await live(api, rep, [EMAIL])
+    prospect = await make_prospect(db_session, await make_account(db_session, name="Acme"), first_name="Ada", sdr_id=rep_id)
+    await api.post(f"/api/v2/sequences/{sequence_id}/enroll", json={"prospect_ids": [str(prospect)]}, headers=rep)
+    await due_now(db_session)
+    job, = await sending.claim_due(db_session)
+    called = []
+
+    async def gmail(**kwargs):
+        called.append(kwargs)
+        return {"status": "sent"}, kwargs["token_data"]
+
+    async def handed(self, **kwargs):
+        called.append(kwargs)
+
+    monkeypatch.setattr(gmail_sender, "send_gmail_email", gmail)
+    monkeypatch.setattr(InstantlyClient, "add_lead", handed)
+    monkeypatch.setattr(get_settings(), "outreach_nonprod_recipients", "")
+
+    @asynccontextmanager
+    async def same_session():
+        yield db_session
+
+    assert await sequence_runner._deliver(same_session, job) is True
+    assert called == []
+    run, = await runs_of(db_session, prospect)
+    assert run.status == "attention" and "OUTREACH_NONPROD_RECIPIENTS" in run.attention
 
 
 async def test_an_admin_sending_as_the_sdr_isnt_stopped_by_that_sdrs_own_recent_calls(api, db_session):

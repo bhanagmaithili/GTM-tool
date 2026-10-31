@@ -8,7 +8,7 @@ from fastapi import APIRouter, status
 from gtm.modules.outreach import actions, campaign, page
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.schemas import (
-    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, FinishedChoice, OutreachSettings, OutreachSettingsView, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
+    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, FinishedChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
 )  # fmt: skip
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -101,3 +101,14 @@ async def get_outreach_settings(session: DbSession, actor: CurrentActor) -> Outr
 @router.put("/settings", response_model=OutreachSettingsView)
 async def save_outreach_settings(body: OutreachSettings, session: DbSession, actor: CurrentActor) -> OutreachSettingsView:
     return await outreach_settings_module.save(session, actor, body)
+
+
+@router.post("/drafts/{draft_id}/send-manually", response_model=ManualSend)
+async def send_outreach_draft_manually(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> ManualSend:
+    """Open Gmail with it filled in, when the inboxes are full today. The copy that leaves the inbox is linked back to it."""
+    return await actions.send_manually(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/retry", response_model=DraftCard)
+async def retry_outreach_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DraftCard:
+    return await actions.retry(session, actor, draft_id, utc_now_naive())

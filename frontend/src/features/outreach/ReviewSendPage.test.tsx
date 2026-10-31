@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/shared/ui";
 import ReviewSendPage from "./ReviewSendPage";
 
 const api = vi.hoisted(() => ({
-  data: null as unknown, open: vi.fn(), edit: vi.fn(), approve: vi.fn(), unapprove: vi.fn(), bulk: vi.fn(), regenerate: vi.fn(), skip: vi.fn(), discard: vi.fn(), markSent: vi.fn(), start: vi.fn(), dismiss: vi.fn(), finish: vi.fn(), setCall: vi.fn(), params: [] as unknown[],
+  data: null as unknown, manual: vi.fn(), retry: vi.fn(), open: vi.fn(), edit: vi.fn(), approve: vi.fn(), unapprove: vi.fn(), bulk: vi.fn(), regenerate: vi.fn(), skip: vi.fn(), discard: vi.fn(), markSent: vi.fn(), start: vi.fn(), dismiss: vi.fn(), finish: vi.fn(), setCall: vi.fn(), params: [] as unknown[],
 }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
@@ -30,6 +30,8 @@ vi.mock("@/shared/api/generated/outreach/outreach", () => ({
   skipOutreachDraft: api.skip,
   discardOutreachDraft: api.discard,
   markOutreachDraftSent: api.markSent,
+  sendOutreachDraftManually: api.manual,
+  retryOutreachDraft: api.retry,
   startOutreachCampaign: api.start,
   dismissOutreachCampaign: api.dismiss,
   decideFinishedCampaign: api.finish,
@@ -183,12 +185,70 @@ describe("Review & send", () => {
     await waitFor(() => expect(api.markSent).toHaveBeenCalledWith("d1"));
   });
 
-  it("says an approved email waits for an inbox", () => {
-    api.data = page({ approved: [card({ status: "approved" })] });
+  it("says when an approved email goes, and from where", () => {
+    api.data = page({ approved: [card({ status: "scheduled", scheduled_for: "2026-11-02T15:00:00Z", inbox_email: "ada@trybeacon.co" })] });
     show();
     openCard();
-    expect(screen.getByText(/Waiting for an outreach inbox/)).toBeTruthy();
+    expect(screen.getByText(/from ada@trybeacon\.co/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark sent" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send manually" })).toBeNull();
+  });
+
+  it("says why an approved email is waiting", () => {
+    api.data = page({ approved: [card({ status: "approved", send_note: "No outreach inbox can send yet." })] });
+    show();
+    openCard();
+    expect(screen.getByText(/No outreach inbox can send yet/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send manually" })).toBeNull();
+  });
+
+  it("when the inboxes are full, warns before opening Gmail", async () => {
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    api.manual.mockResolvedValue({ url: "https://mail.google.com/mail/u/ada/?view=cm", inbox_email: "ada@trybeacon.co" });
+    api.data = page({ approved: [card({ status: "approved", capacity_wait: true, send_note: "Tomorrow (capacity)" })] });
+    show();
+    expect(screen.getAllByText("Tomorrow (capacity)").length).toBeGreaterThan(0);
+    openCard();
+    fireEvent.click(screen.getByRole("button", { name: "Send manually" }));
+    expect(api.manual).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("dialog")).getByText(/counts against its reputation/)).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Open Gmail" }));
+    await waitFor(() => expect(api.manual).toHaveBeenCalledWith("d1"));
+    await waitFor(() => expect(tab.location.href).toContain("mail.google.com"));
+    open.mockRestore();
+  });
+
+  it("shows why a step is held, and lets it be skipped", () => {
+    api.data = page({ due_today: [card({ status: "held", hold_reason: "Their email bounced. Prospecting is looking for a new one." })] });
+    show();
+    openCard();
+    expect(screen.getByText(/Their email bounced/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Skip step/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+  });
+
+  it("offers another try after a failed send", async () => {
+    api.retry.mockResolvedValue({});
+    api.data = page({ due_today: [card({ status: "failed", error: "Gmail couldn't send it (400)." })] });
+    show();
+    openCard();
+    fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    await waitFor(() => expect(api.retry).toHaveBeenCalledWith("d1"));
+  });
+
+  it("marks a bounced email in what went today", () => {
+    api.data = page({ sent_today: [card({ status: "failed", sent_at: "2026-10-31T15:00:00Z", bounced: true })] });
+    show();
+    expect(screen.getByText("Bounced")).toBeTruthy();
+  });
+
+  it("says when none of a rep's inboxes can send", () => {
+    api.data = page({ inbox_note: "None of these inboxes can send today." });
+    show();
+    expect(screen.getByText(/None of these inboxes/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open it" }).getAttribute("href")).toBe("/settings/inboxes");
   });
 
   it("shows upcoming steps read-only", () => {

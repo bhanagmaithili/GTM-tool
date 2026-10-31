@@ -85,6 +85,17 @@ class Settings(BaseSettings):
     google_chat_base_url: str = "https://chat.googleapis.com"
     # Seals secrets at rest, as the classic app's OAuth tokens are.
     token_encryption_key: str = ""
+    # Outreach inboxes connect through Google with their own redirect, which has to be registered on the OAuth client.
+    gmail_client_id: str = ""
+    gmail_client_secret: str = ""
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    outreach_oauth_redirect_uri: str = "http://localhost:8000/api/v2/outreach/inboxes/callback"
+    google_oauth_base: str = "https://accounts.google.com"
+    google_token_url: str = "https://oauth2.googleapis.com/token"
+    gmail_api_base: str = "https://gmail.googleapis.com"
+    # Outside production, the only people outreach may reach: addresses, or @domains.
+    outreach_nonprod_recipients: str = ""
     # Staging runs on a copy of production's settings, so scheduled research only runs elsewhere when this says so.
     sourcing_enable_nonprod_schedule: bool = False
 

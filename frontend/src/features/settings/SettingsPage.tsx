@@ -16,6 +16,7 @@ import { IntegrationsSection } from "./integrations/IntegrationsSection";
 import { KnowledgeSection } from "./knowledge/KnowledgeSection";
 import { oauthReturn } from "./oauthReturn";
 import { ConnectionsSection } from "./personal/ConnectionsSection";
+import { InboxesSection } from "./personal/InboxesSection";
 import { ZippySection } from "./personal/ZippySection";
 import { PipelineSection } from "./pipeline/PipelineSection";
 import { ReportsSection } from "./reports/ReportsSection";
@@ -37,6 +38,7 @@ import { LeadRoutingSection } from "./workspace/routing/LeadRoutingSection";
 
 const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   email: ConnectionsSection,
+  inboxes: InboxesSection,
   zippy: ZippySection,
   general: GeneralSection,
   team: TeamSection,

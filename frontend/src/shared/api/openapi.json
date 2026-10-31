@@ -6916,6 +6916,19 @@
         "title": "CompanyToAdd",
         "type": "object"
       },
+      "ConnectLink": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "ConnectLink",
+        "type": "object"
+      },
       "ContactConflict": {
         "properties": {
           "field": {
@@ -9164,6 +9177,17 @@
             ],
             "title": "Body"
           },
+          "bounced": {
+            "default": false,
+            "title": "Bounced",
+            "type": "boolean"
+          },
+          "capacity_wait": {
+            "default": false,
+            "description": "Every inbox is full today, so it waits for tomorrow unless it's sent by hand.",
+            "title": "Capacity Wait",
+            "type": "boolean"
+          },
           "channel": {
             "title": "Channel",
             "type": "string"
@@ -9234,6 +9258,18 @@
             "title": "Id",
             "type": "string"
           },
+          "inbox_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The outreach inbox it goes, or went, from.",
+            "title": "Inbox Email"
+          },
           "opened": {
             "title": "Opened",
             "type": "boolean"
@@ -9260,6 +9296,30 @@
               }
             ],
             "title": "Scheduled For"
+          },
+          "send_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why an approved email isn't on its way yet.",
+            "title": "Send Note"
+          },
+          "send_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gmail_api goes from an outreach inbox. personal is sent by hand from the rep's main mailbox.",
+            "title": "Send Via"
           },
           "sent_at": {
             "anyOf": [
@@ -13236,6 +13296,37 @@
         "title": "Inbox",
         "type": "object"
       },
+      "InboxChange": {
+        "properties": {
+          "daily_cap": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Cap"
+          },
+          "warmup_started_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warmup Started On"
+          }
+        },
+        "title": "InboxChange",
+        "type": "object"
+      },
       "InboxCounts": {
         "properties": {
           "action": {
@@ -13450,6 +13541,199 @@
           "name"
         ],
         "title": "InboxRecord",
+        "type": "object"
+      },
+      "InboxView": {
+        "description": "Never its tokens.",
+        "properties": {
+          "bounces_7d": {
+            "title": "Bounces 7D",
+            "type": "integer"
+          },
+          "can_change": {
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "can_send_from": {
+            "format": "date-time",
+            "title": "Can Send From",
+            "type": "string"
+          },
+          "cap_today": {
+            "description": "What it can send today, after the warm-up gate and the ramp.",
+            "title": "Cap Today",
+            "type": "integer"
+          },
+          "daily_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: the cap in Settings \u2192 Outreach.",
+            "title": "Daily Cap"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "paused_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Reason"
+          },
+          "sent_7d": {
+            "title": "Sent 7D",
+            "type": "integer"
+          },
+          "sent_today": {
+            "title": "Sent Today",
+            "type": "integer"
+          },
+          "sent_today_manual": {
+            "title": "Sent Today Manual",
+            "type": "integer"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          },
+          "status": {
+            "description": "warming, active, paused or disconnected.",
+            "title": "Status",
+            "type": "string"
+          },
+          "warmup_started_at": {
+            "format": "date-time",
+            "title": "Warmup Started At",
+            "type": "string"
+          },
+          "warmup_waived": {
+            "title": "Warmup Waived",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "owner",
+          "status",
+          "warmup_started_at",
+          "can_send_from",
+          "warmup_waived",
+          "daily_cap",
+          "cap_today",
+          "sent_today",
+          "sent_today_manual",
+          "sent_7d",
+          "bounces_7d",
+          "paused_reason",
+          "last_error",
+          "signature",
+          "last_synced_at",
+          "can_change"
+        ],
+        "title": "InboxView",
+        "type": "object"
+      },
+      "InboxesOverview": {
+        "properties": {
+          "connect_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this person can't connect one now.",
+            "title": "Connect Blocked"
+          },
+          "default_cap": {
+            "description": "The cap in Settings \u2192 Outreach, for an inbox without its own.",
+            "title": "Default Cap",
+            "type": "integer"
+          },
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "inboxes": {
+            "items": {
+              "$ref": "#/components/schemas/InboxView"
+            },
+            "title": "Inboxes",
+            "type": "array"
+          },
+          "is_admin": {
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "max_inboxes": {
+            "title": "Max Inboxes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connect_blocked",
+          "max_inboxes",
+          "default_cap",
+          "domains",
+          "is_admin",
+          "inboxes"
+        ],
+        "title": "InboxesOverview",
         "type": "object"
       },
       "IntakeError": {
@@ -15867,6 +16151,33 @@
           "count"
         ],
         "title": "ManualEmail",
+        "type": "object"
+      },
+      "ManualSend": {
+        "properties": {
+          "inbox_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which inbox, or None for the rep's main mailbox.",
+            "title": "Inbox Email"
+          },
+          "url": {
+            "description": "Opens Gmail's compose window with this email filled in.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "inbox_email"
+        ],
+        "title": "ManualSend",
         "type": "object"
       },
       "MarketingAccount": {
@@ -25521,6 +25832,18 @@
             },
             "title": "Finished",
             "type": "array"
+          },
+          "inbox_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this rep's campaign email can't go, when none of their inboxes can send.",
+            "title": "Inbox Note"
           },
           "overdue": {
             "items": {
@@ -41604,6 +41927,93 @@
         ]
       }
     },
+    "/api/v2/outreach/drafts/{draft_id}/retry": {
+      "post": {
+        "operationId": "retry_outreach_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Outreach Draft",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/drafts/{draft_id}/send-manually": {
+      "post": {
+        "description": "Open Gmail with it filled in, when the inboxes are full today. The copy that leaves the inbox is linked back to it.",
+        "operationId": "send_outreach_draft_manually",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualSend"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Outreach Draft Manually",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/drafts/{draft_id}/skip": {
       "post": {
         "operationId": "skip_outreach_draft",
@@ -41725,6 +42135,274 @@
           }
         },
         "summary": "Decide Finished Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes": {
+      "get": {
+        "description": "Yours, or for an admin, everyone's.",
+        "operationId": "get_outreach_inboxes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxesOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Outreach Inboxes",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes/connect": {
+      "post": {
+        "operationId": "connect_outreach_inbox",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Connect Outreach Inbox",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes/{inbox_id}": {
+      "patch": {
+        "operationId": "change_outreach_inbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Inbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxesOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Outreach Inbox",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes/{inbox_id}/disconnect": {
+      "post": {
+        "operationId": "disconnect_outreach_inbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Inbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxesOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disconnect Outreach Inbox",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes/{inbox_id}/refresh-signature": {
+      "post": {
+        "operationId": "refresh_outreach_inbox_signature",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Inbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxesOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Outreach Inbox Signature",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes/{inbox_id}/resume": {
+      "post": {
+        "operationId": "resume_outreach_inbox",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Inbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxesOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Outreach Inbox",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/inboxes/{inbox_id}/waive-warmup": {
+      "post": {
+        "operationId": "waive_outreach_inbox_warmup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Inbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxesOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Waive Outreach Inbox Warmup",
         "tags": [
           "outreach"
         ]

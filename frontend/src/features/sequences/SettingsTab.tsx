@@ -132,7 +132,7 @@ export function SettingsTab({ detail }: { detail: SequenceDetail }) {
           </SettingRow>
           <SettingRow
             label="Always on"
-            description="A bounce, an opt-out or do not contact stops them everywhere; an out-of-office pauses them until they're back."
+            description={detail.reviewed ? "An opt-out or do not contact stops them everywhere. A bounce skips their email steps until prospecting finds a new address. An out-of-office pauses them until they're back." : "A bounce, an opt-out or do not contact stops them everywhere; an out-of-office pauses them until they're back."}
           />
         </SettingsCard>
       </fieldset>

@@ -16,6 +16,7 @@ celery_app = Celery(
         "app.tasks.meeting_outcomes",
         "app.tasks.knowledge_sources",
         "app.tasks.sequence_runner",
+        "app.tasks.outreach_sending",
         "app.tasks.sales_reports",
         "app.tasks.weekly_digest",
         "app.tasks.team_activity_report",
@@ -242,6 +243,15 @@ celery_app.conf.update(
         # Agent Studio research: fire what's scheduled, start what's queued and poll what's
         # running. Each minute, so a button press starts quickly and a run is read at the
         # spec's interval; a tick with nothing to do costs two small queries.
+        # Campaign email through outreach inboxes: what's due each minute, and what came back every 3 (spec 22).
+        "send-outreach-email": {
+            "task": "app.tasks.outreach_sending.send_outreach_email",
+            "schedule": 60,
+        },
+        "sync-outreach-inboxes": {
+            "task": "app.tasks.outreach_sending.sync_outreach_inboxes",
+            "schedule": 180,
+        },
         "sourcing-tick": {
             "task": "app.tasks.sourcing.sourcing_tick",
             "schedule": 60,

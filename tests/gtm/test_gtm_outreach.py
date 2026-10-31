@@ -12,7 +12,7 @@ from sqlalchemy import select, text
 from gtm.modules.context import service as context_service
 from gtm.modules.outreach import actions, campaign, capacity, drafter, page, signals
 from gtm.modules.outreach import settings as outreach_settings
-from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, DraftEdit, OutreachSettings, RegenerateDraft, StartCampaign
 from gtm.modules.outreach.system_tasks import tasks
 from gtm.modules.intent.models import IntentSignalRecord
@@ -42,9 +42,24 @@ def studio() -> FakeStudio:
     return FakeStudio()
 
 
-async def rep_actor(session, role: str = "ae") -> Actor:
+async def make_inbox(session, rep: Actor, email: str, *, status: str = "active", started: datetime | None = None, created: datetime | None = None, history: str | None = "100") -> OutreachInboxRecord:
+    long_ago = now() - timedelta(days=90)
+    inbox = OutreachInboxRecord(
+        id=uuid.uuid4(), user_id=rep.user_id, email=email, domain=email.rpartition("@")[2], oauth_refresh_token="refresh-token", oauth_access_token="access-token", oauth_access_expires_at=now() + timedelta(days=60), status=status,
+        warmup_started_at=started or long_ago, created_at=created or long_ago, updated_at=long_ago, history_id=history,
+    )  # fmt: skip
+    session.add(inbox)
+    await session.flush()
+    return inbox
+
+
+async def rep_actor(session, role: str = "ae", *, inboxes: int = 2) -> Actor:
+    """A rep whose campaigns can start, because they've inboxes that can send."""
     user = await make_user(session, role=role, name="Ada Rep", email=f"ada.{uuid.uuid4().hex[:6]}@beacon.li")
-    return Actor(user_id=user, email="ada@beacon.li", name="Ada Rep", role=role)
+    actor = Actor(user_id=user, email="ada@beacon.li", name="Ada Rep", role=role)
+    for number in range(inboxes):
+        await make_inbox(session, actor, f"ada{number}.{uuid.uuid4().hex[:6]}@trybeacon.co")
+    return actor
 
 
 async def admin_actor(session) -> Actor:
@@ -262,7 +277,7 @@ async def test_one_open_enrollment_at_a_time(db_session):
 
 
 async def test_new_people_wait_for_room_and_follow_ups_go_first(db_session):
-    rep = await rep_actor(db_session)
+    rep = await rep_actor(db_session, inboxes=1)
     await _store(db_session, rep, {"outreach": {"inboxes_per_rep": 1, "inbox_cap": 2}})
     sequence = await sequence_with(db_session, rep, [email_step()])
     company = await company_for(db_session, rep)
@@ -293,7 +308,7 @@ async def test_a_new_person_limit_holds_even_with_room(db_session):
 
 
 async def test_someone_waiting_can_leave_and_a_stop_reason_ends_them(db_session):
-    rep = await rep_actor(db_session)
+    rep = await rep_actor(db_session, inboxes=1)
     await _store(db_session, rep, {"outreach": {"inboxes_per_rep": 1, "inbox_cap": 1}})
     sequence = await sequence_with(db_session, rep, [email_step()])
     company = await company_for(db_session, rep)
@@ -599,7 +614,7 @@ async def test_a_linkedin_step_sent_by_hand_is_logged_and_moves_on(db_session):
     assert next_draft.channel == "email"
     context = await context_service.for_contact(db_session, contact, now())
     assert context["touches"][0]["channel"] == "linkedin" and context["drafts"][0]["final_body"] == "Hi Dana"
-    with pytest.raises(Unprocessable, match="Only a LinkedIn"):
+    with pytest.raises(Unprocessable, match="sent by hand"):
         await actions.mark_sent(db_session, rep, next_draft.id, now())
 
 
@@ -826,6 +841,7 @@ def test_the_new_template_says_what_each_step_is_for():
 async def test_the_api_opens_to_the_rep_and_answers_in_their_own_words(api, db_session):
     user = await make_user(db_session, role="ae", name="Ada Rep", email=f"ada.{uuid.uuid4().hex[:6]}@beacon.li")
     rep = Actor(user_id=user, email="ada@beacon.li", name="Ada Rep", role="ae")
+    await make_inbox(db_session, rep, f"ada.{uuid.uuid4().hex[:6]}@trybeacon.co")
     company = await company_for(db_session, rep)
     contact = await person(db_session, rep, company, "Dana")
     sequence = await sequence_with(db_session, rep, [email_step()])

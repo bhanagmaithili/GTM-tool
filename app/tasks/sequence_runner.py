@@ -32,7 +32,11 @@ async def _send_email(session, job) -> None:
     from app.models.user import User
     from app.services.email_connections import primary_connection_stmt
     from gtm.modules.sequences import sending
+    from gtm.platform.outbound import BLOCKED_NOTE, may_reach
 
+    if not may_reach(job.to):
+        await sending.record_failed(session, job.run_id, error=BLOCKED_NOTE, retry=False, attention=BLOCKED_NOTE)
+        return
     connection = (await session.execute(primary_connection_stmt(job.sender_id, active_only=True))).scalars().first() if job.sender_id else None
     if connection is None:
         await sending.record_failed(session, job.run_id, error="no mailbox", retry=False,
@@ -70,7 +74,11 @@ async def _send_email(session, job) -> None:
 async def _hand_to_instantly(session, job) -> None:
     from app.clients.instantly import InstantlyClient, InstantlyError
     from gtm.modules.sequences import sending
+    from gtm.platform.outbound import BLOCKED_NOTE, may_reach
 
+    if not may_reach(job.to):
+        await sending.record_failed(session, job.run_id, error=BLOCKED_NOTE, retry=False, attention=BLOCKED_NOTE)
+        return
     try:
         await InstantlyClient().add_lead(campaign_id=job.campaign_id, email=job.to, first_name=job.first_name, last_name=job.last_name,
                                          company_name=job.company)  # fmt: skip

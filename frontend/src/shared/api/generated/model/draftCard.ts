@@ -12,8 +12,11 @@ import type { DraftCardDueAt } from './draftCardDueAt';
 import type { DraftCardError } from './draftCardError';
 import type { DraftCardGoal } from './draftCardGoal';
 import type { DraftCardHoldReason } from './draftCardHoldReason';
+import type { DraftCardInboxEmail } from './draftCardInboxEmail';
 import type { DraftCardPsLine } from './draftCardPsLine';
 import type { DraftCardScheduledFor } from './draftCardScheduledFor';
+import type { DraftCardSendNote } from './draftCardSendNote';
+import type { DraftCardSendVia } from './draftCardSendVia';
 import type { DraftCardSentAt } from './draftCardSentAt';
 import type { DraftCardStepIndex } from './draftCardStepIndex';
 import type { DraftCardSubject } from './draftCardSubject';
@@ -24,6 +27,9 @@ export interface DraftCard {
   account: DraftCardAccount;
   approved_at: DraftCardApprovedAt;
   body: DraftCardBody;
+  bounced?: boolean;
+  /** Every inbox is full today, so it waits for tomorrow unless it's sent by hand. */
+  capacity_wait?: boolean;
   channel: string;
   channel_label: string;
   contact: DraftContact;
@@ -35,9 +41,15 @@ export interface DraftCard {
   goal: DraftCardGoal;
   hold_reason: DraftCardHoldReason;
   id: string;
+  /** The outreach inbox it goes, or went, from. */
+  inbox_email?: DraftCardInboxEmail;
   opened: boolean;
   ps_line: DraftCardPsLine;
   scheduled_for: DraftCardScheduledFor;
+  /** Why an approved email isn't on its way yet. */
+  send_note?: DraftCardSendNote;
+  /** gmail_api goes from an outreach inbox. personal is sent by hand from the rep's main mailbox. */
+  send_via?: DraftCardSendVia;
   sent_at: DraftCardSentAt;
   sequence_name: string;
   status: string;

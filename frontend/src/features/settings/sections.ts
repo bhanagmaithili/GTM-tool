@@ -1,8 +1,9 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, CalendarDays, Clock, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
+  | "inboxes"
   | "zippy"
   | "general"
   | "team"
@@ -57,6 +58,15 @@ export const SECTIONS: SectionInfo[] = [
     icon: Cable,
     summary: "Gmail, calendar, sending, your phone and the Chrome extension: what's working, and the one thing to fix.",
     keywords: "gmail inbox email mailbox calendar send personal sync connect reconnect push phone mobile call dialer device notifications chrome extension linkedin",
+    access: "everyone",
+  },
+  {
+    key: "inboxes",
+    label: "My outreach inboxes",
+    group: "Your account",
+    icon: Inbox,
+    summary: "The inboxes your campaign email goes from: connect them, and see what each can send today.",
+    keywords: "outreach inbox inboxes mailbox gmail connect warm up warmup ramp cap bounce paused signature campaign sending domain",
     access: "everyone",
   },
   {

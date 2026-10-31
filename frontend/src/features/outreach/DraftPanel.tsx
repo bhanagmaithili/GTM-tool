@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 
 import type { DraftCard, DraftDetail } from "@/shared/api/generated/model";
 import {
-  approveOutreachDraft, discardOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, regenerateOutreachDraft, skipOutreachDraft, unapproveOutreachDraft,
+  approveOutreachDraft, discardOutreachDraft, editOutreachDraft, markOutreachDraftSent, openOutreachDraft, regenerateOutreachDraft, retryOutreachDraft, skipOutreachDraft, unapproveOutreachDraft,
 } from "@/shared/api/generated/outreach/outreach"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
-import { formatRelative } from "@/shared/lib/format";
+import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Button, Field, Input, Kbd, Popover, PopoverContent, PopoverTrigger, Skeleton, Textarea, toast } from "@/shared/ui";
 import { roleLabel } from "./roleLabel";
+import { SendManually } from "./SendManually";
 
 const CONNECT_LIMIT = 200;
 const TOUCH_LABEL: Record<string, string> = { email: "Email", call: "Call", linkedin: "LinkedIn", whatsapp: "WhatsApp", sms: "Text" };
@@ -179,6 +180,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
       <Context card={card} detail={detail} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         {card.error ? <p className="text-xs break-words text-danger">{card.error}</p> : null}
+        {card.status === "held" && card.hold_reason ? <p className="text-xs break-words text-warning">{card.hold_reason}</p> : null}
         {card.drafting ? <p className="text-sm text-fg-muted">Studio's writing this. It appears here when it's done.</p> : null}
         {card.channel === "call_task" ? (
           !readOnly && card.status === "draft" ? (
@@ -213,7 +215,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
               </>
             ) : null}
-            {card.status === "approved" ? (
+            {card.status === "approved" || card.status === "scheduled" ? (
               <>
                 {isLinkedIn(card.channel) ? (
                   <>
@@ -224,20 +226,37 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
                       Mark sent
                     </Button>
                   </>
+                ) : card.send_via === "personal" ? (
+                  <>
+                    <SendManually card={card} onOpened={onChanged} />
+                    <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => markOutreachDraftSent(card.id), "It wasn't marked sent", onDone)}>
+                      Mark sent
+                    </Button>
+                  </>
                 ) : (
-                  <span className="text-xs text-fg-muted">Waiting for an outreach inbox to send it.</span>
+                  <>
+                    <span className="text-xs text-fg-muted">
+                      {card.status === "scheduled" && card.scheduled_for ? `Goes ${formatDateTime(card.scheduled_for)}${card.inbox_email ? ` from ${card.inbox_email}` : ""}.` : (card.send_note ?? "Finding it a slot.")}
+                    </span>
+                    {card.capacity_wait ? <SendManually card={card} onOpened={onChanged} /> : null}
+                  </>
                 )}
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => unapproveOutreachDraft(card.id), "It couldn't be cancelled")}>
                   Cancel
                 </Button>
               </>
             ) : null}
-            {card.status === "draft" ? (
+            {card.status === "failed" ? (
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => retryOutreachDraft(card.id), "It couldn't be tried again")}>
+                <RefreshCw aria-hidden className="size-3.5" /> Try again
+              </Button>
+            ) : null}
+            {card.status === "draft" || card.status === "held" || card.status === "failed" ? (
               <>
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => skipOutreachDraft(card.id), "It wasn't skipped", onDone)}>
                   <SkipForward aria-hidden className="size-3.5" /> Skip step
                 </Button>
-                {card.channel !== "call_task" ? (
+                {card.channel !== "call_task" && card.status !== "failed" ? (
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => discardOutreachDraft(card.id), "It wasn't discarded")}>
                     <Trash2 aria-hidden className="size-3.5" /> Discard
                   </Button>

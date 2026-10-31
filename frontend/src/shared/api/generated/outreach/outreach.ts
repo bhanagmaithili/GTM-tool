@@ -26,6 +26,7 @@ import type {
 import type {
   BulkApprove,
   BulkResult,
+  ConnectLink,
   DraftCard,
   DraftDetail,
   DraftEdit,
@@ -33,6 +34,9 @@ import type {
   GetReviewCountParams,
   GetReviewPageParams,
   HTTPValidationError,
+  InboxChange,
+  InboxesOverview,
+  ManualSend,
   OutreachSettings,
   OutreachSettingsView,
   RegenerateDraft,
@@ -691,6 +695,147 @@ export const useRegenerateOutreachDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Retry Outreach Draft
+ */
+export const getRetryOutreachDraftUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/retry`
+}
+
+export const retryOutreachDraft = async (draftId: string, options?: RequestInit): Promise<DraftCard> => {
+  
+  return apiFetch<DraftCard>(getRetryOutreachDraftUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRetryOutreachDraftMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryOutreachDraft>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryOutreachDraft>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['retryOutreachDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryOutreachDraft>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  retryOutreachDraft(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryOutreachDraftMutationResult = NonNullable<Awaited<ReturnType<typeof retryOutreachDraft>>>
+    
+    export type RetryOutreachDraftMutationError = HTTPValidationError
+
+    /**
+ * @summary Retry Outreach Draft
+ */
+export const useRetryOutreachDraft = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryOutreachDraft>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryOutreachDraft>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRetryOutreachDraftMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Open Gmail with it filled in, when the inboxes are full today. The copy that leaves the inbox is linked back to it.
+ * @summary Send Outreach Draft Manually
+ */
+export const getSendOutreachDraftManuallyUrl = (draftId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/drafts/${draftId}/send-manually`
+}
+
+export const sendOutreachDraftManually = async (draftId: string, options?: RequestInit): Promise<ManualSend> => {
+  
+  return apiFetch<ManualSend>(getSendOutreachDraftManuallyUrl(draftId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSendOutreachDraftManuallyMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachDraftManually>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendOutreachDraftManually>>, TError,{draftId: string}, TContext> => {
+
+const mutationKey = ['sendOutreachDraftManually'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendOutreachDraftManually>>, {draftId: string}> = (props) => {
+          const {draftId} = props ?? {};
+
+          return  sendOutreachDraftManually(draftId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendOutreachDraftManuallyMutationResult = NonNullable<Awaited<ReturnType<typeof sendOutreachDraftManually>>>
+    
+    export type SendOutreachDraftManuallyMutationError = HTTPValidationError
+
+    /**
+ * @summary Send Outreach Draft Manually
+ */
+export const useSendOutreachDraftManually = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendOutreachDraftManually>>, TError,{draftId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendOutreachDraftManually>>,
+        TError,
+        {draftId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getSendOutreachDraftManuallyMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Skip Outreach Draft
  */
 export const getSkipOutreachDraftUrl = (draftId: string,) => {
@@ -900,6 +1045,529 @@ export const useDecideFinishedCampaign = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDecideFinishedCampaignMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Yours, or for an admin, everyone's.
+ * @summary Get Outreach Inboxes
+ */
+export const getGetOutreachInboxesUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes`
+}
+
+export const getOutreachInboxes = async ( options?: RequestInit): Promise<InboxesOverview> => {
+  
+  return apiFetch<InboxesOverview>(getGetOutreachInboxesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetOutreachInboxesQueryKey = () => {
+    return [
+    `/api/v2/outreach/inboxes`
+    ] as const;
+    }
+
+    
+export const getGetOutreachInboxesQueryOptions = <TData = Awaited<ReturnType<typeof getOutreachInboxes>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachInboxes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOutreachInboxesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOutreachInboxes>>> = ({ signal }) => getOutreachInboxes({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOutreachInboxes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOutreachInboxesQueryResult = NonNullable<Awaited<ReturnType<typeof getOutreachInboxes>>>
+export type GetOutreachInboxesQueryError = unknown
+
+
+export function useGetOutreachInboxes<TData = Awaited<ReturnType<typeof getOutreachInboxes>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachInboxes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOutreachInboxes>>,
+          TError,
+          Awaited<ReturnType<typeof getOutreachInboxes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOutreachInboxes<TData = Awaited<ReturnType<typeof getOutreachInboxes>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachInboxes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOutreachInboxes>>,
+          TError,
+          Awaited<ReturnType<typeof getOutreachInboxes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOutreachInboxes<TData = Awaited<ReturnType<typeof getOutreachInboxes>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachInboxes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Outreach Inboxes
+ */
+
+export function useGetOutreachInboxes<TData = Awaited<ReturnType<typeof getOutreachInboxes>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOutreachInboxes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOutreachInboxesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Connect Outreach Inbox
+ */
+export const getConnectOutreachInboxUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/connect`
+}
+
+export const connectOutreachInbox = async ( options?: RequestInit): Promise<ConnectLink> => {
+  
+  return apiFetch<ConnectLink>(getConnectOutreachInboxUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getConnectOutreachInboxMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectOutreachInbox>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectOutreachInbox>>, TError,void, TContext> => {
+
+const mutationKey = ['connectOutreachInbox'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectOutreachInbox>>, void> = () => {
+          
+
+          return  connectOutreachInbox(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectOutreachInboxMutationResult = NonNullable<Awaited<ReturnType<typeof connectOutreachInbox>>>
+    
+    export type ConnectOutreachInboxMutationError = unknown
+
+    /**
+ * @summary Connect Outreach Inbox
+ */
+export const useConnectOutreachInbox = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectOutreachInbox>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectOutreachInbox>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getConnectOutreachInboxMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Change Outreach Inbox
+ */
+export const getChangeOutreachInboxUrl = (inboxId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/${inboxId}`
+}
+
+export const changeOutreachInbox = async (inboxId: string,
+    inboxChange: InboxChange, options?: RequestInit): Promise<InboxesOverview> => {
+  
+  return apiFetch<InboxesOverview>(getChangeOutreachInboxUrl(inboxId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      inboxChange,)
+  }
+);}
+
+
+
+
+export const getChangeOutreachInboxMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeOutreachInbox>>, TError,{inboxId: string;data: InboxChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeOutreachInbox>>, TError,{inboxId: string;data: InboxChange}, TContext> => {
+
+const mutationKey = ['changeOutreachInbox'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeOutreachInbox>>, {inboxId: string;data: InboxChange}> = (props) => {
+          const {inboxId,data} = props ?? {};
+
+          return  changeOutreachInbox(inboxId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeOutreachInboxMutationResult = NonNullable<Awaited<ReturnType<typeof changeOutreachInbox>>>
+    export type ChangeOutreachInboxMutationBody = InboxChange
+    export type ChangeOutreachInboxMutationError = HTTPValidationError
+
+    /**
+ * @summary Change Outreach Inbox
+ */
+export const useChangeOutreachInbox = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeOutreachInbox>>, TError,{inboxId: string;data: InboxChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeOutreachInbox>>,
+        TError,
+        {inboxId: string;data: InboxChange},
+        TContext
+      > => {
+
+      const mutationOptions = getChangeOutreachInboxMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Disconnect Outreach Inbox
+ */
+export const getDisconnectOutreachInboxUrl = (inboxId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/${inboxId}/disconnect`
+}
+
+export const disconnectOutreachInbox = async (inboxId: string, options?: RequestInit): Promise<InboxesOverview> => {
+  
+  return apiFetch<InboxesOverview>(getDisconnectOutreachInboxUrl(inboxId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getDisconnectOutreachInboxMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectOutreachInbox>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectOutreachInbox>>, TError,{inboxId: string}, TContext> => {
+
+const mutationKey = ['disconnectOutreachInbox'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectOutreachInbox>>, {inboxId: string}> = (props) => {
+          const {inboxId} = props ?? {};
+
+          return  disconnectOutreachInbox(inboxId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectOutreachInboxMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectOutreachInbox>>>
+    
+    export type DisconnectOutreachInboxMutationError = HTTPValidationError
+
+    /**
+ * @summary Disconnect Outreach Inbox
+ */
+export const useDisconnectOutreachInbox = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectOutreachInbox>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectOutreachInbox>>,
+        TError,
+        {inboxId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDisconnectOutreachInboxMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Refresh Outreach Inbox Signature
+ */
+export const getRefreshOutreachInboxSignatureUrl = (inboxId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/${inboxId}/refresh-signature`
+}
+
+export const refreshOutreachInboxSignature = async (inboxId: string, options?: RequestInit): Promise<InboxesOverview> => {
+  
+  return apiFetch<InboxesOverview>(getRefreshOutreachInboxSignatureUrl(inboxId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRefreshOutreachInboxSignatureMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshOutreachInboxSignature>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshOutreachInboxSignature>>, TError,{inboxId: string}, TContext> => {
+
+const mutationKey = ['refreshOutreachInboxSignature'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshOutreachInboxSignature>>, {inboxId: string}> = (props) => {
+          const {inboxId} = props ?? {};
+
+          return  refreshOutreachInboxSignature(inboxId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshOutreachInboxSignatureMutationResult = NonNullable<Awaited<ReturnType<typeof refreshOutreachInboxSignature>>>
+    
+    export type RefreshOutreachInboxSignatureMutationError = HTTPValidationError
+
+    /**
+ * @summary Refresh Outreach Inbox Signature
+ */
+export const useRefreshOutreachInboxSignature = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshOutreachInboxSignature>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshOutreachInboxSignature>>,
+        TError,
+        {inboxId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRefreshOutreachInboxSignatureMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Resume Outreach Inbox
+ */
+export const getResumeOutreachInboxUrl = (inboxId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/${inboxId}/resume`
+}
+
+export const resumeOutreachInbox = async (inboxId: string, options?: RequestInit): Promise<InboxesOverview> => {
+  
+  return apiFetch<InboxesOverview>(getResumeOutreachInboxUrl(inboxId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getResumeOutreachInboxMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeOutreachInbox>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resumeOutreachInbox>>, TError,{inboxId: string}, TContext> => {
+
+const mutationKey = ['resumeOutreachInbox'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeOutreachInbox>>, {inboxId: string}> = (props) => {
+          const {inboxId} = props ?? {};
+
+          return  resumeOutreachInbox(inboxId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResumeOutreachInboxMutationResult = NonNullable<Awaited<ReturnType<typeof resumeOutreachInbox>>>
+    
+    export type ResumeOutreachInboxMutationError = HTTPValidationError
+
+    /**
+ * @summary Resume Outreach Inbox
+ */
+export const useResumeOutreachInbox = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeOutreachInbox>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resumeOutreachInbox>>,
+        TError,
+        {inboxId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getResumeOutreachInboxMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Waive Outreach Inbox Warmup
+ */
+export const getWaiveOutreachInboxWarmupUrl = (inboxId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/inboxes/${inboxId}/waive-warmup`
+}
+
+export const waiveOutreachInboxWarmup = async (inboxId: string, options?: RequestInit): Promise<InboxesOverview> => {
+  
+  return apiFetch<InboxesOverview>(getWaiveOutreachInboxWarmupUrl(inboxId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getWaiveOutreachInboxWarmupMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof waiveOutreachInboxWarmup>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof waiveOutreachInboxWarmup>>, TError,{inboxId: string}, TContext> => {
+
+const mutationKey = ['waiveOutreachInboxWarmup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof waiveOutreachInboxWarmup>>, {inboxId: string}> = (props) => {
+          const {inboxId} = props ?? {};
+
+          return  waiveOutreachInboxWarmup(inboxId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WaiveOutreachInboxWarmupMutationResult = NonNullable<Awaited<ReturnType<typeof waiveOutreachInboxWarmup>>>
+    
+    export type WaiveOutreachInboxWarmupMutationError = HTTPValidationError
+
+    /**
+ * @summary Waive Outreach Inbox Warmup
+ */
+export const useWaiveOutreachInboxWarmup = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof waiveOutreachInboxWarmup>>, TError,{inboxId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof waiveOutreachInboxWarmup>>,
+        TError,
+        {inboxId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getWaiveOutreachInboxWarmupMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

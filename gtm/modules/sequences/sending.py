@@ -64,8 +64,8 @@ def _content(run: RunRecord, step: StepRecord | None) -> tuple[str, str]:
 
 async def sent_since(session: AsyncSession, sender_id: uuid.UUID, since: datetime) -> tuple[int, datetime | None]:
     row = (await session.execute(
-        select(func.count(), func.max(RunRecord.done_at)).join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id)
-        .where(EnrollmentRecord.sender_id == sender_id, RunRecord.kind == "email", RunRecord.status.in_(SENT), RunRecord.done_at >= since)
+        select(func.count(), func.max(RunRecord.done_at)).join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id).join(SequenceRecord, SequenceRecord.id == EnrollmentRecord.sequence_id)
+        .where(EnrollmentRecord.sender_id == sender_id, RunRecord.kind == "email", RunRecord.status.in_(SENT), RunRecord.done_at >= since, SequenceRecord.reviewed.is_(False))
     )).one()  # fmt: skip
     return int(row[0] or 0), row[1]
 
@@ -202,8 +202,8 @@ async def mailbox_health(session: AsyncSession, conf: dict) -> list[dict]:
     since = engine.now_utc() - timedelta(days=7)
     rows = (await session.execute(
         select(EnrollmentRecord.sender_id, func.count(), func.count().filter(RunRecord.status == "bounced"))
-        .join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id)
-        .where(RunRecord.kind == "email", RunRecord.status.in_(SENT), RunRecord.done_at >= since, EnrollmentRecord.sender_id.is_not(None))
+        .join(EnrollmentRecord, EnrollmentRecord.id == RunRecord.enrollment_id).join(SequenceRecord, SequenceRecord.id == EnrollmentRecord.sequence_id)
+        .where(RunRecord.kind == "email", RunRecord.status.in_(SENT), RunRecord.done_at >= since, EnrollmentRecord.sender_id.is_not(None), SequenceRecord.reviewed.is_(False))
         .group_by(EnrollmentRecord.sender_id)
     )).all()  # fmt: skip
     paused = {str(s) for s in conf.get("paused_senders") or []}

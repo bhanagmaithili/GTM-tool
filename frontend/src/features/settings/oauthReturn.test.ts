@@ -18,6 +18,12 @@ describe("oauthReturn", () => {
     expect(read("gmail=error")).toMatchObject({ section: "email", ok: false });
   });
 
+  it("opens outreach inboxes, and says why one didn't connect", () => {
+    expect(read("outreach_inbox=connected&email=ada%40trybeacon.co")).toMatchObject({ section: "inboxes", ok: true, message: expect.stringContaining("ada@trybeacon.co") });
+    expect(read("outreach_inbox=domain")).toMatchObject({ section: "inboxes", ok: false, message: expect.stringContaining("outreach domains") });
+    expect(read("outreach_inbox=whatever")).toMatchObject({ section: "inboxes", ok: false });
+  });
+
   it("ignores everything else", () => {
     expect(read("field=deal.source")).toBeNull();
   });

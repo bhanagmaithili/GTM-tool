@@ -5,21 +5,25 @@ import uuid
 from datetime import datetime
 from difflib import SequenceMatcher
 
-from sqlalchemy import String, Text, column, table
+from urllib.parse import quote, urlencode
+
+from sqlalchemy import String, Text, column, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.outreach import drafter, making, page, system_tasks
-from gtm.modules.outreach.models import OutreachDraftRecord
-from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, RegenerateDraft
-from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, LINKEDIN_CHANNELS, WRITTEN_CHANNELS
+from gtm.modules.outreach import drafter, inbox_limits, making, page, sender, system_tasks, touches
+from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
+from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft
+from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, LINKEDIN_CHANNELS, MAX_LINKS, WRITTEN_CHANNELS, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import actions as sequence_actions
 from gtm.modules.sequences import engine, rules
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, StepRecord
+from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.platform.auth import Actor
 from gtm.platform.errors import NotFound, Unprocessable
+from gtm.platform.outbound import BLOCKED_NOTE, may_reach
 
 _d = OutreachDraftRecord
 _activities = table(
@@ -58,6 +62,8 @@ def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None) -> s
             return "Their email can't be sent to: it isn't graded A or B, or it bounced."
         if draft.thread == "new" and not (draft.subject or "").strip():
             return "A new thread needs a subject."
+        if link_count(words) > MAX_LINKS:
+            return "A campaign email can have one link at most."
     return None
 
 
@@ -123,11 +129,17 @@ async def bulk_approve(session: AsyncSession, actor: Actor, body: BulkApprove, n
 
 
 async def unapprove(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DraftCard:
-    """Changed their mind before it went."""
-    draft, _ = await _draft(session, actor, draft_id)
+    """Changed their mind before it went. Waits for a worker that's taking it right now, then says so if it was too late."""
+    await _draft(session, actor, draft_id)
+    draft = await session.get(_d, draft_id, with_for_update=True, populate_existing=True)
     if draft.status not in ("approved", "scheduled"):
         raise Unprocessable("It isn't waiting to go.")
+    if draft.claimed_at is not None:
+        raise Unprocessable("It's going now, so it's too late to cancel.")
     draft.status, draft.approved_by, draft.approved_at, draft.scheduled_for, draft.updated_at = "draft", None, None, None, now
+    draft.capacity_wait, draft.send_note, draft.manual_opened_at = False, None, None
+    if draft.sent_at is None:
+        draft.outreach_inbox_id = None
     card = await _card(session, draft)
     await session.commit()
     return card
@@ -178,19 +190,23 @@ async def discard(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now:
 
 
 async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> None:
-    """A LinkedIn step the rep copied and sent by hand. It's logged like any touch, and the campaign moves on."""
+    """A step the rep sent by hand: LinkedIn, or an email set to go from their main mailbox. It's logged like any touch, and the campaign moves on."""
     draft, _ = await _draft(session, actor, draft_id)
-    if draft.channel not in LINKEDIN_CHANNELS:
-        raise Unprocessable("Only a LinkedIn step is marked sent by hand.")
+    personal_email = draft.channel == "email" and draft.send_via == sender.PERSONAL
+    if draft.channel not in LINKEDIN_CHANNELS and not personal_email:
+        raise Unprocessable("Only a step sent by hand is marked sent.")
     if draft.status != "approved":
         raise Unprocessable("Approve it first.")
     draft.status, draft.sent_at, draft.updated_at = "sent", now, now
     contact = await session.get(ProspectRecord, draft.contact_id)
-    activity_id = uuid.uuid4()
-    await session.execute(_activities.insert().values(
-        id=activity_id, type="linkedin", medium="linkedin", source="campaign", content=draft.body, created_at=now, created_by_id=actor.user_id, contact_id=draft.contact_id, metadata={"event": draft.channel, "step_index": draft.step_index, "draft_id": str(draft.id)},
-    ))  # fmt: skip
-    if contact is not None:
+    if personal_email:
+        activity_id = await touches.log_email(session, contact_id=draft.contact_id, by=actor.user_id, source="campaign", content=draft.body, subject=draft.subject, sender=actor.email, to=contact.email if contact else None, message_id=None, metadata={"event": "email_sent_manually", "step_index": draft.step_index, "draft_id": str(draft.id)}, now=now)
+    else:
+        activity_id = uuid.uuid4()
+        await session.execute(_activities.insert().values(
+            id=activity_id, type="linkedin", medium="linkedin", source="campaign", content=draft.body, created_at=now, created_by_id=actor.user_id, contact_id=draft.contact_id, metadata={"event": draft.channel, "step_index": draft.step_index, "draft_id": str(draft.id)},
+        ))  # fmt: skip
+    if contact is not None and not personal_email:
         contact.linkedin_last_at = now
         if draft.channel == "linkedin_connect" and (contact.linkedin_status or "none") == "none":
             contact.linkedin_status = "sent"
@@ -201,3 +217,55 @@ async def mark_sent(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, no
         run.activity_id = activity_id
         await engine.advance(session, run, status="done", outcome="sent", at=now)
     await session.commit()
+
+
+def _compose_url(account: str, to: str | None, subject: str | None, body: str) -> str:
+    query = urlencode({"view": "cm", "fs": "1", "to": to or "", "su": subject or "", "body": body})
+    return f"https://mail.google.com/mail/u/{quote(account)}/?{query}"
+
+
+async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> ManualSend:
+    """Gmail's compose window, filled in (spec 22.3). Reading what left the inbox is what marks it sent and links it back here."""
+    draft, enrollment = await _draft(session, actor, draft_id)
+    contact = await session.get(ProspectRecord, draft.contact_id)
+    if draft.channel != "email" or draft.status != "approved":
+        raise Unprocessable("Only an approved email can be sent by hand.")
+    if contact is None or not may_reach(contact.email):
+        raise Unprocessable(BLOCKED_NOTE)
+    subject = draft.subject
+    if draft.thread == "reply":
+        last = await sender.last_sent(session, enrollment.id)
+        original = (last.subject or "").strip() if last is not None else ""
+        subject = original if original.lower().startswith("re:") else f"Re: {original}" if original else None
+    words = "\n\n".join(part for part in ((draft.body or "").strip(), draft.ps_line) if part)
+    if draft.send_via == sender.PERSONAL:
+        draft.manual_opened_at, draft.updated_at = now, now
+        await session.commit()
+        return ManualSend(url=_compose_url("0", contact.email, subject, words), inbox_email=None)
+    if not draft.capacity_wait:
+        raise Unprocessable("It can go by hand once its inboxes are full for the day.")
+    conf = await engine.settings(session)
+    outreach, today = outreach_settings(conf), inbox_limits.today_of(conf, now)
+    sticky = await sender.sticky_inbox(session, draft.contact_id)
+    inboxes = (await session.scalars(select(OutreachInboxRecord).where(OutreachInboxRecord.id == sticky if sticky else OutreachInboxRecord.user_id == enrollment.sender_id))).all()
+    able = [inbox for inbox in inboxes if inbox_limits.cap_today(inbox, outreach, now) > 0]
+    if not able:
+        raise Unprocessable("None of the inboxes it could go from can send right now.")
+    inbox = max(able, key=lambda item: inbox_limits.room(item, outreach, now, today))
+    draft.manual_opened_at, draft.outreach_inbox_id, draft.updated_at = now, inbox.id, now
+    await session.commit()
+    return ManualSend(url=_compose_url(inbox.email, contact.email, subject, words), inbox_email=inbox.email)
+
+
+async def retry(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DraftCard:
+    """Send it again after a failure. A rep's own word that it hasn't gone, so this is never automatic."""
+    draft, _ = await _draft(session, actor, draft_id)
+    if draft.status != "failed" or draft.bounced_at is not None:
+        raise Unprocessable("Only a send that failed can be tried again.")
+    draft.status, draft.error, draft.send_attempts, draft.updated_at = "approved", None, 0, now
+    run = await session.get(RunRecord, draft.run_id) if draft.run_id else None
+    if run is not None and run.status == "attention":
+        run.status, run.attention, run.updated_at = "waiting", None, now
+    card = await _card(session, draft)
+    await session.commit()
+    return card

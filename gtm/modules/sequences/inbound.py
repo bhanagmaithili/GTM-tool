@@ -140,9 +140,11 @@ async def on_bounce(session: AsyncSession, *, message_ids: list[str], addresses:
     for contact_id in contact_ids:
         contact = await session.get(ProspectRecord, contact_id)
         if contact is not None:
-            contact.sequence_status = "bounced"
+            contact.sequence_status, contact.email_status = "bounced", "bounced"
         for enrollment in await _open(session, [contact_id]):
-            await engine.end(session, enrollment, "bounced", now=now)
+            sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+            if sequence is None or not sequence.reviewed:
+                await engine.end(session, enrollment, "bounced", now=now)
     return len(contact_ids)
 
 

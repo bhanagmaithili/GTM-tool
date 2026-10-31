@@ -1,7 +1,4 @@
-"""How many new people a rep can start today: what their inboxes can carry, after the follow-ups already due (spec 21.4).
-
-Until a rep has outreach inboxes of their own (Slice 3), it's what two inboxes at the default cap could carry.
-"""
+"""How many new people a rep can start today: what their inboxes can carry, after the follow-ups already due (spec 21.4)."""
 from __future__ import annotations
 
 import uuid
@@ -11,6 +8,8 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.outreach import inbox_limits
+from gtm.modules.outreach.models import OutreachInboxRecord
 from gtm.modules.prospects.timezones import infer_timezone
 from gtm.modules.sequences import timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord
@@ -36,9 +35,11 @@ def timezone_for(contact: Any, account: Any) -> str | None:
     return None
 
 
-async def daily_capacity(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any]) -> int:
+async def daily_capacity(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> int:
+    """What their inboxes can send today: nothing while they're warming up or paused, so campaigns wait rather than half-start."""
     outreach = outreach_settings(conf)
-    return int(outreach["inboxes_per_rep"]) * int(outreach["inbox_cap"])
+    inboxes = (await session.scalars(select(OutreachInboxRecord).where(OutreachInboxRecord.user_id == rep_id))).all()
+    return sum(inbox_limits.cap_today(inbox, outreach, now) for inbox in inboxes)
 
 
 async def room_today(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, Any], now: datetime) -> int:
@@ -52,7 +53,7 @@ async def room_today(session: AsyncSession, rep_id: uuid.UUID, conf: dict[str, A
     started = await session.scalar(
         select(func.count()).select_from(_e).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).where(_e.sender_id == rep_id, _e.status == "active", SequenceRecord.reviewed.is_(True), _e.enrolled_at >= start)
     ) or 0  # fmt: skip
-    room = await daily_capacity(session, rep_id, conf) - followups - started
+    room = await daily_capacity(session, rep_id, conf, now) - followups - started
     limit = outreach_settings(conf).get("new_per_day")
     if isinstance(limit, int):
         room = min(room, limit - started)

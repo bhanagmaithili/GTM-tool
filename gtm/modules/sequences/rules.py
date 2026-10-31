@@ -62,7 +62,9 @@ async def stop_now(session: AsyncSession, enrollment: EnrollmentRecord, settings
         return "removed"
     if enrollment.replied_at:
         return "replied"
-    if reason := contact_stop(contact):
+    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+    # A bad address only costs a reviewed campaign its email steps. LinkedIn and calls can still reach them, and prospecting looks for a new one.
+    if (reason := contact_stop(contact)) and not (reason == "bounced" and sequence is not None and sequence.reviewed):
         return reason
     if contact.company_id is None:
         return None
@@ -70,7 +72,6 @@ async def stop_now(session: AsyncSession, enrollment: EnrollmentRecord, settings
     if account is None or account.deleted_at is not None or (account.account_status or "").lower() in INACTIVE_STATUSES:
         return "account_disabled"
     since = enrollment.enrolled_at
-    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
     stops = {**settings, **((sequence.settings or {}) if sequence else {})}
     if stops.get("stop_on_meeting", True):
         booked = await session.scalar(select(func.count()).where(

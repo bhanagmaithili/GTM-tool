@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -52,6 +53,11 @@ class DraftCard(BaseModel):
     sent_at: UtcDatetime | None
     hold_reason: str | None
     task_id: uuid.UUID | None = Field(description="A call step's task, for the call screen to complete.")
+    send_via: str | None = Field(None, description="gmail_api goes from an outreach inbox. personal is sent by hand from the rep's main mailbox.")
+    inbox_email: str | None = Field(None, description="The outreach inbox it goes, or went, from.")
+    capacity_wait: bool = Field(False, description="Every inbox is full today, so it waits for tomorrow unless it's sent by hand.")
+    send_note: str | None = Field(None, description="Why an approved email isn't on its way yet.")
+    bounced: bool = False
     contact: DraftContact
     account: DraftAccount | None
 
@@ -114,6 +120,53 @@ class ReviewPage(BaseModel):
     upcoming: list[DraftCard]
     sent_today: list[DraftCard]
     waiting_for_room: int = Field(description="People waiting for room in this rep's day.")
+    inbox_note: str | None = Field(None, description="Why this rep's campaign email can't go, when none of their inboxes can send.")
+
+
+class InboxView(BaseModel):
+    """Never its tokens."""
+
+    id: uuid.UUID
+    email: str
+    owner: PersonRef
+    status: str = Field(description="warming, active, paused or disconnected.")
+    warmup_started_at: UtcDatetime
+    can_send_from: UtcDatetime
+    warmup_waived: bool
+    daily_cap: int | None = Field(description="Empty: the cap in Settings → Outreach.")
+    cap_today: int = Field(description="What it can send today, after the warm-up gate and the ramp.")
+    sent_today: int
+    sent_today_manual: int
+    sent_7d: int
+    bounces_7d: int
+    paused_reason: str | None
+    last_error: str | None
+    signature: str | None
+    last_synced_at: UtcDatetime | None
+    can_change: bool
+
+
+class InboxesOverview(BaseModel):
+    connect_blocked: str | None = Field(description="Why this person can't connect one now.")
+    max_inboxes: int
+    default_cap: int = Field(description="The cap in Settings → Outreach, for an inbox without its own.")
+    domains: list[str]
+    is_admin: bool
+    inboxes: list[InboxView]
+
+
+class InboxChange(BaseModel):
+    warmup_started_on: date | None = None
+    daily_cap: int | None = Field(None, ge=1, le=200)
+
+
+class ConnectLink(BaseModel):
+    url: str
+
+
+class ManualSend(BaseModel):
+    url: str = Field(description="Opens Gmail's compose window with this email filled in.")
+    inbox_email: str | None = Field(description="Which inbox, or None for the rep's main mailbox.")
 
 
 class ReviewCount(BaseModel):

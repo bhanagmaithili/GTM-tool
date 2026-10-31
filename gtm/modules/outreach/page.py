@@ -5,17 +5,17 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
-from gtm.modules.outreach import campaign
-from gtm.modules.outreach.models import OutreachDraftRecord
+from gtm.modules.outreach import campaign, capacity
+from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, ReviewPage
 from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, OPEN_DRAFT, SHOWN_UPCOMING
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.sequences import rules, timing
+from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound
@@ -30,17 +30,18 @@ _SHOWN_TOUCHES = 5
 
 def _select():
     return (
-        select(_d, _e, ProspectRecord, AccountRecord, RunRecord, StepRecord, SequenceRecord).join(_e, _e.id == _d.enrollment_id).join(ProspectRecord, ProspectRecord.id == _d.contact_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
-        .outerjoin(AccountRecord, AccountRecord.id == _d.account_company_id).outerjoin(RunRecord, RunRecord.id == _d.run_id).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id)
+        select(_d, _e, ProspectRecord, AccountRecord, RunRecord, StepRecord, SequenceRecord, OutreachInboxRecord.email).join(_e, _e.id == _d.enrollment_id).join(ProspectRecord, ProspectRecord.id == _d.contact_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id)
+        .outerjoin(AccountRecord, AccountRecord.id == _d.account_company_id).outerjoin(RunRecord, RunRecord.id == _d.run_id).outerjoin(StepRecord, StepRecord.id == RunRecord.step_id).outerjoin(OutreachInboxRecord, OutreachInboxRecord.id == _d.outreach_inbox_id)
     )  # fmt: skip
 
 
 def _card(row: Any, totals: dict[uuid.UUID, int]) -> DraftCard:
-    draft, enrollment, contact, account, run, step, sequence = row
+    draft, enrollment, contact, account, run, step, sequence, inbox_email = row
     return DraftCard(
         id=draft.id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, step_total=totals.get(enrollment.version_id, 0), goal=step.goal if step is not None else None, sequence_name=sequence.name, status=draft.status,
         thread=draft.thread, subject=draft.subject, body=draft.body, ps_line=draft.ps_line, edited=draft.edited, updated_with_signal=draft.updated_with_signal, drafting=draft.drafting_run_id is not None, error=draft.error, opened=draft.opened_at is not None,
         due_at=run.due_at if run is not None else draft.created_at, approved_at=draft.approved_at, scheduled_for=draft.scheduled_for, sent_at=draft.sent_at, hold_reason=draft.hold_reason, task_id=run.task_id if run is not None else None,
+        send_via=draft.send_via, inbox_email=inbox_email, capacity_wait=draft.capacity_wait, send_note=draft.send_note, bounced=draft.bounced_at is not None,
         contact=DraftContact(
             id=contact.id, name=contact.name, title=contact.title, email=contact.email, email_sendable=rules.can_be_emailed(contact), phone=contact.phone, linkedin_url=contact.linkedin_url, timezone=enrollment.timezone or contact.timezone, buying_role=contact.buying_role,
             why_this_person=contact.why_this_person,
@@ -86,8 +87,10 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
         raise NotFound("That person doesn't exist.")
     start = timing.day_start(now, timing.zone(tz_name))
     end = start + timedelta(days=1)
-    rows = (await session.execute(_select().where(_e.sender_id == rep, _e.status == "active", SequenceRecord.reviewed.is_(True), _d.status.in_(OPEN_DRAFT)).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
-    sent = (await session.execute(_select().where(_e.sender_id == rep, SequenceRecord.reviewed.is_(True), _d.status == "sent", _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
+    # A send that failed needs someone, until they try again or skip it.
+    needs_someone = or_(_d.status.in_(OPEN_DRAFT), and_(_d.status == "failed", _d.bounced_at.is_(None), RunRecord.status == "attention"))
+    rows = (await session.execute(_select().where(_e.sender_id == rep, _e.status == "active", SequenceRecord.reviewed.is_(True), needs_someone).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
+    sent = (await session.execute(_select().where(_e.sender_id == rep, SequenceRecord.reviewed.is_(True), or_(_d.status == "sent", _d.bounced_at.is_not(None)), _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
     totals = await _totals(session, [*rows, *sent])
     groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": []}
     for row in rows:
@@ -104,9 +107,11 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
         else:
             groups["upcoming"].append(card)
     waiting = await session.scalar(select(func.count()).select_from(_e).where(_e.sender_id == rep, _e.status == "queued")) or 0
+    conf = await engine.settings(session)
+    able = await capacity.daily_capacity(session, rep, conf, now)
     return ReviewPage(
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=await campaign.starts_for(session, actor, rep), finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
-        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals) for row in sent], waiting_for_room=waiting,
+        approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals) for row in sent], waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip
 
 

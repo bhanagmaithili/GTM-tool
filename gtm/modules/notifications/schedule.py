@@ -15,7 +15,7 @@ from gtm.modules.notifications import audience as who
 from gtm.modules.notifications import events, render, service
 from gtm.modules.notifications import settings as notification_settings
 from gtm.modules.notifications.models import NotificationRuleRecord, NotificationSendRecord, NotificationSettingsRecord
-from gtm.modules.notifications.vocabulary import BACKLOG_FLOOR, CONTACTS_REVIEW, DEMOS, EVENTS
+from gtm.modules.notifications.vocabulary import BACKLOG_FLOOR, CAPACITY_SHORT, CONTACTS_REVIEW, DEMOS, EVENTS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
@@ -35,6 +35,7 @@ class Due:
     demos: bool = False
     backlog: int = 0
     contacts_review: int = 0
+    capacity_short: int = 0
     digests: int = 0
     rework: int = 0
     followups: int = 0
@@ -100,6 +101,27 @@ async def _contacts_review(session: AsyncSession, settings: NotificationSettings
             path = "/partner-sourcing?tab=backlog" if section == "partner" else "/sales-sourcing?tab=backlog"
             details = {"section": section, "dedupe": f"contacts-review:{section}:{day}", "tokens": {"section": events.SECTION_LABELS.get(section, section), "total": str(sum(row[2] for row in mine)), "accounts": "\n".join(f"{row.company_name}: {row[2]}" for row in mine), "url": events.crm_url(path)}}
             fired += await service.fire(session, rule, details, settings, now)
+    await session.commit()
+    return fired
+
+
+async def _capacity_short(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> int:
+    """One email per rep, on the days people are waiting for room in their inboxes (spec 21.4)."""
+    from gtm.modules.outreach import capacity
+    from gtm.modules.outreach.models import OutreachInboxRecord
+    from gtm.modules.sequences import engine
+    from gtm.modules.sequences.models import EnrollmentRecord
+
+    fired = 0
+    for rule, day in await _due_rules(session, now, _r.event == CAPACITY_SHORT):
+        rule.last_run_on = day
+        waiting = (await session.execute(select(EnrollmentRecord.sender_id, func.count()).where(EnrollmentRecord.status == "queued", EnrollmentRecord.sender_id.is_not(None)).group_by(EnrollmentRecord.sender_id))).tuples().all()
+        conf = await engine.settings(session)
+        for rep_id, count in waiting:
+            active = await session.scalar(select(func.count()).select_from(OutreachInboxRecord).where(OutreachInboxRecord.user_id == rep_id, OutreachInboxRecord.status == "active")) or 0
+            details = {"owner": await events.person_of(session, rep_id), "dedupe": f"capacity-short:{rep_id}:{day}", "tokens": {"waiting": str(count), "active": str(active), "capacity": str(await capacity.daily_capacity(session, rep_id, conf, now)), "url": events.crm_url("/review-send")}}
+            if details["owner"]:
+                fired += await service.fire(session, rule, details, settings, now)
     await session.commit()
     return fired
 
@@ -194,5 +216,5 @@ async def run_due(session: AsyncSession, now: datetime) -> Due:
     settings = await notification_settings.load(session)
     await session.commit()
     return Due(
-        demos=await _demos(session, settings, now), backlog=await _backlog(session, settings, now), contacts_review=await _contacts_review(session, settings, now), digests=await _digests(session, now), rework=await _rework(session, settings, now), followups=await _followups(session, settings, now),
+        demos=await _demos(session, settings, now), backlog=await _backlog(session, settings, now), contacts_review=await _contacts_review(session, settings, now), capacity_short=await _capacity_short(session, settings, now), digests=await _digests(session, now), rework=await _rework(session, settings, now), followups=await _followups(session, settings, now),
     )  # fmt: skip

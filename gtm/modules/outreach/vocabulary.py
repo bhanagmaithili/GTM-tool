@@ -1,6 +1,7 @@
 """The words campaigns use, in one place (spec section 21)."""
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 DRAFTER_SLOT = "outreach_drafter"
@@ -19,6 +20,29 @@ DRAFT_BATCH = 25
 STYLE_EXAMPLES = 20
 REENROLL_AFTER_DAYS = 90
 SHOWN_UPCOMING = 50
+
+# How long an inbox warms up outside the CRM before it can send campaign email (spec 22.2).
+WARMUP_DAYS = 21
+# A random gap between two sends from one inbox (spec 22.3).
+SEND_GAP_MINUTES = (3, 8)
+# Inbox health, over the last week (spec 22.4). The rate itself is in Settings → Outreach.
+HEALTH_WINDOW_DAYS = 7
+HEALTH_MIN_SENDS = 20
+MAX_SEND_ATTEMPTS = 3
+# A worker took it this long ago and never said what happened, so it may or may not have gone.
+CLAIM_STALE_MINUTES = 15
+MAX_LINKS = 1
+INBOX_ACTIVE = "active"
+INBOX_WARMING = "warming"
+INBOX_PAUSED = "paused"
+INBOX_DISCONNECTED = "disconnected"
+BOUNCE_HOLD = "Their email bounced. Prospecting is looking for a new one."
+_LINK = re.compile(r"https?://\S+|\bwww\.\S+", re.I)
+
+
+def link_count(text: str | None) -> int:
+    return len(_LINK.findall(text or ""))
+
 
 START_ACTION = "start_campaign"
 FINISHED_ACTION = "campaign_finished"

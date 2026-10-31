@@ -5,10 +5,10 @@ The foreign keys are in the database (migration 192), and left out here so this 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,6 +47,18 @@ class OutreachDraftRecord(Base):
     outreach_inbox_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     gmail_message_id: Mapped[str | None] = mapped_column(String(998))
     gmail_thread_id: Mapped[str | None] = mapped_column(String(255))
+    # What the next email in this thread answers. Gmail's own id is gmail_message_id.
+    rfc_message_id: Mapped[str | None] = mapped_column(String(998))
+    # Taken by a worker to send now, so nothing else sends it or cancels it.
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    send_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    bounced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # The rep opened Gmail to send it themselves, so the next email from that inbox to this person is it.
+    manual_opened_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Every inbox is full today, so it can wait for tomorrow or be sent by hand.
+    capacity_wait: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Why an approved email isn't on its way yet.
+    send_note: Mapped[str | None] = mapped_column(Text)
     heyreach_ref: Mapped[str | None] = mapped_column(String(255))
     error: Mapped[str | None] = mapped_column(Text)
     # The Studio run writing it now, so it isn't asked for twice.
@@ -56,3 +68,50 @@ class OutreachDraftRecord(Base):
     signal_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class OutreachInboxRecord(Base):
+    """A mailbox on an outreach domain a rep has connected (spec 22.1). Tokens are sealed, and never leave this module."""
+
+    __tablename__ = "outreach_inbox"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    email: Mapped[str] = mapped_column(String(320))
+    domain: Mapped[str] = mapped_column(String(255))
+    oauth_refresh_token: Mapped[str | None] = mapped_column(Text)
+    oauth_access_token: Mapped[str | None] = mapped_column(Text)
+    oauth_access_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    scopes: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(12), default="warming")
+    warmup_started_at: Mapped[datetime] = mapped_column(DateTime)
+    warmup_waived_at: Mapped[datetime | None] = mapped_column(DateTime)
+    warmup_waived_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Empty: the cap in Settings → Outreach.
+    daily_cap: Mapped[int | None] = mapped_column(Integer)
+    sent_today: Mapped[int] = mapped_column(Integer, default=0)
+    sent_today_manual: Mapped[int] = mapped_column(Integer, default=0)
+    counted_on: Mapped[date | None] = mapped_column(Date)
+    sent_7d: Mapped[int] = mapped_column(Integer, default=0)
+    bounces_7d: Mapped[int] = mapped_column(Integer, default=0)
+    # An admin resumed it at this point, so what happened before doesn't pause it straight back.
+    health_from: Mapped[datetime | None] = mapped_column(DateTime)
+    next_send_at: Mapped[datetime | None] = mapped_column(DateTime)
+    paused_reason: Mapped[str | None] = mapped_column(Text)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    signature: Mapped[str | None] = mapped_column(Text)
+    history_id: Mapped[str | None] = mapped_column(String(32))
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class InboxConnectRecord(Base):
+    """A connect that's under way: gone once used, so a consent link only works once."""
+
+    __tablename__ = "outreach_inbox_connect"
+
+    state_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    browser_digest: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime)

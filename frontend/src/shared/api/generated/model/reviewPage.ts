@@ -6,6 +6,7 @@
  */
 import type { DraftCard } from './draftCard';
 import type { FinishedCampaign } from './finishedCampaign';
+import type { ReviewPageInboxNote } from './reviewPageInboxNote';
 import type { PersonRef } from './personRef';
 import type { CampaignStart } from './campaignStart';
 
@@ -14,6 +15,8 @@ export interface ReviewPage {
   can_choose_rep: boolean;
   due_today: DraftCard[];
   finished: FinishedCampaign[];
+  /** Why this rep's campaign email can't go, when none of their inboxes can send. */
+  inbox_note?: ReviewPageInboxNote;
   overdue: DraftCard[];
   rep: PersonRef;
   replies: DraftCard[];
