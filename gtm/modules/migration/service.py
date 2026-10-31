@@ -8,9 +8,9 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.migration import baseline, done_means, guards, journal, sheets, starts, unknown_domains
+from gtm.modules.migration import baseline, done_means, eligibility, estimates, existing_import, guards, journal, sheets, starts, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
-from gtm.modules.migration.schemas import BatchView, DoneCheckView, ExistingFolder, ExistingImport, FailedAccount, JobView, LinkedInSetup, MigrationOverview, MigrationSettingsChange, RepSheets, SnapshotConfirm, UnmatchedView, WaitingDomain
+from gtm.modules.migration.schemas import BatchView, DoneCheckView, ExistingFolder, ExistingImport, FailedAccount, HeldAccount, JobView, LinkedInSetup, MigrationOverview, MigrationSettingsChange, ProspectingEstimate, RepSheets, SnapshotConfirm, StartRun, UnmatchedView, WaitingDomain
 from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M2B, M5, M8, NOT_STARTED, PAUSED_BUDGET, PROSPECTING, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
 from gtm.integrations.google_workspace import file_id_of
 from gtm.modules.notifications import service as notifications
@@ -89,13 +89,18 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
     failed = (await session.execute(select(MigrationAccountPlanRecord, AccountRecord.name).join(AccountRecord, AccountRecord.id == MigrationAccountPlanRecord.company_id).where(MigrationAccountPlanRecord.status == "failed").order_by(AccountRecord.name).limit(_SHOWN_ROWS))).all()
     waiting = (jobs[M8].report or {}).get("waiting") or []
     checks = await done_means.checks(session)
+    estimate = await estimates.build(session, row)
+    held = (await session.execute(
+        select(MigrationAccountPlanRecord, AccountRecord.name, UserRecord.name).join(AccountRecord, AccountRecord.id == MigrationAccountPlanRecord.company_id).outerjoin(UserRecord, UserRecord.id == MigrationAccountPlanRecord.owner_id)
+        .where(MigrationAccountPlanRecord.status == eligibility.HELD).order_by(AccountRecord.name).limit(_SHOWN_ROWS)
+    )).all()  # fmt: skip
     return MigrationOverview(
         done_means=[DoneCheckView(key=check.key, label=check.label, ok=check.ok, detail=check.detail) for check in checks], heyreach_key_set=bool(row.heyreach_key_sealed),
         failed_accounts=[FailedAccount(company_id=plan.company_id, company=name, error=plan.error, tries=plan.tries) for plan, name in failed],
         waiting_domains=[WaitingDomain(company_id=item["company_id"], company=item.get("company") or "", domain=item["domain"], reason=item.get("reason")) for item in waiting],
         budgets=guards.budgets_of(row),
         reps=await _reps(session), unmatched=unmatched, unmatched_total=unmatched_total, sheets_in_at=row.sheets_in_at, first_pass_over=row.sheets_in_at is not None or utc_now_naive() >= SHEETS_DUE,
-        jobs=views, batches=batch_views, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, starts=starts.buttons(row, jobs, actor.email), estimate=await starts.estimate(session, row), existing_folder_link=row.existing_folder_link, existing_fields=list(sheets.EXISTING_FIELDS),
+        jobs=views, batches=batch_views, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, starts=starts.buttons(row, jobs, actor.email), estimate=estimate, hold_choices=await starts.hold_choices(session), held_users=await starts.held_people(session, row), release_held=starts.release_button(jobs, actor.email, estimate.held.accounts), held_accounts=[HeldAccount(company_id=plan.company_id, company=company, owner=owner or "Unassigned", mode=plan.mode, status=eligibility.HELD_LABEL) for plan, company, owner in held], existing_folder_link=row.existing_folder_link, existing_fields=list(sheets.EXISTING_FIELDS),
         merge_stop_percent=row.merge_stop_percent, merge_stop_group=row.merge_stop_group, merge_stop_cross_domain=row.merge_stop_cross_domain, drafts_per_rep_per_day=row.drafts_per_rep_per_day,
     )  # fmt: skip
 
@@ -120,8 +125,8 @@ async def confirm_snapshot(session: AsyncSession, actor: Actor, body: SnapshotCo
     return await overview(session, actor)
 
 
-async def start_run(session: AsyncSession, actor: Actor, which: str, now: datetime) -> MigrationOverview:
-    """Rakesh only. Prospecting has to wait for existing data, whatever the page showed when it was clicked (spec 31.16)."""
+async def start_run(session: AsyncSession, actor: Actor, which: str, now: datetime, body: StartRun | None = None) -> MigrationOverview:
+    """Rakesh only. Prospecting has to wait for existing data, whatever the page showed when it was clicked (spec 31.16), and its hold list goes on from here (spec 31.17)."""
     require_admin(actor)
     if which not in {button[0] for button in starts.BUTTONS}:
         raise NotFound("There's no such button.")
@@ -137,12 +142,40 @@ async def start_run(session: AsyncSession, actor: Actor, which: str, now: dateti
             raise Conflict(blocker)
     if starts.started_at(row, which) is None:
         starts.mark_started(row, which, actor.user_id, now)
+        if which == PROSPECTING and body is not None and body.held_user_ids:
+            known = set((await session.scalars(select(UserRecord.id).where(UserRecord.id.in_(body.held_user_ids)))).all())
+            if known != set(body.held_user_ids):
+                raise NotFound("That person isn't on the team.")
+            row.held_user_ids = [str(user) for user in body.held_user_ids]
+            await eligibility.hold(session, set(row.held_user_ids), now)
+    await session.commit()
+    return await overview(session, actor)
+
+
+async def estimate_with(session: AsyncSession, actor: Actor, hold: list[uuid.UUID]) -> ProspectingEstimate:
+    """The panel as it would stand with these people held, while Rakesh is choosing. Nothing changes."""
+    require_admin(actor)
+    return await estimates.build(session, await settings_of(session), {str(user) for user in hold})
+
+
+async def release_held(session: AsyncSession, actor: Actor, now: datetime) -> MigrationOverview:
+    """Part 2 (spec 31.17). Rakesh only, and like Start prospecting it waits for what's being imported, so nothing's paid for twice."""
+    require_admin(actor)
+    if actor.email.lower() not in STUDIO_STARTERS:
+        raise Forbidden("Only Rakesh can release held accounts.")
+    blocker = starts.prospecting_blocker({job.key: job for job in (await session.scalars(select(_j))).all()})
+    if blocker:
+        raise Conflict(blocker)
+    if not await eligibility.release(session, now):
+        raise Conflict("No accounts are held.")
+    row = await settings_of(session)
+    row.held_released_at, row.held_released_by, row.updated_at = now, actor.user_id, now
     await session.commit()
     return await overview(session, actor)
 
 
 async def read_existing_folder(session: AsyncSession, actor: Actor, body: ExistingFolder, now: datetime) -> MigrationOverview:
-    """The worker lists it on its next tick, using this person's Google account. Pasting a new one starts M2b again, so prospecting waits for that too."""
+    """The worker lists it on its next tick, using this person's Google account. Reading a folder starts M2b again, so prospecting waits for that too."""
     require_admin(actor)
     row = await settings_of(session)
     if row.snapshot_confirmed_at is None:
@@ -154,7 +187,8 @@ async def read_existing_folder(session: AsyncSession, actor: Actor, body: Existi
     if job.status == RUNNING and (job.cursor or {}).get("phase") == "import":
         raise Conflict("It's importing that folder now. Stop it first.")
     row.existing_folder_link, row.existing_reader_id, row.updated_at = link, actor.user_id, now
-    job.status, job.report, job.counts, job.cursor, job.stop_reason, job.started_at, job.finished_at, job.updated_at = RUNNING, {}, {}, {"phase": "list"}, None, job.started_at or now, None, now
+    # What's been imported stays known, so reading it again only offers new or changed files (spec 31.17).
+    job.status, job.cursor, job.stop_reason, job.started_at, job.finished_at, job.updated_at = RUNNING, existing_import.read_again(job), None, job.started_at or now, None, now
     await session.commit()
     return await overview(session, actor)
 
@@ -215,12 +249,15 @@ async def undo_batch(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, n
     await journal.undo(session, batch_id, actor.user_id, now)
     batch = await session.get(_b, batch_id)
     await session.execute(update(_u).where(_u.batch_id == batch_id, _u.status == "open").values(status="discarded"))
+    # A file taken back counts as new again, and rep sheets go in under their own batches.
+    folder = await session.get(_j, M2B, with_for_update=True)
+    existing_import.forget_batch(folder, batch_id)
     # Or the next tick would simply do it all again.
     job = await session.get(_j, batch.job_key, with_for_update=True)
     if batch.job_key != M2 and job.status in (RUNNING, DONE, PAUSED_BUDGET):
         job.status, job.stop_reason, job.finished_at, job.updated_at = STOPPED, f"{actor.name} undid a batch. Resume to run it again.", None, now
         # What it counted and how far it got went with the batch, so Resume starts it from the top.
-        job.counts, job.cursor = {}, {}
+        job.counts, job.cursor = {}, {"imported": (job.cursor or {}).get("imported")} if job.key == M2B else {}
     await session.commit()
     return await overview(session, actor)
 

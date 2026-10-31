@@ -29,11 +29,14 @@ _a = MigrationAccountPlanRecord
 
 
 async def _candidates(session: AsyncSession) -> dict[uuid.UUID, list[ProspectRecord]]:
-    """Ready, with a good address, on an account prospecting has finished or that had enough already (spec 31.16), and not in a campaign. Each rep's, best first."""
+    """Ready, with a good address, on an account prospecting has finished or that had enough already (spec 31.16), and not in a campaign. Each rep's, best first.
+
+    A held account waits for Part 2. An account with an open deal gets no cold campaign: 31.17 lets prospecting fill it in, and 31.13 still means the accounts with no deal (handoff log, 2026-10-31).
+    """
     joined = select(_e.contact_id).where(_e.status.in_(OPEN_ENROLLMENT))
     rows = (await session.execute(
         select(_p, _a.owner_id).join(_a, _a.company_id == _p.company_id)
-        .where(_p.prospect_status == "ready", _p.email_grade.in_(tuple(SENDABLE_GRADES)), _p.do_not_contact.is_(False), _p.email_status != "bounced", _p.email.is_not(None), _a.owner_id.is_not(None), _a.status.in_((eligibility.DONE, eligibility.SKIPPED)), _p.id.not_in(joined))
+        .where(_p.prospect_status == "ready", _p.email_grade.in_(tuple(SENDABLE_GRADES)), _p.do_not_contact.is_(False), _p.email_status != "bounced", _p.email.is_not(None), _a.owner_id.is_not(None), _a.status.in_((eligibility.DONE, eligibility.SKIPPED)), _a.detail["deal_stage"].astext.is_(None), _p.id.not_in(joined))
         .order_by(_p.rank.asc().nulls_last(), _p.created_at)
     )).all()  # fmt: skip
     found: dict[uuid.UUID, list[ProspectRecord]] = {}
@@ -50,7 +53,7 @@ async def _started_today(session: AsyncSession, conf: dict[str, Any], now: datet
 
 
 async def run_drafts(session: AsyncSession, state: MigrationSettingsRecord, now: datetime) -> None:
-    """Sunday night, or as soon as prospecting and the LinkedIn mapping are done. Each rep gets their day's worth, and the rest come in the following days."""
+    """Sunday night, or as soon as Part 1 of prospecting and the LinkedIn mapping are done. Each rep gets their day's worth, and the rest come in the following days."""
     job = await session.get(MigrationJobRecord, M10, populate_existing=True)
     history = await session.get(MigrationJobRecord, M4, populate_existing=True)
     prospecting = await session.get(MigrationJobRecord, M7, populate_existing=True)
@@ -61,7 +64,7 @@ async def run_drafts(session: AsyncSession, state: MigrationSettingsRecord, now:
     if job.status != RUNNING:
         job.report = {"would_enroll": sum(len(people) for people in found.values()), "reps": len(found), "per_rep_per_day": state.drafts_per_rep_per_day}
         job.status, job.updated_at = DRY_RUN_DONE, now
-    ready = state.prospecting_started_at is not None and (now >= DRAFTS_AT or (prospecting.status == DONE and mapping.status == DONE))
+    ready = state.prospecting_started_at is not None and (now >= DRAFTS_AT or ((prospecting.status == DONE or (prospecting.counts or {}).get("part_1_done")) and mapping.status == DONE))
     if not ready:
         await session.commit()
         return

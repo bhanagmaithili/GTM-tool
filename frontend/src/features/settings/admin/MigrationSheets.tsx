@@ -174,7 +174,7 @@ export function MigrationSheets({ view, confirmed }: { view: MigrationOverview; 
       <SettingsCard
         title="Rep sheets"
         icon={<FileSpreadsheet aria-hidden className="size-4 text-fg-muted" />}
-        description={`${sent} of ${view.reps.length} reps have sent a sheet. An account waits for its rep's sheet until Sunday noon.`}
+        description={`${sent} of ${view.reps.length} reps have sent a sheet. To keep a rep's accounts back until theirs is in, hold them when you start prospecting.`}
         actions={
           <span className="flex flex-wrap gap-2">
             {confirmed && !view.first_pass_over ? (

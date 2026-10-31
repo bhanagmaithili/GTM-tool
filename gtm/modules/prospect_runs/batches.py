@@ -14,9 +14,23 @@ from gtm.modules.prospect_runs.vocabulary import MIN_READY, SLOT, TARGET_COUNT
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 
 BATCH = "batch"
-FILL = "fill"
+ENRICH = "enrich"
 LARGE_TARGET = 12
 LARGE_ACCOUNT = 1000
+
+
+def _missing(contact: dict[str, Any]) -> list[str]:
+    """What may be looked up for someone: an email for anyone, a mobile only for Director and above. A field that's filled never is (spec 31.17)."""
+    from gtm.modules.meetings.levels import seniority
+
+    found = []
+    if not (contact.get("email") or "").strip() or contact.get("email_status") == "bounced":
+        found.append("email")
+    if not (contact.get("phone") or "").strip() and seniority(contact.get("title")):
+        found.append("phone")
+    if not (contact.get("linkedin_url") or "").strip():
+        found.append("linkedin_url")
+    return found
 
 
 def is_batch(run: StudioRunRecord) -> bool:
@@ -42,9 +56,9 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             continue
         found = await payload.account_payload(session, company, item["mode"], None, now)
         found["target_count"] = LARGE_TARGET if (company.employee_count or 0) >= LARGE_ACCOUNT else TARGET_COUNT
-        if item["mode"] == FILL:
-            # With contacts listed, Prospecting 1 skips the search and only looks up what's missing (spec 29.1).
-            found["contacts"] = found["existing_contacts"]
+        if item["mode"] == ENRICH:
+            # With contacts listed, Studio skips the search and only looks up what's missing (spec 29.1, 31.17). A fill searches, skipping existing_contacts.
+            found["contacts"] = [{**contact, "missing": missing} for contact in found["existing_contacts"] if (missing := _missing(contact))]
         directors += sum(1 for contact in found["existing_contacts"] if seniority(contact.get("title")))
         accounts.append(found)
         company.prospect_state, company.prospect_error = "finding", None

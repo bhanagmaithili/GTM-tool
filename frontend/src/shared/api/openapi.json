@@ -396,6 +396,12 @@
             ],
             "title": "Headquarters"
           },
+          "held_for_rep_data": {
+            "default": false,
+            "description": "The migration's prospecting is holding it until its rep's data is in (spec 31.17).",
+            "title": "Held For Rep Data",
+            "type": "boolean"
+          },
           "icp_score": {
             "anyOf": [
               {
@@ -1049,6 +1055,12 @@
               }
             ],
             "title": "Headquarters"
+          },
+          "held_for_rep_data": {
+            "default": false,
+            "description": "The migration's prospecting is holding it until its rep's data is in (spec 31.17).",
+            "title": "Held For Rep Data",
+            "type": "boolean"
           },
           "icp_score": {
             "anyOf": [
@@ -2045,6 +2057,10 @@
             "title": "Exa Searches",
             "type": "integer"
           },
+          "fullenrich_credits": {
+            "title": "Fullenrich Credits",
+            "type": "integer"
+          },
           "mode": {
             "title": "Mode",
             "type": "string"
@@ -2069,7 +2085,8 @@
           "mode",
           "moltsets_records",
           "moltsets_phone_tokens",
-          "exa_searches"
+          "exa_searches",
+          "fullenrich_credits"
         ],
         "title": "AccountSpend",
         "type": "object"
@@ -12238,6 +12255,119 @@
         "title": "EnrollmentView",
         "type": "object"
       },
+      "EstimateSide": {
+        "description": "Part 1 or the held accounts. Accounts and gaps are all of them, and the spend is a ceiling for what's still to go.",
+        "properties": {
+          "accounts": {
+            "default": 0,
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "by_rep": {
+            "items": {
+              "$ref": "#/components/schemas/RepEstimate"
+            },
+            "title": "By Rep",
+            "type": "array"
+          },
+          "contacts_with_gaps": {
+            "default": 0,
+            "title": "Contacts With Gaps",
+            "type": "integer"
+          },
+          "days_at_exa_budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days At Exa Budget"
+          },
+          "directors_missing_phone": {
+            "default": 0,
+            "title": "Directors Missing Phone",
+            "type": "integer"
+          },
+          "enrich": {
+            "default": 0,
+            "title": "Enrich",
+            "type": "integer"
+          },
+          "exa_searches": {
+            "default": 0,
+            "title": "Exa Searches",
+            "type": "integer"
+          },
+          "fill": {
+            "default": 0,
+            "title": "Fill",
+            "type": "integer"
+          },
+          "fullenrich_credits": {
+            "default": 0,
+            "title": "Fullenrich Credits",
+            "type": "integer"
+          },
+          "hours_at_records_budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours At Records Budget"
+          },
+          "largest": {
+            "items": {
+              "$ref": "#/components/schemas/AccountSpend"
+            },
+            "title": "Largest",
+            "type": "array"
+          },
+          "missing_emails": {
+            "default": 0,
+            "title": "Missing Emails",
+            "type": "integer"
+          },
+          "missing_linkedin": {
+            "default": 0,
+            "title": "Missing Linkedin",
+            "type": "integer"
+          },
+          "missing_phones": {
+            "default": 0,
+            "title": "Missing Phones",
+            "type": "integer"
+          },
+          "moltsets_phone_tokens": {
+            "default": 0,
+            "title": "Moltsets Phone Tokens",
+            "type": "integer"
+          },
+          "moltsets_records": {
+            "default": 0,
+            "title": "Moltsets Records",
+            "type": "integer"
+          },
+          "new": {
+            "default": 0,
+            "title": "New",
+            "type": "integer"
+          },
+          "skip": {
+            "default": 0,
+            "title": "Skip",
+            "type": "integer"
+          }
+        },
+        "title": "EstimateSide",
+        "type": "object"
+      },
       "EventChange": {
         "properties": {
           "beacon_attending": {
@@ -14431,6 +14561,40 @@
           }
         },
         "title": "Heartbeat",
+        "type": "object"
+      },
+      "HeldAccount": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "company",
+          "owner",
+          "mode",
+          "status"
+        ],
+        "title": "HeldAccount",
         "type": "object"
       },
       "HistoryEntry": {
@@ -20695,9 +20859,32 @@
             "title": "First Pass Over",
             "type": "boolean"
           },
+          "held_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/HeldAccount"
+            },
+            "title": "Held Accounts",
+            "type": "array"
+          },
+          "held_users": {
+            "description": "Who was chosen at Start prospecting.",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Held Users",
+            "type": "array"
+          },
           "heyreach_key_set": {
             "title": "Heyreach Key Set",
             "type": "boolean"
+          },
+          "hold_choices": {
+            "description": "Everyone who owns an eligible account, for the hold list.",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Hold Choices",
+            "type": "array"
           },
           "jobs": {
             "items": {
@@ -20717,6 +20904,17 @@
           "merge_stop_percent": {
             "title": "Merge Stop Percent",
             "type": "integer"
+          },
+          "release_held": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StartButton"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only there while at least one account is held."
           },
           "reps": {
             "items": {
@@ -20814,6 +21012,10 @@
           "snapshot_note",
           "starts",
           "estimate",
+          "hold_choices",
+          "held_users",
+          "release_held",
+          "held_accounts",
           "existing_folder_link",
           "existing_fields",
           "merge_stop_percent",
@@ -26911,63 +27113,29 @@
         "type": "object"
       },
       "ProspectingEstimate": {
-        "description": "What Rakesh reads before Start prospecting (spec 31.16). The spend is a ceiling, from the per-account guards in 31.10, for what's still to go.",
+        "description": "What Rakesh reads before Start prospecting and Release held accounts (spec 31.16, 31.17). The spend is a ceiling, from the per-account guards in 31.10.",
         "properties": {
-          "by_rep": {
-            "items": {
-              "$ref": "#/components/schemas/RepEstimate"
-            },
-            "title": "By Rep",
-            "type": "array"
-          },
-          "days_at_exa_budget": {
-            "anyOf": [
-              {
-                "type": "number"
+          "export_31_oct": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
               },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Days At Exa Budget"
-          },
-          "eligible": {
-            "title": "Eligible",
-            "type": "integer"
-          },
-          "exa_searches": {
-            "title": "Exa Searches",
-            "type": "integer"
-          },
-          "fill": {
-            "title": "Fill",
-            "type": "integer"
-          },
-          "hours_at_records_budget": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hours At Records Budget"
-          },
-          "largest": {
-            "items": {
-              "$ref": "#/components/schemas/AccountSpend"
+              "type": "object"
             },
-            "title": "Largest",
-            "type": "array"
+            "description": "The spec's sanity-check numbers, to compare with after M2b (spec 31.17).",
+            "title": "Export 31 Oct",
+            "type": "object"
           },
-          "moltsets_phone_tokens": {
-            "title": "Moltsets Phone Tokens",
-            "type": "integer"
+          "held": {
+            "$ref": "#/components/schemas/EstimateSide"
           },
-          "moltsets_records": {
-            "title": "Moltsets Records",
-            "type": "integer"
+          "left_out": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Accounts M5 left out, by reason.",
+            "title": "Left Out",
+            "type": "object"
           },
           "moltsets_tokens_left": {
             "anyOf": [
@@ -26978,34 +27146,29 @@
                 "type": "null"
               }
             ],
+            "description": "The last count Studio reported, if it has.",
             "title": "Moltsets Tokens Left"
           },
-          "new": {
-            "title": "New",
-            "type": "integer"
+          "part_1": {
+            "$ref": "#/components/schemas/EstimateSide"
           },
-          "skip": {
-            "title": "Skip",
-            "type": "integer"
-          },
-          "waiting_for_sheet": {
-            "title": "Waiting For Sheet",
-            "type": "integer"
+          "tokens_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Warning"
           }
         },
         "required": [
-          "eligible",
-          "skip",
-          "fill",
-          "new",
-          "waiting_for_sheet",
-          "moltsets_records",
-          "moltsets_phone_tokens",
-          "exa_searches",
-          "hours_at_records_budget",
-          "days_at_exa_budget",
-          "by_rep",
-          "largest"
+          "part_1",
+          "held",
+          "left_out",
+          "export_31_oct"
         ],
         "title": "ProspectingEstimate",
         "type": "object"
@@ -28705,6 +28868,11 @@
       },
       "RepEstimate": {
         "properties": {
+          "enrich": {
+            "default": 0,
+            "title": "Enrich",
+            "type": "integer"
+          },
           "exa_searches": {
             "default": 0,
             "title": "Exa Searches",
@@ -28713,6 +28881,11 @@
           "fill": {
             "default": 0,
             "title": "Fill",
+            "type": "integer"
+          },
+          "fullenrich_credits": {
+            "default": 0,
+            "title": "Fullenrich Credits",
             "type": "integer"
           },
           "moltsets_phone_tokens": {
@@ -34832,6 +35005,21 @@
           "skipped"
         ],
         "title": "StartResult",
+        "type": "object"
+      },
+      "StartRun": {
+        "properties": {
+          "held_user_ids": {
+            "description": "Prospecting only: people whose accounts wait for Part 2.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Held User Ids",
+            "type": "array"
+          }
+        },
+        "title": "StartRun",
         "type": "object"
       },
       "Starter": {
@@ -46786,6 +46974,56 @@
         ]
       }
     },
+    "/api/v2/migration/estimate": {
+      "get": {
+        "description": "Part 1 and the held accounts side by side, for a hold list that hasn't been saved. Changes nothing.",
+        "operationId": "get_migration_estimate",
+        "parameters": [
+          {
+            "description": "People whose accounts would be held.",
+            "in": "query",
+            "name": "hold",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "People whose accounts would be held.",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Hold",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectingEstimate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Migration Estimate",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
     "/api/v2/migration/existing-folder": {
       "post": {
         "description": "The Drive folder for M2b. The worker lists what's in it on its next tick (spec 31.16).",
@@ -46994,6 +47232,28 @@
         ]
       }
     },
+    "/api/v2/migration/release-held": {
+      "post": {
+        "description": "Rakesh only: Part 2. What was held goes to prospecting (spec 31.17).",
+        "operationId": "release_held_accounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Release Held Accounts",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
     "/api/v2/migration/settings": {
       "put": {
         "operationId": "change_migration_settings",
@@ -47185,7 +47445,7 @@
     },
     "/api/v2/migration/start/{which}": {
       "post": {
-        "description": "Rakesh only: intent (M6), resourcing (M8) or prospecting (M7). Prospecting also needs existing data imported first (spec 31.16).",
+        "description": "Rakesh only: intent (M6), resourcing (M8) or prospecting (M7). Prospecting also needs existing data imported first (spec 31.16), and can hold accounts by owner (spec 31.17).",
         "operationId": "start_migration_run",
         "parameters": [
           {
@@ -47198,6 +47458,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StartRun"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

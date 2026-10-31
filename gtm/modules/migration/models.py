@@ -32,6 +32,10 @@ class MigrationSettingsRecord(Base):
     resourcing_started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     prospecting_started_at: Mapped[datetime | None] = mapped_column(DateTime)
     prospecting_started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Whose accounts wait for Part 2, chosen at Start prospecting, and when they were let go (spec 31.17).
+    held_user_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    held_released_at: Mapped[datetime | None] = mapped_column(DateTime)
+    held_released_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     # The Drive folder for M2b, and whose Google account reads it.
     existing_folder_link: Mapped[str | None] = mapped_column(Text)
     existing_reader_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
@@ -110,7 +114,7 @@ class MigrationUnmatchedRowRecord(Base):
 
 
 class MigrationAccountPlanRecord(Base):
-    """What prospecting does for one eligible account (spec 31.7): M5 decides, M7 runs."""
+    """What prospecting does for one eligible account (spec 31.7, 31.17): M5 decides, M7 runs."""
 
     __tablename__ = "migration_account_plan"
 
@@ -118,7 +122,6 @@ class MigrationAccountPlanRecord(Base):
     owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     mode: Mapped[str] = mapped_column(String(8))
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    waits_for_sheet: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(10), default="planned")
     run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     tries: Mapped[int] = mapped_column(Integer, default=0)

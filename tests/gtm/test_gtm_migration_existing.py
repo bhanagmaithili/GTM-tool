@@ -11,7 +11,7 @@ from sqlalchemy import select, text
 
 from gtm.integrations.google_workspace import DriveEntry, GoogleError, GoogleWorkspace, Sheet, Tab, file_id_of
 from gtm.modules.deals.models import DealRecord
-from gtm.modules.migration import existing_import, monday_drafts, runner, service, sheet_import, sheet_service, sheets, starts
+from gtm.modules.migration import estimates, existing_import, monday_drafts, runner, service, sheet_import, sheet_service, sheets
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationJobRecord, MigrationUnmatchedRowRecord
 from gtm.modules.migration.schemas import ExistingFileChoice, ExistingFolder, ExistingImport, MigrationSettingsChange, SnapshotConfirm
 from gtm.modules.prospect_runs import batches
@@ -133,6 +133,8 @@ async def test_reading_the_client_walks_subfolders_and_pages():
         seen.append(str(request.url))
         if request.url.params.get("alt") == "media":
             return httpx.Response(200, content=b"bytes")
+        if request.url.params.get("fields") == "modifiedTime":
+            return httpx.Response(200, json={"modifiedTime": "2026-11-01T00:00:00Z"})
         folder = request.url.params["q"].split("'")[1]
         return httpx.Response(200, json=pages[(folder, request.url.params.get("pageToken"))])
 
@@ -274,6 +276,7 @@ async def test_importing_the_same_folder_twice_changes_nothing_more(db_session):
     await read_and_import(db_session, admin, folder_of(rows))
     counts = lambda: db_session.execute(text("SELECT (SELECT count(*) FROM contacts), (SELECT count(*) FROM companies), (SELECT count(*) FROM deals), (SELECT count(*) FROM activities), (SELECT count(*) FROM deal_contacts)"))  # noqa: E731
     before = (await counts()).first()
+    # Drive didn't say when it changed, so it's offered again, and importing it again is harmless.
     state = await read_and_import(db_session, admin, folder_of(rows))
     assert state.status == "done" and tuple((await counts()).first()) == tuple(before)
 
@@ -478,16 +481,17 @@ async def test_a_tab_marked_for_fill_only_looks_up_whats_missing_and_a_tracking_
     rep = await make_user(db_session, role="ae", name="Sandeep K", email="sandeep-existing@beacon.li")
     filling = await make_account(db_session, name="Fill Co", domain="fill-existing.com", assigned_to_id=rep)
     complete = await make_account(db_session, name="Whole Co", domain="whole-existing.com", assigned_to_id=rep)
-    headers = ["Company", "Name", "Email", "Mobile", "Domain"]
+    headers = ["Company", "Name", "Email", "Mobile", "Domain", "LinkedIn"]
     book = workbook({
-        "Need Prospecting - Phones": [headers, ["Fill Co", "Ada Lee", "", "", "fill-existing.com"], ["Whole Co", "Bo Ng", "bo@whole-existing.com", "+1 336 555 0106", "whole-existing.com"]],
-        "Dump - Only for Tracking": [headers, ["Track Co", "Cy Tan", "cy@track-existing.com", "", "track-existing.com"]],
+        "Need Prospecting - Phones": [headers, ["Fill Co", "Ada Lee", "", "", "fill-existing.com", ""], ["Whole Co", "Bo Ng", "bo@whole-existing.com", "+1 336 555 0106", "whole-existing.com", "https://linkedin.com/in/bo-ng-existing"]],
+        "Dump - Only for Tracking": [headers, ["Track Co", "Cy Tan", "cy@track-existing.com", "", "track-existing.com", ""]],
     })  # fmt: skip
     google = Folder({"f1": ("Sandeep Prospect List", XLSX, book)})
     state = await read_and_import(db_session, admin, google, reps={"f1": rep})
     assert state.status == "done" and (await job(db_session, "M5")).status == "done"
     plan = await db_session.get(MigrationAccountPlanRecord, filling, populate_existing=True)
-    assert plan.mode == "fill" and plan.detail["missing_emails"] == 1 and plan.detail["missing_mobiles"] == 1
+    # Only what they're missing, with no search. Her phone's a gap, though only a Director-and-above's gets looked up.
+    assert plan.mode == "enrich" and plan.detail["missing_emails"] == 1 and plan.detail["missing_phones"] == 1 and plan.detail["missing_mobiles"] == 0
     assert (await db_session.get(MigrationAccountPlanRecord, complete, populate_existing=True)).mode == "skip"
     # The new company from the tracking tab has no owner, even on a rep's own sheet, so it isn't prospected.
     cy = await contact_by(db_session, "cy@track-existing.com")
@@ -515,7 +519,7 @@ async def test_accounts_on_more_than_one_reps_sheet_are_listed_and_the_owner_sta
 
 async def test_the_estimate_says_how_many_phone_tokens_are_left(db_session):
     await db_session.execute(text("INSERT INTO studio_run_log (id, job_slot, status, is_test, queued_at, ended_at, usage, counts, skipped) VALUES (:id, 'prospecting', 'succeeded', false, :at, :at, CAST(:usage AS jsonb), '{}', '[]')"), {"id": uuid.uuid4(), "at": NOW, "usage": '{"moltsets_tokens_left": 98}'})
-    assert (await starts.estimate(db_session, await service.settings_of(db_session))).moltsets_tokens_left == 98
+    assert (await estimates.build(db_session, await service.settings_of(db_session))).moltsets_tokens_left == 98
 
 
 # M3 to M5 go again, and prospecting waits.
@@ -529,13 +533,13 @@ async def test_dedupe_history_and_eligibility_run_again_over_what_came_in(db_ses
     assert (await job(db_session, "M3")).status == "done" and (await job(db_session, "M5")).status == "done" and first >= 1
     plan = await db_session.get(MigrationAccountPlanRecord, company, populate_existing=True)
     assert plan.mode == "new"
-    # A deal in the folder takes the account out of prospecting, and the plan follows.
-    rows = [["Ada", "Lee", "", "Again Co", "again-existing.com", "ada@again-existing.com", "", "", "", "Again deal", "Demo Done", "", "", "", "", "", "", "", ""]]
+    # A deal at POC in the folder takes the account out of prospecting, and the plan follows.
+    rows = [["Ada", "Lee", "", "Again Co", "again-existing.com", "ada@again-existing.com", "", "", "", "Again deal", "POC Agreed", "", "", "", "", "", "", "", ""]]
     await read_and_import(db_session, admin, folder_of(rows))
     for key in ("M3", "M4", "M5"):
         assert (await job(db_session, key)).status == "done", key
     assert await db_session.get(MigrationAccountPlanRecord, company, populate_existing=True) is None
-    assert (await job(db_session, "M5")).report["left_out_by_reason"]["has_a_deal"] >= 1
+    assert (await job(db_session, "M5")).report["left_out_by_reason"]["skip_late_stage"] >= 1
 
 
 async def test_dedupe_waits_while_it_imports(db_session):
@@ -659,10 +663,14 @@ async def test_drafts_only_for_accounts_prospecting_has_finished_or_that_had_eno
     admin = await rakesh(db_session)
     rep = await make_user(db_session, role="ae", name="Pat", email=f"{uuid.uuid4().hex[:6]}@beacon.li")
     people = {}
-    for status in ("planned", "queued", "failed", "done", "skipped"):
+    for status in ("planned", "held", "queued", "failed", "done", "skipped"):
         company = await make_account(db_session, name=f"{status} Co", domain=f"{status}-drafts.com", assigned_to_id=rep)
         people[status] = await make_prospect(db_session, company, first_name=status.title(), last_name="Lee", email=f"a@{status}-drafts.com", prospect_status="ready", email_grade="B")
-        db_session.add(MigrationAccountPlanRecord(company_id=company, owner_id=rep, mode="new", detail={}, waits_for_sheet=False, status=status, tries=0, updated_at=NOW))
+        db_session.add(MigrationAccountPlanRecord(company_id=company, owner_id=rep, mode="new", detail={}, status=status, tries=0, updated_at=NOW))
+    # Prospecting fills in an account with an open deal, but that doesn't make it a cold campaign's (spec 31.13).
+    in_a_deal = await make_account(db_session, name="Deal Co", domain="deal-drafts.com", assigned_to_id=rep)
+    await make_prospect(db_session, in_a_deal, first_name="Dee", last_name="Lee", email="a@deal-drafts.com", prospect_status="ready", email_grade="B")
+    db_session.add(MigrationAccountPlanRecord(company_id=in_a_deal, owner_id=rep, mode="enrich", detail={"deal_stage": "demo_done"}, status="done", tries=0, updated_at=NOW))
     await db_session.flush()
     found = await monday_drafts._candidates(db_session)
     assert {person.id for person in found[rep]} == {people["done"], people["skipped"]}
@@ -677,30 +685,36 @@ async def test_the_estimate_counts_by_mode_and_rep_from_the_guards_with_the_ten_
     sam = await make_user(db_session, role="sdr", name="Sam", email=f"{uuid.uuid4().hex[:6]}@beacon.li")
     pat = await make_user(db_session, role="ae", name="Pat", email=f"{uuid.uuid4().hex[:6]}@beacon.li")
 
-    async def plan(name, owner, mode, detail, status="planned", employees=None, waits=False):
+    async def plan(name, owner, mode, detail, status="planned", employees=None):
         company = await make_account(db_session, name=name, domain=f"{uuid.uuid4().hex[:8]}.com", assigned_to_id=owner)
         await db_session.execute(text("UPDATE companies SET employee_count = :employees WHERE id = :id"), {"employees": employees, "id": company})
-        db_session.add(MigrationAccountPlanRecord(company_id=company, owner_id=owner, mode=mode, detail=detail, waits_for_sheet=waits, status=status, tries=0, updated_at=NOW))
+        db_session.add(MigrationAccountPlanRecord(company_id=company, owner_id=owner, mode=mode, detail=detail, status=status, tries=0, updated_at=NOW))
 
     await plan("Skipper", sam, "skip", {}, status="skipped")
-    await plan("Filler", sam, "fill", {"missing_emails": 2, "missing_mobiles": 3})
-    await plan("Newbie", pat, "new", {"ready": 2}, waits=True)
-    await plan("Large", pat, "new", {"ready": 0}, employees=5000)
-    await plan("Already going", pat, "new", {"ready": 0}, status="queued")
+    await plan("Enricher", sam, "enrich", {"contacts": 4, "missing_emails": 2, "missing_mobiles": 3, "missing_linkedin": 1, "contacts_with_gaps": 4})
+    await plan("Filler", pat, "fill", {"contacts": 2, "missing_mobiles": 1})
+    await plan("Large", pat, "new", {"contacts": 0}, employees=5000)
+    await plan("Already going", pat, "new", {"contacts": 0}, status="queued")
     for number in range(10):
-        await plan(f"More {number}", sam, "new", {"ready": 8})
+        await plan(f"More {number}", sam, "new", {"contacts": 0})
     await db_session.flush()
-    estimate = await starts.estimate(db_session, await service.settings_of(db_session))
-    assert estimate.eligible == 15 and estimate.skip == 1 and estimate.fill == 1 and estimate.new == 13 and estimate.waiting_for_sheet == 1
-    # Twelve new accounts still to go, at 400 records and 6 searches each, and a fill of 5 lookups with no search.
-    assert estimate.moltsets_records == 12 * 400 + 5 and estimate.exa_searches == 12 * 6
-    assert estimate.moltsets_phone_tokens == 3 + (8 - 2) + 12 and estimate.hours_at_records_budget == 2.0 and estimate.days_at_exa_budget == 0.0
-    assert len(estimate.largest) == 10 and estimate.largest[0].moltsets_records == 400 and "Filler" not in {item.company for item in estimate.largest}
-    rows = {item.name: item for item in estimate.by_rep}
-    assert rows["Sam"].skip == 1 and rows["Sam"].fill == 1 and rows["Sam"].new == 10 and rows["Pat"].new == 3 and rows["Pat"].moltsets_records == 800
-    assert (await service.overview(db_session, admin)).estimate.eligible == 15
+    estimate = await estimates.build(db_session, await service.settings_of(db_session))
+    side = estimate.part_1
+    assert side.accounts == 15 and side.skip == 1 and side.enrich == 1 and side.fill == 1 and side.new == 12 and estimate.held.accounts == 0
+    assert side.contacts_with_gaps == 4 and side.directors_missing_phone == 4
+    # Twelve searches still to go, at 400 records and 6 Exa each, and an enrichment of 6 look-ups with no search.
+    assert side.moltsets_records == 12 * 400 + 6 and side.exa_searches == 12 * 6
+    # The fill can find 6 more and has one mobile to look up, the large account 12, and each of the other ten 8.
+    assert side.moltsets_phone_tokens == 3 + (6 + 1) + 12 + 10 * 8 and side.hours_at_records_budget == 2.0 and side.days_at_exa_budget == 0.0
+    assert side.fullenrich_credits == (2 + 3 * 10) + (6 + (6 + 1) * 10) + (12 + 12 * 10) + 10 * (8 + 8 * 10)
+    assert len(side.largest) == 10 and side.largest[0].moltsets_records == 400 and "Enricher" not in {item.company for item in side.largest}
+    rows = {item.name: item for item in side.by_rep}
+    assert rows["Sam"].skip == 1 and rows["Sam"].enrich == 1 and rows["Sam"].new == 10 and rows["Pat"].new == 2 and rows["Pat"].fill == 1 and rows["Pat"].moltsets_records == 800
+    assert (await service.overview(db_session, admin)).estimate.part_1.accounts == 15
 
 
 async def test_with_nothing_planned_the_estimate_is_empty(db_session):
-    estimate = await starts.estimate(db_session, await service.settings_of(db_session))
-    assert estimate.eligible == 0 and estimate.moltsets_records == 0 and estimate.largest == [] and estimate.by_rep == []
+    estimate = await estimates.build(db_session, await service.settings_of(db_session))
+    for side in (estimate.part_1, estimate.held):
+        assert side.accounts == 0 and side.moltsets_records == 0 and side.largest == [] and side.by_rep == []
+    assert estimate.export_31_oct["part_1"]["accounts"] == 434 and estimate.export_31_oct["left_out"]["skip_past"] == 791

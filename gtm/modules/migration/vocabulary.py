@@ -23,7 +23,7 @@ def _pacific(*when: int) -> datetime:
     return datetime(*when, tzinfo=_PACIFIC).astimezone(UTC).replace(tzinfo=None)
 
 
-# Rakesh has the first pass of sheets by Saturday noon, and an account stops waiting for its rep's on Sunday noon (spec 31.4, 31.7).
+# Rakesh has the first pass of sheets by Saturday noon, and M2 closes on Sunday noon (spec 31.4). A rep's accounts only wait if Rakesh holds them (spec 31.17).
 SHEETS_DUE = _pacific(2026, 10, 31, 12)
 SHEETS_LAST = _pacific(2026, 11, 1, 12)
 # Monday's drafts start by Sunday night, whatever hasn't finished by then (spec 31.2).
@@ -47,7 +47,7 @@ JOBS: tuple[JobInfo, ...] = (
     JobInfo(M2B, "Existing data", "Rakesh's folder of active deals, prospects, contacts and enrichment.", (M1,)),
     JobInfo(M3, "Contact dedupe", "One record per person, across the CRM, Instantly, Gmail, calls and sheets.", (M2,)),
     JobInfo(M4, "Campaign history", "Instantly and Gmail history, bounces, opt-outs and cool-downs.", (M3,)),
-    JobInfo(M5, "Prospecting eligibility", "Which accounts prospecting runs for, and what it looks up.", (M4,)),
+    JobInfo(M5, "Prospecting eligibility", "Which accounts prospecting runs for, and what it does on each.", (M4,)),
     JobInfo(M6, "Intent baselines", "Agency triage and baseline checks, silent.", (M1,), studio=True),
     JobInfo(M7, "Prospecting runs", "Finds what's missing on eligible accounts.", (M2B, M5), studio=True),
     JobInfo(M8, "Unknown domains", "Finds the real domain for companies that don't have one.", (M1,), studio=True),

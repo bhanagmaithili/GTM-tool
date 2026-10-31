@@ -4,5 +4,6 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { StartRun } from './startRun';
 
-export type ProspectingEstimateHoursAtRecordsBudget = number | null;
+export type StartMigrationRunBody = StartRun | null;

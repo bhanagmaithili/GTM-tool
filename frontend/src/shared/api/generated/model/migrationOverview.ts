@@ -10,7 +10,10 @@ import type { DoneCheckView } from './doneCheckView';
 import type { ProspectingEstimate } from './prospectingEstimate';
 import type { MigrationOverviewExistingFolderLink } from './migrationOverviewExistingFolderLink';
 import type { FailedAccount } from './failedAccount';
+import type { HeldAccount } from './heldAccount';
+import type { PersonRef } from './personRef';
 import type { JobView } from './jobView';
+import type { MigrationOverviewReleaseHeld } from './migrationOverviewReleaseHeld';
 import type { RepSheets } from './repSheets';
 import type { MigrationOverviewSheetsInAt } from './migrationOverviewSheetsInAt';
 import type { MigrationOverviewSnapshotConfirmedAt } from './migrationOverviewSnapshotConfirmedAt';
@@ -30,11 +33,18 @@ export interface MigrationOverview {
   existing_folder_link: MigrationOverviewExistingFolderLink;
   failed_accounts: FailedAccount[];
   first_pass_over: boolean;
+  held_accounts: HeldAccount[];
+  /** Who was chosen at Start prospecting. */
+  held_users: PersonRef[];
   heyreach_key_set: boolean;
+  /** Everyone who owns an eligible account, for the hold list. */
+  hold_choices: PersonRef[];
   jobs: JobView[];
   merge_stop_cross_domain: boolean;
   merge_stop_group: number;
   merge_stop_percent: number;
+  /** Only there while at least one account is held. */
+  release_held: MigrationOverviewReleaseHeld;
   reps: RepSheets[];
   sheets_in_at: MigrationOverviewSheetsInAt;
   snapshot_confirmed_at: MigrationOverviewSnapshotConfirmedAt;

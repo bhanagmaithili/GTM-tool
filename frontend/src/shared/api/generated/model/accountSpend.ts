@@ -9,6 +9,7 @@ export interface AccountSpend {
   company: string;
   company_id: string;
   exa_searches: number;
+  fullenrich_credits: number;
   mode: string;
   moltsets_phone_tokens: number;
   moltsets_records: number;

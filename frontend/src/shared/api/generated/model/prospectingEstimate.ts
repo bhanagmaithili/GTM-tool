@@ -4,27 +4,23 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { RepEstimate } from './repEstimate';
-import type { ProspectingEstimateDaysAtExaBudget } from './prospectingEstimateDaysAtExaBudget';
-import type { ProspectingEstimateHoursAtRecordsBudget } from './prospectingEstimateHoursAtRecordsBudget';
-import type { AccountSpend } from './accountSpend';
+import type { ProspectingEstimateExport31Oct } from './prospectingEstimateExport31Oct';
+import type { EstimateSide } from './estimateSide';
+import type { ProspectingEstimateLeftOut } from './prospectingEstimateLeftOut';
 import type { ProspectingEstimateMoltsetsTokensLeft } from './prospectingEstimateMoltsetsTokensLeft';
+import type { ProspectingEstimateTokensWarning } from './prospectingEstimateTokensWarning';
 
 /**
- * What Rakesh reads before Start prospecting (spec 31.16). The spend is a ceiling, from the per-account guards in 31.10, for what's still to go.
+ * What Rakesh reads before Start prospecting and Release held accounts (spec 31.16, 31.17). The spend is a ceiling, from the per-account guards in 31.10.
  */
 export interface ProspectingEstimate {
-  by_rep: RepEstimate[];
-  days_at_exa_budget: ProspectingEstimateDaysAtExaBudget;
-  eligible: number;
-  exa_searches: number;
-  fill: number;
-  hours_at_records_budget: ProspectingEstimateHoursAtRecordsBudget;
-  largest: AccountSpend[];
-  moltsets_phone_tokens: number;
-  moltsets_records: number;
+  /** The spec's sanity-check numbers, to compare with after M2b (spec 31.17). */
+  export_31_oct: ProspectingEstimateExport31Oct;
+  held: EstimateSide;
+  /** Accounts M5 left out, by reason. */
+  left_out: ProspectingEstimateLeftOut;
+  /** The last count Studio reported, if it has. */
   moltsets_tokens_left?: ProspectingEstimateMoltsetsTokensLeft;
-  new: number;
-  skip: number;
-  waiting_for_sheet: number;
+  part_1: EstimateSide;
+  tokens_warning?: ProspectingEstimateTokensWarning;
 }

@@ -1,0 +1,334 @@
+{
+  "id": "admin-two-part-prospecting",
+  "title": "Two-part prospecting run",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "31.17"
+  ],
+  "release": "v3.3",
+  "version": "v3.3",
+  "duration_min": 3,
+  "sandbox": "migration_two_part_v1",
+  "routes": [
+    "/settings/migration"
+  ],
+  "summary": "Hold some reps' accounts when you start prospecting, read the estimate for both parts, and release the held accounts once those reps' sheets are in.",
+  "learned": [
+    "Holding accounts by owner",
+    "Reading Part 1 and the held accounts side by side",
+    "Releasing held accounts after their sheets are imported"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/migration",
+      "target": "migration-estimate",
+      "text": "Some reps' sheets come late. Paying now would buy contacts and phone numbers they already have, so this run comes in two parts. The estimate shows each part, with the most it could spend.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "migration-start-prospecting",
+      "text": "Start prospecting is where you choose who waits. It's locked until the existing data is in and eligibility has run over it.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "migration-hold",
+      "text": "Tick the reps whose sheets haven't come. An account is held if they're its AE or SDR, on the account or on its open deal.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "migration-hold-estimate",
+      "text": "Each side follows what you tick: accounts by mode, contacts with gaps, and the most it could use. New and fill search for contacts. Enrich only looks up what's missing. Check the tokens left against it.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "migration-start-confirm",
+      "text": "Start runs Part 1 only. No MoltSets, Exa or FullEnrich call is made for a held account. Intent still runs on them, as it doesn't touch contacts.",
+      "action": "click",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/migration": {
+              "jobs": [
+                {
+                  "key": "M2b",
+                  "label": "Existing data",
+                  "what": "Rakesh's folder of active deals, prospects, contacts and enrichment.",
+                  "status": "done",
+                  "studio": false,
+                  "counts": {
+                    "rows": 8120,
+                    "created": 2210,
+                    "matched": 5400,
+                    "deals_created": 96
+                  },
+                  "report": {}
+                },
+                {
+                  "key": "M3",
+                  "label": "Contact dedupe",
+                  "what": "One record per person.",
+                  "status": "done",
+                  "studio": false,
+                  "counts": {
+                    "merged": 312
+                  }
+                },
+                {
+                  "key": "M7",
+                  "label": "Prospecting runs",
+                  "what": "Finds what's missing on eligible accounts.",
+                  "status": "running",
+                  "studio": true,
+                  "report": {
+                    "new": 137,
+                    "fill": 39,
+                    "enrich": 201,
+                    "held": 133
+                  },
+                  "stop_reason": "Part 1 is running. 133 accounts are held - waiting for rep data."
+                }
+              ],
+              "snapshot_confirmed_at": "2026-11-01T02:00:00Z",
+              "snapshot_note": "Fresh dump in the backups folder",
+              "budgets": {
+                "moltsets_records_per_5_hours": 12000,
+                "moltsets_records_per_account_stop": 400,
+                "moltsets_tokens_floor": 10,
+                "exa_per_account": 6,
+                "exa_per_account_stop": 8,
+                "exa_per_day": 2000,
+                "heyreach_actions": 0
+              },
+              "merge_stop_percent": 25,
+              "merge_stop_group": 5,
+              "drafts_per_rep_per_day": 30,
+              "merge_stop_cross_domain": true,
+              "existing_folder_link": "https://drive.google.com/drive/folders/example",
+              "existing_fields": [
+                "first_name",
+                "last_name",
+                "email",
+                "deal_stage"
+              ],
+              "starts": [
+                {
+                  "key": "intent",
+                  "label": "Start intent (M6)",
+                  "job": "M6",
+                  "started_at": null,
+                  "can_click": true,
+                  "why_not": null
+                },
+                {
+                  "key": "resourcing",
+                  "label": "Start re-sourcing (M8)",
+                  "job": "M8",
+                  "started_at": null,
+                  "can_click": true,
+                  "why_not": null
+                },
+                {
+                  "key": "prospecting",
+                  "label": "Start prospecting (M7)",
+                  "job": "M7",
+                  "started_at": "2026-11-01T17:00:00Z",
+                  "can_click": false,
+                  "why_not": null
+                }
+              ],
+              "estimate": {
+                "part_1": {
+                  "accounts": 434,
+                  "new": 137,
+                  "fill": 39,
+                  "enrich": 201,
+                  "skip": 57,
+                  "contacts_with_gaps": 783,
+                  "missing_emails": 313,
+                  "missing_phones": 548,
+                  "missing_linkedin": 156,
+                  "directors_missing_phone": 485,
+                  "moltsets_records": 53000,
+                  "moltsets_phone_tokens": 1660,
+                  "exa_searches": 780,
+                  "fullenrich_credits": 17500,
+                  "hours_at_records_budget": 22.1,
+                  "days_at_exa_budget": 0.4,
+                  "by_rep": [
+                    {
+                      "name": "Jordan Lee",
+                      "new": 66,
+                      "fill": 20,
+                      "enrich": 100,
+                      "skip": 28,
+                      "moltsets_records": 24000,
+                      "moltsets_phone_tokens": 760,
+                      "exa_searches": 350,
+                      "fullenrich_credits": 8100
+                    },
+                    {
+                      "name": "Sam Rivera",
+                      "new": 71,
+                      "fill": 19,
+                      "enrich": 101,
+                      "skip": 29,
+                      "moltsets_records": 29000,
+                      "moltsets_phone_tokens": 900,
+                      "exa_searches": 430,
+                      "fullenrich_credits": 9400
+                    }
+                  ],
+                  "largest": [
+                    {
+                      "company_id": "00000000-0000-4000-8000-0000000000a1",
+                      "company": "Example Payroll",
+                      "owner": "Sam Rivera",
+                      "mode": "new",
+                      "moltsets_records": 400,
+                      "moltsets_phone_tokens": 12,
+                      "exa_searches": 6,
+                      "fullenrich_credits": 132
+                    }
+                  ]
+                },
+                "held": {
+                  "accounts": 133,
+                  "new": 48,
+                  "fill": 10,
+                  "enrich": 54,
+                  "skip": 21,
+                  "contacts_with_gaps": 162,
+                  "missing_emails": 64,
+                  "missing_phones": 113,
+                  "missing_linkedin": 32,
+                  "directors_missing_phone": 73,
+                  "moltsets_records": 42000,
+                  "moltsets_phone_tokens": 1250,
+                  "exa_searches": 620,
+                  "fullenrich_credits": 14200,
+                  "hours_at_records_budget": 17.5,
+                  "days_at_exa_budget": 0.3,
+                  "by_rep": [
+                    {
+                      "name": "Alex Kim",
+                      "new": 48,
+                      "fill": 10,
+                      "enrich": 54,
+                      "skip": 21,
+                      "moltsets_records": 42000,
+                      "moltsets_phone_tokens": 1250,
+                      "exa_searches": 620,
+                      "fullenrich_credits": 14200
+                    }
+                  ],
+                  "largest": [
+                    {
+                      "company_id": "00000000-0000-4000-8000-0000000000a2",
+                      "company": "Sample Staffing",
+                      "owner": "Alex Kim",
+                      "mode": "new",
+                      "moltsets_records": 400,
+                      "moltsets_phone_tokens": 12,
+                      "exa_searches": 6,
+                      "fullenrich_credits": 132
+                    }
+                  ]
+                },
+                "left_out": {
+                  "skip_late_stage": 26,
+                  "skip_past": 791,
+                  "skip_unassigned": 74,
+                  "agency": 94
+                },
+                "moltsets_tokens_left": 3200,
+                "tokens_warning": null,
+                "export_31_oct": {
+                  "part_1": {
+                    "accounts": 434,
+                    "new": 137,
+                    "fill": 39,
+                    "enrich": 201,
+                    "skip": 57,
+                    "contacts_with_gaps": 783,
+                    "directors_missing_phone": 485
+                  },
+                  "held": {
+                    "accounts": 133,
+                    "new": 48,
+                    "fill": 10,
+                    "enrich": 54,
+                    "skip": 21,
+                    "contacts_with_gaps": 162,
+                    "directors_missing_phone": 73
+                  },
+                  "left_out": {
+                    "skip_late_stage": 26,
+                    "skip_past": 791,
+                    "skip_unassigned": 74
+                  }
+                }
+              },
+              "hold_choices": [
+                {
+                  "id": "00000000-0000-4000-8000-0000000000b1",
+                  "name": "Alex Kim"
+                },
+                {
+                  "id": "00000000-0000-4000-8000-0000000000b2",
+                  "name": "Jordan Lee"
+                },
+                {
+                  "id": "00000000-0000-4000-8000-0000000000b3",
+                  "name": "Sam Rivera"
+                }
+              ],
+              "held_users": [
+                {
+                  "id": "00000000-0000-4000-8000-0000000000b1",
+                  "name": "Alex Kim"
+                }
+              ],
+              "release_held": {
+                "key": "release",
+                "label": "Release held accounts",
+                "job": "M7",
+                "started_at": null,
+                "can_click": true,
+                "why_not": null
+              },
+              "held_accounts": [
+                {
+                  "company_id": "00000000-0000-4000-8000-0000000000a2",
+                  "company": "Sample Staffing",
+                  "owner": "Alex Kim",
+                  "mode": "new",
+                  "status": "held - waiting for rep data"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "target": "migration-existing",
+      "text": "When their sheets arrive, add them to the folder and read it again. Only new or changed files are offered, and M3 to M5 run again over them.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "target": "migration-release",
+      "text": "Release held accounts is only here while something's held, and it waits for that import. It opens the same estimate for the held accounts, then runs only them. Nothing's looked up twice.",
+      "action": "next"
+    }
+  ]
+}

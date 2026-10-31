@@ -34,6 +34,7 @@ from gtm.platform.types import utc_now_naive
 # Other modules' tables, read only for counts and visibility.
 _deals = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID))
+_prospecting_plan = table("migration_account_plan", column("company_id", UUID), column("status"))
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,7 @@ class ListRow(NamedTuple):
     intent_score: int | None = None
     journey_stage: str | None = None
     last_touch_at: datetime | None = None
+    held: bool = False
 
 
 def visible_accounts() -> Select[tuple[AccountRecord]]:
@@ -230,9 +232,11 @@ async def list_page(session: AsyncSession, filters: AccountFilters, sort: Accoun
         select(func.count()).select_from(_contacts).where(_contacts.c.company_id == AccountRecord.id)
     ).scalar_subquery()
     a = AccountRecord.id
+    # Waiting for Part 2 of the migration's prospecting (spec 31.17).
+    held = exists().where(_prospecting_plan.c.company_id == a, _prospecting_plan.c.status == "held")
     stmt = (
         apply_sort(filtered, sort)
-        .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a))
+        .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a), held)
         .outerjoin(owner, owner.id == owner_column("ae", filters.origin == "marketing"))
         .outerjoin(sdr, sdr.id == owner_column("sdr", filters.origin == "marketing"))
         .limit(limit)

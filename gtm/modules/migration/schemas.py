@@ -97,9 +97,11 @@ class RepEstimate(BaseModel):
     skip: int = 0
     fill: int = 0
     new: int = 0
+    enrich: int = 0
     moltsets_records: int = 0
     moltsets_phone_tokens: int = 0
     exa_searches: int = 0
+    fullenrich_credits: int = 0
 
 
 class AccountSpend(BaseModel):
@@ -110,24 +112,53 @@ class AccountSpend(BaseModel):
     moltsets_records: int
     moltsets_phone_tokens: int
     exa_searches: int
+    fullenrich_credits: int
+
+
+class EstimateSide(BaseModel):
+    """Part 1 or the held accounts. Accounts and gaps are all of them, and the spend is a ceiling for what's still to go."""
+
+    accounts: int = 0
+    new: int = 0
+    fill: int = 0
+    enrich: int = 0
+    skip: int = 0
+    contacts_with_gaps: int = 0
+    missing_emails: int = 0
+    missing_phones: int = 0
+    missing_linkedin: int = 0
+    directors_missing_phone: int = 0
+    moltsets_records: int = 0
+    moltsets_phone_tokens: int = 0
+    exa_searches: int = 0
+    fullenrich_credits: int = 0
+    hours_at_records_budget: float | None = None
+    days_at_exa_budget: float | None = None
+    by_rep: list[RepEstimate] = Field(default_factory=list)
+    largest: list[AccountSpend] = Field(default_factory=list)
 
 
 class ProspectingEstimate(BaseModel):
-    """What Rakesh reads before Start prospecting (spec 31.16). The spend is a ceiling, from the per-account guards in 31.10, for what's still to go."""
+    """What Rakesh reads before Start prospecting and Release held accounts (spec 31.16, 31.17). The spend is a ceiling, from the per-account guards in 31.10."""
 
-    eligible: int
-    skip: int
-    fill: int
-    new: int
-    waiting_for_sheet: int
-    moltsets_records: int
-    moltsets_phone_tokens: int
-    moltsets_tokens_left: int | None = None
-    exa_searches: int
-    hours_at_records_budget: float | None
-    days_at_exa_budget: float | None
-    by_rep: list[RepEstimate]
-    largest: list[AccountSpend]
+    part_1: EstimateSide
+    held: EstimateSide
+    left_out: dict[str, int] = Field(description="Accounts M5 left out, by reason.")
+    moltsets_tokens_left: int | None = Field(default=None, description="The last count Studio reported, if it has.")
+    tokens_warning: str | None = None
+    export_31_oct: dict[str, dict[str, int]] = Field(description="The spec's sanity-check numbers, to compare with after M2b (spec 31.17).")
+
+
+class HeldAccount(BaseModel):
+    company_id: uuid.UUID
+    company: str
+    owner: str
+    mode: str
+    status: str
+
+
+class StartRun(BaseModel):
+    held_user_ids: list[uuid.UUID] = Field(default_factory=list, description="Prospecting only: people whose accounts wait for Part 2.")
 
 
 class ExistingFolder(BaseModel):
@@ -162,6 +193,10 @@ class MigrationOverview(BaseModel):
     snapshot_note: str | None
     starts: list[StartButton]
     estimate: ProspectingEstimate
+    hold_choices: list[PersonRef] = Field(description="Everyone who owns an eligible account, for the hold list.")
+    held_users: list[PersonRef] = Field(description="Who was chosen at Start prospecting.")
+    release_held: StartButton | None = Field(description="Only there while at least one account is held.")
+    held_accounts: list[HeldAccount]
     existing_folder_link: str | None
     existing_fields: list[str]
     merge_stop_percent: int

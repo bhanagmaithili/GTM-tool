@@ -55,7 +55,7 @@ async def account_payload(session: AsyncSession, company: AccountRecord, mode: s
         "lead_package": row.lead_package if row is not None else None,
         "personas": research.get("personas") if isinstance(research.get("personas"), list) else [],
         "existing_contacts": [
-            {"contact_id": str(contact.id), "name": contact.name, "title": contact.title, "email": contact.email, "linkedin_url": contact.linkedin_url, "buying_role": contact.buying_role, "prospect_status": contact.prospect_status}
+            {"contact_id": str(contact.id), "name": contact.name, "title": contact.title, "email": contact.email, "email_status": contact.email_status, "phone": contact.phone, "linkedin_url": contact.linkedin_url, "buying_role": contact.buying_role, "prospect_status": contact.prospect_status}
             for contact in contacts if contact not in suppressed
         ],
         "suppressed_linkedin_urls": [contact.linkedin_url for contact in suppressed if contact.linkedin_url],

@@ -41,6 +41,7 @@ class AccountListItem(BaseModel):
     intent: Literal["hot", "warm", "cold"] | None
     journey_stage: str | None = Field(description="Recotap journey stage (a live deal's stage first).")
     last_touch_at: UtcDatetime | None = Field(description="The team's latest call, email, LinkedIn or WhatsApp touch or meeting.")
+    held_for_rep_data: bool = Field(default=False, description="The migration's prospecting is holding it until its rep's data is in (spec 31.17).")
 
 
 class JourneyCount(BaseModel):

@@ -35,6 +35,8 @@ export interface AccountListItem {
   events: string[];
   funding_stage: AccountListItemFundingStage;
   headquarters: AccountListItemHeadquarters;
+  /** The migration's prospecting is holding it until its rep's data is in (spec 31.17). */
+  held_for_rep_data?: boolean;
   icp_score: AccountListItemIcpScore;
   icp_tier: AccountListItemIcpTier;
   id: string;

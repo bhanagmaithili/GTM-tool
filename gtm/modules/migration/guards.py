@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.migration.models import MigrationSettingsRecord
 from gtm.modules.sourcing.models import StudioRunRecord
 
-RECORDS, TOKENS, EXA, HEYREACH = "moltsets_records", "moltsets_phone_tokens", "exa_searches", "heyreach_actions"
-PROVIDERS = (RECORDS, TOKENS, EXA, HEYREACH)
+RECORDS, TOKENS, EXA, HEYREACH, FULLENRICH = "moltsets_records", "moltsets_phone_tokens", "exa_searches", "heyreach_actions", "fullenrich_credits"
+PROVIDERS = (RECORDS, TOKENS, EXA, HEYREACH, FULLENRICH)
 TOKENS_LEFT = "moltsets_tokens_left"
 DEFAULT_BUDGETS: dict[str, int] = {
     "moltsets_records_per_5_hours": 12_000, "moltsets_records_per_account_stop": 400, "moltsets_tokens_floor": 10,

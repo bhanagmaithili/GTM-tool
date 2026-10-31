@@ -270,7 +270,7 @@ async def _eligible(session, *, people: int = 2, name: str = "Acme", **person: A
     for number in range(people):
         fields = {"email": f"p{number}.{uuid.uuid4().hex[:6]}@{name.lower()}.example", "email_grade": "A", "email_status": "valid", "prospect_status": "ready", "title": "VP Services", **person}
         ids.append(await make_prospect(session, company, first_name=f"P{number}", last_name=name, **fields))
-    session.add(MigrationAccountPlanRecord(company_id=company, owner_id=rep, mode="new", detail={}, waits_for_sheet=False, status="done", tries=0, updated_at=NOW))
+    session.add(MigrationAccountPlanRecord(company_id=company, owner_id=rep, mode="new", detail={}, status="done", tries=0, updated_at=NOW))
     return rep, ids, company
 
 
@@ -453,7 +453,7 @@ async def test_done_means_reads_each_condition_from_the_data(db_session):
     # Each one that can go wrong, going wrong.
     company = await make_account(db_session, name="Deal Co", domain="deal-done.com")
     await db_session.execute(text("INSERT INTO deals (id, name, company_id, stage, email_cc_alias, created_at, updated_at) VALUES (:id, 'D', :c, 'qualified', :a, now(), now())"), {"id": uuid.uuid4(), "c": company, "a": uuid.uuid4().hex})
-    db_session.add(MigrationAccountPlanRecord(company_id=company, owner_id=None, mode="new", detail={}, waits_for_sheet=False, status="done", tries=0, updated_at=NOW))
+    db_session.add(MigrationAccountPlanRecord(company_id=company, owner_id=None, mode="new", detail={}, status="done", tries=0, updated_at=NOW))
     await make_prospect(db_session, company, linkedin_url="https://linkedin.com/in/same-done")
     await make_prospect(db_session, company, linkedin_url="https://www.linkedin.com/in/SAME-done/")
     lost = await make_prospect(db_session, company, first_name="Unsub")

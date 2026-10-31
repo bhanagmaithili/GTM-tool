@@ -178,17 +178,18 @@ async def _budget_says_go(session: AsyncSession, state: MigrationSettingsRecord,
 
 
 async def _prospect_report(session: AsyncSession) -> dict[str, Any]:
-    rows = (await session.execute(select(_p.mode, _p.status, _p.waits_for_sheet, func.count()).group_by(_p.mode, _p.status, _p.waits_for_sheet))).all()
-    report = {"fill": 0, "new": 0, "waiting_for_sheet": 0}
-    for mode, status, waits, number in rows:
-        if mode in report and status != eligibility.SKIPPED:
+    rows = (await session.execute(select(_p.mode, _p.status, func.count()).group_by(_p.mode, _p.status))).all()
+    report = {**dict.fromkeys(eligibility.RUNS, 0), "held": 0}
+    for mode, status, number in rows:
+        if status == eligibility.HELD:
+            report["held"] += number
+        elif mode in report and status != eligibility.SKIPPED:
             report[mode] += number
-            report["waiting_for_sheet"] += number if waits else 0
     return report
 
 
 async def run_prospecting(session: AsyncSession, state: MigrationSettingsRecord, now: datetime) -> None:
-    """M7: ten accounts to a run, three runs at a time, newest assignment first (spec 31.7)."""
+    """M7: ten accounts to a run, three runs at a time, newest assignment first (spec 31.7). What's held stays out until it's released (spec 31.17)."""
     job = await session.get(_j, M7, populate_existing=True)
     earlier = await session.get(_j, M5, populate_existing=True)
     if job.status in (NOT_STARTED, DRY_RUN_DONE) and earlier.status == DONE:
@@ -208,7 +209,7 @@ async def run_prospecting(session: AsyncSession, state: MigrationSettingsRecord,
     job.stop_reason = None if slot is not None else "Waiting: the prospecting slot has no webhook yet."
     while slot is not None and active < MAX_RUNS_AT_ONCE:
         rows = (await session.execute(
-            select(_p).join(AccountRecord, AccountRecord.id == _p.company_id).where(_p.status == eligibility.PLANNED, _p.waits_for_sheet.is_(False), _p.mode.in_((eligibility.FILL, eligibility.NEW)))
+            select(_p).join(AccountRecord, AccountRecord.id == _p.company_id).where(_p.status == eligibility.PLANNED, _p.mode.in_(eligibility.RUNS))
             .order_by(AccountRecord.updated_at.desc()).limit(PROSPECT_BATCH).with_for_update(skip_locked=True, of=_p)
         )).scalars().all()  # fmt: skip
         if not rows:
@@ -222,7 +223,13 @@ async def run_prospecting(session: AsyncSession, state: MigrationSettingsRecord,
         _bump(job, accounts_queued=len(rows))
     left = await session.scalar(select(func.count()).select_from(_p).where(_p.status.in_((eligibility.PLANNED, eligibility.QUEUED, eligibility.RUNNING)))) or 0
     if not left and not active and slot is not None:
-        job.status, job.finished_at, job.updated_at = DONE, now, now
+        held = await session.scalar(select(func.count()).select_from(_p).where(_p.status == eligibility.HELD)) or 0
+        if held:
+            # Part 1 is over. The job isn't, and Monday's drafts needn't wait for Part 2 to start on what's ready.
+            _count(job, part_1_done=True)
+            job.stop_reason = f"Part 1 is done. {held} accounts are {eligibility.HELD_LABEL}."
+        else:
+            job.status, job.finished_at, job.updated_at = DONE, now, now
     await session.commit()
 
 

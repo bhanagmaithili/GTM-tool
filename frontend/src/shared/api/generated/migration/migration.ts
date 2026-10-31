@@ -29,15 +29,18 @@ import type {
   BodyPreviewRepSheet,
   ExistingFolder,
   ExistingImport,
+  GetMigrationEstimateParams,
   HTTPValidationError,
   LinkedInSetup,
   MapRow,
   MigrationOverview,
   MigrationSettingsChange,
+  ProspectingEstimate,
   RevisitAgencyAccount,
   SheetPreview,
   SheetResult,
-  SnapshotConfirm
+  SnapshotConfirm,
+  StartMigrationRunBody
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -572,6 +575,120 @@ export const useAcceptMigrationDomain = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Part 1 and the held accounts side by side, for a hold list that hasn't been saved. Changes nothing.
+ * @summary Get Migration Estimate
+ */
+export const getGetMigrationEstimateUrl = (params?: GetMigrationEstimateParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["hold"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/migration/estimate?${stringifiedParams}` : `/api/v2/migration/estimate`
+}
+
+export const getMigrationEstimate = async (params?: GetMigrationEstimateParams, options?: RequestInit): Promise<ProspectingEstimate> => {
+  
+  return apiFetch<ProspectingEstimate>(getGetMigrationEstimateUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMigrationEstimateQueryKey = (params?: GetMigrationEstimateParams,) => {
+    return [
+    `/api/v2/migration/estimate`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getGetMigrationEstimateQueryOptions = <TData = Awaited<ReturnType<typeof getMigrationEstimate>>, TError = HTTPValidationError>(params?: GetMigrationEstimateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMigrationEstimate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMigrationEstimateQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMigrationEstimate>>> = ({ signal }) => getMigrationEstimate(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMigrationEstimate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMigrationEstimateQueryResult = NonNullable<Awaited<ReturnType<typeof getMigrationEstimate>>>
+export type GetMigrationEstimateQueryError = HTTPValidationError
+
+
+export function useGetMigrationEstimate<TData = Awaited<ReturnType<typeof getMigrationEstimate>>, TError = HTTPValidationError>(
+ params: undefined |  GetMigrationEstimateParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMigrationEstimate>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMigrationEstimate>>,
+          TError,
+          Awaited<ReturnType<typeof getMigrationEstimate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMigrationEstimate<TData = Awaited<ReturnType<typeof getMigrationEstimate>>, TError = HTTPValidationError>(
+ params?: GetMigrationEstimateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMigrationEstimate>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMigrationEstimate>>,
+          TError,
+          Awaited<ReturnType<typeof getMigrationEstimate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMigrationEstimate<TData = Awaited<ReturnType<typeof getMigrationEstimate>>, TError = HTTPValidationError>(
+ params?: GetMigrationEstimateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMigrationEstimate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Migration Estimate
+ */
+
+export function useGetMigrationEstimate<TData = Awaited<ReturnType<typeof getMigrationEstimate>>, TError = HTTPValidationError>(
+ params?: GetMigrationEstimateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMigrationEstimate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMigrationEstimateQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * The Drive folder for M2b. The worker lists what's in it on its next tick (spec 31.16).
  * @summary Read Existing Data Folder
  */
@@ -922,6 +1039,77 @@ export const useSaveMigrationLinkedin = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveMigrationLinkedinMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Rakesh only: Part 2. What was held goes to prospecting (spec 31.17).
+ * @summary Release Held Accounts
+ */
+export const getReleaseHeldAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/release-held`
+}
+
+export const releaseHeldAccounts = async ( options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getReleaseHeldAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getReleaseHeldAccountsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof releaseHeldAccounts>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof releaseHeldAccounts>>, TError,void, TContext> => {
+
+const mutationKey = ['releaseHeldAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof releaseHeldAccounts>>, void> = () => {
+          
+
+          return  releaseHeldAccounts(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReleaseHeldAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof releaseHeldAccounts>>>
+    
+    export type ReleaseHeldAccountsMutationError = unknown
+
+    /**
+ * @summary Release Held Accounts
+ */
+export const useReleaseHeldAccounts = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof releaseHeldAccounts>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof releaseHeldAccounts>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getReleaseHeldAccountsMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -1290,7 +1478,7 @@ export const useConfirmMigrationSnapshot = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Rakesh only: intent (M6), resourcing (M8) or prospecting (M7). Prospecting also needs existing data imported first (spec 31.16).
+ * Rakesh only: intent (M6), resourcing (M8) or prospecting (M7). Prospecting also needs existing data imported first (spec 31.16), and can hold accounts by owner (spec 31.17).
  * @summary Start Migration Run
  */
 export const getStartMigrationRunUrl = (which: string,) => {
@@ -1301,14 +1489,16 @@ export const getStartMigrationRunUrl = (which: string,) => {
   return `/api/v2/migration/start/${which}`
 }
 
-export const startMigrationRun = async (which: string, options?: RequestInit): Promise<MigrationOverview> => {
+export const startMigrationRun = async (which: string,
+    startMigrationRunBody: StartMigrationRunBody, options?: RequestInit): Promise<MigrationOverview> => {
   
   return apiFetch<MigrationOverview>(getStartMigrationRunUrl(which),
   {      
     ...options,
-    method: 'POST'
-    
-    
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      startMigrationRunBody,)
   }
 );}
 
@@ -1316,8 +1506,8 @@ export const startMigrationRun = async (which: string, options?: RequestInit): P
 
 
 export const getStartMigrationRunMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMigrationRun>>, TError,{which: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof startMigrationRun>>, TError,{which: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMigrationRun>>, TError,{which: string;data: StartMigrationRunBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startMigrationRun>>, TError,{which: string;data: StartMigrationRunBody}, TContext> => {
 
 const mutationKey = ['startMigrationRun'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1329,10 +1519,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startMigrationRun>>, {which: string}> = (props) => {
-          const {which} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startMigrationRun>>, {which: string;data: StartMigrationRunBody}> = (props) => {
+          const {which,data} = props ?? {};
 
-          return  startMigrationRun(which,requestOptions)
+          return  startMigrationRun(which,data,requestOptions)
         }
 
         
@@ -1341,18 +1531,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type StartMigrationRunMutationResult = NonNullable<Awaited<ReturnType<typeof startMigrationRun>>>
-    
+    export type StartMigrationRunMutationBody = StartMigrationRunBody
     export type StartMigrationRunMutationError = HTTPValidationError
 
     /**
  * @summary Start Migration Run
  */
 export const useStartMigrationRun = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMigrationRun>>, TError,{which: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMigrationRun>>, TError,{which: string;data: StartMigrationRunBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof startMigrationRun>>,
         TError,
-        {which: string},
+        {which: string;data: StartMigrationRunBody},
         TContext
       > => {
 

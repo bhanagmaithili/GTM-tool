@@ -26,10 +26,13 @@ interface PreviewFile {
   rep_id: string | null;
   tabs: PreviewTab[];
   error: string | null;
+  already_imported?: boolean;
 }
 type Choices = ExistingImportFiles;
 
 const ROLES: [string, string][] = [["import", "Import"], ["fill", "Import, then find what's missing"], ["tracking", "Tracking only"]];
+
+const count = (value: unknown, word: string) => `${Number(value ?? 0)} ${word}${Number(value ?? 0) === 1 ? "" : "s"}`;
 
 const mappingOf = (tab: PreviewTab) => Object.fromEntries(tab.columns.map((column) => [column.header, column.field]));
 
@@ -71,6 +74,7 @@ function FileRow({ file, view, choice, onChange }: { file: PreviewFile; view: Mi
         ) : null}
       </div>
       {file.error ? <p className="break-words text-xs text-fg-muted">{file.error}</p> : null}
+      {file.already_imported ? <p className="text-xs text-fg-muted">Already imported, so it's skipped.</p> : null}
       {file.tabs.map((tab) => (
         <section key={tab.name} className="rounded-lg border border-line">
           <label className="flex items-center gap-2 border-b border-line-subtle px-3 py-2 font-medium text-fg">
@@ -130,7 +134,7 @@ function Checking({ job, view, busy, onAct }: { job: JobView; view: MigrationOve
   return (
     <>
       <p className="px-4 pt-3 text-sm text-fg">
-        {String(job.report.file_count ?? 0)} files, {String(job.report.tab_count ?? 0)} tabs, {String(job.report.row_count ?? 0)} rows. Untick anything that shouldn't go in. A file marked as a rep's sheet goes in as that rep's.
+        {count(job.report.file_count, "file")}, {count(job.report.tab_count, "tab")}, {count(job.report.row_count, "row")}. Untick anything that shouldn't go in. A file marked as a rep's sheet goes in as that rep's.
       </p>
       <ul className="divide-y divide-line-subtle">
         {files.map((file) => (
@@ -155,7 +159,7 @@ export function MigrationExisting({ view, confirmed, busy, onAct }: { view: Migr
   const importing = job.status === "running" && !reading;
   const files = (job.report.files ?? []) as PreviewFile[];
   return (
-    <SettingsCard tour="migration-existing" title="Import existing data folder" icon={<FolderOpen aria-hidden className="size-4 text-fg-muted" />} description="Active deals, prospects, contacts and enrichment. Blanks are filled and nothing's overwritten. Prospecting stays locked until this is done.">
+    <SettingsCard tour="migration-existing" title="Import existing data folder" icon={<FolderOpen aria-hidden className="size-4 text-fg-muted" />} description="Active deals, prospects, contacts and enrichment. Blanks are filled and nothing's overwritten. Prospecting and Release held accounts stay locked until this is done.">
       <div className="flex flex-wrap items-end gap-2 px-4 py-3">
         <Field label="Google Drive folder" className="min-w-0 flex-1 basis-64">
           <Input value={link} placeholder="https://drive.google.com/drive/folders/..." disabled={!confirmed} onChange={(event) => setLink(event.target.value)} />
@@ -167,7 +171,9 @@ export function MigrationExisting({ view, confirmed, busy, onAct }: { view: Migr
       {reading ? <p className="px-4 pb-3 text-sm text-fg-muted">Reading the folder. This takes a couple of minutes, using your Google account.</p> : null}
       {importing ? <p className="px-4 pb-3 text-sm text-fg-muted">Importing. Dedupe, history and eligibility run again once it's in.</p> : null}
       {job.status === "dry_run_done" && files.length ? <Checking key={files.map((file) => file.id).join()} job={job} view={view} busy={busy} onAct={onAct} /> : null}
-      {job.status === "done" ? <p className="px-4 pb-3 text-sm text-fg-muted">Imported. To add more, read another folder, and prospecting waits for that one too.</p> : null}
+      {job.status === "done" ? (
+        <p className="px-4 pb-3 text-sm text-fg-muted">{job.report.nothing_new ? "Nothing new in that folder: every sheet is already imported." : "Imported. When more files are added, read the folder again. Only new or changed files go in, and M3 to M5 run again."}</p>
+      ) : null}
     </SettingsCard>
   );
 }

@@ -606,28 +606,41 @@ async def _rep_account(session, name: str, *, role: str = "sdr", owner: uuid.UUI
 
 
 async def _ready(session, company: uuid.UUID, name: str, title: str, *, role: str, email: bool = True, phone: bool = True) -> uuid.UUID:
-    return await make_prospect(session, company, first_name=name, last_name="Ready", title=title, email=f"{name.lower()}.{company.hex[:6]}@x-m5.com" if email else None, phone="+1 555" if phone else None, prospect_status="ready", buying_role=role, persona_match="core")
+    return await make_prospect(session, company, first_name=name, last_name="Ready", title=title, email=f"{name.lower()}.{company.hex[:6]}@x-m5.com" if email else None, phone="+1 555" if phone else None, linkedin_url=f"https://linkedin.com/in/{name.lower()}-{company.hex[:6]}", prospect_status="ready", buying_role=role, persona_match="core")
 
 
 async def plan_of(session, company: uuid.UUID) -> MigrationAccountPlanRecord | None:
     return await session.get(MigrationAccountPlanRecord, company, populate_existing=True)
 
 
-async def test_which_accounts_prospecting_runs_for_and_what_it_looks_up(db_session):
+async def _in_stage(session, name: str, stage: str, **fields) -> uuid.UUID:
+    company, _ = await _rep_account(session, name)
+    await make_deal(session, company, name=f"{name} deal", stage=stage, **fields)
+    return company
+
+
+async def test_what_prospecting_does_on_each_account_by_how_many_contacts_it_has(db_session):
     await confirmed(db_session)
-    # Enough people, nothing missing: no Studio call.
+    # Three contacts with nothing missing: no Studio call.
     full, _ = await _rep_account(db_session, "Full Co")
     await _ready(db_session, full, "Buyer", "VP Services", role="economic_buyer")
     await _ready(db_session, full, "Champ", "Director Implementation", role="champion")
-    await _ready(db_session, full, "Third", "Implementation Manager", role="adjacent", phone=False)
-    # Enough people, an email and a Director's mobile missing.
+    await _ready(db_session, full, "Third", "Implementation Manager", role="adjacent")
+    # Three contacts, an email and a Director's mobile missing: enrichment only.
     gaps, _ = await _rep_account(db_session, "Gaps Co")
     await _ready(db_session, gaps, "Buyer", "VP Services", role="economic_buyer")
     await _ready(db_session, gaps, "Champ", "Director Implementation", role="champion", phone=False)
-    await _ready(db_session, gaps, "Third", "Implementation Manager", role="adjacent", email=False, phone=False)
-    # Too few, and no champion.
+    await _ready(db_session, gaps, "Third", "Implementation Manager", role="adjacent", email=False)
+    # All that's missing is a phone nobody would look up. It counts as a gap, and there's nothing to send.
+    quiet, _ = await _rep_account(db_session, "Quiet Co")
+    await _ready(db_session, quiet, "One", "VP Services", role="economic_buyer")
+    await _ready(db_session, quiet, "Two", "Director Implementation", role="champion")
+    await _ready(db_session, quiet, "Three", "Implementation Manager", role="adjacent", phone=False)
+    # One or two contacts: find more.
     thin, _ = await _rep_account(db_session, "Thin Co")
     await _ready(db_session, thin, "Buyer", "VP Services", role="economic_buyer")
+    # None at all.
+    empty, _ = await _rep_account(db_session, "Empty Co")
     # People with no status yet are read from their titles, and what's suppressed doesn't count.
     reads, _ = await _rep_account(db_session, "Reads Co")
     first = await make_prospect(db_session, reads, first_name="Vee", title="VP Professional Services", email="vee@reads-co.com", phone="+1")
@@ -635,12 +648,53 @@ async def test_which_accounts_prospecting_runs_for_and_what_it_looks_up(db_sessi
     await make_prospect(db_session, reads, first_name="Em", title="Implementation Manager", email="em@reads-co.com")
     other = await make_prospect(db_session, reads, first_name="Off", title="Software Engineer", email="off@reads-co.com")
     gone = await make_prospect(db_session, reads, first_name="Out", title="CEO", email="out@reads-co.com", do_not_contact=True)
-    # All of these are left out.
-    with_deal, _ = await _rep_account(db_session, "Deal Co")
-    await make_deal(db_session, with_deal, name="Any stage", stage="closed_lost")
+    await db_session.commit()
+
+    await tick(db_session)
+    state = await job(db_session, "M5")
+    assert state.status == "done"
+    assert ((await plan_of(db_session, full)).mode, (await plan_of(db_session, full)).status) == ("skip", "skipped")
+    gaps_plan = await plan_of(db_session, gaps)
+    assert (gaps_plan.mode, gaps_plan.status, gaps_plan.detail["missing_emails"], gaps_plan.detail["missing_mobiles"], gaps_plan.detail["contacts_with_gaps"]) == ("enrich", "planned", 1, 1, 2)
+    assert ((await plan_of(db_session, quiet)).mode, (await plan_of(db_session, quiet)).status) == ("enrich", "skipped")
+    thin_plan = await plan_of(db_session, thin)
+    assert (thin_plan.mode, thin_plan.status, thin_plan.detail["contacts"]) == ("fill", "planned", 1)
+    assert ((await plan_of(db_session, empty)).mode, (await plan_of(db_session, empty)).status) == ("new", "planned")
+    reads_plan = await plan_of(db_session, reads)
+    assert (reads_plan.mode, reads_plan.detail["contacts"]) == ("enrich", 4)
+    assert (await contact(db_session, first)).prospect_status == "ready" and (await contact(db_session, first)).buying_role == "economic_buyer"
+    assert (await contact(db_session, other)).prospect_status == "pending_review"
+    assert (await contact(db_session, gone)).prospect_status is None
+    assert state.report["eligible"] == 6 and {"name": "Thin Co rep", "new": 0, "fill": 1, "enrich": 0, "skip": 0} in state.report["by_rep"]
+
+
+async def test_which_accounts_prospecting_may_run_for(db_session):
+    await confirmed(db_session)
+    allowed = {stage: await _in_stage(db_session, f"Open {stage}", stage) for stage in ("demo_scheduled", "demo_done", "qualified_lead", "new_stage_18")}
+    no_deal, _ = await _rep_account(db_session, "No Deal Co")
+    late = [await _in_stage(db_session, f"Late {stage}", stage) for stage in ("poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "workshop", "msa_review", "closed_won")]
+    past = [await _in_stage(db_session, f"Past {stage}", stage) for stage in ("reprospect", "nurture", "on_hold", "backlog", "cold", "closed_lost", "not_a_fit", "churned")]
     trashed, _ = await _rep_account(db_session, "Trash Co")
     trashed_deal = await make_deal(db_session, trashed, name="Binned")
     await db_session.execute(text("UPDATE deals SET deleted_at = :at WHERE id = :d"), {"at": NOW, "d": trashed_deal})
+    parked = []
+    for status in ("not_a_fit", "cold", "dnd", "reach_out_later"):
+        company, _ = await _rep_account(db_session, f"Parked {status}")
+        await db_session.execute(text("UPDATE companies SET account_status = :s WHERE id = :c"), {"s": status, "c": company})
+        parked.append(company)
+    # The account's status only counts when there's no deal, and the most advanced open deal decides.
+    working, _ = await _rep_account(db_session, "Working Co")
+    await db_session.execute(text("UPDATE companies SET account_status = 'cold' WHERE id = :c"), {"c": working})
+    await make_deal(db_session, working, name="Working deal", stage="demo_done")
+    moved_on = await _in_stage(db_session, "Moved On Co", "demo_done")
+    await make_deal(db_session, moved_on, name="Further along", stage="poc_wip")
+    second_try = await _in_stage(db_session, "Second Try Co", "closed_lost")
+    await make_deal(db_session, second_try, name="Trying again", stage="demo_scheduled")
+    # An open deal is enough without an owner on the account. The deal's owners count.
+    deal_ae = await make_user(db_session, role="ae", name="Deal AE")
+    deal_only = await make_account(db_session, name="Deal Only Co", domain="deal-only-co.com")
+    await make_deal(db_session, deal_only, name="Deal only", stage="qualified_lead", assigned_to_id=deal_ae)
+    # And these are left out as they always were.
     agency, _ = await _rep_account(db_session, "Agency Co", role="agency")
     head, _ = await _rep_account(db_session, "Head Co", role="sales_head")
     unowned = await make_account(db_session, name="Nobody Co", domain="nobody-co.com")
@@ -652,31 +706,29 @@ async def test_which_accounts_prospecting_runs_for_and_what_it_looks_up(db_sessi
 
     await tick(db_session)
     state = await job(db_session, "M5")
-    assert state.status == "done"
-    assert ((await plan_of(db_session, full)).mode, (await plan_of(db_session, full)).status) == ("skip", "skipped")
-    gaps_plan = await plan_of(db_session, gaps)
-    assert (gaps_plan.mode, gaps_plan.status, gaps_plan.detail["missing_emails"], gaps_plan.detail["missing_mobiles"]) == ("fill", "planned", 1, 1)
-    thin_plan = await plan_of(db_session, thin)
-    assert (thin_plan.mode, thin_plan.detail["ready"], thin_plan.detail["champion"]) == ("new", 1, False)
-    assert (await plan_of(db_session, reads)).mode == "fill"
-    assert (await contact(db_session, first)).prospect_status == "ready" and (await contact(db_session, first)).buying_role == "economic_buyer"
-    assert (await contact(db_session, other)).prospect_status == "pending_review"
-    assert (await contact(db_session, gone)).prospect_status is None
-    for left in (with_deal, trashed, agency, head, unowned, blocked, unknown):
-        assert await plan_of(db_session, left) is None
+    for stage, company in allowed.items():
+        plan = await plan_of(db_session, company)
+        assert plan is not None and plan.detail["deal_stage"] == stage, stage
+    assert (await plan_of(db_session, no_deal)).detail["deal_stage"] is None
+    for company in (working, second_try, deal_only):
+        assert await plan_of(db_session, company) is not None
+    deal_plan = await plan_of(db_session, deal_only)
+    assert deal_plan.owner_id == deal_ae and deal_plan.detail["owners"] == [str(deal_ae)]
+    for company in (*late, *past, trashed, *parked, moved_on, agency, head, unowned, blocked, unknown):
+        assert await plan_of(db_session, company) is None
     reasons = state.report["left_out_by_reason"]
-    assert reasons["has_a_deal"] == 1 and reasons["has_a_deal_in_trash"] == 1 and reasons["agency"] == 1 and reasons["owner_not_ae_or_sdr"] == 1 and reasons["do_not_target"] == 1 and reasons["unknown_domain"] == 1 and reasons["unassigned"] >= 1
-    assert state.report["eligible"] == 4 and {"name": "Thin Co rep", "skip": 0, "fill": 0, "new": 1, "waiting": 0} in state.report["by_rep"]
+    assert reasons["skip_late_stage"] == 8 and reasons["skip_past"] == 13 and reasons["skip_unassigned"] == 1
+    assert reasons["agency"] == 1 and reasons["owner_not_ae_or_sdr"] == 1 and reasons["do_not_target"] == 1 and reasons["unknown_domain"] == 1
 
 
-async def test_accounts_wait_for_their_reps_sheet_until_sunday_noon_and_a_late_sheet_replans(db_session):
+async def test_a_late_sheet_replans_and_nobody_waits_for_a_sheet_they_arent_held_for(db_session):
     saturday = datetime(2026, 10, 31, 22, 0)
-    sunday_noon = datetime(2026, 11, 1, 20, 0)  # 12:00 in Los Angeles, as the clocks went back that morning.
     admin = await confirmed(db_session, saturday)
     company, rep = await _rep_account(db_session, "Waiting Co")
     await db_session.commit()
     await tick(db_session, when=saturday)
-    assert (await job(db_session, "M5")).status == "done" and (await plan_of(db_session, company)).waits_for_sheet is True
+    before = await plan_of(db_session, company)
+    assert (await job(db_session, "M5")).status == "done" and (before.mode, before.status) == ("new", "planned")
 
     # A sheet arrives, and eligibility runs again for it.
     data = workbook({"S": [["Name", "Title", "Email", "Website"], ["Vee Pee", "VP Services", "vee@waiting-co.com", "waiting-co.com"]]})
@@ -684,21 +736,7 @@ async def test_accounts_wait_for_their_reps_sheet_until_sunday_noon_and_a_late_s
     assert (await job(db_session, "M5")).status == "not_started"
     await tick(db_session, when=saturday)
     after = await plan_of(db_session, company)
-    assert after.waits_for_sheet is False and after.detail["ready"] == 1
-
-    # Nobody else's sheet comes: from Sunday noon they stop waiting.
-    other, _ = await _rep_account(db_session, "Quiet Co")
-    await db_session.commit()
-    job5 = await job(db_session, "M5")
-    job5.status = "not_started"
-    await db_session.commit()
-    await tick(db_session, when=saturday)
-    assert (await plan_of(db_session, other)).waits_for_sheet is True
-    await tick(db_session, when=sunday_noon - timedelta(minutes=1))
-    assert (await plan_of(db_session, other)).waits_for_sheet is True
-    await tick(db_session, when=sunday_noon)
-    assert (await plan_of(db_session, other)).waits_for_sheet is False
-    assert (await job(db_session, "M2")).status == "done"
+    assert (after.mode, after.status, after.detail["contacts"]) == ("fill", "planned", 1)
 
 
 async def test_what_prospecting_already_started_isnt_replanned(db_session):

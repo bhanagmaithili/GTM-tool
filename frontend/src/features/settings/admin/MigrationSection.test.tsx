@@ -1,15 +1,17 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { StartButton, JobView, MeRead, MigrationOverview } from "@/shared/api/generated/model";
+import type { StartButton, JobView, MeRead, MigrationOverview, ProspectingEstimate } from "@/shared/api/generated/model";
 import { MigrationSection } from "./MigrationSection";
 
-const api = vi.hoisted(() => ({ readFolder: vi.fn(), importFolder: vi.fn(), data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn(), invalidateQueries: vi.fn(), settings: vi.fn(), preview: vi.fn(), importSheet: vi.fn(), sheetsIn: vi.fn(), retry: vi.fn(), discard: vi.fn(), map: vi.fn(), retryAccount: vi.fn(), accept: vi.fn(), linkedin: vi.fn(), stopAll: vi.fn() }));
+const api = vi.hoisted(() => ({ estimate: vi.fn(), release: vi.fn(), readFolder: vi.fn(), importFolder: vi.fn(), data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn(), invalidateQueries: vi.fn(), settings: vi.fn(), preview: vi.fn(), importSheet: vi.fn(), sheetsIn: vi.fn(), retry: vi.fn(), discard: vi.fn(), map: vi.fn(), retryAccount: vi.fn(), accept: vi.fn(), linkedin: vi.fn(), stopAll: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData, invalidateQueries: api.invalidateQueries }) }));
 vi.mock("@/features/prospects/AccountSearch", () => ({ AccountSearch: ({ onPick }: { onPick: (account: { id: string }) => void }) => <button onClick={() => onPick({ id: "c1" })}>Acme</button> }));
 vi.mock("@/shared/api/generated/migration/migration", () => ({
   useGetMigration: () => ({ data: api.data, isLoading: false, error: null }),
+  useGetMigrationEstimate: (params: { hold: string[] }) => ({ data: api.estimate(params) }),
+  releaseHeldAccounts: api.release,
   changeMigrationSettings: api.settings,
   stopAllMigrationJobs: api.stopAll,
   saveMigrationLinkedin: api.linkedin,
@@ -32,8 +34,9 @@ vi.mock("@/shared/api/generated/migration/migration", () => ({
 }));
 
 const job = (fields: Partial<JobView> = {}): JobView => ({ key: "M3", label: "Contact dedupe", what: "One record per person.", needs: ["M2"], studio: false, status: "not_started", counts: {}, report: {}, credits: {}, stop_reason: null, started_at: null, finished_at: null, can_stop: false, can_resume: false, ...fields });
+const emptyEstimate = (fields: Partial<ProspectingEstimate> = {}): ProspectingEstimate => ({ part_1: { accounts: 0 }, held: { accounts: 0 }, left_out: {}, moltsets_tokens_left: null, tokens_warning: null, export_31_oct: {}, ...fields });
 const overview = (fields: Partial<MigrationOverview> = {}): MigrationOverview => ({
-  jobs: [job()], batches: [], done_means: [], heyreach_key_set: false, failed_accounts: [], waiting_domains: [], budgets: { moltsets_records_per_5_hours: 12000, moltsets_records_per_account_stop: 400, moltsets_tokens_floor: 10, exa_per_account: 6, exa_per_account_stop: 8, exa_per_day: 2000, heyreach_actions: 0 }, reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null, heyreach_sender_id: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, merge_stop_percent: 25, merge_stop_group: 5, merge_stop_cross_domain: true, starts: [start("intent", "Start intent (M6)", "M6"), start("resourcing", "Start re-sourcing (M8)", "M8"), start("prospecting", "Start prospecting (M7)", "M7")], estimate: { eligible: 0, skip: 0, fill: 0, new: 0, waiting_for_sheet: 0, moltsets_records: 0, moltsets_phone_tokens: 0, exa_searches: 0, hours_at_records_budget: 0, days_at_exa_budget: 0, by_rep: [], largest: [] }, existing_folder_link: null, existing_fields: [], drafts_per_rep_per_day: 30, ...fields,
+  jobs: [job()], batches: [], done_means: [], heyreach_key_set: false, failed_accounts: [], waiting_domains: [], budgets: { moltsets_records_per_5_hours: 12000, moltsets_records_per_account_stop: 400, moltsets_tokens_floor: 10, exa_per_account: 6, exa_per_account_stop: 8, exa_per_day: 2000, heyreach_actions: 0 }, reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null, heyreach_sender_id: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, merge_stop_percent: 25, merge_stop_group: 5, merge_stop_cross_domain: true, starts: [start("intent", "Start intent (M6)", "M6"), start("resourcing", "Start re-sourcing (M8)", "M8"), start("prospecting", "Start prospecting (M7)", "M7")], estimate: emptyEstimate(), hold_choices: [], held_users: [], release_held: null, held_accounts: [], existing_folder_link: null, existing_fields: [], drafts_per_rep_per_day: 30, ...fields,
 }); // prettier-ignore
 const page = () => render(<MigrationSection canEdit me={{} as MeRead} />);
 const start = (key: string, label: string, jobKey: string, fields: Partial<StartButton> = {}): StartButton => ({ key, label, job: jobKey, started_at: null, can_click: false, why_not: "Confirm the snapshot first.", ...fields });
@@ -71,25 +74,49 @@ describe("Settings: Migration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start intent (M6)" }));
     expect(api.start).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Start" }));
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith("intent"));
+    await waitFor(() => expect(api.start).toHaveBeenCalledWith("intent", null));
   });
 
   it("keeps prospecting locked and says why, and shows the estimate", () => {
     api.data = overview({
       snapshot_confirmed_at: "2026-10-31T10:00:00Z",
       starts: [start("prospecting", "Start prospecting (M7)", "M7", { why_not: "Waiting for existing data: import the folder first (M2b), so no credits go on what Beacon already has." })],
-      estimate: {
-        eligible: 300, skip: 40, fill: 60, new: 200, waiting_for_sheet: 5, moltsets_records: 80120, moltsets_phone_tokens: 1200, exa_searches: 1200, hours_at_records_budget: 33.4, days_at_exa_budget: 0.6,
-        by_rep: [{ name: "Sam", skip: 1, fill: 2, new: 3, moltsets_records: 1204, moltsets_phone_tokens: 24, exa_searches: 18 }],
-        largest: [{ company_id: "c1", company: "Acme", owner: "Sam", mode: "new", moltsets_records: 400, moltsets_phone_tokens: 8, exa_searches: 6 }],
-      },
+      estimate: emptyEstimate({
+        part_1: {
+          accounts: 300, new: 200, fill: 60, enrich: 30, skip: 10, contacts_with_gaps: 500, directors_missing_phone: 120, moltsets_records: 80120, moltsets_phone_tokens: 1200, exa_searches: 1200, fullenrich_credits: 900, hours_at_records_budget: 33.4, days_at_exa_budget: 0.6,
+          by_rep: [{ name: "Sam", skip: 1, fill: 2, enrich: 4, new: 3, moltsets_records: 1204, moltsets_phone_tokens: 24, exa_searches: 18, fullenrich_credits: 12 }],
+          largest: [{ company_id: "c1", company: "Acme", owner: "Sam", mode: "new", moltsets_records: 400, moltsets_phone_tokens: 8, exa_searches: 6, fullenrich_credits: 88 }],
+        },
+        held: { accounts: 20, new: 5, fill: 5, enrich: 5, skip: 5 },
+        left_out: { skip_late_stage: 26, skip_past: 800, agency: 3 },
+        moltsets_tokens_left: 900,
+        tokens_warning: "These could use up to 1,200 phone tokens, and 900 are left. The run still stops at the 10-token guard.",
+        export_31_oct: { part_1: { accounts: 434, new: 137 }, held: { accounts: 133 }, left_out: { skip_late_stage: 26, skip_past: 791 } },
+      }),
     }); // prettier-ignore
     page();
     expect((screen.getByRole("button", { name: "Start prospecting (M7)" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/Waiting for existing data/)).toBeTruthy();
-    expect(screen.getByText(/Up to 80,120 MoltSets records, about 33.4 hours/)).toBeTruthy();
-    expect(screen.getByText(/5 accounts are waiting/)).toBeTruthy();
+    const numbers = within(screen.getByRole("table", { name: "Part 1 and the held accounts, side by side" }));
+    expect(within(numbers.getByRole("row", { name: /^Accounts/ })).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["300export 434", "20export 133"]);
+    expect(numbers.getByRole("rowheader", { name: /^Enrich:/ })).toBeTruthy();
+    expect(numbers.getByRole("rowheader", { name: "FullEnrich credits, at most" })).toBeTruthy();
+    expect(screen.getByText(/Part 1: about 33.4 hours at the 5-hour MoltSets budget/)).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("900 are left");
+    expect(screen.getByText("900 MoltSets phone tokens left, as Studio last reported.")).toBeTruthy();
+    expect(screen.getByText(/POC or later, never prospected: 26 \(export 26\)/)).toBeTruthy();
+    expect(screen.getByText(/Agency: 3/)).toBeTruthy();
     expect(screen.getByText(/Acme \(Sam, new\): 400 records, 8 tokens, 6 Exa/)).toBeTruthy();
+  });
+
+  it("says when a file's already in, and when there's nothing new", () => {
+    api.data = overview({ snapshot_confirmed_at: "2026-10-31T10:00:00Z", jobs: [job({ key: "M2b", status: "dry_run_done", report: { files: [{ id: "f1", name: "Old.xlsx", rep_id: null, error: null, tabs: [], already_imported: true }, { id: "f2", name: "New.xlsx", rep_id: null, error: null, tabs: [{ name: "A", rows: 1, role: "import", columns: [] }] }], file_count: 1, tab_count: 1, row_count: 1 } })] });
+    const { unmount } = page();
+    expect(screen.getByText("Already imported, so it's skipped.")).toBeTruthy();
+    unmount();
+    api.data = overview({ snapshot_confirmed_at: "2026-10-31T10:00:00Z", jobs: [job({ key: "M2b", status: "done", report: { nothing_new: true } })] });
+    page();
+    expect(screen.getByText(/Nothing new in that folder/)).toBeTruthy();
   });
 
   it("reads a folder, shows what's in it, and imports what's still ticked", async () => {

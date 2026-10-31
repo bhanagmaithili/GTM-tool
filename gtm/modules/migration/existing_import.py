@@ -1,6 +1,8 @@
 """M2b (spec 31.16): Rakesh's folder of existing deals, prospects, contacts and enrichment. Prospecting waits for this, so no credits go on what Beacon already has.
 
 The link is pasted on Settings → Migration. The worker has the Google access, so it lists the folder on its next tick, someone checks what it found, and the worker imports it. Files are read, not kept.
+
+Reading the folder again only offers what's new or changed since it was imported, so a rep's late sheet can join without the rest going in twice (spec 31.17).
 """
 from __future__ import annotations
 
@@ -80,6 +82,35 @@ def _preview_tab(tab: sheets.Tab) -> dict[str, Any]:
     return found
 
 
+def _kept_report(job: MigrationJobRecord) -> dict[str, Any]:
+    return {name: value for name, value in (job.report or {}).items() if name == "overlaps"}
+
+
+async def _nothing_new(session: AsyncSession, job: MigrationJobRecord, now: datetime) -> None:
+    """Everything's in already, so what it finished before still stands, and eligibility needn't run again."""
+    earlier = (job.cursor or {}).get("last_finished_at")
+    job.status, job.finished_at, job.stop_reason, job.updated_at = DONE, datetime.fromisoformat(earlier) if earlier else now, None, now
+    job.report = {**(job.report or {}), "nothing_new": True}
+    if not earlier:
+        await _again_with_what_came_in(session, now)
+    await session.commit()
+
+
+def read_again(job: MigrationJobRecord) -> dict[str, Any]:
+    """What a new read of the folder starts from: what's been imported stays known, and this round's choices don't."""
+    earlier = job.cursor or {}
+    kept = {name: earlier[name] for name in ("imported", "batch", "touched", "failed_seen") if name in earlier}
+    return {**kept, "phase": LISTING, **({"last_finished_at": job.finished_at.isoformat()} if job.finished_at else {})}
+
+
+def forget_batch(job: MigrationJobRecord, batch_id: uuid.UUID) -> None:
+    """A file whose import was undone is a new file again."""
+    cursor = dict(job.cursor or {})
+    if cursor.get("imported"):
+        cursor["imported"] = {file_id: item for file_id, item in cursor["imported"].items() if item.get("batch") != str(batch_id)}
+        job.cursor = cursor
+
+
 async def _list(session: AsyncSession, google: Workspace, job: MigrationJobRecord, state: MigrationSettingsRecord, now: datetime) -> None:
     folder = file_id_of(state.existing_folder_link)
     reader = state.existing_reader_id
@@ -90,11 +121,14 @@ async def _list(session: AsyncSession, google: Workspace, job: MigrationJobRecor
         await session.commit()
         return
     reps = await _reps(session)
+    imported = (job.cursor or {}).get("imported") or {}
     files = []
     for entry in entries:
-        item: dict[str, Any] = {"id": entry.id, "name": entry.path, "mime": entry.mime, "rep_id": None, "tabs": [], "error": None}
+        item: dict[str, Any] = {"id": entry.id, "name": entry.path, "mime": entry.mime, "modified": entry.modified, "rep_id": None, "tabs": [], "error": None}
         if not _readable({"mime": entry.mime, "name": entry.name}):
             item["error"] = "Not a sheet, so it's left out."
+        elif entry.modified and (imported.get(entry.id) or {}).get("modified") == entry.modified:
+            item["already_imported"] = True
         else:
             rep = _rep_in(entry.name, reps)
             item["rep_id"] = str(rep) if rep else None
@@ -107,7 +141,10 @@ async def _list(session: AsyncSession, google: Workspace, job: MigrationJobRecor
                 item["error"] = str(error)[:200] or "It wouldn't open."
         files.append(item)
     usable = [item for item in files if item["tabs"]]
-    job.report = {"files": files, "file_count": len(usable), "tab_count": sum(len(item["tabs"]) for item in usable), "row_count": sum(tab["rows"] for item in usable for tab in item["tabs"])}
+    job.report = {**_kept_report(job), "files": files, "file_count": len(usable), "tab_count": sum(len(item["tabs"]) for item in usable), "row_count": sum(tab["rows"] for item in usable for tab in item["tabs"])}
+    if not usable and any(item.get("already_imported") for item in files):
+        await _nothing_new(session, job, now)
+        return
     job.status, job.cursor, job.updated_at = DRY_RUN_DONE, {**(job.cursor or {}), "phase": CHECKING}, now
     job.stop_reason = None if usable else "There are no sheets in that folder."
     await session.commit()
@@ -130,7 +167,7 @@ def _unmarked_are_mobiles(tab: sheets.Tab, mapping: dict[str, str | None]) -> bo
     return any(position < len(row) and _DIRECT_MARK.match(sheets.cell_text(row[position])) for row in tab.rows for position in columns)
 
 
-async def _take_file(session: AsyncSession, job: MigrationJobRecord, batch: MigrationBatchRecord, context: dict[str, Any], entry: dict[str, Any], tabs: list[sheets.Tab], chosen: dict[str, Any], rep: UserRecord | None, now: datetime) -> None:
+async def _take_file(session: AsyncSession, job: MigrationJobRecord, batch: MigrationBatchRecord, context: dict[str, Any], entry: dict[str, Any], tabs: list[sheets.Tab], chosen: dict[str, Any], rep: UserRecord | None, now: datetime) -> uuid.UUID:
     """Each ticked tab, row by row. A rep's file keeps a rep's sheet's source and its own batch, so the accounts waiting for it stop waiting (spec 31.4, 31.7)."""
     if rep is not None:
         batch = await journal.open_batch(session, M2, f"{rep.name}: {entry['name']}", None, now)
@@ -178,6 +215,7 @@ async def _take_file(session: AsyncSession, job: MigrationJobRecord, batch: Migr
         sheets_job = await session.get(MigrationJobRecord, M2, with_for_update=True, populate_existing=True)
         _bump(sheets_job, {name: value for name, value in numbers.items() if name in sheet_import.Tally.__dataclass_fields__})
     await session.commit()
+    return batch.id
 
 
 async def _overlaps(session: AsyncSession, touched: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
@@ -219,13 +257,14 @@ async def _import(session: AsyncSession, google: Workspace, job: MigrationJobRec
             problems[entry["name"]] = str(error)
             continue
         rep = await session.get(UserRecord, uuid.UUID(chosen["rep_id"])) if chosen.get("rep_id") else None
-        await _take_file(session, job, batch, context, entry, tabs, chosen, rep, now)
+        went_into = await _take_file(session, job, batch, context, entry, tabs, chosen, rep, now)
         finished.add(entry["id"])
+        imported = {**((job.cursor or {}).get("imported") or {}), entry["id"]: {"modified": entry.get("modified"), "batch": str(went_into)}}
         touched = dict((job.cursor or {}).get("touched") or {})
         for company_id, item in context["book"].touched.items():
             known = touched.setdefault(company_id, {**item, "reps": []})
             known["reps"] = sorted({*known["reps"], *item["reps"]})
-        job.cursor = {**(job.cursor or {}), "finished": sorted(finished), "touched": touched}
+        job.cursor = {**(job.cursor or {}), "finished": sorted(finished), "touched": touched, "imported": imported}
         job.report = {**(job.report or {}), "overlaps": await _overlaps(session, touched)}
         await session.commit()
     if problems:

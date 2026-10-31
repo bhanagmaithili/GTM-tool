@@ -6,8 +6,10 @@
  */
 
 export interface RepEstimate {
+  enrich?: number;
   exa_searches?: number;
   fill?: number;
+  fullenrich_credits?: number;
   moltsets_phone_tokens?: number;
   moltsets_records?: number;
   name: string;

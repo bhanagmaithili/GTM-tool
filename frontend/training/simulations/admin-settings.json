@@ -11,7 +11,7 @@
     "31"
   ],
   "release": "v2.4",
-  "version": "v3.2",
+  "version": "v3.3",
   "duration_min": 4,
   "sandbox": "settings_admin_v1",
   "routes": [
@@ -76,7 +76,7 @@
     {
       "id": "s3d",
       "target": "migration-estimate",
-      "text": "Read this before Start prospecting: eligible accounts by mode and rep, the most it could spend, and the ten accounts that could cost the most.",
+      "text": "Read this before Start prospecting: Part 1 and any held accounts side by side, by mode and rep, the most each could spend, and what was left out.",
       "action": "next"
     },
     {

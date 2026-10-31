@@ -112,7 +112,12 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
     {
       id: "status",
       header: "Status",
-      cell: ({ row: { original: a } }) => <StatusCell status={a.account_status} options={ctx.options} onEdit={ctx.canEdit(a) ? () => ctx.onStatus(a) : undefined} />,
+      cell: ({ row: { original: a } }) => (
+        <span className="flex flex-col items-start gap-1">
+          <StatusCell status={a.account_status} options={ctx.options} onEdit={ctx.canEdit(a) ? () => ctx.onStatus(a) : undefined} />
+          {a.held_for_rep_data ? <Tag color="amber">held - waiting for rep data</Tag> : null}
+        </span>
+      ),
     },
     {
       id: "ae",

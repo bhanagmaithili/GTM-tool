@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 import uuid
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, File, Form, Query, UploadFile
 
 from gtm.modules.migration import agency, service, sheet_service
-from gtm.modules.migration.schemas import AssignAgencyAccount, ExistingFolder, ExistingImport, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm
+from gtm.modules.migration.schemas import AssignAgencyAccount, ExistingFolder, ExistingImport, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, ProspectingEstimate, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm, StartRun
 from gtm.modules.migration.sheets import MAX_BYTES
 from gtm.platform.errors import Unprocessable
 from gtm.platform.auth import CurrentActor
@@ -29,9 +29,21 @@ async def confirm_migration_snapshot(body: SnapshotConfirm, session: DbSession, 
 
 
 @router.post("/start/{which}", response_model=MigrationOverview)
-async def start_migration_run(which: str, session: DbSession, actor: CurrentActor) -> MigrationOverview:
-    """Rakesh only: intent (M6), resourcing (M8) or prospecting (M7). Prospecting also needs existing data imported first (spec 31.16)."""
-    return await service.start_run(session, actor, which, utc_now_naive())
+async def start_migration_run(which: str, session: DbSession, actor: CurrentActor, body: StartRun | None = None) -> MigrationOverview:
+    """Rakesh only: intent (M6), resourcing (M8) or prospecting (M7). Prospecting also needs existing data imported first (spec 31.16), and can hold accounts by owner (spec 31.17)."""
+    return await service.start_run(session, actor, which, utc_now_naive(), body)
+
+
+@router.get("/estimate", response_model=ProspectingEstimate)
+async def get_migration_estimate(session: DbSession, actor: CurrentActor, hold: list[uuid.UUID] = Query(default=[], description="People whose accounts would be held.")) -> ProspectingEstimate:
+    """Part 1 and the held accounts side by side, for a hold list that hasn't been saved. Changes nothing."""
+    return await service.estimate_with(session, actor, hold)
+
+
+@router.post("/release-held", response_model=MigrationOverview)
+async def release_held_accounts(session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    """Rakesh only: Part 2. What was held goes to prospecting (spec 31.17)."""
+    return await service.release_held(session, actor, utc_now_naive())
 
 
 @router.put("/settings", response_model=MigrationOverview)

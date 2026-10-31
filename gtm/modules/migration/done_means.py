@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.migration import guards
+from gtm.modules.migration import eligibility, guards
 from gtm.modules.migration.matching import load_people
 from gtm.modules.migration.models import MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.vocabulary import DONE, STOPPED
@@ -24,7 +24,23 @@ _NOT_SUPPRESSED = text(
     """
 )
 _NO_CONTACT = text("SELECT count(*) FROM activities WHERE type = 'email' AND contact_id IS NULL AND email_message_id IS NOT NULL AND metadata->>'gmail_thread_id' IS NOT NULL")
-_DEAL_PROSPECTED = text("SELECT count(*) FROM migration_account_plan p JOIN deals d ON d.company_id = p.company_id WHERE p.status IN ('queued', 'running', 'done')")
+# The account's most advanced deal is at POC or later, or nothing open is left on it. Either way it's out of scope (spec 31.17), which replaces 31.14's "no deal at any stage".
+_OUT_OF_SCOPE_PROSPECTED = text(
+    """
+    SELECT count(*) FROM (
+      SELECT p.company_id FROM migration_account_plan p JOIN deals d ON d.company_id = p.company_id
+      WHERE p.status IN ('queued', 'running', 'done')
+      GROUP BY p.company_id
+      HAVING bool_or(d.deleted_at IS NULL AND d.stage = ANY(:late)) OR NOT bool_or(d.deleted_at IS NULL AND d.stage = ANY(:eligible))
+    ) found
+    """
+)
+_HELD_SENT = text(
+    """
+    SELECT count(DISTINCT p.company_id) FROM migration_account_plan p JOIN studio_run_log r ON r.request->>'migration_job' = 'M7' AND r.request->'company_ids' ? p.company_id::text
+    WHERE p.status = 'held'
+    """
+)
 _AGENCY_UNDECIDED = text(
     """
     SELECT count(DISTINCT c.id) FROM companies c JOIN users u ON u.id IN (c.assigned_to_id, c.sdr_id) AND u.role = 'agency'
@@ -39,7 +55,7 @@ _SENT_UNAPPROVED = text("SELECT count(*) FROM outreach_draft WHERE status = 'sen
 _REPS_WITH_NONE = text(
     """
     SELECT count(*) FROM users u WHERE u.is_active AND u.role IN ('ae', 'sdr')
-      AND EXISTS (SELECT 1 FROM migration_account_plan p WHERE p.owner_id = u.id)
+      AND EXISTS (SELECT 1 FROM migration_account_plan p WHERE p.owner_id = u.id AND p.status <> 'held' AND p.detail->>'deal_stage' IS NULL)
       AND NOT EXISTS (SELECT 1 FROM enrollments e JOIN outreach_draft d ON d.enrollment_id = e.id WHERE e.sender_id = u.id AND d.status = 'draft')
     """
 )
@@ -88,7 +104,8 @@ async def checks(session: AsyncSession) -> list[Check]:
     same_domain = await session.scalar(_SAME_DOMAIN) or 0
     unsuppressed = await session.scalar(_NOT_SUPPRESSED) or 0
     unlinked = await session.scalar(_NO_CONTACT) or 0
-    deal_prospected = await session.scalar(_DEAL_PROSPECTED) or 0
+    out_of_scope = await session.scalar(_OUT_OF_SCOPE_PROSPECTED, {"late": sorted(eligibility.LATE_STAGES), "eligible": sorted(eligibility.ELIGIBLE_STAGES)}) or 0
+    held_sent = await session.scalar(_HELD_SENT) or 0
     undecided = await session.scalar(_AGENCY_UNDECIDED) or 0
     in_review = await session.scalar(_AGENCY_REVIEW) or 0
     silent = (await notification_settings.load(session)).intent_silent_mode
@@ -101,7 +118,7 @@ async def checks(session: AsyncSession) -> list[Check]:
         _jobs_line(jobs),
         Check("no_duplicates", "No two contacts share a LinkedIn slug or an email, and no two companies a domain", not (same_slug or same_email or same_domain), f"{same_slug} slugs, {same_email} emails and {same_domain} domains shared."),
         Check("history", "Every touch is on the right contact, and every bounce, opt-out and negative reply is suppressed", not (unsuppressed or unlinked), f"{unlinked} synced emails have no contact, and {unsuppressed} contacts should be suppressed and aren't."),
-        Check("prospecting", "No account with a deal went to prospecting", not deal_prospected, f"{deal_prospected} did."),
+        Check("prospecting", "No account at POC or later or at a past stage went to prospecting, and nor did a held account", not (out_of_scope or held_sent), f"{out_of_scope} out of scope and {held_sent} held did."),
         Check("agency", "Agency accounts with high intent wait for Annie, and the rest are tagged", not undecided, f"{in_review} waiting for Annie, {undecided} not decided."),
         Check("silent", "Silent mode is on, and no intent message went during the migration", bool(silent) and not messages, f"Silent mode is {'on' if silent else 'off'}, and {messages or 0} intent messages went."),
         _credits_line(jobs, state),

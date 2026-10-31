@@ -73,6 +73,7 @@ def _list_item(row: ListRow) -> AccountListItem:
         intent=engagement_of(row.intent_score),
         journey_stage=row.journey_stage,
         last_touch_at=row.last_touch_at,
+        held_for_rep_data=row.held,
     )
 
 

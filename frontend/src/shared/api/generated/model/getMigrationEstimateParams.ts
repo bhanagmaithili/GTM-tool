@@ -5,4 +5,9 @@
  * OpenAPI spec version: 2
  */
 
-export type ProspectingEstimateDaysAtExaBudget = number | null;
+export type GetMigrationEstimateParams = {
+/**
+ * People whose accounts would be held.
+ */
+hold?: string[];
+};

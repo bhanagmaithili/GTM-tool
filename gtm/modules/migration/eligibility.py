@@ -1,4 +1,4 @@
-"""M5 (spec 31.7): which accounts prospecting runs for, and what it looks up. No deal at any stage, an AE or SDR as owner, and only what's missing."""
+"""M5 (spec 31.7, 31.17): which accounts prospecting may run for, and what it does on each. Open deals before POC and assigned accounts with no deal, and only what's missing."""
 from __future__ import annotations
 
 import uuid
@@ -11,20 +11,28 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.vocabulary import UNRESOLVED_DOMAIN_SUFFIX
+from gtm.modules.intent.vocabulary import MQL_STAGE
 from gtm.modules.migration import journal, titles
-from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord
-from gtm.modules.migration.vocabulary import M2
+from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationSettingsRecord
 from gtm.modules.prospect_runs.payload import is_suppressed
 from gtm.modules.prospect_runs.vocabulary import MIN_READY
 from gtm.modules.prospects.models import ProspectRecord
 
-SKIP, FILL, NEW = "skip", "fill", "new"
-PLANNED, SKIPPED, QUEUED, RUNNING, DONE, FAILED = "planned", "skipped", "queued", "running", "done", "failed"
+SKIP, FILL, NEW, ENRICH = "skip", "fill", "new", "enrich"
+MODES = (NEW, FILL, ENRICH, SKIP)
+RUNS = (NEW, FILL, ENRICH)
+PLANNED, SKIPPED, QUEUED, RUNNING, DONE, FAILED, HELD = "planned", "skipped", "queued", "running", "done", "failed", "held"
+HELD_LABEL = "held - waiting for rep data"
+SKIP_LATE, SKIP_PAST, SKIP_UNASSIGNED = "skip_late_stage", "skip_past", "skip_unassigned"
 REP_ROLES = frozenset({"ae", "sdr"})
-_STARTED = (QUEUED, RUNNING, DONE)
+ELIGIBLE_STAGES = frozenset({"demo_scheduled", "demo_done", "qualified_lead", MQL_STAGE})
+LATE_STAGES = frozenset({"poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "workshop", "msa_review", "closed_won"})
+PAST_STATUSES = frozenset({"not_a_fit", "cold", "dnd", "reach_out_later"})
+# Once it's been to Studio, or failed and is waiting for a retry, a new pass leaves it alone: nothing runs twice (spec 31.17).
+_STARTED = (QUEUED, RUNNING, DONE, FAILED)
 _p = MigrationAccountPlanRecord
-_COMPANIES = text("SELECT id, name, domain, assigned_to_id, sdr_id, disposition FROM companies WHERE deleted_at IS NULL")
-_DEALS = text("SELECT company_id, bool_or(deleted_at IS NULL) AS live FROM deals WHERE company_id IS NOT NULL GROUP BY company_id")
+_COMPANIES = text("SELECT id, name, domain, assigned_to_id, sdr_id, disposition, account_status FROM companies WHERE deleted_at IS NULL")
+_DEALS = text("SELECT company_id, stage, assigned_to_id, sdr_id, deleted_at IS NULL AS live FROM deals WHERE company_id IS NOT NULL")
 
 
 @dataclass
@@ -34,7 +42,6 @@ class AccountPlan:
     owner_name: str
     mode: str
     detail: dict[str, Any]
-    waits_for_sheet: bool
     classify: list[tuple[uuid.UUID, str, str]] = field(default_factory=list)
 
 
@@ -44,84 +51,117 @@ class Plan:
     left_out: dict[str, int] = field(default_factory=dict)
 
     def report(self) -> dict[str, Any]:
-        modes = {SKIP: 0, FILL: 0, NEW: 0}
-        waiting = 0
+        modes = dict.fromkeys(MODES, 0)
         reps: dict[str, dict[str, int]] = {}
         for account in self.accounts:
             modes[account.mode] += 1
-            waiting += account.waits_for_sheet
-            rep = reps.setdefault(account.owner_name, {SKIP: 0, FILL: 0, NEW: 0, "waiting": 0})
+            rep = reps.setdefault(account.owner_name, dict.fromkeys(MODES, 0))
             rep[account.mode] += 1
-            rep["waiting"] += account.waits_for_sheet
-        return {"eligible": len(self.accounts), **modes, "waiting_for_sheet": waiting, "left_out": sum(self.left_out.values()), "left_out_by_reason": self.left_out, "by_rep": [{"name": name, **numbers} for name, numbers in sorted(reps.items())]}
+        return {"eligible": len(self.accounts), **modes, "left_out": sum(self.left_out.values()), "left_out_by_reason": self.left_out, "by_rep": [{"name": name, **numbers} for name, numbers in sorted(reps.items())]}
 
 
-def _left_out(company: Any, roles: dict[uuid.UUID, str], deals: dict[uuid.UUID, bool]) -> str | None:
-    if company.id in deals:
-        return "has_a_deal" if deals[company.id] else "has_a_deal_in_trash"
+def _deciding_deal(deals: list[Any]) -> Any | None:
+    """With more than one deal, the most advanced open one decides. A customer or a POC outranks a new demo, so nothing's spent on them."""
+    live = [deal for deal in deals if deal.live]
+    return max(live, key=lambda deal: 2 if deal.stage in LATE_STAGES else 1 if deal.stage in ELIGIBLE_STAGES else 0, default=None)
+
+
+def _left_out(company: Any, roles: dict[uuid.UUID, str], deals: list[Any]) -> str | None:
+    deal = _deciding_deal(deals)
+    if deals and deal is None:
+        return SKIP_PAST
+    if deal is not None and deal.stage in LATE_STAGES:
+        return SKIP_LATE
+    if deal is not None and deal.stage not in ELIGIBLE_STAGES:
+        return SKIP_PAST
     if company.disposition == "do_not_target":
         return "do_not_target"
     if (company.domain or "").lower().endswith(UNRESOLVED_DOMAIN_SUFFIX):
         return "unknown_domain"
+    if deal is None and (company.account_status or "").lower() in PAST_STATUSES:
+        return SKIP_PAST
     owners = [roles.get(owner) for owner in (company.assigned_to_id, company.sdr_id) if owner]
-    if not owners:
-        return "unassigned"
     if "agency" in owners:
         return "agency"
+    if deal is not None:
+        return None
+    if not owners:
+        return SKIP_UNASSIGNED
     return None if REP_ROLES & set(owners) else "owner_not_ae_or_sdr"
 
 
-def _owner(company: Any, roles: dict[uuid.UUID, str]) -> uuid.UUID | None:
-    return next((owner for owner in (company.sdr_id, company.assigned_to_id) if owner and roles.get(owner) in REP_ROLES), None)
+def _open_deals(deals: list[Any]) -> list[Any]:
+    return [deal for deal in deals if deal.live and deal.stage in ELIGIBLE_STAGES]
+
+
+def _owners(company: Any, deals: list[Any]) -> list[uuid.UUID]:
+    """Everyone a hold could be for: the AE and SDR on the account and on its open deals (spec 31.17)."""
+    found = [company.sdr_id, company.assigned_to_id]
+    for deal in _open_deals(deals):
+        found += [deal.sdr_id, deal.assigned_to_id]
+    return [owner for owner in dict.fromkeys(found) if owner]
+
+
+def _gaps(people: list[ProspectRecord]) -> dict[str, int]:
+    """What's missing. Any missing phone is a gap, though only a Director-and-above's gets looked up (spec 31.17)."""
+    no_email = {person.id for person in people if not (person.email or "").strip() or person.email_status == "bounced"}
+    no_phone = {person.id for person in people if not (person.phone or "").strip()}
+    no_linkedin = {person.id for person in people if not (person.linkedin_url or "").strip()}
+    return {
+        "contacts_with_gaps": len(no_email | no_phone | no_linkedin), "missing_emails": len(no_email), "missing_phones": len(no_phone), "missing_linkedin": len(no_linkedin),
+        "missing_mobiles": sum(1 for person in people if person.id in no_phone and titles.director_or_above(person.title)),
+    }  # fmt: skip
+
+
+def lookups(detail: dict[str, Any]) -> int:
+    return sum(int(detail.get(name) or 0) for name in ("missing_emails", "missing_mobiles", "missing_linkedin"))
 
 
 def _decide(people: list[ProspectRecord], today: Any) -> tuple[str, dict[str, Any], list[tuple[uuid.UUID, str, str]]]:
-    """Skip, fill or new, for an account's people as they'd stand. Someone with no status is read from their title."""
+    """New, fill, enrich or skip, by how many contacts the account has and what they're missing. Someone with no status is read from their title."""
     classify: list[tuple[uuid.UUID, str, str]] = []
-    ready = []
-    buyer = champion = False
-    for person in people:
-        if is_suppressed(person, today):
-            continue
-        match, role = titles.read(person.title)
+    ready = 0
+    kept = [person for person in people if not is_suppressed(person, today)]
+    for person in kept:
         status = person.prospect_status
         if status is None:
+            match, role = titles.read(person.title)
             status = titles.status_for(match)
             classify.append((person.id, match, role))
-        if status != "ready":
-            continue
-        ready.append(person)
-        role = person.buying_role or role
-        buyer = buyer or role == "economic_buyer"
-        champion = champion or role == "champion"
-    no_email = sum(1 for person in ready if not (person.email or "").strip() or person.email_status == "bounced")
-    no_mobile = sum(1 for person in ready if titles.director_or_above(person.title) and not (person.phone or "").strip())
-    detail = {"ready": len(ready), "buyer": buyer, "champion": champion, "missing_emails": no_email, "missing_mobiles": no_mobile}
-    if len(ready) < MIN_READY or not buyer or not champion:
+        ready += status == "ready"
+    gaps = _gaps(kept)
+    detail = {"contacts": len(kept), "ready": ready, **gaps}
+    if not kept:
         return NEW, detail, classify
-    return (FILL if no_email or no_mobile else SKIP), detail, classify
+    if len(kept) < MIN_READY:
+        return FILL, detail, classify
+    return (ENRICH if gaps["contacts_with_gaps"] else SKIP), detail, classify
 
 
 def _asked_to_fill(people: list[ProspectRecord], mode: str, detail: dict[str, Any], today: Any) -> tuple[str, dict[str, Any]]:
-    """Contacts from a tab marked for fill mean prospecting only finds what they're missing, whatever else the account lacks (handoff log, 2026-10-31)."""
+    """Contacts from a tab marked for fill mean prospecting only finds what they're missing, with no search, whatever else the account lacks (handoff log, 2026-10-31)."""
     marked = [person for person in people if (person.enrichment_data or {}).get("migration_role") == "fill" and not is_suppressed(person, today)]
     if not marked:
         return mode, detail
-    emails = sum(1 for person in marked if not (person.email or "").strip() or person.email_status == "bounced")
-    phones = sum(1 for person in marked if not (person.phone or "").strip())
-    return (FILL if emails or phones else SKIP), {**detail, "missing_emails": emails, "missing_mobiles": phones, "asked_to_fill": len(marked)}
+    gaps = _gaps(marked)
+    return (ENRICH if gaps["contacts_with_gaps"] else SKIP), {**detail, **gaps, "asked_to_fill": len(marked)}
 
 
-async def build(session: AsyncSession, now: datetime, *, sheets_closed: bool) -> Plan:
+def _rep_of(owners: list[uuid.UUID], roles: dict[uuid.UUID, str]) -> uuid.UUID | None:
+    return next((owner for owner in owners if roles.get(owner) in REP_ROLES), None)
+
+
+async def build(session: AsyncSession, now: datetime) -> Plan:
     plan = Plan()
     users = (await session.execute(text("SELECT id, name, role FROM users"))).all()
     roles = {user.id: user.role for user in users}
     names = {user.id: user.name for user in users}
-    deals = {row.company_id: row.live for row in (await session.execute(_DEALS)).all()}
-    sent = {row[0] for row in (await session.execute(select(MigrationBatchRecord.rep_id).where(MigrationBatchRecord.job_key == M2, MigrationBatchRecord.status == "open", MigrationBatchRecord.rep_id.is_not(None)))).all()}
+    deals: dict[uuid.UUID, list[Any]] = {}
+    for deal in (await session.execute(_DEALS)).all():
+        deals.setdefault(deal.company_id, []).append(deal)
     candidates = []
     for company in (await session.execute(_COMPANIES)).all():
-        reason = _left_out(company, roles, deals)
+        reason = _left_out(company, roles, deals.get(company.id, []))
         if reason:
             plan.left_out[reason] = plan.left_out.get(reason, 0) + 1
         else:
@@ -133,18 +173,33 @@ async def build(session: AsyncSession, now: datetime, *, sheets_closed: bool) ->
     for company in candidates:
         mode, detail, classify = _decide(people.get(company.id, []), now.date())
         mode, detail = _asked_to_fill(people.get(company.id, []), mode, detail, now.date())
-        owner = _owner(company, roles)
-        reps = {rep for rep in (company.assigned_to_id, company.sdr_id) if rep and roles.get(rep) in REP_ROLES}
-        waits = not sheets_closed and mode != SKIP and not (reps & sent)
-        plan.accounts.append(AccountPlan(company.id, owner, names.get(owner, "Unassigned"), mode, detail, waits, classify))
+        owners = _owners(company, deals.get(company.id, []))
+        owner = _rep_of(owners, roles)
+        deal = _deciding_deal(deals.get(company.id, []))
+        detail = {**detail, "owners": [str(person) for person in owners], "deal_stage": deal.stage if deal is not None else None}
+        plan.accounts.append(AccountPlan(company.id, owner, names.get(owner, "Unassigned"), mode, detail, classify))
     return plan
 
 
-async def save(session: AsyncSession, batch: MigrationBatchRecord, plan: Plan, now: datetime) -> None:
+def resting_status(mode: str, detail: dict[str, Any]) -> str:
+    """Where an account goes when nothing's holding it. An enrichment with nothing it's allowed to look up has nothing to send to Studio."""
+    return SKIPPED if mode == SKIP or (mode == ENRICH and not lookups(detail)) else PLANNED
+
+
+def held_users(state: MigrationSettingsRecord) -> set[str]:
+    """Who's held right now. Once they've been released, a later pass doesn't hold their accounts again."""
+    return set() if state.held_released_at else {str(user) for user in state.held_user_ids or []}
+
+
+def is_held_by(detail: dict[str, Any] | None, users: set[str]) -> bool:
+    return bool(users & set((detail or {}).get("owners") or []))
+
+
+async def save(session: AsyncSession, batch: MigrationBatchRecord, plan: Plan, now: datetime, held: set[str]) -> None:
     """Each account's plan, with anything already under way left as it is. Contacts it read a status for are journaled, so Undo takes that back."""
     keep = plan.accounts
     wanted = {account.company_id for account in keep}
-    stale = (await session.scalars(select(_p).where(_p.status == PLANNED))).all()
+    stale = (await session.scalars(select(_p).where(_p.status.in_((PLANNED, HELD, SKIPPED))))).all()
     for row in stale:
         if row.company_id not in wanted:
             await session.delete(row)
@@ -155,10 +210,27 @@ async def save(session: AsyncSession, batch: MigrationBatchRecord, plan: Plan, n
                 continue
             changes = {"prospect_status": titles.status_for(match), "persona_match": current.get("persona_match") or match, "buying_role": current.get("buying_role") or role, "migration_batch_id": str(batch.id), "updated_at": now.isoformat()}
             await journal.update_row(session, batch, "contacts", {"id": str(contact_id)}, changes, now)
-        status = SKIPPED if account.mode == SKIP else PLANNED
-        statement = insert(_p).values(company_id=account.company_id, owner_id=account.owner_id, mode=account.mode, detail=account.detail, waits_for_sheet=account.waits_for_sheet, status=status, tries=0, updated_at=now)
+        status = HELD if is_held_by(account.detail, held) else resting_status(account.mode, account.detail)
+        statement = insert(_p).values(company_id=account.company_id, owner_id=account.owner_id, mode=account.mode, detail=account.detail, status=status, tries=0, updated_at=now)
         await session.execute(statement.on_conflict_do_update(
             index_elements=[_p.company_id],
-            set_={"owner_id": account.owner_id, "mode": account.mode, "detail": account.detail, "waits_for_sheet": account.waits_for_sheet, "status": status, "updated_at": now},
+            set_={"owner_id": account.owner_id, "mode": account.mode, "detail": account.detail, "status": status, "updated_at": now},
             where=_p.status.not_in(_STARTED),
         ))  # fmt: skip
+
+
+async def hold(session: AsyncSession, users: set[str], now: datetime) -> int:
+    """Start prospecting: everything these people own waits for Part 2, whatever its mode (spec 31.17)."""
+    rows = (await session.scalars(select(_p).where(_p.status.in_((PLANNED, SKIPPED))))).all()
+    held = [row for row in rows if is_held_by(row.detail, users)]
+    for row in held:
+        row.status, row.updated_at = HELD, now
+    return len(held)
+
+
+async def release(session: AsyncSession, now: datetime) -> int:
+    """Part 2: what was held goes back to what its own mode says."""
+    rows = (await session.scalars(select(_p).where(_p.status == HELD))).all()
+    for row in rows:
+        row.status, row.updated_at = resting_status(row.mode, row.detail or {}), now
+    return len(rows)

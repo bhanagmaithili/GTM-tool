@@ -59,6 +59,8 @@ export interface AccountDetail {
   events: string[];
   funding_stage: AccountDetailFundingStage;
   headquarters: AccountDetailHeadquarters;
+  /** The migration's prospecting is holding it until its rep's data is in (spec 31.17). */
+  held_for_rep_data?: boolean;
   icp_score: AccountDetailIcpScore;
   icp_tier: AccountDetailIcpTier;
   id: string;

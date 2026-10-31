@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * The last count Studio reported, if it has.
+ */
 export type ProspectingEstimateMoltsetsTokensLeft = number | null;

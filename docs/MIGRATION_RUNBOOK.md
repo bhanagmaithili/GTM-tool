@@ -64,14 +64,28 @@ M6 to M8 stay at `dry_run_done` until Rakesh clicks their buttons on Settings �
 
 - **Start intent (M6):** after the intent signal settings, which come in the next spec version.
 - **Start re-sourcing (M8):** optional, for companies with no real domain.
-- **Start prospecting (M7):** locked until M2b is done and M3 to M5 have run again over what it imported. Read the estimate panel first. The spend it shows is a ceiling from the per-account guards.
+- **Start prospecting (M7):** locked until M2b is done and M3 to M5 have run again over what it imported. Read the estimate first. The spend it shows is a ceiling from the per-account guards.
 
-M2b reads the existing-data folder: paste its link on Settings → Migration under "Import existing data folder". The folder has to be shared with whoever pastes it, and they need Google connected in Settings. The worker lists it within two minutes, you untick anything that shouldn't go in, and it imports. Pasting another folder later locks prospecting again until that one's in.
+### Prospecting in two parts (spec 31.17)
+
+What M7 may run on: open deals at Demo scheduled, Demo done or Qualified lead, a Marketing leads deal, and accounts with an AE or SDR and no deal. POC and later, past stages, parked accounts and unassigned accounts are left out, and the panel counts them by reason.
+
+What it does: no contacts is `new`, 1 or 2 is `fill`, 3 or more with something missing is `enrich` (no search), and 3 or more with nothing missing is `skip`.
+
+1. Compare the panel with the 31 Oct export after M2b. The page shows each export number beside the CRM's, with the list you choose in the dialog. Report any big difference in the handoff doc.
+2. In the Start prospecting dialog, tick who to hold under "Hold accounts owned by": for this migration, Bhavya Mukkera only. Dyuthith Din's prospects are all in the CRM, so their accounts run in Part 1 (spec v3.4). Each side of the estimate follows what's ticked.
+3. Start runs Part 1. Held accounts show "held - waiting for rep data" here and in the account list. M6 isn't held.
+4. When the late sheet arrives, add it to the folder and read it again. Only new or changed files are offered, and M3 to M5 run again over them.
+5. Release held accounts (Rakesh only) opens the estimate for the held accounts, then runs only them. It stays locked until M3 to M5 have caught up.
+
+M10 starts on Part 1 and adds the held accounts' drafts once they've run. An account with an open deal gets no cold campaign drafts.
+
+M2b reads the existing-data folder: paste its link on Settings → Migration under "Import existing data folder". The folder has to be shared with whoever pastes it, and they need Google connected in Settings. The worker lists it within two minutes, you untick anything that shouldn't go in, and it imports. Reading a folder again locks prospecting until what's new is in. If nothing's new, it goes straight back to done. Undoing a file's batch makes that file new again.
 
 What M2b does with a row, so nobody has to guess when reading the Unmatched list:
 
 - A file with a rep chosen goes in as that rep's sheet. A company the CRM doesn't have comes in owned by them, and the CRM's owner stays on one it does have. Accounts on more than one rep's sheet are listed in M2b's report.
-- A tab called "Need Prospecting" means M7 only finds what those contacts are missing. A "Dump" or "Only for Tracking" tab adds no owner to a new company, so it's never prospected. A Read me tab is shown and not imported.
+- A tab called "Need Prospecting" means M7 only enriches those contacts, with no search, whatever else the account lacks. A "Dump" or "Only for Tracking" tab adds no owner to a new company, so it's never prospected. A Read me tab is shown and not imported.
 - Someone whose email is at a different company waits with a flag, as they may have moved. Choose company places them.
 - Personal addresses (Gmail, Hotmail, ProtonMail and so on) are kept in `enrichment_data.sheet_extra.personal_email`, never in the email field, so nothing can send to them.
 - Rows the database refuses stop M2b with a count. Read them on the list, then resume.

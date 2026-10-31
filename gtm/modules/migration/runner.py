@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.google_workspace import Workspace
 from gtm.modules.migration import dedupe, eligibility, existing_import, history, history_fields, journal, linkedin, monday_drafts, studio_jobs
 from gtm.modules.migration.matching import load_people
-from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
+from gtm.modules.migration.models import MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M2, M2B, M3, M4, M5, NOT_STARTED, RUNNING, SHEETS_DUE, SHEETS_LAST, STOPPED
 
 logger = logging.getLogger(__name__)
@@ -204,18 +204,15 @@ async def run_history(session: AsyncSession, source: history.HistorySource | Non
 async def run_eligibility(session: AsyncSession, now: datetime) -> None:
     job = await _job(session, M5)
     earlier = await _job(session, M4)
-    closed = now >= SHEETS_LAST
-    if job.status == DONE and closed and await session.scalar(select(MigrationAccountPlanRecord.company_id).where(MigrationAccountPlanRecord.waits_for_sheet.is_(True), MigrationAccountPlanRecord.status == eligibility.PLANNED).limit(1)):
-        job.status = NOT_STARTED
     if earlier.status != DONE or job.status not in (NOT_STARTED, RUNNING):
         return
-    plan = await eligibility.build(session, now, sheets_closed=closed)
+    plan = await eligibility.build(session, now)
     report = plan.report()
     job.report, job.status, job.updated_at = report, DRY_RUN_DONE, now
     _begin(job, now)
     batch = await journal.open_batch(session, M5, "Prospecting eligibility", None, now)
-    await eligibility.save(session, batch, plan, now)
-    _count(job, **{name: report[name] for name in ("eligible", eligibility.SKIP, eligibility.FILL, eligibility.NEW, "waiting_for_sheet", "left_out")})
+    await eligibility.save(session, batch, plan, now, eligibility.held_users(await session.get(_s, 1)))
+    _count(job, **{name: report[name] for name in ("eligible", *eligibility.MODES, "left_out")})
     batch.counts = dict(job.counts)
     _finish(job, now)
     await session.commit()
