@@ -1,0 +1,82 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true
+  },
+  "reads": {
+    "/api/v2/migration": {
+      "jobs": [
+        {
+          "key": "M3",
+          "label": "Contact dedupe",
+          "what": "One record per person.",
+          "status": "done",
+          "studio": false,
+          "counts": {
+            "merged": 312
+          }
+        },
+        {
+          "key": "M7",
+          "label": "Prospecting runs",
+          "what": "Finds what's missing on eligible accounts.",
+          "status": "dry_run_done",
+          "studio": true,
+          "report": {
+            "new": 240,
+            "fill": 61
+          }
+        }
+      ],
+      "can_start_studio": true,
+      "snapshot_confirmed_at": "2026-11-01T02:00:00Z",
+      "snapshot_note": "Fresh dump in the backups folder",
+      "budgets": {
+        "moltsets_records_per_5_hours": 12000,
+        "moltsets_records_per_account_stop": 400,
+        "moltsets_tokens_floor": 10,
+        "exa_per_account": 6,
+        "exa_per_account_stop": 8,
+        "exa_per_day": 2000,
+        "heyreach_actions": 0
+      },
+      "merge_stop_percent": 30,
+      "merge_stop_group": 25,
+      "drafts_per_rep_per_day": 30
+    },
+    "/api/v2/notifications": {
+      "can_edit": true,
+      "settings": {
+        "paused": false,
+        "intent_silent_mode": true,
+        "fallback_emails": [
+          "annie@beacon.li"
+        ],
+        "sales_reviewers": [],
+        "partner_reviewers": []
+      }
+    },
+    "/api/v2/sourcing/settings": {
+      "can_edit": true,
+      "connected": true,
+      "slots": [
+        {
+          "key": "prospecting",
+          "label": "Prospecting 1",
+          "kind": "workflow",
+          "enabled": true,
+          "has_webhook": true,
+          "ready": true
+        },
+        {
+          "key": "intent.tracking",
+          "label": "Intent 1",
+          "kind": "workflow",
+          "enabled": true,
+          "has_webhook": true,
+          "ready": true
+        }
+      ]
+    }
+  }
+}

@@ -110,14 +110,14 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
           {canEdit ? (
             <Menu>
               <MenuTrigger asChild>
-                <Button size="sm" variant="primary">
+                <Button data-tour="deal-move-stage" size="sm" variant="primary">
                   <ArrowRightLeft /> Move stage
                 </Button>
               </MenuTrigger>
               <MenuContent className="max-h-96 overflow-y-auto">
                 <MenuLabel>Move to</MenuLabel>
                 {options?.stages.map((option) => (
-                  <MenuItem key={option.id} disabled={option.id === deal.stage} onSelect={() => onMove(option.id)}>
+                  <MenuItem key={option.id} data-tour={`stage-option-${option.id}`} disabled={option.id === deal.stage} onSelect={() => onMove(option.id)}>
                     <Check className={option.id === deal.stage ? "" : "invisible"} />
                     {option.label}
                   </MenuItem>

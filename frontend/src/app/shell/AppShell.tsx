@@ -16,6 +16,8 @@ import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
 import { Sidebar } from "./Sidebar";
 import { ViewAsBanner } from "./ViewAs";
+import { PageHelp, TrainingBanner, WhatsNew } from "@/features/training/TrainingPrompts";
+import { TrainingProvider } from "@/features/training/TrainingProvider";
 
 // Same key as the classic sidebar, so the choice carries across shells.
 const COLLAPSED_KEY = "crm.sidebar.collapsed";
@@ -74,6 +76,7 @@ export default function AppShell() {
   };
 
   return (
+    <TrainingProvider>
     <ZippyProvider>
       <div className="flex h-dvh w-full overflow-hidden">
         <aside className="hidden h-full shrink-0 border-r border-line md:block">
@@ -89,11 +92,17 @@ export default function AppShell() {
             <Button variant="ghost" size="icon" aria-label="Search" onClick={openSearch}>
               <Search />
             </Button>
+            <PageHelp />
             <Notifications />
             <QuickCreate />
           </header>
 
-          <main className="flex min-h-0 flex-1 flex-col">
+          <main className="relative flex min-h-0 flex-1 flex-col">
+            <TrainingBanner />
+            {/* The sidebar has no room for it on a desktop, so it sits over the page's top corner. */}
+            <div className="absolute top-2 right-2 z-10 hidden md:block">
+              <PageHelp />
+            </div>
             <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
               <Suspense fallback={<PageLoading />}>
                 <Outlet />
@@ -124,6 +133,8 @@ export default function AppShell() {
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ViewAsBanner />
+      <WhatsNew />
     </ZippyProvider>
+    </TrainingProvider>
   );
 }

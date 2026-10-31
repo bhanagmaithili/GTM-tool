@@ -1,0 +1,105 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { TooltipProvider } from "@/shared/ui";
+import { TrainingSection } from "@/features/settings/admin/TrainingSection";
+import TrainingLibraryPage from "./TrainingLibraryPage";
+import { PageHelp, TrainingBanner, WhatsNew } from "./TrainingPrompts";
+
+const api = vi.hoisted(() => ({ home: null as unknown, report: null as unknown, run: vi.fn(), later: vi.fn(() => Promise.resolve()) }));
+
+vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock("./TrainingProvider", () => ({ useTraining: () => ({ active: false, starting: false, run: api.run }) }));
+vi.mock("@/shared/api/generated/training/training", () => ({
+  useGetTraining: () => ({ data: api.home, isLoading: false, error: null }),
+  useGetTrainingReport: () => ({ data: api.report, isLoading: false, error: null }),
+  getGetTrainingQueryKey: () => ["training"],
+  laterForRelease: api.later,
+}));
+
+const RELEASE = { id: "r1", version: "v2.4", title: "Go-live", released_at: "2026-11-01T00:00:00Z", required: true, required_by: "2026-11-02", notes: { ae: "Your drafts are on Review & send." }, mine: ["rep-campaign-pause", "rep-review-send"] };
+const HOME = { personas: ["ae"], statuses: [{ simulation_id: "rep-campaign-pause", status: "completed", completed_at: "2026-11-01T00:00:00Z" }], releases: [RELEASE], whats_new: [RELEASE], required: ["rep-review-send"] };
+
+const show = (node: React.ReactNode) =>
+  render(
+    <MemoryRouter initialEntries={["/review-send"]}>
+      <TooltipProvider>{node}</TooltipProvider>
+    </MemoryRouter>,
+  );
+
+beforeEach(() => {
+  api.home = HOME;
+  api.run.mockReset();
+  api.later.mockClear();
+  window.sessionStorage.clear();
+});
+
+describe("the training library", () => {
+  it("starts a simulation either way, and filters by who it's for", () => {
+    show(<TrainingLibraryPage />);
+    const row = screen.getByText("Pause a campaign by hand").closest("li") as HTMLElement;
+    expect(within(row).getByText(/Completed/)).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Show me" }));
+    expect(api.run).toHaveBeenCalledWith("rep-campaign-pause", "show_me");
+    fireEvent.click(within(row).getByRole("button", { name: "Let me try" }));
+    expect(api.run).toHaveBeenCalledWith("rep-campaign-pause", "let_me_try");
+    fireEvent.change(screen.getByLabelText("Who it's for"), { target: { value: "annie" } });
+    expect(screen.queryByText("Pause a campaign by hand")).not.toBeInTheDocument();
+    expect(screen.getByText("Review today's sourced accounts")).toBeInTheDocument();
+  });
+
+  it("writes out a simulation's steps for anyone who'd rather read", () => {
+    show(<TrainingLibraryPage />);
+    const row = screen.getByText("Pause a campaign by hand").closest("li") as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: "Read" }));
+    expect(screen.getByRole("dialog").querySelectorAll("ol li").length).toBeGreaterThan(3);
+  });
+
+  it("lists releases with what changed for this person", () => {
+    show(<TrainingLibraryPage />);
+    expect(within(screen.getByRole("region", { name: "Releases" })).getByText("Your drafts are on Review & send.")).toBeInTheDocument();
+  });
+});
+
+describe("the prompts", () => {
+  it("shows what's new once a visit, and Later records it", () => {
+    const first = show(<WhatsNew />);
+    expect(screen.getByRole("dialog", { name: /What's new/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(api.later).toHaveBeenCalledWith("r1");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    first.unmount();
+    show(<WhatsNew />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("says what's still required", () => {
+    show(<TrainingBanner />);
+    expect(screen.getByRole("status")).toHaveTextContent("Run the 4-minute simulation before using this page.");
+    fireEvent.click(within(screen.getByRole("status")).getByRole("button"));
+    expect(api.run).toHaveBeenCalledWith("rep-review-send", "let_me_try");
+  });
+
+  it("finds the help for this page", () => {
+    show(<PageHelp />);
+    fireEvent.click(screen.getByRole("button", { name: "Help for this page" }));
+    expect(screen.getByRole("button", { name: /Pause a campaign by hand/ })).toBeInTheDocument();
+  });
+});
+
+describe("Settings → Training", () => {
+  it("reports by person, by simulation, by release and where people go wrong", () => {
+    api.report = {
+      users: [{ user_id: "u1", name: "Ada Rep", completed: ["rep-campaign-pause"], outstanding: ["rep-review-send"] }],
+      simulations: [{ simulation_id: "rep-campaign-pause", started: 3, completed: 2 }],
+      releases: [{ version: "v2.4", title: "Go-live", required: true, done: 1, people: 4 }],
+      wrong_steps: [{ simulation_id: "rep-review-send", step: "s3", wrong_clicks: 7 }],
+    };
+    show(<TrainingSection canEdit me={{} as never} />);
+    expect(screen.getByText("1 of 4 people finished")).toBeInTheDocument();
+    expect(screen.getByText(/Still to do: Review and send today's drafts/)).toBeInTheDocument();
+    expect(screen.getByText("2 completed, 3 started")).toBeInTheDocument();
+    expect(screen.getByText("7 wrong clicks")).toBeInTheDocument();
+  });
+});

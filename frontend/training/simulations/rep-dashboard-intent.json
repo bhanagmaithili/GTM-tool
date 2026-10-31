@@ -1,0 +1,57 @@
+{
+  "id": "rep-dashboard-intent",
+  "title": "Read your intent alerts",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "dashboard",
+  "spec_sections": [
+    "15",
+    "31.3"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 3,
+  "sandbox": "dashboard_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "The intent agent checks your accounts overnight. Alerts show up on your dashboard with what to do about them.",
+  "learned": [
+    "Where alerts appear",
+    "What the Silent label means",
+    "What each kind of alert means"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "nav-my-day",
+      "text": "Your dashboard is My day. The intent agent runs overnight, and what it finds shows up here.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "intent-panel",
+      "text": "High intent lists your accounts where something just changed.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "intent-alert-0",
+      "text": "The grey Silent label means it was found while silent mode is on, so nobody was emailed. It's still yours to act on. Open it.",
+      "action": "click"
+    },
+    {
+      "id": "s4",
+      "text": "Each alert says why now and what to do next. Buying signal: something suggests they're looking. Deal risk: something threatens a live deal. Acceleration: a reason to move faster. Champion moved: someone you know changed company.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "To check an account yourself, its page has Check intent now under More actions.",
+      "action": "next"
+    }
+  ]
+}

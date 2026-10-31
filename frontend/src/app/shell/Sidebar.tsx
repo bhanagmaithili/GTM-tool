@@ -1,6 +1,8 @@
-import { PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
+import { GraduationCap, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+
+import { useGetTraining } from "@/shared/api/generated/training/training";
 
 import { useGetMyDayCount } from "@/shared/api/generated/my-day/my-day";
 import { useGetReviewCount } from "@/shared/api/generated/outreach/outreach";
@@ -23,11 +25,14 @@ interface RowProps {
   collapsed: boolean;
   active?: boolean;
   count?: number;
+  /** Something new here, with no number to it. */
+  dot?: boolean;
   to?: string;
   onClick?: () => void;
+  tour?: string;
 }
 
-function Row({ icon: Icon, label, collapsed, active = false, count, to, onClick }: RowProps) {
+function Row({ icon: Icon, label, collapsed, active = false, count, dot = false, to, onClick, tour }: RowProps) {
   const className = cn(
     "group/nav flex h-7 w-full items-center gap-2 rounded-md px-2 text-sm transition-colors",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -39,10 +44,11 @@ function Row({ icon: Icon, label, collapsed, active = false, count, to, onClick 
       <Icon className={cn("size-4 shrink-0", active ? "text-fg" : "text-fg-subtle group-hover/nav:text-fg-muted")} />
       {collapsed ? null : <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
       {count && !collapsed ? <span className="text-xs text-fg-subtle tabular-nums">{count > 99 ? "99+" : count}</span> : null}
+      {dot ? <span aria-label="Something new" className="size-2 shrink-0 rounded-full bg-accent" /> : null}
     </>
   );
   const element = to ? (
-    <NavLink to={to} className={className} aria-current={active ? "page" : undefined} onClick={onClick}>
+    <NavLink to={to} className={className} aria-current={active ? "page" : undefined} onClick={onClick} data-tour={tour}>
       {body}
     </NavLink>
   ) : (
@@ -71,6 +77,7 @@ interface SidebarProps {
 export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, onNavigate, className }: SidebarProps) {
   const { pathname } = useLocation();
   const zippy = useZippy();
+  const training = useGetTraining({ query: { staleTime: 300_000 } });
   const canManageTeam = useCan("manage_users");
   const { data: me } = useMe();
   const reviewsSales = useCan("review_sales_sourcing");
@@ -138,6 +145,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
                   label={item.label}
                   collapsed={collapsed}
                   to={item.to}
+                  tour={`nav-${item.to.slice(1).replace(/\//g, "-")}`}
                   active={isActive(item, pathname)}
                   count={item.badge === "due" ? due.data?.due_now : item.badge === "review" ? review.data?.count : item.badge === "sales_sourcing" ? sourcing.data?.sales : item.badge === "partner_sourcing" ? sourcing.data?.partner : undefined}
                   onClick={onNavigate}
@@ -158,6 +166,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
             zippy.setOpen(true);
           }}
         />
+        <Row icon={GraduationCap} label="Training" collapsed={collapsed} to="/training" tour="nav-training" active={pathname.startsWith("/training")} dot={Boolean(training.data?.has_new)} onClick={onNavigate} />
         {canManageTeam ? (
           <Row icon={UsersRound} label="Team" collapsed={collapsed} to="/settings/team" active={pathname.startsWith("/settings/team")} onClick={onNavigate} />
         ) : null}

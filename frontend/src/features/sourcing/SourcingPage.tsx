@@ -178,7 +178,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                 })
               }
             >
-              <TabsList className="shadow-none">
+              <TabsList className="shadow-none" data-tour="research-motions">
                 {view.motions.map((motion) => (
                   <TabsTrigger key={motion.motion} value={motion.motion}>
                     {motion.label}

@@ -1,0 +1,71 @@
+{
+  "id": "rep-stage-change-note",
+  "title": "Move a deal with a stage note",
+  "personas": [
+    "ae"
+  ],
+  "feature": "pipeline",
+  "spec_sections": [
+    "11"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 3,
+  "sandbox": "deal_stage_v1",
+  "routes": [
+    "/deals"
+  ],
+  "summary": "Every stage move needs a short note. The intent agent reads it, so it knows what happened and what would bring the deal back.",
+  "learned": [
+    "Where to move a deal",
+    "What the note needs",
+    "Why it matters to the intent agent"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/deals/00000000-0000-4000-8000-000000000071",
+      "target": "deal-move-stage",
+      "text": "The demo didn't lead anywhere: Acme Payroll has no budget this year. Move the deal.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "stage-option-nurture",
+      "text": "Choose Nurture.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "stage-note-text",
+      "text": "Say what happened and why it's moving. This is required.",
+      "action": "type",
+      "value": "No budget until their new fiscal year in April."
+    },
+    {
+      "id": "s4",
+      "target": "stage-note-reason",
+      "text": "Pick the reason.",
+      "action": "select",
+      "value": "budget"
+    },
+    {
+      "id": "s5",
+      "target": "stage-keep-watching",
+      "text": "Keep watching tells the intent agent whether to keep checking the account, and the box below it says what would make the deal worth reopening. Choose Yes.",
+      "action": "click"
+    },
+    {
+      "id": "s6",
+      "target": "stage-move-confirm",
+      "text": "Move it. The note goes on the deal and to the agent.",
+      "action": "click",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "Deal moved to Nurture"
+        }
+      }
+    }
+  ]
+}

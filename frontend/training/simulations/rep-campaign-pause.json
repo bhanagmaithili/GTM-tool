@@ -1,0 +1,26 @@
+{
+  "id": "rep-campaign-pause",
+  "title": "Pause a campaign by hand",
+  "personas": ["ae", "sdr"],
+  "feature": "review_send",
+  "spec_sections": ["30"],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 3,
+  "sandbox": "review_send_v1",
+  "routes": ["/review-send"],
+  "summary": "You can stop any running campaign yourself. It always takes a reason and a comment, and nothing goes on any channel until you resume.",
+  "learned": ["Where Pause campaign is", "Why the reason and comment are required", "Resuming writes held steps again, and they come back for you to approve"],
+  "steps": [
+    {"id": "s1", "route": "/review-send", "target": "review-due-today", "text": "Dana Lee at Acme Payroll replied to your second email, and you want to handle this one yourself. Their next step is due today.", "action": "next"},
+    {"id": "s2", "target": "draft-row-0", "text": "Open their step.", "action": "click"},
+    {"id": "s3", "target": "pause-campaign", "text": "Pause campaign is on every card. It also lives on the contact, and Pause all is on the account.", "action": "click"},
+    {"id": "s4", "target": "pause-reason", "text": "The reason is required. Agents read it later, so pick what really happened.", "action": "select", "value": "replied_handling_personally"},
+    {"id": "s5", "target": "pause-comment", "text": "So is a comment of at least 15 characters. Say what exactly happened.", "action": "type", "value": "They replied on email 2 and want to talk next week."},
+    {"id": "s6", "target": "pause-confirm", "text": "The button only works once both are filled in.", "action": "click", "after": {"update_sandbox": {"set": {"/api/v2/outreach/review": {"rep": {"id": "00000000-0000-4000-8000-000000000001", "name": "Ada Rep"}, "paused": [{"id": "00000000-0000-4000-8000-000000000051", "enrollment_id": "00000000-0000-4000-8000-000000000021", "contact_id": "00000000-0000-4000-8000-000000000031", "contact_name": "Dana Lee", "company_name": "Acme Payroll", "reason": "replied_handling_personally", "reason_label": "Replied, handling it personally", "comment": "They replied on email 2 and want to talk next week."}]}}}}},
+    {"id": "s7", "target": "review-paused", "text": "Their held steps wait here, with your reason. Nothing goes to them, on any channel, until you resume. It's also on their timeline, and the intent agent reads it.", "action": "next"},
+    {"id": "s8", "target": "resume-0", "text": "When you're ready, resume. It needs a short comment too.", "action": "click"},
+    {"id": "s9", "target": "resume-comment", "text": "Say why it's starting again.", "action": "type", "value": "We spoke, carry on from the next step."},
+    {"id": "s10", "target": "resume-confirm", "text": "Held drafts are written again with the latest context, and come back for you to approve.", "action": "click", "after": {"update_sandbox": {"reset": ["/api/v2/outreach/review"]}, "toast": {"type": "success", "text": "Campaign resumed"}}}
+  ]
+}

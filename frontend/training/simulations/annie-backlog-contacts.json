@@ -1,0 +1,77 @@
+{
+  "id": "annie-backlog-contacts",
+  "title": "Check contacts in the Account Backlog",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "account_backlog",
+  "spec_sections": [
+    "6",
+    "20"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 4,
+  "sandbox": "backlog_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "Prospecting fills in each account's contacts. You check the ones it wasn't sure of, then give the account to a rep.",
+  "learned": [
+    "What ready, to review and thin mean",
+    "Approving or rejecting an adjacent contact",
+    "Adding a contact by LinkedIn URL",
+    "Assigning the account"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing?tab=backlog",
+      "target": "backlog-contacts-0",
+      "text": "Prospecting found people at Acme Payroll: 2 ready and 1 to review. Thin means it still needs 3 ready contacts, with a buyer and a champion.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "contacts-review",
+      "text": "Core titles are ready by themselves. Adjacent ones wait here for you, with why the agent chose them.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "contact-approve",
+      "text": "Choose: Approve makes them ready. Reject suppresses them for 180 days, so they aren't found again.",
+      "action": "choose",
+      "choices": {
+        "approve": {
+          "label": "Approve",
+          "toast": {
+            "type": "success",
+            "text": "Lee Park is ready"
+          },
+          "then": "s4"
+        },
+        "reject": {
+          "label": "Reject",
+          "toast": {
+            "type": "info",
+            "text": "Lee Park won't be suggested for 180 days"
+          },
+          "then": "s4"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "target": "contact-add",
+      "text": "Found someone yourself, in Sales Navigator say? Add them by LinkedIn URL, and Studio fills in the rest.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "Once it has what it needs, tick the account in the list and use Assign to give it to an AE. Their campaign starts from there.",
+      "action": "next"
+    }
+  ]
+}

@@ -74,7 +74,7 @@ function ContactRow({ contact, busy, onReview }: { contact: BacklogContact; busy
             ))}
           </Select>
           {contact.prospect_status !== "ready" ? (
-            <Button size="sm" variant={waiting ? "primary" : undefined} disabled={busy} onClick={() => onReview({ decision: "approve" })}>
+            <Button size="sm" data-tour="contact-approve" variant={waiting ? "primary" : undefined} disabled={busy} onClick={() => onReview({ decision: "approve" })}>
               Approve
             </Button>
           ) : null}
@@ -130,7 +130,7 @@ export function ContactsReview({ accountId }: { accountId: string }) {
       toast.success("Added. Studio's filling in the rest.");
     }, "Couldn't add them");
   return (
-    <section aria-label="Contacts" className="-mx-5 mb-4 border-b border-line">
+    <section aria-label="Contacts" className="-mx-5 mb-4 border-b border-line" data-tour="contacts-review">
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3">
         <div className="min-w-0">
           <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
@@ -145,7 +145,7 @@ export function ContactsReview({ accountId }: { accountId: string }) {
           {data.notes ? <p className="mt-0.5 text-xs break-words text-fg-muted">{data.notes}</p> : null}
         </div>
         <div className="flex flex-wrap gap-1">
-          <Button size="sm" onClick={() => setAdding((open) => !open)}>
+          <Button size="sm" data-tour="contact-add" onClick={() => setAdding((open) => !open)}>
             <Plus aria-hidden className="size-3.5" /> Add contact
           </Button>
           <Button

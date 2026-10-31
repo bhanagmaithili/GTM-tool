@@ -1,0 +1,89 @@
+{
+  "id": "rep-review-send",
+  "title": "Review and send today's drafts",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "review_send",
+  "spec_sections": [
+    "21",
+    "22"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 4,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Every campaign step is a draft for you to check. Nothing goes without your click.",
+  "learned": [
+    "Why this person was chosen",
+    "Editing a draft",
+    "Approving, and skipping a step"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "nav-review-send",
+      "text": "Review & send lists every campaign step that needs you.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "draft-row-0",
+      "text": "Open today's draft for Dana.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "draft-why",
+      "text": "This says why Dana was chosen, and what the agent knows about them.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "draft-body",
+      "text": "The draft's yours to change. Edit whatever doesn't sound like you.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "draft-approve",
+      "text": "Decide what happens to it.",
+      "action": "choose",
+      "choices": {
+        "approve": {
+          "label": "Approve",
+          "toast": {
+            "type": "success",
+            "text": "Approved. It goes in your next sending window."
+          },
+          "then": "s6-approve"
+        },
+        "skip": {
+          "label": "Skip this step",
+          "toast": {
+            "type": "info",
+            "text": "Skipped. The campaign moves to the next step."
+          },
+          "then": "s6-skip"
+        }
+      }
+    },
+    {
+      "id": "s6-approve",
+      "text": "It can still be cancelled from Approved until it goes. It goes from your outreach inbox, within its daily limit.",
+      "action": "next",
+      "next": "end"
+    },
+    {
+      "id": "s6-skip",
+      "text": "Skipped steps don't send. Use it when a step doesn't fit this person.",
+      "action": "next",
+      "next": "end"
+    }
+  ]
+}

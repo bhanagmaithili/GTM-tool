@@ -15,7 +15,7 @@ from gtm.modules.notifications import audience as who
 from gtm.modules.notifications import events, render, service
 from gtm.modules.notifications import settings as notification_settings
 from gtm.modules.notifications.models import NotificationRuleRecord, NotificationSendRecord, NotificationSettingsRecord
-from gtm.modules.notifications.vocabulary import BACKLOG_FLOOR, CAPACITY_SHORT, CONTACTS_REVIEW, DEMOS, EVENTS, MIGRATION_SUMMARY
+from gtm.modules.notifications.vocabulary import BACKLOG_FLOOR, CAPACITY_SHORT, CONTACTS_REVIEW, DEMOS, EVENTS, MIGRATION_SUMMARY, TRAINING_OUTSTANDING
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
@@ -37,6 +37,7 @@ class Due:
     contacts_review: int = 0
     capacity_short: int = 0
     migration_summary: int = 0
+    training_outstanding: int = 0
     digests: int = 0
     rework: int = 0
     followups: int = 0
@@ -153,6 +154,23 @@ async def _migration_summary(session: AsyncSession, settings: NotificationSettin
     return fired
 
 
+async def _training_outstanding(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> int:
+    """Mondays: who still has required simulations to do (spec 32.6). Nothing to say, no email."""
+    from gtm.modules.training.service import outstanding_people
+
+    fired = 0
+    for rule, day in await _due_rules(session, now, _r.event == TRAINING_OUTSTANDING):
+        rule.last_run_on = day
+        local = now.replace(tzinfo=timezone.utc).astimezone(zone_for((rule.schedule or {}).get("timezone")))
+        people = [person for person in await outstanding_people(session) if person.outstanding]
+        if local.weekday() != 0 or not people:
+            continue
+        lines = [f"{person.name}: {', '.join(person.outstanding)}" for person in people]
+        fired += await service.fire(session, rule, {"dedupe": f"training-outstanding:{day}", "tokens": {"people": "\n".join(lines), "url": events.crm_url("/settings/training")}}, settings, now)
+    await session.commit()
+    return fired
+
+
 async def _digests(session: AsyncSession, now: datetime) -> int:
     """Hold-for-a-digest rules: everything waiting goes as one message per channel and person."""
     sent = 0
@@ -243,5 +261,5 @@ async def run_due(session: AsyncSession, now: datetime) -> Due:
     settings = await notification_settings.load(session)
     await session.commit()
     return Due(
-        demos=await _demos(session, settings, now), backlog=await _backlog(session, settings, now), contacts_review=await _contacts_review(session, settings, now), capacity_short=await _capacity_short(session, settings, now), migration_summary=await _migration_summary(session, settings, now), digests=await _digests(session, now), rework=await _rework(session, settings, now), followups=await _followups(session, settings, now),
+        demos=await _demos(session, settings, now), backlog=await _backlog(session, settings, now), contacts_review=await _contacts_review(session, settings, now), capacity_short=await _capacity_short(session, settings, now), migration_summary=await _migration_summary(session, settings, now), training_outstanding=await _training_outstanding(session, settings, now), digests=await _digests(session, now), rework=await _rework(session, settings, now), followups=await _followups(session, settings, now),
     )  # fmt: skip

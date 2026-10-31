@@ -8,7 +8,7 @@ export function Revenue({ account, research }: { account: SourcedAccountDetail; 
   const metrics = asList(research.revenue_metrics).map(asRecord).filter((metric) => metric.value);
   if (!metrics.length) return research.money ? <p className="text-sm">{String(research.money)}</p> : NONE;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" data-tour="evidence-revenue">
       <table className="w-full min-w-96 text-left text-sm">
         <thead className="text-xs text-fg-muted">
           <tr>

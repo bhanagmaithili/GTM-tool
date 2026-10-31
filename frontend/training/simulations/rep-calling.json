@@ -1,0 +1,80 @@
+{
+  "id": "rep-calling",
+  "title": "Make a call",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "calling",
+  "spec_sections": [
+    "25"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 3,
+  "sandbox": "calling_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Call steps come with a brief. You dial, choose what happened, and the follow-up is set for you.",
+  "learned": [
+    "The pre-call brief",
+    "Calling from your phone",
+    "Choosing a disposition"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "target": "draft-row-0",
+      "text": "Today's step for Dana is a call. Open it.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "draft-call",
+      "text": "Start the call from here.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "call-brief",
+      "text": "The brief has what you need in one screen: who they are, what's been sent, and what to ask.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "call-dial",
+      "text": "Dial uses your browser. On a phone, it rings your phone instead.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "text": "After the call, what happened?",
+      "action": "choose",
+      "choices": {
+        "connected": {
+          "label": "Connected, interested",
+          "toast": {
+            "type": "success",
+            "text": "Call logged. Follow-up set for tomorrow, with a reminder."
+          },
+          "then": "s6"
+        },
+        "voicemail": {
+          "label": "Left a voicemail",
+          "toast": {
+            "type": "info",
+            "text": "Call logged. The next step's in 2 days."
+          },
+          "then": "s6"
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "text": "Each disposition sets a sensible follow-up, and you'll get a reminder on your phone when it's due.",
+      "action": "next"
+    }
+  ]
+}

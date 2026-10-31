@@ -66,9 +66,9 @@ export function queueColumns({ openId, onToggle, onAction, onIgnore }: Context):
       id: "company",
       header: "Company",
       meta: { sticky: true, className: "min-w-44 md:min-w-60" },
-      cell: ({ row: { original: row } }) => (
+      cell: ({ row: { original: row, index } }) => (
         <div className="flex min-w-0 items-start gap-1.5">
-          <button type="button" aria-label={openId === row.id ? "Hide details" : "More details"} aria-expanded={openId === row.id} className="mt-0.5 rounded-sm text-fg-muted hover:text-fg" onClick={() => onToggle(row.id)}>
+          <button type="button" data-tour={`research-row-${index}`} aria-label={openId === row.id ? "Hide details" : "More details"} aria-expanded={openId === row.id} className="mt-0.5 rounded-sm text-fg-muted hover:text-fg" onClick={() => onToggle(row.id)}>
             {openId === row.id ? <ChevronDown aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
           </button>
           <div className="min-w-0">

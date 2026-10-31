@@ -1,0 +1,50 @@
+{
+  "me": {
+    "role": "sdr",
+    "is_admin": false,
+    "capabilities": []
+  },
+  "reads": {
+    "/api/v2/outreach/review": {
+      "rep": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ada Rep"
+      },
+      "replies": [
+        {
+          "id": "00000000-0000-4000-8000-000000000013",
+          "enrollment_id": "00000000-0000-4000-8000-000000000023",
+          "channel": "email",
+          "channel_label": "Email",
+          "step_index": 2,
+          "step_total": 10,
+          "goal": "Suggested answer to their reply",
+          "sequence_name": "Beacon 19-day",
+          "status": "draft",
+          "thread": "reply",
+          "subject": "Re: About your Q1 rollout",
+          "body": "Thanks Dana. Next Tuesday works. I'll send an invite for 10:00.\n\nAda",
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "name": "Dana Lee",
+            "title": "VP Professional Services",
+            "email": "dana@acmepayroll.example",
+            "email_sendable": true,
+            "phone": "+1 415 555 0100",
+            "why_this_person": "Runs implementation at Acme Payroll, and their team of 40 is hiring.",
+            "buying_role": "economic_buyer"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Acme Payroll",
+            "domain": "acmepayroll.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z",
+          "hold_reason": "They replied: \"Happy to talk next week.\" The reply agent read this as interested."
+        }
+      ],
+      "due_today": []
+    }
+  }
+}

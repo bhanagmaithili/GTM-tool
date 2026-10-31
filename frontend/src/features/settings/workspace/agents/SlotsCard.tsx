@@ -121,7 +121,7 @@ export function SlotsCard({ view, onSaved, onOpenLog }: { view: SourcingSettings
     }
   };
   return (
-    <SettingsCard title="Job slots" icon={<Plug aria-hidden className="size-4 text-fg-muted" />} description="Each job the CRM runs in Agent Studio, and the webhook or agent ID it runs it with.">
+    <SettingsCard tour="job-slots" title="Job slots" icon={<Plug aria-hidden className="size-4 text-fg-muted" />} description="Each job the CRM runs in Agent Studio, and the webhook or agent ID it runs it with.">
       {view.slots.map((slot) => (
         <SlotRow key={slot.key} slot={slot} editable={view.can_edit} onSaved={onSaved} onOpenLog={onOpenLog} />
       ))}

@@ -42,6 +42,7 @@ function InboxCard({ inbox, isAdmin, showOwner, defaultCap, onChange }: { inbox:
   const warming = inbox.status === "warming";
   return (
     <SettingsCard
+      tour="inbox-card"
       title={inbox.email}
       icon={<Inbox aria-hidden className="size-4 text-fg-muted" />}
       status={<Badge tone={status.tone}>{status.label}</Badge>}
@@ -148,7 +149,7 @@ export function InboxesSection({ me }: SectionProps) {
         <p className="min-w-0 flex-1 basis-72 text-sm text-fg-muted">
           Campaign email goes from up to {most} inboxes of your own{domains.length ? `, on ${domains.join(" or ")}` : ""}. A new inbox warms up for 21 days outside the CRM before it can send. Your main mailbox stays connected as it is.
         </p>
-        <Button variant="primary" disabled={Boolean(blocked) || connecting} title={blocked ?? undefined} onClick={() => void connect()}>
+        <Button variant="primary" data-tour="inbox-connect" disabled={Boolean(blocked) || connecting} title={blocked ?? undefined} onClick={() => void connect()}>
           <Plus aria-hidden className="size-4" /> {connecting ? "Opening Google…" : "Connect an inbox"}
         </Button>
       </div>

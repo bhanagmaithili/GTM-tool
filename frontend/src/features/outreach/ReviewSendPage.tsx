@@ -17,10 +17,10 @@ import { PausedCampaigns } from "./PausedCampaigns";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-function Section({ title, count, hint, children }: { title: string; count: number; hint?: string; children: ReactNode }) {
+function Section({ title, count, hint, tour, children }: { title: string; count: number; hint?: string; tour?: string; children: ReactNode }) {
   if (!count) return null;
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
+    <section aria-label={title} className="flex flex-col gap-2" data-tour={tour}>
       <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
         {title} <Tag className="tabular-nums">{formatNumber(count)}</Tag>
         {hint ? <span className="text-xs font-normal text-fg-muted">{hint}</span> : null}
@@ -84,9 +84,10 @@ export default function ReviewSendPage() {
     }
   };
 
-  const row = (card: DraftCard, readOnly = false) => (
+  const row = (card: DraftCard, readOnly = false, tour?: string) => (
     <DraftRow
       key={card.id}
+      tour={tour}
       card={card}
       open={open === card.id}
       selected={selected.has(card.id)}
@@ -140,17 +141,17 @@ export default function ReviewSendPage() {
             <CampaignStarts starts={data.starts} onChanged={refresh} />
             <PausedCampaigns paused={data.paused} onChanged={refresh} />
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
-            <Section title="Replies to answer" count={data.replies.length}>
-              {data.replies.map((card) => row(card))}
+            <Section title="Replies to answer" count={data.replies.length} tour="review-replies">
+              {data.replies.map((card, index) => row(card, false, `reply-row-${index}`))}
             </Section>
-            <Section title="Due today" count={data.due_today.length}>
-              {data.due_today.map((card) => row(card))}
+            <Section title="Due today" count={data.due_today.length} tour="review-due-today">
+              {data.due_today.map((card, index) => row(card, false, `draft-row-${index}`))}
             </Section>
             <Section title="Overdue" count={data.overdue.length}>
               {data.overdue.map((card) => row(card))}
             </Section>
             <FinishedCampaigns finished={data.finished} onChanged={refresh} />
-            <Section title="Approved" count={data.approved.length} hint="They can be cancelled until they go.">
+            <Section title="Approved" count={data.approved.length} hint="They can be cancelled until they go." tour="review-approved">
               {data.approved.map((card) => row(card))}
             </Section>
             <Section title="Upcoming" count={data.upcoming.length}>

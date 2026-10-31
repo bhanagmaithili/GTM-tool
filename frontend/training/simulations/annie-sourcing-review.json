@@ -1,0 +1,112 @@
+{
+  "id": "annie-sourcing-review",
+  "title": "Review today's sourced accounts",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "account_research",
+  "spec_sections": [
+    "5",
+    "18",
+    "19"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 4,
+  "sandbox": "sourcing_review_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "Every morning the sourcing agent puts researched accounts here. You read the evidence and decide.",
+  "learned": [
+    "Where each motion's queue is",
+    "How to read the evidence behind a score",
+    "What Approve, Ignore and Comment each do"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing",
+      "target": "nav-sales-sourcing",
+      "text": "Every morning at 11 the sourcing agent puts up to 20 researched accounts per motion here.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "research-motions",
+      "text": "Each motion has its own queue: M1 Enterprise, M2 Mid-market & SMB and M4 Support automation.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "research-row-0",
+      "text": "Open an account to see the evidence behind each score.",
+      "action": "click"
+    },
+    {
+      "id": "s4",
+      "target": "evidence-revenue",
+      "text": "Revenue comes from at least two named sources. Check they agree.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "research-actions",
+      "text": "Decide. Approve sends it to the backlog, Ignore removes it, and Comment sends it back to be researched again.",
+      "action": "choose",
+      "choices": {
+        "approve": {
+          "label": "Approve",
+          "toast": {
+            "type": "success",
+            "text": "Acme Payroll approved and added to the Account Backlog"
+          },
+          "then": "s6-approve"
+        },
+        "ignore": {
+          "label": "Ignore",
+          "modal": {
+            "title": "Why ignore it?",
+            "body": "You choose Not a fit, Review later, Duplicate or Other. Not a fit stays out for 6 months."
+          },
+          "toast": {
+            "type": "info",
+            "text": "Ignored for 6 months"
+          },
+          "then": "s6-ignore"
+        },
+        "comment": {
+          "label": "Comment",
+          "fake_wait": {
+            "seconds": 5,
+            "label": "Agent re-researching"
+          },
+          "toast": {
+            "type": "success",
+            "text": "Rework done: PS team 120 (LinkedIn, 2026-10)"
+          },
+          "then": "s6-comment"
+        }
+      }
+    },
+    {
+      "id": "s6-approve",
+      "text": "It's in the Account Backlog now, and prospecting starts finding its contacts by itself.",
+      "action": "next",
+      "next": "end"
+    },
+    {
+      "id": "s6-ignore",
+      "text": "It won't come back until its review date. Ignored accounts are skipped by later research runs.",
+      "action": "next",
+      "next": "end"
+    },
+    {
+      "id": "s6-comment",
+      "text": "Type or say what to check. The agent researches it again, and the account comes back marked Resubmitted with what changed.",
+      "action": "next",
+      "next": "end"
+    }
+  ]
+}

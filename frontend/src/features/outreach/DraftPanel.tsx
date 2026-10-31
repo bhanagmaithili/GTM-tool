@@ -21,7 +21,7 @@ function Context({ card, detail }: { card: DraftCard; detail: DraftDetail | null
   const role = roleLabel(card.contact.buying_role);
   return (
     <div className="flex min-w-0 flex-col gap-3 text-xs text-fg-muted md:w-64 md:shrink-0">
-      <div>
+      <div data-tour="draft-why">
         <p className="font-medium text-fg">Who</p>
         {role ? <p>{role}</p> : null}
         {card.contact.why_this_person ? <p className="mt-0.5 break-words text-fg">{card.contact.why_this_person}</p> : null}
@@ -186,7 +186,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
         {card.channel === "call_task" ? (
           !readOnly && card.status === "draft" ? (
             <div>
-              <Button size="sm" variant="primary" onClick={onCall}>
+              <Button size="sm" variant="primary" data-tour="draft-call" onClick={onCall}>
                 <Phone aria-hidden className="size-3.5" /> Call
               </Button>
             </div>
@@ -201,7 +201,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
               <p className="text-xs text-fg-muted">Replies in the same thread.</p>
             ) : null}
             <Field label={card.channel === "linkedin_connect" ? `Connection note (${body.length}/${CONNECT_LIMIT})` : "Message"} hint={card.body === null && !card.drafting && editable ? "No draft yet. Studio writes it the night before it's due, or you can write your own." : undefined}>
-              <Textarea rows={8} value={body} readOnly={!editable} onChange={(event) => setBody(event.target.value)} onBlur={() => void act(save, "Your changes didn't save")} />
+              <Textarea data-tour="draft-body" rows={8} value={body} readOnly={!editable} onChange={(event) => setBody(event.target.value)} onBlur={() => void act(save, "Your changes didn't save")} />
             </Field>
             {card.ps_line ? <p className="text-sm break-words text-fg-muted">{card.ps_line}</p> : null}
           </>
@@ -210,7 +210,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
           <div className="flex flex-wrap items-center gap-1.5">
             {editable ? (
               <>
-                <Button size="sm" variant="primary" disabled={busy || !approvable} onClick={() => void approve()}>
+                <Button size="sm" variant="primary" data-tour="draft-approve" disabled={busy || !approvable} onClick={() => void approve()}>
                   Approve & next <Kbd>A</Kbd>
                 </Button>
                 <Regenerate busy={busy} onGo={(instruction) => void act(() => regenerateOutreachDraft(card.id, { instruction: instruction || null }), "It couldn't be rewritten")} />
@@ -239,7 +239,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
                     <span className="text-xs text-fg-muted">
                       {card.status === "scheduled" && card.scheduled_for ? `Goes ${formatDateTime(card.scheduled_for)}${card.inbox_email ? ` from ${card.inbox_email}` : ""}.` : (card.send_note ?? "Finding it a slot.")}
                     </span>
-                    {card.capacity_wait ? <SendManually card={card} onOpened={onChanged} /> : null}
+                    {card.capacity_wait ? <span data-tour="draft-send-manually"><SendManually card={card} onOpened={onChanged} /></span> : null}
                   </>
                 )}
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => unapproveOutreachDraft(card.id), "It couldn't be cancelled")}>
@@ -255,7 +255,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
             {card.status !== "sent" ? <PauseCampaignButton enrollmentId={card.enrollment_id} name={card.contact.name} account={card.account ? { id: card.account.id, name: card.account.name } : undefined} disabled={busy} onChanged={onDone} /> : null}
             {card.status === "draft" || card.status === "held" || card.status === "failed" ? (
               <>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => skipOutreachDraft(card.id), "It wasn't skipped", onDone)}>
+                <Button data-tour="draft-skip" size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => skipOutreachDraft(card.id), "It wasn't skipped", onDone)}>
                   <SkipForward aria-hidden className="size-3.5" /> Skip step
                 </Button>
                 {card.channel !== "call_task" && card.status !== "failed" ? (

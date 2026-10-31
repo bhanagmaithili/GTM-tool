@@ -23266,6 +23266,70 @@
         "title": "PreviewItem",
         "type": "object"
       },
+      "ProgressBody": {
+        "properties": {
+          "branches_tried": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Branches Tried",
+            "type": "array"
+          },
+          "completed": {
+            "default": false,
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "show_me",
+              "let_me_try"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "simulation_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Simulation Id",
+            "type": "string"
+          },
+          "simulation_version": {
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Simulation Version",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "steps_completed": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Steps Completed",
+            "type": "integer"
+          },
+          "wrong_clicks": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Wrong Clicks",
+            "type": "object"
+          }
+        },
+        "required": [
+          "simulation_id",
+          "simulation_version",
+          "mode",
+          "started_at"
+        ],
+        "title": "ProgressBody",
+        "type": "object"
+      },
       "PromptChange": {
         "properties": {
           "instructions": {
@@ -26045,6 +26109,114 @@
           "last_at"
         ],
         "title": "Relationship",
+        "type": "object"
+      },
+      "ReleaseRow": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "title",
+          "required",
+          "people",
+          "done"
+        ],
+        "title": "ReleaseRow",
+        "type": "object"
+      },
+      "ReleaseView": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mine": {
+            "description": "The ones meant for this person, by their persona.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Mine",
+            "type": "array"
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What changed, by persona.",
+            "title": "Notes",
+            "type": "object"
+          },
+          "released_at": {
+            "format": "date-time",
+            "title": "Released At",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "required_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required By"
+          },
+          "simulation_ids": {
+            "description": "All of this release's simulations.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Simulation Ids",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "released_at",
+          "title",
+          "notes",
+          "simulation_ids",
+          "mine",
+          "required",
+          "required_by"
+        ],
+        "title": "ReleaseView",
         "type": "object"
       },
       "RepSheets": {
@@ -29946,6 +30118,65 @@
         "title": "SheetResult",
         "type": "object"
       },
+      "SimulationRow": {
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "simulation_id": {
+            "title": "Simulation Id",
+            "type": "string"
+          },
+          "started": {
+            "title": "Started",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "simulation_id",
+          "started",
+          "completed"
+        ],
+        "title": "SimulationRow",
+        "type": "object"
+      },
+      "SimulationStatus": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "simulation_id": {
+            "title": "Simulation Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "not_started",
+              "in_progress",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "simulation_id",
+          "status",
+          "completed_at"
+        ],
+        "title": "SimulationStatus",
+        "type": "object"
+      },
       "SkippedAccount": {
         "properties": {
           "company": {
@@ -33643,6 +33874,104 @@
         "title": "ToneChange",
         "type": "object"
       },
+      "TrainingHome": {
+        "properties": {
+          "has_new": {
+            "description": "Something's still to do, which puts a dot on the Training menu.",
+            "title": "Has New",
+            "type": "boolean"
+          },
+          "personas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Personas",
+            "type": "array"
+          },
+          "releases": {
+            "description": "Newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseView"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "required": {
+            "description": "Required simulations this person hasn't completed.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Required",
+            "type": "array"
+          },
+          "statuses": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationStatus"
+            },
+            "title": "Statuses",
+            "type": "array"
+          },
+          "whats_new": {
+            "description": "What to pop up at this login.",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseView"
+            },
+            "title": "Whats New",
+            "type": "array"
+          }
+        },
+        "required": [
+          "personas",
+          "releases",
+          "statuses",
+          "whats_new",
+          "has_new",
+          "required"
+        ],
+        "title": "TrainingHome",
+        "type": "object"
+      },
+      "TrainingReport": {
+        "properties": {
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseRow"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "simulations": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationRow"
+            },
+            "title": "Simulations",
+            "type": "array"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserRow"
+            },
+            "title": "Users",
+            "type": "array"
+          },
+          "wrong_steps": {
+            "description": "The steps people click wrongly most often.",
+            "items": {
+              "$ref": "#/components/schemas/WrongStep"
+            },
+            "title": "Wrong Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "users",
+          "simulations",
+          "releases",
+          "wrong_steps"
+        ],
+        "title": "TrainingReport",
+        "type": "object"
+      },
       "TriagePage": {
         "properties": {
           "candidates": {
@@ -34007,6 +34336,46 @@
           "runs"
         ],
         "title": "UsageReport",
+        "type": "object"
+      },
+      "UserRow": {
+        "properties": {
+          "completed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Completed",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outstanding": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outstanding",
+            "type": "array"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "role",
+          "completed",
+          "outstanding"
+        ],
+        "title": "UserRow",
         "type": "object"
       },
       "ValidationError": {
@@ -34471,6 +34840,29 @@
           "days"
         ],
         "title": "WorkingHours",
+        "type": "object"
+      },
+      "WrongStep": {
+        "properties": {
+          "simulation_id": {
+            "title": "Simulation Id",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "wrong_clicks": {
+            "title": "Wrong Clicks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "simulation_id",
+          "step",
+          "wrong_clicks"
+        ],
+        "title": "WrongStep",
         "type": "object"
       },
       "ZippyStatus": {
@@ -52570,6 +52962,118 @@
         "summary": "Get Prospect Timeline",
         "tags": [
           "timeline"
+        ]
+      }
+    },
+    "/api/v2/training": {
+      "get": {
+        "operationId": "get_training",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingHome"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Training",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/api/v2/training/progress": {
+      "post": {
+        "operationId": "record_training_progress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Training Progress",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/api/v2/training/releases/{release_id}/later": {
+      "post": {
+        "operationId": "later_for_release",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Later For Release",
+        "tags": [
+          "training"
+        ]
+      }
+    },
+    "/api/v2/training/report": {
+      "get": {
+        "operationId": "get_training_report",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Training Report",
+        "tags": [
+          "training"
         ]
       }
     },

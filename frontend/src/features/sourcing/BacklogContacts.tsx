@@ -4,12 +4,12 @@ import type { BacklogRow, ThinAccount } from "@/shared/api/generated/model";
 import { Badge, Button, Card, Tag } from "@/shared/ui";
 
 /** How many people an account has, in a line of the backlog. */
-export function ContactsCell({ row }: { row: BacklogRow }) {
+export function ContactsCell({ row, tour }: { row: BacklogRow; tour?: string }) {
   if (row.contacts_state === "finding" && !row.contacts_ready) return <span className="text-fg-muted">Finding…</span>;
   if (row.contacts_state === "waiting" && !row.contacts_ready && !row.contacts_pending) return <span className="text-fg-subtle">—</span>;
   if (row.contacts_state === "failed" && !row.contacts_ready) return <Badge tone="danger">Failed</Badge>;
   return (
-    <span className="flex flex-wrap items-center gap-1 whitespace-nowrap">
+    <span className="flex flex-wrap items-center gap-1 whitespace-nowrap" data-tour={tour}>
       <span className="tabular-nums">{row.contacts_ready} ready</span>
       {row.contacts_pending ? <Tag color="amber">{row.contacts_pending} to review</Tag> : null}
       {row.contacts_thin ? <Badge tone="warning">Thin</Badge> : null}

@@ -18,6 +18,7 @@ INBOX_PAUSED = "outreach.inbox_paused"
 CAPACITY_SHORT = "outreach.capacity_short"
 MIGRATION_SUMMARY = "migration.summary"
 MIGRATION_STOPPED = "migration.stopped"
+TRAINING_OUTSTANDING = "training.outstanding"
 DEMOS_RULE = "demos_tomorrow"
 DEMOS_SPACE = "demos_tomorrow"
 
@@ -56,6 +57,7 @@ EVENTS: dict[str, EventInfo] = {
     CONTACTS_REVIEW: EventInfo("Contacts are waiting for review", "Checked daily: adjacent contacts on backlog accounts, waiting for someone to approve or reject them.", ("section", "total", "accounts", "url"), scheduled="daily", sample={"section": "Sales Account Sourcing", "total": "3", "accounts": "Acme Example: 2\nGlobex: 1", "url": ""}),
     INBOX_PAUSED: EventInfo("An outreach inbox paused", "An inbox's bounces passed the line, or Gmail returned a limit or abuse error.", ("inbox", "reason", "rep", "url"), sample={"inbox": "ada@trybeacon.example", "reason": "3 bounces in 40 sends this week.", "rep": "Ada Rep", "url": ""}),
     CAPACITY_SHORT: EventInfo("A rep's campaigns are waiting for room", "Checked daily: people waiting to start a campaign because their rep's outreach inboxes are full.", ("waiting", "active", "capacity", "url"), scheduled="daily", sample={"waiting": "6", "active": "1", "capacity": "15", "url": ""}),
+    TRAINING_OUTSTANDING: EventInfo("Training still to do", "Mondays: who hasn't completed their required simulations.", ("people", "url"), scheduled="daily", sample={"people": "Ada: rep-review-send, rep-replies", "url": ""}),
     MIGRATION_STOPPED: EventInfo("A migration job stopped", "A credit guard or repeated failures stopped a job, and it needs restarting.", ("job", "reason", "url"), sample={"job": "M7", "reason": "3 batches failed in a row.", "url": ""}),
     MIGRATION_SUMMARY: EventInfo("The migration's progress", "Saturday and Sunday, each job's counts and the credits used.", ("jobs", "credits", "url"), scheduled="daily", sample={"jobs": "M3 Contact dedupe: running, 12 merged", "credits": "None yet", "url": ""}),
     DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily"),

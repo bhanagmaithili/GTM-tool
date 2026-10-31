@@ -24,11 +24,11 @@ export function StageNoteFields({ asks, draft, options, onChange, voice }: Props
   return (
     <>
       <Field label="What happened, and why is the deal moving?" hint={voice.note ? "We'll write out your recording and keep both." : typed < MIN_NOTE_CHARS ? `At least ${MIN_NOTE_CHARS} characters: ${typed} so far.` : undefined}>
-        <Textarea rows={3} value={draft.note} disabled={Boolean(voice.note) || voice.recording} onChange={(event) => onChange({ note: event.target.value })} />
+        <Textarea data-tour="stage-note-text" rows={3} value={draft.note} disabled={Boolean(voice.note) || voice.recording} onChange={(event) => onChange({ note: event.target.value })} />
       </Field>
       <VoiceCapture voice={voice} />
       <Field label="Reason">
-        <Select value={draft.reason} onChange={(event) => onChange({ reason: event.target.value })}>
+        <Select data-tour="stage-note-reason" value={draft.reason} onChange={(event) => onChange({ reason: event.target.value })}>
           <option value="">Pick a reason</option>
           {asks.offersDealWon ? <option value={DEAL_WON}>Deal won</option> : null}
           {options?.close_reasons.map((option) => (
@@ -49,7 +49,7 @@ export function StageNoteFields({ asks, draft, options, onChange, voice }: Props
         ))}
       </datalist>
       {draft.doNotTarget ? null : (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5" data-tour="stage-keep-watching">
           <span className="text-sm font-medium text-fg">Keep watching for intent?</span>
           <Segmented label="Keep watching for intent" options={WATCHING} value={draft.keepWatching as KeepWatching} onChange={(keepWatching) => onChange({ keepWatching })} />
           {draft.keepWatching === "no" ? <span className="text-xs text-fg-muted">Intent tracking stops until someone turns it back on from the deal's History tab.</span> : null}

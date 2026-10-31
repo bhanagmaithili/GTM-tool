@@ -196,7 +196,7 @@ export function MyDayPage() {
               </Panel>
             ) : null}
             {isMe && intentAlerts.data?.length ? (
-              <Panel title="High intent" count={intentAlerts.data.length} tone="danger" className="order-2">
+              <Panel title="High intent" count={intentAlerts.data.length} tone="danger" className="order-2" tour="intent-panel">
                 <MyHighIntent alerts={intentAlerts.data} />
               </Panel>
             ) : null}

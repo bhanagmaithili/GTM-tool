@@ -1,0 +1,57 @@
+{
+  "id": "rep-inbox-status",
+  "title": "Your outreach inboxes",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "inboxes",
+  "spec_sections": [
+    "22"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 2,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings/inboxes"
+  ],
+  "summary": "Campaign email goes from your outreach inboxes, not your main one. New inboxes warm up first.",
+  "learned": [
+    "What warming up means",
+    "Daily limits",
+    "Bounces and auto-pause"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/inboxes",
+      "target": "inbox-connect",
+      "text": "Connect your outreach inboxes here. Each is a real Google account on one of Beacon's outreach domains.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "inbox-card",
+      "text": "A new inbox warms up for 21 days. The CRM won't send from it until then, though you can send by hand with a warning.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "After warm-up it climbs slowly to its daily cap, and over-the-limit emails wait for tomorrow.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Too many bounces pause an inbox by itself, and you and an admin are told. An admin can resume it once it's looked at.",
+      "action": "next",
+      "after": {
+        "notify": {
+          "channel": "email",
+          "title": "Your inbox was paused",
+          "body": "ada@trybeacon.co had too many bounces in 7 days."
+        }
+      }
+    }
+  ]
+}

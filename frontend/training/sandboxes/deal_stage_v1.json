@@ -1,0 +1,83 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/deals/options": {
+      "stages": [
+        {
+          "id": "demo_done",
+          "label": "Demo done",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "qualified_lead",
+          "label": "Qualified",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "closed_lost",
+          "label": "Closed lost",
+          "group": "closed",
+          "color": "red"
+        },
+        {
+          "id": "nurture",
+          "label": "Nurture",
+          "group": "closed",
+          "color": "gray"
+        }
+      ],
+      "stage_rules": [
+        {
+          "value": "nurture",
+          "label": "Nurture",
+          "flags": {
+            "needs_note": true
+          }
+        },
+        {
+          "value": "closed_lost",
+          "label": "Closed lost",
+          "flags": {
+            "needs_note": true
+          }
+        }
+      ],
+      "close_reasons": [
+        {
+          "value": "budget",
+          "label": "No budget"
+        },
+        {
+          "value": "no_priority",
+          "label": "Not a priority"
+        },
+        {
+          "value": "competitor",
+          "label": "Went with a competitor"
+        }
+      ]
+    },
+    "/api/v2/deals/{id}": {
+      "id": "00000000-0000-4000-8000-000000000071",
+      "name": "Acme Payroll - Beacon",
+      "stage": "demo_done",
+      "company_id": "00000000-0000-4000-8000-000000000041",
+      "account": {
+        "id": "00000000-0000-4000-8000-000000000041",
+        "name": "Acme Payroll",
+        "domain": "acmepayroll.example"
+      },
+      "amount": 48000,
+      "currency": "USD",
+      "forecast_category": "pipeline"
+    }
+  }
+}

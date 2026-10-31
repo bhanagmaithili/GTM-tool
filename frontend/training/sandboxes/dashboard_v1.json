@@ -1,0 +1,71 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v1/performance/scorecard": {
+      "header": {
+        "period_label": "This week"
+      },
+      "activity": {
+        "metrics": [
+          {
+            "key": "calls_made",
+            "label": "Calls made",
+            "value": 24,
+            "target": 40,
+            "rag": "amber"
+          },
+          {
+            "key": "emails_sent",
+            "label": "Emails sent",
+            "value": 31,
+            "target": null
+          }
+        ]
+      },
+      "outcomes": {
+        "metrics": []
+      }
+    },
+    "/api/v1/activities/me/calls-today": {
+      "total": 6,
+      "cutoff": "06:00",
+      "timezone": "America/Los_Angeles"
+    },
+    "/api/v2/intent/alerts/mine": [
+      {
+        "id": "00000000-0000-4000-8000-000000000061",
+        "deal_id": "00000000-0000-4000-8000-000000000071",
+        "deal_name": "Acme Payroll - Beacon",
+        "deal_status": "Demo done",
+        "kind": "buying_signal",
+        "title": "Acme Payroll hired a new VP of Services",
+        "why_now": "Dana Lee started this week, and new services leaders usually review tooling in their first 90 days.",
+        "suggested_next_step": "Congratulate them, and ask how they run implementations today.",
+        "silent": true,
+        "intent_score": 8,
+        "trend": "rising",
+        "status": "open"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000062",
+        "deal_id": "00000000-0000-4000-8000-000000000072",
+        "deal_name": "Globex - Beacon",
+        "deal_status": "Qualified",
+        "kind": "deal_risk",
+        "title": "Globex froze hiring in services",
+        "why_now": "Two open services roles were pulled this week.",
+        "suggested_next_step": "Ask whether the project's still funded.",
+        "silent": true,
+        "intent_score": 3,
+        "trend": "falling",
+        "status": "open"
+      }
+    ]
+  }
+}

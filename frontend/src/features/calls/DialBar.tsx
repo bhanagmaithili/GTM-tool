@@ -48,7 +48,7 @@ export function DialBar({ prospect: p, phone, onPhone, settings, onTouch, canTou
         <span className="text-sm font-medium text-fg tabular-nums">{phone || "No phone number"}</span>
       )}
       <Tooltip content="Dial with this device's phone app">
-        <Button size="sm" variant="primary" disabled={!phone} onClick={dial}>
+        <Button size="sm" variant="primary" data-tour="call-dial" disabled={!phone} onClick={dial}>
           <PhoneCall /> Dial
         </Button>
       </Tooltip>

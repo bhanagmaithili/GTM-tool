@@ -13,7 +13,7 @@ export function PauseCampaignButton({ enrollmentId, name, account, disabled, onC
   const [referred, setReferred] = useState(false);
   return (
     <>
-      <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setOpen(true)}>
+      <Button size="sm" variant="ghost" disabled={disabled} data-tour="pause-campaign" onClick={() => setOpen(true)}>
         <Pause aria-hidden className="size-3.5" /> Pause campaign
       </Button>
       {open ? (

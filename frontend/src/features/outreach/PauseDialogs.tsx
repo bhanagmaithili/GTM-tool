@@ -65,7 +65,7 @@ export function PauseCampaignDialog({ target, onClose, onDone }: PauseProps) {
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={busy || !reason || left > 0} onClick={() => void submit()}>
+          <Button variant="primary" disabled={busy || !reason || left > 0} data-tour="pause-confirm" onClick={() => void submit()}>
             {whole ? "Pause all" : "Pause campaign"}
           </Button>
         </>
@@ -73,7 +73,7 @@ export function PauseCampaignDialog({ target, onClose, onDone }: PauseProps) {
     >
       <div className="flex flex-col gap-3">
         <Field label="Reason">
-          <Select value={reason} onChange={(event) => setReason(event.target.value as PauseBodyReason | "")}>
+          <Select data-tour="pause-reason" value={reason} onChange={(event) => setReason(event.target.value as PauseBodyReason | "")}>
             <option value="">Choose a reason</option>
             {REASONS.map((item) => (
               <option key={item.value} value={item.value}>
@@ -83,7 +83,7 @@ export function PauseCampaignDialog({ target, onClose, onDone }: PauseProps) {
           </Select>
         </Field>
         <Field label="What happened" hint={left > 0 ? `${left} more ${left === 1 ? "character" : "characters"}` : undefined}>
-          <Textarea rows={3} value={comment} onChange={(event) => setComment(event.target.value)} />
+          <Textarea data-tour="pause-comment" rows={3} value={comment} onChange={(event) => setComment(event.target.value)} />
         </Field>
         <Field label="Resume on (optional)">
           <Input type="date" value={resumeOn} onChange={(event) => setResumeOn(event.target.value)} />
@@ -119,14 +119,14 @@ export function ResumeCampaignDialog({ pauseId, name, onClose, onDone }: { pause
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={busy || !comment.trim()} onClick={() => void submit()}>
+          <Button variant="primary" disabled={busy || !comment.trim()} data-tour="resume-confirm" onClick={() => void submit()}>
             Resume
           </Button>
         </>
       }
     >
       <Field label="Why it's starting again">
-        <Textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />
+        <Textarea data-tour="resume-comment" rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />
       </Field>
     </Dialog>
   );

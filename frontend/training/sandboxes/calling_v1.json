@@ -1,0 +1,82 @@
+{
+  "me": {
+    "role": "sdr",
+    "is_admin": false,
+    "capabilities": []
+  },
+  "reads": {
+    "/api/v2/outreach/review": {
+      "rep": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ada Rep"
+      },
+      "due_today": [
+        {
+          "id": "00000000-0000-4000-8000-000000000015",
+          "enrollment_id": "00000000-0000-4000-8000-000000000025",
+          "channel": "call_task",
+          "channel_label": "Call",
+          "step_index": 2,
+          "step_total": 10,
+          "goal": "Mention the email",
+          "sequence_name": "Beacon 19-day",
+          "status": "draft",
+          "thread": null,
+          "subject": null,
+          "body": null,
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "name": "Dana Lee",
+            "title": "VP Professional Services",
+            "email": "dana@acmepayroll.example",
+            "email_sendable": true,
+            "phone": "+1 415 555 0100",
+            "why_this_person": "Runs implementation at Acme Payroll, and their team of 40 is hiring.",
+            "buying_role": "economic_buyer"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Acme Payroll",
+            "domain": "acmepayroll.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z",
+          "task_id": "00000000-0000-4000-8000-000000000051"
+        }
+      ]
+    },
+    "/api/v2/prospects/{id}": {
+      "id": "00000000-0000-4000-8000-000000000031",
+      "name": "Dana Lee",
+      "first_name": "Dana",
+      "last_name": "Lee",
+      "title": "VP Professional Services",
+      "email": "dana@acmepayroll.example",
+      "phone": "+1 415 555 0100",
+      "account": {
+        "id": "00000000-0000-4000-8000-000000000041",
+        "name": "Acme Payroll",
+        "domain": "acmepayroll.example"
+      }
+    },
+    "/api/v2/calls/options": {
+      "dispositions": [
+        {
+          "id": "connected_interested",
+          "label": "Connected, interested",
+          "group": "connected"
+        },
+        {
+          "id": "voicemail",
+          "label": "Left a voicemail",
+          "group": "not_connected"
+        },
+        {
+          "id": "no_answer",
+          "label": "No answer",
+          "group": "not_connected"
+        }
+      ]
+    }
+  }
+}

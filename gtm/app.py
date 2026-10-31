@@ -45,6 +45,7 @@ from gtm.modules.sourcing.review_api import router as sourcing_review_router
 from gtm.modules.watchtower.api import router as watchtower_router
 from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.team.api import router as team_router
+from gtm.modules.training.api import router as training_router
 from gtm.modules.timeline.api import router as timeline_router
 from gtm.platform import errors
 from gtm.platform.errors import API_PREFIX
@@ -59,6 +60,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     calls_router,
     outreach_router,
     migration_router,
+    training_router,
     outreach_inboxes_router,
     outreach_pauses_router,
     prompts_router,

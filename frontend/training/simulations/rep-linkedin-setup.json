@@ -1,0 +1,65 @@
+{
+  "id": "rep-linkedin-setup",
+  "title": "LinkedIn: drafts or manual tasks",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "linkedin",
+  "spec_sections": [
+    "23",
+    "31.12"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 2,
+  "sandbox": "review_send_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "Connecting LinkedIn in HeyReach decides whether your LinkedIn steps are drafts or tasks you do by hand.",
+  "learned": [
+    "What connecting does",
+    "Drafts versus manual tasks"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send",
+      "text": "On Sunday you get an invite to connect your LinkedIn account in HeyReach. Rakesh sends it.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "The CRM reads who you're already connected to and who you've talked to. It sends nothing through HeyReach before go-live.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Is your LinkedIn connected?",
+      "action": "choose",
+      "choices": {
+        "yes": {
+          "label": "Yes",
+          "then": "s4-yes"
+        },
+        "no": {
+          "label": "Not yet",
+          "then": "s4-no"
+        }
+      }
+    },
+    {
+      "id": "s4-yes",
+      "text": "Connection and message steps come as drafts here. A connection step only appears if you aren't connected yet, and a message step only once you are.",
+      "action": "next",
+      "next": "end"
+    },
+    {
+      "id": "s4-no",
+      "text": "Every LinkedIn step becomes a task called LinkedIn (manual) on My day, beside the campaign. Your email drafts still come here as usual.",
+      "action": "next",
+      "next": "end"
+    }
+  ]
+}

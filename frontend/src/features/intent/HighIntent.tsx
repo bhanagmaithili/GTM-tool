@@ -158,15 +158,15 @@ export function MyHighIntent({ alerts: all }: { alerts: AlertView[] }) {
   return (
     <>
       {anySilent ? (
-        <label className="mb-2 flex items-center gap-2 text-xs text-fg-muted">
+        <label className="mb-2 flex items-center gap-2 text-xs text-fg-muted" data-tour="intent-silent-filter">
           <input type="checkbox" checked={onlySilent} onChange={(event) => setOnlySilent(event.target.checked)} />
           Silent alerts only
         </label>
       ) : null}
       <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line">
-        {alerts.map((alert) => (
+        {alerts.map((alert, index) => (
           <li key={alert.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
-            <button type="button" className="min-w-0 flex-1 basis-56 text-left" onClick={() => setOpen(alert)}>
+            <button type="button" data-tour={`intent-alert-${index}`} className="min-w-0 flex-1 basis-56 text-left" onClick={() => setOpen(alert)}>
               <span className="flex items-center gap-2 font-medium text-fg">
                 <span className="truncate">{alert.title}</span>
                 {alert.silent ? <Tag>Silent</Tag> : null}

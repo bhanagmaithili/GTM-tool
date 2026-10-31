@@ -1,0 +1,38 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/outreach/inboxes": {
+      "inboxes": [
+        {
+          "id": "00000000-0000-4000-8000-000000000101",
+          "email": "ada@trybeacon.co",
+          "domain": "trybeacon.co",
+          "status": "warming",
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Ada Rep"
+          },
+          "warmup_started_at": "2026-10-20T00:00:00Z",
+          "can_send_from": "2026-11-10",
+          "cap_today": 0,
+          "sent_today": 0
+        }
+      ],
+      "most_per_rep": 3,
+      "domains": [
+        "trybeacon.co"
+      ]
+    },
+    "/api/v2/watchtower/settings": {
+      "enabled": true,
+      "daily_save_limit": 25,
+      "list_name": "Beacon Watch"
+    }
+  }
+}

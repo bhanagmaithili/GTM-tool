@@ -4,6 +4,7 @@ import { cn } from "@/shared/lib/cn";
 import { Button, Card } from "@/shared/ui";
 
 interface Props {
+  tour?: string;
   title: string;
   /** One or two sentences: what this controls and when it matters. */
   description?: ReactNode;
@@ -22,9 +23,9 @@ interface Props {
 }
 
 /** One group of related settings: a title that says what it's for, its controls, and one place to save them. */
-export function SettingsCard({ title, description, icon, status, actions, children, save, readOnlyNote, className, id }: Props) {
+export function SettingsCard({ title, description, icon, status, actions, children, save, readOnlyNote, className, id, tour }: Props) {
   return (
-    <Card id={id} className={cn("min-w-0 scroll-mt-20", className)}>
+    <Card id={id} data-tour={tour} className={cn("min-w-0 scroll-mt-20", className)}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line-subtle px-4 py-3">
         <div className="min-w-0 flex-1 basis-72">
           <h2 className="flex items-center gap-2 text-sm font-medium text-fg">

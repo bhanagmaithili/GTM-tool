@@ -106,7 +106,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
           <Button onClick={onClose} disabled={save.isPending}>
             Cancel
           </Button>
-          <Button variant="primary" loading={save.isPending} disabled={blocked} onClick={confirm}>
+          <Button variant="primary" data-tour="stage-move-confirm" loading={save.isPending} disabled={blocked} onClick={confirm}>
             Yes, move it
           </Button>
         </>

@@ -1,0 +1,100 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true
+  },
+  "reads": {
+    "/api/v2/sourcing/overview": {
+      "section": "sales",
+      "label": "Sales Account Sourcing",
+      "can_run": false,
+      "can_set_up": false,
+      "connected": true,
+      "motions": [
+        {
+          "motion": "M1",
+          "label": "M1 Enterprise",
+          "pending_review": 2,
+          "resubmitted": 0
+        },
+        {
+          "motion": "M2",
+          "label": "M2 Mid-market & SMB",
+          "pending_review": 1,
+          "resubmitted": 0
+        },
+        {
+          "motion": "M4",
+          "label": "M4 Support automation",
+          "pending_review": 1,
+          "resubmitted": 0
+        }
+      ]
+    },
+    "/api/v2/sourcing/backlog/overview": {
+      "unassigned": 1,
+      "assigned": 0,
+      "thin_accounts": [],
+      "action_items": []
+    },
+    "/api/v2/sourcing/backlog": {
+      "items": [
+        {
+          "id": "00000000-0000-4000-8000-000000000091",
+          "section": "sales",
+          "motion": "M1",
+          "domain": "acmepayroll.example",
+          "company_name": "Acme Payroll",
+          "company_id": "00000000-0000-4000-8000-000000000041",
+          "status": "backlog",
+          "tier": "A",
+          "icp_fit": 8,
+          "intent": 7,
+          "contacts_state": "done",
+          "contacts_ready": 2,
+          "contacts_pending": 1,
+          "contacts_thin": true
+        }
+      ],
+      "total": 1,
+      "limit": 50,
+      "offset": 0
+    },
+    "/api/v2/sourcing/queue/{id}": {
+      "id": "00000000-0000-4000-8000-000000000091",
+      "section": "sales",
+      "motion": "M1",
+      "domain": "acmepayroll.example",
+      "company_name": "Acme Payroll",
+      "status": "backlog",
+      "company_id": "00000000-0000-4000-8000-000000000041",
+      "research": {
+        "reason": "A payroll platform with long implementations."
+      },
+      "is_test": false
+    },
+    "/api/v2/sourcing/backlog/{id}/contacts": {
+      "state": "done",
+      "ready": 2,
+      "pending": 1,
+      "thin": true,
+      "missing": [
+        "a champion"
+      ],
+      "contacts": [
+        {
+          "id": "00000000-0000-4000-8000-000000000033",
+          "name": "Lee Park",
+          "title": "Head of Customer Operations",
+          "email": "lee@acmepayroll.example",
+          "email_grade": "A",
+          "email_sendable": true,
+          "prospect_status": "pending_review",
+          "persona_match": "adjacent",
+          "buying_role": "adjacent",
+          "why_this_person": "Owns onboarding, though services sits elsewhere."
+        }
+      ]
+    }
+  }
+}

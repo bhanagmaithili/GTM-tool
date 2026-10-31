@@ -11,6 +11,7 @@ import { formatRelative, humanize } from "@/shared/lib/format";
 import { Button, Tag, toast } from "@/shared/ui";
 
 interface PanelProps {
+  tour?: string;
   title: string;
   count?: number;
   children: ReactNode;
@@ -18,9 +19,9 @@ interface PanelProps {
   className?: string;
 }
 
-export function Panel({ title, count, children, tone, className }: PanelProps) {
+export function Panel({ title, count, children, tone, className, tour }: PanelProps) {
   return (
-    <section className={cn("flex min-w-0 flex-col gap-2", className)}>
+    <section className={cn("flex min-w-0 flex-col gap-2", className)} data-tour={tour}>
       <h2 className={cn("flex items-center gap-2 text-sm font-semibold", tone === "danger" ? "text-danger" : "text-fg")}>
         {title}
         {count !== undefined ? <span className="text-xs font-normal text-fg-muted tabular-nums">{count}</span> : null}

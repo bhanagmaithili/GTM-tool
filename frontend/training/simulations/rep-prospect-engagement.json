@@ -1,0 +1,61 @@
+{
+  "id": "rep-prospect-engagement",
+  "title": "The daily Prospect Engagement feed",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "prospect_engagement",
+  "spec_sections": [
+    "26"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 2,
+  "sandbox": "narrated_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "Your prospects' LinkedIn posts, worth a comment from you. This feed isn't on the screen yet, so this one's a walkthrough.",
+  "learned": [
+    "What the feed shows",
+    "Why comments are never written for you"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "Each day the feed lists posts from people you're working, picked because they're recent and relevant. It'll sit on your dashboard.",
+      "action": "next",
+      "caption": "This feed isn't built yet, so this walkthrough describes it."
+    },
+    {
+      "id": "s2",
+      "text": "Open the post on LinkedIn.",
+      "action": "next",
+      "after": {
+        "notify": {
+          "channel": "bell",
+          "title": "Dana Lee posted",
+          "body": "\"What we learned rolling out in 40 countries.\" Open it on LinkedIn."
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "text": "Write your own comment. Comments are never written by AI, because people can tell, and a generic comment does more harm than none.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "text": "Mark it done here, and it counts as a touch on their timeline.",
+      "action": "next",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "Marked done"
+        }
+      }
+    }
+  ]
+}

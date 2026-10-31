@@ -25,10 +25,11 @@ interface Props {
   onDone: () => void;
   onChanged: () => void;
   onCall: () => void;
+  tour?: string;
 }
 
 /** One step for one person, in a line, opening to everything you need to approve it. */
-export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall }: Props) {
+export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onDone, onChanged, onCall, tour }: Props) {
   const now = useNow();
   const Icon = ICON[card.channel] ?? Mail;
   const canTick = !readOnly && card.status === "draft" && card.channel !== "call_task" && card.opened && !card.drafting && card.body !== null;
@@ -42,7 +43,7 @@ export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onD
         ) : (
           <span className="size-3.5 shrink-0" />
         )}
-        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-left">
+        <button type="button" data-tour={tour} onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-left">
           <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
           <span className="font-medium break-words text-fg">{card.contact.name}</span>
           {card.contact.title ? <span className="min-w-0 text-sm break-words text-fg-muted">{card.contact.title}</span> : null}

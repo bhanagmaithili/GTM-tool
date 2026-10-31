@@ -48,7 +48,7 @@ export function CreditGuards() {
     }
   };
   return (
-    <SettingsCard title="Credits" icon={<Gauge aria-hidden className="size-4 text-fg-muted" />} description="A budget pauses new batches until the window allows. Going over a stop line stops the job and emails Rakesh and DK. HeyReach is allowed no actions before go-live.">
+    <SettingsCard tour="credit-guards" title="Credits" icon={<Gauge aria-hidden className="size-4 text-fg-muted" />} description="A budget pauses new batches until the window allows. Going over a stop line stops the job and emails Rakesh and DK. HeyReach is allowed no actions before go-live.">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-sm md:grid-cols-4">
         {USED.map((item) => (
           <div key={item.key}>

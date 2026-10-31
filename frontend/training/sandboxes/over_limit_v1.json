@@ -1,0 +1,52 @@
+{
+  "me": {
+    "role": "sdr",
+    "is_admin": false,
+    "capabilities": []
+  },
+  "reads": {
+    "/api/v2/outreach/review": {
+      "rep": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ada Rep"
+      },
+      "approved": [
+        {
+          "id": "00000000-0000-4000-8000-000000000014",
+          "enrollment_id": "00000000-0000-4000-8000-000000000024",
+          "channel": "email",
+          "channel_label": "Email",
+          "step_index": 2,
+          "step_total": 10,
+          "goal": "A reply in the same thread, adding one useful point",
+          "sequence_name": "Beacon 19-day",
+          "status": "approved",
+          "thread": "reply",
+          "subject": "About your Q1 rollout",
+          "body": "Hi Dana, one more thought on the rollout you mentioned.\n\nTeams like yours usually lose the most time moving customer data. Worth a look?\n\nAda",
+          "contact": {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "name": "Dana Lee",
+            "title": "VP Professional Services",
+            "email": "dana@acmepayroll.example",
+            "email_sendable": true,
+            "phone": "+1 415 555 0100",
+            "why_this_person": "Runs implementation at Acme Payroll, and their team of 40 is hiring.",
+            "buying_role": "economic_buyer"
+          },
+          "account": {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Acme Payroll",
+            "domain": "acmepayroll.example"
+          },
+          "opened": true,
+          "due_at": "2026-11-02T15:00:00Z",
+          "approved_at": "2026-11-02T14:00:00Z",
+          "capacity_wait": true,
+          "send_via": "gmail_api",
+          "send_note": "This inbox is still warming up, so the CRM won't send from it yet. You can send this by hand from it, but too much too soon can hurt its reputation."
+        }
+      ]
+    }
+  }
+}

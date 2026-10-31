@@ -33,7 +33,7 @@ const COLUMNS: ColumnDef<BacklogRow, unknown>[] = [
       </div>
     ),
   },
-  { id: "contacts", header: "Contacts", cell: ({ row }) => <ContactsCell row={row.original} /> },
+  { id: "contacts", header: "Contacts", cell: ({ row }) => <ContactsCell row={row.original} tour={`backlog-contacts-${row.index}`} /> },
   { id: "motion", header: "Motion", cell: ({ row }) => row.original.motion },
   { id: "tier", header: "Tier", cell: ({ row }) => (row.original.tier ? <Tag color={tierColor(row.original.tier)}>{row.original.tier}</Tag> : NONE) },
   { id: "icp_fit", header: "ICP fit", cell: ({ row }) => (row.original.icp_fit === null ? NONE : <span className="tabular-nums">{row.original.icp_fit}/10</span>) },

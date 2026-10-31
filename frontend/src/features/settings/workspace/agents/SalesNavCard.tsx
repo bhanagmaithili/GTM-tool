@@ -48,6 +48,7 @@ export function SalesNavCard() {
   };
   return (
     <SettingsCard
+      tour="watchtower-card"
       title="Sales Navigator extension"
       icon={<Compass aria-hidden className="size-4 text-fg-muted" />}
       description="Watchtower runs on each AE's own Sales Navigator when they press Sync. It saves key people to their list at a human pace and reads their newest alerts. It never messages, connects, likes or comments."

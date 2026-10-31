@@ -204,7 +204,7 @@ function CallSession({ target, onClose, next, onAdvance }: Props & { target: Cal
         ) : null}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="order-2 lg:order-1">
-            {p ? <CallBrief prospect={p} options={options} now={now} /> : calleeId ? <Skeleton className="h-40" /> : <p className="text-sm text-fg-muted">Pick who you called to see their brief.</p>}
+            {p ? <div data-tour="call-brief"><CallBrief prospect={p} options={options} now={now} /></div> : calleeId ? <Skeleton className="h-40" /> : <p className="text-sm text-fg-muted">Pick who you called to see their brief.</p>}
           </div>
           <div className="order-1 flex flex-col gap-4 lg:order-2">
             <CallRecorder recorder={recorder} dispositions={options?.dispositions} onUseSuggestion={applySuggestion} />

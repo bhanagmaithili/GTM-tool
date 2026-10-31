@@ -42,7 +42,7 @@ export function NotificationsSection({ canEdit }: SectionProps) {
   return (
     <div className="flex flex-col gap-4">
       {!view.production ? <p className="rounded-lg border border-line bg-tag-amber-bg px-4 py-2.5 text-sm text-tag-amber-fg">This isn't production: chat only reaches allowlisted spaces, and email only allowlisted addresses. Everything else shows as skipped in the log.</p> : null}
-      <SettingsCard title="Delivery" icon={<Mail aria-hidden className="size-4 text-fg-muted" />} description="Whether anything goes out, who stands in when an alert has no owner, and who email comes from." save={editable ? { dirty, saving, onSave: save, onDiscard: discard } : undefined}>
+      <SettingsCard tour="notifications-delivery" title="Delivery" icon={<Mail aria-hidden className="size-4 text-fg-muted" />} description="Whether anything goes out, who stands in when an alert has no owner, and who email comes from." save={editable ? { dirty, saving, onSave: save, onDiscard: discard } : undefined}>
         <SettingRow label="Send notifications" description="Off stops every post and email at once, including what's queued. It's logged as skipped and isn't sent later. A test you press still goes.">
           <Switch checked={!draft.paused} disabled={!editable} label={draft.paused ? "Paused" : "On"} onChange={(on) => patch({ paused: !on })} />
         </SettingRow>

@@ -1,0 +1,150 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { HelpCircle, Play } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+
+import { getGetTrainingQueryKey, laterForRelease, useGetTraining } from "@/shared/api/generated/training/training";
+import type { ReleaseView } from "@/shared/api/generated/model";
+import { Button, Dialog, Popover, PopoverContent, PopoverTrigger } from "@/shared/ui";
+import { forRoute, simulationById } from "./catalog";
+import { useTraining } from "./TrainingProvider";
+
+const SHOWN_THIS_VISIT = "crm.training.shown";
+
+function shownThisVisit(): boolean {
+  try {
+    return window.sessionStorage.getItem(SHOWN_THIS_VISIT) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markShown(): void {
+  try {
+    window.sessionStorage.setItem(SHOWN_THIS_VISIT, "1");
+  } catch {
+    // It'd show once more next page. Nothing breaks.
+  }
+}
+
+/** "What's new": once per login, for what's changed for this person (spec 32.4). */
+export function WhatsNew() {
+  const queryClient = useQueryClient();
+  const { active, run } = useTraining();
+  const { data } = useGetTraining({ query: { enabled: !active, staleTime: 300_000 } });
+  const [release, setRelease] = useState<ReleaseView | null>(null);
+  useEffect(() => {
+    if (!active && data?.whats_new.length && !shownThisVisit()) setRelease(data.whats_new[0]);
+  }, [active, data]);
+  if (!release || !data || active) return null;
+  const close = () => {
+    markShown();
+    setRelease(null);
+  };
+  const later = () => {
+    close();
+    void laterForRelease(release.id).then(() => queryClient.invalidateQueries({ queryKey: getGetTrainingQueryKey() }));
+  };
+  const notes = data.personas.map((who) => release.notes[who]).filter(Boolean);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && later()}
+      title={`What's new: ${release.title}`}
+      footer={
+        <Button variant="ghost" onClick={later}>
+          Later
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3 text-sm text-fg">
+        {notes.map((line) => (
+          <p key={line} className="break-words">
+            {line}
+          </p>
+        ))}
+        <ul className="flex flex-col gap-2">
+          {release.mine.map((id) => {
+            const simulation = simulationById(id);
+            if (!simulation || data.statuses.some((item) => item.simulation_id === id && item.status === "completed")) return null;
+            return (
+              <li key={id} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 flex-1 basis-48 break-words">
+                  {simulation.title} <span className="text-xs text-fg-muted">{simulation.duration_min} min</span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    close();
+                    void run(id, "let_me_try");
+                  }}
+                >
+                  Run the simulation
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Required training for this page: it doesn't block anything (spec 32.4). */
+export function TrainingBanner() {
+  const { pathname } = useLocation();
+  const { active, run } = useTraining();
+  const { data } = useGetTraining({ query: { enabled: !active, staleTime: 300_000 } });
+  if (active || !data) return null;
+  const simulation = forRoute(pathname).find((item) => data.required.includes(item.id));
+  if (!simulation) return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-overlay px-4 py-2 font-ui text-xs text-fg">
+      <span className="min-w-0 flex-1 basis-56 break-words">Run the {simulation.duration_min}-minute simulation before using this page.</span>
+      <Button size="sm" variant="primary" onClick={() => void run(simulation.id, "let_me_try")}>
+        <Play aria-hidden className="size-3.5" /> {simulation.title}
+      </Button>
+    </div>
+  );
+}
+
+/** "?": the simulations for the page you're on (spec 32.5). */
+export function PageHelp() {
+  const { pathname } = useLocation();
+  const { active, run } = useTraining();
+  const [open, setOpen] = useState(false);
+  if (active) return null;
+  const simulations = forRoute(pathname);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="Help for this page" data-tour="page-help">
+          <HelpCircle />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="flex w-72 flex-col gap-2 text-sm">
+        {simulations.length ? (
+          simulations.map((simulation) => (
+            <button
+              key={simulation.id}
+              type="button"
+              className="rounded px-2 py-1.5 text-left break-words hover:bg-surface-overlay"
+              onClick={() => {
+                setOpen(false);
+                void run(simulation.id, "let_me_try");
+              }}
+            >
+              {simulation.title} <span className="text-xs text-fg-muted">{simulation.duration_min} min</span>
+            </button>
+          ))
+        ) : (
+          <p className="px-2 py-1.5 text-fg-muted">There's no walkthrough for this page yet.</p>
+        )}
+        <Link to="/training" onClick={() => setOpen(false)} className="border-t border-line-subtle px-2 pt-2 text-xs text-accent hover:underline">
+          All training
+        </Link>
+      </PopoverContent>
+    </Popover>
+  );
+}

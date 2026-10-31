@@ -62,6 +62,7 @@ const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const SourcingPage = lazy(() => import("@/features/sourcing/SourcingPage"));
 const PlanPage = lazy(() => import("@/features/plan/PlanPage"));
 const InboxPage = lazy(() => import("@/features/inbox/InboxPage"));
+const TrainingLibraryPage = lazy(() => import("@/features/training/TrainingLibraryPage"));
 // The UI kit gallery, in development only: a production build replaces import.meta.env.DEV with
 // false, so this import is dead code and the gallery's chunk is never emitted.
 const UiGallery = import.meta.env.DEV ? lazy(() => import("@/app/gallery/GalleryPage")) : null;
@@ -160,6 +161,7 @@ export default function App() {
                     <Route path="contacts" element={<ProspectsRedirect />} />
                     <Route path="prospecting" element={<ProspectsRedirect />} />
                     <Route path="review-send" element={<ReviewSendPage />} />
+                    <Route path="training" element={<TrainingLibraryPage />} />
                     <Route path="sequences" element={<SequencesPage />} />
                     <Route path="sequences/:id" element={<SequencePage />} />
                     <Route

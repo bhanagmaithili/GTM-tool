@@ -48,7 +48,7 @@ export function AccountAccordion({ accountId, onAction }: { accountId: string; o
         </div>
       ) : null}
       {reviewable ? (
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-subtle px-4 py-2.5 md:px-6">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-subtle px-4 py-2.5 md:px-6" data-tour="research-actions">
           <Button size="sm" variant="ghost" onClick={() => onAction("comment", accountId)}>
             Comment
           </Button>

@@ -1,0 +1,71 @@
+{
+  "id": "admin-settings",
+  "title": "Agents, notifications, credits and the migration",
+  "personas": [
+    "admin"
+  ],
+  "feature": "settings",
+  "spec_sections": [
+    "10",
+    "29",
+    "31"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 4,
+  "sandbox": "settings_admin_v1",
+  "routes": [
+    "/settings/agents",
+    "/settings/notifications",
+    "/settings/migration"
+  ],
+  "summary": "Where an admin connects Studio, controls what gets sent, and watches the migration.",
+  "learned": [
+    "Where the workflow slots are",
+    "Turning silent mode off",
+    "Credit guards and Stop all"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/agents",
+      "target": "job-slots",
+      "text": "Each Studio workflow and agent has a slot here. A workflow needs its webhook pasted in. It's masked, and never shown again.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/settings/notifications",
+      "target": "notifications-delivery",
+      "text": "Intent silent mode is on by default: alerts are kept and shown, and nobody's told. Turn it off here when the team's ready.",
+      "action": "choose",
+      "choices": {
+        "off": {
+          "label": "Turn it off",
+          "toast": {
+            "type": "info",
+            "text": "Silent mode off. New alerts go out. What was stored while silent isn't sent later."
+          },
+          "then": "s3"
+        },
+        "on": {
+          "label": "Leave it on",
+          "then": "s3"
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "route": "/settings/migration",
+      "target": "migration-jobs",
+      "text": "The migration page has one row per job. CRM jobs run by themselves after the snapshot, and Studio jobs wait for Start Studio runs.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "credit-guards",
+      "text": "A budget pauses new batches until the window allows. Going over a stop line stops the job and emails Rakesh and DK.",
+      "action": "next"
+    }
+  ]
+}

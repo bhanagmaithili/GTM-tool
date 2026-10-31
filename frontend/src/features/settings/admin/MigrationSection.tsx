@@ -146,6 +146,7 @@ export function MigrationSection(_props: SectionProps) {
         )}
       </SettingsCard>
       <SettingsCard
+        tour="migration-jobs"
         title="Jobs"
         icon={<Rocket aria-hidden className="size-4 text-fg-muted" />}
         description="M6 to M8 spend credits, so they wait for Start Studio runs."

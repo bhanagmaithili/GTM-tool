@@ -1,0 +1,54 @@
+{
+  "id": "rep-watchtower",
+  "title": "Set up Watchtower",
+  "personas": [
+    "ae"
+  ],
+  "feature": "watchtower",
+  "spec_sections": [
+    "14"
+  ],
+  "release": "v2.4",
+  "version": "v2.4",
+  "duration_min": 2,
+  "sandbox": "settings_rep_v1",
+  "routes": [
+    "/settings/agents"
+  ],
+  "summary": "Watchtower watches your Sales Navigator for changes at your accounts, inside a daily limit.",
+  "learned": [
+    "Installing and syncing it",
+    "The daily save limit",
+    "The Beacon Watch list"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "text": "Install the Watchtower Chrome extension, and sign in with your CRM account.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "text": "Each day it saves up to your limit of people into a Sales Navigator list called Beacon Watch. The limit keeps your LinkedIn account safe.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "text": "Sales Navigator then tells you when those people change jobs or post. Watchtower reads that and turns it into intent signals on your accounts.",
+      "action": "next",
+      "after": {
+        "notify": {
+          "channel": "bell",
+          "title": "Watchtower found a signal",
+          "body": "Sam Hill at Globex changed role."
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "text": "Open it once a day and let it sync. That's all it needs from you.",
+      "action": "next"
+    }
+  ]
+}
