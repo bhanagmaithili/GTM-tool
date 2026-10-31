@@ -12,6 +12,7 @@ from gtm.platform.types import UtcDatetime
 
 class JobView(BaseModel):
     key: str
+    phase: str | None = Field(default=None, description="M2b only: list, check or import.")
     label: str
     what: str
     needs: list[str]
@@ -80,6 +81,69 @@ class WaitingDomain(BaseModel):
     reason: str | None
 
 
+class StartButton(BaseModel):
+    """One of the three that spend credits (spec 31.16). Rakesh only."""
+
+    key: str
+    label: str
+    job: str
+    started_at: UtcDatetime | None
+    can_click: bool
+    why_not: str | None
+
+
+class RepEstimate(BaseModel):
+    name: str
+    skip: int = 0
+    fill: int = 0
+    new: int = 0
+    moltsets_records: int = 0
+    moltsets_phone_tokens: int = 0
+    exa_searches: int = 0
+
+
+class AccountSpend(BaseModel):
+    company_id: uuid.UUID
+    company: str
+    owner: str
+    mode: str
+    moltsets_records: int
+    moltsets_phone_tokens: int
+    exa_searches: int
+
+
+class ProspectingEstimate(BaseModel):
+    """What Rakesh reads before Start prospecting (spec 31.16). The spend is a ceiling, from the per-account guards in 31.10, for what's still to go."""
+
+    eligible: int
+    skip: int
+    fill: int
+    new: int
+    waiting_for_sheet: int
+    moltsets_records: int
+    moltsets_phone_tokens: int
+    moltsets_tokens_left: int | None = None
+    exa_searches: int
+    hours_at_records_budget: float | None
+    days_at_exa_budget: float | None
+    by_rep: list[RepEstimate]
+    largest: list[AccountSpend]
+
+
+class ExistingFolder(BaseModel):
+    link: str = Field(min_length=1, max_length=2000)
+
+
+class ExistingFileChoice(BaseModel):
+    rep_id: uuid.UUID | None = None
+    tabs: dict[str, dict[str, str | None]] = Field(default_factory=dict, description="Each tab to import, with what each of its columns holds.")
+    roles: dict[str, str] = Field(default_factory=dict, description="A tab's job, if it isn't a plain import: fill or tracking.")
+
+
+class ExistingImport(BaseModel):
+    files: dict[str, ExistingFileChoice]
+
+
 class MigrationOverview(BaseModel):
     jobs: list[JobView]
     done_means: list[DoneCheckView]
@@ -96,8 +160,10 @@ class MigrationOverview(BaseModel):
     snapshot_confirmed_at: UtcDatetime | None
     snapshot_confirmed_by: PersonRef | None
     snapshot_note: str | None
-    studio_started_at: UtcDatetime | None
-    can_start_studio: bool
+    starts: list[StartButton]
+    estimate: ProspectingEstimate
+    existing_folder_link: str | None
+    existing_fields: list[str]
     merge_stop_percent: int
     merge_stop_group: int
     merge_stop_cross_domain: bool

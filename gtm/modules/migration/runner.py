@@ -13,10 +13,11 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.migration import dedupe, eligibility, history, history_fields, journal, linkedin, monday_drafts, studio_jobs
+from gtm.integrations.google_workspace import Workspace
+from gtm.modules.migration import dedupe, eligibility, existing_import, history, history_fields, journal, linkedin, monday_drafts, studio_jobs
 from gtm.modules.migration.matching import load_people
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
-from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M2, M3, M4, M5, NOT_STARTED, RUNNING, SHEETS_DUE, SHEETS_LAST, STOPPED
+from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M2, M2B, M3, M4, M5, NOT_STARTED, RUNNING, SHEETS_DUE, SHEETS_LAST, STOPPED
 
 logger = logging.getLogger(__name__)
 BUDGET_SECONDS = 1200
@@ -220,7 +221,7 @@ async def run_eligibility(session: AsyncSession, now: datetime) -> None:
     await session.commit()
 
 
-async def tick(sessions: Any, source: history.HistorySource | None, now: datetime, *, budget: int = BUDGET_SECONDS) -> dict[str, Any]:
+async def tick(sessions: Any, source: history.HistorySource | None, now: datetime, *, budget: int = BUDGET_SECONDS, google: Workspace | None = None) -> dict[str, Any]:
     """One go at everything that's due."""
     deadline = time.monotonic() + budget
     async with sessions() as session:
@@ -229,9 +230,12 @@ async def tick(sessions: Any, source: history.HistorySource | None, now: datetim
         try:
             state = await session.get(_s, 1, populate_existing=True)
             await run_sheets_job(session, now)
-            await run_dedupe(session, state, now, deadline)
-            await run_history(session, source, now, deadline)
-            await run_eligibility(session, now)
+            await existing_import.run(session, google, state, now, deadline)
+            # Mid-import, they'd be counting half of it. They run again once it's in (spec 31.16).
+            if not existing_import.is_importing(await _job(session, M2B)):
+                await run_dedupe(session, state, now, deadline)
+                await run_history(session, source, now, deadline)
+                await run_eligibility(session, now)
             # The history step can roll back after a failed read, which expires what was loaded.
             state = await session.get(_s, 1, populate_existing=True)
             await studio_jobs.reconcile(session, state, now)

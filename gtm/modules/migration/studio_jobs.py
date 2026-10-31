@@ -1,4 +1,4 @@
-"""M6, M7 and M8 (spec 31.7 to 31.10): what spends credits. Nothing here starts until Rakesh clicks Start Studio runs, and the guards can stop it."""
+"""M6, M7 and M8 (spec 31.7 to 31.10, 31.16): what spends credits. Nothing here starts until Rakesh clicks its button, prospecting waits for existing data as well, and the guards can stop it."""
 from __future__ import annotations
 
 import logging
@@ -13,7 +13,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent import schedule as intent_schedule
 from gtm.modules.intent.models import IntentWatchRecord
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
-from gtm.modules.migration import agency, eligibility, guards, journal, unknown_domains
+from gtm.modules.migration import agency, eligibility, guards, journal, starts, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M1, M5, M6, M7, M8, NOT_STARTED, PAUSED_BUDGET, RUNNING, STOPPED
 from gtm.modules.notifications import service as notifications
@@ -52,8 +52,8 @@ def _bump(job: MigrationJobRecord, **values: int) -> None:
     _count(job, **{name: int((job.counts or {}).get(name) or 0) + value for name, value in values.items()})
 
 
-def _can_go(state: MigrationSettingsRecord, job: MigrationJobRecord, now: datetime) -> bool:
-    if job.status == DRY_RUN_DONE and state.studio_started_at is not None:
+def _can_go(started_at: datetime | None, job: MigrationJobRecord, now: datetime) -> bool:
+    if job.status == DRY_RUN_DONE and started_at is not None:
         job.status, job.started_at, job.updated_at = RUNNING, job.started_at or now, now
     return job.status in (RUNNING, PAUSED_BUDGET)
 
@@ -193,7 +193,11 @@ async def run_prospecting(session: AsyncSession, state: MigrationSettingsRecord,
     earlier = await session.get(_j, M5, populate_existing=True)
     if job.status in (NOT_STARTED, DRY_RUN_DONE) and earlier.status == DONE:
         job.report, job.status, job.updated_at = await _prospect_report(session), DRY_RUN_DONE, now
-    if earlier.status != DONE or not _can_go(state, job, now):
+    held = await starts.prospecting_held(session)
+    if held and job.status in (RUNNING, PAUSED_BUDGET):
+        # Someone's undone the import or it's running again. What's in Studio finishes, and nothing new goes.
+        job.stop_reason, job.updated_at = held, now
+    if earlier.status != DONE or held or not _can_go(state.prospecting_started_at, job, now):
         await session.commit()
         return
     if not await _budget_says_go(session, state, job, now):
@@ -253,7 +257,7 @@ async def run_intent(session: AsyncSession, state: MigrationSettingsRecord, now:
     if job.status in (NOT_STARTED, DRY_RUN_DONE):
         job.report = {"agency": sum(1 for _, domain in with_domain if domain), "agency_unknown_domain": sum(1 for _, domain in with_domain if not domain), "baseline": len(await _baseline_rows(session)), "baseline_cap": BASELINE_CAP}
         job.status, job.updated_at = DRY_RUN_DONE, now
-    if not _can_go(state, job, now) or not await _budget_says_go(session, state, job, now):
+    if not _can_go(state.intent_started_at, job, now) or not await _budget_says_go(session, state, job, now):
         await session.commit()
         return
     slot = await _ready_slot(session, INTENT_SLOT)
@@ -306,7 +310,7 @@ async def run_domains(session: AsyncSession, state: MigrationSettingsRecord, now
     companies = await unknown_domains.unknown(session)
     if job.status in (NOT_STARTED, DRY_RUN_DONE):
         job.report, job.status, job.updated_at = {**(job.report or {}), "unknown_domains": len(companies)}, DRY_RUN_DONE, now
-    if not _can_go(state, job, now) or not await _budget_says_go(session, state, job, now):
+    if not _can_go(state.resourcing_started_at, job, now) or not await _budget_says_go(session, state, job, now):
         await session.commit()
         return
     slot = await _ready_slot(session, RESEARCH_SLOT)

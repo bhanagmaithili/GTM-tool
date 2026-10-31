@@ -64,6 +64,16 @@ class DriveFile:
 
 
 @dataclass(frozen=True)
+class DriveEntry:
+    """A file somewhere under a folder. Its path says where, for people reading a list of them."""
+
+    id: str
+    name: str
+    mime: str
+    path: str
+
+
+@dataclass(frozen=True)
 class CellNote:
     tab: str
     cell: str
@@ -74,6 +84,8 @@ class Workspace(Protocol):
     async def modified_time(self, user_id: uuid.UUID, file_id: str) -> str | None: ...
     async def read_sheet(self, user_id: uuid.UUID, file_id: str) -> Sheet: ...
     async def link_opens(self, user_id: uuid.UUID, url: str) -> bool: ...
+    async def list_folder(self, user_id: uuid.UUID, folder_id: str) -> list[DriveEntry]: ...
+    async def download(self, user_id: uuid.UUID, file_id: str) -> bytes: ...
     async def create_folder(self, user_id: uuid.UUID, name: str, parent_id: str | None) -> DriveFile: ...
     async def share_with_editors(self, user_id: uuid.UUID, file_id: str, emails: list[str]) -> None: ...
     async def copy_file(self, user_id: uuid.UUID, file_id: str, name: str, parent_id: str | None) -> DriveFile: ...
@@ -95,6 +107,8 @@ def file_id_of(url_or_id: str | None) -> str | None:
         return value
     parsed = urlparse(value)
     parts = [part for part in parsed.path.split("/") if part]
+    if "folders" in parts and parts.index("folders") + 1 < len(parts):
+        return parts[parts.index("folders") + 1]
     if "d" in parts and parts.index("d") + 1 < len(parts):
         found = parts[parts.index("d") + 1]
         return None if found == "e" else found
@@ -190,6 +204,37 @@ class GoogleWorkspace:
         except httpx.HTTPError:
             return False
         return response.status_code < 400
+
+    async def list_folder(self, user_id: uuid.UUID, folder_id: str) -> list[DriveEntry]:
+        """Every file under a folder, including its subfolders and what its shortcuts point at. Trashed ones aren't listed."""
+        found: list[DriveEntry] = []
+        waiting = [(folder_id, "")]
+        seen = {folder_id}
+        while waiting:
+            current, prefix = waiting.pop(0)
+            page_token = None
+            while True:
+                params = {"q": f"'{current}' in parents and trashed = false", "fields": "nextPageToken,files(id,name,mimeType,shortcutDetails(targetId,targetMimeType))", "pageSize": "200", "supportsAllDrives": "true", "includeItemsFromAllDrives": "true", **({"pageToken": page_token} if page_token else {})}
+                body = (await self._call(user_id, "GET", f"{DRIVE}/files", "listing a folder", params=params)).json()
+                for item in body.get("files", []):
+                    # A shortcut stands for the file it points at, under its own name.
+                    target = item.get("shortcutDetails") or {}
+                    file_id, mime = target.get("targetId") or item["id"], target.get("targetMimeType") or item.get("mimeType", "")
+                    if file_id in seen:
+                        continue
+                    seen.add(file_id)
+                    if mime == FOLDER_MIME:
+                        waiting.append((file_id, f"{prefix}{item['name']}/"))
+                    else:
+                        found.append(DriveEntry(id=file_id, name=item["name"], mime=mime, path=f"{prefix}{item['name']}"))
+                page_token = body.get("nextPageToken")
+                if not page_token:
+                    break
+        return found
+
+    async def download(self, user_id: uuid.UUID, file_id: str) -> bytes:
+        response = await self._call(user_id, "GET", f"{DRIVE}/files/{file_id}", "reading a file", params={"alt": "media", "supportsAllDrives": "true"})
+        return response.content
 
     async def create_folder(self, user_id: uuid.UUID, name: str, parent_id: str | None) -> DriveFile:
         metadata = {"name": name, "mimeType": FOLDER_MIME, **({"parents": [parent_id]} if parent_id else {})}

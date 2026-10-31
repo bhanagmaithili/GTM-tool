@@ -26,6 +26,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from gtm.platform.errors import Unprocessable
 from gtm.platform.identity import UserRecord
+from tests.gtm.migration_helpers import everything_started
 from tests.gtm.factories import make_account, make_prospect, make_user
 from tests.gtm.test_gtm_outreach import make_inbox, rep_actor
 
@@ -90,7 +91,7 @@ async def started(session, *, go: bool = True) -> Actor:
     await service.confirm_snapshot(session, admin, SnapshotConfirm(note="Backup"), NOW - timedelta(hours=30))
     await service.change_settings(session, admin, MigrationSettingsChange(merge_stop_percent=100), NOW)
     if go:
-        await service.start_studio(session, admin, NOW)
+        await everything_started(session, admin, NOW)
     return admin
 
 
@@ -291,13 +292,17 @@ async def test_drafts_wait_for_the_click_and_sunday_night(db_session):
     state = await service.settings_of(db_session)
     await monday_drafts.run_drafts(db_session, state, NOW)
     assert (await job(db_session, "M10")).status == "dry_run_done" and (await job(db_session, "M10")).report["would_enroll"] == 2 and await _enrolled(db_session, ids[0]) is None
-    await service.start_studio(db_session, admin, NOW)
+    await everything_started(db_session, admin, NOW)
     state = await service.settings_of(db_session)
     early = DRAFTS_AT - timedelta(hours=1)
     await monday_drafts.run_drafts(db_session, state, early)
     assert await _enrolled(db_session, ids[0]) is None  # Prospecting's still going, and it isn't Sunday night.
     await monday_drafts.run_drafts(db_session, state, NOW)
-    assert (await _enrolled(db_session, ids[0])) is not None and (await job(db_session, "M10")).status == "done"
+    # Sunday night: what's ready goes, and it stays open for the accounts prospecting hasn't reached yet.
+    assert (await _enrolled(db_session, ids[0])) is not None and (await job(db_session, "M10")).status == "running"
+    await db_session.execute(text("UPDATE migration_job SET status = 'done' WHERE key = 'M7'"))
+    await monday_drafts.run_drafts(db_session, state, NOW)
+    assert (await job(db_session, "M10")).status == "done"
 
 
 async def test_it_can_go_early_once_prospecting_and_linkedin_are_done(db_session):

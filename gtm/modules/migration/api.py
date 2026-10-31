@@ -7,7 +7,7 @@ import uuid
 from fastapi import APIRouter, File, Form, UploadFile
 
 from gtm.modules.migration import agency, service, sheet_service
-from gtm.modules.migration.schemas import AssignAgencyAccount, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm
+from gtm.modules.migration.schemas import AssignAgencyAccount, ExistingFolder, ExistingImport, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm
 from gtm.modules.migration.sheets import MAX_BYTES
 from gtm.platform.errors import Unprocessable
 from gtm.platform.auth import CurrentActor
@@ -28,9 +28,10 @@ async def confirm_migration_snapshot(body: SnapshotConfirm, session: DbSession, 
     return await service.confirm_snapshot(session, actor, body, utc_now_naive())
 
 
-@router.post("/start-studio", response_model=MigrationOverview)
-async def start_migration_studio_runs(session: DbSession, actor: CurrentActor) -> MigrationOverview:
-    return await service.start_studio(session, actor, utc_now_naive())
+@router.post("/start/{which}", response_model=MigrationOverview)
+async def start_migration_run(which: str, session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    """Rakesh only: intent (M6), resourcing (M8) or prospecting (M7). Prospecting also needs existing data imported first (spec 31.16)."""
+    return await service.start_run(session, actor, which, utc_now_naive())
 
 
 @router.put("/settings", response_model=MigrationOverview)
@@ -127,6 +128,17 @@ async def revisit_agency_account(row_id: uuid.UUID, body: RevisitAgencyAccount, 
 @router.put("/linkedin", response_model=MigrationOverview)
 async def save_migration_linkedin(body: LinkedInSetup, session: DbSession, actor: CurrentActor) -> MigrationOverview:
     return await service.save_linkedin(session, actor, body, utc_now_naive())
+
+
+@router.post("/existing-folder", response_model=MigrationOverview)
+async def read_existing_data_folder(body: ExistingFolder, session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    """The Drive folder for M2b. The worker lists what's in it on its next tick (spec 31.16)."""
+    return await service.read_existing_folder(session, actor, body, utc_now_naive())
+
+
+@router.post("/existing-folder/import", response_model=MigrationOverview)
+async def import_existing_data_folder(body: ExistingImport, session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    return await service.import_existing_folder(session, actor, body, utc_now_naive())
 
 
 @router.post("/stop-all", response_model=MigrationOverview)

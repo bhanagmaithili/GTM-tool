@@ -9,11 +9,7 @@ import { AccountSearch } from "@/features/prospects/AccountSearch";
 import { formatDateTime } from "@/shared/lib/format";
 import { Button, Dialog, Field, Select, toast } from "@/shared/ui";
 import { SettingsCard } from "@/features/settings/ui/SettingsCard";
-
-const FIELD_LABELS: Record<string, string> = {
-  first_name: "First name", last_name: "Last name", full_name: "Full name", title: "Title", company: "Company", domain: "Domain or website", linkedin_company_url: "Company LinkedIn",
-  email: "Email", phone: "Phone", mobile: "Mobile", linkedin_url: "LinkedIn", location: "Location", status: "Status", notes: "Notes", last_contacted: "Last contacted",
-}; // prettier-ignore
+import { FIELD_LABELS } from "./migrationFields";
 
 type Mappings = Record<string, Record<string, string | null>>;
 
@@ -203,7 +199,7 @@ export function MigrationSheets({ view, confirmed }: { view: MigrationOverview; 
           </ul>
         ) : null}
       </SettingsCard>
-      <SettingsCard title="Rows waiting for a company" icon={<FileSpreadsheet aria-hidden className="size-4 text-fg-muted" />} description={`${view.unmatched_total} from sheets and Instantly. No company is created for these: choose one or discard them.`}>
+      <SettingsCard title="Rows waiting for a company" icon={<FileSpreadsheet aria-hidden className="size-4 text-fg-muted" />} description={`${view.unmatched_total} from sheets and Instantly. Each says why it's waiting: choose a company or discard it.`}>
         {view.unmatched.length ? (
           <ul className="divide-y divide-line-subtle">
             {view.unmatched.map((row) => (

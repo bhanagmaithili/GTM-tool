@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle import ladder, store
 from gtm.modules.dealcycle.models import DealStateRecord
-from gtm.modules.dealcycle.vocabulary import HELD_STAGE, ITEM_QUALIFIED, LOST, LOST_STAGE, NOT_QUALIFIED_STAGES, QUALIFIED_STAGE, QUALIFY_BUSINESS_DAYS
+from gtm.modules.dealcycle.vocabulary import HELD_STAGE, IMPORTED_SOURCE, ITEM_QUALIFIED, LOST, LOST_STAGE, NOT_QUALIFIED_STAGES, QUALIFIED_STAGE, QUALIFY_BUSINESS_DAYS
 from gtm.modules.deals import stage_notes
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.platform.auth import Actor
@@ -92,7 +92,7 @@ async def scan_held_by_hand(session: AsyncSession, started_at: datetime | None, 
     if started_at is None:
         return 0
     known = select(DealStateRecord.deal_id).where(DealStateRecord.qualified_status.is_not(None))
-    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage == HELD_STAGE, DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.id.not_in(known)).limit(50))).all()
+    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage == HELD_STAGE, DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.source.is_distinct_from(IMPORTED_SOURCE), DealRecord.id.not_in(known)).limit(50))).all()
     for deal in deals:
         await start_qualifying(session, deal, deal.stage_entered_at or now)
     return len(deals)
@@ -103,7 +103,7 @@ async def scan_lost(session: AsyncSession, started_at: datetime | None, now: dat
     if started_at is None:
         return 0
     asked = select(DealStateRecord.deal_id).where(DealStateRecord.loss_requested_at.is_not(None))
-    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage == LOST_STAGE, DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.id.not_in(asked)).limit(20))).all()
+    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage == LOST_STAGE, DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.source.is_distinct_from(IMPORTED_SOURCE), DealRecord.id.not_in(asked)).limit(20))).all()
     queued = 0
     for deal in deals:
         if await store.queue_run(session, deal, LOST, now) is not None:

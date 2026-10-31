@@ -25,8 +25,16 @@ class MigrationSettingsRecord(Base):
     tick_until: Mapped[datetime | None] = mapped_column(DateTime)
     # Pasted on Settings → Migration, sealed, and never sent back.
     heyreach_key_sealed: Mapped[str | None] = mapped_column(Text)
-    studio_started_at: Mapped[datetime | None] = mapped_column(DateTime)
-    studio_started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # One button per kind of Studio job, as each spends something different (spec 31.16).
+    intent_started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    intent_started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    resourcing_started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    resourcing_started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    prospecting_started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    prospecting_started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # The Drive folder for M2b, and whose Google account reads it.
+    existing_folder_link: Mapped[str | None] = mapped_column(Text)
+    existing_reader_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     merge_stop_percent: Mapped[int] = mapped_column(Integer, default=25)
     merge_stop_group: Mapped[int] = mapped_column(Integer, default=5)
     merge_stop_cross_domain: Mapped[bool] = mapped_column(Boolean, default=True)

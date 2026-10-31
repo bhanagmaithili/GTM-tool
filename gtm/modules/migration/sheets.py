@@ -1,4 +1,4 @@
-"""Reading a rep's sheet (spec 31.4): tabs, which column is which, and the rows. Nothing here is kept as a file."""
+"""Reading a sheet (spec 31.4, 31.16): tabs, which column is which, and the rows. Nothing here is kept as a file."""
 from __future__ import annotations
 
 import csv
@@ -9,14 +9,22 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
+import phonenumbers
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
 from gtm.platform.errors import Unprocessable
 
 MAX_BYTES = 25 * 1024 * 1024
+# The folder's read from Drive by the worker, not sent through a browser, and it holds everything Beacon has.
+MAX_FOLDER_BYTES = 150 * 1024 * 1024
 MAX_ROWS = 100_000
-FIELDS = ("first_name", "last_name", "full_name", "title", "company", "domain", "linkedin_company_url", "email", "phone", "mobile", "linkedin_url", "location", "status", "notes", "last_contacted")
+FIELDS = ("first_name", "last_name", "full_name", "title", "company", "domain", "linkedin_company_url", "email", "email_status", "phone", "mobile", "linkedin_url", "location", "status", "notes", "last_contacted")
+# Stored, but never written to (handoff log, 2026-10-31).
+PERSONAL_MAIL = frozenset({"gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "pm.me", "gmx.com", "mail.com"})
+_BLANKS = frozenset({"not revealed", "n/a", "na", "-", "--", "none", "null"})
+# What only the existing-data folder holds (spec 31.16): rows there can be companies and deals too.
+EXISTING_FIELDS = (*FIELDS, "phone_2", "owner", "deal_name", "deal_stage", "deal_amount", "deal_close_date", "deal_next_step", "company_industry", "company_employees", "company_hq")
 # In order: the first that fits a header wins, so a more specific one comes before a looser one.
 _HEADERS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((name, re.compile(pattern)) for name, pattern in (
     ("linkedin_company_url", r"^(company|account|organi[sz]ation).*linkedin|linkedin.*(company|account|organi[sz]ation)"),
@@ -27,6 +35,7 @@ _HEADERS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((name, re.compile(patt
     ("domain", r"domain|website|^web$|^url$|company url|site"),
     ("company", r"^(company|account|organi[sz]ation|employer|business)( ?name)?$"),
     ("title", r"title|designation|^role$|^position$|^job$"),
+    ("email_status", r"e-?mail.*(status|valid|verif|quality|grade|deliver|bounce)"),
     ("email", r"e-?mail"),
     ("mobile", r"mobile|^cell|cell phone"),
     ("phone", r"phone|^tel|contact number|^number$|direct"),
@@ -34,6 +43,20 @@ _HEADERS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((name, re.compile(patt
     ("last_contacted", r"last.*(contact|touch|email|call|reach)|contacted (on|date)"),
     ("status", r"status|stage|outcome|disposition"),
     ("notes", r"notes?|comments?|remarks?"),
+))  # fmt: skip
+
+
+_EXISTING_HEADERS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((name, re.compile(pattern)) for name, pattern in (
+    ("phone_2", r"phone ?2|(second|other|alt|alternate|corporate|company) phone"),
+    ("deal_name", r"^(deal|opportunity|opp)( ?name)?$"),
+    ("deal_stage", r"^(deal |pipeline |opportunity )?stage$"),
+    ("deal_amount", r"^(deal )?(amount|value|acv|arr)$|deal (amount|value|size)"),
+    ("deal_close_date", r"close ?date|expected close"),
+    ("deal_next_step", r"next ?step"),
+    ("owner", r"owner|^(ae|sdr|rep)( name| email)?$|^assigned( to)?$|sales ?rep|account exec"),
+    ("company_industry", r"^(company )?(industry|sector|vertical)$"),
+    ("company_employees", r"employee|headcount|company size|^size$"),
+    ("company_hq", r"headquarter|^hq$|company (location|city|country)"),
 ))  # fmt: skip
 
 
@@ -53,20 +76,21 @@ def _clean_header(value: Any) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
-def detect(headers: list[str]) -> dict[str, str | None]:
+def detect(headers: list[str], *, existing: bool = False) -> dict[str, str | None]:
     """Which field each header holds. Each field goes to its first column; what's left is kept as extra (spec 31.4)."""
+    patterns = (*_EXISTING_HEADERS, *_HEADERS) if existing else _HEADERS
     taken: set[str] = set()
     found: dict[str, str | None] = {}
     for header in headers:
         plain = re.sub(r"[_\-]+", " ", header).strip().lower()
-        match = next((name for name, pattern in _HEADERS if name not in taken and pattern.search(plain)), None)
+        match = next((name for name, pattern in patterns if name not in taken and pattern.search(plain)), None)
         found[header] = match
         if match:
             taken.add(match)
     return found
 
 
-def _tab_from(name: str, rows: list[list[Any]]) -> Tab | None:
+def tab_from(name: str, rows: list[list[Any]]) -> Tab | None:
     """The header is the first row that looks like one, as sheets often start with a title or blank lines."""
     filled = [(index, row) for index, row in enumerate(rows) if any(str(cell or "").strip() for cell in row)]
     if not filled:
@@ -93,7 +117,7 @@ def _read_csv(data: bytes) -> list[Tab]:
         decoded = data.decode("latin-1")
     sample = decoded[:4096]
     delimiter = ";" if sample.count(";") > sample.count(",") and sample.count(";") > sample.count("\t") else "\t" if sample.count("\t") > sample.count(",") else ","
-    tab = _tab_from("Sheet", list(csv.reader(io.StringIO(decoded), delimiter=delimiter))[:MAX_ROWS])
+    tab = tab_from("Sheet", list(csv.reader(io.StringIO(decoded), delimiter=delimiter))[:MAX_ROWS])
     return [tab] if tab else []
 
 
@@ -106,7 +130,7 @@ def _read_xlsx(data: bytes) -> list[Tab]:
     try:
         for sheet in book.worksheets:
             rows = [list(row) for _, row in zip(range(MAX_ROWS), sheet.iter_rows(values_only=True), strict=False)]
-            tab = _tab_from(sheet.title, rows)
+            tab = tab_from(sheet.title, rows)
             if tab:
                 tabs.append(tab)
     finally:
@@ -114,10 +138,10 @@ def _read_xlsx(data: bytes) -> list[Tab]:
     return tabs
 
 
-def read(file_name: str, data: bytes) -> list[Tab]:
+def read(file_name: str, data: bytes, *, max_bytes: int = MAX_BYTES) -> list[Tab]:
     lower = file_name.lower()
-    if len(data) > MAX_BYTES:
-        raise Unprocessable("That file's over 25 MB.")
+    if len(data) > max_bytes:
+        raise Unprocessable(f"That file's over {max_bytes // (1024 * 1024)} MB.")
     if lower.endswith((".xlsx", ".xlsm")):
         tabs = _read_xlsx(data)
     elif lower.endswith((".csv", ".tsv", ".txt")):
@@ -136,7 +160,40 @@ def cell_text(value: Any) -> str:
         return value.isoformat()
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
-    return str(value).strip()
+    text = str(value).strip()
+    return "" if text.lower() in _BLANKS else text
+
+
+def phone_number(value: str) -> tuple[str, bool]:
+    """The number, and whether it's marked as a direct line ("d+1 555..."). One with its country code but no plus gets the plus. What can't be read stays as written."""
+    text = value.strip()
+    direct = text.lower().startswith("d+")
+    if direct:
+        text = text[1:]
+    digits = re.sub(r"\D", "", text)
+    candidate = text if text.startswith("+") else f"+{digits}" if len(digits) >= 11 else None
+    if candidate:
+        try:
+            parsed = phonenumbers.parse(candidate, None)
+            if phonenumbers.is_possible_number(parsed):
+                return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164), direct
+        except phonenumbers.NumberParseException:
+            pass
+    return text, direct
+
+
+def email_verdict(stated: str) -> tuple[str | None, str]:
+    """A stated email status as the CRM's own, with its grade. One it can't read still counts as stated nothing, so a B."""
+    plain = re.sub(r"[^a-z]+", " ", (stated or "").lower()).strip()
+    if plain in ("a", "b", "c", "d", "f"):
+        return None, plain.upper()
+    if re.search(r"\b(invalid|bounced?|undeliverable|hard bounce|do not send)\b", plain):
+        return "bounced", "F"
+    if re.search(r"\b(risky|catch ?all|accept all|unverifiable)\b", plain):
+        return "unknown", "C"
+    if re.search(r"\b(valid|verified|deliverable|good|ok)\b", plain):
+        return "valid", "A"
+    return None, "B"
 
 
 def when(value: Any) -> datetime | None:

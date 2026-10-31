@@ -14,7 +14,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle import store, tell, zones
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, NOT_QUALIFIED_STAGES, REPLY, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, NOT_QUALIFIED_STAGES, REPLY, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.platform.identity import UserRecord
@@ -98,7 +98,7 @@ async def scan_moved_to_demo(session: AsyncSession, started_at: datetime | None,
     """A deal someone moved to Demo scheduled before any invite turned up still gets its brief and intro. Once, and nothing from before the deal cycle."""
     if started_at is None:
         return 0
-    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage == FIRST_DEAL_STAGE, DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.id.not_in(select(_s.deal_id)), DealRecord.id.not_in(select(DealStateRecord.deal_id).where(DealStateRecord.moved_brief_at.is_not(None)))).limit(BATCH))).all()
+    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage == FIRST_DEAL_STAGE, DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.source.is_distinct_from(IMPORTED_SOURCE), DealRecord.id.not_in(select(_s.deal_id)), DealRecord.id.not_in(select(DealStateRecord.deal_id).where(DealStateRecord.moved_brief_at.is_not(None)))).limit(BATCH))).all()
     queued = 0
     for deal in deals:
         if await store.queue_run(session, deal, BOOKED, now) is not None:

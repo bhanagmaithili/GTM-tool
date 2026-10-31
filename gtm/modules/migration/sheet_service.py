@@ -7,7 +7,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.migration import journal, service, sheet_import, sheets
+from gtm.modules.migration import existing_rows, journal, service, sheet_import, sheets
 from gtm.modules.migration.matching import Index, load_people
 from gtm.modules.migration.models import MigrationJobRecord, MigrationUnmatchedRowRecord
 from gtm.modules.migration.records import load_companies
@@ -93,7 +93,14 @@ async def _place_row(session: AsyncSession, actor: Actor, row: _u, company_id: u
     batch = await journal.open_batch(session, M2, f"{actor.name} placed a {row.file_name or 'sheet'} row", actor.user_id, now)
     tally = sheet_import.Tally()
     sheet = sheet_import.Sheet(session, batch, row.rep_id, rep.name if rep else (row.file_name or "Sheet"), row.file_name or "Sheet", row.tab or "", companies, Index(await load_people(session)), tally, now)
-    await sheet_import.take_row(sheet, parsed, row.row_number, company=company)
+    if parsed.origin == existing_rows.ORIGIN:
+        # It came from the existing-data folder, so it goes back in the same way, with its deal.
+        if row.rep_id is None:
+            sheet.source, sheet.detail = existing_rows.SOURCE, f"{row.file_name}/{row.tab}"
+        sheet.tally = tally = existing_rows.Tally()
+        await existing_rows.take_row(sheet, await existing_rows.load_book(session), parsed, row.row_number, company=company)
+    else:
+        await sheet_import.take_row(sheet, parsed, row.row_number, company=company)
     batch.counts = asdict(tally)
     if tally.unmatched:
         # It's still waiting: the row it would have added again is this one.

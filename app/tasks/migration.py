@@ -41,13 +41,25 @@ async def _run() -> dict:
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
 
+    from app.tasks.deal_cycle import ConnectionTokens
+    from gtm.integrations.google_workspace import GoogleWorkspace
     from gtm.modules.migration.runner import tick
 
     db = create_async_engine(settings.DATABASE_URL, echo=False)
     sessions = sessionmaker(db, class_=AsyncSession, expire_on_commit=False)
     client = InstantlyClient()
+
+    class Tokens:
+        """Its own short session, as a refreshed token has to be saved whatever the job's transaction goes on to do."""
+
+        async def access_token(self, user_id) -> str:
+            async with sessions() as session:
+                token = await ConnectionTokens(session).access_token(user_id)
+                await session.commit()
+                return token
+
     try:
-        return await tick(sessions, None if client.is_mock else _InstantlyHistory(client), datetime.utcnow())
+        return await tick(sessions, None if client.is_mock else _InstantlyHistory(client), datetime.utcnow(), google=GoogleWorkspace(Tokens()))
     finally:
         await db.dispose()
 

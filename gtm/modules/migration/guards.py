@@ -46,6 +46,12 @@ async def _used_since(session: AsyncSession, since: datetime, name: str) -> int:
     return sum(number((row.usage or {}).get(name)) for row in rows)
 
 
+async def tokens_left(session: AsyncSession) -> int | None:
+    """The last count Studio reported, if it has."""
+    latest = await session.scalar(_LATEST_TOKENS, {"key": TOKENS_LEFT})
+    return number(latest.get(TOKENS_LEFT)) if latest is not None else None
+
+
 async def out_of_room(session: AsyncSession, state: MigrationSettingsRecord, now: datetime) -> str | None:
     """Why no new batch can start right now. Running batches finish, and the job picks up when the window allows."""
     budgets = budgets_of(state)

@@ -2030,6 +2030,50 @@
         "title": "AccountSignals",
         "type": "object"
       },
+      "AccountSpend": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "exa_searches": {
+            "title": "Exa Searches",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "moltsets_phone_tokens": {
+            "title": "Moltsets Phone Tokens",
+            "type": "integer"
+          },
+          "moltsets_records": {
+            "title": "Moltsets Records",
+            "type": "integer"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "company",
+          "owner",
+          "mode",
+          "moltsets_records",
+          "moltsets_phone_tokens",
+          "exa_searches"
+        ],
+        "title": "AccountSpend",
+        "type": "object"
+      },
       "AccountSummary": {
         "properties": {
           "engaged": {
@@ -12740,6 +12784,81 @@
         "title": "ExclusionWindows",
         "type": "object"
       },
+      "ExistingFileChoice": {
+        "properties": {
+          "rep_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep Id"
+          },
+          "roles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "A tab's job, if it isn't a plain import: fill or tracking.",
+            "title": "Roles",
+            "type": "object"
+          },
+          "tabs": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "description": "Each tab to import, with what each of its columns holds.",
+            "title": "Tabs",
+            "type": "object"
+          }
+        },
+        "title": "ExistingFileChoice",
+        "type": "object"
+      },
+      "ExistingFolder": {
+        "properties": {
+          "link": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "title": "ExistingFolder",
+        "type": "object"
+      },
+      "ExistingImport": {
+        "properties": {
+          "files": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ExistingFileChoice"
+            },
+            "title": "Files",
+            "type": "object"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "ExistingImport",
+        "type": "object"
+      },
       "Exit": {
         "properties": {
           "after": {
@@ -15917,6 +16036,18 @@
             },
             "title": "Needs",
             "type": "array"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "M2b only: list, check or import.",
+            "title": "Phase"
           },
           "report": {
             "additionalProperties": true,
@@ -20521,10 +20652,6 @@
             "title": "Budgets",
             "type": "object"
           },
-          "can_start_studio": {
-            "title": "Can Start Studio",
-            "type": "boolean"
-          },
           "done_means": {
             "items": {
               "$ref": "#/components/schemas/DoneCheckView"
@@ -20535,6 +20662,27 @@
           "drafts_per_rep_per_day": {
             "title": "Drafts Per Rep Per Day",
             "type": "integer"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/ProspectingEstimate"
+          },
+          "existing_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Existing Fields",
+            "type": "array"
+          },
+          "existing_folder_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Folder Link"
           },
           "failed_accounts": {
             "items": {
@@ -20622,17 +20770,12 @@
             ],
             "title": "Snapshot Note"
           },
-          "studio_started_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Studio Started At"
+          "starts": {
+            "items": {
+              "$ref": "#/components/schemas/StartButton"
+            },
+            "title": "Starts",
+            "type": "array"
           },
           "unmatched": {
             "items": {
@@ -20669,8 +20812,10 @@
           "snapshot_confirmed_at",
           "snapshot_confirmed_by",
           "snapshot_note",
-          "studio_started_at",
-          "can_start_studio",
+          "starts",
+          "estimate",
+          "existing_folder_link",
+          "existing_fields",
           "merge_stop_percent",
           "merge_stop_group",
           "merge_stop_cross_domain",
@@ -26765,6 +26910,106 @@
         "title": "ProspectSummary",
         "type": "object"
       },
+      "ProspectingEstimate": {
+        "description": "What Rakesh reads before Start prospecting (spec 31.16). The spend is a ceiling, from the per-account guards in 31.10, for what's still to go.",
+        "properties": {
+          "by_rep": {
+            "items": {
+              "$ref": "#/components/schemas/RepEstimate"
+            },
+            "title": "By Rep",
+            "type": "array"
+          },
+          "days_at_exa_budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days At Exa Budget"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "exa_searches": {
+            "title": "Exa Searches",
+            "type": "integer"
+          },
+          "fill": {
+            "title": "Fill",
+            "type": "integer"
+          },
+          "hours_at_records_budget": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours At Records Budget"
+          },
+          "largest": {
+            "items": {
+              "$ref": "#/components/schemas/AccountSpend"
+            },
+            "title": "Largest",
+            "type": "array"
+          },
+          "moltsets_phone_tokens": {
+            "title": "Moltsets Phone Tokens",
+            "type": "integer"
+          },
+          "moltsets_records": {
+            "title": "Moltsets Records",
+            "type": "integer"
+          },
+          "moltsets_tokens_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moltsets Tokens Left"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "skip": {
+            "title": "Skip",
+            "type": "integer"
+          },
+          "waiting_for_sheet": {
+            "title": "Waiting For Sheet",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "eligible",
+          "skip",
+          "fill",
+          "new",
+          "waiting_for_sheet",
+          "moltsets_records",
+          "moltsets_phone_tokens",
+          "exa_searches",
+          "hours_at_records_budget",
+          "days_at_exa_budget",
+          "by_rep",
+          "largest"
+        ],
+        "title": "ProspectingEstimate",
+        "type": "object"
+      },
       "Publish": {
         "properties": {
           "note": {
@@ -28456,6 +28701,49 @@
           "required_by"
         ],
         "title": "ReleaseView",
+        "type": "object"
+      },
+      "RepEstimate": {
+        "properties": {
+          "exa_searches": {
+            "default": 0,
+            "title": "Exa Searches",
+            "type": "integer"
+          },
+          "fill": {
+            "default": 0,
+            "title": "Fill",
+            "type": "integer"
+          },
+          "moltsets_phone_tokens": {
+            "default": 0,
+            "title": "Moltsets Phone Tokens",
+            "type": "integer"
+          },
+          "moltsets_records": {
+            "default": 0,
+            "title": "Moltsets Records",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new": {
+            "default": 0,
+            "title": "New",
+            "type": "integer"
+          },
+          "skip": {
+            "default": 0,
+            "title": "Skip",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RepEstimate",
         "type": "object"
       },
       "RepSheets": {
@@ -34354,6 +34642,60 @@
           "role"
         ],
         "title": "Stakeholder",
+        "type": "object"
+      },
+      "StartButton": {
+        "description": "One of the three that spend credits (spec 31.16). Rakesh only.",
+        "properties": {
+          "can_click": {
+            "title": "Can Click",
+            "type": "boolean"
+          },
+          "job": {
+            "title": "Job",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "job",
+          "started_at",
+          "can_click",
+          "why_not"
+        ],
+        "title": "StartButton",
         "type": "object"
       },
       "StartCampaign": {
@@ -46444,6 +46786,89 @@
         ]
       }
     },
+    "/api/v2/migration/existing-folder": {
+      "post": {
+        "description": "The Drive folder for M2b. The worker lists what's in it on its next tick (spec 31.16).",
+        "operationId": "read_existing_data_folder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExistingFolder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Existing Data Folder",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/existing-folder/import": {
+      "post": {
+        "operationId": "import_existing_data_folder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExistingImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Existing Data Folder",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
     "/api/v2/migration/jobs/{key}/resume": {
       "post": {
         "operationId": "resume_migration_job",
@@ -46758,9 +47183,21 @@
         ]
       }
     },
-    "/api/v2/migration/start-studio": {
+    "/api/v2/migration/start/{which}": {
       "post": {
-        "operationId": "start_migration_studio_runs",
+        "description": "Rakesh only: intent (M6), resourcing (M8) or prospecting (M7). Prospecting also needs existing data imported first (spec 31.16).",
+        "operationId": "start_migration_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "which",
+            "required": true,
+            "schema": {
+              "title": "Which",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -46771,9 +47208,19 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
-        "summary": "Start Migration Studio Runs",
+        "summary": "Start Migration Run",
         "tags": [
           "migration"
         ]

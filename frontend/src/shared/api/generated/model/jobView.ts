@@ -7,6 +7,7 @@
 import type { JobViewCounts } from './jobViewCounts';
 import type { JobViewCredits } from './jobViewCredits';
 import type { JobViewFinishedAt } from './jobViewFinishedAt';
+import type { JobViewPhase } from './jobViewPhase';
 import type { JobViewReport } from './jobViewReport';
 import type { JobViewStartedAt } from './jobViewStartedAt';
 import type { JobViewStopReason } from './jobViewStopReason';
@@ -20,6 +21,8 @@ export interface JobView {
   key: string;
   label: string;
   needs: string[];
+  /** M2b only: list, check or import. */
+  phase?: JobViewPhase;
   report: JobViewReport;
   started_at: JobViewStartedAt;
   status: string;

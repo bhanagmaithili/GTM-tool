@@ -11,7 +11,7 @@
     "31"
   ],
   "release": "v2.4",
-  "version": "v2.4",
+  "version": "v3.2",
   "duration_min": 4,
   "sandbox": "settings_admin_v1",
   "routes": [
@@ -58,7 +58,25 @@
       "id": "s3",
       "route": "/settings/migration",
       "target": "migration-jobs",
-      "text": "The migration page has one row per job. CRM jobs run by themselves after the snapshot, and Studio jobs wait for Start Studio runs.",
+      "text": "The migration page has one row per job. CRM jobs run by themselves after the snapshot, and Studio jobs wait for their own start buttons.",
+      "action": "next"
+    },
+    {
+      "id": "s3b",
+      "target": "migration-existing",
+      "text": "Paste the folder of existing data here. The worker reads it, you check the tabs and columns, and it imports. Blanks are filled and nothing's overwritten.",
+      "action": "next"
+    },
+    {
+      "id": "s3c",
+      "target": "migration-starts",
+      "text": "Three buttons, for Rakesh only. Start prospecting stays locked until the existing data is in, so no credits go on what Beacon already has.",
+      "action": "next"
+    },
+    {
+      "id": "s3d",
+      "target": "migration-estimate",
+      "text": "Read this before Start prospecting: eligible accounts by mode and rep, the most it could spend, and the ten accounts that could cost the most.",
       "action": "next"
     },
     {

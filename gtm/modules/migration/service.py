@@ -8,10 +8,11 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.migration import baseline, done_means, guards, journal, unknown_domains
+from gtm.modules.migration import baseline, done_means, guards, journal, sheets, starts, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
-from gtm.modules.migration.schemas import BatchView, DoneCheckView, FailedAccount, JobView, LinkedInSetup, MigrationOverview, MigrationSettingsChange, RepSheets, SnapshotConfirm, UnmatchedView, WaitingDomain
-from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M5, M8, NOT_STARTED, PAUSED_BUDGET, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
+from gtm.modules.migration.schemas import BatchView, DoneCheckView, ExistingFolder, ExistingImport, FailedAccount, JobView, LinkedInSetup, MigrationOverview, MigrationSettingsChange, RepSheets, SnapshotConfirm, UnmatchedView, WaitingDomain
+from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M2B, M5, M8, NOT_STARTED, PAUSED_BUDGET, PROSPECTING, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
+from gtm.integrations.google_workspace import file_id_of
 from gtm.modules.notifications import service as notifications
 from gtm.modules.notifications.events import crm_url
 from gtm.modules.notifications.vocabulary import MIGRATION_STOPPED
@@ -74,7 +75,7 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
     for info in JOBS:
         job = jobs[info.key]
         views.append(JobView(
-            key=info.key, label=info.label, what=info.what, needs=list(info.needs), studio=info.studio, status=job.status, counts=job.counts or {}, report=job.report or {}, credits=job.credits or {}, stop_reason=job.stop_reason, started_at=job.started_at, finished_at=job.finished_at,
+            key=info.key, phase=(job.cursor or {}).get("phase") if info.key == M2B else None, label=info.label, what=info.what, needs=list(info.needs), studio=info.studio, status=job.status, counts=job.counts or {}, report=job.report or {}, credits=job.credits or {}, stop_reason=job.stop_reason, started_at=job.started_at, finished_at=job.finished_at,
             can_stop=job.status in (RUNNING, PAUSED_BUDGET) and info.key != M2, can_resume=job.status == STOPPED,
         ))  # fmt: skip
     # A batch that changed nothing has nothing to undo. Jobs in one tick share a time, so the later job goes first: that's the order to undo them in.
@@ -94,7 +95,7 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
         waiting_domains=[WaitingDomain(company_id=item["company_id"], company=item.get("company") or "", domain=item["domain"], reason=item.get("reason")) for item in waiting],
         budgets=guards.budgets_of(row),
         reps=await _reps(session), unmatched=unmatched, unmatched_total=unmatched_total, sheets_in_at=row.sheets_in_at, first_pass_over=row.sheets_in_at is not None or utc_now_naive() >= SHEETS_DUE,
-        jobs=views, batches=batch_views, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, studio_started_at=row.studio_started_at, can_start_studio=actor.email.lower() in STUDIO_STARTERS and row.studio_started_at is None,
+        jobs=views, batches=batch_views, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, starts=starts.buttons(row, jobs, actor.email), estimate=await starts.estimate(session, row), existing_folder_link=row.existing_folder_link, existing_fields=list(sheets.EXISTING_FIELDS),
         merge_stop_percent=row.merge_stop_percent, merge_stop_group=row.merge_stop_group, merge_stop_cross_domain=row.merge_stop_cross_domain, drafts_per_rep_per_day=row.drafts_per_rep_per_day,
     )  # fmt: skip
 
@@ -119,15 +120,67 @@ async def confirm_snapshot(session: AsyncSession, actor: Actor, body: SnapshotCo
     return await overview(session, actor)
 
 
-async def start_studio(session: AsyncSession, actor: Actor, now: datetime) -> MigrationOverview:
+async def start_run(session: AsyncSession, actor: Actor, which: str, now: datetime) -> MigrationOverview:
+    """Rakesh only. Prospecting has to wait for existing data, whatever the page showed when it was clicked (spec 31.16)."""
     require_admin(actor)
+    if which not in {button[0] for button in starts.BUTTONS}:
+        raise NotFound("There's no such button.")
     if actor.email.lower() not in STUDIO_STARTERS:
-        raise Forbidden("Only Rakesh can start the Studio runs.")
+        raise Forbidden("Only Rakesh can start this.")
     row = await settings_of(session)
     if row.snapshot_confirmed_at is None:
         raise Conflict("Confirm the snapshot first.")
-    if row.studio_started_at is None:
-        row.studio_started_at, row.studio_started_by, row.updated_at = now, actor.user_id, now
+    if which == PROSPECTING:
+        jobs = {job.key: job for job in (await session.scalars(select(_j))).all()}
+        blocker = starts.prospecting_blocker(jobs)
+        if blocker:
+            raise Conflict(blocker)
+    if starts.started_at(row, which) is None:
+        starts.mark_started(row, which, actor.user_id, now)
+    await session.commit()
+    return await overview(session, actor)
+
+
+async def read_existing_folder(session: AsyncSession, actor: Actor, body: ExistingFolder, now: datetime) -> MigrationOverview:
+    """The worker lists it on its next tick, using this person's Google account. Pasting a new one starts M2b again, so prospecting waits for that too."""
+    require_admin(actor)
+    row = await settings_of(session)
+    if row.snapshot_confirmed_at is None:
+        raise Conflict("Confirm the snapshot first.")
+    link = body.link.strip()
+    if file_id_of(link) is None:
+        raise Unprocessable("That isn't a Google Drive folder link.")
+    job = await session.get(_j, M2B, with_for_update=True)
+    if job.status == RUNNING and (job.cursor or {}).get("phase") == "import":
+        raise Conflict("It's importing that folder now. Stop it first.")
+    row.existing_folder_link, row.existing_reader_id, row.updated_at = link, actor.user_id, now
+    job.status, job.report, job.counts, job.cursor, job.stop_reason, job.started_at, job.finished_at, job.updated_at = RUNNING, {}, {}, {"phase": "list"}, None, job.started_at or now, None, now
+    await session.commit()
+    return await overview(session, actor)
+
+
+async def import_existing_folder(session: AsyncSession, actor: Actor, body: ExistingImport, now: datetime) -> MigrationOverview:
+    """What was checked goes in: the tabs still ticked, with their columns as confirmed. A file with a rep goes in as that rep's sheet."""
+    require_admin(actor)
+    job = await session.get(_j, M2B, with_for_update=True)
+    if job.status != DRY_RUN_DONE:
+        raise Conflict("There's no checked folder waiting to import.")
+    known = {item["id"] for item in (job.report or {}).get("files", []) if item.get("tabs")}
+    allowed = set(sheets.EXISTING_FIELDS)
+    choices = {}
+    for file_id, choice in body.files.items():
+        if file_id not in known:
+            raise NotFound("That file isn't in the folder.")
+        unknown = {field for mapping in choice.tabs.values() for field in mapping.values() if field and field not in allowed}
+        if unknown:
+            raise Unprocessable(f"Not a field this can import: {', '.join(sorted(unknown))}.")
+        if set(choice.roles.values()) - {"import", "fill", "tracking"}:
+            raise Unprocessable("A tab can be imported, filled or kept for tracking.")
+        if choice.tabs:
+            choices[file_id] = {"rep_id": str(choice.rep_id) if choice.rep_id else None, "tabs": choice.tabs, "roles": choice.roles}
+    if not choices:
+        raise Unprocessable("Choose at least one tab to import.")
+    job.status, job.cursor, job.updated_at = RUNNING, {**(job.cursor or {}), "phase": "import", "choices": choices}, now
     await session.commit()
     return await overview(session, actor)
 

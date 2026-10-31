@@ -21,6 +21,7 @@ from gtm.modules.sourcing import results, runs
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+from tests.gtm.migration_helpers import everything_started
 from tests.gtm.factories import make_account, make_deal, make_prospect, make_user
 from tests.gtm.sourcing_helpers import FakeStudio
 
@@ -68,7 +69,7 @@ async def start(session, *, go: bool = True) -> Actor:
     await service.confirm_snapshot(session, admin, SnapshotConfirm(note="Backup"), NOW)
     await service.change_settings(session, admin, MigrationSettingsChange(merge_stop_percent=100), NOW)
     if go:
-        await service.start_studio(session, admin, NOW)
+        await everything_started(session, admin, NOW)
     return admin
 
 
@@ -114,7 +115,7 @@ async def test_nothing_goes_to_studio_until_rakesh_says_so_and_each_job_shows_wh
     assert (m6.status, m7.status, m8.status) == ("dry_run_done", "dry_run_done", "dry_run_done")
     assert m6.report["agency"] == 1 and m7.report["new"] == 1 and m8.report["unknown_domains"] == 1
     assert await queued_runs(db_session, "M6") == [] and await queued_runs(db_session, "M7") == [] and await queued_runs(db_session, "M8") == []
-    await service.start_studio(db_session, admin, NOW)
+    await everything_started(db_session, admin, NOW)
     await tick(db_session)
     assert (await job(db_session, "M7")).status == "running" and len(await queued_runs(db_session, "M7")) == 1
 
@@ -123,7 +124,7 @@ async def test_only_rakesh_can_click_it(db_session):
     admin = await start(db_session, go=False)
     other = Actor(user_id=admin.user_id, email="annie@beacon.li", name="Annie", role="admin")
     with pytest.raises(Forbidden, match="Rakesh"):
-        await service.start_studio(db_session, other, NOW)
+        await service.start_run(db_session, other, "intent", NOW)
 
 
 # M7

@@ -27,6 +27,8 @@ import type {
   AssignAgencyAccount,
   BodyImportRepSheet,
   BodyPreviewRepSheet,
+  ExistingFolder,
+  ExistingImport,
   HTTPValidationError,
   LinkedInSetup,
   MapRow,
@@ -566,6 +568,149 @@ export const useAcceptMigrationDomain = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getAcceptMigrationDomainMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * The Drive folder for M2b. The worker lists what's in it on its next tick (spec 31.16).
+ * @summary Read Existing Data Folder
+ */
+export const getReadExistingDataFolderUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/existing-folder`
+}
+
+export const readExistingDataFolder = async (existingFolder: ExistingFolder, options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getReadExistingDataFolderUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      existingFolder,)
+  }
+);}
+
+
+
+
+export const getReadExistingDataFolderMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readExistingDataFolder>>, TError,{data: ExistingFolder}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readExistingDataFolder>>, TError,{data: ExistingFolder}, TContext> => {
+
+const mutationKey = ['readExistingDataFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readExistingDataFolder>>, {data: ExistingFolder}> = (props) => {
+          const {data} = props ?? {};
+
+          return  readExistingDataFolder(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadExistingDataFolderMutationResult = NonNullable<Awaited<ReturnType<typeof readExistingDataFolder>>>
+    export type ReadExistingDataFolderMutationBody = ExistingFolder
+    export type ReadExistingDataFolderMutationError = HTTPValidationError
+
+    /**
+ * @summary Read Existing Data Folder
+ */
+export const useReadExistingDataFolder = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readExistingDataFolder>>, TError,{data: ExistingFolder}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readExistingDataFolder>>,
+        TError,
+        {data: ExistingFolder},
+        TContext
+      > => {
+
+      const mutationOptions = getReadExistingDataFolderMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Import Existing Data Folder
+ */
+export const getImportExistingDataFolderUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/existing-folder/import`
+}
+
+export const importExistingDataFolder = async (existingImport: ExistingImport, options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getImportExistingDataFolderUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      existingImport,)
+  }
+);}
+
+
+
+
+export const getImportExistingDataFolderMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importExistingDataFolder>>, TError,{data: ExistingImport}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importExistingDataFolder>>, TError,{data: ExistingImport}, TContext> => {
+
+const mutationKey = ['importExistingDataFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importExistingDataFolder>>, {data: ExistingImport}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importExistingDataFolder(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportExistingDataFolderMutationResult = NonNullable<Awaited<ReturnType<typeof importExistingDataFolder>>>
+    export type ImportExistingDataFolderMutationBody = ExistingImport
+    export type ImportExistingDataFolderMutationError = HTTPValidationError
+
+    /**
+ * @summary Import Existing Data Folder
+ */
+export const useImportExistingDataFolder = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importExistingDataFolder>>, TError,{data: ExistingImport}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importExistingDataFolder>>,
+        TError,
+        {data: ExistingImport},
+        TContext
+      > => {
+
+      const mutationOptions = getImportExistingDataFolderMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
@@ -1145,19 +1290,20 @@ export const useConfirmMigrationSnapshot = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Start Migration Studio Runs
+ * Rakesh only: intent (M6), resourcing (M8) or prospecting (M7). Prospecting also needs existing data imported first (spec 31.16).
+ * @summary Start Migration Run
  */
-export const getStartMigrationStudioRunsUrl = () => {
+export const getStartMigrationRunUrl = (which: string,) => {
 
 
   
 
-  return `/api/v2/migration/start-studio`
+  return `/api/v2/migration/start/${which}`
 }
 
-export const startMigrationStudioRuns = async ( options?: RequestInit): Promise<MigrationOverview> => {
+export const startMigrationRun = async (which: string, options?: RequestInit): Promise<MigrationOverview> => {
   
-  return apiFetch<MigrationOverview>(getStartMigrationStudioRunsUrl(),
+  return apiFetch<MigrationOverview>(getStartMigrationRunUrl(which),
   {      
     ...options,
     method: 'POST'
@@ -1169,11 +1315,11 @@ export const startMigrationStudioRuns = async ( options?: RequestInit): Promise<
 
 
 
-export const getStartMigrationStudioRunsMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMigrationStudioRuns>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof startMigrationStudioRuns>>, TError,void, TContext> => {
+export const getStartMigrationRunMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMigrationRun>>, TError,{which: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startMigrationRun>>, TError,{which: string}, TContext> => {
 
-const mutationKey = ['startMigrationStudioRuns'];
+const mutationKey = ['startMigrationRun'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -1183,10 +1329,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startMigrationStudioRuns>>, void> = () => {
-          
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startMigrationRun>>, {which: string}> = (props) => {
+          const {which} = props ?? {};
 
-          return  startMigrationStudioRuns(requestOptions)
+          return  startMigrationRun(which,requestOptions)
         }
 
         
@@ -1194,23 +1340,23 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type StartMigrationStudioRunsMutationResult = NonNullable<Awaited<ReturnType<typeof startMigrationStudioRuns>>>
+    export type StartMigrationRunMutationResult = NonNullable<Awaited<ReturnType<typeof startMigrationRun>>>
     
-    export type StartMigrationStudioRunsMutationError = unknown
+    export type StartMigrationRunMutationError = HTTPValidationError
 
     /**
- * @summary Start Migration Studio Runs
+ * @summary Start Migration Run
  */
-export const useStartMigrationStudioRuns = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMigrationStudioRuns>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+export const useStartMigrationRun = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startMigrationRun>>, TError,{which: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof startMigrationStudioRuns>>,
+        Awaited<ReturnType<typeof startMigrationRun>>,
         TError,
-        void,
+        {which: string},
         TContext
       > => {
 
-      const mutationOptions = getStartMigrationStudioRunsMutationOptions(options);
+      const mutationOptions = getStartMigrationRunMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

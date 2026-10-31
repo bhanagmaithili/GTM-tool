@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { JobView, MigrationOverview } from "@/shared/api/generated/model";
 import {
-  changeMigrationSettings, confirmMigrationSnapshot, getGetMigrationQueryKey, resumeMigrationJob, startMigrationStudioRuns, stopAllMigrationJobs, stopMigrationJob, undoMigrationBatch, useGetMigration,
+  changeMigrationSettings, confirmMigrationSnapshot, getGetMigrationQueryKey, resumeMigrationJob, stopAllMigrationJobs, stopMigrationJob, undoMigrationBatch, useGetMigration,
 } from "@/shared/api/generated/migration/migration"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime } from "@/shared/lib/format";
@@ -13,7 +13,9 @@ import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { CreditGuards } from "./CreditGuards";
 import { DoneMeans, MigrationLinkedIn } from "./MigrationLinkedIn";
+import { MigrationExisting } from "./MigrationExisting";
 import { JobReport } from "./MigrationReport";
+import { MigrationStarts } from "./MigrationStarts";
 import { MigrationStudio } from "./MigrationStudio";
 import { MigrationSheets } from "./MigrationSheets";
 
@@ -112,7 +114,6 @@ export function MigrationSection(_props: SectionProps) {
   const query = useGetMigration({ query: { refetchInterval: 15_000 } });
   const [note, setNote] = useState("");
   const [undoing, setUndoing] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
   const [stoppingAll, setStoppingAll] = useState(false);
   const [busy, setBusy] = useState(false);
   if (query.isLoading) return <Skeleton className="h-96" />;
@@ -124,7 +125,6 @@ export function MigrationSection(_props: SectionProps) {
       queryClient.setQueryData(getGetMigrationQueryKey(), await work());
       if (done) toast.success(done);
       setUndoing(null);
-      setStarting(false);
       setStoppingAll(false);
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "That didn't work");
@@ -155,16 +155,7 @@ export function MigrationSection(_props: SectionProps) {
         tour="migration-jobs"
         title="Jobs"
         icon={<Rocket aria-hidden className="size-4 text-fg-muted" />}
-        description="M6 to M8 spend credits, so they wait for Start Studio runs."
-        actions={
-          view.can_start_studio ? (
-            <Button size="sm" variant="primary" disabled={busy || !confirmed} onClick={() => setStarting(true)}>
-              Start Studio runs
-            </Button>
-          ) : view.studio_started_at ? (
-            <Badge tone="info">Studio runs started</Badge>
-          ) : null
-        }
+        description="M6 to M8 spend credits, so each waits for its own start button below."
       >
         <ul className="divide-y divide-line-subtle">
           {view.jobs.map((job) => (
@@ -173,6 +164,8 @@ export function MigrationSection(_props: SectionProps) {
         </ul>
       </SettingsCard>
       <MigrationSheets view={view} confirmed={confirmed} />
+      <MigrationExisting view={view} confirmed={confirmed} busy={busy} onAct={(work, done) => void act(work, done)} />
+      <MigrationStarts view={view} busy={busy} onAct={act} />
       <MigrationStudio view={view} busy={busy} onAct={(work) => void act(work)} />
       <CreditGuards />
       <MigrationLinkedIn view={view} busy={busy} onAct={(work) => void act(work, "Saved")} />
@@ -240,23 +233,6 @@ export function MigrationSection(_props: SectionProps) {
         }
       >
         <p className="text-sm text-fg">Everything it created goes, and everything it changed or merged goes back. Changes people made to other fields since then stay.</p>
-      </Dialog>
-      <Dialog
-        open={starting}
-        onOpenChange={(open) => !open && setStarting(false)}
-        title="Start the Studio runs?"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setStarting(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" disabled={busy} onClick={() => void act(() => startMigrationStudioRuns(), "Studio runs started")}>
-              Start
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-fg">M6, M7 and M8 start spending MoltSets and Exa credits, within the budgets. This can't be taken back, but each job can be stopped.</p>
       </Dialog>
     </div>
   );

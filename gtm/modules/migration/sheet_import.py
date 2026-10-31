@@ -1,4 +1,4 @@
-"""M2 (spec 31.4): rows from a rep's sheet become contacts on companies already in the CRM. A row whose company isn't there waits for Annie."""
+"""M2 (spec 31.4): rows from a rep's sheet become contacts on companies already in the CRM. A row whose company isn't there waits for Annie. M2b goes through here for its contacts (spec 31.16)."""
 from __future__ import annotations
 
 import hashlib
@@ -52,7 +52,21 @@ class Row:
     status: str = ""
     notes: str = ""
     last_contacted: str = ""
+    email_status: str = ""
     extra: dict[str, str] | None = None
+    phone_2: str = ""
+    phone_source: str = ""
+    # What only the existing-data folder holds.
+    owner: str = ""
+    deal_name: str = ""
+    deal_stage: str = ""
+    deal_amount: str = ""
+    deal_close_date: str = ""
+    deal_next_step: str = ""
+    company_industry: str = ""
+    company_employees: str = ""
+    company_hq: str = ""
+    origin: str = ""
 
 
 def read_row(headers: list[str], values: list[Any], mapping: dict[str, str | None]) -> Row:
@@ -69,8 +83,14 @@ def read_row(headers: list[str], values: list[Any], mapping: dict[str, str | Non
             row.company_page = text
         elif field and field != "location" and hasattr(row, field):
             setattr(row, field, text)
+            if field == "mobile" and "prospeo" in header.lower():
+                row.phone_source = "prospeo"
         else:
             row.extra[header] = text
+    address = email_key(row.email)
+    if address and address.split("@", 1)[1] in sheets.PERSONAL_MAIL:
+        # Kept, but out of the field anything sends to.
+        row.extra["personal_email"], row.email = address, ""
     return row
 
 
@@ -86,16 +106,40 @@ class Sheet:
     index: Index
     tally: Tally
     now: datetime
+    source: str = SOURCE
+    # Where it came from, for source_detail. A rep's sheet says whose.
+    detail: str | None = None
+    # A folder tab's job: plain import, "fill" (prospecting only finds what's missing) or "tracking" (spec 31.16, handoff log).
+    role: str = "import"
+
+    @property
+    def source_detail(self) -> str:
+        return self.detail or f"{self.rep_name}/{self.file_name}"
 
 
 def _person_from(values: dict[str, Any], company: Company) -> Person:
     return Person(id=uuid.UUID(values["id"]), company_id=company.id, first_name=values["first_name"], last_name=values["last_name"], email=values.get("email"), linkedin_url=values.get("linkedin_url"), created_at=None, updated_at=None, domain=company.domain)
 
 
-def _phone_fields(row: Row) -> dict[str, Any]:
-    if row.mobile:
-        return {"phone": row.mobile, "phone_source": SOURCE, "phone_type": "mobile"}
-    return {"phone": row.phone, "phone_source": SOURCE, "phone_type": "direct"} if row.phone else {}
+def _phone_fields(row: Row, source: str) -> dict[str, Any]:
+    """The best number goes in phone, and any others beside it. A mobile column beats anything else, unless the number's marked as a direct line."""
+    numbers = []
+    for raw, kind in ((row.mobile, "mobile"), (row.phone, "direct"), (row.phone_2, "direct")):
+        if raw:
+            number, marked = sheets.phone_number(raw)
+            numbers.append((number, "direct" if marked else kind))
+    numbers.sort(key=lambda item: item[1] != "mobile")
+    if not numbers:
+        return {}
+    used = row.phone_source or source
+    others = [{"number": number, "label": kind} for number, kind in dict(numbers[1:]).items() if number != numbers[0][0]]
+    return {"phone": numbers[0][0], "phone_source": used, "phone_type": numbers[0][1], **({"additional_phones": others} if others else {})}
+
+
+def _email_fields(address: str, row: Row, source: str) -> dict[str, Any]:
+    """An email keeps the status its sheet gives it. With none it's a B, which can be sent to (spec 31.4, 31.16)."""
+    status, grade = sheets.email_verdict(row.email_status)
+    return {"email": address, "email_source": source, "email_grade": grade, **({"email_status": status} if status else {})}
 
 
 async def _create(sheet: Sheet, row: Row, company: Company) -> Person:
@@ -104,9 +148,9 @@ async def _create(sheet: Sheet, row: Row, company: Company) -> Person:
     persona_match, role = titles.read(row.title)
     extra = {**(row.extra or {}), **({"email_on_another_contact": address} if taken else {})}
     values = new_contact(
-        company, sheet.batch, sheet.now, first_name=row.first_name, last_name=row.last_name, source=SOURCE, source_detail=f"{sheet.rep_name}/{sheet.file_name}", title=row.title or None,
-        linkedin_url=row.linkedin_url or None, persona_match=persona_match, buying_role=role, prospect_status=titles.status_for(persona_match), enrichment_data={"source": SOURCE, **({"sheet_extra": extra} if extra else {})},
-        **({"email": address, "email_source": SOURCE, "email_grade": "B"} if address and not taken else {}), **_phone_fields(row),
+        company, sheet.batch, sheet.now, first_name=row.first_name, last_name=row.last_name, source=sheet.source, source_detail=sheet.source_detail, title=row.title or None,
+        linkedin_url=row.linkedin_url or None, persona_match=persona_match, buying_role=role, prospect_status=titles.status_for(persona_match), enrichment_data={"source": sheet.source, **({"sheet_extra": extra} if extra else {}), **({"migration_role": sheet.role} if sheet.role != "import" else {})},
+        **(_email_fields(address, row, sheet.source) if address and not taken else {}), **_phone_fields(row, sheet.source),
     )  # fmt: skip
     await journal.insert_row(sheet.session, sheet.batch, "contacts", values, now=sheet.now)
     person = _person_from(values, company)
@@ -131,9 +175,12 @@ async def _fill(sheet: Sheet, person: Person, row: Row, company: Company) -> Non
     holder = sheet.index.by_email.get(address) if address else None
     if address and (holder is None or holder.id == person.id):
         if not current.get("email"):
-            changes.update(email=address, email_source=SOURCE, email_grade=current.get("email_grade") or "B")
+            changes.update(_email_fields(address, row, sheet.source))
+            changes["email_grade"] = current.get("email_grade") or changes["email_grade"]
         elif email_key(current["email"]) != address:
             disagree("email", address)
+        elif sheets.email_verdict(row.email_status)[0] and current.get("email_status") in (None, "", "unknown"):
+            changes["email_status"] = sheets.email_verdict(row.email_status)[0]
     elif address:
         disagree("email", address)
     for field, value in (("title", row.title), ("first_name", row.first_name), ("last_name", row.last_name)):
@@ -145,7 +192,7 @@ async def _fill(sheet: Sheet, person: Person, row: Row, company: Company) -> Non
         changes["linkedin_url"] = row.linkedin_url
     elif row.linkedin_url and slug_of(current.get("linkedin_url")) != slug_of(row.linkedin_url):
         disagree("linkedin_url", row.linkedin_url)
-    phones = _phone_fields(row)
+    phones = _phone_fields(row, sheet.source)
     if phones and not current.get("phone"):
         changes.update(phones)
     elif phones and "".join(filter(str.isdigit, str(current.get("phone")))) != "".join(filter(str.isdigit, phones["phone"])):
@@ -155,6 +202,8 @@ async def _fill(sheet: Sheet, person: Person, row: Row, company: Company) -> Non
         sheet.tally.different_company += 1
     if row.extra:
         data["sheet_extra"] = {**row.extra, **(data.get("sheet_extra") or {})}
+    if sheet.role == "fill":
+        data["migration_role"] = "fill"
     if conflicts != list(data.get(CONFLICTS_KEY) or []):
         sheet.tally.conflicts += len(conflicts) - len(data.get(CONFLICTS_KEY) or [])
         data[CONFLICTS_KEY] = conflicts
@@ -171,24 +220,24 @@ async def _note(sheet: Sheet, person: Person, row: Row) -> None:
     """Status and notes become one activity on the contact, so the history can be read (spec 31.4)."""
     if not row.status and not row.notes:
         return
-    lines = [f"Imported from {sheet.rep_name}'s sheet", *([f"Status: {row.status}"] if row.status else []), *([f"Notes: {row.notes}"] if row.notes else []), *([f"Last contacted: {row.last_contacted}"] if row.last_contacted else [])]
+    lines = [f"Imported from {sheet.detail}" if sheet.detail else f"Imported from {sheet.rep_name}'s sheet", *([f"Status: {row.status}"] if row.status else []), *([f"Notes: {row.notes}"] if row.notes else []), *([f"Last contacted: {row.last_contacted}"] if row.last_contacted else [])]
     content = "\n".join(lines)
     key = hashlib.sha256(f"{person.id}|{content}".encode()).hexdigest()
-    if await sheet.session.scalar(text("SELECT 1 FROM activities WHERE external_source = :source AND external_source_id = :key LIMIT 1"), {"source": SOURCE, "key": key}):
+    if await sheet.session.scalar(text("SELECT 1 FROM activities WHERE external_source = :source AND external_source_id = :key LIMIT 1"), {"source": sheet.source, "key": key}):
         return
     await journal.insert_row(sheet.session, sheet.batch, "activities", {
-        "id": str(uuid.uuid4()), "type": "note", "source": SOURCE, "contact_id": str(person.id), "content": content, "external_source": SOURCE, "external_source_id": key,
+        "id": str(uuid.uuid4()), "type": "note", "source": sheet.source, "contact_id": str(person.id), "content": content, "external_source": sheet.source, "external_source_id": key,
         "created_by_id": str(sheet.rep_id) if sheet.rep_id else None, "migration_batch_id": str(sheet.batch.id), "created_at": (sheets.when(row.last_contacted) or sheet.now).isoformat(),
     }, now=sheet.now)  # fmt: skip
     sheet.tally.notes += 1
 
 
-def _hold(sheet: Sheet, row: Row, reason: str, row_number: int | None) -> None:
+def hold(sheet: Sheet, row: Row, reason: str, row_number: int | None) -> None:
     sheet.session.add(_u(id=uuid.uuid4(), batch_id=sheet.batch.id, rep_id=sheet.rep_id, file_name=sheet.file_name, tab=sheet.tab, row_number=row_number, data=asdict(row), reason=reason, status="open", created_at=sheet.now))
     sheet.tally.unmatched += 1
 
 
-async def take_row(sheet: Sheet, row: Row, row_number: int | None, *, company: Company | None = None) -> None:
+async def take_row(sheet: Sheet, row: Row, row_number: int | None, *, company: Company | None = None) -> Person | None:
     """One row: find its company, then its person, then fill in or add. ``company`` is someone's mapping of it, which beats the rules."""
     sheet.tally.rows += 1
     reason = None
@@ -199,18 +248,19 @@ async def take_row(sheet: Sheet, row: Row, row_number: int | None, *, company: C
         if not row.company and not row.domain and email_key(row.email):
             company, reason = sheet.companies.match(domain=email_key(row.email).split("@", 1)[1])
     if company is None:
-        _hold(sheet, row, reason or "No company in the CRM matches", row_number)
-        return
+        hold(sheet, row, reason or "No company in the CRM matches", row_number)
+        return None
     person = sheet.index.find(slug=slug_of(row.linkedin_url), email=email_key(row.email), name=name_key(row.first_name, row.last_name), place=_place(company))
     if person is None and not row.first_name:
-        _hold(sheet, row, "No name", row_number)
+        hold(sheet, row, "No name", row_number)
         sheet.tally.no_name += 1
-        return
+        return None
     if person is None:
         person = await _create(sheet, row, company)
     else:
         await _fill(sheet, person, row, company)
     await _note(sheet, person, row)
+    return person
 
 
 def _place(company: Company) -> str:

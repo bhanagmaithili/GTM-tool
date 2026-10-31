@@ -60,7 +60,21 @@ Deploy, confirm the snapshot on Settings → Migration, and report the counts to
 
 ## 6. Studio jobs wait
 
-M6 to M8 stay at `dry_run_done` until Rakesh clicks "Start Studio runs". The intent signal settings come in the next spec version, before that.
+M6 to M8 stay at `dry_run_done` until Rakesh clicks their buttons on Settings → Migration (spec 31.16). Nothing else starts them.
+
+- **Start intent (M6):** after the intent signal settings, which come in the next spec version.
+- **Start re-sourcing (M8):** optional, for companies with no real domain.
+- **Start prospecting (M7):** locked until M2b is done and M3 to M5 have run again over what it imported. Read the estimate panel first. The spend it shows is a ceiling from the per-account guards.
+
+M2b reads the existing-data folder: paste its link on Settings → Migration under "Import existing data folder". The folder has to be shared with whoever pastes it, and they need Google connected in Settings. The worker lists it within two minutes, you untick anything that shouldn't go in, and it imports. Pasting another folder later locks prospecting again until that one's in.
+
+What M2b does with a row, so nobody has to guess when reading the Unmatched list:
+
+- A file with a rep chosen goes in as that rep's sheet. A company the CRM doesn't have comes in owned by them, and the CRM's owner stays on one it does have. Accounts on more than one rep's sheet are listed in M2b's report.
+- A tab called "Need Prospecting" means M7 only finds what those contacts are missing. A "Dump" or "Only for Tracking" tab adds no owner to a new company, so it's never prospected. A Read me tab is shown and not imported.
+- Someone whose email is at a different company waits with a flag, as they may have moved. Choose company places them.
+- Personal addresses (Gmail, Hotmail, ProtonMail and so on) are kept in `enrichment_data.sheet_extra.personal_email`, never in the email field, so nothing can send to them.
+- Rows the database refuses stop M2b with a count. Read them on the list, then resume.
 
 ## 7. Rollback
 

@@ -98,7 +98,7 @@ async def test_nothing_starts_until_the_snapshot_is_confirmed(db_session):
     first = await service.overview(db_session, admin)
     assert first.snapshot_confirmed_at is None and [job.key for job in first.jobs][:3] == ["M0", "M1", "M2"] and all(job.status == "not_started" for job in first.jobs)
     with pytest.raises(Conflict, match="snapshot"):
-        await service.start_studio(db_session, admin, NOW)
+        await service.start_run(db_session, admin, "intent", NOW)
 
     view = await service.confirm_snapshot(db_session, admin, SnapshotConfirm(note="Azure backup, 21:00 PT"), NOW)
     jobs = {job.key: job for job in view.jobs}
@@ -115,11 +115,11 @@ async def test_only_rakesh_starts_the_studio_runs(db_session):
     rakesh = await actor_of(db_session)
     other = await actor_of(db_session, email="annie@beacon.li")
     await service.confirm_snapshot(db_session, rakesh, SnapshotConfirm(note="Backup"), NOW)
-    assert (await service.overview(db_session, other)).can_start_studio is False
+    assert not any(button.can_click for button in (await service.overview(db_session, other)).starts)
     with pytest.raises(Forbidden, match="Rakesh"):
-        await service.start_studio(db_session, other, NOW)
-    view = await service.start_studio(db_session, rakesh, NOW)
-    assert view.studio_started_at is not None and view.can_start_studio is False
+        await service.start_run(db_session, other, "intent", NOW)
+    view = await service.start_run(db_session, rakesh, "intent", NOW)
+    assert view.starts[0].started_at is not None and not view.starts[0].can_click
 
 
 async def test_only_admins_see_or_touch_it(api, db_session):
@@ -150,7 +150,7 @@ async def test_stop_all_stops_everything_still_to_come_and_tells_rakesh_and_dk(d
     view = await service.stop_all(db_session, admin, NOW)
     jobs = {job.key: job for job in view.jobs}
     assert (jobs["M0"].status, jobs["M1"].status) == ("done", "done")
-    assert {key for key, job in jobs.items() if job.status == "stopped"} == {"M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10"}
+    assert {key for key, job in jobs.items() if job.status == "stopped"} == {"M2", "M2b", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10"}
     assert jobs["M3"].stop_reason == "Rakesh V stopped all jobs." and jobs["M3"].can_resume
     sends = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "migration.stopped"))).all()
     assert {person for send in sends for person in send.recipients} == {"rakesh@beacon.li", "dk@beacon.li"}

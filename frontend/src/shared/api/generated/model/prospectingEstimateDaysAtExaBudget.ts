@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type MigrationOverviewStudioStartedAt = string | null;
+export type ProspectingEstimateDaysAtExaBudget = number | null;

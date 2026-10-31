@@ -52,6 +52,8 @@ NOTES_WINDOW_HOURS = 24
 MISSING_AFTER_HOURS = 2
 BRIEF_MEETING_MINUTES = 60
 FIRST_DEAL_STAGE, HELD_STAGE, QUALIFIED_STAGE = "demo_scheduled", "demo_done", "qualified_lead"
+# A deal from the existing-data folder is an older deal, whenever it arrived: the deal watch covers it, and nothing's asked about it.
+IMPORTED_SOURCE = "existing_import"
 QUALIFY_BUSINESS_DAYS = 5
 NOT_QUALIFIED_STAGES = ("nurture", "cold")
 ACTIVE_RUN_STATES = ("queued", "running")

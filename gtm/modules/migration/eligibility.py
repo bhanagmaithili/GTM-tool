@@ -102,6 +102,16 @@ def _decide(people: list[ProspectRecord], today: Any) -> tuple[str, dict[str, An
     return (FILL if no_email or no_mobile else SKIP), detail, classify
 
 
+def _asked_to_fill(people: list[ProspectRecord], mode: str, detail: dict[str, Any], today: Any) -> tuple[str, dict[str, Any]]:
+    """Contacts from a tab marked for fill mean prospecting only finds what they're missing, whatever else the account lacks (handoff log, 2026-10-31)."""
+    marked = [person for person in people if (person.enrichment_data or {}).get("migration_role") == "fill" and not is_suppressed(person, today)]
+    if not marked:
+        return mode, detail
+    emails = sum(1 for person in marked if not (person.email or "").strip() or person.email_status == "bounced")
+    phones = sum(1 for person in marked if not (person.phone or "").strip())
+    return (FILL if emails or phones else SKIP), {**detail, "missing_emails": emails, "missing_mobiles": phones, "asked_to_fill": len(marked)}
+
+
 async def build(session: AsyncSession, now: datetime, *, sheets_closed: bool) -> Plan:
     plan = Plan()
     users = (await session.execute(text("SELECT id, name, role FROM users"))).all()
@@ -122,6 +132,7 @@ async def build(session: AsyncSession, now: datetime, *, sheets_closed: bool) ->
             people.setdefault(person.company_id, []).append(person)
     for company in candidates:
         mode, detail, classify = _decide(people.get(company.id, []), now.date())
+        mode, detail = _asked_to_fill(people.get(company.id, []), mode, detail, now.date())
         owner = _owner(company, roles)
         reps = {rep for rep in (company.assigned_to_id, company.sdr_id) if rep and roles.get(rep) in REP_ROLES}
         waits = not sheets_closed and mode != SKIP and not (reps & sent)
