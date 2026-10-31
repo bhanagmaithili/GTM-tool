@@ -177,6 +177,9 @@ class Deal(DealBase, table=True):
     # Whether the company may be researched again, and when (gtm.modules.sourcing.known).
     do_not_target: bool = Field(default=False)
     do_not_target_reason: Optional[str] = Field(default=None, sa_column=Column(Text))
+    # Whether intent tracking watches it: "no" until someone changes it, "until" stops after watch_until.
+    keep_watching: str = Field(default="yes")
+    watch_until: Optional[date] = None
     revisit_date: Optional[date] = None
     deleted_at: Optional[datetime] = Field(default=None, index=True)
     email_cc_alias: Optional[str] = Field(default=None, index=True)
@@ -368,6 +371,8 @@ class DealUpdate(SQLModel):
     # one). Popped before the row is written; ignored without a stage change.
     reason: Optional[str] = None
     reason_detail: Optional[str] = None
+    # The stage note a move into a stage that needs one has to carry (gtm.modules.deals.stage_notes.StageNoteIn).
+    stage_note: Optional[dict[str, Any]] = None
 
     @field_validator("next_step_due_at", mode="before")
     @classmethod

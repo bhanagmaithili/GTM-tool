@@ -3,7 +3,8 @@ import { useState } from "react";
 
 import type { DealCard, DealOptions, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
-import { updateDeals, type BulkDealChange } from "@/shared/api/legacy";
+import { updateDeals, uploadStageNoteAudio, type BulkDealChange } from "@/shared/api/legacy";
+import { useVoiceNote } from "@/features/sourcing/useVoiceNote";
 import { datedFilename, downloadCsv } from "@/shared/lib/csv";
 import { formatNumber } from "@/shared/lib/format";
 import { hasFlag } from "@/shared/lib/picklists";
@@ -28,6 +29,7 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
   const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState<string | null>(null);
   const [close, setClose] = useState<CloseDraft>(() => freshClose(""));
+  const voice = useVoiceNote();
   const [tag, setTag] = useState("");
   const [picking, setPicking] = useState(false);
   if (selected.length === 0) return null;
@@ -62,7 +64,8 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
     }
     const asks = stageAsks(options, stage);
     if (asks.asksReason || asks.asksRevisit || asks.asksDoNotTarget) {
-      setClose(freshClose(stage));
+      setClose(freshClose(stage, new Date(), asks));
+      voice.clear();
       setClosing(stage);
     } else void run({ stage }, `Moved ${count} to ${label(stage)}`);
   };
@@ -149,13 +152,15 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
             <Button onClick={() => setClosing(null)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={closeProblem(closingAsks, close) !== null}
-              onClick={() => {
+              disabled={voice.recording || closeProblem(closingAsks, close, new Date(), Boolean(voice.note)) !== null}
+              onClick={async () => {
                 const stage = closing ?? "";
                 const fields = closeFields(closingAsks, close);
+                const audioId = fields.stageNote && voice.note ? (await uploadStageNoteAudio(voice.note)).audio_id : undefined;
+                const stageNote = fields.stageNote ? { ...fields.stageNote, ...(audioId ? { audio_id: audioId } : {}) } : null;
                 setClosing(null);
                 void run(
-                  { stage, reason: fields.reason, reason_detail: fields.reasonDetail, do_not_target: fields.doNotTarget, do_not_target_reason: fields.doNotTargetReason, revisit_date: fields.revisitDate },
+                  { stage, stage_note: stageNote, reason: fields.reason, reason_detail: fields.reasonDetail, do_not_target: fields.doNotTarget, do_not_target_reason: fields.doNotTargetReason, revisit_date: fields.revisitDate },
                   `Moved ${count} to ${label(stage)}`,
                 );
               }}
@@ -166,7 +171,7 @@ export function DealBulkBar({ selected, options, team, onClear }: Props) {
         }
       >
         <div className="flex flex-col gap-3">
-          <StageCloseFields asks={closingAsks} draft={close} options={options} onChange={(changes) => setClose((current) => ({ ...current, ...changes }))} />
+          <StageCloseFields asks={closingAsks} draft={close} options={options} voice={voice} onChange={(changes) => setClose((current) => ({ ...current, ...changes }))} />
         </div>
       </Dialog>
     </div>

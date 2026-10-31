@@ -7,10 +7,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.deals import meddpicc
+from gtm.modules.deals import meddpicc, stage_notes
 from gtm.modules.deals.board import Card, attach_engagement, load_cards, to_card
 from gtm.modules.deals.models import DealContactRecord, DealRecord, StageHistoryRecord
-from gtm.modules.deals.schemas import DealDetail, Meddpicc, MeddpiccDimension, Stakeholder, StageVisit
+from gtm.modules.deals.schemas import DealDetail, Meddpicc, MeddpiccDimension, StageNoteView, Stakeholder, StageVisit
 from gtm.modules.deals.stages import PipelineSettings
 from gtm.modules.deals.stages import load as load_settings
 from gtm.modules.deals.vocabulary import ENTITY, MEDDPICC_FIELDS
@@ -151,6 +151,8 @@ async def get_history(session: AsyncSession, deal_id: uuid.UUID, *, limit: int =
             entries.append(HistoryEntry(occurred_at=row.occurred_at, actor=actor, kind="created" if row.action == "insert" else "deleted"))
             continue
         changes = dict(row.changes or {})
+        # Studio's whole alert. The alert itself is the readable version of this.
+        changes.pop("high_intent_payload", None)
         if "qualification" in changes:
             q = changes.pop("qualification") or {}
             changes.update(qualification_changes(q.get("from"), q.get("to")))
@@ -165,3 +167,17 @@ async def get_history(session: AsyncSession, deal_id: uuid.UUID, *, limit: int =
         if changes:
             entries.append(HistoryEntry(occurred_at=row.occurred_at, actor=actor, kind="changed", changes=changes))
     return entries
+
+
+async def stage_note_views(session: AsyncSession, deal_id: uuid.UUID) -> list[StageNoteView]:
+    notes = await stage_notes.for_deal(session, deal_id)
+    authors = {note.author_id for note in notes if note.author_id}
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(authors)))).tuples().all()) if authors else {}
+    return [
+        StageNoteView(
+            id=note.id, from_stage=note.from_stage, to_stage=note.to_stage, author=PersonRef(id=note.author_id, name=names.get(note.author_id, "Someone")) if note.author_id else None, note=note.note, has_audio=note.audio_id is not None,
+            transcript_status=note.transcript_status, transcript_error=note.transcript_error, reason_category=note.reason_category, competitor=note.competitor, keep_watching=note.keep_watching, watch_until=note.watch_until,
+            reengage_trigger=note.reengage_trigger, created_at=note.created_at,
+        )
+        for note in notes
+    ]  # fmt: skip

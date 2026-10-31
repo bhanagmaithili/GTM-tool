@@ -22,7 +22,9 @@ import type { DealDetailHighIntentTitle } from './dealDetailHighIntentTitle';
 import type { DealDetailIntentScore } from './dealDetailIntentScore';
 import type { DealDetailIntentTrend } from './dealDetailIntentTrend';
 import type { StageVisit } from './stageVisit';
+import type { DealDetailKeepWatching } from './dealDetailKeepWatching';
 import type { DealDetailLastActivityAt } from './dealDetailLastActivityAt';
+import type { DealDetailLatestNote } from './dealDetailLatestNote';
 import type { DealDetailMarketingSource } from './dealDetailMarketingSource';
 import type { Meddpicc } from './meddpicc';
 import type { DealDetailMeddpiccScore } from './dealDetailMeddpiccScore';
@@ -39,6 +41,7 @@ import type { DealDetailSource } from './dealDetailSource';
 import type { Stakeholder } from './stakeholder';
 import type { DealDetailStallThresholdDays } from './dealDetailStallThresholdDays';
 import type { DealDetailValue } from './dealDetailValue';
+import type { DealDetailWatchUntil } from './dealDetailWatchUntil';
 
 export interface DealDetail {
   account: DealDetailAccount;
@@ -74,7 +77,11 @@ export interface DealDetail {
   intent_trend?: DealDetailIntentTrend;
   is_marketing_lead: boolean;
   journey: StageVisit[];
+  /** Whether intent tracking watches it, as the last stage note or a person said. */
+  keep_watching?: DealDetailKeepWatching;
   last_activity_at: DealDetailLastActivityAt;
+  /** The newest stage note, for the card's tooltip. */
+  latest_note?: DealDetailLatestNote;
   marketing_source: DealDetailMarketingSource;
   meddpicc: Meddpicc;
   meddpicc_score: DealDetailMeddpiccScore;
@@ -102,4 +109,5 @@ export interface DealDetail {
   updated_at: string;
   use_case: string[];
   value: DealDetailValue;
+  watch_until?: DealDetailWatchUntil;
 }

@@ -27,7 +27,7 @@ async function applyDeal(p: Payload) {
     if (typeof changes.value === "number") await updateDeal(id, { value: changes.value });
     await setDealCredit(id, { first_year_acv: p.first_year_acv });
   }
-  if (p.stage) await moveDeal(id, String(p.stage), str(p.reason) ?? null, str(p.reason_detail) ?? null);
+  if (p.stage) await moveDeal(id, String(p.stage), str(p.reason) ?? null, str(p.reason_detail) ?? null, { via: "zippy" });
   const notes = (p.notes as Note[] | undefined) ?? [];
   const qualification = notes.length
     ? {

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Body, File, Form, Header, HTTPException, UploadFi
 from app.core.dependencies import CurrentUser, DBSession
 from app.services.upload_limits import read_upload_limited
 from gtm.modules.sourcing import events, known, review
+from gtm.modules.sourcing.models import CommentAudioRecord
 from gtm.modules.sourcing.vocabulary import REVIEW_CAPABILITY
 from gtm.platform.identity import capabilities_for
 from gtm.platform.types import utc_now_naive
@@ -50,6 +51,18 @@ async def voice_comments(
 
         transcribe_sourcing_voice.delay(str(audio_id))
     return {"changed": outcome.changed, "skipped": outcome.skipped}
+
+
+@router.post("/deal-stage-notes/audio", status_code=status.HTTP_201_CREATED)
+async def stage_note_audio(session: DBSession, user: CurrentUser, audio: UploadFile = File(...)) -> dict[str, UUID]:
+    """A spoken stage note, kept until the move that carries it. It's written out once the move is saved."""
+    data = await read_upload_limited(audio, MAX_VOICE_BYTES, what="Audio")
+    if not data:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The recording is empty.")
+    record = CommentAudioRecord(content_type=audio.content_type or "audio/webm", size_bytes=len(data), data=data, uploaded_by_id=user.id, created_at=utc_now_naive())
+    session.add(record)
+    await session.commit()
+    return {"audio_id": record.id}
 
 
 @router.post("/studio/events")

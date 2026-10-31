@@ -39,8 +39,52 @@ describe("leaving the pipeline", () => {
   });
 
   it("sends only what applies to the stage", () => {
-    const draft = { reason: "timing", detail: " Later ", doNotTarget: true, doNotTargetReason: " Asked ", revisit: "2027-01-01" };
-    expect(closeFields(stageAsks(undefined, "cold"), draft)).toEqual({ reason: "timing", reasonDetail: "Later", doNotTarget: true, doNotTargetReason: "Asked", revisitDate: null });
-    expect(closeFields(stageAsks(undefined, "nurture"), draft)).toEqual({ reason: null, reasonDetail: null, doNotTarget: false, doNotTargetReason: null, revisitDate: "2027-01-01" });
+    const draft = { ...freshClose("cold", TODAY), reason: "timing", detail: " Later ", doNotTarget: true, doNotTargetReason: " Asked ", revisit: "2027-01-01" };
+    expect(closeFields(stageAsks(undefined, "cold"), draft)).toEqual({ reason: "timing", reasonDetail: "Later", stageNote: null, doNotTarget: true, doNotTargetReason: "Asked", revisitDate: null });
+    expect(closeFields(stageAsks(undefined, "nurture"), draft)).toEqual({ reason: null, reasonDetail: null, stageNote: null, doNotTarget: false, doNotTargetReason: null, revisitDate: "2027-01-01" });
+  });
+});
+
+describe("a stage that needs a note", () => {
+  const rules = (value: string) => ({ stage_rules: [{ value, label: value, flags: { needs_note: true } }] }) as unknown as DealOptions;
+  const cold = stageAsks(rules("cold"), "cold");
+  const ready = { ...freshClose("cold", TODAY), note: "They went quiet after the pricing call.", reason: "timing", keepWatching: "yes" as const };
+
+  it("asks for a reason even on a stage that wouldn't otherwise", () => {
+    expect(stageAsks(rules("nurture"), "nurture")).toMatchObject({ needsNote: true, needsReason: true, asksReason: true, asksRevisit: true });
+    expect(stageAsks(undefined, "nurture")).toMatchObject({ needsNote: false, asksReason: false });
+  });
+
+  it("starts a win on Deal won, and nothing else on anything", () => {
+    expect(freshClose("closed_won", TODAY, stageAsks(rules("closed_won"), "closed_won")).reason).toBe("deal_won");
+    expect(freshClose("closed_won", TODAY, stageAsks(undefined, "closed_won")).reason).toBe("");
+    expect(freshClose("cold", TODAY, cold).reason).toBe("");
+  });
+
+  it("says what's missing", () => {
+    expect(closeProblem(cold, ready, TODAY)).toBeNull();
+    expect(closeProblem(cold, { ...ready, note: "Too short" }, TODAY)).toMatch(/at least 30/);
+    expect(closeProblem(cold, { ...ready, note: `  ${"x".repeat(29)}  ` }, TODAY)).toMatch(/at least 30/);
+    expect(closeProblem(cold, { ...ready, note: "" }, TODAY, true)).toBeNull();
+    expect(closeProblem(cold, { ...ready, reason: "" }, TODAY)).toBe("Pick a reason");
+    expect(closeProblem(cold, { ...ready, reason: "lost_to_competitor" }, TODAY)).toMatch(/competitor/);
+    expect(closeProblem(cold, { ...ready, reason: "lost_to_competitor", competitor: "Kantata" }, TODAY)).toBeNull();
+    expect(closeProblem(cold, { ...ready, keepWatching: "" }, TODAY)).toMatch(/keep watching/);
+    expect(closeProblem(cold, { ...ready, keepWatching: "until" }, TODAY)).toMatch(/future/);
+    expect(closeProblem(cold, { ...ready, keepWatching: "until", watchUntil: "2026-10-30" }, TODAY)).toMatch(/future/);
+    expect(closeProblem(cold, { ...ready, keepWatching: "until", watchUntil: "2026-10-31" }, TODAY)).toBeNull();
+  });
+
+  it("doesn't ask whether to watch something marked do not target", () => {
+    const marked = { ...ready, keepWatching: "" as const, doNotTarget: true, doNotTargetReason: "Asked us to stop" };
+    expect(closeProblem(cold, marked, TODAY)).toBeNull();
+    expect(closeFields(cold, marked).stageNote?.keep_watching).toBe("no");
+  });
+
+  it("sends the reason and the words on the note, not twice", () => {
+    const fields = closeFields(cold, { ...ready, note: `  ${ready.note}  `, reason: "lost_to_competitor", competitor: " Kantata ", keepWatching: "until", watchUntil: "2027-01-01", reengage: " New VP " });
+    expect(fields).toMatchObject({ reason: null, reasonDetail: null });
+    expect(fields.stageNote).toEqual({ note: ready.note, reason_category: "lost_to_competitor", competitor: "Kantata", keep_watching: "until", watch_until: "2027-01-01", reengage_trigger: "New VP" });
+    expect(closeFields(cold, { ...ready, competitor: "Stray", watchUntil: "2027-01-01" }).stageNote).toMatchObject({ competitor: null, watch_until: null, reengage_trigger: null });
   });
 });

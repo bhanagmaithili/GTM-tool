@@ -11,7 +11,7 @@ from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent import alerts, schedule
 from gtm.modules.intent.models import IntentWatchRecord
 from gtm.modules.intent.schemas import AlertView, CheckNow, CheckStarted, IntentOverview, IntentSettings, IntentSettingsChange, ResolveAlert, SnoozeAlert
-from gtm.modules.intent.vocabulary import JUNK_TAG
+from gtm.modules.intent.vocabulary import JUNK_TAG, is_watching
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.auth import Actor, CurrentActor
 from gtm.platform.config import get_settings
@@ -59,6 +59,8 @@ async def check_intent_now(body: CheckNow, session: DbSession, actor: CurrentAct
         raise Conflict("This account is marked do not target, so it isn't checked.")
     if deal is not None and JUNK_TAG in (deal.tags or []):
         raise Conflict("This deal is tagged as a junk marketing lead, so it isn't checked. Remove the tag to track it.")
+    if deal is not None and not is_watching(deal.keep_watching, deal.watch_until, utc_now_naive().date()):
+        raise Conflict("Someone asked not to watch this deal. Turn it back on in its History tab to check it.")
     run = await schedule.check_now(session, actor.user_id, domain_value=account.domain, company_id=account.id, company_name=account.name, deal_id=deal.id if deal else None, sourcing_account_id=None, now=utc_now_naive())
     return CheckStarted(run_id=run.id, domain=account.domain or "")
 

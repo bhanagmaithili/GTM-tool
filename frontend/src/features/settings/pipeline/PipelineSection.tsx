@@ -95,6 +95,9 @@ export function PipelineSection({ canEdit }: SectionProps) {
         readOnlyNote={canEdit ? undefined : "Only admins can change the pipeline."}
       >
         <div className="flex flex-col gap-2 px-4 py-3">
+          <p className="text-sm text-fg-muted">
+            <span className="font-medium text-fg">Stages that need a note:</span> {stages.filter((stage) => stage.rules?.needs_note).map((stage) => stage.label).join(", ") || "none"}. Open a stage's rules to change this.
+          </p>
           <SortableList
             items={stages}
             id={(stage) => stage.key}

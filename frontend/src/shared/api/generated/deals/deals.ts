@@ -5,16 +5,20 @@
  * OpenAPI spec version: 2
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -29,7 +33,9 @@ import type {
   HTTPValidationError,
   HistoryEntry,
   ListDealsParams,
-  RecordMeetings
+  RecordMeetings,
+  StageNoteView,
+  WatchingChange
 } from '.././model';
 
 import { apiFetch } from '../../http';
@@ -247,6 +253,107 @@ export function useGetDealOptions<TData = Awaited<ReturnType<typeof getDealOptio
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetDealOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The recording behind a spoken note.
+ * @summary Get Stage Note Audio
+ */
+export const getGetStageNoteAudioUrl = (noteId: string,) => {
+
+
+  
+
+  return `/api/v2/deals/stage-notes/${noteId}/audio`
+}
+
+export const getStageNoteAudio = async (noteId: string, options?: RequestInit): Promise<Blob> => {
+  
+  return apiFetch<Blob>(getGetStageNoteAudioUrl(noteId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetStageNoteAudioQueryKey = (noteId?: string,) => {
+    return [
+    `/api/v2/deals/stage-notes/${noteId}/audio`
+    ] as const;
+    }
+
+    
+export const getGetStageNoteAudioQueryOptions = <TData = Awaited<ReturnType<typeof getStageNoteAudio>>, TError = HTTPValidationError>(noteId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStageNoteAudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStageNoteAudioQueryKey(noteId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStageNoteAudio>>> = ({ signal }) => getStageNoteAudio(noteId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(noteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStageNoteAudio>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStageNoteAudioQueryResult = NonNullable<Awaited<ReturnType<typeof getStageNoteAudio>>>
+export type GetStageNoteAudioQueryError = HTTPValidationError
+
+
+export function useGetStageNoteAudio<TData = Awaited<ReturnType<typeof getStageNoteAudio>>, TError = HTTPValidationError>(
+ noteId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStageNoteAudio>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStageNoteAudio>>,
+          TError,
+          Awaited<ReturnType<typeof getStageNoteAudio>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStageNoteAudio<TData = Awaited<ReturnType<typeof getStageNoteAudio>>, TError = HTTPValidationError>(
+ noteId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStageNoteAudio>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStageNoteAudio>>,
+          TError,
+          Awaited<ReturnType<typeof getStageNoteAudio>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStageNoteAudio<TData = Awaited<ReturnType<typeof getStageNoteAudio>>, TError = HTTPValidationError>(
+ noteId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStageNoteAudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Stage Note Audio
+ */
+
+export function useGetStageNoteAudio<TData = Awaited<ReturnType<typeof getStageNoteAudio>>, TError = HTTPValidationError>(
+ noteId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStageNoteAudio>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStageNoteAudioQueryOptions(noteId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -864,3 +971,178 @@ export function useGetDealMeetings<TData = Awaited<ReturnType<typeof getDealMeet
 
 
 
+/**
+ * Every note left on the way into a stage, newest first.
+ * @summary Get Deal Stage Notes
+ */
+export const getGetDealStageNotesUrl = (dealId: string,) => {
+
+
+  
+
+  return `/api/v2/deals/${dealId}/stage-notes`
+}
+
+export const getDealStageNotes = async (dealId: string, options?: RequestInit): Promise<StageNoteView[]> => {
+  
+  return apiFetch<StageNoteView[]>(getGetDealStageNotesUrl(dealId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetDealStageNotesQueryKey = (dealId?: string,) => {
+    return [
+    `/api/v2/deals/${dealId}/stage-notes`
+    ] as const;
+    }
+
+    
+export const getGetDealStageNotesQueryOptions = <TData = Awaited<ReturnType<typeof getDealStageNotes>>, TError = HTTPValidationError>(dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageNotes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDealStageNotesQueryKey(dealId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDealStageNotes>>> = ({ signal }) => getDealStageNotes(dealId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(dealId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDealStageNotes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDealStageNotesQueryResult = NonNullable<Awaited<ReturnType<typeof getDealStageNotes>>>
+export type GetDealStageNotesQueryError = HTTPValidationError
+
+
+export function useGetDealStageNotes<TData = Awaited<ReturnType<typeof getDealStageNotes>>, TError = HTTPValidationError>(
+ dealId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageNotes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealStageNotes>>,
+          TError,
+          Awaited<ReturnType<typeof getDealStageNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealStageNotes<TData = Awaited<ReturnType<typeof getDealStageNotes>>, TError = HTTPValidationError>(
+ dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageNotes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDealStageNotes>>,
+          TError,
+          Awaited<ReturnType<typeof getDealStageNotes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDealStageNotes<TData = Awaited<ReturnType<typeof getDealStageNotes>>, TError = HTTPValidationError>(
+ dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageNotes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Deal Stage Notes
+ */
+
+export function useGetDealStageNotes<TData = Awaited<ReturnType<typeof getDealStageNotes>>, TError = HTTPValidationError>(
+ dealId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealStageNotes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDealStageNotesQueryOptions(dealId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Whether intent tracking watches this deal, changed without moving it.
+ * @summary Save Deal Watching
+ */
+export const getSaveDealWatchingUrl = (dealId: string,) => {
+
+
+  
+
+  return `/api/v2/deals/${dealId}/watching`
+}
+
+export const saveDealWatching = async (dealId: string,
+    watchingChange: WatchingChange, options?: RequestInit): Promise<DealDetail> => {
+  
+  return apiFetch<DealDetail>(getSaveDealWatchingUrl(dealId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      watchingChange,)
+  }
+);}
+
+
+
+
+export const getSaveDealWatchingMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveDealWatching>>, TError,{dealId: string;data: WatchingChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveDealWatching>>, TError,{dealId: string;data: WatchingChange}, TContext> => {
+
+const mutationKey = ['saveDealWatching'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveDealWatching>>, {dealId: string;data: WatchingChange}> = (props) => {
+          const {dealId,data} = props ?? {};
+
+          return  saveDealWatching(dealId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveDealWatchingMutationResult = NonNullable<Awaited<ReturnType<typeof saveDealWatching>>>
+    export type SaveDealWatchingMutationBody = WatchingChange
+    export type SaveDealWatchingMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Deal Watching
+ */
+export const useSaveDealWatching = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveDealWatching>>, TError,{dealId: string;data: WatchingChange}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveDealWatching>>,
+        TError,
+        {dealId: string;data: WatchingChange},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveDealWatchingMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

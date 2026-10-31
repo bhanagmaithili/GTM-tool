@@ -101,6 +101,7 @@ async def _transcribe(audio_id: UUID) -> dict:
 
     from app.database import task_session
     from app.services.text_extraction import MediaTooLongError, TranscriptionUnavailable, transcribe_audio_path
+    from gtm.modules.deals import stage_notes
     from gtm.modules.sourcing.models import CommentAudioRecord
     from gtm.modules.sourcing.review import finish_transcript
     from gtm.platform.types import utc_now_naive
@@ -117,13 +118,14 @@ async def _transcribe(audio_id: UUID) -> dict:
                     out.write(data)
                 text = await asyncio.to_thread(transcribe_audio_path, path, max_minutes=MAX_VOICE_MINUTES)
             except TranscriptionUnavailable:
-                error = "Transcription isn't set up here. The recording is kept; please type the comment."
+                error = "Transcription isn't set up here. The recording is kept."
             except MediaTooLongError:
-                error = f"This recording is over {MAX_VOICE_MINUTES} minutes. It's kept; please type the comment."
+                error = f"This recording is over {MAX_VOICE_MINUTES} minutes. It's kept."
             except Exception:
                 logger.exception("sourcing: transcribing %s failed", audio_id)
-                error = "Transcription failed. The recording is kept; please type the comment."
+                error = "Transcription failed. The recording is kept."
             finally:
                 os.unlink(path)
         changed = await finish_transcript(session, audio_id, text, error, utc_now_naive())
-        return {"audio_id": str(audio_id), "comments": changed, "transcribed": bool(text)}
+        notes = await stage_notes.finish_transcript(session, audio_id, text, error)
+        return {"audio_id": str(audio_id), "comments": changed, "stage_notes": notes, "transcribed": bool(text)}

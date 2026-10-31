@@ -13,10 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.deals import meddpicc
+from gtm.modules.deals import meddpicc, stage_notes
 from gtm.modules.deals.filters import DealFilters, matches, matches_engagement, needs_attention, region
 from gtm.modules.deals.models import DealContactRecord, DealRecord
-from gtm.modules.deals.schemas import AccountLink, CurrencyTotal, DealBoard, DealCard, FunnelBucket, PipelineSummary
+from gtm.modules.deals.schemas import AccountLink, CurrencyTotal, DealBoard, DealCard, FunnelBucket, LatestStageNote, PipelineSummary
 from gtm.modules.engagement import service as engagement
 from gtm.modules.engagement.schemas import EngagementBrief, EngagementCount
 from gtm.modules.engagement.summary import STATES, Summary
@@ -62,6 +62,7 @@ class Card:
     stall_threshold_days: int | None
     summary: Summary | None = None  # filters read it
     engagement: EngagementBrief | None = None  # the card shows it
+    latest_note: LatestStageNote | None = None  # the card's tooltip
     flags: dict[str, Any] = field(default_factory=dict)
 
     def __getattr__(self, name: str) -> Any:
@@ -126,9 +127,16 @@ async def load_cards(session: AsyncSession, settings: PipelineSettings, *, accou
 
 
 async def attach_engagement(session: AsyncSession, cards: list[Card], now: datetime | None = None) -> None:
-    found = await engagement.board(session, [card.deal.id for card in cards], now or utc_now_naive())
+    deal_ids = [card.deal.id for card in cards]
+    found = await engagement.board(session, deal_ids, now or utc_now_naive())
+    notes = await stage_notes.latest_for_deals(session, deal_ids)
+    authors = {note.author_id for note in notes.values() if note.author_id}
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(authors)))).tuples().all()) if authors else {}
     for card in cards:
         card.summary, card.engagement = found[card.deal.id]
+        note = notes.get(card.deal.id)
+        if note is not None:
+            card.latest_note = LatestStageNote(to_stage=note.to_stage, reason_category=note.reason_category, note=note.note, author=names.get(note.author_id), created_at=note.created_at, transcribing=note.transcript_status == "pending")
 
 
 def to_card(card: Card) -> dict[str, Any]:
@@ -137,7 +145,7 @@ def to_card(card: Card) -> dict[str, Any]:
     return {
         "id": d.id, "name": d.name, "stage": d.stage,
         "high_intent": bool(d.high_intent), "high_intent_title": alert.get("title") if d.high_intent else None,
-        "intent_score": d.intent_score, "intent_trend": d.intent_trend, "do_not_target": bool(d.do_not_target),
+        "intent_score": d.intent_score, "intent_trend": d.intent_trend, "do_not_target": bool(d.do_not_target), "keep_watching": d.keep_watching, "watch_until": d.watch_until, "latest_note": card.latest_note,
         "account": AccountLink(id=d.company_id, name=card.account_name) if d.company_id and card.account_name else None,
         "value": float(d.value) if d.value is not None else None, "currency": (d.currency_code or "USD").upper(),
         "owner": card.owner, "sdr": card.sdr, "priority": d.priority_tag, "health": d.health, "health_score": d.health_score,

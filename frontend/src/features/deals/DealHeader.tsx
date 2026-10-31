@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { DealDetail, DealOptions } from "@/shared/api/generated/model";
-import { humanize } from "@/shared/lib/format";
+import { formatDay, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tag, toast, Tooltip, type TagColor } from "@/shared/ui";
@@ -92,6 +92,8 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
             ) : null}
             {deal.high_intent ? <HighIntentBadge dealId={deal.id} title={deal.high_intent_title} /> : null}
             {deal.do_not_target ? <Tag color="red">Do not target</Tag> : null}
+            {deal.keep_watching === "no" && !deal.do_not_target ? <Tag>Not watched for intent</Tag> : null}
+            {deal.keep_watching === "until" && deal.watch_until ? <Tag>Watched until {formatDay(deal.watch_until)}</Tag> : null}
             {deal.commit ? <Tag color="green">Committed</Tag> : null}
             {deal.stalled ? <Tag color="amber">Stalled · {deal.days_in_stage}d in stage</Tag> : null}
             {deal.is_marketing_lead ? <Tag color="green">Marketing lead</Tag> : null}

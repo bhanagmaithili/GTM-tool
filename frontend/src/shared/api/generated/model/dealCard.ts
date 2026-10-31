@@ -15,7 +15,9 @@ import type { DealCardHealthScore } from './dealCardHealthScore';
 import type { DealCardHighIntentTitle } from './dealCardHighIntentTitle';
 import type { DealCardIntentScore } from './dealCardIntentScore';
 import type { DealCardIntentTrend } from './dealCardIntentTrend';
+import type { DealCardKeepWatching } from './dealCardKeepWatching';
 import type { DealCardLastActivityAt } from './dealCardLastActivityAt';
+import type { DealCardLatestNote } from './dealCardLatestNote';
 import type { DealCardMarketingSource } from './dealCardMarketingSource';
 import type { DealCardMeddpiccScore } from './dealCardMeddpiccScore';
 import type { DealCardNextStep } from './dealCardNextStep';
@@ -27,6 +29,7 @@ import type { DealCardSdr } from './dealCardSdr';
 import type { DealCardSource } from './dealCardSource';
 import type { DealCardStallThresholdDays } from './dealCardStallThresholdDays';
 import type { DealCardValue } from './dealCardValue';
+import type { DealCardWatchUntil } from './dealCardWatchUntil';
 
 export interface DealCard {
   account: DealCardAccount;
@@ -53,7 +56,11 @@ export interface DealCard {
   intent_score?: DealCardIntentScore;
   intent_trend?: DealCardIntentTrend;
   is_marketing_lead: boolean;
+  /** Whether intent tracking watches it, as the last stage note or a person said. */
+  keep_watching?: DealCardKeepWatching;
   last_activity_at: DealCardLastActivityAt;
+  /** The newest stage note, for the card's tooltip. */
+  latest_note?: DealCardLatestNote;
   marketing_source: DealCardMarketingSource;
   meddpicc_score: DealCardMeddpiccScore;
   name: string;
@@ -76,4 +83,5 @@ export interface DealCard {
   updated_at: string;
   use_case: string[];
   value: DealCardValue;
+  watch_until?: DealCardWatchUntil;
 }

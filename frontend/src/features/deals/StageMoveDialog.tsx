@@ -6,6 +6,7 @@ import type { DealOptions } from "@/shared/api/generated/model";
 import { useGetDeal } from "@/shared/api/generated/deals/deals";
 import { hasFlag, labelOf } from "@/shared/lib/picklists";
 import { useMe } from "@/shared/session/me";
+import { useVoiceNote } from "@/features/sourcing/useVoiceNote";
 import { Button, Dialog, Field, Input, MultiSelect, Segmented, Skeleton, Textarea } from "@/shared/ui";
 import { closeFields, closeProblem, freshClose, stageAsks, type CloseDraft } from "./stageClose";
 import { StageCloseFields } from "./StageCloseFields";
@@ -52,12 +53,16 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   const [notes, setNotes] = useState<Record<string, GateNote>>({});
   const [acv, setAcv] = useState<AcvDraft>({ acv: "", value: "" });
   const [value, setValue] = useState("");
+  const voice = useVoiceNote();
   const save = useMoveDeal();
 
   useEffect(() => {
-    setClose(freshClose(move?.to ?? ""));
+    setClose(freshClose(move?.to ?? "", new Date(), stageAsks(options, move?.to ?? "")));
     setValue("");
     setUseCases(move?.deal.use_case ?? []);
+    voice.clear();
+    // Starting again for each move; the options don't change under it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [move]);
   useEffect(() => {
     const dims = new Map((detail.data?.meddpicc.dimensions ?? []).map((d) => [d.key, d]));
@@ -71,7 +76,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
   const acvCheck = needsAcv && detail.data ? checkAcv(detail.data, acvRecorder(me, detail.data), acv) : null;
   const amount = Number(value.replace(/[^0-9.]/g, ""));
   const blocked =
-    closeProblem(asks, close) !== null || (needsUseCase && useCases.length === 0) || (needsAcv && !acvCheck?.ready) || (valueRule && detail.isLoading) || (needsValue && !(amount > 0));
+    voice.recording || closeProblem(asks, close, new Date(), Boolean(voice.note)) !== null || (needsUseCase && useCases.length === 0) || (needsAcv && !acvCheck?.ready) || (valueRule && detail.isLoading) || (needsValue && !(amount > 0));
   const confirm = () =>
     save.mutate(
       {
@@ -81,6 +86,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
         to,
         toLabel: label(to),
         ...closeFields(asks, close),
+        audio: asks.needsNote ? voice.note : null,
         notes: Object.values(notes),
         useCases: needsUseCase ? mergeUseCases(useCases, detail.data?.use_case ?? move.deal.use_case, move.deal.use_case) : undefined,
         credit: acvCheck?.write ?? undefined,
@@ -107,7 +113,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
       }
     >
       <div className="flex flex-col gap-4">
-        <StageCloseFields asks={asks} draft={close} options={options} onChange={(changes) => setClose((current) => ({ ...current, ...changes }))} />
+        <StageCloseFields asks={asks} draft={close} options={options} voice={voice} onChange={(changes) => setClose((current) => ({ ...current, ...changes }))} />
         {needsAcv ? (
           detail.isLoading ? (
             <Skeleton className="h-16" />
@@ -157,7 +163,7 @@ export function StageMoveDialog({ move, options, onClose }: Props) {
             </div>
           )
         ) : null}
-        {!asks.asksReason && !asks.asksRevisit && !asks.asksDoNotTarget && !needsUseCase && !needsAcv && !needsValue && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
+        {!asks.needsNote && !asks.asksReason && !asks.asksRevisit && !asks.asksDoNotTarget && !needsUseCase && !needsAcv && !needsValue && !gates.length ? <p className="text-sm text-fg-muted">The move is logged in the deal's history and timeline.</p> : null}
       </div>
     </Dialog>
   );

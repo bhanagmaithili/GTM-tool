@@ -117,6 +117,17 @@ export interface StageHold {
   doNotTarget?: boolean;
   doNotTargetReason?: string | null;
   revisitDate?: string | null;
+  /** What a move into a stage that needs a note has to carry. */
+  stageNote?: object | null;
+  /** An agent moved it, on a person's say-so: exempt from the note, and the history says who. */
+  via?: "zippy";
+}
+
+/** A spoken stage note, kept until the move that carries it. */
+export function uploadStageNoteAudio(audio: Blob) {
+  const form = new FormData();
+  form.append("audio", new File([audio], `stage-note-${Date.now()}.webm`, { type: audio.type || "audio/webm" }));
+  return apiFetch<{ audio_id: string }>("/api/v1/deal-stage-notes/audio", { method: "POST", body: form });
 }
 
 /** Closed Lost, Not fit and Cold require a reason; Closed Won and On hold take one optionally. On hold has a revisit date. */
@@ -124,7 +135,7 @@ export function moveDeal(dealId: string, stage: string, reason?: string | null, 
   return apiFetch<unknown>(`/api/v1/deals/${dealId}/stage`, {
     method: "PATCH",
     body: JSON.stringify({
-      stage, reason: reason ?? null, reason_detail: reasonDetail ?? null, do_not_target: Boolean(hold.doNotTarget), do_not_target_reason: hold.doNotTargetReason ?? null, revisit_date: hold.revisitDate ?? null,
+      stage, reason: reason ?? null, reason_detail: reasonDetail ?? null, do_not_target: Boolean(hold.doNotTarget), do_not_target_reason: hold.doNotTargetReason ?? null, stage_note: hold.stageNote ?? null, via: hold.via ?? null, revisit_date: hold.revisitDate ?? null,
     }),
   });
 }
@@ -137,6 +148,7 @@ export interface BulkDealChange {
   do_not_target?: boolean;
   do_not_target_reason?: string | null;
   revisit_date?: string | null;
+  stage_note?: object | null;
   add_tags?: string[];
   reassign?: boolean;
   assigned_to_id?: string | null;

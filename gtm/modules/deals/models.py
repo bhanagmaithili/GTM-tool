@@ -61,6 +61,9 @@ class DealRecord(Base):
     do_not_target: Mapped[bool] = mapped_column(Boolean, default=False)
     do_not_target_reason: Mapped[str | None] = mapped_column(Text)
     revisit_date: Mapped[date | None] = mapped_column(Date)
+    # Whether intent tracking watches it: "no" until someone changes it, "until" stops after watch_until (stage_notes.py).
+    keep_watching: Mapped[str] = mapped_column(String(8), default="yes")
+    watch_until: Mapped[date | None] = mapped_column(Date)
     # From intent tracking (gtm.modules.intent).
     high_intent: Mapped[bool] = mapped_column(Boolean, default=False)
     high_intent_payload: Mapped[Any] = mapped_column(JSONB)

@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.deals import stages as deal_stages
+from gtm.modules.deals import stage_notes, stages as deal_stages
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform.identity import UserRecord
@@ -41,7 +41,8 @@ async def build(session: AsyncSession, company_ids: set[uuid.UUID]) -> dict[uuid
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(owners)))).tuples().all()) if owners else {}
     rows = (await session.scalars(select(SourcingAccountRecord).where(SourcingAccountRecord.company_id.in_(company_ids), SourcingAccountRecord.is_test.is_(False)))).all()
 
-    found: dict[uuid.UUID, dict[str, Any]] = {company_id: {"deals": [], "sourcing": []} for company_id in company_ids}
+    notes = await stage_notes.for_agents(session, company_ids)
+    found: dict[uuid.UUID, dict[str, Any]] = {company_id: {"deals": [], "sourcing": [], "stage_notes": notes.get(company_id, [])} for company_id in company_ids}
     for deal in deals:
         qualification = deal.qualification if isinstance(deal.qualification, dict) else {}
         found[deal.company_id]["deals"].append({

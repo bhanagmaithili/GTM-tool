@@ -13,7 +13,7 @@ from gtm.modules.accounts.models import AccountRecord, SourcingBatch
 from gtm.modules.accounts.repo import find_by_domains
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentAlertRecord, IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
-from gtm.modules.intent.vocabulary import JUNK_TAG
+from gtm.modules.intent.vocabulary import JUNK_TAG, is_watching
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
@@ -81,6 +81,9 @@ async def _updated(session: AsyncSession, run: StudioRunRecord, event: dict[str,
 async def _high_trigger(session: AsyncSession, event: dict[str, Any], now: datetime) -> bool:
     domain, deal, row, _ = await _records(session, event)
     if not domain:
+        return False
+    # Studio is told too, but what someone asked for holds whatever comes back (spec section 11).
+    if deal is not None and not is_watching(deal.keep_watching, deal.watch_until, now.date()):
         return False
     key = str(event.get("idempotency_key") or f"{domain}:{event.get('checked_at') or now.isoformat()}")
     alert = event.get("alert") if isinstance(event.get("alert"), dict) else {}

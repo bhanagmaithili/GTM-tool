@@ -3,11 +3,12 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
-from gtm.modules.deals import board, files, options, record
+from gtm.modules.deals import board, files, options, record, stage_notes
 from gtm.modules.deals.filters import DealFilters
-from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions, StageNoteView, WatchingChange
 from gtm.modules.engagement import service as engagement_service
 from gtm.modules.engagement import store as engagement_store
 from gtm.modules.engagement.schemas import EngagementDetail, State
@@ -100,6 +101,28 @@ async def get_deal_meetings(deal_id: uuid.UUID, session: DbSession, _actor: Curr
     notes, the next steps and the result. A recorded call shows once, as its calendar meeting."""
     await record.require_deal(session, deal_id)
     return await meeting_records.for_record(session, meeting_records.deal_scope(deal_id), utc_now_naive())
+
+
+@router.get("/{deal_id}/stage-notes", response_model=list[StageNoteView])
+async def get_deal_stage_notes(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> list[StageNoteView]:
+    """Every note left on the way into a stage, newest first."""
+    await record.require_deal(session, deal_id)
+    return await record.stage_note_views(session, deal_id)
+
+
+@router.get("/stage-notes/{note_id}/audio", response_class=Response, responses={200: {"content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}}})
+async def get_stage_note_audio(note_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> Response:
+    """The recording behind a spoken note."""
+    content_type, data = await stage_notes.audio_of(session, note_id)
+    return Response(content=data, media_type=content_type)
+
+
+@router.put("/{deal_id}/watching", response_model=DealDetail)
+async def save_deal_watching(deal_id: uuid.UUID, body: WatchingChange, session: DbSession, _actor: CurrentActor) -> DealDetail:
+    """Whether intent tracking watches this deal, changed without moving it."""
+    await record.require_deal(session, deal_id)
+    await stage_notes.set_watching(session, await session.get(DealRecord, deal_id), body.keep_watching, body.watch_until, utc_now_naive().date())
+    return await record.get_deal(session, deal_id)
 
 
 @router.get("/{deal_id}/history", response_model=list[HistoryEntry])

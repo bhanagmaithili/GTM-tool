@@ -19,6 +19,13 @@ interface PastDeal {
   notes?: string | null;
   stages?: { stage?: string; date?: string | null; reason?: string | null }[];
 }
+interface PastStageNote {
+  to_stage?: string;
+  date?: string;
+  reason_category?: string;
+  note?: string | null;
+  reengage_trigger?: string | null;
+}
 interface PastSourcing {
   motion?: string;
   status?: string;
@@ -33,10 +40,10 @@ function humanKey(key: string): string {
 
 /** Past deals and decisions on a returning account, what Studio made of them, and what's different now. */
 export function PastContextBlock({ account, research }: { account: SourcedAccountDetail; research: Record<string, unknown> }) {
-  const context = asRecord(account.past_context) as { deals?: PastDeal[]; sourcing?: PastSourcing[] };
+  const context = asRecord(account.past_context) as { deals?: PastDeal[]; sourcing?: PastSourcing[]; stage_notes?: PastStageNote[] };
   const summary = research.past_context_summary ? String(research.past_context_summary) : null;
   const changed = research.what_changed ? String(research.what_changed) : null;
-  if (!summary && !changed && !context.deals?.length && !context.sourcing?.length) return null;
+  if (!summary && !changed && !context.deals?.length && !context.sourcing?.length && !context.stage_notes?.length) return null;
   return (
     <Section title="Past context">
       <div className="flex flex-col gap-2 text-sm">
@@ -54,6 +61,15 @@ export function PastContextBlock({ account, research }: { account: SourcedAccoun
             {deal.lost_reason_detail ? <p className="text-xs text-fg-muted">{deal.lost_reason_detail}</p> : null}
             {deal.notes ? <p className="text-xs text-fg-muted">{deal.notes}</p> : null}
             {deal.stages?.length ? <p className="text-xs text-fg-subtle">{deal.stages.map((stage) => `${stage.stage} ${stage.date ?? ""}`.trim()).join(" → ")}</p> : null}
+          </div>
+        ))}
+        {(context.stage_notes ?? []).map((note, index) => (
+          <div key={index} className="min-w-0 text-xs break-words text-fg-muted">
+            <p>
+              {[note.date, note.to_stage ? humanKey(note.to_stage) : null, note.reason_category ? humanKey(note.reason_category) : null].filter(Boolean).join(" · ")}
+            </p>
+            {note.note ? <p className="text-fg">{note.note}</p> : null}
+            {note.reengage_trigger ? <p>Worth re-engaging if: {note.reengage_trigger}</p> : null}
           </div>
         ))}
         {(context.sourcing ?? []).map((decision, index) => (

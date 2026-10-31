@@ -513,22 +513,31 @@ async def _move(session, user_id, deal_id, **body):
     return await move_stage(deal_id, DealStageMoveRequest(**body), session, user, BackgroundTasks())
 
 
+def _note(**fields: Any):
+    from gtm.modules.deals.stage_notes import StageNoteIn
+
+    return StageNoteIn(**{"note": "They went quiet after the pricing call last week.", "reason_category": "timing", "keep_watching": "yes", **fields})
+
+
 @pytest.mark.parametrize("stage", ["closed_lost", "not_a_fit", "cold"])
 async def test_leaving_the_pipeline_needs_a_reason(db_session, stage):
     from app.core.exceptions import ValidationError
 
     user = await make_user(db_session, role="admin")
     _, deal = await deal_on(db_session, "acme.com", "demo_done")
-    with pytest.raises(ValidationError, match="close reason"):
+    with pytest.raises(ValidationError, match="needs a note"):
         await _move(db_session, user, deal, stage=stage)
+    with pytest.raises(ValidationError, match="Pick a reason"):
+        await _move(db_session, user, deal, stage=stage, stage_note=_note(reason_category=None))
 
-    await _move(db_session, user, deal, stage=stage, reason="no_priority", reason_detail="Other projects")
+    await _move(db_session, user, deal, stage=stage, stage_note=_note(reason_category="no_priority", note="Other projects are ahead of this one for now."))
     db_session.expire_all()
     found = await db_session.get(DealRecord, deal)
     assert found.stage == stage and found.qualification["close_reason"] == "no_priority"
+    assert found.qualification["close_reason_detail"] == "Other projects are ahead of this one for now."
 
 
-async def test_on_hold_gets_a_revisit_date_and_a_reason_is_optional(db_session):
+async def test_on_hold_gets_a_revisit_date(db_session):
     from app.core.exceptions import ValidationError
 
     user = await make_user(db_session, role="admin")
@@ -536,8 +545,8 @@ async def test_on_hold_gets_a_revisit_date_and_a_reason_is_optional(db_session):
     tomorrow = date.today() + timedelta(days=1)
 
     with pytest.raises(ValidationError, match="future"):
-        await _move(db_session, user, deal, stage="on_hold", revisit_date=date.today())
-    await _move(db_session, user, deal, stage="on_hold", revisit_date=tomorrow)
+        await _move(db_session, user, deal, stage="on_hold", revisit_date=date.today(), stage_note=_note())
+    await _move(db_session, user, deal, stage="on_hold", revisit_date=tomorrow, stage_note=_note())
     db_session.expire_all()
     assert (await db_session.get(DealRecord, deal)).revisit_date == tomorrow
 
@@ -546,7 +555,7 @@ async def test_on_hold_gets_a_revisit_date_and_a_reason_is_optional(db_session):
     assert (await db_session.get(DealRecord, deal)).revisit_date is None
 
     # With no date, the workspace's window decides.
-    await _move(db_session, user, deal, stage="on_hold")
+    await _move(db_session, user, deal, stage="on_hold", stage_note=_note())
     db_session.expire_all()
     found = (await db_session.get(DealRecord, deal)).revisit_date
     assert found is not None and 85 <= (found - date.today()).days <= 95
@@ -558,16 +567,16 @@ async def test_do_not_target_needs_a_reason_and_clears_when_worked_again(db_sess
     user = await make_user(db_session, role="admin")
     _, deal = await deal_on(db_session, "acme.com", "demo_done")
     with pytest.raises(ValidationError, match="shouldn't be targeted"):
-        await _move(db_session, user, deal, stage="cold", reason="timing", do_not_target=True)
+        await _move(db_session, user, deal, stage="cold", stage_note=_note(), do_not_target=True)
     with pytest.raises(ValidationError, match="leaves the pipeline"):
         await _move(db_session, user, deal, stage="poc_wip", do_not_target=True, do_not_target_reason="No")
 
-    await _move(db_session, user, deal, stage="cold", reason="timing", do_not_target=True, do_not_target_reason=" Asked us to stop ")
+    await _move(db_session, user, deal, stage="cold", stage_note=_note(keep_watching="no"), do_not_target=True, do_not_target_reason=" Asked us to stop ")
     db_session.expire_all()
     found = await db_session.get(DealRecord, deal)
     assert (found.do_not_target, found.do_not_target_reason) == (True, "Asked us to stop")
 
-    await _move(db_session, user, deal, stage="not_a_fit", reason="not_a_fit")
+    await _move(db_session, user, deal, stage="not_a_fit", stage_note=_note(reason_category="not_a_fit", keep_watching="no"))
     db_session.expire_all()
     assert (await db_session.get(DealRecord, deal)).do_not_target is True
 

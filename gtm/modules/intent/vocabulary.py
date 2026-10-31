@@ -32,6 +32,13 @@ DEFAULT_INTENT: dict[str, object] = {
 SEVERITY_FOR_ALERT = {"deal_risk": "risk", "deal_acceleration": "acceleration", "buying_signal": "buying", "champion_moved": "champion"}
 
 
+def is_watching(keep_watching: str | None, watch_until: date | None, today: date) -> bool:
+    """What the stage note said: "no" until someone changes it, "until" through that day."""
+    if keep_watching == "no":
+        return False
+    return not (keep_watching == "until" and watch_until is not None and watch_until < today)
+
+
 def segment_of_deal(stage: str, group: str | None, entered: date | None, revisit_date: date | None, today: date) -> str | None:
     """Which segment a live deal puts its company in, or None for a stage we don't watch."""
     if stage in ACTIVE_STAGES:

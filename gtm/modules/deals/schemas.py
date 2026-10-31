@@ -20,6 +20,15 @@ class AccountLink(BaseModel):
     name: str
 
 
+class LatestStageNote(BaseModel):
+    to_stage: str
+    reason_category: str
+    note: str | None
+    author: str | None
+    created_at: UtcDatetime
+    transcribing: bool = False
+
+
 class DealCard(BaseModel):
     id: uuid.UUID
     name: str
@@ -58,6 +67,9 @@ class DealCard(BaseModel):
     intent_score: int | None = None
     intent_trend: str | None = None
     do_not_target: bool = False
+    keep_watching: Literal["yes", "no", "until"] = Field("yes", description="Whether intent tracking watches it, as the last stage note or a person said.")
+    watch_until: date | None = None
+    latest_note: LatestStageNote | None = Field(None, description="The newest stage note, for the card's tooltip.")
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
@@ -160,6 +172,28 @@ class StageVisit(BaseModel):
     left_at: UtcDatetime | None
     by: PersonRef | None
     reason: str | None
+
+
+class StageNoteView(BaseModel):
+    id: uuid.UUID
+    from_stage: str | None
+    to_stage: str
+    author: PersonRef | None
+    note: str | None
+    has_audio: bool
+    transcript_status: Literal["pending", "done", "failed"] | None
+    transcript_error: str | None
+    reason_category: str
+    competitor: str | None
+    keep_watching: Literal["yes", "no", "until"]
+    watch_until: date | None
+    reengage_trigger: str | None
+    created_at: UtcDatetime
+
+
+class WatchingChange(BaseModel):
+    keep_watching: Literal["yes", "no", "until"]
+    watch_until: date | None = None
 
 
 class DealDetail(DealCard):

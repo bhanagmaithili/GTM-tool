@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.deals import stage_notes
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.events.brief import for_companies as events_for_companies
 from gtm.modules.intent.models import IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
@@ -60,6 +61,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     people = await key_people(session, company_ids) if company_ids else {}
     contexts = await past_context.build(session, company_ids)
     events = await events_for_companies(session, company_ids) if company_ids else {}
+    notes = await stage_notes.for_agents(session, company_ids)
 
     items = []
     for row in rows:
@@ -82,6 +84,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             "last_checked_at": row.last_checked_at.isoformat() if row.last_checked_at else None,
             "previous_intent_score": latest_score.get(row.domain, row.last_score), "previous_signals": previous, "past_context": contexts.get(row.company_id),
             "recotap": {"stage": seen.stage, "score": seen.score} if seen else None, "contacts": [person.for_studio() for person in people.get(row.company_id, [])], "external_signals": external, "events": events.get(row.company_id, []),
+            "stage_notes": notes.get(row.company_id, []),
         })  # fmt: skip
     settings = settings_of(await load_settings(session))
     # Nested objects go as a JSON string, because Studio templates read top-level values.

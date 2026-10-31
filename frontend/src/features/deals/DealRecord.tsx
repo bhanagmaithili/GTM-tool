@@ -19,6 +19,7 @@ import { DealDetailsPanel } from "./DealDetailsPanel";
 import { DealHeader } from "./DealHeader";
 import { DealHistory } from "./DealHistory";
 import { DealMeddpicc } from "./DealMeddpicc";
+import { DealStageNotes } from "./DealStageNotes";
 import { DealOverview } from "./DealOverview";
 import { asDealTab, type DealTab } from "./dealTabs";
 import { StageMoveDialog } from "./StageMoveDialog";
@@ -151,7 +152,8 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
         <StageContent stage={deal.stage} />
         <DealDocuments dealId={deal.id} canEdit={canEdit} />
       </TabsContent>
-      <TabsContent value="history" className="py-3">
+      <TabsContent value="history" className="flex flex-col gap-3 py-3">
+        <DealStageNotes deal={deal} options={options} canEdit={canEdit} />
         <DealHistory dealId={deal.id} options={options} />
       </TabsContent>
     </Tabs>

@@ -1,13 +1,13 @@
 import logging
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Optional
+from typing import Literal, Optional
 from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, File, Query, Response, UploadFile
 from fastapi.responses import RedirectResponse, StreamingResponse
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ValidationError as PydanticValidationError, field_validator
 from sqlalchemy import func, or_, select
 
 from app.core.dependencies import AdminUser, CurrentUser, DBSession, Pagination
@@ -26,6 +26,10 @@ from app.services.close_reason_backfill import backfill_close_reasons
 from app.services.company_stage_milestones import record_deal_stage_milestone
 from app.services.contact_access import get_visible_contact
 from app.services.deal_stage_history import CLOSE_REASONS, REASON_REQUIRED_STAGES, record_stage_transition
+from gtm.modules.deals import stage_notes
+from gtm.modules.deals.stage_notes import StageNoteIn
+from gtm.modules.intent.vocabulary import ACTIVE_STAGES
+from gtm.platform.errors import Unprocessable
 from app.services.deal_stages import get_configured_deal_stage_ids, get_configured_default_deal_stage
 from app.services.json_merge_patch import merge_patch
 from app.services.meddpicc_assist import generate_meddpicc_assist
@@ -206,6 +210,29 @@ class _StageMove:
     at: datetime
 
 
+async def _check_stage_note(session, user, to_stage: str, given: object, today: date) -> StageNoteIn | None:
+    """The stage note a person's move has to carry, refused in the legacy error shape when it isn't there."""
+    try:
+        parsed = StageNoteIn.model_validate(given) if given is not None else None
+        return await stage_notes.check(session, user.id, to_stage, parsed, today)
+    except PydanticValidationError as error:
+        raise ValidationError(f"The stage note isn't right: {error.errors()[0]['msg']}") from None
+    except Unprocessable as problem:
+        raise ValidationError(str(problem.detail)) from None
+
+
+def _queue_stage_note_transcript(given: StageNoteIn | None) -> None:
+    """Have a spoken note written out. If the queue is down, the tick marks it failed later and the recording stays."""
+    if given is None or given.audio_id is None:
+        return
+    try:
+        from app.tasks.sourcing import transcribe_sourcing_voice
+
+        transcribe_sourcing_voice.delay(str(given.audio_id))
+    except Exception:
+        logger.exception("stage note: couldn't queue transcription for %s", given.audio_id)
+
+
 async def _begin_stage_transition(
     session,
     deal: Deal,
@@ -221,6 +248,7 @@ async def _begin_stage_transition(
     do_not_target: bool = False,
     do_not_target_reason: str | None = None,
     revisit_date: date | None = None,
+    stage_note: StageNoteIn | None = None,
 ) -> dict:
     """Validate a stage move and stage its audit rows; return the column updates.
 
@@ -233,8 +261,16 @@ async def _begin_stage_transition(
     qualification the close reason merges into when the same write also edits
     it; it defaults to the stored one.
     """
+    if stage_note is not None:
+        reason, reason_detail = stage_notes.close_reason_of(stage_note)
     close_reason, close_reason_detail = _normalize_close_reason(to_stage, reason, reason_detail)
     hold = await _stage_hold_updates(session, deal, to_stage, do_not_target, do_not_target_reason, revisit_date, at.date())
+    if stage_note is not None:
+        stage_notes.add(session, deal.id, deal.stage, to_stage, user.id, stage_note, at)
+        hold.update(keep_watching=stage_note.keep_watching, watch_until=stage_note.watch_until)
+    elif deal.keep_watching != "yes" and to_stage in ACTIVE_STAGES:
+        # Back in active work, and no note to ask: someone's on it, so it's watched again.
+        hold.update(keep_watching="yes", watch_until=None)
     session.add(
         Activity(
             deal_id=deal.id,
@@ -654,6 +690,8 @@ class BulkDealUpdate(BaseModel):
     do_not_target: bool = False
     do_not_target_reason: Optional[str] = None
     revisit_date: Optional[date] = None
+    # The stage note a move into a stage that needs one has to carry. Applies to ALL selected deals.
+    stage_note: Optional[StageNoteIn] = None
     # add_tags: union these tags into each deal's existing tags (no removals)
     add_tags: Optional[list[str]] = None
     # reassign=True applies assigned_to_id (which may be None to unassign);
@@ -709,6 +747,7 @@ async def bulk_update_deals(
     # Validate every stage transition BEFORE staging anything, so one prospect
     # mixed into a deal selection — or a closed_lost move without a reason —
     # 422s with nothing changed.
+    stage_note: StageNoteIn | None = None
     if payload.stage:
         for deal in deals_by_id.values():
             if payload.stage == deal.stage:
@@ -717,7 +756,11 @@ async def bulk_update_deals(
                 valid_cache[deal.pipeline_type] = await _valid_stages(session, deal.pipeline_type)
             if payload.stage not in valid_cache[deal.pipeline_type]:
                 raise ValidationError(f"Invalid stage. Must be one of: {sorted(valid_cache[deal.pipeline_type])}")
-        _normalize_close_reason(payload.stage, payload.reason, payload.reason_detail)
+        stage_note = await _check_stage_note(session, _user, payload.stage, payload.stage_note, now.date())
+        if stage_note is None:
+            _normalize_close_reason(payload.stage, payload.reason, payload.reason_detail)
+        else:
+            _normalize_close_reason(payload.stage, *stage_notes.close_reason_of(stage_note))
         _validate_stage_hold(payload.stage, payload.do_not_target, payload.do_not_target_reason, payload.revisit_date, now.date())
 
     for deal_id in payload.deal_ids:
@@ -758,6 +801,7 @@ async def bulk_update_deals(
                     do_not_target=payload.do_not_target,
                     do_not_target_reason=payload.do_not_target_reason,
                     revisit_date=payload.revisit_date,
+                    stage_note=stage_note,
                 )
             )
 
@@ -776,6 +820,7 @@ async def bulk_update_deals(
         else:
             broadcaster.publish_deal_change("deal.updated", str(deal_id))
     _schedule_stage_alert(background_tasks, moves, _user)
+    _queue_stage_note_transcript(stage_note)
     return {"updated": len(updated_ids)}
 
 
@@ -813,6 +858,7 @@ async def update_deal(
     # as on PATCH /deals/{id}/stage.
     close_reason = update_data.pop("reason", None)
     close_reason_detail = update_data.pop("reason_detail", None)
+    stage_note_body = update_data.pop("stage_note", None)
     previous_stage = deal.stage
     previous_company_id = deal.company_id
 
@@ -917,7 +963,9 @@ async def update_deal(
     # The stage audit rows are staged BEFORE the row is written and everything
     # commits once below, so a moved deal can never be left without its
     # history row (the drift stage-history analytics cannot detect).
+    stage_note = None
     if stage_changed:
+        stage_note = await _check_stage_note(session, _user, update_data["stage"], stage_note_body, now.date())
         update_data.update(
             await _begin_stage_transition(
                 session,
@@ -928,6 +976,7 @@ async def update_deal(
                 at=now,
                 reason=close_reason,
                 reason_detail=close_reason_detail,
+                stage_note=stage_note,
                 # A qualification edited in this same request is the base the
                 # close reason merges into (an explicit null means "start empty").
                 base_qualification=(update_data["qualification"] or {}) if "qualification" in update_data else None,
@@ -982,6 +1031,7 @@ async def update_deal(
             [_StageMove(updated.name, previous_stage, updated.stage, now)],
             _user,
         )
+    _queue_stage_note_transcript(stage_note)
 
     return await repo.get_with_joins(deal_id) or updated
 
@@ -1046,6 +1096,10 @@ class DealStageMoveRequest(BaseModel):
     # every other target stage.
     reason: Optional[str] = None
     reason_detail: Optional[str] = None
+    # What a move into a stage that needs a note has to carry.
+    stage_note: Optional[StageNoteIn] = None
+    # Set by Zippy when a person applies its suggestion. Agents' moves are exempt from the note, and the history says who moved it.
+    via: Optional[Literal["zippy"]] = None
 
 
 def _stage_alert_recipients(configured: object) -> list[str]:
@@ -1236,23 +1290,27 @@ async def move_stage(
         return await repo.get_with_joins(deal_id)
 
     transition_at = datetime.utcnow()
+    source = "zippy" if body.via == "zippy" else "stage_move"
+    stage_note = None if body.via == "zippy" else await _check_stage_note(session, _user, new_stage, body.stage_note, transition_at.date())
     update_data = await _begin_stage_transition(
         session,
         deal,
         new_stage,
         user=_user,
-        source="stage_move",
+        source=source,
         at=transition_at,
         reason=body.reason,
         reason_detail=body.reason_detail,
         do_not_target=body.do_not_target,
         do_not_target_reason=body.do_not_target_reason,
         revisit_date=body.revisit_date,
+        stage_note=stage_note,
     )
     update_data["updated_at"] = transition_at
     await repo.update(deal, update_data, commit=False)
-    await _finish_stage_transition(session, deal, source="stage_move", at=transition_at)
+    await _finish_stage_transition(session, deal, source=source, at=transition_at)
     await session.commit()
+    _queue_stage_note_transcript(stage_note)
 
     broadcaster.publish_deal_change("deal.stage_changed", str(deal_id), new_stage)
     _schedule_stage_alert(

@@ -3,8 +3,9 @@ import { useMutation } from "@tanstack/react-query";
 import { getAccount, updateAccount } from "@/shared/api/generated/accounts/accounts";
 import { setDealCredit } from "@/shared/api/generated/plan/plan";
 import { isApiError } from "@/shared/api/http";
-import { moveDeal, updateDeal } from "@/shared/api/legacy";
+import { moveDeal, updateDeal, uploadStageNoteAudio } from "@/shared/api/legacy";
 import { toast } from "@/shared/ui";
+import type { StageNoteBody } from "./stageClose";
 import { useRefreshDeals } from "./useRefreshDeals";
 
 export interface GateNote {
@@ -26,6 +27,9 @@ export interface Move {
   doNotTarget?: boolean;
   doNotTargetReason?: string | null;
   revisitDate?: string | null;
+  stageNote?: StageNoteBody | null;
+  /** A spoken stage note: kept first, so the move can say which recording it is. */
+  audio?: Blob | null;
   notes?: GateNote[];
   /** The deal's use cases after the move, when the stage asks for them. */
   useCases?: string[];
@@ -57,7 +61,9 @@ export function useMoveDeal() {
         if (move.credit.value !== null) await updateDeal(move.dealId, { value: move.credit.value });
         await setDealCredit(move.dealId, { first_year_acv: move.credit.firstYearAcv });
       }
-      await moveDeal(move.dealId, move.to, move.reason, move.reasonDetail, { doNotTarget: move.doNotTarget, doNotTargetReason: move.doNotTargetReason, revisitDate: move.revisitDate });
+      const audioId = move.audio && move.stageNote ? (await uploadStageNoteAudio(move.audio)).audio_id : undefined;
+      const stageNote = move.stageNote ? { ...move.stageNote, ...(audioId ? { audio_id: audioId } : {}) } : null;
+      await moveDeal(move.dealId, move.to, move.reason, move.reasonDetail, { doNotTarget: move.doNotTarget, doNotTargetReason: move.doNotTargetReason, revisitDate: move.revisitDate, stageNote });
       const filled = (move.notes ?? []).filter((note) => note.notes.trim());
       const qualification = filled.length
         ? {

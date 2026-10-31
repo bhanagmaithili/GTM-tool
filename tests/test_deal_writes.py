@@ -73,6 +73,8 @@ def no_side_effects(monkeypatch):
     """Stub the audit helpers so a test only sees the endpoint's own logic."""
     monkeypatch.setattr(deals, "record_deal_stage_milestone", AsyncMock())
     monkeypatch.setattr(deals, "record_stage_transition", AsyncMock())
+    # What the stage note asks has its own tests (tests/gtm/test_gtm_stage_notes.py).
+    monkeypatch.setattr(deals.stage_notes, "stages_needing_note", AsyncMock(return_value=frozenset()))
 
     async def fake_update(self, obj, data, *, commit=True):
         for key, value in data.items():

@@ -1,19 +1,23 @@
 import type { DealOptions } from "@/shared/api/generated/model";
 import { Field, Input, Select, Textarea } from "@/shared/ui";
+import type { VoiceNote } from "@/features/sourcing/useVoiceNote";
 import type { CloseDraft, StageAsks } from "./stageClose";
+import { StageNoteFields } from "./StageNoteFields";
 
 interface Props {
   asks: StageAsks;
   draft: CloseDraft;
   options: DealOptions | undefined;
   onChange: (changes: Partial<CloseDraft>) => void;
+  voice: VoiceNote;
 }
 
-/** What leaving the pipeline asks: why, whether to target it again, and when to come back to it. */
-export function StageCloseFields({ asks, draft, options, onChange }: Props) {
+/** What leaving the pipeline asks: what happened and why, whether to target it again, and when to come back to it. */
+export function StageCloseFields({ asks, draft, options, onChange, voice }: Props) {
   return (
     <>
-      {asks.asksReason ? (
+      {asks.needsNote ? <StageNoteFields asks={asks} draft={draft} options={options} onChange={onChange} voice={voice} /> : null}
+      {asks.asksReason && !asks.needsNote ? (
         <>
           <Field label={asks.needsReason ? "Reason" : "Reason (optional)"}>
             <Select value={draft.reason} onChange={(event) => onChange({ reason: event.target.value })}>

@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import Studio, StudioClient, StudioError
+from gtm.modules.deals import stage_notes
 from gtm.modules.events import sweeps as event_sweeps
 from gtm.modules.intent import payload as intent_payload
 from gtm.modules.intent import results as intent_results
@@ -309,5 +310,6 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     await intent_schedule.release_finished(session)
     reviewing = await loop.tick(session, client, current)
     await review.fail_stale_transcripts(session, current)
+    await stage_notes.fail_stale_transcripts(session, current)
     woken = await backlog.wake_snoozed(session, current.date())
     return {"fired": fired, "intent_runs_planned": planned, "started": started, "polled": polled, "woken": woken, **reviewing}

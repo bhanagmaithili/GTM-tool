@@ -6889,6 +6889,17 @@
             "title": "Is Marketing Lead",
             "type": "boolean"
           },
+          "keep_watching": {
+            "default": "yes",
+            "description": "Whether intent tracking watches it, as the last stage note or a person said.",
+            "enum": [
+              "yes",
+              "no",
+              "until"
+            ],
+            "title": "Keep Watching",
+            "type": "string"
+          },
           "last_activity_at": {
             "anyOf": [
               {
@@ -6900,6 +6911,17 @@
               }
             ],
             "title": "Last Activity At"
+          },
+          "latest_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestStageNote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest stage note, for the card's tooltip."
           },
           "marketing_source": {
             "anyOf": [
@@ -7060,6 +7082,18 @@
               }
             ],
             "title": "Value"
+          },
+          "watch_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Until"
           }
         },
         "required": [
@@ -7381,6 +7415,17 @@
             "title": "Journey",
             "type": "array"
           },
+          "keep_watching": {
+            "default": "yes",
+            "description": "Whether intent tracking watches it, as the last stage note or a person said.",
+            "enum": [
+              "yes",
+              "no",
+              "until"
+            ],
+            "title": "Keep Watching",
+            "type": "string"
+          },
           "last_activity_at": {
             "anyOf": [
               {
@@ -7392,6 +7437,17 @@
               }
             ],
             "title": "Last Activity At"
+          },
+          "latest_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestStageNote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest stage note, for the card's tooltip."
           },
           "marketing_source": {
             "anyOf": [
@@ -7595,6 +7651,18 @@
               }
             ],
             "title": "Value"
+          },
+          "watch_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Until"
           }
         },
         "required": [
@@ -13828,6 +13896,59 @@
           "reason"
         ],
         "title": "KnownDomain",
+        "type": "object"
+      },
+      "LatestStageNote": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason_category": {
+            "title": "Reason Category",
+            "type": "string"
+          },
+          "to_stage": {
+            "title": "To Stage",
+            "type": "string"
+          },
+          "transcribing": {
+            "default": false,
+            "title": "Transcribing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "to_stage",
+          "reason_category",
+          "note",
+          "author",
+          "created_at"
+        ],
+        "title": "LatestStageNote",
         "type": "object"
       },
       "LeadBatch": {
@@ -26984,6 +27105,152 @@
         "title": "Speaker",
         "type": "object"
       },
+      "StageNoteView": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "competitor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "from_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Stage"
+          },
+          "has_audio": {
+            "title": "Has Audio",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "keep_watching": {
+            "enum": [
+              "yes",
+              "no",
+              "until"
+            ],
+            "title": "Keep Watching",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason_category": {
+            "title": "Reason Category",
+            "type": "string"
+          },
+          "reengage_trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reengage Trigger"
+          },
+          "to_stage": {
+            "title": "To Stage",
+            "type": "string"
+          },
+          "transcript_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Error"
+          },
+          "transcript_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "done",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Status"
+          },
+          "watch_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Until"
+          }
+        },
+        "required": [
+          "id",
+          "from_stage",
+          "to_stage",
+          "author",
+          "note",
+          "has_audio",
+          "transcript_status",
+          "transcript_error",
+          "reason_category",
+          "competitor",
+          "keep_watching",
+          "watch_until",
+          "reengage_trigger",
+          "created_at"
+        ],
+        "title": "StageNoteView",
+        "type": "object"
+      },
       "StageOption": {
         "properties": {
           "color": {
@@ -29514,6 +29781,36 @@
           "title"
         ],
         "title": "WarmIntroPerson",
+        "type": "object"
+      },
+      "WatchingChange": {
+        "properties": {
+          "keep_watching": {
+            "enum": [
+              "yes",
+              "no",
+              "until"
+            ],
+            "title": "Keep Watching",
+            "type": "string"
+          },
+          "watch_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Until"
+          }
+        },
+        "required": [
+          "keep_watching"
+        ],
+        "title": "WatchingChange",
         "type": "object"
       },
       "WindowsChange": {
@@ -33602,6 +33899,51 @@
         ]
       }
     },
+    "/api/v2/deals/stage-notes/{note_id}/audio": {
+      "get": {
+        "description": "The recording behind a spoken note.",
+        "operationId": "get_stage_note_audio",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Note Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Stage Note Audio",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
     "/api/v2/deals/{deal_id}": {
       "get": {
         "operationId": "get_deal",
@@ -33871,6 +34213,108 @@
           }
         },
         "summary": "Get Deal Meetings",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/stage-notes": {
+      "get": {
+        "description": "Every note left on the way into a stage, newest first.",
+        "operationId": "get_deal_stage_notes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StageNoteView"
+                  },
+                  "title": "Response Get Deal Stage Notes",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal Stage Notes",
+        "tags": [
+          "deals"
+        ]
+      }
+    },
+    "/api/v2/deals/{deal_id}/watching": {
+      "put": {
+        "description": "Whether intent tracking watches this deal, changed without moving it.",
+        "operationId": "save_deal_watching",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchingChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Deal Watching",
         "tags": [
           "deals"
         ]

@@ -17,7 +17,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentAlertRecord, IntentWatchRecord
-from gtm.modules.intent.vocabulary import CHECKED_SEGMENTS, ENTERED_RECENTLY_DAYS, JUNK_TAG, MQL_STAGE, SEGMENT_ORDER, segment_of_deal
+from gtm.modules.intent.vocabulary import CHECKED_SEGMENTS, ENTERED_RECENTLY_DAYS, JUNK_TAG, MQL_STAGE, SEGMENT_ORDER, is_watching, segment_of_deal
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
@@ -46,24 +46,29 @@ def _better(new: _Candidate, old: _Candidate | None) -> bool:
     return ranks[0] < ranks[1] or (ranks[0] == ranks[1] and (new.entered or date.min) > (old.entered or date.min))
 
 
-async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Candidate], set[str]]:
-    """What should be on the list, by domain, and the domains that must never be."""
+async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Candidate], set[str], list[uuid.UUID]]:
+    """What should be on the list, by domain, the domains that must never be, and flagged deals someone asked not to watch."""
     pipeline = await deal_stages.load(session)
     groups = {stage.id: stage.group for stage in pipeline.stages}
     deals = (await session.execute(
         select(DealRecord.id, DealRecord.stage, DealRecord.stage_entered_at, DealRecord.created_at, DealRecord.revisit_date, DealRecord.do_not_target, DealRecord.tags,
-               DealRecord.motion_fit, AccountRecord.id.label("company_id"), AccountRecord.name, AccountRecord.domain, AccountRecord.disposition)
+               DealRecord.motion_fit, DealRecord.keep_watching, DealRecord.watch_until, DealRecord.high_intent, AccountRecord.id.label("company_id"), AccountRecord.name, AccountRecord.domain, AccountRecord.disposition)
         .join(AccountRecord, AccountRecord.id == DealRecord.company_id)
         .where(DealRecord.deleted_at.is_(None), AccountRecord.deleted_at.is_(None), DealRecord.pipeline_type == "deal")
     )).all()  # fmt: skip
     found: dict[str, _Candidate] = {}
     excluded: set[str] = set()
+    not_watched: list[uuid.UUID] = []
     for deal in deals:
         domain = root_domain(deal.domain)
         if not domain:
             continue
         if deal.do_not_target or deal.disposition == "do_not_target":
             excluded.add(domain)
+            continue
+        if not is_watching(deal.keep_watching, deal.watch_until, today):
+            if deal.high_intent:
+                not_watched.append(deal.id)
             continue
         if JUNK_TAG in (deal.tags or []) or deal.motion_fit == "M3":
             continue  # Junk isn't tracked, and a systems integrator belongs to Partnership sourcing.
@@ -84,7 +89,7 @@ async def _candidates(session: AsyncSession, today: date) -> tuple[dict[str, _Ca
         candidate = _Candidate(row.domain, "hot", row.status, row.company_id, row.company_name, sourcing_account_id=row.id, entered=row.backlog_at.date() if row.backlog_at else None, reason="approved")
         if _better(candidate, found.get(row.domain)):
             found[row.domain] = candidate
-    return found, excluded
+    return found, excluded, not_watched
 
 
 async def _clear_high_intent(session: AsyncSession, deal_id: uuid.UUID, now: datetime, note: str) -> None:
@@ -95,9 +100,11 @@ async def _clear_high_intent(session: AsyncSession, deal_id: uuid.UUID, now: dat
 async def reconcile(session: AsyncSession, now: datetime) -> dict[str, int]:
     """Bring the list in step. Safe to run every minute: it writes only what's different."""
     today = now.date()
-    found, excluded = await _candidates(session, today)
+    found, excluded, not_watched = await _candidates(session, today)
     existing = {row.domain: row for row in (await session.scalars(select(_w))).all()}
     tally = {"added": 0, "moved": 0, "removed": 0}
+    for deal_id in not_watched:
+        await _clear_high_intent(session, deal_id, now, "Marked not to watch")
     for domain, row in existing.items():
         if domain in found and domain not in excluded:
             continue
@@ -134,6 +141,6 @@ async def reconcile(session: AsyncSession, now: datetime) -> dict[str, int]:
             candidate.segment, candidate.stage, candidate.deal_id, candidate.sourcing_account_id, candidate.company_id, candidate.company_name, now,
         )  # fmt: skip
         tally["moved"] += 1
-    if any(tally.values()):
+    if not_watched or any(tally.values()):
         await session.commit()
     return tally
