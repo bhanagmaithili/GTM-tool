@@ -27,6 +27,7 @@ celery_app = Celery(
         "app.tasks.marketing_assignment_reminders",
         "app.tasks.meeting_relink",
         "app.tasks.ae_meeting_reminder",
+        "app.tasks.notifications",
         "app.tasks.sourcing",
         # Sweeps expired rows out of zippy_generated_docs. Pulls in
         # zippy_docs.storage only (model + session), never the document
@@ -245,11 +246,11 @@ celery_app.conf.update(
             "task": "app.tasks.sourcing.sourcing_tick",
             "schedule": 60,
         },
-        # Daily AE meeting reminder to Google Chat — 6 PM IST = 12:30 UTC.
-        # Posts tomorrow's account meetings (demo_scheduled or no-deal accounts).
-        "send-ae-meeting-reminder-daily": {
-            "task": "app.tasks.ae_meeting_reminder.send_ae_meeting_reminder",
-            "schedule": crontab(hour=12, minute=30),
+        # Settings → Notifications: what's due, then what's queued. The demos digest runs from
+        # here too, at the time its rule says (6 PM IST unless someone changes it).
+        "notifications-tick": {
+            "task": "app.tasks.notifications.notifications_tick",
+            "schedule": 60,
         },
     },
 )

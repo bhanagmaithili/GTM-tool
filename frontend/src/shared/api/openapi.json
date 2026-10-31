@@ -10212,6 +10212,49 @@
         "title": "EventSettingsChange",
         "type": "object"
       },
+      "EventView": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "scheduled": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled"
+          },
+          "tokens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "description",
+          "tokens",
+          "scheduled"
+        ],
+        "title": "EventView",
+        "type": "object"
+      },
       "EventsOverview": {
         "properties": {
           "can_edit": {
@@ -17568,6 +17611,77 @@
         "title": "NotetakerNote",
         "type": "object"
       },
+      "NotificationsOverview": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventView"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "failed_last_day": {
+            "default": 0,
+            "title": "Failed Last Day",
+            "type": "integer"
+          },
+          "production": {
+            "title": "Production",
+            "type": "boolean"
+          },
+          "report_sender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Sender"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleView"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "sender_options": {
+            "items": {
+              "$ref": "#/components/schemas/SenderOption"
+            },
+            "title": "Sender Options",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SettingsBody"
+          },
+          "spaces": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceView"
+            },
+            "title": "Spaces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "production",
+          "settings",
+          "report_sender",
+          "sender_options",
+          "spaces",
+          "rules",
+          "events"
+        ],
+        "title": "NotificationsOverview",
+        "type": "object"
+      },
       "Objection": {
         "properties": {
           "objection": {
@@ -22524,6 +22638,24 @@
         "title": "QueueRow",
         "type": "object"
       },
+      "QueuedTest": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued",
+          "detail"
+        ],
+        "title": "QueuedTest",
+        "type": "object"
+      },
       "Rate": {
         "description": "A share with its counts, so a reader sees \"3 of 7\" and not only \"43%\".",
         "properties": {
@@ -24466,6 +24598,480 @@
         "title": "RoutingView",
         "type": "object"
       },
+      "RuleAudience": {
+        "properties": {
+          "ae": {
+            "default": false,
+            "title": "Ae",
+            "type": "boolean"
+          },
+          "attendees": {
+            "default": false,
+            "title": "Attendees",
+            "type": "boolean"
+          },
+          "emails": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Emails",
+            "type": "array"
+          },
+          "exclude": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Exclude",
+            "type": "array"
+          },
+          "fallback": {
+            "default": false,
+            "title": "Fallback",
+            "type": "boolean"
+          },
+          "owner": {
+            "default": false,
+            "title": "Owner",
+            "type": "boolean"
+          },
+          "reviewers": {
+            "default": false,
+            "title": "Reviewers",
+            "type": "boolean"
+          }
+        },
+        "title": "RuleAudience",
+        "type": "object"
+      },
+      "RuleBody": {
+        "properties": {
+          "chat_space_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Space Id"
+          },
+          "chat_template": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Chat Template",
+            "type": "string"
+          },
+          "dedupe_hours": {
+            "default": 0,
+            "maximum": 8760.0,
+            "minimum": 0.0,
+            "title": "Dedupe Hours",
+            "type": "integer"
+          },
+          "email_subject": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Email Subject",
+            "type": "string"
+          },
+          "email_template": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Email Template",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "exclusive": {
+            "default": false,
+            "title": "Exclusive",
+            "type": "boolean"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/RuleFilters",
+            "default": {
+              "kinds": [],
+              "motions": [],
+              "segments": [],
+              "stages": []
+            }
+          },
+          "followup_hours": {
+            "anyOf": [
+              {
+                "maximum": 720.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Followup Hours"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "recipients": {
+            "$ref": "#/components/schemas/RuleAudience",
+            "default": {
+              "ae": false,
+              "attendees": false,
+              "emails": [],
+              "exclude": [],
+              "fallback": false,
+              "owner": false,
+              "reviewers": false
+            }
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/RuleSchedule",
+            "default": {
+              "time": "09:00",
+              "timezone": "America/Los_Angeles",
+              "weekday": 0
+            }
+          },
+          "send_email": {
+            "default": false,
+            "title": "Send Email",
+            "type": "boolean"
+          },
+          "tags": {
+            "$ref": "#/components/schemas/RuleAudience",
+            "default": {
+              "ae": false,
+              "attendees": false,
+              "emails": [],
+              "exclude": [],
+              "fallback": false,
+              "owner": false,
+              "reviewers": false
+            }
+          },
+          "timing": {
+            "default": "instant",
+            "enum": [
+              "instant",
+              "digest"
+            ],
+            "title": "Timing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "event"
+        ],
+        "title": "RuleBody",
+        "type": "object"
+      },
+      "RuleFilters": {
+        "properties": {
+          "kinds": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "min_score": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score"
+          },
+          "motions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Motions",
+            "type": "array"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "has",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "qualified_below": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualified Below"
+          },
+          "segments": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "stages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "title": "RuleFilters",
+        "type": "object"
+      },
+      "RuleSchedule": {
+        "properties": {
+          "time": {
+            "default": "09:00",
+            "title": "Time",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "America/Los_Angeles",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekday": {
+            "default": 0,
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "title": "RuleSchedule",
+        "type": "object"
+      },
+      "RuleSwitch": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "RuleSwitch",
+        "type": "object"
+      },
+      "RuleView": {
+        "properties": {
+          "chat_space_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Space Id"
+          },
+          "chat_template": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Chat Template",
+            "type": "string"
+          },
+          "dedupe_hours": {
+            "default": 0,
+            "maximum": 8760.0,
+            "minimum": 0.0,
+            "title": "Dedupe Hours",
+            "type": "integer"
+          },
+          "email_subject": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Email Subject",
+            "type": "string"
+          },
+          "email_template": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Email Template",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "exclusive": {
+            "default": false,
+            "title": "Exclusive",
+            "type": "boolean"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/RuleFilters",
+            "default": {
+              "kinds": [],
+              "motions": [],
+              "segments": [],
+              "stages": []
+            }
+          },
+          "followup_hours": {
+            "anyOf": [
+              {
+                "maximum": 720.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Followup Hours"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "last_run_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run On"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What will stop this rule reaching anyone, if anything.",
+            "title": "Problem"
+          },
+          "recipients": {
+            "$ref": "#/components/schemas/RuleAudience",
+            "default": {
+              "ae": false,
+              "attendees": false,
+              "emails": [],
+              "exclude": [],
+              "fallback": false,
+              "owner": false,
+              "reviewers": false
+            }
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/RuleSchedule",
+            "default": {
+              "time": "09:00",
+              "timezone": "America/Los_Angeles",
+              "weekday": 0
+            }
+          },
+          "send_email": {
+            "default": false,
+            "title": "Send Email",
+            "type": "boolean"
+          },
+          "tags": {
+            "$ref": "#/components/schemas/RuleAudience",
+            "default": {
+              "ae": false,
+              "attendees": false,
+              "emails": [],
+              "exclude": [],
+              "fallback": false,
+              "owner": false,
+              "reviewers": false
+            }
+          },
+          "timing": {
+            "default": "instant",
+            "enum": [
+              "instant",
+              "digest"
+            ],
+            "title": "Timing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "event",
+          "id",
+          "key",
+          "last_run_on"
+        ],
+        "title": "RuleView",
+        "type": "object"
+      },
       "RunEdit": {
         "properties": {
           "body": {
@@ -25458,6 +26064,185 @@
         "title": "SendMessage",
         "type": "object"
       },
+      "SendPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SendView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "SendPage",
+        "type": "object"
+      },
+      "SendView": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_test": {
+            "title": "Is Test",
+            "type": "boolean"
+          },
+          "recipients": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recipients",
+            "type": "array"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "rule_name": {
+            "title": "Rule Name",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "space_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Space Name"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "sending",
+              "waiting",
+              "sent",
+              "failed",
+              "skipped",
+              "deduped",
+              "in_digest"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "id",
+          "rule_id",
+          "rule_name",
+          "event",
+          "channel",
+          "space_name",
+          "recipients",
+          "subject",
+          "body",
+          "status",
+          "error",
+          "is_test",
+          "created_at",
+          "sent_at"
+        ],
+        "title": "SendView",
+        "type": "object"
+      },
+      "SenderOption": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "label"
+        ],
+        "title": "SenderOption",
+        "type": "object"
+      },
       "SendingSettings": {
         "properties": {
           "bounce_pause_rate": {
@@ -25997,6 +26782,60 @@
           "updated_at"
         ],
         "title": "SequenceSummary",
+        "type": "object"
+      },
+      "SettingsBody": {
+        "properties": {
+          "chat_user_ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Chat User Ids",
+            "type": "object"
+          },
+          "fallback_emails": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Fallback Emails",
+            "type": "array"
+          },
+          "partner_reviewers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Partner Reviewers",
+            "type": "array"
+          },
+          "paused": {
+            "default": false,
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "sales_reviewers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sales Reviewers",
+            "type": "array"
+          },
+          "sender_mailbox": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Mailbox"
+          }
+        },
+        "title": "SettingsBody",
         "type": "object"
       },
       "SkippedAccount": {
@@ -27053,6 +27892,110 @@
           "windows"
         ],
         "title": "SourcingSettingsView",
+        "type": "object"
+      },
+      "SpaceBody": {
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "webhook_url": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out, the saved one stays. It's never read back.",
+            "title": "Webhook Url"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SpaceBody",
+        "type": "object"
+      },
+      "SpaceTest": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "detail"
+        ],
+        "title": "SpaceTest",
+        "type": "object"
+      },
+      "SpaceView": {
+        "properties": {
+          "allowed_here": {
+            "description": "Whether this environment may post to it.",
+            "title": "Allowed Here",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "has_webhook": {
+            "title": "Has Webhook",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "uses_server_webhook": {
+            "description": "Still on the server's GOOGLE_CHAT_WEBHOOK_URL, until one's pasted here.",
+            "title": "Uses Server Webhook",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "name",
+          "enabled",
+          "has_webhook",
+          "uses_server_webhook",
+          "allowed_here"
+        ],
+        "title": "SpaceView",
         "type": "object"
       },
       "Speaker": {
@@ -37735,6 +38678,578 @@
         "summary": "Get My Day Count",
         "tags": [
           "my day"
+        ]
+      }
+    },
+    "/api/v2/notifications": {
+      "get": {
+        "operationId": "get_notifications",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/rules": {
+      "post": {
+        "operationId": "add_notification_rule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Notification Rule",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/rules/{rule_id}": {
+      "delete": {
+        "operationId": "delete_notification_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Notification Rule",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "patch": {
+        "description": "Pause or resume one rule.",
+        "operationId": "switch_notification_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Notification Rule",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "save_notification_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Notification Rule",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/rules/{rule_id}/test": {
+      "post": {
+        "description": "Sample details through the rule's real template and delivery. Email goes only to you, and chat tags nobody.",
+        "operationId": "test_notification_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedTest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Notification Rule",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/sends": {
+      "get": {
+        "description": "Every send, newest first: as it went, or why it didn't.",
+        "operationId": "list_notification_sends",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "send_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "sending",
+                    "waiting",
+                    "sent",
+                    "failed",
+                    "skipped",
+                    "deduped",
+                    "in_digest"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Send Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rule_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rule Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Notification Sends",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/settings": {
+      "put": {
+        "operationId": "save_notification_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Notification Settings",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/spaces": {
+      "post": {
+        "operationId": "add_chat_space",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Chat Space",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/spaces/{space_id}": {
+      "delete": {
+        "operationId": "delete_chat_space",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Chat Space",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "save_chat_space",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Chat Space",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v2/notifications/spaces/{space_id}/test": {
+      "post": {
+        "description": "Posts to the space now, so you can see it land.",
+        "operationId": "test_chat_space",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Space Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceTest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Chat Space",
+        "tags": [
+          "notifications"
         ]
       }
     },

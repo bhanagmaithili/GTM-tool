@@ -76,6 +76,7 @@ class SourcingAccountRecord(Base):
     review_loop_error: Mapped[str | None] = mapped_column(Text)
     review_round: Mapped[int] = mapped_column(Integer, default=1)
     last_resubmit_key: Mapped[str | None] = mapped_column(String)
+    resubmitted_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Set by intent tracking; the backlog's action items card reads them.
     high_intent: Mapped[bool] = mapped_column(Boolean, default=False)
     high_intent_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

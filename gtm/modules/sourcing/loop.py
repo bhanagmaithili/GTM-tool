@@ -139,7 +139,7 @@ def apply_resubmission(row: SourcingAccountRecord, research: dict[str, Any], cha
         return False
     row.research_history = [*(row.research_history or []), {"research": row.research, "run_id": row.run_id, "round": row.review_round, "at": now.isoformat()}]
     ingest.apply_research(row, {**(row.research or {}), **research, "changes": changes}, row.run_id, rates)
-    row.status, row.last_resubmit_key, row.review_round, row.review_loop_error, row.updated_at = "resubmitted", key, row.review_round + 1, None, now
+    row.status, row.last_resubmit_key, row.review_round, row.review_loop_error, row.resubmitted_at, row.updated_at = "resubmitted", key, row.review_round + 1, None, now, now
     return True
 
 

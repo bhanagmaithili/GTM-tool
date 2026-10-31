@@ -1,0 +1,50 @@
+"""What can set a notification off, and what each one's templates can say (spec 10.3 and 10.4)."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+HIGH_INTENT = "intent.high_trigger"
+RESEARCH_READY = "research.ready"
+RUN_PROBLEM = "run.problem"
+RUN_ISSUES = "run.issues"
+BACKLOG_FLOOR = "backlog.below_floor"
+PRE_EVENT = "event.pre_alert"
+CALIBRATION = "salesnav.calibration"
+DEMOS = "demos.digest"
+DEMOS_RULE = "demos_tomorrow"
+DEMOS_SPACE = "demos_tomorrow"
+
+# Delivered, or on its way. Anything else didn't reach anyone, so it doesn't stop the next one.
+COUNTS_FOR_DEDUPE = ("pending", "sending", "waiting", "sent", "in_digest")
+MAX_ATTEMPTS = 3
+NO_OWNER_TEXT = "needs an owner on priority"
+
+
+@dataclass(frozen=True)
+class EventInfo:
+    label: str
+    description: str
+    tokens: tuple[str, ...]
+    # daily or weekly when the event comes from a schedule, not from something happening.
+    scheduled: str | None = None
+    sample: dict[str, Any] = field(default_factory=dict)
+
+
+_INTENT_TOKENS = ("company", "trigger", "kind", "stage", "owner", "owner_note", "days_in_stage", "score", "trend", "why_now", "past_context", "contacts", "next_step", "evidence", "url", "person", "new_company", "person_title")
+EVENTS: dict[str, EventInfo] = {
+    HIGH_INTENT: EventInfo(
+        "A high-intent trigger", "Intent tracking found something worth acting on.", _INTENT_TOKENS,
+        sample={
+            "company": "Acme Example", "trigger": "New VP of Implementation", "kind": "buying_signal", "stage": "Demo Done", "days_in_stage": "12", "score": "9", "trend": "rising", "why_now": "Started this week and is hiring six consultants.",
+            "past_context": "Went cold on timing last year.", "contacts": "Dana Lee, VP Implementation · dana@acme.example", "next_step": "Email the new VP this week.", "evidence": "https://example.org/post", "url": "", "person": "Dana Lee", "new_company": "Newco Example", "person_title": "VP Implementation",
+        },
+    ),
+    RESEARCH_READY: EventInfo("Research is ready", "A morning's runs have finished, or a rework batch has come back.", ("section", "counts", "total", "why", "url"), sample={"section": "Sales Account Sourcing", "counts": "M1 Enterprise: 18 waiting\nM2 Mid-market & SMB: 7 waiting", "total": "25", "why": "The morning's research has finished.", "url": ""}),
+    RUN_PROBLEM: EventInfo("A research run failed or came up short", "A run ended in failure, or found fewer than the rule's number.", ("motion", "problem", "qualified", "target", "error", "url"), sample={"motion": "M1", "problem": "failed", "qualified": "4", "target": "20", "error": "AI step timed out", "url": ""}),
+    RUN_ISSUES: EventInfo("A research run had issues", "A run finished, and reported problems along the way.", ("motion", "run_id", "issues", "execution_url", "url"), sample={"motion": "M1", "run_id": "0000000000", "issues": "Round 2, research, output_cut_off, SRC-7: AI output cut off", "execution_url": "", "url": ""}),
+    BACKLOG_FLOOR: EventInfo("The backlog is below its floor", "Checked weekly: unassigned sales backlog against the floor in Agents & Workflows.", ("unassigned", "floor", "url"), scheduled="weekly", sample={"unassigned": "120", "floor": "200", "url": ""}),
+    PRE_EVENT: EventInfo("An event is coming up", "14 and 3 days before an event Beacon is going to.", ("event", "days", "date", "location", "count", "companies", "url"), sample={"event": "Example Summit", "days": "14", "date": "2026-11-14", "location": "Las Vegas", "count": "1", "companies": "Acme Example: Sponsor, Active, owner Dana", "url": ""}),
+    CALIBRATION: EventInfo("A Watchtower calibration arrived", "An AE's extension sent its calibration, so someone can turn their saves on.", ("person", "url"), sample={"person": "Pravalika", "url": ""}),
+    DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily"),
+}

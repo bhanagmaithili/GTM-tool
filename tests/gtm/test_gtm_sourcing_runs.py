@@ -12,7 +12,7 @@ from sqlalchemy import select
 from gtm.integrations.studio import StudioClient, StudioError, StudioNotConnected
 from gtm.modules.sourcing import events, ingest, runs
 from gtm.modules.sourcing import settings as sourcing_settings
-from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingOtherRecord, StudioJobSlotRecord, StudioRunRecord
+from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingOtherRecord, StudioJobSlotRecord
 from gtm.platform.identity import UserPermissionRecord
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 from tests.gtm.sourcing_helpers import NOW, FakeStudio, account, output, rows, run_through

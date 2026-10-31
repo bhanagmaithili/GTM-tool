@@ -6,6 +6,7 @@ from fastapi import APIRouter, Body, Header, HTTPException, Query, status
 
 from app.core.dependencies import CurrentUser, DBSession
 from app.services.notifications import create_notification
+from gtm.modules.notifications import events as notification_events
 from gtm.modules.watchtower import config, queue, signado, signals
 from gtm.modules.watchtower.schemas import CalibrationBody, ExtensionConfig, QueueAck, SignalsBody, SignalsResult, WatchQueue
 from gtm.platform.types import utc_now_naive
@@ -47,6 +48,8 @@ async def salesnav_calibration(body: CalibrationBody, session: DBSession, user: 
             session, user_id=reviewer, type="salesnav_calibration", title=f"Watchtower calibration from {user.name}", body="Review it, then turn their saves on in Settings → Agents & Workflows.",
             action_payload={"url": "/settings/agents"}, dedup_key=f"salesnav:calibration:{user_id}:{now.isoformat()}",
         )  # fmt: skip
+    await notification_events.calibration(session, user.name, user_id, now)
+    await session.commit()
 
 
 @router.post("/signals/webhook/signado")

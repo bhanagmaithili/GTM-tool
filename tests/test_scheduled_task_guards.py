@@ -60,20 +60,22 @@ def test_allowlist_is_empty_until_the_setting_exists():
     assert ae_meeting_reminder._nonprod_chat_spaces() == set()
 
 
-async def test_nonprod_run_skips_before_touching_the_database(monkeypatch):
+async def test_nonprod_run_skips_before_reading_the_calendar(monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "development")
-    monkeypatch.setattr(settings, "GOOGLE_CHAT_WEBHOOK_URL", _WEBHOOK)
-    engine = AsyncMock(side_effect=AssertionError("no engine"))
-    monkeypatch.setattr(ae_meeting_reminder, "create_async_engine", engine)
+    engine = SimpleNamespace(dispose=AsyncMock())
+    monkeypatch.setattr(ae_meeting_reminder, "create_async_engine", lambda *_a, **_k: engine)
+    monkeypatch.setattr(ae_meeting_reminder, "_configured_webhook", AsyncMock(return_value=_WEBHOOK))
+    monkeypatch.setattr(ae_meeting_reminder, "_send_with_engine", AsyncMock(side_effect=AssertionError("no calendar")))
     result = await ae_meeting_reminder._async_send_ae_meeting_reminder()
     assert result == {"status": "skipped", "reason": "nonprod_chat_space_not_allowlisted"}
+    engine.dispose.assert_awaited_once()
 
 
 async def test_engine_is_disposed_even_when_the_run_fails(monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    monkeypatch.setattr(settings, "GOOGLE_CHAT_WEBHOOK_URL", _WEBHOOK)
     engine = SimpleNamespace(dispose=AsyncMock())
     monkeypatch.setattr(ae_meeting_reminder, "create_async_engine", lambda *_a, **_k: engine)
+    monkeypatch.setattr(ae_meeting_reminder, "_configured_webhook", AsyncMock(return_value=_WEBHOOK))
     monkeypatch.setattr(ae_meeting_reminder, "_send_with_engine", AsyncMock(side_effect=RuntimeError("calendar down")))
     with pytest.raises(RuntimeError):
         await ae_meeting_reminder._async_send_ae_meeting_reminder()

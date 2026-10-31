@@ -1,0 +1,177 @@
+"""What comes due by itself: scheduled rules, held digests, rework batches, and alerts nobody acted on."""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta, timezone
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.intent.models import IntentAlertRecord
+from gtm.modules.notifications import audience as who
+from gtm.modules.notifications import events, render, service
+from gtm.modules.notifications import settings as notification_settings
+from gtm.modules.notifications.models import NotificationRuleRecord, NotificationSendRecord, NotificationSettingsRecord
+from gtm.modules.notifications.vocabulary import BACKLOG_FLOOR, DEMOS, EVENTS
+from gtm.modules.sourcing import settings as sourcing_settings
+from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
+from gtm.platform.clock import zone_for
+
+_r = NotificationRuleRecord
+_s = NotificationSendRecord
+_a = SourcingAccountRecord
+# A moment missed by more than this (the worker was down) waits for the next one, rather than arriving hours late.
+_WINDOW = timedelta(hours=1)
+DIGEST_SEPARATOR = "\n\n---\n\n"
+
+
+@dataclass
+class Due:
+    demos: bool = False
+    backlog: int = 0
+    digests: int = 0
+    rework: int = 0
+    followups: int = 0
+
+
+def due_on(rule: NotificationRuleRecord, now: datetime) -> str | None:
+    """The local day this rule's moment has come on, if it has and it hasn't run that day."""
+    schedule = rule.schedule or {}
+    zone = zone_for(schedule.get("timezone"))
+    local = now.replace(tzinfo=timezone.utc).astimezone(zone)
+    hour, minute = (int(part) for part in str(schedule.get("time") or "09:00").split(":"))
+    moment = datetime.combine(local.date(), time(hour, minute), tzinfo=zone)
+    if not moment <= local < moment + _WINDOW:
+        return None
+    if EVENTS[rule.event].scheduled == "weekly" and local.weekday() != int(schedule.get("weekday", 0)):
+        return None
+    today = local.date().isoformat()
+    return None if rule.last_run_on == today else today
+
+
+async def _due_rules(session: AsyncSession, now: datetime, *conditions: Any) -> list[tuple[NotificationRuleRecord, str]]:
+    """Rules whose moment has come, locked so overlapping ticks can't both run one."""
+    rows = (await session.scalars(select(_r).where(_r.enabled.is_(True), *conditions).with_for_update(skip_locked=True))).all()
+    return [(rule, day) for rule in rows if (day := due_on(rule, now))]
+
+
+async def _demos(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> bool:
+    """Whether to run the digest. The classic app reads the calendar and posts it, unchanged."""
+    fired = False
+    for rule, day in await _due_rules(session, now, _r.event == DEMOS):
+        rule.last_run_on = day
+        fired = not settings.paused
+    await session.commit()
+    return fired
+
+
+async def _backlog(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> int:
+    """Sales only: the floor is what Annie's team assigns from, and the partner backlog was never meant to reach it."""
+    fired = 0
+    for rule, day in await _due_rules(session, now, _r.event == BACKLOG_FLOOR):
+        rule.last_run_on = day
+        floor = sourcing_settings.windows_of(await sourcing_settings.load(session))["backlog_floor"]
+        unassigned = await session.scalar(select(func.count()).select_from(_a).where(_a.section == "sales", _a.is_test.is_(False), _a.status.in_(UNASSIGNED_STATUSES))) or 0
+        if unassigned < floor:
+            details = {"section": "sales", "dedupe": f"backlog:{day}", "tokens": {"unassigned": str(unassigned), "floor": str(floor), "url": events.crm_url("/sales-sourcing?tab=backlog")}}
+            fired += await service.fire(session, rule, details, settings, now)
+    await session.commit()
+    return fired
+
+
+async def _digests(session: AsyncSession, now: datetime) -> int:
+    """Hold-for-a-digest rules: everything waiting goes as one message per channel and person."""
+    sent = 0
+    for rule, day in await _due_rules(session, now, _r.timing == "digest", _r.event.not_in([name for name, info in EVENTS.items() if info.scheduled])):
+        rule.last_run_on = day
+        waiting = (await session.scalars(select(_s).where(_s.rule_id == rule.id, _s.status == "waiting").order_by(_s.created_at))).all()
+        groups: dict[tuple[str, tuple[str, ...]], list[NotificationSendRecord]] = {}
+        for row in waiting:
+            groups.setdefault((row.channel, tuple(row.recipients or []) if row.channel == "email" else ()), []).append(row)
+        for (channel, people), rows in groups.items():
+            count = len(rows)
+            subject = f"{rule.name}: {count} {'update' if count == 1 else 'updates'}"
+            body = DIGEST_SEPARATOR.join(row.body for row in rows)
+            session.add(_s(
+                id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel=channel, chat_space_id=rows[0].chat_space_id, recipients=list(people) or sorted({person for row in rows for person in row.recipients or []}),
+                subject=subject if channel == "email" else None, body=body, html="<hr>".join(row.html or "" for row in rows) if channel == "email" else None, payload={}, status="pending", created_at=now,
+            ))  # fmt: skip
+            for row in rows:
+                row.status = "in_digest"
+            sent += 1
+    await session.commit()
+    return sent
+
+
+async def _rework(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> int:
+    """A batch of rework is ready once nothing in the section is still with Studio."""
+    state = dict(settings.state or {})
+    fired = 0
+    for section in ("sales", "partner"):
+        newest = await session.scalar(select(func.max(_a.resubmitted_at)).where(_a.section == section, _a.is_test.is_(False), _a.status == "resubmitted"))
+        seen = state.get(f"rework:{section}")
+        if newest is None or (seen and newest.isoformat() <= seen):
+            continue
+        if await session.scalar(select(_a.id).where(_a.section == section, _a.is_test.is_(False), _a.status == "rework_requested").limit(1)):
+            continue
+        told = await events.section_ready(session, section, "A rework batch has come back.", f"rework:{section}:{newest.isoformat()}", now)
+        if told:
+            state[f"rework:{section}"] = newest.isoformat()
+            fired += told
+    settings.state = state
+    await session.commit()
+    return fired
+
+
+def _acted_on(row: NotificationSendRecord, deal: DealRecord | None, account: SourcingAccountRecord | None) -> bool:
+    """Assigned, a next step, activity, or a snooze since the alert (spec 10.4)."""
+    since = row.created_at
+    if deal is not None:
+        if str(deal.assigned_to_id or "") != str((row.payload or {}).get("owner_id") or ""):
+            return True
+        return any(moment is not None and moment > since for moment in (deal.next_step_updated_at, deal.last_activity_at))
+    if account is not None:
+        return account.status not in UNASSIGNED_STATUSES
+    return False
+
+
+async def _followups(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> int:
+    rows = (await session.scalars(select(_s).where(_s.followup_due_at.is_not(None), _s.followup_due_at <= now, _s.status == "sent", _s.is_test.is_(False)).order_by(_s.followup_due_at).limit(50).with_for_update(skip_locked=True))).all()
+    sent = 0
+    for row in rows:
+        row.followup_due_at = None
+        payload = row.payload or {}
+        rule = await session.get(_r, row.rule_id) if row.rule_id else None
+        alert = await session.get(IntentAlertRecord, uuid.UUID(payload["alert_id"])) if payload.get("alert_id") else None
+        if settings.paused or rule is None or not rule.enabled or alert is None or alert.status != "open" or (alert.snoozed_until and alert.snoozed_until > now.date()):
+            continue
+        deal = await session.get(DealRecord, alert.deal_id) if alert.deal_id else None
+        account = await session.get(_a, alert.sourcing_account_id) if alert.sourcing_account_id else None
+        if _acted_on(row, deal, account) or (deal is not None and deal.do_not_target):
+            continue
+        note = f"⏰ Nobody has acted on this in {rule.followup_hours} hours."
+        people = [email for email in [payload.get("owner_email"), *notification_settings.clean_emails(settings.fallback_emails)] if email]
+        unique = list(dict.fromkeys(people))
+        if row.channel == "chat":
+            mentions = " ".join(who.mention(email, settings) for email in unique)
+            session.add(_s(id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="chat", chat_space_id=row.chat_space_id, recipients=unique, body=f"{note}\n{row.body}\n{mentions}".strip(), payload={k: v for k, v in payload.items() if k == "alert_id"}, status="pending", created_at=now))
+            sent += 1
+        else:
+            for email in unique:
+                body = f"{note}\n\n{row.body}"
+                session.add(_s(id=uuid.uuid4(), rule_id=rule.id, rule_name=rule.name, event=rule.event, channel="email", recipients=[email], subject=f"Still waiting: {row.subject}", body=body, html=render.email_html(body, None, None), payload={k: v for k, v in payload.items() if k == "alert_id"}, status="pending", created_at=now))
+                sent += 1
+    await session.commit()
+    return sent
+
+
+async def run_due(session: AsyncSession, now: datetime) -> Due:
+    settings = await notification_settings.load(session)
+    await session.commit()
+    return Due(
+        demos=await _demos(session, settings, now), backlog=await _backlog(session, settings, now), digests=await _digests(session, now), rework=await _rework(session, settings, now), followups=await _followups(session, settings, now),
+    )  # fmt: skip

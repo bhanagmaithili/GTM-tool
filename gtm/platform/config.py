@@ -76,6 +76,13 @@ class Settings(BaseSettings):
     studio_events_secret: str = ""
     # What Signado must send to /api/v1/signals/webhook/signado. Unset, that endpoint refuses everything.
     signado_webhook_secret: str = ""
+    # Google Chat. The webhook is the demos space's until someone pastes one in Settings → Notifications. Outside
+    # production, only the spaces listed here hear anything. The base is what webhook addresses must start with.
+    google_chat_webhook_url: str = ""
+    ae_meeting_reminder_nonprod_chat_spaces: str = ""
+    google_chat_base_url: str = "https://chat.googleapis.com"
+    # Seals secrets at rest, as the classic app's OAuth tokens are.
+    token_encryption_key: str = ""
     # Staging runs on a copy of production's settings, so scheduled research only runs elsewhere when this says so.
     sourcing_enable_nonprod_schedule: bool = False
 

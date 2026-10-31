@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.repo import find_by_domains
 from gtm.modules.deals.models import DealRecord
-from gtm.modules.events.brief import edition_of
+from gtm.modules.events.brief import ROLE_LABELS, edition_of
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.intent.models import IntentSignalRecord, IntentWatchRecord
 from gtm.modules.sourcing.models import SourcingSettingsRecord, StudioJobSlotRecord, StudioRunRecord
@@ -29,7 +29,6 @@ from gtm.platform.types import utc_now_naive
 
 SLOT = "events.participation"
 ROLES = frozenset({"sponsor", "exhibitor", "speaker", "attendee_company", "partner"})
-ROLE_LABELS = {"sponsor": "Sponsor", "exhibitor": "Exhibitor", "speaker": "Speaker", "attendee_company": "Attending", "partner": "Partner"}
 # A name this short matches too much by chance, so a person looks first (spec 16.2).
 SHORT_NAME_LETTERS = 4
 SWEEP_EVERY = timedelta(days=7)

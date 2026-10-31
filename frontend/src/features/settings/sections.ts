@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, CalendarDays, Clock, Layers, ListChecks, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, CalendarDays, Clock, Layers, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -11,6 +11,7 @@ export type SectionKey =
   | "fields"
   | "plan"
   | "alerts"
+  | "notifications"
   | "routing"
   | "agents"
   | "events"
@@ -129,6 +130,16 @@ export const SECTIONS: SectionInfo[] = [
     summary: "Which alerts the CRM sends, who hears, and who it goes to next: unmarked first meetings, stalled deals, thin pipeline, pace.",
     keywords: "alerts rules reminders escalation notify notifications inbox stalled deal review first meeting qualify pace pipeline coverage milestone pip",
     access: "read",
+    capability: "manage_alerts",
+  },
+  {
+    key: "notifications",
+    label: "Notifications",
+    group: "Sales process",
+    icon: MessageSquare,
+    summary: "What the CRM posts to Google Chat and emails: the chat spaces, the rules, and a log of every send.",
+    keywords: "notifications chat google webhook space email rules digest demos high intent fallback sender pause",
+    access: "admin",
     capability: "manage_alerts",
   },
   {

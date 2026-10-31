@@ -1,7 +1,7 @@
 """
 ae_meeting_reminder — Daily Google Chat reminder for AE account meetings.
 
-Celery beat fires this every day at 6 PM IST (12:30 UTC).
+The notifications tick fires this at the time its rule says in Settings → Notifications: 6 PM IST unless someone changes it.
 
 Logic
 -----
@@ -16,7 +16,7 @@ Logic
      SKIP     → company not found in CRM
 6. Get the AE name from the first attendee whose email ends in @beacon.li
    (falls back to the organizer if no internal attendee is found).
-7. Build one combined message and POST to the configured Google Chat webhook.
+7. Build one combined message and POST to the rule's Google Chat space.
 
 Message format
 --------------
@@ -281,20 +281,40 @@ def _nonprod_chat_allowed(webhook_url: str) -> bool:
     return _chat_space_id(webhook_url) in _nonprod_chat_spaces()
 
 
-async def _async_send_ae_meeting_reminder() -> dict:
-    webhook_url = settings.GOOGLE_CHAT_WEBHOOK_URL
-    if not webhook_url:
-        logger.warning("ae_meeting_reminder: GOOGLE_CHAT_WEBHOOK_URL not set — skipping")
-        return {"status": "skipped", "reason": "no_webhook_url"}
-    if not _nonprod_chat_allowed(webhook_url):
-        logger.info("ae_meeting_reminder: non-production and the Chat space is not allowlisted — skipping")
-        return {"status": "skipped", "reason": "nonprod_chat_space_not_allowlisted"}
+async def _configured_webhook(engine) -> str | None:
+    """The webhook of the rule's chat space in Settings → Notifications; the space falls back to GOOGLE_CHAT_WEBHOOK_URL until one's pasted there."""
+    from gtm.modules.notifications.delivery import demos_webhook
 
+    SessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with SessionLocal() as session:
+        return await demos_webhook(session)
+
+
+async def _log_digest(engine, webhook_url: str, text: str, status: str, error: str | None = None) -> None:
+    """Into the send log, as every other notification is. A log that fails doesn't undo the post."""
+    from gtm.modules.notifications.delivery import log_demos
+
+    SessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    try:
+        async with SessionLocal() as session:
+            await log_demos(session, text, status, error)
+    except Exception:
+        logger.exception("ae_meeting_reminder: couldn't log the digest")
+
+
+async def _async_send_ae_meeting_reminder() -> dict:
     # Fresh engine per task (same pattern as email_sync, enrichment, etc.),
     # disposed when the run ends: it used to be left open, leaking its pool's
     # connections until the worker process recycled.
     engine = create_async_engine(settings.DATABASE_URL, echo=False)
     try:
+        webhook_url = await _configured_webhook(engine)
+        if not webhook_url:
+            logger.warning("ae_meeting_reminder: no webhook in Settings or GOOGLE_CHAT_WEBHOOK_URL — skipping")
+            return {"status": "skipped", "reason": "no_webhook_url"}
+        if not _nonprod_chat_allowed(webhook_url):
+            logger.info("ae_meeting_reminder: non-production and the Chat space is not allowlisted — skipping")
+            return {"status": "skipped", "reason": "nonprod_chat_space_not_allowlisted"}
         return await _send_with_engine(engine, webhook_url)
     finally:
         await engine.dispose()
@@ -424,6 +444,7 @@ async def _send_with_engine(engine, webhook_url: str) -> dict:
     async with httpx.AsyncClient(timeout=15) as http:
         resp = await http.post(webhook_url, json={"text": message_text})
         resp.raise_for_status()
+    await _log_digest(engine, webhook_url, message_text, "sent")
 
     logger.info(
         "ae_meeting_reminder: posted reminder with %d meeting(s) for %s",

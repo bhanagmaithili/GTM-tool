@@ -14,6 +14,7 @@ from gtm.modules.accounts.repo import find_by_domains
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentAlertRecord, IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.vocabulary import JUNK_TAG, is_watching
+from gtm.modules.notifications import events as notification_events
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
@@ -79,7 +80,7 @@ async def _updated(session: AsyncSession, run: StudioRunRecord, event: dict[str,
 
 
 async def _high_trigger(session: AsyncSession, event: dict[str, Any], now: datetime) -> bool:
-    domain, deal, row, _ = await _records(session, event)
+    domain, deal, row, watch = await _records(session, event)
     if not domain:
         return False
     # Studio is told too, but what someone asked for holds whatever comes back (spec section 11).
@@ -93,9 +94,10 @@ async def _high_trigger(session: AsyncSession, event: dict[str, Any], now: datet
         row = await _champion_moved(session, alert, new_account, now) or row
     triggers = _list(event.get("triggers"))
     title = str(alert.get("title") or (triggers[0].get("title") if triggers and isinstance(triggers[0], dict) else (triggers[0] if triggers else "")) or "High intent")
+    alert_id = uuid.uuid4()
     inserted = await session.execute(
         insert(IntentAlertRecord).values(
-            id=uuid.uuid4(), idempotency_key=key, domain=domain, deal_id=deal.id if deal else None, sourcing_account_id=row.id if row else None, kind=kind, title=title, notify=event.get("notify"),
+            id=alert_id, idempotency_key=key, domain=domain, deal_id=deal.id if deal else None, sourcing_account_id=row.id if row else None, kind=kind, title=title, notify=event.get("notify"),
             intent_score=_score(event.get("intent_score")), trend=event.get("trend"), triggers=triggers, payload=alert, status="open", created_at=now,
         ).on_conflict_do_nothing(index_elements=["idempotency_key"])
     )  # fmt: skip
@@ -105,6 +107,7 @@ async def _high_trigger(session: AsyncSession, event: dict[str, Any], now: datet
         deal.high_intent, deal.high_intent_payload = True, alert
     if row is not None:
         row.high_intent, row.high_intent_payload = True, alert
+    await notification_events.high_intent(session, alert_id, domain, deal, row, watch, event, alert, now)
     return True
 
 

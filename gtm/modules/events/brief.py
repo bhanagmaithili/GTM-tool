@@ -25,6 +25,7 @@ _e = EventRecord
 # How many days before an event its attendees hear, furthest first.
 ALERT_DAYS = (14, 3)
 _EVENTS_PER_ITEM = 10
+ROLE_LABELS = {"sponsor": "Sponsor", "exhibitor": "Exhibitor", "speaker": "Speaker", "attendee_company": "Attending", "partner": "Partner"}
 
 
 async def for_companies(session: AsyncSession, company_ids: set[uuid.UUID]) -> dict[uuid.UUID, list[dict[str, Any]]]:
@@ -100,6 +101,14 @@ class PreEventAlert:
     days: int
     recipients: list[uuid.UUID]
     companies: list[str]
+    # One line per watched company: its role, segment and owner, and who we know there.
+    lines: list[str]
+
+
+def _line(person: Participant) -> str:
+    head = ", ".join(part for part in (ROLE_LABELS.get(person.role, person.role), (person.segment or "").capitalize(), f"owner {person.owner.name}" if person.owner else "no owner") if part)
+    known = "; ".join(f"{contact.name} ({contact.title})" if contact.title else contact.name for contact in person.contacts)
+    return f"{person.company_name}: {head}" + (f". We know {known}" if known else "")
 
 
 def alert_due(event: EventRecord, today: date) -> int | None:
@@ -126,8 +135,9 @@ async def due_alerts(session: AsyncSession, today: date) -> list[PreEventAlert]:
             continue
         taking_part = await participants(session, event.id)
         edition = edition_of(event, today)
-        companies = sorted({person.company_name for person in taking_part if person.confirmed and person.edition_year == edition and person.segment})
-        found.append(PreEventAlert(event, days, list(event.beacon_people or []), companies))
+        watched = [person for person in taking_part if person.confirmed and person.edition_year == edition and person.segment]
+        companies = sorted({person.company_name for person in watched})
+        found.append(PreEventAlert(event, days, list(event.beacon_people or []), companies, [_line(person) for person in watched]))
     return found
 
 

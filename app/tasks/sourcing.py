@@ -71,13 +71,15 @@ async def sync_assignments(session) -> int:
 
 
 async def send_pre_event_alerts(session) -> int:
-    """14 and 3 days out, tell an event's Beacon attendees who's taking part. Email and chat follow with the notification rules."""
+    """14 and 3 days out, tell an event's Beacon attendees who's taking part: here, and by the notification rule's email and chat."""
     from app.services.notifications import create_notification
     from gtm.modules.events.brief import due_alerts, mark_sent
+    from gtm.modules.notifications import events as notification_events
     from gtm.platform.types import utc_now_naive
 
     sent = 0
-    for alert in await due_alerts(session, utc_now_naive().date()):
+    now = utc_now_naive()
+    for alert in await due_alerts(session, now.date()):
         count = len(alert.companies)
         listed = ", ".join(alert.companies[:5]) + (f" and {count - 5} more" if count > 5 else "")
         for person in alert.recipients:
@@ -86,6 +88,8 @@ async def send_pre_event_alerts(session) -> int:
                 action_payload={"url": "/settings/events"}, dedup_key=f"events:pre:{alert.event.id}:{alert.days}", commit=False,
             )  # fmt: skip
             sent += 1
+        date_text = alert.event.date_start.isoformat() if alert.event.date_start else ""
+        await notification_events.pre_event(session, alert.event.id, alert.event.name, alert.days, date_text, alert.event.location, alert.recipients, alert.lines, now)
         mark_sent(alert.event, alert.days)
     await session.commit()
     return sent

@@ -31,6 +31,7 @@ from gtm.modules.prospecting.people_api import router as people_router
 from gtm.modules.prospects.api import router as prospects_router
 from gtm.modules.reports.api import router as reports_router
 from gtm.modules.sequences.api import router as sequences_router
+from gtm.modules.notifications.api import router as notifications_router
 from gtm.modules.sourcing.api import router as sourcing_router
 from gtm.modules.sourcing.backlog_api import router as sourcing_backlog_router
 from gtm.modules.sourcing.review_api import router as sourcing_review_router
@@ -76,6 +77,7 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     intent_router,
     watchtower_router,
     events_router,
+    notifications_router,
 )
 
 

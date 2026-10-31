@@ -11,7 +11,7 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +25,7 @@ from gtm.modules.intent import schedule as intent_schedule
 from gtm.modules.intent import sweep as intent_sweep
 from gtm.modules.intent import watchlist as intent_watchlist
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
+from gtm.modules.notifications import events as notification_events
 from gtm.modules.sourcing import backlog, ingest, known, loop, past_context, review
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioRunRecord
@@ -193,6 +194,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         usage = output.get("tokens_or_credits") or output.get("usage") or output.get("credits")
         run.tokens_or_credits = usage if isinstance(usage, dict) else run.tokens_or_credits
     run.status, run.ended_at, run.error = status, now, error
+    await notification_events.run_finished(session, run, failed=status == "failed", now=now)
 
 
 async def _poll(session: AsyncSession, run: StudioRunRecord, studio: Studio, now: datetime) -> None:
@@ -249,11 +251,10 @@ async def _each(session: AsyncSession, status: str, work: Any) -> int:
 async def _give_up_on_stale(session: AsyncSession, now: datetime) -> None:
     """A run the tick keeps failing on stops being retried once it's past the timeout, and says so."""
     cutoff = now - timedelta(minutes=RUN_TIMEOUT_MINUTES + _GIVE_UP_GRACE_MINUTES)
-    await session.execute(
-        update(StudioRunRecord)
-        .where(StudioRunRecord.status.in_(ACTIVE_RUN_STATES), func.coalesce(StudioRunRecord.started_at, StudioRunRecord.queued_at) < cutoff)
-        .values(status="failed", ended_at=now, error="The CRM couldn't process this run, so it stopped trying. The worker logs have the error.")
-    )
+    stale = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.status.in_(ACTIVE_RUN_STATES), func.coalesce(StudioRunRecord.started_at, StudioRunRecord.queued_at) < cutoff))).all()
+    for run in stale:
+        run.status, run.ended_at, run.error = "failed", now, "The CRM couldn't process this run, so it stopped trying. The worker logs have the error."
+        await notification_events.run_finished(session, run, failed=True, now=now)
     await session.commit()
 
 
