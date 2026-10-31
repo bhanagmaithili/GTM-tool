@@ -32,6 +32,10 @@ async def settings_of(session: AsyncSession) -> DealCycleSettingsRecord:
     return row
 
 
+def approvers_in_order(settings: DealCycleSettingsRecord) -> list[str]:
+    return [value.lower() for value in settings.pricing_approvers or []]
+
+
 def next_business_day(day: date) -> date:
     following = day + timedelta(days=1)
     while following.weekday() >= 5:
@@ -62,7 +66,7 @@ def business_days_between(start: datetime, end: datetime) -> int:
 
 
 async def queue_run(session: AsyncSession, deal: DealRecord, event: str, now: datetime, *, meeting_id: uuid.UUID | None = None, started_by: uuid.UUID | None = None, extra: dict[str, Any] | None = None) -> StudioRunRecord | None:
-    """One run per deal at a time. What arrives while one's going is picked up by the next daily watch or inbound run. Without a slot, nothing starts."""
+    """One run per deal at a time. What arrives while one's going is picked up by the next reply or watch run. Without a slot, nothing starts."""
     slot = await session.get(StudioJobSlotRecord, SLOT)
     if slot is None or not slot.ready:
         return None

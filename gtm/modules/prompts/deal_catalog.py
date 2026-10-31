@@ -3,7 +3,22 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-FLOWCHART = "https://docs.google.com/document/d/14cjEdNMwKZMCA80PSHdEmNyjn_YO9OZBH3Z4gLRpBRk/edit"
+@dataclass(frozen=True)
+class Flowchart:
+    key: str
+    title: str
+    url: str
+
+
+PRE_MEETING, FULL_CYCLE = "pre_meeting", "full_cycle"
+FLOWCHARTS = {
+    PRE_MEETING: Flowchart(PRE_MEETING, "Pre-meeting flow", "https://drive.google.com/file/d/1epESnwfMO0lqfnXlvzFNa6NUXca-VAtt/view"),
+    FULL_CYCLE: Flowchart(FULL_CYCLE, "Full cycle", "https://drive.google.com/file/d/1i6Rmj2Z0Y6cyAt3OifRtxapX7xmZaxg2/view"),
+}
+
+
+def flowchart_for(step: str) -> Flowchart:
+    return FLOWCHARTS[PRE_MEETING if step.lower().startswith(("pre-meeting", "replies")) else FULL_CYCLE]
 
 
 @dataclass(frozen=True)
@@ -17,7 +32,7 @@ class DealPrompt:
     example: str
 
 
-_RULES = "Use only Beacon facts for claims about Beacon. Anything else goes in ae_checklist, not the message. Never state a price, discount or commercial term unless the prompt asks for it. No em dashes, no flattery, no hype."
+_RULES = "Use only Beacon facts for claims about Beacon, and never ISO 42001. Anything else goes in ae_checklist, not the message. Never state a price, discount or commercial term unless the prompt asks for it. No em dashes, no flattery, no hype."
 
 DEAL_PROMPTS: dict[str, DealPrompt] = {
     "deal.brief": DealPrompt(
@@ -99,7 +114,7 @@ DEAL_PROMPTS: dict[str, DealPrompt] = {
     "deal.before_after": DealPrompt(
         "Before and after process", "When they walked through or shared their process, or Beacon promised this.", "After meeting: documents", "document", "AE",
         "Their flow step by step in their words. Type each step: Beacon executes / Beacon + your sign-off / Beacon triggers, your system executes / Already automated today / Customer-owned / Needs more detail. "
-        "A coverage table, with counts and %, for the whole flow and the first phase. Two Mermaid charts in ```mermaid blocks, \"Today\" and \"With Beacon\". Stage tables. What changes for their team. Open items. If their own process map is attached, follow its steps.",
+        "A coverage table, with counts and %, for the whole flow and the first phase. Two charts, \"Today\" and \"With Beacon\": return the steps in flow, and the CRM draws them. Stage tables. What changes for their team. Open items. If their own process map is attached, follow its steps.",
         "## Today\n```mermaid\nflowchart LR\n  A[Inbound data] --> B[Review]\n```",
     ),
     "deal.pilot_proposal": DealPrompt(
@@ -115,7 +130,7 @@ DEAL_PROMPTS: dict[str, DealPrompt] = {
         "What was sold, to whom, what they care about, promises made, risks, open items, people and roles.", "Sold: pilot for payroll config. Promised: ...",
     ),
     "deal.deal_note": DealPrompt(
-        "Deal note", "Rewritten after every activity, and daily when there is none.", "Keep it moving", "document", "None (internal)",
+        "Deal note", "Rewritten after every activity, and when the deal watch finds something due.", "Keep it moving", "document", "None (internal)",
         "Where the deal stands in 2-3 lines; what's blocking it; how to keep it warm (content to share, a check-in reason, an event, a reference customer); who else to engage, by buying role; the single next best action with a date.",
         "Demo done, waiting on numbers from Dana. Blocked by no economic buyer yet. ...",
     ),

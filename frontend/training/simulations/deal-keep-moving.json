@@ -19,7 +19,7 @@
     "/deals",
     "/day-review"
   ],
-  "summary": "Every deal has a current note and a momentum status. When one slows down, you'll know, and after a while so will John and Rakesh.",
+  "summary": "Every open deal has a momentum status, and its note is refreshed after meetings, after replies and when something's due. When one slows down, you'll know, and after a while so will John and Rakesh.",
   "learned": [
     "What the blinking marker means",
     "Where commitments and reminders live",

@@ -57,6 +57,9 @@ class Meeting(MeetingBase, table=True):
     __tablename__ = "meetings"
 
     id: Optional[UUID] = Field(default_factory=uuid4, primary_key=True)
+    # From the calendar invite, which is the source of truth for when a meeting is. Naive UTC, like scheduled_at.
+    ends_at: Optional[datetime] = None
+    time_zone: Optional[str] = Field(default=None, max_length=64)
     external_source: Optional[str] = Field(default=None, index=True)
     external_source_id: Optional[str] = Field(default=None, index=True)
     synced_by_user_id: Optional[UUID] = Field(default=None, foreign_key="users.id", index=True)

@@ -17,6 +17,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
   const [john, setJohn] = useState("");
   const [rakesh, setRakesh] = useState("");
   const [approvers, setApprovers] = useState("");
+  const [editors, setEditors] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (data) {
@@ -24,6 +25,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
       setJohn(data.john_email ?? "");
       setRakesh(data.rakesh_email ?? "");
       setApprovers(data.pricing_approvers.join(", "));
+      setEditors(data.document_editors.join(", "));
     }
   }, [data]);
   if (!data) return null;
@@ -31,7 +33,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
   const save = async () => {
     setBusy(true);
     try {
-      const saved = await saveDealCycleSettings({ ladder, john_email: john || null, rakesh_email: rakesh || null, pricing_approvers: approvers.split(",").map((item) => item.trim()).filter(Boolean) });
+      const saved = await saveDealCycleSettings({ ladder, john_email: john || null, rakesh_email: rakesh || null, pricing_approvers: approvers.split(",").map((item) => item.trim()).filter(Boolean), document_editors: editors.split(",").map((item) => item.trim()).filter(Boolean) });
       queryClient.setQueryData(getGetDealCycleSettingsQueryKey(), saved);
       toast.success("Saved");
     } catch (error) {
@@ -58,8 +60,11 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
             <Input value={rakesh} disabled={!canSave} onChange={(event) => setRakesh(event.target.value)} />
           </Field>
         </div>
-        <Field label="Who approves pricing" hint="A draft or document with pricing, discounts or commercial terms waits for one of these. Separate with commas.">
+        <Field label="Who approves pricing, in order" hint="A draft or document with pricing, discounts or commercial terms waits for these. The first looks first, and the last gives the final approval. Separate with commas.">
           <Input value={approvers} disabled={!canSave} onChange={(event) => setApprovers(event.target.value)} />
+        </Field>
+        <Field label="Who can edit deal folders" hint="Given edit access to each new deal folder in the AE's Drive, so the files survive staff changes. Separate with commas.">
+          <Input value={editors} disabled={!canSave} onChange={(event) => setEditors(event.target.value)} />
         </Field>
         {canSave ? (
           <span className="flex justify-end">

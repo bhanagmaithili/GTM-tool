@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from gtm.modules.prompts import service, versions
+from gtm.modules.prompts import flowcharts, service, versions
 from gtm.modules.prompts.schemas import PromptChange, PromptsOverview
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -15,6 +15,12 @@ router = APIRouter(prefix="/prompts", tags=["prompts"])
 @router.get("", response_model=PromptsOverview)
 async def get_prompts(session: DbSession, actor: CurrentActor) -> PromptsOverview:
     return await service.overview(session, actor)
+
+
+@router.get("/flowcharts", response_model=flowcharts.FlowchartList)
+async def get_prompt_flowcharts(actor: CurrentActor) -> flowcharts.FlowchartList:
+    """The two deal-cycle flowcharts as pictures, drawn by the server's mermaid-cli."""
+    return await flowcharts.images()
 
 
 @router.get("/library", response_model=versions.PromptLibrary)

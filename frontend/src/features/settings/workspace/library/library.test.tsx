@@ -6,14 +6,14 @@ import { PromptLibrary } from "../prompts/PromptLibrary";
 import { BeaconFactsSection } from "./BeaconFactsSection";
 import { SalesLibrarySection } from "./SalesLibrarySection";
 
-const api = vi.hoisted(() => ({ library: null as unknown, facts: null as unknown, prompts: null as unknown, sync: vi.fn(), change: vi.fn(), saveFacts: vi.fn(), saveVersion: vi.fn(), activate: vi.fn() }));
+const api = vi.hoisted(() => ({ library: null as unknown, facts: null as unknown, prompts: null as unknown, flowcharts: null as unknown, sync: vi.fn(), change: vi.fn(), saveFacts: vi.fn(), saveVersion: vi.fn(), activate: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: vi.fn() }) }));
 vi.mock("@/shared/api/generated/sales-library/sales-library", () => ({
   useGetSalesLibrary: () => ({ data: api.library, isLoading: false, error: null }), getGetSalesLibraryQueryKey: () => ["library"], syncSalesLibrary: api.sync, changeSalesLibrary: api.change,
   useGetBeaconFacts: () => ({ data: api.facts, isLoading: false, error: null }), getGetBeaconFactsQueryKey: () => ["facts"], saveBeaconFacts: api.saveFacts,
 })); // prettier-ignore
-vi.mock("@/shared/api/generated/prompts/prompts", () => ({ useGetPromptLibrary: () => ({ data: api.prompts, isLoading: false, error: null }), getGetPromptLibraryQueryKey: () => ["prompts"], savePromptVersion: api.saveVersion, activatePromptVersion: api.activate }));
+vi.mock("@/shared/api/generated/prompts/prompts", () => ({ useGetPromptFlowcharts: () => ({ data: api.flowcharts, isLoading: false, error: null }), useGetPromptLibrary: () => ({ data: api.prompts, isLoading: false, error: null }), getGetPromptLibraryQueryKey: () => ["prompts"], savePromptVersion: api.saveVersion, activatePromptVersion: api.activate }));
 
 const props = { canEdit: true, me: {} as never };
 const show = (node: React.ReactNode) => render(<TooltipProvider>{node}</TooltipProvider>);
@@ -33,6 +33,7 @@ beforeEach(() => {
       { version: 1, status: "retired", text: "Old", samples: [], example_output: null, change_note: "How it started", by: null, at: null, performance: { sent: 60, replied: 14, positive_replies: 6, meetings_booked: 3, avg_hours_to_reply: null } },
     ] }],
   }; // prettier-ignore
+  api.flowcharts = { charts: [] };
   for (const mock of [api.sync, api.change, api.saveFacts, api.saveVersion, api.activate]) mock.mockReset().mockResolvedValue({});
 });
 
@@ -91,6 +92,17 @@ describe("Settings → Beacon facts", () => {
 });
 
 describe("Settings → Prompts, with versions", () => {
+  it("shows the two flowcharts as pictures and links each prompt to its own", () => {
+    api.flowcharts = { charts: [
+      { key: "pre_meeting", title: "Pre-meeting flow", source_url: "https://drive.google.com/file/d/pre/view", image: "data:image/png;base64,AAAA", error: null },
+      { key: "full_cycle", title: "Full cycle", source_url: "https://drive.google.com/file/d/full/view", image: null, error: "This chart couldn't be drawn here. The link opens its source." },
+    ] }; // prettier-ignore
+    show(<PromptLibrary canEdit />);
+    expect(screen.getByRole("img", { name: "Pre-meeting flow flowchart", hidden: true })).toHaveAttribute("src", "data:image/png;base64,AAAA");
+    expect(screen.getByText("This chart couldn't be drawn here. The link opens its source.")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Open the source/, hidden: true }).map((link) => link.getAttribute("href"))).toEqual(["https://drive.google.com/file/d/pre/view", "https://drive.google.com/file/d/full/view"]);
+  });
+
   it("shows each version's performance, saves a new one with a note, and goes back", async () => {
     api.saveVersion.mockResolvedValue(api.prompts);
     api.activate.mockResolvedValue(api.prompts);

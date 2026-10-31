@@ -17,10 +17,11 @@ export function JobReport({ job }: { job: JobView }) {
   const reps = (job.report.by_rep ?? []) as RepLine[];
   const groups = (job.report.largest_groups ?? []) as LargeGroup[];
   const shared = (job.report.shared_list ?? []) as string[];
+  const across = (job.report.across_domains_list ?? []) as { size: number; who: string; domains?: string[] }[];
   const reasons = (job.report.left_out_by_reason ?? {}) as Record<string, number>;
   const baseline = (job.report.baseline ?? {}) as Record<string, { expected: number; found: number; difference: number }>;
   const columns = reps.length ? ["name", ...Object.keys(reps[0]).filter((key) => key !== "name")] : [];
-  if (!reps.length && !groups.length && !shared.length && !Object.keys(reasons).length && !Object.keys(baseline).length) return null;
+  if (!reps.length && !groups.length && !shared.length && !across.length && !Object.keys(reasons).length && !Object.keys(baseline).length) return null;
   return (
     <details className="text-xs text-fg-muted">
       <summary className="cursor-pointer">Details</summary>
@@ -93,6 +94,18 @@ export function JobReport({ job }: { job: JobView }) {
           </div>
         ) : null}
         {shared.length ? <p className="break-words">Shared addresses, not merged: {shared.join(", ")}</p> : null}
+        {across.length ? (
+          <div>
+            <p className="font-medium text-fg">Across company domains with no matching LinkedIn link, not merged</p>
+            <ul className="mt-1 flex flex-col gap-1">
+              {across.map((group) => (
+                <li key={`${group.who}-${group.size}`} className="break-words">
+                  {group.size} records: {group.who} ({(group.domains ?? []).join(", ")})
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
     </details>
   );

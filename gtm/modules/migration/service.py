@@ -95,7 +95,7 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
         budgets=guards.budgets_of(row),
         reps=await _reps(session), unmatched=unmatched, unmatched_total=unmatched_total, sheets_in_at=row.sheets_in_at, first_pass_over=row.sheets_in_at is not None or utc_now_naive() >= SHEETS_DUE,
         jobs=views, batches=batch_views, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, studio_started_at=row.studio_started_at, can_start_studio=actor.email.lower() in STUDIO_STARTERS and row.studio_started_at is None,
-        merge_stop_percent=row.merge_stop_percent, merge_stop_group=row.merge_stop_group, drafts_per_rep_per_day=row.drafts_per_rep_per_day,
+        merge_stop_percent=row.merge_stop_percent, merge_stop_group=row.merge_stop_group, merge_stop_cross_domain=row.merge_stop_cross_domain, drafts_per_rep_per_day=row.drafts_per_rep_per_day,
     )  # fmt: skip
 
 

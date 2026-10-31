@@ -9,6 +9,7 @@ import type { CycleSettingsRakeshEmail } from './cycleSettingsRakeshEmail';
 
 export interface CycleSettings {
   can_edit: boolean;
+  document_editors: string[];
   john_email: CycleSettingsJohnEmail;
   ladder: number[];
   pricing_approvers: string[];

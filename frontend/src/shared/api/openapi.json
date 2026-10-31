@@ -7573,10 +7573,26 @@
             "title": "Pricing Approved",
             "type": "boolean"
           },
+          "pricing_first_approved": {
+            "default": false,
+            "title": "Pricing First Approved",
+            "type": "boolean"
+          },
           "pricing_required": {
             "default": false,
             "title": "Pricing Required",
             "type": "boolean"
+          },
+          "pricing_waiting_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pricing Waiting On"
           },
           "prompt_key": {
             "title": "Prompt Key",
@@ -7848,6 +7864,13 @@
             "title": "Can Edit",
             "type": "boolean"
           },
+          "document_editors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Document Editors",
+            "type": "array"
+          },
           "john_email": {
             "anyOf": [
               {
@@ -7890,13 +7913,22 @@
           "ladder",
           "john_email",
           "rakesh_email",
-          "pricing_approvers"
+          "pricing_approvers",
+          "document_editors"
         ],
         "title": "CycleSettings",
         "type": "object"
       },
       "CycleSettingsChange": {
         "properties": {
+          "document_editors": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Document Editors",
+            "type": "array"
+          },
           "john_email": {
             "anyOf": [
               {
@@ -8742,6 +8774,15 @@
               }
             ],
             "title": "Assessment"
+          },
+          "attendees": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Attendees",
+            "type": "array"
           },
           "brief": {
             "anyOf": [
@@ -13572,6 +13613,69 @@
           "one_option"
         ],
         "title": "FlagGroupRead",
+        "type": "object"
+      },
+      "FlowchartImage": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "source_url",
+          "image",
+          "error"
+        ],
+        "title": "FlowchartImage",
+        "type": "object"
+      },
+      "FlowchartList": {
+        "properties": {
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/FlowchartImage"
+            },
+            "title": "Charts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "charts"
+        ],
+        "title": "FlowchartList",
         "type": "object"
       },
       "FollowUp": {
@@ -20454,6 +20558,10 @@
             "title": "Jobs",
             "type": "array"
           },
+          "merge_stop_cross_domain": {
+            "title": "Merge Stop Cross Domain",
+            "type": "boolean"
+          },
           "merge_stop_group": {
             "title": "Merge Stop Group",
             "type": "integer"
@@ -20565,6 +20673,7 @@
           "can_start_studio",
           "merge_stop_percent",
           "merge_stop_group",
+          "merge_stop_cross_domain",
           "drafts_per_rep_per_day"
         ],
         "title": "MigrationOverview",
@@ -20598,6 +20707,17 @@
               }
             ],
             "title": "Drafts Per Rep Per Day"
+          },
+          "merge_stop_cross_domain": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Stop Cross Domain"
           },
           "merge_stop_group": {
             "anyOf": [
@@ -25238,9 +25358,27 @@
             "title": "Channel",
             "type": "string"
           },
+          "flowchart_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flowchart Title"
+          },
           "flowchart_url": {
-            "title": "Flowchart Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flowchart Url"
           },
           "group": {
             "title": "Group",
@@ -25280,6 +25418,7 @@
           "purpose",
           "step",
           "flowchart_url",
+          "flowchart_title",
           "channel",
           "sender",
           "group",
@@ -49322,6 +49461,28 @@
           }
         },
         "summary": "Get Prompts",
+        "tags": [
+          "prompts"
+        ]
+      }
+    },
+    "/api/v2/prompts/flowcharts": {
+      "get": {
+        "description": "The two deal-cycle flowcharts as pictures, drawn by the server's mermaid-cli.",
+        "operationId": "get_prompt_flowcharts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowchartList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Prompt Flowcharts",
         "tags": [
           "prompts"
         ]

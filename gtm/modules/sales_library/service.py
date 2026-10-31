@@ -1,6 +1,7 @@
 """Settings → Sales Library and Settings → Beacon facts, and what a deal-cycle run gets from each (spec 33.14 to 33.16)."""
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 
@@ -24,6 +25,7 @@ _f = BeaconFactsRecord
 EDITOR_CAPABILITIES = ("manage_sequences", "review_sales_sourcing")
 FACT_CATEGORIES = ("security_compliance", "deployment", "access_model", "data_ai_handling", "company", "nameable_clients", "proof_points")
 DEFAULT_FX = {"GBP_USD": 1.34}
+NEVER_CLAIMED = re.compile(r"\biso[\s/-]*(iec)?[\s/-]*42001\b", re.I)
 
 
 def can_edit(actor: Actor) -> bool:
@@ -253,6 +255,8 @@ async def save_facts(session: AsyncSession, actor: Actor, body: FactsChange, now
     _require(actor)
     if any(fact.category not in FACT_CATEGORIES for fact in body.facts):
         raise Unprocessable("That isn't one of the fact categories.")
+    if any(NEVER_CLAIMED.search(f"{fact.claim} {fact.source or ''}") for fact in body.facts):
+        raise Unprocessable("Beacon doesn't hold ISO 42001, so it can't be listed.")
     if any(rate <= 0 for rate in body.fx.values()):
         raise Unprocessable("An exchange rate has to be more than zero.")
     latest = await latest_facts(session)

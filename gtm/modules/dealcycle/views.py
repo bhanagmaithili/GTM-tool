@@ -37,8 +37,21 @@ def _title(key: str) -> str:
     return info.title if info else key
 
 
-async def _can_price(session: AsyncSession, actor: Actor) -> bool:
-    return actor.email.lower() in {value.lower() for value in (await store.settings_of(session)).pricing_approvers or []}
+def _yours_to_approve(email: str, approvers: list[str], first_at: datetime | None) -> bool:
+    """Whoever's next. The final approver can give it at any point, and anyone before them only once."""
+    return email in approvers and (email == approvers[-1] or first_at is None)
+
+
+async def _names_of(session: AsyncSession, emails: list[str]) -> dict[str, str]:
+    rows = (await session.execute(select(UserRecord.email, UserRecord.name).where(func.lower(UserRecord.email).in_(emails)))).all() if emails else []
+    return {email.lower(): name for email, name in rows}
+
+
+def _waiting_on(approvers: list[str], first_at: datetime | None, names: dict[str, str]) -> str | None:
+    if not approvers:
+        return None
+    who = approvers[-1] if first_at is not None else approvers[0]
+    return names.get(who, who)
 
 
 def _mine(actor_id: uuid.UUID):
@@ -50,7 +63,10 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
     pipeline = await pipeline_settings.load(session)
     can_choose = actor.is_admin
     person = rep_id if rep_id and can_choose else actor.user_id
-    approver = await _can_price(session, actor)
+    approvers = store.approvers_in_order(await store.settings_of(session))
+    approver_names = await _names_of(session, approvers)
+    email = actor.email.lower()
+    approver = email in approvers
     draft_filter = _d.status.in_(OPEN_DRAFTS)
     who = _mine(person)
     query = select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), draft_filter, or_(who, _d.status == "needs_pricing") if approver and person == actor.user_id else who).order_by(_d.created_at.desc()).limit(100)
@@ -67,7 +83,7 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
         return CycleCard(
             id=row.id, type=row.channel, deal_id=deal.id, deal_name=deal.name, stage=deal.stage, stage_label=pipeline.label(deal.stage), account=accounts.get(deal.company_id), why=row.why, prompt_key=row.prompt_key, prompt_title=_title(row.prompt_key), prompt_version=row.prompt_version, status=row.status,
             sender=PersonRef(id=row.sender_id, name=names.get(row.sender_id, "Former teammate")) if row.sender_id else None, to=row.to_emails or [], cc=row.cc_emails or [], subject=row.subject, body=row.body, edited=row.edited, attachments=[CycleAttachment(**item) for item in row.attachments or []],
-            ae_checklist=row.ae_checklist or [], flags=row.flags or [], invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, can_approve_pricing=approver and row.status == "needs_pricing",
+            ae_checklist=row.ae_checklist or [], flags=row.flags or [], invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, pricing_first_approved=row.pricing_first_at is not None, pricing_waiting_on=_waiting_on(approvers, row.pricing_first_at, approver_names) if row.status == "needs_pricing" else None, can_approve_pricing=row.status == "needs_pricing" and _yours_to_approve(email, approvers, row.pricing_first_at),
             can_act=actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, row.sender_id), created_at=row.created_at,
         )  # fmt: skip
 
@@ -75,7 +91,8 @@ async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None,
         return CycleCard(
             id=row.id, type=row.kind, deal_id=deal.id, deal_name=deal.name, stage=deal.stage, stage_label=pipeline.label(deal.stage), account=accounts.get(deal.company_id), why=row.why, prompt_key=row.prompt_key, prompt_title=_title(row.prompt_key), prompt_version=row.prompt_version, status=row.status,
             sender=None, subject=row.title, edited=row.edited, ae_checklist=row.ae_checklist or [], flags=row.flags or [], url=row.url, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None,
-            can_approve_pricing=approver and row.pricing_required and row.pricing_approved_at is None, can_act=actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, row.owner_id), created_at=row.created_at,
+            pricing_first_approved=row.pricing_first_at is not None, pricing_waiting_on=_waiting_on(approvers, row.pricing_first_at, approver_names) if row.pricing_required and row.pricing_approved_at is None else None,
+            can_approve_pricing=row.pricing_required and row.pricing_approved_at is None and _yours_to_approve(email, approvers, row.pricing_first_at), can_act=actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, row.owner_id), created_at=row.created_at,
         )  # fmt: skip
 
     cards = [*[draft_card(row, deal) for row, deal in drafts], *[draft_card(row, deal) for row, deal in failed], *[doc_card(row, deal) for row, deal in docs]]
@@ -107,7 +124,7 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     slot = await session.get(StudioJobSlotRecord, SLOT)
     return DealCycleView(
         deal_id=deal_id, momentum=state.momentum if state else ON_TRACK, momentum_reason=state.momentum_reason if state else None, watch_flags=(state.watch_flags or []) if state else [], note=state.deal_note if state else None, note_at=state.note_at if state else None,
-        brief=state.brief if state else None, highlights=state.highlights if state else None, brief_at=state.brief_at if state else None, assessment=state.assessment if state else None, assessed_at=state.assessed_at if state else None,
+        brief=state.brief if state else None, highlights=state.highlights if state else None, attendees=(state.attendees or []) if state else [], brief_at=state.brief_at if state else None, assessment=state.assessment if state else None, assessed_at=state.assessed_at if state else None,
         suggested_updates=[SuggestedUpdate(**item) for item in (state.suggested_updates or []) if item.get("status") == "open"] if state else [], prep=state.prep if state else None, answers=(state.answers or []) if state else [], alerts=(state.alerts or []) if state else [],
         commitments=[CommitmentView(
             id=row.id, owner_side=row.owner_side, owner=user_names.get(row.user_id) if row.user_id else contact_names.get(row.owner_contact_id), text=row.text, due_at=row.due_at, status=row.status, overdue=row.status == OPEN and row.due_at is not None and row.due_at < now, source=row.source,

@@ -8,7 +8,7 @@ import {
 } from "@/shared/api/generated/migration/migration"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime } from "@/shared/lib/format";
-import { Badge, Button, Dialog, ErrorState, Field, Input, Skeleton, toast } from "@/shared/ui";
+import { Badge, Button, Dialog, ErrorState, Field, Input, Skeleton, Switch, toast } from "@/shared/ui";
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { CreditGuards } from "./CreditGuards";
@@ -78,8 +78,10 @@ function StopLines({ view, busy, onSave }: { view: MigrationOverview; busy: bool
   const [percent, setPercent] = useState(String(view.merge_stop_percent));
   const [group, setGroup] = useState(String(view.merge_stop_group));
   const [drafts, setDrafts] = useState(String(view.drafts_per_rep_per_day));
-  const body = { merge_stop_percent: Number(percent), merge_stop_group: Number(group), drafts_per_rep_per_day: Number(drafts) };
-  const valid = Object.values(body).every((value) => Number.isInteger(value) && value > 0);
+  const [crossDomain, setCrossDomain] = useState(view.merge_stop_cross_domain);
+  const numbers = { merge_stop_percent: Number(percent), merge_stop_group: Number(group), drafts_per_rep_per_day: Number(drafts) };
+  const body = { ...numbers, merge_stop_cross_domain: crossDomain };
+  const valid = Object.values(numbers).every((value) => Number.isInteger(value) && value > 0);
   return (
     <SettingsCard title="Stop lines" icon={<Square aria-hidden className="size-4 text-fg-muted" />} description="The dedupe stops before merging if its dry run goes over these, so someone can read the report first.">
       <div className="flex flex-wrap items-end gap-2 px-4 py-3">
@@ -95,6 +97,10 @@ function StopLines({ view, busy, onSave }: { view: MigrationOverview; busy: bool
         <Button disabled={busy || !valid} onClick={() => onSave(() => changeMigrationSettings(body))}>
           Save
         </Button>
+        <label className="flex w-full items-center gap-2 text-xs text-fg">
+          <Switch checked={crossDomain} onChange={setCrossDomain} label="Stop on a merge across company domains" />
+          <span className="min-w-0 flex-1 break-words">Stop on a merge across company domains with no matching LinkedIn link. Turned off, those records stay unmerged and listed in the report.</span>
+        </label>
       </div>
     </SettingsCard>
   );
@@ -171,7 +177,7 @@ export function MigrationSection(_props: SectionProps) {
       <CreditGuards />
       <MigrationLinkedIn view={view} busy={busy} onAct={(work) => void act(work, "Saved")} />
       <DoneMeans view={view} />
-      <StopLines key={`${view.merge_stop_percent}-${view.merge_stop_group}-${view.drafts_per_rep_per_day}`} view={view} busy={busy} onSave={(work) => void act(work, "Saved")} />
+      <StopLines key={`${view.merge_stop_percent}-${view.merge_stop_group}-${view.merge_stop_cross_domain}-${view.drafts_per_rep_per_day}`} view={view} busy={busy} onSave={(work) => void act(work, "Saved")} />
       <SettingsCard title="Batches" icon={<Undo2 aria-hidden className="size-4 text-fg-muted" />} description="Everything one go of a job changed. Undoing puts it all back, including contacts it merged.">
         {view.batches.length ? (
           <ul className="divide-y divide-line-subtle">

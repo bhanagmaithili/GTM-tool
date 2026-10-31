@@ -385,6 +385,7 @@ async def sync_calendar_events(
 
             meeting_type = _infer_meeting_type(event.title)
             scheduled_at = _naive_utc(event.start_dt) if event.start_dt else None
+            ends_at = _naive_utc(event.end_dt) if event.end_dt else None
 
             # ── Upsert one meeting per calendar event ─────────────────────
             existing = (await session.execute(
@@ -399,6 +400,12 @@ async def sync_calendar_events(
                 changed = False
                 if scheduled_at and existing.scheduled_at != scheduled_at:
                     existing.scheduled_at = scheduled_at
+                    changed = True
+                if ends_at and existing.ends_at != ends_at:
+                    existing.ends_at = ends_at
+                    changed = True
+                if event.time_zone and existing.time_zone != event.time_zone:
+                    existing.time_zone = event.time_zone
                     changed = True
                 if event.meeting_link and existing.meeting_url != event.meeting_link:
                     existing.meeting_url = event.meeting_link
@@ -470,6 +477,8 @@ async def sync_calendar_events(
                     meeting_type=meeting_type,
                     status="scheduled",
                     scheduled_at=scheduled_at,
+                    ends_at=ends_at,
+                    time_zone=event.time_zone,
                     meeting_url=event.meeting_link,
                     external_source="google_calendar",
                     external_source_id=source_id,

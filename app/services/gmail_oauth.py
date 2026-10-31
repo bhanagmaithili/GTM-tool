@@ -25,7 +25,8 @@ GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 GOOGLE_EMAIL_SCOPE = "openid email"
 CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
-# Sending and moving invites the rep has approved on the Deal cycle tab (spec 33.2, 33.3).
+# Sending and moving invites the rep has approved on the Deal cycle tab (spec 33.2, 33.3). Asked for only once
+# GOOGLE_CALENDAR_WRITE_SCOPE is on, which Rakesh does after the migration (docs/MIGRATION_RUNBOOK.md).
 CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 # drive.file: allows Zippy to create/upload files it generates (MOM, NDA, drafts).
@@ -36,7 +37,7 @@ DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 # the CRM. Users connected before this scope was added show a banner in
 # Settings prompting them to reconnect.
 PERSONAL_OAUTH_SCOPES = (
-    f"{GMAIL_SCOPE} {GMAIL_SEND_SCOPE} {CALENDAR_SCOPE} {CALENDAR_EVENTS_SCOPE} {DRIVE_SCOPE} {DRIVE_FILE_SCOPE}"
+    f"{GMAIL_SCOPE} {GMAIL_SEND_SCOPE} {CALENDAR_SCOPE} {DRIVE_SCOPE} {DRIVE_FILE_SCOPE}"
 )
 STATE_ALGORITHM = "HS256"
 
@@ -44,7 +45,8 @@ STATE_ALGORITHM = "HS256"
 def build_gmail_connect_url(state: str, include_calendar: bool = True, scopes: str | None = None) -> str:
     from urllib.parse import urlencode
 
-    scope = scopes or (PERSONAL_OAUTH_SCOPES if include_calendar else GMAIL_SCOPE)
+    personal = f"{PERSONAL_OAUTH_SCOPES} {CALENDAR_EVENTS_SCOPE}" if settings.GOOGLE_CALENDAR_WRITE_SCOPE else PERSONAL_OAUTH_SCOPES
+    scope = scopes or (personal if include_calendar else GMAIL_SCOPE)
     params = {
         "client_id": settings.gmail_client_id,
         "redirect_uri": settings.GMAIL_OAUTH_REDIRECT_URI,

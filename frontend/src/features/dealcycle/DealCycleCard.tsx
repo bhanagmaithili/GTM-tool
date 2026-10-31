@@ -99,7 +99,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
         </div>
         <span className="flex flex-wrap items-center gap-1.5">
           {card.edited ? <Badge tone="info">Edited</Badge> : null}
-          {waitingOnPricing ? <Badge tone="warning">Needs John or Rakesh</Badge> : null}
+          {waitingOnPricing ? <Badge tone="warning">{card.pricing_waiting_on ? `Pricing: waiting on ${card.pricing_waiting_on}` : "Pricing needs approving"}</Badge> : null}
           {STATUS[card.status] ? <Badge tone={card.status === "failed" ? "danger" : "neutral"}>{STATUS[card.status]}</Badge> : null}
         </span>
       </header>
@@ -142,7 +142,7 @@ export function DealCycleCard({ card, tour, onChanged }: { card: CycleCard; tour
       <Warnings card={card} />
       {card.can_approve_pricing ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-xs text-fg">
-          <span className="min-w-0 flex-1 basis-48">This has pricing or commercial terms in it, so it's yours to look at first.</span>
+          <span className="min-w-0 flex-1 basis-48">{card.pricing_first_approved ? "This has had its first approval. Yours is the final one." : "This has pricing or commercial terms in it, so it's yours to look at."}</span>
           <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => (isDoc ? approveDealDocumentPricing(card.id) : approveDealDraftPricing(card.id)), "Pricing approved")}>
             Approve pricing
           </Button>

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.integrations.studio import StudioError
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
+from gtm.modules.dealcycle import zones
 from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import EVENT_PROMPTS, MAX_EMAIL_CHARS, MAX_NOTES_CHARS, PAYLOAD_ACTIVITIES, PAYLOAD_EMAILS, PAYLOAD_MEETINGS, WATCH
 from gtm.modules.deals import stage_notes
@@ -46,7 +47,7 @@ async def _team(session: AsyncSession, deal: DealRecord, rows: list[Any]) -> lis
 
 async def _meetings(session: AsyncSession, deal: DealRecord) -> list[dict[str, Any]]:
     m = meetings
-    rows = (await session.execute(select(m.c.id, m.c.title, m.c.scheduled_at, m.c.attendees, m.c.status, m.c.ai_summary, m.c.raw_notes).where(m.c.deal_id == deal.id, m.c.status != "cancelled").order_by(m.c.scheduled_at.desc()).limit(PAYLOAD_MEETINGS))).all()
+    rows = (await session.execute(select(m.c.id, m.c.title, m.c.scheduled_at, m.c.ends_at, m.c.time_zone, m.c.attendees, m.c.status, m.c.ai_summary, m.c.raw_notes).where(m.c.deal_id == deal.id, m.c.status != "cancelled").order_by(m.c.scheduled_at.desc()).limit(PAYLOAD_MEETINGS))).all()
     states = {row.meeting_id: row for row in (await session.scalars(select(MeetingStateRecord).where(MeetingStateRecord.meeting_id.in_([row.id for row in rows])))).all()} if rows else {}
     attachments = [{"name": name, "url": url} for name, url in (await session.execute(select(_documents.c.filename, _documents.c.drive_web_view_link).where(_documents.c.deal_id == deal.id, _documents.c.drive_web_view_link.is_not(None)))).tuples().all()]
     found = []
@@ -54,7 +55,7 @@ async def _meetings(session: AsyncSession, deal: DealRecord) -> list[dict[str, A
         state = states.get(row.id)
         notes = (state.notes_text if state is not None else None) or row.raw_notes or row.ai_summary
         found.append({
-            "id": str(row.id), "title": row.title, "start": _iso(row.scheduled_at), "status": row.status, "attendees": row.attendees if isinstance(row.attendees, list) else [],
+            "id": str(row.id), "title": row.title, "start": _iso(row.scheduled_at), "end": _iso(row.ends_at), "time_zone": row.time_zone, "status": row.status, "attendees": row.attendees if isinstance(row.attendees, list) else [],
             "notes_url": state.notes_url if state is not None else None, "notes": (notes or "")[:MAX_NOTES_CHARS] or None, "transcript": (notes or "")[:MAX_NOTES_CHARS] if state is not None and state.notes_source == "tldv" else None, "attachments": attachments,
         })  # fmt: skip
     return found
@@ -128,6 +129,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         "fx": fx,
         "proof_points": await library.proof_for_run(session),
         "beacon_team": await _team(session, deal, raw_rows),
-        **{name: request[name] for name in ("instruction", "prompt_key", "slots", "mode", "to", "cc") if request.get(name)},
+        "prospect_timezone": await zones.prospect_zone(session, deal, meeting_rows[0]["attendees"] if meeting_rows else None),
+        **{name: request[name] for name in ("instruction", "prompt_key", "slots", "mode", "to", "cc", "watch_reasons") if request.get(name)},
     }  # fmt: skip
     return {"event": event, "deal_id": str(deal.id), "data": json.dumps(data, default=str)}

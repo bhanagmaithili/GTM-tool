@@ -1,0 +1,26 @@
+flowchart TD
+  P0(["Meeting on the calendar<br/>(calendar invite = source of truth)"]) --> P1["Pre-meeting flow<br/>brief, intro email, follow-ups, reschedules"]
+  P1 --> P2["Meeting happens<br/>Google Meet: Gemini notes from the AE's Drive<br/>Zoom or Teams: tl;dv transcript"]
+  P2 --> T{"Transcript found<br/>within 2 hours?"}
+  T -- "no, by 24 h" --> T1["Ask the AE: did it happen?<br/>no-show: reschedule draft"]
+  T -- yes --> AUTO["Auto-update the deal<br/>Demo scheduled → Demo done, notes attached<br/>new attendees added as contacts"]
+  AUTO --> ASSESS["Deal assessment agent (after every meeting)<br/>meeting type and stage, MEDDPICC from the transcript,<br/>gaps, risks, motion and package"]
+  ASSESS --> PACK["Next-step pack for the AE (drafts)"]
+  PACK --> E1["Follow-up email / MoM<br/>written for this account and these people"]
+  PACK --> E2["Attachments from the Sales Library and client proof videos<br/>by stage, industry and what was asked"]
+  PACK --> E3["Documents when needed<br/>ROI model on the library template (USD),<br/>before/after process, tech answers, pilot proposal"]
+  PACK --> E4["Next-meeting prep<br/>questions to ask, who to bring,<br/>MEDDPICC gaps to close"]
+  E1 & E2 & E3 --> REV["AE reviews, edits, approves and sends<br/>(Deal cycle tab)"]
+  AUTO --> QD{"Qualified decision<br/>(AE)"}
+  QD -- "pending" --> QR["Reminders to the AE at 24 h, day 3 and day 5"]
+  QD -- no --> NQ["Not qualified: reason<br/>nurture or cold, intent keeps watching"]
+  QD -- yes --> NEXT["Next stages, same loop after every meeting:<br/>deep dive → ROI review → pilot qualification →<br/>NDA, pilot proposal → pilot → commercials → MSA → closed won"]
+  NEXT --> ASSESS
+  WATCH["Deal watch (assigned deals)<br/>no activity, no next meeting, no economic buyer by day 21,<br/>competitor, legal stuck 2+ weeks, overdue next step"] --> LAD
+  QR --> LAD["Escalation ladder<br/>1. AE: 24 h, day 3, day 5 (dashboard + DM)<br/>2. day 7: John, with deal context<br/>3. day 10: Rakesh, with the delay and history"]
+  classDef auto fill:#e8f0fe,stroke:#4a6fd1
+  classDef draft fill:#fff4e5,stroke:#d18b2a
+  classDef esc fill:#fde8e8,stroke:#c0392b
+  class AUTO,ASSESS,WATCH auto
+  class E1,E2,E3,E4,T1 draft
+  class QR,LAD esc

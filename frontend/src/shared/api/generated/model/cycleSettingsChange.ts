@@ -8,6 +8,8 @@ import type { CycleSettingsChangeJohnEmail } from './cycleSettingsChangeJohnEmai
 import type { CycleSettingsChangeRakeshEmail } from './cycleSettingsChangeRakeshEmail';
 
 export interface CycleSettingsChange {
+  /** @maxItems 20 */
+  document_editors?: string[];
   john_email?: CycleSettingsChangeJohnEmail;
   /**
    * @minItems 5

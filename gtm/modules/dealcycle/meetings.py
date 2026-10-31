@@ -11,18 +11,17 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import store, tell
-from gtm.modules.dealcycle.models import MeetingStateRecord
+from gtm.modules.dealcycle import store, tell, zones
+from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, INBOUND, NOT_QUALIFIED_STAGES, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, NOT_QUALIFIED_STAGES, REPLY, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
-from gtm.platform.clock import zone_for
 from gtm.platform.identity import UserRecord
 
 _s = MeetingStateRecord
 _m = table(
-    "meetings", column("id", UUID(as_uuid=True)), column("title", String), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("scheduled_at"), column("status", String), column("attendees", JSONB),
+    "meetings", column("id", UUID(as_uuid=True)), column("title", String), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("scheduled_at"), column("ends_at"), column("time_zone", String), column("status", String), column("attendees", JSONB),
     column("owner_user_id", UUID(as_uuid=True)), column("is_internal"), column("external_source", String), column("created_at"),
 )  # fmt: skip
 _activities = table("activities", column("deal_id", UUID(as_uuid=True)), column("type", String), column("email_from", Text), column("created_at"))
@@ -77,7 +76,7 @@ async def scan_booked(session: AsyncSession, now: datetime) -> int:
     """New meetings with someone outside: link the deal, and ask for the brief and the intro. If Studio can't take it yet, it's tried again."""
     known = select(_s.meeting_id)
     rows = (await session.execute(
-        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.attendees).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False)).order_by(_m.c.created_at.desc()).limit(BATCH)
+        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False)).order_by(_m.c.created_at.desc()).limit(BATCH)
     )).all()  # fmt: skip
     seen = 0
     for row in rows:
@@ -85,7 +84,7 @@ async def scan_booked(session: AsyncSession, now: datetime) -> int:
         if deal is None or deal.deleted_at is not None:
             continue
         earlier = await session.scalar(select(func.count()).select_from(_m).where(_m.c.deal_id == deal.id, _m.c.id != row.id, _m.c.scheduled_at < row.scheduled_at, _m.c.status != "cancelled")) or 0
-        state = _s(meeting_id=row.id, deal_id=deal.id, scheduled_at=row.scheduled_at, ends_at=row.scheduled_at + DEFAULT_LENGTH, is_first=earlier == 0, notes_state=WAITING, created_at=now)
+        state = _s(meeting_id=row.id, deal_id=deal.id, scheduled_at=row.scheduled_at, ends_at=row.ends_at or row.scheduled_at + DEFAULT_LENGTH, is_first=earlier == 0, notes_state=WAITING, created_at=now)
         session.add(state)
         await session.flush()
         seen += 1
@@ -95,16 +94,33 @@ async def scan_booked(session: AsyncSession, now: datetime) -> int:
     return seen
 
 
+async def scan_moved_to_demo(session: AsyncSession, started_at: datetime | None, now: datetime) -> int:
+    """A deal someone moved to Demo scheduled before any invite turned up still gets its brief and intro. Once, and nothing from before the deal cycle."""
+    if started_at is None:
+        return 0
+    deals = (await session.scalars(select(DealRecord).where(DealRecord.stage == FIRST_DEAL_STAGE, DealRecord.deleted_at.is_(None), DealRecord.stage_entered_at >= started_at, DealRecord.id.not_in(select(_s.deal_id)), DealRecord.id.not_in(select(DealStateRecord.deal_id).where(DealStateRecord.moved_brief_at.is_not(None)))).limit(BATCH))).all()
+    queued = 0
+    for deal in deals:
+        if await store.queue_run(session, deal, BOOKED, now) is not None:
+            (await store.state_of(session, deal.id)).moved_brief_at = now
+            queued += 1
+    await session.commit()
+    return queued
+
+
 async def keep_in_step(session: AsyncSession, now: datetime) -> int:
     """A meeting that moved takes its clocks with it. One that's been cancelled needs nothing more."""
-    rows = (await session.execute(select(_s, _m.c.scheduled_at, _m.c.status).join(_m, _m.c.id == _s.meeting_id).where(_s.scheduled_at > now - timedelta(days=1), _s.notes_state == WAITING))).all()
+    rows = (await session.execute(select(_s, _m.c.scheduled_at, _m.c.ends_at, _m.c.status).join(_m, _m.c.id == _s.meeting_id).where(_s.scheduled_at > now - timedelta(days=1), _s.notes_state == WAITING))).all()
     changed = 0
-    for state, scheduled_at, status in rows:
+    for state, scheduled_at, ends_at, status in rows:
         if status == "cancelled":
             state.notes_state = "skipped"
             changed += 1
         elif scheduled_at is not None and scheduled_at != state.scheduled_at:
-            state.scheduled_at, state.ends_at, state.evening_refresh_at, state.day_before_at = scheduled_at, scheduled_at + DEFAULT_LENGTH, None, None
+            state.scheduled_at, state.ends_at, state.evening_refresh_at, state.day_before_at = scheduled_at, ends_at or scheduled_at + DEFAULT_LENGTH, None, None
+            changed += 1
+        elif ends_at is not None and ends_at != state.ends_at:
+            state.ends_at = ends_at
             changed += 1
     await session.commit()
     return changed
@@ -117,16 +133,13 @@ def _previous_workday(day: Any) -> Any:
     return before
 
 
-async def _accepted(session: AsyncSession, meeting_id: uuid.UUID, ours: set[str]) -> bool:
-    attendees = await session.scalar(select(_m.c.attendees).where(_m.c.id == meeting_id))
+def _accepted(attendees: Any, ours: set[str]) -> bool:
     theirs = [item for item in (attendees if isinstance(attendees, list) else []) if isinstance(item, dict) and str(item.get("email") or "").lower() not in ours]
     return any(item.get("response") == "accepted" for item in theirs)
 
 
 async def before_meetings(session: AsyncSession, now: datetime) -> dict[str, int]:
-    """Retries of the first ask, the brief refreshed the evening before, and the morning-before follow-up if their questions are unanswered."""
-    zone = zone_for(WATCH_TIMEZONE)
-    local = now.replace(tzinfo=zone_for("UTC")).astimezone(zone)
+    """Retries of the first ask, the brief refreshed the evening before on the invite's clock, and the follow-up on the morning of the prospect's day before if their questions are unanswered."""
     rows = (await session.scalars(select(_s).where(_s.scheduled_at > now, _s.scheduled_at <= now + timedelta(days=5), _s.notes_state == WAITING))).all()
     ours = {email.lower() for email in (await session.scalars(select(UserRecord.email))).all()}
     done = {"briefs": 0, "refreshes": 0, "followups": 0}
@@ -134,20 +147,25 @@ async def before_meetings(session: AsyncSession, now: datetime) -> dict[str, int
         deal = await session.get(DealRecord, state.deal_id)
         if deal is None or deal.deleted_at is not None:
             continue
-        meeting_day = state.scheduled_at.replace(tzinfo=zone_for("UTC")).astimezone(zone).date()
-        the_day_before = _previous_workday(meeting_day)
         if state.brief_requested_at is None:
             if await store.queue_run(session, deal, BOOKED, now, meeting_id=state.meeting_id) is not None:
                 state.brief_requested_at = now
                 done["briefs"] += 1
             continue
-        if state.day_before_at is None and state.answered_at is None and local.date() == the_day_before and local.hour >= MORNING_HOUR and not (state.out_of_office_until and state.out_of_office_until > local.date()):
-            accepted = await _accepted(session, state.meeting_id, ours)
+        invite = (await session.execute(select(_m.c.attendees, _m.c.time_zone).where(_m.c.id == state.meeting_id))).first()
+        attendees = invite.attendees if invite is not None else None
+        prospect = await zones.prospect_zone(session, deal, attendees)
+        theirs = zones.in_zone(now, prospect)
+        their_day_before = _previous_workday(zones.in_zone(state.scheduled_at, prospect).date())
+        if state.day_before_at is None and state.answered_at is None and theirs.date() == their_day_before and theirs.hour >= MORNING_HOUR and not (state.out_of_office_until and state.out_of_office_until > theirs.date()):
+            accepted = _accepted(attendees, ours)
             if await store.queue_run(session, deal, FOLLOWUP, now, meeting_id=state.meeting_id, extra={"needed": ["deal.followup_accepted" if accepted else "deal.followup_not_accepted"], "invite_accepted": accepted}) is not None:
                 state.day_before_at = now
                 done["followups"] += 1
                 continue
-        if state.evening_refresh_at is None and local.date() == the_day_before and local.hour >= EVENING_HOUR and await store.queue_run(session, deal, BRIEF_REFRESH, now, meeting_id=state.meeting_id) is not None:
+        event_zone = zones.known_zone(invite.time_zone if invite is not None else None) or WATCH_TIMEZONE
+        local = zones.in_zone(now, event_zone)
+        if state.evening_refresh_at is None and local.date() == _previous_workday(zones.in_zone(state.scheduled_at, event_zone).date()) and local.hour >= EVENING_HOUR and await store.queue_run(session, deal, BRIEF_REFRESH, now, meeting_id=state.meeting_id) is not None:
             state.evening_refresh_at = now
             done["refreshes"] += 1
     await session.commit()
@@ -176,7 +194,7 @@ async def scan_inbound(session: AsyncSession, started_at: datetime | None, now: 
             state.emails_seen_until = at
             continue
         next_meeting = await session.scalar(select(_s.meeting_id).where(_s.deal_id == deal_id, _s.scheduled_at > now).order_by(_s.scheduled_at).limit(1))
-        if await store.queue_run(session, deal, INBOUND, now, meeting_id=next_meeting) is not None:
+        if await store.queue_run(session, deal, REPLY, now, meeting_id=next_meeting) is not None:
             state.emails_seen_until = at
             queued += 1
     await session.commit()

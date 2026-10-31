@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.integrations.google_workspace import GoogleError, Workspace, file_id_of
-from gtm.modules.prompts.deal_catalog import DEAL_PROMPTS, FLOWCHART
+from gtm.modules.prompts.deal_catalog import DEAL_PROMPTS, flowchart_for
 from gtm.modules.prompts.models import PromptRecord
 from gtm.modules.prompts.vocabulary import MAX_INSTRUCTIONS, PROMPTS, VOICE
 from gtm.modules.sales_library.models import LibrarySettingsRecord
@@ -142,7 +142,8 @@ class PromptEntry(BaseModel):
     title: str
     purpose: str
     step: str
-    flowchart_url: str
+    flowchart_url: str | None
+    flowchart_title: str | None
     channel: str
     sender: str
     group: str
@@ -203,8 +204,9 @@ async def library(session: AsyncSession, actor: Actor) -> PromptLibrary:
     for key in all_keys():
         info = info_of(key)
         versions = by_key.get(key, [])
+        chart = flowchart_for(info.step) if key in DEAL_PROMPTS else None
         entries.append(PromptEntry(
-            key=key, title=info.title, purpose=info.purpose, step=info.step, flowchart_url=FLOWCHART, channel=info.channel, sender=info.sender,
+            key=key, title=info.title, purpose=info.purpose, step=info.step, flowchart_url=chart.url if chart else None, flowchart_title=chart.title if chart else None, channel=info.channel, sender=info.sender,
             group="deal" if key.startswith("deal.") else "replies" if key.startswith("reply_") else "campaign",
             active_version=next((row.version for row in versions if row.status == "active"), 0),
             versions=[VersionView(

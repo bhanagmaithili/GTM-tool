@@ -89,7 +89,7 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: C
     pricing = guards.mentions_pricing(row.subject, row.body, *[item["name"] for item in row.attachments or []])
     row.pricing_required = pricing or row.pricing_required
     if row.pricing_required:
-        row.pricing_approved_by_id, row.pricing_approved_at, row.status = None, None, NEEDS_PRICING
+        row.pricing_first_by_id, row.pricing_first_at, row.pricing_approved_by_id, row.pricing_approved_at, row.status = None, None, None, None, NEEDS_PRICING
         await intake._pricing_needed(session, deal, f'"{row.subject or row.prompt_key}"', now, f"pricing:{row.id}:{now:%Y%m%d%H%M}")
     row.updated_at = now
     await ladder.touch(session, ITEM_DRAFT, str(row.id), now)
@@ -97,20 +97,32 @@ async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: C
     return row
 
 
-async def _is_approver(session: AsyncSession, actor: Actor) -> bool:
-    settings = await store.settings_of(session)
-    return actor.email.lower() in {value.lower() for value in settings.pricing_approvers or []}
+async def _pass_pricing(session: AsyncSession, actor: Actor, row: Any, title: str, now: datetime) -> bool:
+    """John looks first, and Rakesh gives the final approval. Rakesh can give it without waiting, so a price isn't stuck if John's away. True once it has it."""
+    approvers = store.approvers_in_order(await store.settings_of(session))
+    email = actor.email.lower()
+    if email not in approvers:
+        raise Forbidden("Only John or Rakesh can approve pricing.")
+    if email == approvers[-1]:
+        row.pricing_approved_by_id, row.pricing_approved_at, row.updated_at = actor.user_id, now, now
+        return True
+    if row.pricing_first_at is not None:
+        raise Conflict("You've approved this already. It's waiting on the final approval.")
+    row.pricing_first_by_id, row.pricing_first_at, row.updated_at = actor.user_id, now, now
+    deal = await session.get(DealRecord, row.deal_id)
+    if deal is not None:
+        await intake.tell_approver(session, deal, approvers[-1:], f"{actor.name} has approved the pricing in {title}. Yours is the final approval.", now, f"pricing-final:{row.id}:{now:%Y%m%d%H%M}")
+    return False
 
 
 async def approve_pricing(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
     row = await session.get(_d, draft_id)
     if row is None:
         raise NotFound("That draft isn't there any more.")
-    if not await _is_approver(session, actor):
-        raise Forbidden("Only John or Rakesh can approve pricing.")
     if row.status != NEEDS_PRICING:
         raise Conflict("It isn't waiting on pricing.")
-    row.pricing_approved_by_id, row.pricing_approved_at, row.status, row.updated_at = actor.user_id, now, DRAFT, now
+    if await _pass_pricing(session, actor, row, f'"{row.subject or row.prompt_key}"', now):
+        row.status = DRAFT
     await ladder.touch(session, ITEM_DRAFT, str(row.id), now)
     await session.commit()
     return row
@@ -193,9 +205,7 @@ async def approve_document_pricing(session: AsyncSession, actor: Actor, document
     row = await session.get(_doc, document_id)
     if row is None:
         raise NotFound("That document isn't there any more.")
-    if not await _is_approver(session, actor):
-        raise Forbidden("Only John or Rakesh can approve pricing.")
-    row.pricing_approved_by_id, row.pricing_approved_at, row.updated_at = actor.user_id, now, now
+    await _pass_pricing(session, actor, row, f'"{row.title}"', now)
     await session.commit()
     return row
 
@@ -241,7 +251,8 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
 
 async def _send_invite(row: DealDraftRecord, google: Workspace) -> None:
     invite = row.invite or {}
-    body = {"summary": invite.get("title") or row.subject, "start": {"dateTime": invite.get("start")}, "end": {"dateTime": invite.get("end")}, "attendees": [{"email": email} for email in invite.get("attendees") or row.to_emails or []]}
+    zone = {"timeZone": invite["time_zone"]} if invite.get("time_zone") else {}
+    body = {"summary": invite.get("title") or row.subject, "start": {"dateTime": invite.get("start"), **zone}, "end": {"dateTime": invite.get("end"), **zone}, "attendees": [{"email": email} for email in invite.get("attendees") or row.to_emails or []]}
     try:
         await google.save_event(row.sender_id, invite.get("event_id"), body)
     except GoogleError as error:

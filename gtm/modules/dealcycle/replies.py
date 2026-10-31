@@ -3,16 +3,19 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from email.utils import parseaddr
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import singles, store, tell
+from gtm.modules.dealcycle import contract, singles, store, tell
 from gtm.modules.dealcycle.models import DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import BELL_NUDGE, BRIEF_REFRESH, OPEN_DRAFTS, SENT
 from gtm.modules.deals.models import DealContactRecord, DealRecord
+from gtm.modules.dealcycle.payload import _activities as a
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform.identity import UserRecord
 
 _d = DealDraftRecord
 THANKS_KEY = "deal.thanks_answers"
@@ -24,9 +27,8 @@ async def _mark_replied(session: AsyncSession, deal: DealRecord, reply: dict[str
     last = await session.scalar(select(_d).where(_d.deal_id == deal.id, _d.status == SENT, _d.replied_at.is_(None)).order_by(_d.sent_at.desc()).limit(1))
     if last is None:
         return
-    last.replied_at, last.positive_reply = now, bool(reply.get("positive")) if reply.get("positive") is not None else None
-    if reply.get("meeting_booked"):
-        last.meeting_booked_at = now
+    kind = reply.get("classification")
+    last.replied_at, last.positive_reply = now, True if kind in contract.POSITIVE else False if kind == contract.DECLINE else None
 
 
 async def _add_contact(session: AsyncSession, deal: DealRecord, person: dict[str, Any], now: datetime) -> uuid.UUID | None:
@@ -47,9 +49,12 @@ async def _add_contact(session: AsyncSession, deal: DealRecord, person: dict[str
 
 
 async def add_attendees(session: AsyncSession, deal: DealRecord, people: Any, now: datetime) -> int:
+    """Beacon's own people on a list aren't contacts."""
+    ours = {email.lower() for email in (await session.scalars(select(UserRecord.email))).all()}
     added = 0
-    for person in people if isinstance(people, list) else []:
-        if isinstance(person, dict) and await _add_contact(session, deal, person, now):
+    for raw in people if isinstance(people, list) else []:
+        person = {"email": raw} if isinstance(raw, str) else raw
+        if isinstance(person, dict) and str(person.get("email") or "").strip().lower() not in ours and await _add_contact(session, deal, person, now):
             added += 1
     return added
 
@@ -61,26 +66,38 @@ def _on_day(value: Any) -> date | None:
         return None
 
 
+def _slots(value: Any) -> list[str]:
+    found = [item.get("start") or item.get("when") if isinstance(item, dict) else item for item in value if item] if isinstance(value, list) else []
+    return [str(item) for item in found if item]
+
+
+async def _sender_of_last_reply(session: AsyncSession, deal_id: uuid.UUID) -> str | None:
+    sender = await session.scalar(select(a.c.email_from).where(a.c.deal_id == deal_id, a.c.type == "email", a.c.source != SOURCE, a.c.email_from.is_not(None)).order_by(a.c.created_at.desc()).limit(1))
+    return parseaddr(sender)[1].lower() or None if sender else None
+
+
 async def handle(session: AsyncSession, deal: DealRecord, state: DealStateRecord, meeting: MeetingStateRecord | None, reply: dict[str, Any], now: datetime) -> None:
+    """What the run read in a reply (Studio's classification). Its own drafts are saved first, so a thank-you it wrote isn't asked for twice."""
     await _mark_replied(session, deal, reply, now)
-    kind = reply.get("kind")
+    kind = reply.get("classification")
     meeting_id = str(meeting.meeting_id) if meeting is not None else None
-    if kind == "answered":
-        answers = [item for item in reply.get("answers") or [] if isinstance(item, dict)]
+    if kind == contract.ANSWERED:
+        answers = [item if isinstance(item, dict) else {"answer": str(item)} for item in reply.get("answers") or [] if item]
         state.answers = [*(state.answers or []), *answers]
         if meeting is not None:
             meeting.answered_at = now
         if not await session.scalar(select(_d.id).where(_d.deal_id == deal.id, _d.prompt_key == THANKS_KEY, _d.status.in_(OPEN_DRAFTS)).limit(1)):
-            await singles.queue(session, deal, THANKS_KEY, now, extra={"meeting_id": meeting_id, "to": reply.get("from") and [reply["from"]] or []})
-    elif kind == "reschedule":
-        state.pending_calendar = [*(state.pending_calendar or []), {"kind": "reschedule", "meeting_id": meeting_id, "proposed": [str(item) for item in reply.get("proposed_slots") or []]}]
-    elif kind == "cancelled":
+            sender = await _sender_of_last_reply(session, deal.id)
+            await singles.queue(session, deal, THANKS_KEY, now, extra={"meeting_id": meeting_id, "to": [sender] if sender else []})
+    elif kind == contract.RESCHEDULE:
+        state.pending_calendar = [*(state.pending_calendar or []), {"kind": "reschedule", "meeting_id": meeting_id, "proposed": _slots(reply.get("proposed_slots"))}]
+    elif kind == contract.DECLINE:
         state.pending_calendar = [*(state.pending_calendar or []), {"kind": "cancelled", "meeting_id": meeting_id}]
         await tell.nudge(session, deal.assigned_to_id, BELL_NUDGE, f"They've cancelled: {deal.name}", "New times are being drafted on Review & send.", deal, now, dedupe=f"cancelled:{deal.id}:{meeting_id}")
-    elif kind == "colleagues":
+    elif kind == contract.COLLEAGUES:
         if await add_attendees(session, deal, reply.get("new_attendees"), now):
             await store.queue_run(session, deal, BRIEF_REFRESH, now, meeting_id=meeting.meeting_id if meeting is not None else None)
-    elif kind == "out_of_office":
+    elif kind == contract.OUT_OF_OFFICE:
         back = _on_day(reply.get("return_date"))
         if meeting is not None and back is not None:
             meeting.out_of_office_until = back

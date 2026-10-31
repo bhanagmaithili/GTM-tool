@@ -8,6 +8,7 @@ import type { DealCycleViewAlertsItem } from './dealCycleViewAlertsItem';
 import type { DealCycleViewAnswersItem } from './dealCycleViewAnswersItem';
 import type { DealCycleViewAssessedAt } from './dealCycleViewAssessedAt';
 import type { DealCycleViewAssessment } from './dealCycleViewAssessment';
+import type { DealCycleViewAttendeesItem } from './dealCycleViewAttendeesItem';
 import type { DealCycleViewBrief } from './dealCycleViewBrief';
 import type { DealCycleViewBriefAt } from './dealCycleViewBriefAt';
 import type { CommitmentView } from './commitmentView';
@@ -29,6 +30,7 @@ export interface DealCycleView {
   answers: DealCycleViewAnswersItem[];
   assessed_at: DealCycleViewAssessedAt;
   assessment: DealCycleViewAssessment;
+  attendees?: DealCycleViewAttendeesItem[];
   brief: DealCycleViewBrief;
   brief_at: DealCycleViewBriefAt;
   can_refresh: boolean;

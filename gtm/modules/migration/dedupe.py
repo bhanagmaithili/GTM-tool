@@ -65,21 +65,44 @@ class Plan:
     def largest(self) -> int:
         return max((len(group) for group in self.groups), default=0)
 
+    @property
+    def across_domains(self) -> list[list[Person]]:
+        return [group for group in self.groups if crosses_domains(group)]
+
     def report(self) -> dict[str, Any]:
         biggest = sorted(self.groups, key=len, reverse=True)[:LARGEST_SHOWN]
         return {
             "contacts_before": self.total, "contacts_after": self.total - self.would_merge, "merged_groups": len(self.groups), "would_merge": self.would_merge, "job_moves": self.job_moves,
             "kept_apart_same_name": self.kept_apart, "shared_addresses": len(self.shared), "shared_list": self.shared[:50],
+            "across_domains": len(self.across_domains), "across_domains_list": [{"size": len(group), "who": survivor_of(group).label, "domains": sorted({root_domain(person.domain) or "" for person in group} - {""})[:6], "emails": sorted({person.email_address for person in group if person.email_address})[:6]} for group in self.across_domains[:LARGEST_SHOWN]],
             "largest_groups": [{"size": len(group), "who": survivor_of(group).label, "emails": sorted({person.email_address for person in group if person.email_address})[:6]} for group in biggest],
         }  # fmt: skip
 
-    def stop_reason(self, percent: int, group_limit: int) -> str | None:
+    def stop_reason(self, percent: int, group_limit: int, *, cross_domain: bool = True) -> str | None:
         share = 100 * self.would_merge / self.total if self.total else 0
         if share > percent:
-            return f"The dry run would merge away {share:.0f}% of contacts ({self.would_merge} of {self.total}), over the {percent}% line. Check the report, change the line if it's right, then resume."
+            return f"This batch would merge away {share:.0f}% of its contacts ({self.would_merge} of {self.total}), over the {percent}% line. Check the report, change the line if it's right, then resume."
         if self.largest > group_limit:
             return f"One merge group has {self.largest} records, over the line of {group_limit}. Check the report, change the line if it's right, then resume."
+        crossing = self.across_domains
+        if crossing and cross_domain:
+            return f"{len(crossing)} merge {'group crosses' if len(crossing) == 1 else 'groups cross'} company domains with no matching LinkedIn link. Check the report. To carry on without merging them, turn this stop off, then resume."
         return None
+
+
+def crosses_domains(group: list[Person]) -> bool:
+    """More than one company domain in a group, and no LinkedIn profile joining them all. An email alone doesn't make two companies' records one person."""
+    domains: dict[str, set[str]] = {}
+    for person in group:
+        domain = root_domain(person.domain)
+        if domain:
+            domains.setdefault(domain, set()).update({person.slug} if person.slug else set())
+    joined: list[set[str]] = []
+    for slugs in domains.values():
+        touching = [known for known in joined if known & slugs]
+        merged = set(slugs).union(*touching) if touching else set(slugs)
+        joined = [known for known in joined if known not in touching] + [merged]
+    return len(domains) > 1 and len(joined) > 1
 
 
 def plan_from(people: list[Person]) -> Plan:

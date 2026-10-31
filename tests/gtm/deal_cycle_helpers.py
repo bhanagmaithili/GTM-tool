@@ -29,6 +29,7 @@ class FakeWorkspace:
         self.docs: dict[str, dict[str, Any]] = {}
         self.exports: dict[str, str] = {}
         self.folders: list[str] = []
+        self.shared: dict[str, list[str]] = {}
         self.copies: list[dict[str, Any]] = []
         self.written: dict[str, dict[str, Any]] = {}
         self.notes: dict[str, list[CellNote]] = {}
@@ -57,6 +58,10 @@ class FakeWorkspace:
     async def create_folder(self, user_id, name, parent_id):
         self.folders.append(name)
         return DriveFile(id=f"folder-{uuid.uuid4().hex[:6]}", url="https://drive.google.com/folder")
+
+    async def share_with_editors(self, user_id, file_id, emails):
+        self._maybe_fail("share_with_editors")
+        self.shared.setdefault(file_id, []).extend(emails)
 
     async def copy_file(self, user_id, file_id, name, parent_id):
         self._maybe_fail("copy_file")

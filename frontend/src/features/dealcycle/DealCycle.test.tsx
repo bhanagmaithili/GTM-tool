@@ -40,7 +40,7 @@ const card = (fields: Partial<CycleCard> = {}): CycleCard => ({
 
 const view = (fields: Partial<DealCycleView> = {}): DealCycleView =>
   ({
-    deal_id: "d1", momentum: "stalled", momentum_reason: "Nothing for 15 days", watch_flags: ["No next meeting booked"], note: { stands: "Quiet", next_action: "Call Dana" }, note_at: "2026-11-03T16:00:00Z", brief: "## Snapshot", highlights: "VP joining", brief_at: "2026-11-03T16:00:00Z", assessment: { learned: "40 people", meddpicc: { metrics: { score: 2, evidence: "Weeks lost", gap: "How many" } } }, assessed_at: "2026-11-03T16:00:00Z",
+    deal_id: "d1", momentum: "stalled", momentum_reason: "Nothing for 15 days", watch_flags: ["No next meeting booked"], note: { stands: "Quiet", next_action: "Call Dana" }, note_at: "2026-11-03T16:00:00Z", brief: "## Snapshot", highlights: "VP joining", attendees: [{ name: "Pat Kim", title: "CFO", why: "Holds the budget" }], brief_at: "2026-11-03T16:00:00Z", assessment: { learned: "40 people", meddpicc: { metrics: { score: 2, evidence: "Weeks lost", gap: "How many" } } }, assessed_at: "2026-11-03T16:00:00Z",
     suggested_updates: [{ id: "u1", field: "next_step", value: "Send ROI", reason: "They asked", status: "open" }], prep: { objective: "Agree a pilot" }, answers: [], alerts: [], commitments: [{ id: "k1", owner_side: "beacon", owner: "Ada", text: "Send the ROI", due_at: "2026-11-01T00:00:00Z", status: "open", overdue: true, source: null }],
     meetings: [{ meeting_id: "m1", title: "Acme call", scheduled_at: "2026-11-03T17:00:00Z", notes_state: "missing", notes_source: null, notes_url: null, can_add_notes: true }], qualified_status: "pending", qualified_due_at: "2030-01-01T00:00:00Z", qualified_reason: null, loss_review: null, loss_review_confirmed_at: null, open_cards: 2, refreshing: false, can_refresh: true, studio_ready: true, ...fields,
   }) as DealCycleView; // prettier-ignore
@@ -77,8 +77,9 @@ describe("a card on the Deal cycle tab", () => {
   });
 
   it("can't be sent while pricing is waiting, and an approver can clear it", async () => {
-    show(<DealCycleCard card={card({ pricing_required: true, status: "needs_pricing", can_approve_pricing: true })} onChanged={vi.fn()} />);
-    expect(screen.getByText("Needs John or Rakesh")).toBeInTheDocument();
+    show(<DealCycleCard card={card({ pricing_required: true, status: "needs_pricing", can_approve_pricing: true, pricing_first_approved: true, pricing_waiting_on: "Rakesh" })} onChanged={vi.fn()} />);
+    expect(screen.getByText("Pricing: waiting on Rakesh")).toBeInTheDocument();
+    expect(screen.getByText("This has had its first approval. Yours is the final one.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approve and send" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Approve pricing" }));
     await waitFor(() => expect(api.pricing).toHaveBeenCalledWith("c1"));
@@ -124,6 +125,7 @@ describe("the deal page's tab", () => {
   it("shows the note, flags, suggestions, commitments, brief and assessment", async () => {
     api.view = view();
     show(<DealCyclePanel dealId="d1" />);
+    expect(await screen.findByText("Pat Kim, CFO: Holds the budget")).toBeInTheDocument();
     expect(screen.getByText("Quiet")).toBeInTheDocument();
     expect(screen.getByText("No next meeting booked")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Stalled" })).toBeInTheDocument();

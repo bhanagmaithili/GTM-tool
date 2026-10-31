@@ -165,7 +165,7 @@ def test_the_baseline_is_the_verified_dump():
 async def test_the_stop_lines_can_be_changed(db_session):
     admin = await actor_of(db_session)
     view = await service.change_settings(db_session, admin, MigrationSettingsChange(merge_stop_percent=45), NOW)
-    assert view.merge_stop_percent == 45 and view.merge_stop_group == 25
+    assert view.merge_stop_percent == 45 and view.merge_stop_group == 5
 
 
 # Silent mode

@@ -4,12 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { PromptEntryFlowchartTitle } from './promptEntryFlowchartTitle';
+import type { PromptEntryFlowchartUrl } from './promptEntryFlowchartUrl';
 import type { VersionView } from './versionView';
 
 export interface PromptEntry {
   active_version: number;
   channel: string;
-  flowchart_url: string;
+  flowchart_title: PromptEntryFlowchartTitle;
+  flowchart_url: PromptEntryFlowchartUrl;
   group: string;
   key: string;
   purpose: string;

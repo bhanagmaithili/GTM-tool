@@ -9,13 +9,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import commitments, guards, replies, store, tell
+from gtm.modules.dealcycle import commitments, contract, guards, replies, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.payload import _activities as a
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_BRIEF, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOT,
+    BELL_BRIEF, BELL_PRICING, BOOKED, BRIEF_REFRESH, DOC, DOC_PENDING, DRAFT, EMAIL, INVITE, MOMENTUM, NEEDS_PRICING, OPEN_DRAFTS, ROI, ROI_KEY, SINGLE_SLOT, WATCH,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.meetings.repo import meetings
 from gtm.modules.prompts.deal_catalog import DEAL_PROMPTS
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sales_library import service as library
@@ -28,6 +29,7 @@ _d = DealDraftRecord
 _doc = DealDocumentRecord
 SDR_SENDS = ("deal.intro_email", "deal.thanks_answers", "deal.followup_not_accepted", "deal.followup_accepted", "deal.reschedule_confirm", "deal.reschedule_options", "deal.cancelled")
 MAX_ALERTS = 20
+NEXT_MEETING_KEY = "deal.next_meeting_prep"
 
 
 def _text(value: Any) -> str | None:
@@ -36,7 +38,8 @@ def _text(value: Any) -> str | None:
 
 def _emails(value: Any) -> list[str]:
     found = value if isinstance(value, list) else [value] if isinstance(value, str) else []
-    return list(dict.fromkeys(str(item).strip().lower() for item in found if isinstance(item, str) and "@" in item))
+    addresses = [item.get("email") if isinstance(item, dict) else item for item in found]
+    return list(dict.fromkeys(item.strip().lower() for item in addresses if isinstance(item, str) and "@" in item))
 
 
 def _list_of_text(value: Any) -> list[str]:
@@ -76,12 +79,18 @@ async def _blocked_recipients(session: AsyncSession, emails: list[str]) -> set[s
     return {str(row[0]).lower() for row in rows if row[0]}
 
 
-async def _pricing_needed(session: AsyncSession, deal: DealRecord, title: str, now: datetime, dedupe: str) -> None:
-    settings = await store.settings_of(session)
-    for email in settings.pricing_approvers or []:
+async def tell_approver(session: AsyncSession, deal: DealRecord, approvers: list[str], message: str, now: datetime, dedupe: str) -> None:
+    """The first on the list who has an account. Nobody further down is asked until it reaches them."""
+    for email in approvers:
         person = await session.scalar(select(UserRecord).where(UserRecord.email == email).limit(1))
         if person is not None:
-            await tell.nudge(session, person.id, BELL_PRICING, f"Pricing to approve: {deal.name}", f"{title} mentions pricing or commercial terms, and can't go until you or another approver has looked.", deal, now, dedupe=f"{dedupe}:{person.id}")
+            await tell.nudge(session, person.id, BELL_PRICING, f"Pricing to approve: {deal.name}", message, deal, now, dedupe=f"{dedupe}:{person.id}")
+            return
+
+
+async def _pricing_needed(session: AsyncSession, deal: DealRecord, title: str, now: datetime, dedupe: str) -> None:
+    settings = await store.settings_of(session)
+    await tell_approver(session, deal, store.approvers_in_order(settings), f"{title} mentions pricing or commercial terms, and can't go until it's been approved.", now, dedupe)
 
 
 async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: DealRecord, item: dict[str, Any], now: datetime, *, meeting_id: uuid.UUID | None = None, commitment_id: uuid.UUID | None = None, into: DealDraftRecord | None = None) -> DealDraftRecord | None:
@@ -96,6 +105,7 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
     items, proof = await library.known_links(session)
     subject, body = _text(item.get("subject")), _text(item.get("body"))
     flags += guards.stray_links(body, attachments, {*items, *proof, *made_here})
+    flags += guards.unclaimed_flags(subject, body)
     sender = sender_for(deal, key)
     to = _emails(item.get("to"))
     blocked = await _blocked_recipients(session, to)
@@ -124,6 +134,7 @@ async def save_draft(session: AsyncSession, run: StudioRunRecord | None, deal: D
     row.attachments, row.ae_checklist, row.flags = attachments, _list_of_text(item.get("ae_checklist")), flags
     row.invite = item.get("invite") if isinstance(item.get("invite"), dict) else row.invite
     row.pricing_required, row.status, row.edited, row.error, row.drafting_run_id, row.updated_at = pricing, NEEDS_PRICING if pricing else DRAFT, False, None, None, now
+    row.pricing_first_by_id, row.pricing_first_at, row.pricing_approved_by_id, row.pricing_approved_at = None, None, None, None
     if not to and channel == EMAIL:
         row.flags = [*row.flags, "It has nobody to go to yet. Add someone before approving."]
     await session.flush()
@@ -136,11 +147,9 @@ async def _save_documents(session: AsyncSession, run: StudioRunRecord | None, de
     """A list, or {documents: [...], roi_model: {...}} from the two docs steps (spec 33.16)."""
     request = (run.request or {}) if run is not None else {}
     versions = request.get("prompt_versions") or {}
-    bundle = raw if isinstance(raw, dict) else {"documents": raw}
+    items, roi = contract.documents_of(raw)
     made = 0
-    for item in bundle.get("documents") or []:
-        if not isinstance(item, dict):
-            continue
+    for item in items:
         key = _text(item.get("prompt_key")) or "deal.custom_onepager"
         content = _text(item.get("content_markdown"))
         if content is None:
@@ -149,11 +158,11 @@ async def _save_documents(session: AsyncSession, run: StudioRunRecord | None, de
         row = into or _doc(id=uuid.uuid4(), deal_id=deal.id, created_at=now)
         row.run_id, row.prompt_key, row.prompt_version, row.kind, row.title, row.why = run.id if run is not None else None, key, versions.get(key), DOC, _text(item.get("title")) or (DEAL_PROMPTS[key].title if key in DEAL_PROMPTS else "Document"), _text(item.get("why")) or why_of(key)
         row.content_markdown, row.owner_id, row.ae_checklist, row.pricing_required, row.status, row.updated_at, row.error, row.drafting_run_id = content, deal.assigned_to_id or deal.sdr_id, _list_of_text(item.get("ae_checklist")), pricing, DOC_PENDING, now, None, None
+        row.pricing_first_by_id, row.pricing_first_at, row.pricing_approved_by_id, row.pricing_approved_at, row.flags = None, None, None, None, [*(item.get("flags") or []), *guards.unclaimed_flags(item.get("title"), content)]
         session.add(row)
         made += 1
         into = None
-    roi = bundle.get("roi_model")
-    if isinstance(roi, dict) and isinstance(roi.get("inputs"), list):
+    if roi is not None and isinstance(roi.get("inputs"), list):
         checklist = _list_of_text(roi.get("gaps"))
         session.add(_doc(
             id=uuid.uuid4(), deal_id=deal.id, run_id=run.id if run is not None else None, prompt_key=ROI_KEY, prompt_version=versions.get(ROI_KEY), kind=ROI, title=f"{deal.name} ROI model (draft)", why=why_of(ROI_KEY), roi=roi,
@@ -170,13 +179,10 @@ def _momentum(state: DealStateRecord, value: Any, now: datetime) -> None:
         state.momentum_reason = _text(value.get("reason")) if isinstance(value, dict) else None
 
 
-def _updates(state: DealStateRecord, raw: Any) -> None:
+def _updates(state: DealStateRecord, raw: list[dict[str, Any]]) -> None:
     """What the AE can accept with a click. Anything already decided stays decided."""
     decided = [item for item in state.suggested_updates or [] if item.get("status") != "open"]
-    fresh = []
-    for item in raw if isinstance(raw, list) else []:
-        if isinstance(item, dict) and item.get("field"):
-            fresh.append({"id": str(uuid.uuid4()), "field": str(item["field"]), "value": item.get("value"), "reason": _text(item.get("reason")), "status": "open"})
+    fresh = [{"id": str(uuid.uuid4()), "field": str(item["field"]), "value": item.get("value"), "reason": _text(item.get("reason")), "status": "open"} for item in raw]
     state.suggested_updates = [*decided[-20:], *fresh]
 
 
@@ -184,36 +190,57 @@ async def _meeting_of(session: AsyncSession, request: dict[str, Any]) -> Meeting
     return await session.get(MeetingStateRecord, uuid.UUID(str(request["meeting_id"]))) if request.get("meeting_id") else None
 
 
+async def _agreed_next(session: AsyncSession, deal: DealRecord, state: DealStateRecord, reading: contract.Reading, request: dict[str, Any], now: datetime) -> None:
+    """A next meeting was agreed, and the calendar has none: a draft invite, at a time everyone at Beacon is free (spec 33.3)."""
+    following, invite = reading.next_meeting, reading.invite
+    if not (following.get("agreed") if "agreed" in following else invite):
+        return
+    booked = await session.scalar(select(meetings.c.id).where(meetings.c.deal_id == deal.id, meetings.c.scheduled_at > now, meetings.c.status != "cancelled").limit(1))
+    drafted = await session.scalar(select(_d.id).where(_d.deal_id == deal.id, _d.prompt_key == NEXT_MEETING_KEY, _d.channel == INVITE, _d.status.in_(OPEN_DRAFTS)).limit(1))
+    if booked or drafted:
+        return
+    item = {"kind": "next_invite", "title": _text(invite.get("title")) or deal.name, "minutes": invite.get("minutes") or invite.get("duration_minutes") or 30, "attendees": _emails(invite.get("attendees") or following.get("who")), "after": following.get("when") or invite.get("start") or invite.get("when"), "from_meeting": request.get("meeting_id")}
+    state.pending_calendar = [*(state.pending_calendar or []), item]
+
+
 async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, output: dict[str, Any], now: datetime) -> dict[str, int]:
     request = run.request or {}
     state = await store.state_of(session, deal.id)
-    if isinstance(output.get("assessment"), dict):
-        state.assessment, state.assessed_at = output["assessment"], now
-    if "suggested_updates" in output:
-        _updates(state, output.get("suggested_updates"))
-    note = output.get("deal_note")
+    reading = contract.read(output)
+    if reading.unread:
+        logger.warning("A deal cycle run sent fields the CRM doesn't read: %s", ", ".join(reading.unread))
+    if reading.assessment is not None:
+        state.assessment, state.assessed_at = reading.assessment, now
+    if reading.has_updates:
+        _updates(state, reading.updates)
+    note = reading.deal_note
     if isinstance(note, dict) or _text(note):
         state.deal_note, state.note_at = note if isinstance(note, dict) else {"stands": _text(note)}, now
-    _momentum(state, output.get("momentum"), now)
-    if isinstance(output.get("prep"), dict):
-        state.prep, state.prep_at = output["prep"], now
-    elif _text(output.get("prep")):
-        state.prep, state.prep_at = {"text": _text(output.get("prep"))}, now
-    if _text(output.get("loss_review")):
-        state.loss_review = _text(output.get("loss_review"))
-    alerts = [item for item in output.get("alerts") or [] if isinstance(item, (dict, str))] if isinstance(output.get("alerts"), list) else []
+    _momentum(state, reading.momentum, now)
+    if isinstance(reading.prep, dict):
+        state.prep, state.prep_at = reading.prep, now
+    elif _text(reading.prep):
+        state.prep, state.prep_at = {"text": _text(reading.prep)}, now
+    if reading.loss_review:
+        state.loss_review, state.loss_review_detail = reading.loss_review, reading.loss_detail
+    if request.get("event") == WATCH and request.get("watch_key"):
+        state.watched_key = request["watch_key"]
+    alerts = [item for item in reading.alerts if isinstance(item, (dict, str))]
     if alerts:
         state.alerts = [*[{"text": item} if isinstance(item, str) else item for item in alerts], *(state.alerts or [])][:MAX_ALERTS]
-    made_commitments = await commitments.take_in(session, deal, output.get("commitments"), request, now)
+    made_commitments = await commitments.take_in(session, deal, reading.commitments, request, now)
     meeting_state = await _meeting_of(session, request)
     drafted = 0
-    for item in output.get("drafts") or []:
-        if isinstance(item, dict) and await save_draft(session, run, deal, item, now) is not None:
+    for item in [*reading.drafts, *contract.reply_drafts(reading.reply or {})]:
+        if await save_draft(session, run, deal, item, now) is not None:
             drafted += 1
-    documents = await _save_documents(session, run, deal, output.get("documents"), now)
-    brief, highlights = _text(output.get("brief")), _text(output.get("highlights") or output.get("brief_highlights"))
+    documents = await _save_documents(session, run, deal, reading.documents, now)
+    brief, highlights = reading.brief, reading.highlights
     if brief or highlights:
         state.brief, state.highlights, state.brief_at = brief or state.brief, highlights or state.highlights, now
+    if reading.attendees:
+        state.attendees = reading.attendees
+        await replies.add_attendees(session, deal, reading.attendees, now)
     if highlights and request.get("event") in (BOOKED, BRIEF_REFRESH):
         title = deal.name
         dedupe = f"highlights:{request.get('meeting_id') or deal.id}:{request.get('event')}"
@@ -221,12 +248,9 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
         await tell.highlights(session, deal, title, highlights, now, dedupe=dedupe)
         if meeting_state is not None:
             meeting_state.highlights_sent_at = now
-    reply = output.get("reply")
-    if isinstance(reply, dict):
-        await replies.handle(session, deal, state, meeting_state, reply, now)
-    following = output.get("next_meeting")
-    if isinstance(following, dict) and following.get("agreed") and not following.get("invite_exists"):
-        state.pending_calendar = [*(state.pending_calendar or []), {"kind": "next_invite", "title": _text(following.get("title")) or deal.name, "minutes": following.get("minutes") or 30, "attendees": _emails(following.get("attendees")), "after": following.get("after")}]
+    if reading.reply is not None:
+        await replies.handle(session, deal, state, meeting_state, reading.reply, now)
+    await _agreed_next(session, deal, state, reading, request, now)
     return {"drafts": drafted, "documents": documents, "commitments": made_commitments}
 
 

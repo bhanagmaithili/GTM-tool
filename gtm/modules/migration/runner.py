@@ -85,7 +85,7 @@ async def run_dedupe(session: AsyncSession, state: MigrationSettingsRecord, now:
     plan = dedupe.plan_from(await load_people(session))
     if job.status != RUNNING:
         job.report, job.status, job.updated_at = plan.report(), DRY_RUN_DONE, now
-        reason = plan.stop_reason(state.merge_stop_percent, state.merge_stop_group)
+        reason = plan.stop_reason(state.merge_stop_percent, state.merge_stop_group, cross_domain=state.merge_stop_cross_domain)
         if reason:
             _stop(job, reason, now)
             await session.commit()
@@ -95,7 +95,8 @@ async def run_dedupe(session: AsyncSession, state: MigrationSettingsRecord, now:
     await session.commit()
     refs = await dedupe.references(session)
     failed = list((job.cursor or {}).get("failed", []))
-    groups = [group for group in plan.groups if str(dedupe.survivor_of(group).id) not in failed]
+    # With the stop turned off, these stay unmerged and listed in the report. They're never merged without a person.
+    groups = [group for group in plan.groups if str(dedupe.survivor_of(group).id) not in failed and not dedupe.crosses_domains(group)]
     merged = int((job.counts or {}).get("merged") or 0)
     done_groups = int((job.counts or {}).get("merged_groups") or 0)
     for position, group in enumerate(groups, 1):
@@ -118,7 +119,8 @@ async def run_dedupe(session: AsyncSession, state: MigrationSettingsRecord, now:
             if job.status != RUNNING:
                 return
     else:
-        _count(job, merged=merged, merged_groups=done_groups, contacts_after=plan.total - merged if not failed else None)
+        held = len(plan.across_domains)
+        _count(job, merged=merged, merged_groups=done_groups, held_across_domains=held, contacts_after=plan.total - merged if not failed else None)
         batch.counts = {"merged": merged, "groups": done_groups, "failed": len(failed)}
         _finish(job, now)
     _count(job, merged=merged, merged_groups=done_groups)

@@ -47,13 +47,20 @@ async def wired(session) -> None:
     await session.flush()
 
 
+async def unwired(session) -> None:
+    slot = await session.get(StudioJobSlotRecord, SLOT)
+    slot.webhook_sealed = None
+    single = await session.get(StudioJobSlotRecord, SINGLE_SLOT)
+    single.studio_id = None
+    await session.flush()
+
+
 async def scene(session, *, stage="demo_scheduled", with_sdr=True, wire=True):
     ae = await person(session, "ae", "Ada")
     sdr = await person(session, "sdr", "Sam") if with_sdr else None
     company = await make_account(session, name=f"Acme {uuid.uuid4().hex[:5]}", domain=f"{uuid.uuid4().hex[:6]}.example", assigned_to_id=ae.user_id)
     deal_id = await make_deal(session, company, name="Acme - Beacon", stage=stage, assigned_to_id=ae.user_id, sdr_id=sdr.user_id if sdr else None)
-    if wire:
-        await wired(session)
+    await (wired if wire else unwired)(session)
     await session.commit()
     return ae, sdr, company, await session.get(DealRecord, deal_id)
 
@@ -172,7 +179,7 @@ async def test_the_payload_carries_what_studios_connectors_cant_read(db_session)
     assert data["event"] == BOOKED and data["deal"]["owner"]["email"] == ae.email and data["deal"]["sdr"]["email"] == sdr.email
     assert data["meetings"][0]["notes"] == "They walked us through inbound data." and data["emails"][0]["text"] == "Thanks!"
     assert set(data["prompts"]) == {"deal.deal_note", "deal.brief", "deal.brief_highlights", "deal.intro_email"} and data["prompts"]["deal.brief"]["version"] == 1
-    assert data["fx"]["GBP_USD"] == 1.34 and data["beacon_facts"] == [] and data["proof_points"][0]["client"] == "Darwinbox"
+    assert data["fx"]["GBP_USD"] == 1.34 and "SOC 2 Type II" in {fact["claim"] for fact in data["beacon_facts"]} and data["proof_points"][0]["client"] == "Darwinbox"
     assert {item["role_on_deal"] for item in data["beacon_team"]} == {"AE", "SDR"}
     assert run.request["prompt_versions"]["deal.brief"] == 1 and run.entity_id == deal.id
 
@@ -241,7 +248,7 @@ async def test_highlights_go_to_the_ae_and_the_briefing_space_and_the_brief_stay
     meeting_id = await meeting(db_session, deal)
     await meetings.scan_booked(db_session, NOW)
     run = await run_of(db_session, BOOKED)
-    await intake.finish(db_session, run, status="succeeded", output={"brief": "## Company snapshot\nLong brief", "highlights": "Tue 10:00. VP and CEO joining: lead with business outcomes."}, error=None, now=NOW)
+    await intake.finish(db_session, run, status="succeeded", output={"brief": {"brief_markdown": "## Company snapshot\nLong brief", "highlights_text": "Tue 10:00. VP and CEO joining: lead with business outcomes."}}, error=None, now=NOW)
     state = await db_session.get(DealStateRecord, deal.id)
     assert state.brief.startswith("## Company snapshot") and "VP and CEO" in state.highlights
     assert (await db_session.get(MeetingStateRecord, meeting_id)).highlights_sent_at == NOW
@@ -491,7 +498,7 @@ async def test_a_cancelled_meeting_stops_waiting(db_session):
 
 
 async def inbound(session, deal, reply, *, meeting_id=None):
-    run = await fake_run(session, deal, event="inbound_email", **({"meeting_id": str(meeting_id)} if meeting_id else {}))
+    run = await fake_run(session, deal, event="reply_received", **({"meeting_id": str(meeting_id)} if meeting_id else {}))
     await intake.finish(session, run, status="succeeded", output={"reply": reply}, error=None, now=NOW)
 
 
@@ -500,7 +507,7 @@ async def test_answers_are_kept_and_a_thank_you_is_drafted(db_session):
     meeting_id = await meeting(db_session, deal)
     await meetings.scan_booked(db_session, NOW)
     await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
-    await inbound(db_session, deal, {"kind": "answered", "from": "dana@acme.example", "answers": [{"question": "Team size?", "answer": "40"}], "positive": True}, meeting_id=meeting_id)
+    await inbound(db_session, deal, {"classification": "answered_questions", "answers": [{"question": "Team size?", "answer": "40"}]}, meeting_id=meeting_id)
     state = await db_session.get(DealStateRecord, deal.id)
     assert state.answers == [{"question": "Team size?", "answer": "40"}] and (await db_session.get(MeetingStateRecord, meeting_id)).answered_at == NOW
     single = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == SINGLE_SLOT))
@@ -513,7 +520,7 @@ async def test_a_proposed_time_that_works_for_everyone_gets_a_confirmation_and_a
     meeting_id = await meeting(db_session, deal, attendees=[{"email": "dana@acme.example"}, {"email": ae.email.lower()}])
     await meetings.scan_booked(db_session, NOW)
     await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
-    await inbound(db_session, deal, {"kind": "reschedule", "proposed_slots": ["2026-11-06T18:00:00Z"]}, meeting_id=meeting_id)
+    await inbound(db_session, deal, {"classification": "reschedule", "proposed_slots": ["2026-11-06T18:00:00Z"]}, meeting_id=meeting_id)
     google = FakeWorkspace()
     await calendar.process_pending(db_session, google, NOW)
     invite = await db_session.scalar(select(_d).where(_d.deal_id == deal.id, _d.channel == INVITE))
@@ -527,7 +534,7 @@ async def test_a_time_someone_at_beacon_cant_do_gets_other_slots(db_session):
     meeting_id = await meeting(db_session, deal)
     await meetings.scan_booked(db_session, NOW)
     await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
-    await inbound(db_session, deal, {"kind": "reschedule", "proposed_slots": ["2026-11-06T18:00:00Z"]}, meeting_id=meeting_id)
+    await inbound(db_session, deal, {"classification": "reschedule", "proposed_slots": ["2026-11-06T18:00:00Z"]}, meeting_id=meeting_id)
     google = FakeWorkspace()
     google.busy[ae.email.lower()] = [(datetime(2026, 11, 6, 17, 0), datetime(2026, 11, 6, 19, 0))]
     await calendar.process_pending(db_session, google, NOW)
@@ -562,12 +569,12 @@ async def test_colleagues_become_contacts_once_and_out_of_office_past_the_meetin
     meeting_id = await meeting(db_session, deal)
     await meetings.scan_booked(db_session, NOW)
     await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
-    await inbound(db_session, deal, {"kind": "colleagues", "new_attendees": [{"name": "Pat Kim", "email": "pat@acme.example", "title": "CFO"}]}, meeting_id=meeting_id)
+    await inbound(db_session, deal, {"classification": "added_colleagues", "new_attendees": [{"name": "Pat Kim", "email": "pat@acme.example", "title": "CFO"}]}, meeting_id=meeting_id)
     await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
-    await inbound(db_session, deal, {"kind": "colleagues", "new_attendees": [{"name": "Pat Kim", "email": "pat@acme.example"}]}, meeting_id=meeting_id)
+    await inbound(db_session, deal, {"classification": "added_colleagues", "new_attendees": [{"name": "Pat Kim", "email": "pat@acme.example"}]}, meeting_id=meeting_id)
     rows = (await db_session.scalars(select(ProspectRecord).where(ProspectRecord.email == "pat@acme.example"))).all()
     assert len(rows) == 1 and rows[0].source == "deal_cycle"
-    await inbound(db_session, deal, {"kind": "out_of_office", "return_date": "2026-12-01"}, meeting_id=meeting_id)
+    await inbound(db_session, deal, {"classification": "out_of_office", "return_date": "2026-12-01"}, meeting_id=meeting_id)
     assert (await db_session.get(MeetingStateRecord, meeting_id)).out_of_office_until.isoformat() == "2026-12-01"
     told = (await db_session.execute(text("SELECT title FROM notifications WHERE user_id = :id"), {"id": ae.user_id})).scalars().all()
     assert any("Out of office past the meeting" in title for title in told)

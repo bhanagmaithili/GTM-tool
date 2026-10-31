@@ -16,7 +16,7 @@ from gtm.platform.schemas import PersonRef
 
 meetings = table(
     "meetings",
-    column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
+    column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"), column("ends_at"), column("time_zone", String),
     column("status", String), column("meeting_type", String), column("pre_brief", Text), column("attendees", JSONB),
     column("raw_notes", Text), column("ai_summary", Text), column("mom_draft", Text), column("meeting_score", Integer),
     column("what_went_right", Text), column("what_went_wrong", Text), column("next_steps", Text), column("created_at"),

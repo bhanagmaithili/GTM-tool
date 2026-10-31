@@ -24,12 +24,26 @@ BATCH = 10
 EDIT_CHECK = timedelta(minutes=15)
 
 
-async def _folder(session: AsyncSession, google: Workspace, deal: DealRecord, state: DealStateRecord, user_id: Any) -> str:
+async def _folder(session: AsyncSession, google: Workspace, deal: DealRecord, state: DealStateRecord, user_id: Any, now: datetime) -> str:
     """The deal's folder, made the first time it's needed."""
     if not state.drive_folder_id:
         made = await google.create_folder(user_id, deal.name, None)
         state.drive_folder_id = made.id
+    await _share_folder(session, google, state, user_id, now)
     return state.drive_folder_id
+
+
+async def _share_folder(session: AsyncSession, google: Workspace, state: DealStateRecord, user_id: Any, now: datetime) -> None:
+    """John and Annie can edit everything in it, so the files survive staff changes. If Google says no, the document still gets made and the next one tries again."""
+    if state.folder_shared_at is not None:
+        return
+    editors = (await store.settings_of(session)).document_editors or []
+    try:
+        await google.share_with_editors(user_id, state.drive_folder_id, editors)
+    except GoogleError as error:
+        logger.warning("A deal folder couldn't be shared: %s", error)
+        return
+    state.folder_shared_at = now
 
 
 def html_of(text: str) -> str:
@@ -78,6 +92,8 @@ async def _make_roi(session: AsyncSession, google: Workspace, deal: DealRecord, 
     values: dict[str, Any] = {}
     notes: list[CellNote] = []
     flags: list[str] = []
+    if str(roi.get("currency") or "USD").upper() != "USD":
+        flags.append(f"The agent gave these figures in {roi['currency']}. The model is in US dollars, so check every number.")
     for item in roi.get("inputs") or []:
         if not isinstance(item, dict):
             continue
@@ -112,7 +128,7 @@ async def make_pending(session: AsyncSession, google: Workspace, render: mermaid
             continue
         state = await store.state_of(session, deal.id)
         try:
-            folder = await _folder(session, google, deal, state, row.owner_id)
+            folder = await _folder(session, google, deal, state, row.owner_id, now)
             if row.kind == ROI:
                 await _make_roi(session, google, deal, row, folder, now)
             elif row.kind == DOC:

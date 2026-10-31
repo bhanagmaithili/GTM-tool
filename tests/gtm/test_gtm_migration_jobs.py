@@ -279,6 +279,23 @@ def test_the_stop_lines_read_from_the_plan():
     assert "3 records" in plan.stop_reason(90, 2)
 
 
+def test_a_merge_across_company_domains_needs_a_matching_linkedin_link():
+    one, two = uuid.uuid4(), uuid.uuid4()
+    by_email = [person("Ada", "Lee", email="ada@acme.com", company=one, domain="acme.com"), person("Ada", "Lee", email="ada@acme.com", company=two, domain="other.com")]
+    plan = dedupe.plan_from(by_email)
+    assert len(plan.groups) == 1 and dedupe.crosses_domains(plan.groups[0])
+    assert "cross company domains" in plan.stop_reason(100, 100) or "crosses company domains" in plan.stop_reason(100, 100)
+    assert plan.stop_reason(100, 100, cross_domain=False) is None
+    assert plan.report()["across_domains"] == 1 and plan.report()["across_domains_list"][0]["domains"] == ["acme.com", "other.com"]
+    moved = dedupe.plan_from([person("Ada", "Lee", url="https://linkedin.com/in/ada", company=one, domain="acme.com"), person("Ada", "Lee", url="https://linkedin.com/in/ada", company=two, domain="other.com")])
+    assert len(moved.groups) == 1 and not dedupe.crosses_domains(moved.groups[0]) and moved.stop_reason(100, 100) is None
+    same = dedupe.plan_from([person("Ada", "Lee", email="ada@acme.com"), person("Ada", "Lee", email="ada@acme.com")])
+    assert not dedupe.crosses_domains(same.groups[0])
+    # One LinkedIn match doesn't vouch for a third domain joined only by an address.
+    three = dedupe.plan_from([person("Ada", "Lee", email="a@x.com", url="https://linkedin.com/in/ada", company=one, domain="acme.com"), person("Ada", "Lee", url="https://linkedin.com/in/ada", company=two, domain="other.com"), person("Ada", "Lee", email="a@x.com", company=uuid.uuid4(), domain="third.com")])
+    assert len(three.groups) == 1 and dedupe.crosses_domains(three.groups[0])
+
+
 def test_an_index_finds_someone_through_an_address_merged_into_them():
     survivor = person("Ada", "Lee", email="ada@acme.com")
     survivor.merged_from = [{"id": "x", "email": "old@acme.com", "linkedin_url": "https://linkedin.com/in/ada-old"}]
@@ -347,6 +364,30 @@ async def test_the_dedupe_waits_for_the_first_pass_of_sheets(db_session):
     await service.sheets_are_in(db_session, admin, saturday_morning)
     await tick(db_session, when=saturday_morning)
     assert (await job(db_session, "M3")).status == "done" and await contact(db_session, gone) is None
+
+
+async def test_the_stop_lines_start_where_rakesh_set_them(db_session):
+    view = await service.overview(db_session, await admin_of(db_session))
+    assert view.merge_stop_percent == 25 and view.merge_stop_group == 5 and view.merge_stop_cross_domain is True
+
+
+async def test_a_merge_across_domains_stops_the_job_and_with_the_stop_off_stays_unmerged(db_session):
+    admin = await confirmed(db_session)
+    first = await make_account(db_session, name="Acme", domain="acme-cross.com")
+    second = await make_account(db_session, name="Other", domain="other-cross.com")
+    # The database keeps one contact per address, so it takes a stray space for two companies to hold the same one.
+    one = await make_prospect(db_session, first, first_name="Ada", last_name="Lee", email="ada@shared-domain.example")
+    two = await make_prospect(db_session, second, first_name="Ada", last_name="Lee", email=" ada@shared-domain.example")
+    await tick(db_session)
+    state = await job(db_session, "M3")
+    assert state.status == "stopped" and "crosses company domains" in state.stop_reason and state.report["across_domains"] == 1
+    assert await contact(db_session, one) is not None and await contact(db_session, two) is not None
+    await service.change_settings(db_session, admin, MigrationSettingsChange(merge_stop_cross_domain=False), NOW)
+    await service.resume(db_session, admin, "M3", NOW)
+    await tick(db_session)
+    state = await job(db_session, "M3")
+    assert state.status == "done" and state.counts["held_across_domains"] == 1
+    assert await contact(db_session, one) is not None and await contact(db_session, two) is not None
 
 
 async def test_a_dry_run_over_the_line_stops_and_merges_nothing(db_session):

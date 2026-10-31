@@ -71,6 +71,8 @@ class Settings(BaseSettings):
 
     # Agent Studio (gtm.integrations.studio). Webhook addresses must be on this host. Its keys and the service token are kept in Settings, sealed.
     studio_external_base: str = "https://external.beacon.li"
+    # Where a workflow's webhook may point. Studio's Triggers page gives edge.beacon.li addresses now.
+    studio_webhook_bases: str = "https://edge.beacon.li,https://external.beacon.li"
     # Where agents post back. Empty: this app's own address.
     studio_results_url: str = ""
     # What Signado must send to /api/v1/signals/webhook/signado. Unset, that endpoint refuses everything.

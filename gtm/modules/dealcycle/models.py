@@ -20,6 +20,7 @@ class DealStateRecord(Base):
     deal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     brief: Mapped[str | None] = mapped_column(Text)
     highlights: Mapped[str | None] = mapped_column(Text)
+    attendees: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     brief_at: Mapped[datetime | None] = mapped_column(DateTime)
     assessment: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     assessed_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -41,10 +42,15 @@ class DealStateRecord(Base):
     qualified_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     loss_review: Mapped[str | None] = mapped_column(Text)
     loss_review_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    loss_review_detail: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     drive_folder_id: Mapped[str | None] = mapped_column(Text)
+    folder_shared_at: Mapped[datetime | None] = mapped_column(DateTime)
     emails_seen_until: Mapped[datetime | None] = mapped_column(DateTime)
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_watch_on: Mapped[date | None] = mapped_column(Date)
+    # What the last finished watch run was about. The same again means nothing has changed, so no run.
+    watched_key: Mapped[str | None] = mapped_column(Text)
+    moved_brief_at: Mapped[datetime | None] = mapped_column(DateTime)
     update_asked_at: Mapped[datetime | None] = mapped_column(DateTime)
     loss_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
     # What needs a look at calendars before it can be drafted. The worker has the Google access, and results don't.
@@ -81,6 +87,8 @@ class DealDraftRecord(Base):
     status: Mapped[str] = mapped_column(String(16), default="draft")
     error: Mapped[str | None] = mapped_column(Text)
     pricing_required: Mapped[bool] = mapped_column(Boolean, default=False)
+    pricing_first_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    pricing_first_at: Mapped[datetime | None] = mapped_column(DateTime)
     pricing_approved_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     pricing_approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     approved_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
@@ -120,6 +128,8 @@ class DealDocumentRecord(Base):
     status: Mapped[str] = mapped_column(String(12), default="pending")
     error: Mapped[str | None] = mapped_column(Text)
     pricing_required: Mapped[bool] = mapped_column(Boolean, default=False)
+    pricing_first_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    pricing_first_at: Mapped[datetime | None] = mapped_column(DateTime)
     pricing_approved_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     pricing_approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     approved_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
@@ -198,7 +208,10 @@ class DealCycleSettingsRecord(Base):
     ladder: Mapped[list[int]] = mapped_column(JSONB, default=list)
     john_email: Mapped[str | None] = mapped_column(String)
     rakesh_email: Mapped[str | None] = mapped_column(String)
+    # In order. The last one gives the final approval.
     pricing_approvers: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    # Given edit access to every deal folder, so the files survive staff changes.
+    document_editors: Mapped[list[str]] = mapped_column(JSONB, default=list)
     last_watch_on: Mapped[date | None] = mapped_column(Date)
     # Nothing from before the deal cycle went live gets reminders or decisions asked of it.
     started_at: Mapped[datetime | None] = mapped_column(DateTime)

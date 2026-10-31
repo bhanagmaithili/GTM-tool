@@ -31,7 +31,7 @@ vi.mock("@/shared/api/generated/migration/migration", () => ({
 
 const job = (fields: Partial<JobView> = {}): JobView => ({ key: "M3", label: "Contact dedupe", what: "One record per person.", needs: ["M2"], studio: false, status: "not_started", counts: {}, report: {}, credits: {}, stop_reason: null, started_at: null, finished_at: null, can_stop: false, can_resume: false, ...fields });
 const overview = (fields: Partial<MigrationOverview> = {}): MigrationOverview => ({
-  jobs: [job()], batches: [], done_means: [], heyreach_key_set: false, failed_accounts: [], waiting_domains: [], budgets: { moltsets_records_per_5_hours: 12000, moltsets_records_per_account_stop: 400, moltsets_tokens_floor: 10, exa_per_account: 6, exa_per_account_stop: 8, exa_per_day: 2000, heyreach_actions: 0 }, reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null, heyreach_sender_id: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, studio_started_at: null, can_start_studio: true, merge_stop_percent: 30, merge_stop_group: 25, drafts_per_rep_per_day: 30, ...fields,
+  jobs: [job()], batches: [], done_means: [], heyreach_key_set: false, failed_accounts: [], waiting_domains: [], budgets: { moltsets_records_per_5_hours: 12000, moltsets_records_per_account_stop: 400, moltsets_tokens_floor: 10, exa_per_account: 6, exa_per_account_stop: 8, exa_per_day: 2000, heyreach_actions: 0 }, reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null, heyreach_sender_id: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, studio_started_at: null, can_start_studio: true, merge_stop_percent: 25, merge_stop_group: 5, merge_stop_cross_domain: true, drafts_per_rep_per_day: 30, ...fields,
 }); // prettier-ignore
 const page = () => render(<MigrationSection canEdit me={{} as MeRead} />);
 
@@ -134,7 +134,17 @@ describe("Settings: Migration", () => {
     expect(screen.getByText(/Left out: 4 has a deal/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Most contacts merged away (%)"), { target: { value: "45" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]);
-    await waitFor(() => expect(api.settings).toHaveBeenCalledWith({ merge_stop_percent: 45, merge_stop_group: 25, drafts_per_rep_per_day: 30 }));
+    await waitFor(() => expect(api.settings).toHaveBeenCalledWith({ merge_stop_percent: 45, merge_stop_group: 5, drafts_per_rep_per_day: 30, merge_stop_cross_domain: true }));
+  });
+
+  it("can turn off the stop on merges across domains, and lists those groups", async () => {
+    api.data = overview({ jobs: [job({ report: { across_domains_list: [{ size: 2, who: "Ada Lee", domains: ["acme.com", "other.com"] }] } })] });
+    api.settings.mockResolvedValue(overview());
+    page();
+    expect(screen.getByText(/2 records: Ada Lee \(acme.com, other.com\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch", { name: "Stop on a merge across company domains" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]);
+    await waitFor(() => expect(api.settings).toHaveBeenCalledWith(expect.objectContaining({ merge_stop_cross_domain: false })));
   });
 
   it("retries a failed account, accepts a domain, and saves a budget", async () => {

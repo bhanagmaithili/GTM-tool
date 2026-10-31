@@ -38,6 +38,7 @@ class CalendarEvent:
     start_dt: Optional[datetime]          # None for all-day events we skip
     end_dt: Optional[datetime]
     attendee_emails: list[str] = field(default_factory=list)
+    time_zone: Optional[str] = None      # the event's own zone, as the invite has it
     organizer_email: str = ""
     meeting_link: Optional[str] = None   # Google Meet / Zoom link if present
     status: str = "confirmed"            # confirmed | tentative | cancelled
@@ -180,6 +181,7 @@ def _parse_event(raw: dict, *, keep_inactive: bool = False) -> Optional[Calendar
         start_dt=start_dt,
         end_dt=end_dt,
         attendee_emails=attendee_emails,
+        time_zone=start_block.get("timeZone") or end_block.get("timeZone") or None,
         organizer_email=organizer,
         meeting_link=meeting_link,
         status=raw.get("status", "confirmed"),

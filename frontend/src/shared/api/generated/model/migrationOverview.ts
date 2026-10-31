@@ -28,6 +28,7 @@ export interface MigrationOverview {
   first_pass_over: boolean;
   heyreach_key_set: boolean;
   jobs: JobView[];
+  merge_stop_cross_domain: boolean;
   merge_stop_group: number;
   merge_stop_percent: number;
   reps: RepSheets[];

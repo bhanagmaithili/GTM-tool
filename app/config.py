@@ -90,6 +90,8 @@ class Settings(BaseSettings):
     GMAIL_CLIENT_ID: str = ""
     GMAIL_CLIENT_SECRET: str = ""
     GMAIL_OAUTH_REDIRECT_URI: str = "http://localhost:8000/api/v1/settings/email-sync/google/callback"
+    # Off until calendar.events is on the OAuth consent screen, after the migration. Then reps reconnect Google.
+    GOOGLE_CALENDAR_WRITE_SCOPE: bool = False
 
     # JWT
     JWT_SECRET: str = "jwt_dev_secret_change_me"

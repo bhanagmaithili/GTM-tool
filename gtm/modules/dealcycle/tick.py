@@ -45,6 +45,7 @@ async def run(session: AsyncSession, google: Workspace, gmail: Gmail, tokens: To
         return found
 
     await _safely(session, "booked", lambda: meetings.scan_booked(session, now), results)
+    await _safely(session, "moved_to_demo", lambda: meetings.scan_moved_to_demo(session, started_at, now), results)
     await _safely(session, "in_step", lambda: meetings.keep_in_step(session, now), results)
     await _safely(session, "before", lambda: meetings.before_meetings(session, now), results)
     await _safely(session, "notes", lambda: notes.check(session, google, now), results)

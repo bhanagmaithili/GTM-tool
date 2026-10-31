@@ -62,13 +62,28 @@ function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefr
   );
 }
 
+function attendeeLine(person: Record<string, unknown>) {
+  const who = [person.name, person.title].filter((part) => typeof part === "string" && part).join(", ");
+  return [who, typeof person.why === "string" ? person.why : ""].filter(Boolean).join(": ");
+}
+
 function BriefCard({ view }: { view: DealCycleView }) {
   if (!view.brief && !view.highlights) return null;
+  const attendees = (view.attendees ?? []).map(attendeeLine).filter(Boolean);
   return (
     <Card data-tour="deal-brief">
       <Head title="Brief" description={view.brief_at ? `Updated ${formatRelative(view.brief_at)}` : undefined} />
       <CardBody className="flex flex-col gap-2 text-sm">
         {view.highlights ? <p className="whitespace-pre-wrap break-words rounded-md bg-surface-overlay px-3 py-2 text-fg">{view.highlights}</p> : null}
+        {attendees.length ? (
+          <ul aria-label="Who's joining" className="flex flex-col gap-1 text-xs text-fg-muted">
+            {attendees.map((line) => (
+              <li key={line} className="break-words">
+                {line}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {view.brief ? (
           <details>
             <summary className="cursor-pointer font-medium text-fg">The full brief</summary>

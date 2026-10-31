@@ -8,12 +8,12 @@ SLOTS = (SLOT, SINGLE_SLOT)
 BOOKED = "meeting_booked"
 BRIEF_REFRESH = "brief_refresh"
 ENDED = "meeting_ended"
-INBOUND = "inbound_email"
-WATCH = "daily_watch"
+REPLY = "reply_received"
+WATCH = "deal_watch"
 REFRESH = "refresh"
 LOST = "closed_lost"
 FOLLOWUP = "day_before"
-EVENTS = (BOOKED, BRIEF_REFRESH, ENDED, INBOUND, WATCH, REFRESH, LOST, FOLLOWUP)
+EVENTS = (BOOKED, BRIEF_REFRESH, ENDED, REPLY, WATCH, REFRESH, LOST, FOLLOWUP)
 
 # The prompts a run might need, so the payload stays small.
 _ALWAYS = ("deal.deal_note",)
@@ -23,8 +23,8 @@ EVENT_PROMPTS: dict[str, tuple[str, ...]] = {
     BOOKED: (*_ALWAYS, "deal.brief", "deal.brief_highlights", "deal.intro_email"),
     BRIEF_REFRESH: (*_ALWAYS, "deal.brief", "deal.brief_highlights"),
     ENDED: (*_ALWAYS, "deal.mom", "deal.next_meeting_prep", *_DOCUMENTS),
-    INBOUND: (*_ALWAYS, *_REPLIES, "deal.mom"),
-    WATCH: _ALWAYS,
+    REPLY: (*_ALWAYS, *_REPLIES, "deal.mom"),
+    WATCH: (*_ALWAYS, "deal.next_meeting_prep"),
     REFRESH: (*_ALWAYS, "deal.mom", "deal.next_meeting_prep", *_DOCUMENTS),
     LOST: _ALWAYS,
     FOLLOWUP: ("deal.followup_not_accepted", "deal.followup_accepted"),
@@ -71,6 +71,11 @@ NO_ACTIVITY_STALLED_DAYS = 14
 NO_BUYER_BY_DAY = 21
 LEGAL_STUCK_BUSINESS_DAYS = 10
 DAILY_WATCH_HOUR = 6
+# What makes a deal worth a run on the daily watch. Rakesh, 2026-10-31.
+WATCH_QUIET_DAYS = 5
+WATCH_MEETING_SOON_HOURS = 48
+WATCH_JUST_ENDED_HOURS = 24
+WATCH_COMMITMENT_HOURS = 24
 WATCH_TIMEZONE = "America/Los_Angeles"
 DRAFT_WAITING_HOURS = 24
 

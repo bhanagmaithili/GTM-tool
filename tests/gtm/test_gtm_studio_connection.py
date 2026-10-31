@@ -102,6 +102,13 @@ async def test_a_webhook_is_sealed_masked_and_only_on_studios_host(db_session, m
         with pytest.raises(Unprocessable) as caught:
             await sourcing_settings.save_slot(db_session, user, "prospecting", SlotChange(webhook_url=bad))
         assert bad not in str(caught.value)
+    # What Studio's Triggers page gives now.
+    edge = "https://edge.beacon.li/api/v1/external/webhook/bca86ef3-0000-4000-8000-b818/runWorkflow?apiKey=the-secret-key"
+    await sourcing_settings.save_slot(db_session, user, "prospecting", SlotChange(webhook_url=edge))
+    assert unseal(slot.webhook_sealed) == edge and sourcing_settings.webhook_hint(slot) == "…b818" and "the-secret-key" not in sourcing_settings.webhook_hint(slot)
+    for bad in ("https://edge.beacon.li.evil.example/api/v1/external/webhook/x/runWorkflow?apiKey=k", "http://edge.beacon.li/api/v1/external/webhook/x/runWorkflow?apiKey=k", "https://edge.beacon.li/api/v1/external/webhook/x"):
+        with pytest.raises(Unprocessable):
+            await sourcing_settings.save_slot(db_session, user, "prospecting", SlotChange(webhook_url=bad))
     await sourcing_settings.save_slot(db_session, user, "prospecting", SlotChange(webhook_url=""))
     assert slot.webhook_sealed is None and not slot.ready
 

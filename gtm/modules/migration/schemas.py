@@ -100,6 +100,7 @@ class MigrationOverview(BaseModel):
     can_start_studio: bool
     merge_stop_percent: int
     merge_stop_group: int
+    merge_stop_cross_domain: bool
     drafts_per_rep_per_day: int
 
 
@@ -110,6 +111,7 @@ class SnapshotConfirm(BaseModel):
 class MigrationSettingsChange(BaseModel):
     merge_stop_percent: int | None = Field(None, ge=1, le=100)
     merge_stop_group: int | None = Field(None, ge=2, le=1000)
+    merge_stop_cross_domain: bool | None = None
     drafts_per_rep_per_day: int | None = Field(None, ge=1, le=500)
     budgets: dict[str, int] | None = None
 

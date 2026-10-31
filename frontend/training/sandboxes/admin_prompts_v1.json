@@ -4,6 +4,9 @@
     "is_admin": true
   },
   "reads": {
+    "/api/v2/prompts/flowcharts": {
+      "charts": []
+    },
     "/api/v2/prompts/library": {
       "can_edit": true,
       "prompts": [

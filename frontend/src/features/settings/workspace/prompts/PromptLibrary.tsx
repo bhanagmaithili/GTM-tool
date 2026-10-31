@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 
-import { activatePromptVersion, getGetPromptLibraryQueryKey, savePromptVersion, useGetPromptLibrary } from "@/shared/api/generated/prompts/prompts";
+import { activatePromptVersion, getGetPromptLibraryQueryKey, savePromptVersion, useGetPromptFlowcharts, useGetPromptLibrary } from "@/shared/api/generated/prompts/prompts";
 import type { PromptEntry, PromptLibrary as Library } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime } from "@/shared/lib/format";
@@ -102,9 +102,13 @@ function Editor({ entry, editable, onClose, onChanged }: { entry: PromptEntry; e
           <dd className="break-all text-fg">{entry.key}</dd>
           <dt className="text-fg-muted">Step</dt>
           <dd className="text-fg">
-            <a href={entry.flowchart_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
-              {entry.step} <ExternalLink aria-hidden className="size-3" />
-            </a>
+            {entry.flowchart_url ? (
+              <a href={entry.flowchart_url} target="_blank" rel="noreferrer" aria-label={`${entry.step}: open the ${entry.flowchart_title} flowchart`} className="inline-flex items-center gap-1 hover:underline">
+                {entry.step} <ExternalLink aria-hidden className="size-3" />
+              </a>
+            ) : (
+              entry.step
+            )}
           </dd>
           <dt className="text-fg-muted">Channel</dt>
           <dd className="text-fg">{entry.channel}</dd>
@@ -136,6 +140,34 @@ function Editor({ entry, editable, onClose, onChanged }: { entry: PromptEntry; e
   );
 }
 
+/** The two flowcharts the deal prompts link to, drawn on the server. They load on their own, as the first drawing takes a few seconds. */
+function Flowcharts() {
+  const query = useGetPromptFlowcharts();
+  const charts = query.data?.charts ?? [];
+  return (
+    <SettingsCard tour="prompts-flowcharts" title="How the deal cycle runs" description="Where each deal prompt fits.">
+      {query.isLoading ? <Skeleton className="m-4 h-10" /> : null}
+      <div className="divide-y divide-line-subtle text-sm">
+        {charts.map((chart) => (
+          <details key={chart.key} className="px-4 py-2.5">
+            <summary className="cursor-pointer font-medium text-fg">{chart.title}</summary>
+            {chart.image ? (
+              <div className="mt-2 overflow-x-auto rounded-md border border-line">
+                <img src={chart.image} alt={`${chart.title} flowchart`} loading="lazy" className="h-auto w-full min-w-[40rem]" />
+              </div>
+            ) : (
+              <p className="mt-2 break-words text-xs text-fg-muted">{chart.error}</p>
+            )}
+            <a href={chart.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-fg-muted hover:underline">
+              Open the source <ExternalLink aria-hidden className="size-3" />
+            </a>
+          </details>
+        ))}
+      </div>
+    </SettingsCard>
+  );
+}
+
 /** Every message and document agents write, with versions and how each did (spec 33.9). */
 export function PromptLibrary({ canEdit }: { canEdit: boolean }) {
   const queryClient = useQueryClient();
@@ -148,6 +180,7 @@ export function PromptLibrary({ canEdit }: { canEdit: boolean }) {
   const entry = query.data.prompts.find((item) => item.key === open);
   return (
     <>
+      <Flowcharts />
       {GROUPS.map(([group, label]) => (
         <SettingsCard key={group} tour={`prompts-${group}`} title={label}>
           <ul className="divide-y divide-line-subtle text-sm">

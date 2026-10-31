@@ -1,0 +1,28 @@
+flowchart TD
+  A(["Meeting booked<br/>calendar invite detected or deal moved to Demo scheduled"]) --> B["Deal assistant agent starts<br/>links invite, attendees and deal"]
+  B --> C["Account brief for the AE<br/>on the dashboard + DM to the AE<br/>(and posted in the existing brief channel)"]
+  B --> D["Draft: SDR intro email<br/>meeting confirmed, AE looped in,<br/>2-4 pre-call questions, explainer video + one-pager"]
+  D --> D1{"SDR approves<br/>in Deal cycle tab"}
+  D1 -- "send" --> W["Wait for reply / invite response"]
+  W --> R{"What happened?"}
+  R -- "answered the questions" --> T["Draft: thank-you<br/>'looking forward to it'"]
+  T --> U["Answers added to the brief<br/>AE skips those questions on the call"]
+  R -- "asks to reschedule<br/>or proposes a slot" --> S["Check Beacon attendees' calendars"]
+  S --> S1{"Slot works<br/>for everyone?"}
+  S1 -- yes --> S2["Draft: confirm + updated invite"]
+  S1 -- no --> S3["Draft: suggest 2-3 slots that work"]
+  R -- "declines / cancels" --> X["Draft: reschedule offer<br/>deal flagged for the AE"]
+  R -- "adds or forwards to colleagues" --> N["New attendees added as contacts<br/>researched into the brief"]
+  R -- "out of office" --> O["Hold follow-ups until return date<br/>flag if after the meeting"]
+  R -- "no reply by 1 day before" --> F{"Invite accepted?"}
+  F -- no --> F1["Draft: follow-up case A<br/>confirm we are still on + questions"]
+  F -- yes --> F2["Draft: follow-up case B<br/>thanks for confirming + 2-minute ask"]
+  S2 & S3 & X & F1 & F2 & T --> AP["Rep approves and sends<br/>(nothing sent automatically)"]
+  AP --> M(["Meeting day"])
+  M --> M1{"Meeting held?"}
+  M1 -- "no-show" --> NS["Draft: missed you, reschedule options"]
+  M1 -- yes --> PM(["Post-meeting flow"])
+  classDef draft fill:#fff4e5,stroke:#d18b2a
+  classDef auto fill:#e8f0fe,stroke:#4a6fd1
+  class D,T,S2,S3,X,F1,F2,NS draft
+  class B,C,U,S,N,O auto

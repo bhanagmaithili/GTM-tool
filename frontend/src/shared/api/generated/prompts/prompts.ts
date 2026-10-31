@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  FlowchartList,
   HTTPValidationError,
   NewVersion,
   PromptChange,
@@ -127,6 +128,107 @@ export function useGetPrompts<TData = Awaited<ReturnType<typeof getPrompts>>, TE
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPromptsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * The two deal-cycle flowcharts as pictures, drawn by the server's mermaid-cli.
+ * @summary Get Prompt Flowcharts
+ */
+export const getGetPromptFlowchartsUrl = () => {
+
+
+  
+
+  return `/api/v2/prompts/flowcharts`
+}
+
+export const getPromptFlowcharts = async ( options?: RequestInit): Promise<FlowchartList> => {
+  
+  return apiFetch<FlowchartList>(getGetPromptFlowchartsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetPromptFlowchartsQueryKey = () => {
+    return [
+    `/api/v2/prompts/flowcharts`
+    ] as const;
+    }
+
+    
+export const getGetPromptFlowchartsQueryOptions = <TData = Awaited<ReturnType<typeof getPromptFlowcharts>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptFlowcharts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPromptFlowchartsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPromptFlowcharts>>> = ({ signal }) => getPromptFlowcharts({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPromptFlowcharts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPromptFlowchartsQueryResult = NonNullable<Awaited<ReturnType<typeof getPromptFlowcharts>>>
+export type GetPromptFlowchartsQueryError = unknown
+
+
+export function useGetPromptFlowcharts<TData = Awaited<ReturnType<typeof getPromptFlowcharts>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptFlowcharts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromptFlowcharts>>,
+          TError,
+          Awaited<ReturnType<typeof getPromptFlowcharts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPromptFlowcharts<TData = Awaited<ReturnType<typeof getPromptFlowcharts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptFlowcharts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromptFlowcharts>>,
+          TError,
+          Awaited<ReturnType<typeof getPromptFlowcharts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPromptFlowcharts<TData = Awaited<ReturnType<typeof getPromptFlowcharts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptFlowcharts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prompt Flowcharts
+ */
+
+export function useGetPromptFlowcharts<TData = Awaited<ReturnType<typeof getPromptFlowcharts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptFlowcharts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPromptFlowchartsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

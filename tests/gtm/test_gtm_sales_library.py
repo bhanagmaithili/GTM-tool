@@ -197,11 +197,16 @@ async def test_sync_now_runs_in_the_workers_tick_with_who_pressed_it(db_session)
     assert log.summary["added"]
 
 
-async def test_beacon_facts_are_versioned_and_start_with_no_claims(db_session):
+async def test_beacon_facts_are_versioned_and_start_with_the_approved_list(db_session):
     person = await annie(db_session)
     first = await service.facts_page(db_session, person)
-    assert first.version == 1 and first.facts == [] and first.fx["GBP_USD"] == 1.34
-    assert "ISO 42001" not in str(first.facts)
+    claims = {fact.claim for fact in first.facts}
+    assert first.version == 1 and first.fx["GBP_USD"] == 1.34 and len(claims) == 11
+    assert {"SOC 2 Type II", "ISO 27001", "GDPR", "CCPA", "VAPT every six months", "Cyber insurance", "Customer-cloud deployment", "PII redaction", "Configurable zero retention", "Bring your own model", "Customer data is never shared"} == claims
+    assert "42001" not in str(first.facts) and all(fact.category in first.categories for fact in first.facts)
+    for bad in ("ISO 42001", "iso/iec 42001 certified"):
+        with pytest.raises(Unprocessable):
+            await service.save_facts(db_session, person, service.FactsChange(facts=[service.Fact(category="security_compliance", claim=bad)], note="n"), NOW)
     saved = await service.save_facts(db_session, person, service.FactsChange(facts=[service.Fact(category="security_compliance", claim="SOC 2 Type II", source="Company Profile doc")], fx={"GBP_USD": 1.3}, note="First claims"), NOW)
     assert saved.version == 2 and saved.versions[0].note == "First claims" and saved.versions[0].by.id == person.user_id and saved.versions[1].version == 1
     facts, fx = await service.facts_for_run(db_session)

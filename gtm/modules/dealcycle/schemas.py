@@ -46,6 +46,8 @@ class CycleCard(BaseModel):
     rewriting: bool = False
     pricing_required: bool = False
     pricing_approved: bool = False
+    pricing_first_approved: bool = False
+    pricing_waiting_on: str | None = None
     can_approve_pricing: bool = False
     can_act: bool = False
     created_at: UtcDatetime
@@ -101,6 +103,7 @@ class DealCycleView(BaseModel):
     note_at: UtcDatetime | None
     brief: str | None
     highlights: str | None
+    attendees: list[dict[str, Any]] = []
     brief_at: UtcDatetime | None
     assessment: dict[str, Any] | None
     assessed_at: UtcDatetime | None
@@ -220,6 +223,7 @@ class CycleSettings(BaseModel):
     john_email: str | None
     rakesh_email: str | None
     pricing_approvers: list[str]
+    document_editors: list[str]
 
 
 class CycleSettingsChange(BaseModel):
@@ -227,5 +231,6 @@ class CycleSettingsChange(BaseModel):
     john_email: str | None = Field(default=None, max_length=320)
     rakesh_email: str | None = Field(default=None, max_length=320)
     pricing_approvers: list[str] = Field(default_factory=list, max_length=10)
+    document_editors: list[str] = Field(default_factory=list, max_length=20)
 
 

@@ -112,6 +112,13 @@ async def scan_lost(session: AsyncSession, started_at: datetime | None, now: dat
     return queued
 
 
+def _date_of(value: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(value)[:10]) if value else None
+    except ValueError:
+        return None
+
+
 async def confirm_loss_review(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, text: str, now: datetime) -> DealStateRecord:
     """It goes on the stage note, so the intent agent knows what would reopen the deal."""
     deal = await session.get(DealRecord, deal_id)
@@ -123,6 +130,9 @@ async def confirm_loss_review(session: AsyncSession, actor: Actor, deal_id: uuid
         raise Unprocessable("Write the review, or edit what's there.")
     state = await store.state_of(session, deal.id)
     state.loss_review, state.loss_review_confirmed_at = cleaned, now
+    back = _date_of((state.loss_review_detail or {}).get("reengage_date"))
+    if back is not None and deal.revisit_date is None and not deal.do_not_target:
+        deal.revisit_date = back
     note = await session.scalar(select(stage_notes.StageNoteRecord).where(stage_notes.StageNoteRecord.deal_id == deal.id, stage_notes.StageNoteRecord.to_stage == LOST_STAGE).order_by(stage_notes.StageNoteRecord.created_at.desc()).limit(1))
     if note is not None:
         note.note = f"{note.note}\n\nLoss review: {cleaned}" if note.note else f"Loss review: {cleaned}"

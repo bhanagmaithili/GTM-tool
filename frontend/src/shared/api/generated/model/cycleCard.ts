@@ -9,6 +9,7 @@ import type { CycleAttachment } from './cycleAttachment';
 import type { CycleCardBody } from './cycleCardBody';
 import type { CycleCardError } from './cycleCardError';
 import type { CycleCardInvite } from './cycleCardInvite';
+import type { CycleCardPricingWaitingOn } from './cycleCardPricingWaitingOn';
 import type { CycleCardPromptVersion } from './cycleCardPromptVersion';
 import type { CycleCardSender } from './cycleCardSender';
 import type { CycleCardSubject } from './cycleCardSubject';
@@ -35,7 +36,9 @@ export interface CycleCard {
   id: string;
   invite?: CycleCardInvite;
   pricing_approved?: boolean;
+  pricing_first_approved?: boolean;
   pricing_required?: boolean;
+  pricing_waiting_on?: CycleCardPricingWaitingOn;
   prompt_key: string;
   prompt_title: string;
   prompt_version: CycleCardPromptVersion;

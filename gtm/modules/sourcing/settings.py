@@ -113,8 +113,8 @@ def _clean_id(value: str | None) -> str | None:
 
 
 def webhook_pattern() -> re.Pattern[str]:
-    base = get_settings().studio_external_base.rstrip("/")
-    return re.compile(rf"{re.escape(base)}/api/v1/webhook/([^/?#\s]+)/runWorkflow\?apiKey=[^\s#]+")
+    bases = "|".join(re.escape(base.strip().rstrip("/")) for base in get_settings().studio_webhook_bases.split(",") if base.strip())
+    return re.compile(rf"(?:{bases})/api/v1/(?:external/)?webhook/([^/?#\s]+)/runWorkflow\?apiKey=[^\s#]+")
 
 
 def _seal_webhook(value: str | None) -> str | None:
@@ -123,7 +123,7 @@ def _seal_webhook(value: str | None) -> str | None:
     if not cleaned:
         return None
     if not webhook_pattern().fullmatch(cleaned):
-        raise Unprocessable(f"Use the webhook address from Agent Studio's Triggers page: it starts {get_settings().studio_external_base.rstrip('/')}/api/v1/webhook/ and ends with its apiKey.")
+        raise Unprocessable("Use the webhook address from Agent Studio's Triggers page: it starts https://edge.beacon.li/api/v1/external/webhook/ and ends with its apiKey.")
     return seal(cleaned)
 
 
