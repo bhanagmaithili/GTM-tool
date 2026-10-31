@@ -1,0 +1,92 @@
+"""The migration's own records. Foreign keys are in the database (migration 196)."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import BigInteger, DateTime, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from gtm.platform.db import Base
+
+
+class MigrationSettingsRecord(Base):
+    __tablename__ = "migration_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    snapshot_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    snapshot_confirmed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    snapshot_note: Mapped[str | None] = mapped_column(Text)
+    studio_started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    studio_started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    merge_stop_percent: Mapped[int] = mapped_column(Integer, default=30)
+    merge_stop_group: Mapped[int] = mapped_column(Integer, default=25)
+    drafts_per_rep_per_day: Mapped[int] = mapped_column(Integer, default=30)
+    budgets: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class MigrationJobRecord(Base):
+    __tablename__ = "migration_job"
+
+    key: Mapped[str] = mapped_column(String(4), primary_key=True)
+    status: Mapped[str] = mapped_column(String(16), default="not_started")
+    counts: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # The dry run's count report.
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    credits: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # Where it's got to, so a long job picks up on the next run.
+    cursor: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    stop_reason: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class MigrationBatchRecord(Base):
+    """Everything one go of a job did, which can be undone together."""
+
+    __tablename__ = "migration_batch"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_key: Mapped[str] = mapped_column(String(4))
+    label: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    counts: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime)
+    undone_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+
+class MigrationChangeRecord(Base):
+    """One row a batch touched, with what it was before."""
+
+    __tablename__ = "migration_change"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    batch_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    table_name: Mapped[str] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(8))
+    pk: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class MigrationUnmatchedRowRecord(Base):
+    """A sheet row whose company isn't in the CRM, for Annie to map or discard (spec 31.4)."""
+
+    __tablename__ = "migration_unmatched_row"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    rep_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    file_name: Mapped[str | None] = mapped_column(Text)
+    tab: Mapped[str | None] = mapped_column(Text)
+    row_number: Mapped[int | None] = mapped_column(Integer)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    reason: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    created_at: Mapped[datetime] = mapped_column(DateTime)

@@ -110,6 +110,8 @@ class IntentAlertRecord(Base):
     notify: Mapped[str | None] = mapped_column(String(16))
     intent_score: Mapped[int | None] = mapped_column(Integer)
     trend: Mapped[str | None] = mapped_column(String)
+    # Stored while silent mode was on, so nobody was told. It isn't sent later (spec 31.3).
+    silent: Mapped[bool] = mapped_column(Boolean, default=False)
     triggers: Mapped[list[Any]] = mapped_column(JSONB, default=list)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     status: Mapped[str] = mapped_column(String(8), default="open")

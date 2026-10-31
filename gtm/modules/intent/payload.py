@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals import stage_notes
+from gtm.modules.notifications import settings as notification_settings
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.events.brief import for_companies as events_for_companies
 from gtm.modules.intent.models import IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
@@ -88,4 +89,5 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         })  # fmt: skip
     settings = settings_of(await load_settings(session))
     # Nested objects go as a JSON string, because Studio templates read top-level values.
-    return {"mode": request.get("mode", "scan"), "batch_size": settings["batch_size"], "data": json.dumps({"items": items}, default=str)}
+    silent = (await notification_settings.load(session)).intent_silent_mode
+    return {"mode": request.get("mode", "scan"), "batch_size": settings["batch_size"], "data": json.dumps({"items": items, "silent": silent}, default=str)}

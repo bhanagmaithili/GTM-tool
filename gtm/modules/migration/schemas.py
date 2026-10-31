@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import UtcDatetime
+
+
+class JobView(BaseModel):
+    key: str
+    label: str
+    what: str
+    needs: list[str]
+    studio: bool
+    status: str
+    counts: dict[str, Any]
+    report: dict[str, Any]
+    credits: dict[str, Any]
+    stop_reason: str | None
+    started_at: UtcDatetime | None
+    finished_at: UtcDatetime | None
+    can_stop: bool
+    can_resume: bool
+
+
+class BatchView(BaseModel):
+    id: uuid.UUID
+    job_key: str
+    label: str
+    status: str
+    counts: dict[str, Any]
+    changes: int
+    by: PersonRef | None
+    created_at: UtcDatetime
+    undone_at: UtcDatetime | None
+
+
+class MigrationOverview(BaseModel):
+    jobs: list[JobView]
+    batches: list[BatchView]
+    snapshot_confirmed_at: UtcDatetime | None
+    snapshot_confirmed_by: PersonRef | None
+    snapshot_note: str | None
+    studio_started_at: UtcDatetime | None
+    can_start_studio: bool
+    merge_stop_percent: int
+    merge_stop_group: int
+    drafts_per_rep_per_day: int
+
+
+class SnapshotConfirm(BaseModel):
+    note: str = Field(min_length=3, max_length=500, description="Where the snapshot is, so someone can find it if it's needed.")
+
+
+class MigrationSettingsChange(BaseModel):
+    merge_stop_percent: int | None = Field(None, ge=1, le=100)
+    merge_stop_group: int | None = Field(None, ge=2, le=1000)
+    drafts_per_rep_per_day: int | None = Field(None, ge=1, le=500)

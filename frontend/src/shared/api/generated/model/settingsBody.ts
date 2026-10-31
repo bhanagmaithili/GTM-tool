@@ -10,6 +10,7 @@ import type { SettingsBodySenderMailbox } from './settingsBodySenderMailbox';
 export interface SettingsBody {
   chat_user_ids?: SettingsBodyChatUserIds;
   fallback_emails?: string[];
+  intent_silent_mode?: boolean;
   partner_reviewers?: string[];
   paused?: boolean;
   sales_reviewers?: string[];

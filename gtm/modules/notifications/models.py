@@ -19,6 +19,8 @@ class NotificationSettingsRecord(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Intent results are kept and shown, and nobody's told (spec 31.3). On until someone turns it off.
+    intent_silent_mode: Mapped[bool] = mapped_column(Boolean, default=True)
     fallback_emails: Mapped[list[str]] = mapped_column(JSONB, default=list)
     sales_reviewers: Mapped[list[str]] = mapped_column(JSONB, default=list)
     partner_reviewers: Mapped[list[str]] = mapped_column(JSONB, default=list)

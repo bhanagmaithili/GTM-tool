@@ -40,6 +40,7 @@ class AlertView(BaseModel):
     notify: str | None
     intent_score: int | None
     trend: str | None
+    silent: bool = False
     created_at: UtcDatetime
 
 

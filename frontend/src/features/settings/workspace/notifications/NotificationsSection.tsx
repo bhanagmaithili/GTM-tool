@@ -46,6 +46,9 @@ export function NotificationsSection({ canEdit }: SectionProps) {
         <SettingRow label="Send notifications" description="Off stops every post and email at once, including what's queued. It's logged as skipped and isn't sent later. A test you press still goes.">
           <Switch checked={!draft.paused} disabled={!editable} label={draft.paused ? "Paused" : "On"} onChange={(on) => patch({ paused: !on })} />
         </SettingRow>
+        <SettingRow label="Intent silent mode" description="On: intent results are stored and shown with a Silent label, and nobody gets an email, chat message, push or task. Off: new alerts go out as usual. What was stored while silent isn't sent later.">
+          <Switch checked={draft.intent_silent_mode ?? true} disabled={!editable} label={(draft.intent_silent_mode ?? true) ? "Silent" : "Sending"} onChange={(on) => patch({ intent_silent_mode: on })} />
+        </SettingRow>
         <SettingRow label="Fallback list" description="Alerts reach the AE, else the SDR, else these people, marked “needs an owner on priority”.">
           <PeopleField label="People" team={team} value={draft.fallback_emails ?? []} onChange={(fallback_emails) => patch({ fallback_emails })} />
         </SettingRow>

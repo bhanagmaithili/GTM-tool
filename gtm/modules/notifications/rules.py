@@ -20,6 +20,7 @@ from gtm.modules.notifications.schemas import (
     EventView, NotificationsOverview, QueuedTest, RuleAudience, RuleBody, RuleFilters, RuleSchedule, RuleView, SenderOption, SendPage, SendView, SettingsBody, SpaceBody, SpaceTest, SpaceView,
 )  # fmt: skip
 from gtm.modules.notifications.vocabulary import DEMOS, EVENTS, HIGH_INTENT
+from gtm.platform import access_log
 from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict, NotFound, Unprocessable
 from gtm.platform.secrets import seal, unseal
@@ -79,13 +80,16 @@ async def overview(session: AsyncSession, *, can_edit: bool, now: datetime) -> N
     failed = await session.scalar(select(func.count()).select_from(NotificationSendRecord).where(NotificationSendRecord.status == "failed", NotificationSendRecord.created_at >= now - timedelta(hours=24))) or 0
     return NotificationsOverview(
         can_edit=can_edit, production=get_settings().is_production, report_sender=report_sender, sender_options=options, spaces=[_space_view(space) for space in spaces], rules=[_rule_view(rule, by_id, settings) for rule in rules],
-        settings=SettingsBody(paused=settings.paused, fallback_emails=settings.fallback_emails or [], sales_reviewers=settings.sales_reviewers or [], partner_reviewers=settings.partner_reviewers or [], sender_mailbox=settings.sender_mailbox, chat_user_ids=settings.chat_user_ids or {}),
+        settings=SettingsBody(paused=settings.paused, intent_silent_mode=settings.intent_silent_mode, fallback_emails=settings.fallback_emails or [], sales_reviewers=settings.sales_reviewers or [], partner_reviewers=settings.partner_reviewers or [], sender_mailbox=settings.sender_mailbox, chat_user_ids=settings.chat_user_ids or {}),
         events=[EventView(key=key, label=info.label, description=info.description, tokens=list(info.tokens), scheduled=info.scheduled) for key, info in EVENTS.items()], failed_last_day=failed,
     )  # fmt: skip
 
 
-async def save_settings(session: AsyncSession, body: SettingsBody, now: datetime) -> None:
+async def save_settings(session: AsyncSession, body: SettingsBody, now: datetime, *, actor_id: uuid.UUID | None = None) -> None:
     row = await notification_settings.load(session)
+    if row.intent_silent_mode != body.intent_silent_mode:
+        await access_log.record(session, actor_id=actor_id, action="intent_silent_mode", target_type="notification_settings", target_id="1", summary=f"Turned intent silent mode {'on' if body.intent_silent_mode else 'off'}", detail={"silent": body.intent_silent_mode})
+        row.intent_silent_mode = body.intent_silent_mode
     row.paused, row.fallback_emails, row.sales_reviewers, row.partner_reviewers = body.paused, _emails(body.fallback_emails, "the fallback list"), _emails(body.sales_reviewers, "sales reviewers"), _emails(body.partner_reviewers, "partner reviewers")
     row.sender_mailbox = (body.sender_mailbox or "").strip().lower() or None
     row.chat_user_ids = {email.strip().lower(): value.strip() for email, value in body.chat_user_ids.items() if email.strip() and value.strip()}

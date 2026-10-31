@@ -90,6 +90,7 @@ class SpaceTest(BaseModel):
 
 class SettingsBody(BaseModel):
     paused: bool = False
+    intent_silent_mode: bool = True
     fallback_emails: list[str] = []
     sales_reviewers: list[str] = []
     partner_reviewers: list[str] = []

@@ -15,7 +15,7 @@ from gtm.platform.secrets import unseal
 async def load(session: AsyncSession) -> NotificationSettingsRecord:
     row = await session.get(NotificationSettingsRecord, 1)
     if row is None:
-        row = NotificationSettingsRecord(id=1, paused=False, fallback_emails=[], sales_reviewers=[], partner_reviewers=[], chat_user_ids={}, state={})
+        row = NotificationSettingsRecord(id=1, paused=False, intent_silent_mode=True, fallback_emails=[], sales_reviewers=[], partner_reviewers=[], chat_user_ids={}, state={})
         session.add(row)
         await session.flush()
     return row

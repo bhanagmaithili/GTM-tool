@@ -35,7 +35,7 @@ async def get_notifications(session: DbSession, actor: CurrentActor) -> Notifica
 @router.put("/settings", response_model=NotificationsOverview)
 async def save_notification_settings(body: SettingsBody, session: DbSession, actor: CurrentActor) -> NotificationsOverview:
     _require(actor)
-    await rules.save_settings(session, body, utc_now_naive())
+    await rules.save_settings(session, body, utc_now_naive(), actor_id=actor.user_id)
     return await _overview(session, actor)
 
 

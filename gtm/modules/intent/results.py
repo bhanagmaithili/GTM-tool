@@ -15,6 +15,7 @@ from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentAlertRecord, IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.vocabulary import JUNK_TAG, is_watching
 from gtm.modules.notifications import events as notification_events
+from gtm.modules.notifications import settings as notification_settings
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
@@ -95,9 +96,10 @@ async def _high_trigger(session: AsyncSession, event: dict[str, Any], now: datet
     triggers = _list(event.get("triggers"))
     title = str(alert.get("title") or (triggers[0].get("title") if triggers and isinstance(triggers[0], dict) else (triggers[0] if triggers else "")) or "High intent")
     alert_id = uuid.uuid4()
+    silent = (await notification_settings.load(session)).intent_silent_mode
     inserted = await session.execute(
         insert(IntentAlertRecord).values(
-            id=alert_id, idempotency_key=key, domain=domain, deal_id=deal.id if deal else None, sourcing_account_id=row.id if row else None, kind=kind, title=title, notify=event.get("notify"),
+            id=alert_id, silent=silent, idempotency_key=key, domain=domain, deal_id=deal.id if deal else None, sourcing_account_id=row.id if row else None, kind=kind, title=title, notify=event.get("notify"),
             intent_score=_score(event.get("intent_score")), trend=event.get("trend"), triggers=triggers, payload=alert, status="open", created_at=now,
         ).on_conflict_do_nothing(index_elements=["idempotency_key"])
     )  # fmt: skip
@@ -107,7 +109,9 @@ async def _high_trigger(session: AsyncSession, event: dict[str, Any], now: datet
         deal.high_intent, deal.high_intent_payload = True, alert
     if row is not None:
         row.high_intent, row.high_intent_payload = True, alert
-    await notification_events.high_intent(session, alert_id, domain, deal, row, watch, event, alert, now)
+    # Silent mode keeps it, shows it, and tells nobody. It isn't sent later (spec 31.3).
+    if not silent:
+        await notification_events.high_intent(session, alert_id, domain, deal, row, watch, event, alert, now)
     return True
 
 

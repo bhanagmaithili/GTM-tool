@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, CalendarClock, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -28,6 +28,7 @@ export type SectionKey =
   | "health"
   | "trash"
   | "audit"
+  | "migration"
   | "danger";
 
 /**
@@ -290,15 +291,8 @@ export const SECTIONS: SectionInfo[] = [
     access: "admin",
     capability: "view_audit_log",
   },
-  {
-    key: "danger",
-    label: "Danger zone",
-    group: "Admin tools",
-    icon: AlertTriangle,
-    summary: "Permanent, team-wide data wipes.",
-    keywords: "reset wipe clear delete all",
-    access: "admin",
-  },
+  { key: "migration", label: "Migration", group: "Admin tools", icon: Database, summary: "The move to the new dashboard: each job from M0 to M10, what it did, and undoing a batch.", keywords: "migration import go live rep sheets dedupe merge instantly history suppression prospecting eligibility snapshot undo batch studio credits", access: "admin" },
+  { key: "danger", label: "Danger zone", group: "Admin tools", icon: AlertTriangle, summary: "Permanent, team-wide data wipes.", keywords: "reset wipe clear delete all", access: "admin" },
 ];
 
 // Personal first, then the workspace by job, then the admin tools.

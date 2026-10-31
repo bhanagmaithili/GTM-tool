@@ -1,0 +1,41 @@
+"""The migration's jobs, in the order they run (spec 31.2)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+NOT_STARTED = "not_started"
+DRY_RUN_DONE = "dry_run_done"
+RUNNING = "running"
+PAUSED_BUDGET = "paused_budget"
+STOPPED = "stopped"
+DONE = "done"
+
+M0, M1, M2, M3, M4, M5, M6, M7, M8, M9, M10 = "M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10"
+
+
+@dataclass(frozen=True)
+class JobInfo:
+    key: str
+    label: str
+    what: str
+    needs: tuple[str, ...]
+    # Runs in Agent Studio, so it waits for "Start Studio runs".
+    studio: bool = False
+
+
+JOBS: tuple[JobInfo, ...] = (
+    JobInfo(M0, "Snapshot", "The database snapshot, and how many companies, contacts, deals and activities there are.", ()),
+    JobInfo(M1, "Settings", "Silent mode, credit guards, the suppression list and this page.", (M0,)),
+    JobInfo(M2, "Rep sheets", "The sheets reps have already prospected.", (M1,)),
+    JobInfo(M3, "Contact dedupe", "One record per person, across the CRM, Instantly, Gmail, calls and sheets.", (M2,)),
+    JobInfo(M4, "Campaign history", "Instantly and Gmail history, bounces, opt-outs and cool-downs.", (M3,)),
+    JobInfo(M5, "Prospecting eligibility", "Which accounts prospecting runs for, and what it looks up.", (M4,)),
+    JobInfo(M6, "Intent baselines", "Agency triage and baseline checks, silent.", (M1,), studio=True),
+    JobInfo(M7, "Prospecting runs", "Finds what's missing on eligible accounts.", (M5,), studio=True),
+    JobInfo(M8, "Unknown domains", "Finds the real domain for companies that don't have one.", (M1,), studio=True),
+    JobInfo(M9, "LinkedIn mapping", "Each rep's existing connections, from HeyReach.", (M1,)),
+    JobInfo(M10, "Monday's drafts", "Campaign drafts waiting for each rep's approval.", (M4, M7)),
+)
+BY_KEY = {job.key: job for job in JOBS}
+# What "Start Studio runs" is limited to (spec 31.11).
+STUDIO_STARTERS = frozenset({"rakesh@beacon.li"})

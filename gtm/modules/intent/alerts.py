@@ -41,7 +41,7 @@ def view(alert: IntentAlertRecord, deal_name: str | None = None) -> AlertView:
     return AlertView(
         id=alert.id, domain=alert.domain, deal_id=alert.deal_id, deal_name=deal_name, sourcing_account_id=alert.sourcing_account_id, kind=alert.kind, title=alert.title,
         deal_status=payload.get("deal_status"), why_now=payload.get("why_now"), past_context=payload.get("past_context"), suggested_next_step=payload.get("suggested_next_step"),
-        evidence=_evidence(payload.get("evidence")), contacts=_contacts(payload.get("contacts")), notify=alert.notify, intent_score=alert.intent_score, trend=alert.trend, created_at=alert.created_at,
+        evidence=_evidence(payload.get("evidence")), contacts=_contacts(payload.get("contacts")), notify=alert.notify, intent_score=alert.intent_score, trend=alert.trend, silent=alert.silent, created_at=alert.created_at,
     )  # fmt: skip
 
 

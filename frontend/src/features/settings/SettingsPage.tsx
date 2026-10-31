@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import { useMe } from "@/shared/session/me";
 import { ErrorState, IconMark, Page, PageHeader, SearchInput, Select, Skeleton, toast } from "@/shared/ui";
 import { DangerZoneSection } from "./admin/DangerZoneSection";
+import { MigrationSection } from "./admin/MigrationSection";
 import { HealthSection } from "./admin/HealthSection";
 import { AccessLogSection } from "./admin/AccessLogSection";
 import { AiUsageSection } from "./admin/AiUsageSection";
@@ -63,6 +64,7 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   health: HealthSection,
   trash: TrashSection,
   audit: AccessLogSection,
+  migration: MigrationSection,
   danger: DangerZoneSection,
 };
 

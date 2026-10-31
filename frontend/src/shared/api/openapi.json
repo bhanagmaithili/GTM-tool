@@ -3472,6 +3472,11 @@
             ],
             "title": "Past Context"
           },
+          "silent": {
+            "default": false,
+            "title": "Silent",
+            "type": "boolean"
+          },
           "sourcing_account_id": {
             "anyOf": [
               {
@@ -4451,6 +4456,76 @@
           "returning"
         ],
         "title": "BacklogRow",
+        "type": "object"
+      },
+      "BatchView": {
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "title": "Changes",
+            "type": "integer"
+          },
+          "counts": {
+            "additionalProperties": true,
+            "title": "Counts",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_key": {
+            "title": "Job Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At"
+          }
+        },
+        "required": [
+          "id",
+          "job_key",
+          "label",
+          "status",
+          "counts",
+          "changes",
+          "by",
+          "created_at",
+          "undone_at"
+        ],
+        "title": "BatchView",
         "type": "object"
       },
       "BattleCard": {
@@ -14430,6 +14505,113 @@
         "title": "ItemRename",
         "type": "object"
       },
+      "JobView": {
+        "properties": {
+          "can_resume": {
+            "title": "Can Resume",
+            "type": "boolean"
+          },
+          "can_stop": {
+            "title": "Can Stop",
+            "type": "boolean"
+          },
+          "counts": {
+            "additionalProperties": true,
+            "title": "Counts",
+            "type": "object"
+          },
+          "credits": {
+            "additionalProperties": true,
+            "title": "Credits",
+            "type": "object"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "needs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Needs",
+            "type": "array"
+          },
+          "report": {
+            "additionalProperties": true,
+            "title": "Report",
+            "type": "object"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "studio": {
+            "title": "Studio",
+            "type": "boolean"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "what",
+          "needs",
+          "studio",
+          "status",
+          "counts",
+          "report",
+          "credits",
+          "stop_reason",
+          "started_at",
+          "finished_at",
+          "can_stop",
+          "can_resume"
+        ],
+        "title": "JobView",
+        "type": "object"
+      },
       "JourneyCount": {
         "properties": {
           "count": {
@@ -18417,6 +18599,144 @@
           "created_at"
         ],
         "title": "MessageView",
+        "type": "object"
+      },
+      "MigrationOverview": {
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/BatchView"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "can_start_studio": {
+            "title": "Can Start Studio",
+            "type": "boolean"
+          },
+          "drafts_per_rep_per_day": {
+            "title": "Drafts Per Rep Per Day",
+            "type": "integer"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobView"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "merge_stop_group": {
+            "title": "Merge Stop Group",
+            "type": "integer"
+          },
+          "merge_stop_percent": {
+            "title": "Merge Stop Percent",
+            "type": "integer"
+          },
+          "snapshot_confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Confirmed At"
+          },
+          "snapshot_confirmed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Note"
+          },
+          "studio_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studio Started At"
+          }
+        },
+        "required": [
+          "jobs",
+          "batches",
+          "snapshot_confirmed_at",
+          "snapshot_confirmed_by",
+          "snapshot_note",
+          "studio_started_at",
+          "can_start_studio",
+          "merge_stop_percent",
+          "merge_stop_group",
+          "drafts_per_rep_per_day"
+        ],
+        "title": "MigrationOverview",
+        "type": "object"
+      },
+      "MigrationSettingsChange": {
+        "properties": {
+          "drafts_per_rep_per_day": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafts Per Rep Per Day"
+          },
+          "merge_stop_group": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 2.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Stop Group"
+          },
+          "merge_stop_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Stop Percent"
+          }
+        },
+        "title": "MigrationSettingsChange",
         "type": "object"
       },
       "MotionChange": {
@@ -28897,6 +29217,11 @@
             "title": "Fallback Emails",
             "type": "array"
           },
+          "intent_silent_mode": {
+            "default": true,
+            "title": "Intent Silent Mode",
+            "type": "boolean"
+          },
           "partner_reviewers": {
             "default": [],
             "items": {
@@ -29202,6 +29527,22 @@
           "last_run"
         ],
         "title": "SlotRead",
+        "type": "object"
+      },
+      "SnapshotConfirm": {
+        "properties": {
+          "note": {
+            "description": "Where the snapshot is, so someone can find it if it's needed.",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "SnapshotConfirm",
         "type": "object"
       },
       "Snooze": {
@@ -41042,6 +41383,258 @@
         "summary": "Save Meeting Prep Notes",
         "tags": [
           "meetings"
+        ]
+      }
+    },
+    "/api/v2/migration": {
+      "get": {
+        "operationId": "get_migration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Migration",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/batches/{batch_id}/undo": {
+      "post": {
+        "operationId": "undo_migration_batch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Migration Batch",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/jobs/{key}/resume": {
+      "post": {
+        "operationId": "resume_migration_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Migration Job",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/jobs/{key}/stop": {
+      "post": {
+        "operationId": "stop_migration_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Migration Job",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/settings": {
+      "put": {
+        "operationId": "change_migration_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Migration Settings",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/snapshot": {
+      "post": {
+        "description": "Says the snapshot exists, and lets the CRM-only jobs start.",
+        "operationId": "confirm_migration_snapshot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Migration Snapshot",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/start-studio": {
+      "post": {
+        "operationId": "start_migration_studio_runs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start Migration Studio Runs",
+        "tags": [
+          "migration"
         ]
       }
     },

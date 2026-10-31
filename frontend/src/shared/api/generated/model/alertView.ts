@@ -31,6 +31,7 @@ export interface AlertView {
   kind: AlertViewKind;
   notify: AlertViewNotify;
   past_context: AlertViewPastContext;
+  silent?: boolean;
   sourcing_account_id: AlertViewSourcingAccountId;
   suggested_next_step: AlertViewSuggestedNextStep;
   title: string;

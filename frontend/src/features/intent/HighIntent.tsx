@@ -149,16 +149,28 @@ export function HighIntentBadge({ dealId, title }: { dealId: string; title?: str
 }
 
 /** The alert list for a person's home: what's hot on the deals they own. */
-export function MyHighIntent({ alerts }: { alerts: AlertView[] }) {
+export function MyHighIntent({ alerts: all }: { alerts: AlertView[] }) {
+  const [onlySilent, setOnlySilent] = useState(false);
+  const anySilent = all.some((alert) => alert.silent);
+  const alerts = onlySilent ? all.filter((alert) => alert.silent) : all;
   const [open, setOpen] = useState<AlertView | null>(null);
   const { busy, resolve } = useResolve(() => setOpen(null));
   return (
     <>
+      {anySilent ? (
+        <label className="mb-2 flex items-center gap-2 text-xs text-fg-muted">
+          <input type="checkbox" checked={onlySilent} onChange={(event) => setOnlySilent(event.target.checked)} />
+          Silent alerts only
+        </label>
+      ) : null}
       <ul className="flex flex-col divide-y divide-line-subtle rounded-lg border border-line">
         {alerts.map((alert) => (
           <li key={alert.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
             <button type="button" className="min-w-0 flex-1 basis-56 text-left" onClick={() => setOpen(alert)}>
-              <span className="block truncate font-medium text-fg">{alert.title}</span>
+              <span className="flex items-center gap-2 font-medium text-fg">
+                <span className="truncate">{alert.title}</span>
+                {alert.silent ? <Tag>Silent</Tag> : null}
+              </span>
               <span className="block truncate text-xs text-fg-muted">
                 {alert.deal_name}
                 {alert.why_now ? ` · ${alert.why_now}` : ""}

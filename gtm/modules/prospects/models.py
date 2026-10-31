@@ -82,6 +82,17 @@ class ProspectRecord(Base):
     do_not_contact_at: Mapped[datetime | None] = mapped_column(DateTime)
     prospect_suppressed_until: Mapped[date | None] = mapped_column(Date)
 
+    # Migration (spec 31): who this record absorbed, where they've worked, where they came from, and what happened with them before.
+    merged_from: Mapped[list[Any] | None] = mapped_column(JSONB)
+    migration_batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    past_companies: Mapped[list[Any] | None] = mapped_column(JSONB)
+    source: Mapped[str | None] = mapped_column(String(32))
+    source_detail: Mapped[str | None] = mapped_column(Text)
+    cooldown_until: Mapped[date | None] = mapped_column(Date)
+    last_touched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    touch_count: Mapped[int | None] = mapped_column(Integer)
+    last_channel: Mapped[str | None] = mapped_column(String(16))
+    history_outcome: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)
     version: Mapped[int] = mapped_column(Integer, default=1)
