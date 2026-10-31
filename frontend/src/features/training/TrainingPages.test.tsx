@@ -76,9 +76,21 @@ describe("the prompts", () => {
 
   it("says what's still required", () => {
     show(<TrainingBanner />);
-    expect(screen.getByRole("status")).toHaveTextContent("Run the 4-minute simulation before using this page.");
-    fireEvent.click(within(screen.getByRole("status")).getByRole("button"));
+    expect(screen.getByRole("status")).toHaveTextContent("Training for this page:");
+    expect(screen.getByRole("status")).toHaveTextContent("a 4-minute walkthrough on made-up data.");
+    fireEvent.click(within(screen.getByRole("status")).getByRole("button", { name: /Start training/ }));
     expect(api.run).toHaveBeenCalledWith("rep-review-send", "let_me_try");
+  });
+
+  it("can be put away for the rest of the visit", () => {
+    window.sessionStorage.clear();
+    const first = show(<TrainingBanner />);
+    fireEvent.click(within(screen.getByRole("status")).getByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    first.unmount();
+    show(<TrainingBanner />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    window.sessionStorage.clear();
   });
 
   it("finds the help for this page", () => {

@@ -99,10 +99,6 @@ export default function AppShell() {
 
           <main className="relative flex min-h-0 flex-1 flex-col">
             <TrainingBanner />
-            {/* The sidebar has no room for it on a desktop, so it sits over the page's top corner. */}
-            <div className="absolute top-2 right-2 z-10 hidden md:block">
-              <PageHelp />
-            </div>
             <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
               <Suspense fallback={<PageLoading />}>
                 <Outlet />

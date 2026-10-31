@@ -96,17 +96,48 @@ export function TrainingBanner() {
   const { pathname } = useLocation();
   const { active, run } = useTraining();
   const { data } = useGetTraining({ query: { enabled: !active, staleTime: 300_000 } });
+  const [hidden, setHidden] = useState(hiddenThisVisit);
   if (active || !data) return null;
-  const simulation = forRoute(pathname).find((item) => data.required.includes(item.id));
+  const simulation = forRoute(pathname).find((item) => data.required.includes(item.id) && !hidden.includes(item.id));
   if (!simulation) return null;
+  const notNow = () => {
+    const next = [...hidden, simulation.id];
+    setHidden(next);
+    hideThisVisit(next);
+  };
   return (
     <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-overlay px-4 py-2 font-ui text-xs text-fg">
-      <span className="min-w-0 flex-1 basis-56 break-words">Run the {simulation.duration_min}-minute simulation before using this page.</span>
-      <Button size="sm" variant="primary" onClick={() => void run(simulation.id, "let_me_try")}>
-        <Play aria-hidden className="size-3.5" /> {simulation.title}
-      </Button>
+      <span className="min-w-0 flex-1 basis-56 break-words">
+        Training for this page: <span className="font-medium">{simulation.title}</span>, a {simulation.duration_min}-minute walkthrough on made-up data.
+      </span>
+      <div className="flex items-center gap-1.5">
+        <Button size="sm" variant="ghost" onClick={notNow}>
+          Not now
+        </Button>
+        <Button size="sm" variant="primary" onClick={() => void run(simulation.id, "let_me_try")}>
+          <Play aria-hidden className="size-3.5" /> Start training
+        </Button>
+      </div>
     </div>
   );
+}
+
+const HIDDEN_THIS_VISIT = "crm.training.banner_hidden";
+
+function hiddenThisVisit(): string[] {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(HIDDEN_THIS_VISIT) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+
+function hideThisVisit(ids: string[]): void {
+  try {
+    window.sessionStorage.setItem(HIDDEN_THIS_VISIT, JSON.stringify(ids));
+  } catch {
+    // It comes back on the next page. Nothing breaks.
+  }
 }
 
 /** "?": the simulations for the page you're on (spec 32.5). */

@@ -15,6 +15,7 @@ import { AccountMenu } from "./AccountMenu";
 import { BeaconWordmark } from "./BeaconWordmark";
 import { useZippy } from "@/features/zippy/context";
 import { isActive, navFor } from "./nav";
+import { PageHelp } from "@/features/training/TrainingPrompts";
 import { Notifications } from "./Notifications";
 import { QuickCreate } from "./QuickCreate";
 
@@ -94,6 +95,8 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
       <div className={cn("flex h-12 shrink-0 items-center gap-2 px-3", collapsed && "justify-center px-0")}>
         {/* Collapsed, only the square mark fits. */}
         {collapsed ? <img src="/beacon-logo.jpg" alt="beacon.li" className="size-6 shrink-0 rounded-md" /> : <BeaconWordmark className="flex-1 px-1" />}
+        {/* In the phone drawer (onNavigate set) the top bar already has "?". */}
+        {collapsed || onNavigate ? null : <PageHelp />}
         {collapsed ? null : <Notifications />}
         {onToggleCollapsed && !collapsed ? (
           <Tooltip content="Collapse sidebar" side="bottom">
@@ -120,6 +123,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onOpenSearch, on
               </Button>
             </Tooltip>
             <Notifications />
+            {onNavigate ? null : <PageHelp />}
           </>
         ) : (
           <button

@@ -94,8 +94,3 @@ export function writeStory(meetingId: string) {
 export function writeBrief(meetingId: string) {
   return apiFetch<{ pre_brief?: string }>(`/api/v1/meetings/${meetingId}/pre-brief`, { method: "POST" });
 }
-
-/** Scores the notes and drafts the minutes: score, what went right and wrong, next steps. Saves the notes too. */
-export function scoreMeeting(meetingId: string, rawNotes: string) {
-  return apiFetch<Record<string, unknown>>(`/api/v1/meetings/${meetingId}/post-score`, { method: "POST", body: JSON.stringify({ raw_notes: rawNotes }) });
-}

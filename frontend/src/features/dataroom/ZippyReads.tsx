@@ -47,11 +47,18 @@ export function ZippyReads() {
           </Button>
         ) : null}
       </div>
-      {s.problems.map((problem) => (
-        <p key={`${problem.title}-${problem.error}`} className="text-xs text-warning">
-          {problem.title}: {problem.error}
+      {/* How to fix a sheet is for whoever keeps team knowledge; everyone else only needs to know some items aren't read. */}
+      {canRead ? (
+        s.problems.map((problem) => (
+          <p key={`${problem.title}-${problem.error}`} className="text-xs text-warning">
+            {problem.title}: {problem.error}
+          </p>
+        ))
+      ) : s.problems.length ? (
+        <p className="text-xs text-fg-muted">
+          Zippy couldn't open {s.problems.length === 1 ? "one item" : `${formatNumber(s.problems.length)} items`} here yet, so it can't answer about {s.problems.length === 1 ? "it" : "them"}.
         </p>
-      ))}
+      ) : null}
     </div>
   );
 }

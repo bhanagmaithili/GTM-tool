@@ -120,11 +120,6 @@ export function exportImportCsv(batchId: string) {
   return apiBlob(`/api/v1/account-sourcing/export?batch_id=${batchId}`);
 }
 
-/** Research from the web and the account's own prospects with Claude: no Apollo or Hunter credits. Fills the account brief. */
-export function researchAccount(accountId: string) {
-  return apiFetch<{ task_id: string }>(`/api/v1/account-sourcing/companies/${accountId}/icp-research?free=true`, { method: "POST" });
-}
-
 /** Fetch the latest Google News items about the account (free). */
 export function refreshNews(accountId: string) {
   return apiFetch<{ signals_created: number }>(`/api/v1/signals/company/${accountId}/refresh`, { method: "POST" });
