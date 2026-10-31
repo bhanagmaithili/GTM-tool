@@ -376,6 +376,23 @@ async def test_an_invite_goes_through_the_calendar_when_approved(db_session, mon
     assert google.events[0]["event_id"] == "evt1" and google.events[0]["attendees"] == [{"email": "dana@acme.example"}]
 
 
+async def test_a_calendar_it_cant_write_to_says_to_reconnect(db_session, monkeypatch):
+    ae, _, _, deal = await scene(db_session, with_sdr=False)
+    await allow(monkeypatch, "dana@acme.example", ae.email.lower())
+    google = FakeWorkspace()
+
+    async def refuse(user_id, event_id, body):
+        raise GoogleError("No", status=403)
+
+    google.save_event = refuse
+    row = _d(id=uuid.uuid4(), deal_id=deal.id, prompt_key="deal.next_meeting_prep", channel=INVITE, sender_id=ae.user_id, to_emails=["dana@acme.example"], cc_emails=[], subject="Next", status=DRAFT, attachments=[], ae_checklist=[], flags=[], invite={"title": "Next", "start": "2026-11-05T17:00:00Z", "end": "2026-11-05T17:30:00Z", "attendees": ["dana@acme.example"], "event_id": None}, created_at=NOW, updated_at=NOW)
+    db_session.add(row)
+    await db_session.flush()
+    await drafts.approve(db_session, ae, row.id, NOW)
+    assert (await drafts.run_sends(db_session, FakeGmail(), google, FakeTokens(), NOW))["failed"] == 1
+    assert row.status == FAILED and "Reconnect Google" in row.error
+
+
 # After a meeting.
 
 

@@ -297,9 +297,14 @@ async def export_templates(session: AsyncSession, google: Workspace, now: dateti
     try:
         await google.replace_doc(settings.reader_id, file_id, templates_html(rows))
     except GoogleError as error:
-        settings.last_error = f"The Templates doc didn't update: {error}"
-        await session.commit()
-        return False
+        if error.status not in (403, 404):
+            settings.last_error = f"The Templates doc didn't update: {error}"
+            await session.commit()
+            return False
+        # The CRM may only change files it made, and someone else's doc isn't one. So it keeps its own, and says so.
+        made = await google.upload_doc(settings.reader_id, "Templates (from Settings → Prompts)", templates_html(rows), None)
+        settings.templates_doc = made.url
+        settings.last_error = "The CRM can't edit the doc that was linked, so it made its own. Link that one in the Sales Library."
     settings.templates_export_pending, settings.templates_exported_at = False, now
     await session.commit()
     return True

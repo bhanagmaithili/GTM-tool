@@ -264,6 +264,23 @@ async def test_the_templates_doc_is_exported_on_change_only(db_session):
     assert await versions.export_templates(db_session, google, NOW) is True and "Changed words" in google.replaced["templates1"]
 
 
+async def test_a_templates_doc_the_crm_cant_edit_is_replaced_by_one_it_can(db_session):
+    from gtm.integrations.google_workspace import GoogleError
+
+    person = await annie(db_session)
+    google = full_google()
+    await service.change(db_session, person, service.LibraryChange(master_link=sync.MASTER_LINK, templates_doc="https://docs.google.com/document/d/annies/edit"), NOW)
+
+    async def refuse(user_id, file_id, html):
+        raise GoogleError("No", status=403)
+
+    google.replace_doc = refuse
+    assert await versions.export_templates(db_session, google, NOW) is True
+    settings = await sync.settings_of(db_session)
+    made = next(iter(google.docs))
+    assert made in settings.templates_doc and "deal.mom" in google.docs[made]["html"] and "made its own" in settings.last_error and settings.templates_export_pending is False
+
+
 def test_links_turn_into_file_ids():
     assert file_id_of("https://docs.google.com/spreadsheets/d/abc123/edit?usp=sharing") == "abc123" and file_id_of("abc123") == "abc123"
     assert file_id_of("https://docs.google.com/spreadsheets/d/e/2PACX/pubhtml") is None and file_id_of("") is None

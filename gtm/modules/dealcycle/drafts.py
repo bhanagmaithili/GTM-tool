@@ -242,7 +242,13 @@ async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail,
 async def _send_invite(row: DealDraftRecord, google: Workspace) -> None:
     invite = row.invite or {}
     body = {"summary": invite.get("title") or row.subject, "start": {"dateTime": invite.get("start")}, "end": {"dateTime": invite.get("end")}, "attendees": [{"email": email} for email in invite.get("attendees") or row.to_emails or []]}
-    await google.save_event(row.sender_id, invite.get("event_id"), body)
+    try:
+        await google.save_event(row.sender_id, invite.get("event_id"), body)
+    except GoogleError as error:
+        # Accounts connected before the deal cycle can read calendars but not change them.
+        if error.status in (401, 403):
+            raise GoogleError("Google won't let the CRM change this calendar yet. Reconnect Google in Settings, then approve this again.", status=error.status) from error
+        raise
 
 
 async def run_sends(session: AsyncSession, gmail: Gmail, google: Workspace, tokens: TokenSource, now: datetime) -> dict[str, int]:

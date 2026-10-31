@@ -25,6 +25,8 @@ GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 GOOGLE_EMAIL_SCOPE = "openid email"
 CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
+# Sending and moving invites the rep has approved on the Deal cycle tab (spec 33.2, 33.3).
+CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events"
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 # drive.file: allows Zippy to create/upload files it generates (MOM, NDA, drafts).
 # Narrower than full `drive` — only covers files the app itself creates.
@@ -34,7 +36,7 @@ DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 # the CRM. Users connected before this scope was added show a banner in
 # Settings prompting them to reconnect.
 PERSONAL_OAUTH_SCOPES = (
-    f"{GMAIL_SCOPE} {GMAIL_SEND_SCOPE} {CALENDAR_SCOPE} {DRIVE_SCOPE} {DRIVE_FILE_SCOPE}"
+    f"{GMAIL_SCOPE} {GMAIL_SEND_SCOPE} {CALENDAR_SCOPE} {CALENDAR_EVENTS_SCOPE} {DRIVE_SCOPE} {DRIVE_FILE_SCOPE}"
 )
 STATE_ALGORITHM = "HS256"
 
