@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.sourcing import loop, runs
+from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.platform.config import get_settings
 from gtm.platform.errors import NotFound
@@ -29,7 +30,8 @@ async def _resubmitted(session: AsyncSession, event: dict[str, Any]) -> dict[str
     if row is None:
         raise NotFound("No account with that review execution.")
     found = loop.parse_resubmission(event, execution_id)
-    applied = bool(found) and loop.apply_resubmission(row, found[0], found[1], found[2], utc_now_naive())
+    rates = sourcing_settings.rates_of(await sourcing_settings.load(session))
+    applied = bool(found) and loop.apply_resubmission(row, found[0], found[1], found[2], utc_now_naive(), rates)
     await session.commit()
     return {"handled": True, "event": "account.resubmitted", "applied": applied}
 

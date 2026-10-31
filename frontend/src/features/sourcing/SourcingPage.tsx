@@ -3,13 +3,13 @@ import { Download, History, Radar, Search, ShieldAlert, TestTube2 } from "lucide
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { exportSourcingQueue, getGetSourcingOverviewQueryKey, getListSourcingRunsQueryKey, startSourcingRun, useGetSourcingOverview } from "@/shared/api/generated/sourcing/sourcing";
+import { exportSourcingQueue, getExportSourcingQueueXlsxUrl, getGetSourcingOverviewQueryKey, getListSourcingRunsQueryKey, startSourcingRun, useGetSourcingOverview } from "@/shared/api/generated/sourcing/sourcing";
 import type { GetSourcingOverviewSection, MotionOverview } from "@/shared/api/generated/model";
-import { isApiError } from "@/shared/api/http";
+import { apiBlob, isApiError } from "@/shared/api/http";
 import { datedFilename, downloadBlob } from "@/shared/lib/csv";
 import { formatRelative } from "@/shared/lib/format";
 import { useCan, useMe } from "@/shared/session/me";
-import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
+import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Menu, MenuContent, MenuItem, MenuTrigger, Page, PageHeader, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
 import { RUN_STATUS_LABEL, runSummary, runTone } from "./runLabels";
 import { queueFiltersFrom } from "./queueFilters";
@@ -87,11 +87,16 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
       setStarting(false);
     }
   };
-  const exportCsv = async () => {
+  const exportQueue = async (kind: "csv" | "xlsx") => {
     setExporting(true);
     try {
-      const csv = await exportSourcingQueue({ section, motion: current.motion, ...queueFiltersFrom(params) });
-      downloadBlob(datedFilename(`sourcing-${current.motion}`), new Blob(["﻿", csv as unknown as string], { type: "text/csv;charset=utf-8" }));
+      const request = { section, motion: current.motion, ...queueFiltersFrom(params) };
+      if (kind === "csv") {
+        const csv = await exportSourcingQueue(request);
+        downloadBlob(datedFilename(`sourcing-${current.motion}`), new Blob(["\uFEFF", csv as unknown as string], { type: "text/csv;charset=utf-8" }));
+      } else {
+        downloadBlob(datedFilename(`sourcing-${current.motion}`).replace(/\.csv$/, ".xlsx"), await apiBlob(getExportSourcingQueueXlsxUrl(request)));
+      }
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "Couldn't export this queue");
     } finally {
@@ -101,7 +106,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
   const runActive = Boolean(current.active_run && !current.active_run.is_test);
 
   return (
-    <Page className="h-full">
+    <Page className="md:h-full">
       <PageHeader
         icon={
           <IconMark>
@@ -125,9 +130,17 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                 <Button size="sm" variant="ghost" onClick={() => setLogOpen(true)}>
                   <History aria-hidden className="size-3.5" /> Run log
                 </Button>
-                <Button size="sm" variant="ghost" onClick={exportCsv} disabled={exporting}>
-                  <Download aria-hidden className="size-3.5" /> Export
-                </Button>
+                <Menu>
+                  <MenuTrigger asChild>
+                    <Button size="sm" variant="ghost" disabled={exporting}>
+                      <Download aria-hidden className="size-3.5" /> Export
+                    </Button>
+                  </MenuTrigger>
+                  <MenuContent>
+                    <MenuItem onSelect={() => void exportQueue("xlsx")}>Excel (.xlsx)</MenuItem>
+                    <MenuItem onSelect={() => void exportQueue("csv")}>CSV</MenuItem>
+                  </MenuContent>
+                </Menu>
                 <Button size="sm" variant="ghost" onClick={() => setTesting(true)}>
                   <TestTube2 aria-hidden className="size-3.5" /> Test run
                 </Button>

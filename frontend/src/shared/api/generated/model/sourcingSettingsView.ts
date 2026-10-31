@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { FxRates } from './fxRates';
 import type { MotionSettings } from './motionSettings';
 import type { SlotRead } from './slotRead';
 import type { SourcingSettingsViewTestDefaults } from './sourcingSettingsViewTestDefaults';
@@ -12,6 +13,7 @@ import type { ExclusionWindows } from './exclusionWindows';
 export interface SourcingSettingsView {
   can_edit: boolean;
   connected: boolean;
+  fx_rates: FxRates;
   motions: MotionSettings[];
   /** Scheduled runs can fire here: production, or a non-production environment that opted in. */
   schedule_allowed: boolean;

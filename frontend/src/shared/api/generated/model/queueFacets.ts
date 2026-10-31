@@ -6,7 +6,13 @@
  */
 
 export interface QueueFacets {
+  categories: string[];
+  confidences: string[];
   fit_types: string[];
+  money_bands: string[];
+  negative_types: string[];
+  ownerships: string[];
+  regions: string[];
   rounds: number[];
   sources: string[];
   tiers: string[];

@@ -27,17 +27,17 @@ interface Target {
 }
 
 /** Ignore with a reason and when it comes back, and optionally say why, typed or spoken. */
-export function IgnoreDialog({ ids, onClose, onDone, defaults }: Target & { defaults: Record<string, string> }) {
+export function IgnoreDialog({ ids, onClose, onDone, defaults, initialReason }: Target & { defaults: Record<string, string>; initialReason?: IgnoreAccountsReason }) {
   const refresh = useRefreshSourcing();
   const voice = useVoiceNote();
-  const [reason, setReason] = useState<IgnoreAccountsReason>("not_a_fit");
+  const [reason, setReason] = useState<IgnoreAccountsReason>(initialReason ?? "not_a_fit");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const open = ids.length > 0;
   useEffect(() => {
     if (open) {
-      setReason("not_a_fit");
+      setReason(initialReason ?? "not_a_fit");
       setNote("");
       voice.clear();
     }

@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import looks_like_id
+from gtm.modules.sourcing.derive import DEFAULT_RATES
 from gtm.modules.sourcing.models import SourcingSettingsRecord, StudioJobSlotRecord
 from gtm.modules.sourcing.schemas import MotionChange, SlotChange, SlotCreate, WindowsChange
 from gtm.modules.sourcing.vocabulary import DEFAULT_MOTION, DEFAULT_WINDOWS, MOTIONS, PARTNER_SLOT, RESEARCH_SLOT, WINDOW_KEYS
@@ -22,7 +23,7 @@ _RUN_TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 async def _row(session: AsyncSession) -> SourcingSettingsRecord:
     row = await session.get(SourcingSettingsRecord, 1)
     if row is None:
-        row = SourcingSettingsRecord(id=1, motions={m: dict(DEFAULT_MOTION) for m in MOTIONS}, windows=dict(DEFAULT_WINDOWS), intent={})
+        row = SourcingSettingsRecord(id=1, motions={m: dict(DEFAULT_MOTION) for m in MOTIONS}, windows=dict(DEFAULT_WINDOWS), intent={}, fx_rates=dict(DEFAULT_RATES))
         session.add(row)
         await session.flush()
     return row
@@ -34,6 +35,11 @@ def motion_of(row: SourcingSettingsRecord, motion: str) -> dict[str, Any]:
 
 def windows_of(row: SourcingSettingsRecord) -> dict[str, int]:
     return {**DEFAULT_WINDOWS, **(row.windows or {})}
+
+
+def rates_of(row: SourcingSettingsRecord) -> dict[str, float]:
+    """US dollars for one of each currency research reports money in."""
+    return {**DEFAULT_RATES, **(row.fx_rates or {})}
 
 
 async def load(session: AsyncSession) -> SourcingSettingsRecord:
@@ -78,6 +84,14 @@ async def save_windows(session: AsyncSession, actor_id: uuid.UUID, change: Windo
     row = await _row(session)
     updates = {key: value for key, value in change.model_dump(exclude_unset=True).items() if key in WINDOW_KEYS}
     row.windows = {**windows_of(row), **updates}
+    row.updated_by_id, row.updated_at = actor_id, utc_now_naive()
+    await session.commit()
+
+
+async def save_rates(session: AsyncSession, actor_id: uuid.UUID, rates: dict[str, float]) -> None:
+    """Used for accounts researched from now on. Figures already worked out keep the rate they had."""
+    row = await _row(session)
+    row.fx_rates = {**rates_of(row), **rates}
     row.updated_by_id, row.updated_at = actor_id, utc_now_naive()
     await session.commit()
 

@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import Studio, StudioError, StudioNotConnected
 from gtm.modules.sourcing import ingest
+from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import GateAnswerRecord, SourcingAccountRecord, StudioJobSlotRecord
 from gtm.modules.sourcing.vocabulary import OPEN_STATUSES, REVIEW_SLOT
 from gtm.platform.types import utc_now_naive
@@ -132,18 +133,19 @@ def parse_resubmission(output: dict[str, Any], execution_id: str) -> tuple[dict[
     return research, changes if isinstance(changes, list) else [changes], f"{execution_id}:{fingerprint}"
 
 
-def apply_resubmission(row: SourcingAccountRecord, research: dict[str, Any], changes: list[Any], key: str, now: datetime) -> bool:
+def apply_resubmission(row: SourcingAccountRecord, research: dict[str, Any], changes: list[Any], key: str, now: datetime, rates: dict[str, float]) -> bool:
     """Keep the old version, take the new one. The same key twice changes nothing, however it arrived."""
     if row.last_resubmit_key == key or row.status != "rework_requested":
         return False
     row.research_history = [*(row.research_history or []), {"research": row.research, "run_id": row.run_id, "round": row.review_round, "at": now.isoformat()}]
-    ingest.apply_research(row, {**(row.research or {}), **research, "changes": changes}, row.run_id)
+    ingest.apply_research(row, {**(row.research or {}), **research, "changes": changes}, row.run_id, rates)
     row.status, row.last_resubmit_key, row.review_round, row.review_loop_error, row.updated_at = "resubmitted", key, row.review_round + 1, None, now
     return True
 
 
 async def poll_rework(session: AsyncSession, studio: Studio, now: datetime) -> int:
     """Accounts waiting on Studio, whose comment it has taken. Phase 2 replaces this with ``account.resubmitted`` events."""
+    rates = sourcing_settings.rates_of(await sourcing_settings.load(session))
     ids = list((await session.scalars(
         select(_a.id).where(
             _a.status == "rework_requested", _a.review_execution_id.is_not(None), _a.review_loop_state == "started",
@@ -160,7 +162,7 @@ async def poll_rework(session: AsyncSession, studio: Studio, now: datetime) -> i
             row.review_loop_error = str(exc)
             return
         found = read_resubmission(execution, row.review_execution_id or "")
-        if found and apply_resubmission(row, found[0], found[1], found[2], now):
+        if found and apply_resubmission(row, found[0], found[1], found[2], now, rates):
             return
         if execution.get("status") == "failed":
             # Nothing more is coming: hand it back to the reviewer, who can still approve or ignore it here.

@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type SourcedAccountDetailEmployees = string | null;
+export type SourcedAccountDetailOwnerOrInvestors = string | null;

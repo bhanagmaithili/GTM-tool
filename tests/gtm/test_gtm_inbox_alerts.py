@@ -243,8 +243,9 @@ async def test_items_of_retired_kinds_move_to_done_and_nothing_else_does(api, db
     assert set(migration.RETIRED) == set(RETIRED)  # the frozen list is every retired kind
     me = await make_user(db_session, role="ae")
     old = await _note(db_session, me, "hot_prospect", "Hot prospect: Ada")
-    read = await _note(db_session, me, "stale_deal", "Gone quiet", read_at=ago(days=3))
-    finished = await _note(db_session, me, "at_risk", "At risk", dismissed_at=ago(days=9))
+    # Before the migration's frozen date, whenever this runs.
+    read = await _note(db_session, me, "stale_deal", "Gone quiet", read_at=migration.DONE_AT - timedelta(days=3))
+    finished = await _note(db_session, me, "at_risk", "At risk", dismissed_at=migration.DONE_AT - timedelta(days=9))
     live = await _note(db_session, me, "next_step_due", "Next step due")
     await db_session.execute(migration.CLOSE, migration.PARAMS)
     rows = {str(r.id): r for r in (await db_session.execute(text("select id, dismissed_at, read_at from notifications where user_id = :u"), {"u": me}))}

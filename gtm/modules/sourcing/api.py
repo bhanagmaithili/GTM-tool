@@ -4,14 +4,14 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from gtm.integrations.studio import StudioError, looks_like_id
-from gtm.modules.sourcing import known, queue, runs
+from gtm.modules.sourcing import known, queue, queue_export, runs
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.schemas import (
     SourcedAccountDetail, ExclusionWindows, KnownDomain, MotionChange, MotionSettings, QueueFacets, QueuePage, QueueSort, RunPage, RunRead, RunStart, SectionOverview,
-    SlotChange, SlotCheck, SlotCreate, SlotRead, SourcingSettingsView, WindowsChange,
+    SlotChange, SlotCheck, SlotCreate, SlotRead, SourcingSettingsView, WindowsChange, FxRates,
 )  # fmt: skip
 from gtm.modules.sourcing.vocabulary import MOTION_LABELS, MOTIONS, OPEN_STATUSES, REVIEW_CAPABILITY, SECTION_OF, TEST_RUN_DEFAULTS, Motion, Section
 from gtm.platform import access_log
@@ -22,6 +22,7 @@ from gtm.platform.pagination import Paging
 from gtm.platform.types import utc_now_naive
 
 router = APIRouter(prefix="/sourcing", tags=["sourcing"])
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def _may_review(actor: Actor, section: str) -> bool:
@@ -38,14 +39,22 @@ def _require_set_up(actor: Actor) -> None:
         raise Forbidden("Setting up sourcing isn't part of your role.")
 
 
-def _filters(
-    section: Section, motion: Motion | None, status_filter: list[str] | None, verdict: str | None, tier: str | None, fit_type: str | None,
-    min_intent: int | None, source: str | None, round_filter: int | None, show_test: bool, q: str | None,
+def queue_filters(
+    section: Section, motion: Motion | None = None, status_filter: Annotated[list[str], Query(alias="status")] = [], verdict: str | None = None, tier: str | None = None, fit_type: str | None = None,
+    confidence: str | None = None, money_band: str | None = None, ownership: str | None = None, region: str | None = None, category: Annotated[list[str], Query()] = [],
+    negative: Annotated[str | None, Query(description='"any", or one negative signal type.')] = None, min_icp_fit: Annotated[int | None, Query(ge=0, le=10)] = None, min_intent: Annotated[int | None, Query(ge=0, le=10)] = None,
+    min_revenue_usd: Annotated[float | None, Query(ge=0)] = None, min_funding_usd: Annotated[float | None, Query(ge=0)] = None, round_within_months: Annotated[int | None, Query(ge=1, le=240)] = None,
+    min_impl_months: Annotated[float | None, Query(ge=0)] = None, ps_hiring: bool = False, has_past_context: bool = False, source: str | None = None, round_filter: Annotated[int | None, Query(alias="round")] = None,
+    show_test: bool = False, q: str | None = None,
 ) -> queue.QueueFilters:  # fmt: skip
     return queue.QueueFilters(
-        section=section, motion=motion, statuses=tuple(status_filter) if status_filter else OPEN_STATUSES, verdict=verdict, tier=tier,
-        fit_type=fit_type, min_intent=min_intent, source=source, round=round_filter, show_test=show_test, q=q,
+        section=section, motion=motion, statuses=tuple(status_filter) if status_filter else OPEN_STATUSES, verdict=verdict, tier=tier, fit_type=fit_type, confidence=confidence, money_band=money_band, ownership=ownership, region=region,
+        categories=tuple(category), negative=negative, min_icp_fit=min_icp_fit, min_intent=min_intent, min_revenue_usd=min_revenue_usd, min_funding_usd=min_funding_usd, round_within_months=round_within_months,
+        min_impl_months=min_impl_months, ps_hiring=ps_hiring, has_past_context=has_past_context, source=source, round=round_filter, show_test=show_test, q=q,
     )  # fmt: skip
+
+
+Filters = Annotated[queue.QueueFilters, Depends(queue_filters)]
 
 
 @router.get("/overview", response_model=SectionOverview)
@@ -56,13 +65,8 @@ async def get_sourcing_overview(section: Section, session: DbSession, actor: Cur
 
 
 @router.get("/queue", response_model=QueuePage)
-async def list_sourcing_queue(
-    section: Section, session: DbSession, actor: CurrentActor, paging: Paging, motion: Motion | None = None, status_filter: Annotated[list[str] | None, Query(alias="status")] = None,
-    verdict: str | None = None, tier: str | None = None, fit_type: str | None = None, min_intent: Annotated[int | None, Query(ge=0, le=10)] = None, source: str | None = None,
-    round_filter: Annotated[int | None, Query(alias="round")] = None, show_test: bool = False, q: str | None = None, sort: QueueSort = "default",
-) -> QueuePage:  # fmt: skip
-    _require_section(actor, section)
-    filters = _filters(section, motion, status_filter, verdict, tier, fit_type, min_intent, source, round_filter, show_test, q)
+async def list_sourcing_queue(filters: Filters, session: DbSession, actor: CurrentActor, paging: Paging, sort: QueueSort = "default") -> QueuePage:
+    _require_section(actor, filters.section)
     items, total = await queue.list_queue(session, filters, sort, paging.limit, paging.offset)
     return QueuePage(items=items, total=total, limit=paging.limit, offset=paging.offset)
 
@@ -73,19 +77,27 @@ async def get_sourcing_queue_facets(section: Section, session: DbSession, actor:
     return await queue.facets(session, queue.QueueFilters(section=section, motion=motion, show_test=show_test))
 
 
-@router.post("/queue/export", response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}})
-async def export_sourcing_queue(
-    section: Section, session: DbSession, actor: CurrentActor, motion: Motion | None = None, status_filter: Annotated[list[str] | None, Query(alias="status")] = None,
-    verdict: str | None = None, tier: str | None = None, fit_type: str | None = None, min_intent: Annotated[int | None, Query(ge=0, le=10)] = None, source: str | None = None,
-    round_filter: Annotated[int | None, Query(alias="round")] = None, show_test: bool = False, q: str | None = None, sort: QueueSort = "default",
-) -> Response:  # fmt: skip
-    """The queue as CSV, with its filters and order. Every export is logged."""
-    _require_section(actor, section)
-    filters = _filters(section, motion, status_filter, verdict, tier, fit_type, min_intent, source, round_filter, show_test, q)
-    content, count = await queue.export_csv(session, filters, sort)
-    await access_log.record(session, actor_id=actor.user_id, action="export", summary=f"Exported {count} sourcing accounts", detail={"section": section, "motion": motion})
+async def _log_export(session: DbSession, actor: Actor, filters: queue.QueueFilters, count: int, kind: str) -> None:
+    await access_log.record(session, actor_id=actor.user_id, action="export", summary=f"Exported {count} sourcing accounts as {kind}", detail={"section": filters.section, "motion": filters.motion})
     await session.commit()
-    return Response(content=content, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="sourcing-{motion or section}.csv"'})
+
+
+@router.post("/queue/export", response_class=Response, responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}})
+async def export_sourcing_queue(filters: Filters, session: DbSession, actor: CurrentActor, sort: QueueSort = "default") -> Response:
+    """The queue as CSV, with its filters and order, in the workbook's columns. Every export is logged."""
+    _require_section(actor, filters.section)
+    content, count = await queue_export.as_csv(session, filters, sort)
+    await _log_export(session, actor, filters, count, "CSV")
+    return Response(content=content, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="sourcing-{filters.motion or filters.section}.csv"'})
+
+
+@router.get("/queue/export.xlsx", response_class=Response, responses={200: {"content": {XLSX: {"schema": {"type": "string", "format": "binary"}}}}})
+async def export_sourcing_queue_xlsx(filters: Filters, session: DbSession, actor: CurrentActor, sort: QueueSort = "default") -> Response:
+    """The same, as a workbook."""
+    _require_section(actor, filters.section)
+    content, count = await queue_export.as_xlsx(session, filters, sort)
+    await _log_export(session, actor, filters, count, "XLSX")
+    return Response(content=content, media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="sourcing-{filters.motion or filters.section}.xlsx"'})
 
 
 @router.get("/queue/{account_id}", response_model=SourcedAccountDetail)
@@ -136,7 +148,7 @@ async def _settings_view(session: DbSession, actor: Actor) -> SourcingSettingsVi
     slots = [SlotRead(key=slot.key, kind=slot.kind, studio_id=slot.studio_id, enabled=slot.enabled, schedule=slot.schedule, updated_at=slot.updated_at, last_run=last.get(slot.key)) for slot in await sourcing_settings.slots(session)]
     motions = [MotionSettings(motion=motion, label=MOTION_LABELS[motion], **sourcing_settings.motion_of(row, motion)) for motion in MOTIONS]
     return SourcingSettingsView(
-        can_edit=actor.can("manage_sourcing"), connected=runs.studio_connected(), schedule_allowed=runs.schedule_allowed(), test_defaults=dict(TEST_RUN_DEFAULTS),
+        can_edit=actor.can("manage_sourcing"), fx_rates=FxRates(**sourcing_settings.rates_of(row)), connected=runs.studio_connected(), schedule_allowed=runs.schedule_allowed(), test_defaults=dict(TEST_RUN_DEFAULTS),
         slots=slots, motions=motions, windows=ExclusionWindows(**sourcing_settings.windows_of(row)),
     )  # fmt: skip
 
@@ -158,6 +170,14 @@ async def save_sourcing_motion(motion: Motion, body: MotionChange, session: DbSe
 async def save_sourcing_windows(body: WindowsChange, session: DbSession, actor: CurrentActor) -> SourcingSettingsView:
     _require_set_up(actor)
     await sourcing_settings.save_windows(session, actor.user_id, body)
+    return await _settings_view(session, actor)
+
+
+@router.put("/settings/rates", response_model=SourcingSettingsView)
+async def save_sourcing_rates(body: FxRates, session: DbSession, actor: CurrentActor) -> SourcingSettingsView:
+    """Dollars for one of each currency, for comparing revenue and funding. Used for accounts researched from now on."""
+    _require_set_up(actor)
+    await sourcing_settings.save_rates(session, actor.user_id, body.model_dump())
     return await _settings_view(session, actor)
 
 

@@ -31,6 +31,8 @@ import type {
   CommentOnAccounts,
   DismissAccounts,
   ExportSourcingQueueParams,
+  ExportSourcingQueueXlsxParams,
+  FxRates,
   GetKnownDomainsParams,
   GetSourcingBacklogOverviewParams,
   GetSourcingOverviewParams,
@@ -919,7 +921,15 @@ export const getListSourcingQueueUrl = (params: ListSourcingQueueParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    
+    const explodeParameters = ["status","category"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : value.toString())
     }
@@ -1164,14 +1174,22 @@ export const useCommentOnSourcedAccounts = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * The queue as CSV, with its filters and order. Every export is logged.
+ * The queue as CSV, with its filters and order, in the workbook's columns. Every export is logged.
  * @summary Export Sourcing Queue
  */
 export const getExportSourcingQueueUrl = (params: ExportSourcingQueueParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    
+    const explodeParameters = ["status","category"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : value.toString())
     }
@@ -1242,6 +1260,122 @@ export const useExportSourcingQueue = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The same, as a workbook.
+ * @summary Export Sourcing Queue Xlsx
+ */
+export const getExportSourcingQueueXlsxUrl = (params: ExportSourcingQueueXlsxParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["status","category"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : v.toString());
+      });
+      return;
+    }
+      
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/sourcing/queue/export.xlsx?${stringifiedParams}` : `/api/v2/sourcing/queue/export.xlsx`
+}
+
+export const exportSourcingQueueXlsx = async (params: ExportSourcingQueueXlsxParams, options?: RequestInit): Promise<Blob> => {
+  
+  return apiFetch<Blob>(getExportSourcingQueueXlsxUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getExportSourcingQueueXlsxQueryKey = (params?: ExportSourcingQueueXlsxParams,) => {
+    return [
+    `/api/v2/sourcing/queue/export.xlsx`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getExportSourcingQueueXlsxQueryOptions = <TData = Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError = HTTPValidationError>(params: ExportSourcingQueueXlsxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportSourcingQueueXlsxQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportSourcingQueueXlsx>>> = ({ signal }) => exportSourcingQueueXlsx(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportSourcingQueueXlsxQueryResult = NonNullable<Awaited<ReturnType<typeof exportSourcingQueueXlsx>>>
+export type ExportSourcingQueueXlsxQueryError = HTTPValidationError
+
+
+export function useExportSourcingQueueXlsx<TData = Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError = HTTPValidationError>(
+ params: ExportSourcingQueueXlsxParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportSourcingQueueXlsx>>,
+          TError,
+          Awaited<ReturnType<typeof exportSourcingQueueXlsx>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportSourcingQueueXlsx<TData = Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError = HTTPValidationError>(
+ params: ExportSourcingQueueXlsxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportSourcingQueueXlsx>>,
+          TError,
+          Awaited<ReturnType<typeof exportSourcingQueueXlsx>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportSourcingQueueXlsx<TData = Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError = HTTPValidationError>(
+ params: ExportSourcingQueueXlsxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Export Sourcing Queue Xlsx
+ */
+
+export function useExportSourcingQueueXlsx<TData = Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError = HTTPValidationError>(
+ params: ExportSourcingQueueXlsxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportSourcingQueueXlsx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportSourcingQueueXlsxQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Get Sourcing Queue Facets
  */
 export const getGetSourcingQueueFacetsUrl = (params: GetSourcingQueueFacetsParams,) => {
@@ -1869,6 +2003,78 @@ export const useSaveSourcingMotion = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveSourcingMotionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Dollars for one of each currency, for comparing revenue and funding. Used for accounts researched from now on.
+ * @summary Save Sourcing Rates
+ */
+export const getSaveSourcingRatesUrl = () => {
+
+
+  
+
+  return `/api/v2/sourcing/settings/rates`
+}
+
+export const saveSourcingRates = async (fxRates: FxRates, options?: RequestInit): Promise<SourcingSettingsView> => {
+  
+  return apiFetch<SourcingSettingsView>(getSaveSourcingRatesUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      fxRates,)
+  }
+);}
+
+
+
+
+export const getSaveSourcingRatesMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingRates>>, TError,{data: FxRates}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveSourcingRates>>, TError,{data: FxRates}, TContext> => {
+
+const mutationKey = ['saveSourcingRates'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSourcingRates>>, {data: FxRates}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveSourcingRates(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveSourcingRatesMutationResult = NonNullable<Awaited<ReturnType<typeof saveSourcingRates>>>
+    export type SaveSourcingRatesMutationBody = FxRates
+    export type SaveSourcingRatesMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Sourcing Rates
+ */
+export const useSaveSourcingRates = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSourcingRates>>, TError,{data: FxRates}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveSourcingRates>>,
+        TError,
+        {data: FxRates},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveSourcingRatesMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

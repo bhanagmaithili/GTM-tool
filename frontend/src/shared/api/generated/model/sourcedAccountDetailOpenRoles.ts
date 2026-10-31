@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type QueueRowCareersAnyOf = { [key: string]: unknown };
+export type SourcedAccountDetailOpenRoles = number | null;

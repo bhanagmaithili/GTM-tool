@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +6,7 @@ import type { SectionOverview } from "@/shared/api/generated/model";
 import { TooltipProvider } from "@/shared/ui";
 import SourcingPage from "./SourcingPage";
 
-const state = vi.hoisted(() => ({ can: true, overview: null as SectionOverview | null, enabled: [] as (boolean | undefined)[] }));
+const state = vi.hoisted(() => ({ can: true, overview: null as SectionOverview | null, enabled: [] as (boolean | undefined)[], exportCsv: vi.fn(async () => "Company\n"), apiBlob: vi.fn(async () => new Blob(["x"])), download: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ isLoading: false }), useCan: () => state.can }));
@@ -21,8 +21,11 @@ vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   getGetSourcingOverviewQueryKey: () => ["overview"],
   getListSourcingRunsQueryKey: () => ["runs"],
   startSourcingRun: vi.fn(),
-  exportSourcingQueue: vi.fn(),
+  exportSourcingQueue: state.exportCsv,
+  getExportSourcingQueueXlsxUrl: (params: { category?: string[] }) => `/xlsx?category=${(params.category ?? []).join("|")}`,
 }));
+vi.mock("@/shared/api/http", async (load) => ({ ...(await load<object>()), apiBlob: state.apiBlob }));
+vi.mock("@/shared/lib/csv", async (load) => ({ ...(await load<object>()), downloadBlob: state.download }));
 
 const motion = (fields: Partial<SectionOverview["motions"][number]>) =>
   ({ motion: "M1", label: "M1 Enterprise", pending_review: 0, resubmitted: 0, possible_duplicates: 0, test_rows: 0, active_run: null, last_run: null, run_time: "09:00", timezone: "UTC", schedule_on: false, target_qualified: 20, max_researched: 60, max_rounds: 6, ...fields }) as SectionOverview["motions"][number];
@@ -95,5 +98,19 @@ describe("Sourcing page", () => {
     state.overview = view({ motions: [motion({ active_run: run as never })] });
     show();
     expect((screen.getByRole("button", { name: /Find new accounts/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("exports the filtered queue as Excel or CSV", async () => {
+    show("/sales-sourcing?category=HR&category=Fintech");
+    const open = () => fireEvent.keyDown(screen.getByRole("button", { name: "Export" }), { key: "Enter" });
+    open();
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Excel/ }));
+    await waitFor(() => expect(state.apiBlob).toHaveBeenCalledWith("/xlsx?category=HR|Fintech"));
+    await waitFor(() => expect(state.download.mock.calls[0][0]).toMatch(/^sourcing-M1.*\.xlsx$/));
+    state.download.mockClear();
+    open();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "CSV" }));
+    await waitFor(() => expect(state.exportCsv).toHaveBeenCalledWith(expect.objectContaining({ section: "sales", motion: "M1", category: ["HR", "Fintech"] })));
+    await waitFor(() => expect(state.download.mock.calls[0][0]).toMatch(/^sourcing-M1.*\.csv$/));
   });
 });

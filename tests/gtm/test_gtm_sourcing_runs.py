@@ -472,7 +472,7 @@ async def test_export_is_csv_safe_and_logged(api, db_session, studio):
     response = await api.post("/api/v2/sourcing/queue/export", params={"section": "sales"}, headers=admin)
 
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/csv")
-    assert "'=Danger" in response.text and "acme.com" in response.text
+    assert "'=Danger" in response.text and response.text.startswith("Company,AE,SDR,Region")
 
 
 async def test_settings_save_and_validate(api, db_session):

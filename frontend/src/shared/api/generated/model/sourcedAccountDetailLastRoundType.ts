@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type QueueRowEmployees = string | null;
+export type SourcedAccountDetailLastRoundType = string | null;

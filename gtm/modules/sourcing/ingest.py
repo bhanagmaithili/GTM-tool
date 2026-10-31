@@ -15,7 +15,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.sourcing import known, past_context
+from gtm.modules.sourcing import derive, known, past_context
+from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.dedupe import Dropped, Gate, Passed
 from gtm.modules.sourcing.models import SourcingAccountRecord, SourcingOtherRecord, StudioRunRecord
 from gtm.modules.sourcing.names import normalize_name, root_domain
@@ -80,8 +81,9 @@ class Tally:
     skipped: list[dict[str, Any]] = field(default_factory=list)
 
 
-def apply_research(row: SourcingAccountRecord, account: dict[str, Any], run_id: str | None) -> None:
+def apply_research(row: SourcingAccountRecord, account: dict[str, Any], run_id: str | None, rates: dict[str, float]) -> None:
     row.research = account
+    derive.apply(row, account, rates)
     row.run_id = run_id
     row.company_name = _text(account.get("company")) or row.company_name
     row.source_id = _text(account.get("source_id"))
@@ -117,7 +119,7 @@ def _routing_note(motion: str, account: dict[str, Any], run_id: str | None) -> d
     return {"motion": motion, "run_id": run_id, "reason": _text(account.get("reason")), "routed_from": _text(account.get("routed_from")), "at": utc_now_naive().isoformat()}
 
 
-async def _place(session: AsyncSession, run: StudioRunRecord, account: dict[str, Any], motion: str, passed: Passed, contexts: dict, today: date, tally: Tally, *, cross: bool) -> None:
+async def _place(session: AsyncSession, run: StudioRunRecord, account: dict[str, Any], motion: str, passed: Passed, contexts: dict, today: date, rates: dict[str, float], tally: Tally, *, cross: bool) -> None:
     section = SECTION_OF[motion]
     run_id = run.execution_id
     row = await _existing(session, section, passed.domain, is_test=run.is_test, run_id=run_id)
@@ -130,7 +132,7 @@ async def _place(session: AsyncSession, run: StudioRunRecord, account: dict[str,
             row.research_history = [*(row.research_history or []), {"research": row.research, "run_id": row.run_id, "at": utc_now_naive().isoformat(), **before}]
             row.past_context = contexts.get(passed.company_id) if passed.returning else {"deals": [], "sourcing": [before]}
             row.company_id = passed.company_id or row.company_id
-            apply_research(row, account, run_id)
+            apply_research(row, account, run_id, rates)
             row.routing_notes = [*(row.routing_notes or []), _routing_note(motion, account, run_id)]
             row.motion, row.status, row.ignore_reason, row.review_after = motion, "pending_review", None, None
             row.review_loop_state, row.review_execution_id, row.review_loop_error, row.review_round = "pending", None, None, 1
@@ -150,7 +152,7 @@ async def _place(session: AsyncSession, run: StudioRunRecord, account: dict[str,
         past_context=contexts.get(passed.company_id) if passed.returning else None, research_history=[], routing_notes=[_routing_note(motion, account, run_id)],
         created_at=utc_now_naive(), updated_at=utc_now_naive(),
     )  # fmt: skip
-    apply_research(row, account, run_id)
+    apply_research(row, account, run_id, rates)
     session.add(row)
     await session.flush()
     tally.inserted += 1
@@ -177,6 +179,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, output: dict[str, A
     """Insert a run's ``accounts`` and ``cross_routed`` through the gate and store its ``others``. The caller commits."""
     skip = await known.build(session, today)
     gate = Gate(skip)
+    rates = sourcing_settings.rates_of(await sourcing_settings.load(session))
     tally = Tally()
     accounts = [(account, run.motion, False) for account in _list(output.get("accounts")) if isinstance(account, dict)]
     extras: list[Any] = []
@@ -202,7 +205,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, output: dict[str, A
             tally.skipped.append(Dropped(verdict.domain, str(account.get("company") or ""), "name_in_run", matched_name=seen_names[name_key]).log())
             tally.duplicates_dropped += 1
             continue
-        await _place(session, run, account, motion, verdict, contexts, today, tally, cross=cross)
+        await _place(session, run, account, motion, verdict, contexts, today, rates, tally, cross=cross)
     if not run.is_test:
         await _store_others(session, run, [*_list(output.get("others")), *extras], tally)
     return tally

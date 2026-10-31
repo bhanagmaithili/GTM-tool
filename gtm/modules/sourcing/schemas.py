@@ -7,12 +7,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.sourcing.queue_schemas import GateDelivery, QueueFacets, QueuePage, QueueRow, QueueSort, ReviewComment, SourcedAccountDetail  # noqa: F401
 from gtm.modules.sourcing.vocabulary import IgnoreReason, Motion, Section
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
 RunStatus = Literal["queued", "running", "succeeded", "failed"]
-QueueSort = Literal["default", "icp_fit", "intent", "company", "newest"]
 
 
 class HealthIssue(BaseModel):
@@ -67,91 +67,6 @@ class RunStart(BaseModel):
     max_rounds: int | None = Field(default=None, ge=1, le=50)
 
 
-class QueueRow(BaseModel):
-    id: uuid.UUID
-    section: Section
-    motion: Motion
-    domain: str
-    company_name: str
-    company_id: uuid.UUID | None
-    status: str
-    verdict: str | None
-    tier: str | None
-    icp_fit: int | None
-    intent: int | None
-    confidence: str | None
-    lead_package: str | None
-    source_id: str | None
-    channel: str | None
-    exa_fallback: bool
-    possible_duplicate: bool
-    duplicate_of_id: uuid.UUID | None
-    duplicate_of_name: str | None
-    is_test: bool
-    returning: bool
-    run_id: str | None
-    routing_notes: list[dict[str, Any]]
-    hq: str | None
-    category: str | None
-    fit_type: str | None
-    money: str | None
-    employees: str | None
-    route: str | None
-    reason: str | None
-    source_url: str | None
-    personas: list[str]
-    key_signals: list[str]
-    careers: dict[str, Any] | None
-    round: int | None
-    review_round: int
-    comments: int = Field(0, description="How many comments its thread has.")
-    created_at: UtcDatetime
-
-
-class QueuePage(BaseModel):
-    items: list[QueueRow]
-    total: int
-    limit: int
-    offset: int
-
-
-class ReviewComment(BaseModel):
-    id: uuid.UUID
-    type: Literal["text", "voice"]
-    purpose: Literal["comment", "note"]
-    text: str | None
-    author: PersonRef | None
-    round: int
-    has_audio: bool
-    transcript_status: Literal["none", "pending", "done", "failed"]
-    transcript_error: str | None
-    created_at: UtcDatetime
-
-
-class GateDelivery(BaseModel):
-    """A decision on its way to Studio."""
-
-    event: str
-    answer: str
-    status: Literal["pending", "sent", "failed", "skipped"]
-    attempts: int
-    last_error: str | None
-    created_at: UtcDatetime
-    sent_at: UtcDatetime | None
-
-
-class SourcedAccountDetail(QueueRow):
-    research: dict[str, Any]
-    research_history: list[dict[str, Any]]
-    past_context: dict[str, Any] | None
-    review_after: date | None
-    ignore_reason: str | None
-    review_loop_state: Literal["none", "pending", "started", "failed"]
-    review_loop_error: str | None
-    thread: list[ReviewComment]
-    deliveries: list[GateDelivery]
-
-
 class AccountIds(BaseModel):
     ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
 
@@ -174,14 +89,6 @@ class SkippedAccount(BaseModel):
 class ReviewResult(BaseModel):
     changed: int
     skipped: list[SkippedAccount]
-
-
-class QueueFacets(BaseModel):
-    verdicts: list[str]
-    tiers: list[str]
-    fit_types: list[str]
-    sources: list[str]
-    rounds: list[int]
 
 
 class MotionOverview(BaseModel):
@@ -252,8 +159,15 @@ class ExclusionWindows(BaseModel):
     backlog_floor: int
 
 
+class FxRates(BaseModel):
+    GBP: float = Field(gt=0)
+    EUR: float = Field(gt=0)
+    INR: float = Field(gt=0)
+
+
 class SourcingSettingsView(BaseModel):
     can_edit: bool
+    fx_rates: FxRates
     connected: bool
     schedule_allowed: bool = Field(description="Scheduled runs can fire here: production, or a non-production environment that opted in.")
     test_defaults: dict[str, int]

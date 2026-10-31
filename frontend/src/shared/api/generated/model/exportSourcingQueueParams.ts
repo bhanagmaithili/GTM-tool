@@ -4,20 +4,36 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { ExportSourcingQueueSection } from './exportSourcingQueueSection';
 import type { ExportSourcingQueueSort } from './exportSourcingQueueSort';
+import type { ExportSourcingQueueSection } from './exportSourcingQueueSection';
 
 export type ExportSourcingQueueParams = {
+sort?: ExportSourcingQueueSort;
 section: ExportSourcingQueueSection;
 motion?: 'M1' | 'M2' | 'M3' | 'M4' | null;
-status?: string[] | null;
+status?: string[];
 verdict?: string | null;
 tier?: string | null;
 fit_type?: string | null;
+confidence?: string | null;
+money_band?: string | null;
+ownership?: string | null;
+region?: string | null;
+category?: string[];
+/**
+ * "any", or one negative signal type.
+ */
+negative?: string | null;
+min_icp_fit?: number | null;
 min_intent?: number | null;
+min_revenue_usd?: number | null;
+min_funding_usd?: number | null;
+round_within_months?: number | null;
+min_impl_months?: number | null;
+ps_hiring?: boolean;
+has_past_context?: boolean;
 source?: string | null;
 round?: number | null;
 show_test?: boolean;
 q?: string | null;
-sort?: ExportSourcingQueueSort;
 };

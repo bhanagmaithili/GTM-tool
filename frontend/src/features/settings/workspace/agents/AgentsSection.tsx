@@ -14,6 +14,7 @@ import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
 import { IntentCard } from "./IntentCard";
 import { MotionCard } from "./MotionCard";
+import { RatesCard } from "./RatesCard";
 import { SlotsCard } from "./SlotsCard";
 
 const WINDOWS: { key: keyof ExclusionWindows; label: string; description?: string; max: number; unit: string }[] = [
@@ -81,6 +82,7 @@ export function AgentsSection(_props: SectionProps) {
       ))}
       <IntentCard />
       <WindowsCard view={view} onSaved={onSaved} />
+      <RatesCard view={view} onSaved={onSaved} />
       <div ref={log} className="scroll-mt-20">
         <SettingsCard title="Run log" icon={<History aria-hidden className="size-4 text-fg-muted" />} description="Every Studio run, with what it found and what went wrong.">
           <div>

@@ -10682,6 +10682,32 @@
         "title": "FunnelStep",
         "type": "object"
       },
+      "FxRates": {
+        "properties": {
+          "EUR": {
+            "exclusiveMinimum": 0.0,
+            "title": "Eur",
+            "type": "number"
+          },
+          "GBP": {
+            "exclusiveMinimum": 0.0,
+            "title": "Gbp",
+            "type": "number"
+          },
+          "INR": {
+            "exclusiveMinimum": 0.0,
+            "title": "Inr",
+            "type": "number"
+          }
+        },
+        "required": [
+          "GBP",
+          "EUR",
+          "INR"
+        ],
+        "title": "FxRates",
+        "type": "object"
+      },
       "GateDelivery": {
         "description": "A decision on its way to Studio.",
         "properties": {
@@ -20951,11 +20977,53 @@
       },
       "QueueFacets": {
         "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "confidences": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Confidences",
+            "type": "array"
+          },
           "fit_types": {
             "items": {
               "type": "string"
             },
             "title": "Fit Types",
+            "type": "array"
+          },
+          "money_bands": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Money Bands",
+            "type": "array"
+          },
+          "negative_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Negative Types",
+            "type": "array"
+          },
+          "ownerships": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ownerships",
+            "type": "array"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Regions",
             "type": "array"
           },
           "rounds": {
@@ -20991,6 +21059,12 @@
           "verdicts",
           "tiers",
           "fit_types",
+          "confidences",
+          "money_bands",
+          "ownerships",
+          "regions",
+          "categories",
+          "negative_types",
           "sources",
           "rounds"
         ],
@@ -21030,18 +21104,6 @@
       },
       "QueueRow": {
         "properties": {
-          "careers": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Careers"
-          },
           "category": {
             "anyOf": [
               {
@@ -21097,6 +21159,17 @@
             ],
             "title": "Confidence"
           },
+          "core_sor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Core Sor"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -21129,7 +21202,7 @@
             ],
             "title": "Duplicate Of Name"
           },
-          "employees": {
+          "employees_best": {
             "anyOf": [
               {
                 "type": "string"
@@ -21138,7 +21211,7 @@
                 "type": "null"
               }
             ],
-            "title": "Employees"
+            "title": "Employees Best"
           },
           "exa_fallback": {
             "title": "Exa Fallback",
@@ -21154,6 +21227,26 @@
               }
             ],
             "title": "Fit Type"
+          },
+          "funding_total_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding Total Usd"
+          },
+          "has_full_evidence": {
+            "description": "False for a result from before Studio carried full evidence: it can be re-researched.",
+            "title": "Has Full Evidence",
+            "type": "boolean"
+          },
+          "has_ps_hiring": {
+            "title": "Has Ps Hiring",
+            "type": "boolean"
           },
           "hq": {
             "anyOf": [
@@ -21177,10 +21270,32 @@
             ],
             "title": "Icp Fit"
           },
+          "icp_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icp Why"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "impl_cycle_max_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impl Cycle Max Months"
           },
           "intent": {
             "anyOf": [
@@ -21193,16 +21308,43 @@
             ],
             "title": "Intent"
           },
+          "intent_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Why"
+          },
           "is_test": {
             "title": "Is Test",
             "type": "boolean"
           },
-          "key_signals": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Key Signals",
-            "type": "array"
+          "last_round_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Round Date"
+          },
+          "last_round_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Round Type"
           },
           "lead_package": {
             "anyOf": [
@@ -21215,7 +21357,7 @@
             ],
             "title": "Lead Package"
           },
-          "money": {
+          "money_band": {
             "anyOf": [
               {
                 "type": "string"
@@ -21224,7 +21366,18 @@
                 "type": "null"
               }
             ],
-            "title": "Money"
+            "title": "Money Band"
+          },
+          "money_bar_met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Money Bar Met"
           },
           "motion": {
             "enum": [
@@ -21235,6 +21388,50 @@
             ],
             "title": "Motion",
             "type": "string"
+          },
+          "negative_signal_count": {
+            "title": "Negative Signal Count",
+            "type": "integer"
+          },
+          "negative_signal_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Negative Signal Types",
+            "type": "array"
+          },
+          "open_roles": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Roles"
+          },
+          "owner_or_investors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Or Investors"
+          },
+          "ownership": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
           },
           "personas": {
             "items": {
@@ -21247,6 +21444,17 @@
             "title": "Possible Duplicate",
             "type": "boolean"
           },
+          "ps_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ps Team"
+          },
           "reason": {
             "anyOf": [
               {
@@ -21258,9 +21466,57 @@
             ],
             "title": "Reason"
           },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
           "returning": {
             "title": "Returning",
             "type": "boolean"
+          },
+          "revenue_best_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Best Source"
+          },
+          "revenue_best_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Best Usd"
+          },
+          "revenue_best_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Best Value"
+          },
+          "revenue_source_count": {
+            "title": "Revenue Source Count",
+            "type": "integer"
           },
           "review_round": {
             "title": "Review Round",
@@ -21389,18 +21645,37 @@
           "run_id",
           "routing_notes",
           "hq",
+          "region",
           "category",
+          "core_sor",
           "fit_type",
-          "money",
-          "employees",
+          "money_band",
+          "money_bar_met",
+          "revenue_best_usd",
+          "revenue_best_value",
+          "revenue_best_source",
+          "revenue_source_count",
+          "ownership",
+          "owner_or_investors",
+          "funding_total_usd",
+          "last_round_type",
+          "last_round_date",
+          "employees_best",
+          "ps_team",
+          "impl_cycle_max_months",
+          "negative_signal_types",
+          "negative_signal_count",
+          "has_ps_hiring",
           "route",
           "reason",
+          "icp_why",
+          "intent_why",
           "source_url",
           "personas",
-          "key_signals",
-          "careers",
+          "open_roles",
           "round",
           "review_round",
+          "has_full_evidence",
           "created_at"
         ],
         "title": "QueueRow",
@@ -24975,18 +25250,6 @@
       },
       "SourcedAccountDetail": {
         "properties": {
-          "careers": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Careers"
-          },
           "category": {
             "anyOf": [
               {
@@ -25042,6 +25305,17 @@
             ],
             "title": "Confidence"
           },
+          "core_sor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Core Sor"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -25081,7 +25355,7 @@
             ],
             "title": "Duplicate Of Name"
           },
-          "employees": {
+          "employees_best": {
             "anyOf": [
               {
                 "type": "string"
@@ -25090,7 +25364,7 @@
                 "type": "null"
               }
             ],
-            "title": "Employees"
+            "title": "Employees Best"
           },
           "exa_fallback": {
             "title": "Exa Fallback",
@@ -25106,6 +25380,26 @@
               }
             ],
             "title": "Fit Type"
+          },
+          "funding_total_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding Total Usd"
+          },
+          "has_full_evidence": {
+            "description": "False for a result from before Studio carried full evidence: it can be re-researched.",
+            "title": "Has Full Evidence",
+            "type": "boolean"
+          },
+          "has_ps_hiring": {
+            "title": "Has Ps Hiring",
+            "type": "boolean"
           },
           "hq": {
             "anyOf": [
@@ -25129,6 +25423,17 @@
             ],
             "title": "Icp Fit"
           },
+          "icp_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icp Why"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -25145,6 +25450,17 @@
             ],
             "title": "Ignore Reason"
           },
+          "impl_cycle_max_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impl Cycle Max Months"
+          },
           "intent": {
             "anyOf": [
               {
@@ -25156,16 +25472,43 @@
             ],
             "title": "Intent"
           },
+          "intent_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Why"
+          },
           "is_test": {
             "title": "Is Test",
             "type": "boolean"
           },
-          "key_signals": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Key Signals",
-            "type": "array"
+          "last_round_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Round Date"
+          },
+          "last_round_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Round Type"
           },
           "lead_package": {
             "anyOf": [
@@ -25178,7 +25521,7 @@
             ],
             "title": "Lead Package"
           },
-          "money": {
+          "money_band": {
             "anyOf": [
               {
                 "type": "string"
@@ -25187,7 +25530,18 @@
                 "type": "null"
               }
             ],
-            "title": "Money"
+            "title": "Money Band"
+          },
+          "money_bar_met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Money Bar Met"
           },
           "motion": {
             "enum": [
@@ -25198,6 +25552,50 @@
             ],
             "title": "Motion",
             "type": "string"
+          },
+          "negative_signal_count": {
+            "title": "Negative Signal Count",
+            "type": "integer"
+          },
+          "negative_signal_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Negative Signal Types",
+            "type": "array"
+          },
+          "open_roles": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Roles"
+          },
+          "owner_or_investors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Or Investors"
+          },
+          "ownership": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
           },
           "past_context": {
             "anyOf": [
@@ -25222,6 +25620,17 @@
             "title": "Possible Duplicate",
             "type": "boolean"
           },
+          "ps_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ps Team"
+          },
           "reason": {
             "anyOf": [
               {
@@ -25232,6 +25641,17 @@
               }
             ],
             "title": "Reason"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
           },
           "research": {
             "additionalProperties": true,
@@ -25249,6 +25669,43 @@
           "returning": {
             "title": "Returning",
             "type": "boolean"
+          },
+          "revenue_best_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Best Source"
+          },
+          "revenue_best_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Best Usd"
+          },
+          "revenue_best_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Best Value"
+          },
+          "revenue_source_count": {
+            "title": "Revenue Source Count",
+            "type": "integer"
           },
           "review_after": {
             "anyOf": [
@@ -25417,18 +25874,37 @@
           "run_id",
           "routing_notes",
           "hq",
+          "region",
           "category",
+          "core_sor",
           "fit_type",
-          "money",
-          "employees",
+          "money_band",
+          "money_bar_met",
+          "revenue_best_usd",
+          "revenue_best_value",
+          "revenue_best_source",
+          "revenue_source_count",
+          "ownership",
+          "owner_or_investors",
+          "funding_total_usd",
+          "last_round_type",
+          "last_round_date",
+          "employees_best",
+          "ps_team",
+          "impl_cycle_max_months",
+          "negative_signal_types",
+          "negative_signal_count",
+          "has_ps_hiring",
           "route",
           "reason",
+          "icp_why",
+          "intent_why",
           "source_url",
           "personas",
-          "key_signals",
-          "careers",
+          "open_roles",
           "round",
           "review_round",
+          "has_full_evidence",
           "created_at",
           "research",
           "research_history",
@@ -25472,6 +25948,9 @@
             "title": "Connected",
             "type": "boolean"
           },
+          "fx_rates": {
+            "$ref": "#/components/schemas/FxRates"
+          },
           "motions": {
             "items": {
               "$ref": "#/components/schemas/MotionSettings"
@@ -25504,6 +25983,7 @@
         },
         "required": [
           "can_edit",
+          "fx_rates",
           "connected",
           "schedule_allowed",
           "test_defaults",
@@ -39740,6 +40220,26 @@
         "parameters": [
           {
             "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "default",
+              "enum": [
+                "default",
+                "icp_fit",
+                "intent",
+                "revenue",
+                "funding",
+                "last_round",
+                "company",
+                "newest"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "section",
             "required": true,
             "schema": {
@@ -39778,18 +40278,12 @@
             "name": "status",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Status",
+              "type": "array"
             }
           },
           {
@@ -39842,6 +40336,119 @@
           },
           {
             "in": "query",
+            "name": "confidence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Confidence"
+            }
+          },
+          {
+            "in": "query",
+            "name": "money_band",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Money Band"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownership",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ownership"
+            }
+          },
+          {
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Category",
+              "type": "array"
+            }
+          },
+          {
+            "description": "\"any\", or one negative signal type.",
+            "in": "query",
+            "name": "negative",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "\"any\", or one negative signal type.",
+              "title": "Negative"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_icp_fit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Icp Fit"
+            }
+          },
+          {
+            "in": "query",
             "name": "min_intent",
             "required": false,
             "schema": {
@@ -39856,6 +40463,95 @@
                 }
               ],
               "title": "Min Intent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_revenue_usd",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Revenue Usd"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_funding_usd",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Funding Usd"
+            }
+          },
+          {
+            "in": "query",
+            "name": "round_within_months",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 240,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Round Within Months"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_impl_months",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Impl Months"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ps_hiring",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Ps Hiring",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_past_context",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Has Past Context",
+              "type": "boolean"
             }
           },
           {
@@ -39914,23 +40610,6 @@
                 }
               ],
               "title": "Q"
-            }
-          },
-          {
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "default": "default",
-              "enum": [
-                "default",
-                "icp_fit",
-                "intent",
-                "company",
-                "newest"
-              ],
-              "title": "Sort",
-              "type": "string"
             }
           },
           {
@@ -40071,9 +40750,29 @@
     },
     "/api/v2/sourcing/queue/export": {
       "post": {
-        "description": "The queue as CSV, with its filters and order. Every export is logged.",
+        "description": "The queue as CSV, with its filters and order, in the workbook's columns. Every export is logged.",
         "operationId": "export_sourcing_queue",
         "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "default",
+              "enum": [
+                "default",
+                "icp_fit",
+                "intent",
+                "revenue",
+                "funding",
+                "last_round",
+                "company",
+                "newest"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "section",
@@ -40114,18 +40813,12 @@
             "name": "status",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Status",
+              "type": "array"
             }
           },
           {
@@ -40178,6 +40871,119 @@
           },
           {
             "in": "query",
+            "name": "confidence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Confidence"
+            }
+          },
+          {
+            "in": "query",
+            "name": "money_band",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Money Band"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownership",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ownership"
+            }
+          },
+          {
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Category",
+              "type": "array"
+            }
+          },
+          {
+            "description": "\"any\", or one negative signal type.",
+            "in": "query",
+            "name": "negative",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "\"any\", or one negative signal type.",
+              "title": "Negative"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_icp_fit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Icp Fit"
+            }
+          },
+          {
+            "in": "query",
             "name": "min_intent",
             "required": false,
             "schema": {
@@ -40192,6 +40998,95 @@
                 }
               ],
               "title": "Min Intent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_revenue_usd",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Revenue Usd"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_funding_usd",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Funding Usd"
+            }
+          },
+          {
+            "in": "query",
+            "name": "round_within_months",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 240,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Round Within Months"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_impl_months",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Impl Months"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ps_hiring",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Ps Hiring",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_past_context",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Has Past Context",
+              "type": "boolean"
             }
           },
           {
@@ -40251,23 +41146,6 @@
               ],
               "title": "Q"
             }
-          },
-          {
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "default": "default",
-              "enum": [
-                "default",
-                "icp_fit",
-                "intent",
-                "company",
-                "newest"
-              ],
-              "title": "Sort",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -40293,6 +41171,435 @@
           }
         },
         "summary": "Export Sourcing Queue",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/queue/export.xlsx": {
+      "get": {
+        "description": "The same, as a workbook.",
+        "operationId": "export_sourcing_queue_xlsx",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "default",
+              "enum": [
+                "default",
+                "icp_fit",
+                "intent",
+                "revenue",
+                "funding",
+                "last_round",
+                "company",
+                "newest"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "enum": [
+                "sales",
+                "partner"
+              ],
+              "title": "Section",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "motion",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "M1",
+                    "M2",
+                    "M3",
+                    "M4"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Motion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Status",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "verdict",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verdict"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tier"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fit_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fit Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confidence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Confidence"
+            }
+          },
+          {
+            "in": "query",
+            "name": "money_band",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Money Band"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownership",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ownership"
+            }
+          },
+          {
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "title": "Category",
+              "type": "array"
+            }
+          },
+          {
+            "description": "\"any\", or one negative signal type.",
+            "in": "query",
+            "name": "negative",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "\"any\", or one negative signal type.",
+              "title": "Negative"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_icp_fit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Icp Fit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_intent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Intent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_revenue_usd",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Revenue Usd"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_funding_usd",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Funding Usd"
+            }
+          },
+          {
+            "in": "query",
+            "name": "round_within_months",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 240,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Round Within Months"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_impl_months",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Impl Months"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ps_hiring",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Ps Hiring",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_past_context",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Has Past Context",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "round",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Round"
+            }
+          },
+          {
+            "in": "query",
+            "name": "show_test",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Show Test",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Sourcing Queue Xlsx",
         "tags": [
           "sourcing"
         ]
@@ -40674,6 +41981,48 @@
           }
         },
         "summary": "Save Sourcing Motion",
+        "tags": [
+          "sourcing"
+        ]
+      }
+    },
+    "/api/v2/sourcing/settings/rates": {
+      "put": {
+        "description": "Dollars for one of each currency, for comparing revenue and funding. Used for accounts researched from now on.",
+        "operationId": "save_sourcing_rates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FxRates"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingSettingsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Sourcing Rates",
         "tags": [
           "sourcing"
         ]

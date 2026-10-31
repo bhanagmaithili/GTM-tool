@@ -13,6 +13,9 @@ export const ListSourcingQueueSort = {
   default: 'default',
   icp_fit: 'icp_fit',
   intent: 'intent',
+  revenue: 'revenue',
+  funding: 'funding',
+  last_round: 'last_round',
   company: 'company',
   newest: 'newest',
 } as const;

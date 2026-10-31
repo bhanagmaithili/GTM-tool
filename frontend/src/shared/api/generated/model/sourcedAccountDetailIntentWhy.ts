@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type SourcedAccountDetailCareersAnyOf = { [key: string]: unknown };
+export type SourcedAccountDetailIntentWhy = string | null;

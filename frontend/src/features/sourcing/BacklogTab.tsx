@@ -151,7 +151,7 @@ export function BacklogTab({ section }: { section: ListSourcingBacklogSection })
         </div>
       ) : null}
       <SetAsideDialog ids={ids} kind={aside} onClose={() => setAside(null)} onDone={clear} />
-      <AccountPanel accountId={open} ignoreDefaults={{}} onClose={() => setOpen(null)} />
+      <AccountPanel accountId={open} onClose={() => setOpen(null)} />
     </>
   );
 }

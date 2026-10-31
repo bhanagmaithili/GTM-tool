@@ -5,8 +5,8 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, String, Text, func
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, LargeBinary, Numeric, String, Text, func
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.platform.db import Base
@@ -48,6 +48,28 @@ class SourcingAccountRecord(Base):
     duplicate_of_name: Mapped[str | None] = mapped_column(String)
     routing_notes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     is_test: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Worked out from ``research`` by gtm.modules.sourcing.derive, for filters and sorting.
+    category: Mapped[str | None] = mapped_column(String)
+    region: Mapped[str | None] = mapped_column(String)
+    hq: Mapped[str | None] = mapped_column(String)
+    core_sor: Mapped[str | None] = mapped_column(String)
+    fit_type: Mapped[str | None] = mapped_column(String)
+    money_band: Mapped[str | None] = mapped_column(String)
+    money_bar_met: Mapped[bool | None] = mapped_column(Boolean)
+    revenue_best_usd: Mapped[float | None] = mapped_column(Numeric(18, 2))
+    revenue_best_value: Mapped[str | None] = mapped_column(String)
+    revenue_best_source: Mapped[str | None] = mapped_column(String)
+    revenue_source_count: Mapped[int] = mapped_column(Integer, default=0)
+    ownership: Mapped[str | None] = mapped_column(String)
+    owner_or_investors: Mapped[str | None] = mapped_column(String)
+    funding_total_usd: Mapped[float | None] = mapped_column(Numeric(18, 2))
+    last_round_type: Mapped[str | None] = mapped_column(String)
+    last_round_date: Mapped[date | None] = mapped_column(Date)
+    employees_best: Mapped[str | None] = mapped_column(String)
+    impl_cycle_max_months: Mapped[float | None] = mapped_column(Numeric(6, 1))
+    negative_signal_types: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
+    has_negative_signal: Mapped[bool] = mapped_column(Boolean, default=False)
+    has_ps_hiring: Mapped[bool] = mapped_column(Boolean, default=False)
     # The account's own review workflow in Studio. "pending": the tick starts it; "none": it never has one.
     review_execution_id: Mapped[str | None] = mapped_column(String)
     review_loop_state: Mapped[str] = mapped_column(String(16), default="none")
@@ -187,5 +209,6 @@ class SourcingSettingsRecord(Base):
     motions: Mapped[dict[str, Any]] = mapped_column(JSONB)
     windows: Mapped[dict[str, Any]] = mapped_column(JSONB)
     intent: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    fx_rates: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

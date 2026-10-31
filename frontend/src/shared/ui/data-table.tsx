@@ -7,7 +7,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
 import { formatNumber } from "@/shared/lib/format";
@@ -22,6 +22,8 @@ declare module "@tanstack/react-table" {
     className?: string;
     /** Keep this column in view while the table scrolls sideways (the record's name). */
     sticky?: boolean;
+    /** Keeps the column at the right edge on wide screens, for actions a wide table would scroll away. */
+    stickyEnd?: boolean;
   }
 }
 
@@ -49,6 +51,10 @@ interface DataTableProps<Row> {
   onSortingChange?: (sorting: SortingState) => void;
   onRowClick?: (row: Row) => void;
   selection?: RowSelection;
+  /** Extra classes per row: a tint for what it is, a ring for where the keyboard is. */
+  rowClassName?: (row: Row) => string | undefined;
+  /** Opens in place under a row, across the full width of the table. */
+  renderExpanded?: (row: Row) => ReactNode;
   skeletonRows?: number;
   className?: string;
 }
@@ -80,6 +86,8 @@ export function DataTable<Row>({
   onSortingChange,
   onRowClick,
   selection,
+  rowClassName,
+  renderExpanded,
   skeletonRows = 10,
   className,
 }: DataTableProps<Row>) {
@@ -129,13 +137,13 @@ export function DataTable<Row>({
   };
 
   return (
-    <div className={cn("min-h-0 overflow-auto", className)}>
+    <div className={cn("@container min-h-0 overflow-auto", className)}>
       <table className="w-full border-separate border-spacing-0 text-sm">
         <thead className="sticky top-0 z-10">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {selection ? (
-                <th scope="col" className="sticky left-0 z-20 w-9 border-b border-line bg-surface py-0 pr-1 pl-4 text-left motion-scroll-lift">
+                <th scope="col" className="sticky left-0 z-20 w-9 min-w-9 border-b border-line bg-surface py-0 pr-1 pl-4 text-left motion-scroll-lift">
                   <Checkbox
                     label="Select all rows on this page"
                     checked={ids.length > 0 && selectedHere === ids.length}
@@ -155,6 +163,7 @@ export function DataTable<Row>({
                     className={cn(
                       "h-8 border-b border-line bg-surface px-3 text-left text-xs font-medium whitespace-nowrap text-fg-muted motion-scroll-lift",
                       header.column.columnDef.meta?.sticky && cn("sticky z-20", selection ? "left-9" : "left-0"),
+                      header.column.columnDef.meta?.stickyEnd && "lg:sticky lg:right-0 lg:z-20 lg:border-l",
                       header.column.columnDef.meta?.className,
                     )}
                   >
@@ -192,20 +201,23 @@ export function DataTable<Row>({
               ))
             : table.getRowModel().rows.map((row) => {
                 const isSelected = selection?.selected.has(row.id) ?? false;
+                const expanded = renderExpanded?.(row.original);
                 return (
+                  <Fragment key={row.id}>
                   <tr
-                    key={row.id}
                     aria-selected={selection ? isSelected : undefined}
+                    data-row-id={row.id}
                     onClick={onRowClick ? handleRowClick(row.original) : undefined}
                     className={cn(
                       // Hover lands at once and fades as the pointer leaves.
                       "group/row bg-surface transition-colors duration-(--ui-duration-base) hover:duration-0",
                       isSelected ? "bg-selected" : onRowClick && "hover:bg-surface-hover",
                       onRowClick && "cursor-pointer",
+                      rowClassName?.(row.original),
                     )}
                   >
                     {selection ? (
-                      <td className="sticky left-0 z-[1] h-10 border-b border-line-subtle bg-inherit pr-1 pl-4">
+                      <td className="sticky left-0 z-[1] h-10 min-w-9 border-b border-line-subtle bg-inherit pr-1 pl-4">
                         <Checkbox label="Select row" checked={isSelected} onChange={(on) => toggleOne(row.id, on)} />
                       </td>
                     ) : null}
@@ -215,6 +227,7 @@ export function DataTable<Row>({
                         className={cn(
                           "h-10 border-b border-line-subtle px-3 align-middle",
                           cell.column.columnDef.meta?.sticky && cn("sticky z-[1] bg-inherit", selection ? "left-9" : "left-0"),
+                          cell.column.columnDef.meta?.stickyEnd && "lg:sticky lg:right-0 lg:z-[1] lg:border-l lg:bg-inherit",
                           cell.column.columnDef.meta?.className,
                         )}
                       >
@@ -222,6 +235,15 @@ export function DataTable<Row>({
                       </td>
                     ))}
                   </tr>
+                  {expanded ? (
+                    <tr>
+                      <td colSpan={row.getVisibleCells().length + (selection ? 1 : 0)} className="border-b border-line bg-surface p-0">
+                        {/* Stays in view while the wide table scrolls sideways. */}
+                        <div className="sticky left-0 w-[100cqw] max-w-full">{expanded}</div>
+                      </td>
+                    </tr>
+                  ) : null}
+                  </Fragment>
                 );
               })}
         </tbody>

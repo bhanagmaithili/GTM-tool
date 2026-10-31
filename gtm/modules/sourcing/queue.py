@@ -1,8 +1,6 @@
 """Reading the research queues: the list with its filters and order, each section's overview, and the run log."""
 from __future__ import annotations
 
-import csv
-import io
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -11,6 +9,7 @@ from sqlalchemy import Select, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.sourcing import review
+from gtm.modules.sourcing.derive import NEGATIVE_SIGNALS, signal_lists
 from gtm.modules.sourcing import runs as sourcing_runs
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.known import add_months
@@ -34,7 +33,20 @@ class QueueFilters:
     verdict: str | None = None
     tier: str | None = None
     fit_type: str | None = None
+    confidence: str | None = None
+    money_band: str | None = None
+    ownership: str | None = None
+    region: str | None = None
+    categories: tuple[str, ...] = ()
+    negative: str | None = None
+    min_icp_fit: int | None = None
     min_intent: int | None = None
+    min_revenue_usd: float | None = None
+    min_funding_usd: float | None = None
+    round_within_months: int | None = None
+    min_impl_months: float | None = None
+    ps_hiring: bool = False
+    has_past_context: bool = False
     source: str | None = None
     round: int | None = None
     show_test: bool = False
@@ -53,38 +65,57 @@ def _int(value: Any) -> int | None:
         return None
 
 
+def _number(value: Any) -> float | None:
+    return float(value) if value is not None else None
+
+
 def row_fields(row: SourcingAccountRecord) -> dict[str, Any]:
     research = row.research if isinstance(row.research, dict) else {}
-    careers = research.get("careers")
+    careers = research.get("careers") if isinstance(research.get("careers"), dict) else {}
+    ps_team = research.get("ps_team") if isinstance(research.get("ps_team"), dict) else {}
+    negative = signal_lists(research, "negative_signals", NEGATIVE_SIGNALS)
     return {
         "id": row.id, "section": row.section, "motion": row.motion, "domain": row.domain, "company_name": row.company_name, "company_id": row.company_id,
         "status": row.status, "verdict": row.verdict, "tier": row.tier, "icp_fit": row.icp_fit, "intent": row.intent, "confidence": row.confidence,
         "lead_package": row.lead_package, "source_id": row.source_id, "channel": row.channel, "exa_fallback": row.exa_fallback,
         "possible_duplicate": row.possible_duplicate, "duplicate_of_id": row.duplicate_of_id, "duplicate_of_name": row.duplicate_of_name,
         "is_test": row.is_test, "returning": bool(row.past_context), "run_id": row.run_id, "routing_notes": row.routing_notes or [],
-        "hq": _str(research.get("hq_country") or research.get("hq")), "category": _str(research.get("category")), "fit_type": _str(research.get("fit_type") or research.get("fit")),
-        "money": _str(research.get("money")), "employees": _str(research.get("employees")), "route": _str(research.get("route")), "reason": _str(research.get("reason")),
-        "source_url": _str(research.get("source_url")), "personas": text_list(research.get("personas")), "key_signals": text_list(research.get("key_signals")),
-        "careers": careers if isinstance(careers, dict) else None, "round": _int(research.get("round")), "review_round": row.review_round, "created_at": row.created_at,
+        "hq": row.hq, "region": row.region, "category": row.category, "core_sor": row.core_sor, "fit_type": row.fit_type, "money_band": row.money_band, "money_bar_met": row.money_bar_met,
+        "revenue_best_usd": _number(row.revenue_best_usd), "revenue_best_value": row.revenue_best_value, "revenue_best_source": row.revenue_best_source, "revenue_source_count": row.revenue_source_count,
+        "ownership": row.ownership, "owner_or_investors": row.owner_or_investors, "funding_total_usd": _number(row.funding_total_usd), "last_round_type": row.last_round_type, "last_round_date": row.last_round_date,
+        "employees_best": row.employees_best, "ps_team": _str(ps_team.get("estimate")), "impl_cycle_max_months": _number(row.impl_cycle_max_months), "negative_signal_types": row.negative_signal_types or [],
+        "negative_signal_count": sum(len(items) for items in negative.values()), "has_ps_hiring": row.has_ps_hiring, "route": _str(research.get("route")), "reason": _str(research.get("reason")),
+        "icp_why": _str(research.get("icp_why")), "intent_why": _str(research.get("intent_why")), "source_url": _str(research.get("source_url")), "personas": text_list(research.get("personas")),
+        "open_roles": _int(careers.get("open_roles")), "round": _int(research.get("round")), "review_round": row.review_round,
+        "has_full_evidence": isinstance(research.get("positive_signals"), dict) or isinstance(research.get("revenue_metrics"), list), "created_at": row.created_at,
     }  # fmt: skip
 
 
-def _filtered(stmt: Select, filters: QueueFilters) -> Select:
+def filtered(stmt: Select, filters: QueueFilters) -> Select:
     stmt = stmt.where(_a.section == filters.section, _a.status.in_(filters.statuses))
     if not filters.show_test:
         stmt = stmt.where(_a.is_test.is_(False))
-    if filters.motion:
-        stmt = stmt.where(_a.motion == filters.motion)
-    if filters.verdict:
-        stmt = stmt.where(_a.verdict == filters.verdict)
-    if filters.tier:
-        stmt = stmt.where(_a.tier == filters.tier)
-    if filters.fit_type:
-        stmt = stmt.where(func.coalesce(_a.research["fit_type"].astext, _a.research["fit"].astext) == filters.fit_type)
-    if filters.min_intent is not None:
-        stmt = stmt.where(_a.intent >= filters.min_intent)
-    if filters.source:
-        stmt = stmt.where(_a.source_id == filters.source)
+    for column, value in (
+        (_a.motion, filters.motion), (_a.verdict, filters.verdict), (_a.tier, filters.tier), (_a.fit_type, filters.fit_type), (_a.confidence, filters.confidence),
+        (_a.money_band, filters.money_band), (_a.ownership, filters.ownership), (_a.region, filters.region), (_a.source_id, filters.source),
+    ):  # fmt: skip
+        if value:
+            stmt = stmt.where(column == value)
+    for column, minimum in ((_a.icp_fit, filters.min_icp_fit), (_a.intent, filters.min_intent), (_a.revenue_best_usd, filters.min_revenue_usd), (_a.funding_total_usd, filters.min_funding_usd), (_a.impl_cycle_max_months, filters.min_impl_months)):
+        if minimum is not None:
+            stmt = stmt.where(column >= minimum)
+    if filters.categories:
+        stmt = stmt.where(_a.category.in_(filters.categories))
+    if filters.negative == "any":
+        stmt = stmt.where(_a.has_negative_signal.is_(True))
+    elif filters.negative:
+        stmt = stmt.where(_a.negative_signal_types.any(filters.negative))
+    if filters.ps_hiring:
+        stmt = stmt.where(_a.has_ps_hiring.is_(True))
+    if filters.has_past_context:
+        stmt = stmt.where(func.jsonb_typeof(_a.past_context) == "object")
+    if filters.round_within_months is not None:
+        stmt = stmt.where(_a.last_round_date >= add_months(utc_now_naive().date(), -filters.round_within_months))
     if filters.round is not None:
         stmt = stmt.where(_a.research["round"].astext == str(filters.round))
     if filters.q:
@@ -93,12 +124,15 @@ def _filtered(stmt: Select, filters: QueueFilters) -> Select:
     return stmt
 
 
-def _ordered(stmt: Select, sort: QueueSort) -> Select:
+def ordered(stmt: Select, sort: QueueSort) -> Select:
     tier_rank = case((_a.tier == "A", 0), (_a.tier == "B", 1), (_a.tier == "C", 2), else_=3)
     orders = {
         "default": (tier_rank, _a.icp_fit.desc().nulls_last()),
         "icp_fit": (_a.icp_fit.desc().nulls_last(),),
         "intent": (_a.intent.desc().nulls_last(),),
+        "revenue": (_a.revenue_best_usd.desc().nulls_last(),),
+        "funding": (_a.funding_total_usd.desc().nulls_last(),),
+        "last_round": (_a.last_round_date.desc().nulls_last(),),
         "company": (func.lower(_a.company_name),),
         "newest": (_a.created_at.desc(),),
     }
@@ -106,8 +140,8 @@ def _ordered(stmt: Select, sort: QueueSort) -> Select:
 
 
 async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSort, limit: int, offset: int) -> tuple[list[QueueRow], int]:
-    total = await session.scalar(_filtered(select(func.count()).select_from(_a), filters)) or 0
-    rows = (await session.scalars(_ordered(_filtered(select(_a), filters), sort).limit(limit).offset(offset))).all()
+    total = await session.scalar(filtered(select(func.count()).select_from(_a), filters)) or 0
+    rows = (await session.scalars(ordered(filtered(select(_a), filters), sort).limit(limit).offset(offset))).all()
     counts: dict[uuid.UUID, int] = {}
     if rows:
         found = await session.execute(select(ReviewCommentRecord.sourcing_account_id, func.count()).where(ReviewCommentRecord.sourcing_account_id.in_([row.id for row in rows])).group_by(ReviewCommentRecord.sourcing_account_id))
@@ -118,14 +152,18 @@ async def list_queue(session: AsyncSession, filters: QueueFilters, sort: QueueSo
 async def facets(session: AsyncSession, filters: QueueFilters) -> QueueFacets:
     """What the queue's filters can pick from, across all of this queue, whatever's picked now."""
     base = QueueFilters(section=filters.section, motion=filters.motion, statuses=filters.statuses, show_test=filters.show_test)
-    rows = (await session.execute(_filtered(select(_a.verdict, _a.tier, _a.source_id, _a.research["fit_type"].astext, _a.research["fit"].astext, _a.research["round"].astext).select_from(_a), base))).all()
+    rows = (await session.execute(filtered(
+        select(_a.verdict, _a.tier, _a.source_id, _a.fit_type, _a.research["round"].astext, _a.confidence, _a.money_band, _a.ownership, _a.region, _a.category, _a.negative_signal_types).select_from(_a), base,
+    ))).all()  # fmt: skip
+
+    def values(index: int) -> list[str]:
+        return sorted({row[index] for row in rows if row[index]})
+
     return QueueFacets(
-        verdicts=sorted({row[0] for row in rows if row[0]}),
-        tiers=sorted({row[1] for row in rows if row[1]}),
-        sources=sorted({row[2] for row in rows if row[2]}),
-        fit_types=sorted({row[3] or row[4] for row in rows if row[3] or row[4]}),
-        rounds=sorted({found for row in rows if (found := _int(row[5])) is not None}),
-    )
+        verdicts=values(0), tiers=values(1), sources=values(2), fit_types=values(3), confidences=values(5), money_bands=values(6), ownerships=values(7), regions=values(8), categories=values(9),
+        negative_types=sorted({name for row in rows for name in (row[10] or [])}),
+        rounds=sorted({found for row in rows if (found := _int(row[4])) is not None}),
+    )  # fmt: skip
 
 
 async def detail(session: AsyncSession, account_id: uuid.UUID) -> SourcedAccountDetail | None:
@@ -150,30 +188,6 @@ async def detail(session: AsyncSession, account_id: uuid.UUID) -> SourcedAccount
         **row_fields(row), comments=len(thread), research=row.research or {}, research_history=row.research_history or [], past_context=row.past_context, review_after=row.review_after,
         ignore_reason=row.ignore_reason, review_loop_state=row.review_loop_state, review_loop_error=row.review_loop_error, thread=thread, deliveries=deliveries,
     )  # fmt: skip
-
-
-def _safe_cell(value: Any) -> str:
-    """Text from the web can start like a spreadsheet formula; a leading quote keeps it text."""
-    text = "" if value is None else str(value)
-    return f"'{text}" if text[:1] in ("=", "+", "-", "@") else text
-
-
-async def export_csv(session: AsyncSession, filters: QueueFilters, sort: QueueSort) -> tuple[str, int]:
-    rows = (await session.scalars(_ordered(_filtered(select(_a), filters), sort).limit(MAX_EXPORT))).all()
-    out = io.StringIO()
-    writer = csv.writer(out)
-    writer.writerow([
-        "Company", "Website", "Motion", "Status", "Verdict", "Tier", "ICP fit", "Intent", "Confidence", "Lead package", "HQ", "Category", "Fit type", "Money", "Employees",
-        "Route", "Source", "Source URL", "Top personas", "Key signals", "Reason", "Possible duplicate", "Test", "Added (UTC)",
-    ])  # fmt: skip
-    for row in rows:
-        fields = row_fields(row)
-        writer.writerow([_safe_cell(value) for value in (
-            row.company_name, row.domain, row.motion, row.status, row.verdict, row.tier, row.icp_fit, row.intent, row.confidence, row.lead_package, fields["hq"], fields["category"],
-            fields["fit_type"], fields["money"], fields["employees"], fields["route"], row.source_id, fields["source_url"], "; ".join(fields["personas"]), "; ".join(fields["key_signals"]),
-            fields["reason"], "yes" if row.possible_duplicate else "", "yes" if row.is_test else "", row.created_at.isoformat() if row.created_at else "",
-        )])  # fmt: skip
-    return out.getvalue(), len(rows)
 
 
 def run_view(run: StudioRunRecord, names: dict[uuid.UUID, str]) -> RunRead:

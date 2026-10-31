@@ -21,7 +21,7 @@ from gtm.modules.plan import rules as plan_rules
 from gtm.modules.plan.calendar import quarter_of
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
-from gtm.modules.sourcing.queue_fields import text_list
+from gtm.modules.sourcing.queue_fields import latest_signals
 from gtm.modules.sourcing.review import Outcome, locked_rows
 from gtm.modules.sourcing.schemas import ActionItem, AssignmentWindow, BacklogOverview, BacklogRow, BacklogSort, BacklogView
 from gtm.modules.sourcing.vocabulary import UNASSIGNED_STATUSES
@@ -75,7 +75,7 @@ def _row_view(row: SourcingAccountRecord, today: date, suggested: PersonRef | No
     since = (row.backlog_at or row.created_at)
     return BacklogRow(
         id=row.id, section=row.section, motion=row.motion, domain=row.domain, company_name=row.company_name, company_id=row.company_id, status=row.status, tier=row.tier,
-        icp_fit=row.icp_fit, intent=row.intent, intent_trend=row.intent_trend, latest_signals=text_list(research.get("key_signals"))[:_SIGNALS_SHOWN],
+        icp_fit=row.icp_fit, intent=row.intent, intent_trend=row.intent_trend, latest_signals=latest_signals(research)[:_SIGNALS_SHOWN],
         days_in_backlog=(today - since.date()).days if since else None, suggested_ae=suggested,
         assigned_ae=PersonRef(id=row.assigned_ae_id, name=names.get(row.assigned_ae_id, "Someone")) if row.assigned_ae_id else None, assigned_at=row.assigned_at,
         snoozed_until=row.snoozed_until, dismissed_reason=row.dismissed_reason, high_intent=row.high_intent, returning=bool(row.past_context),

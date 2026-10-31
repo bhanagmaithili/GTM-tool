@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type SourcedAccountDetailMoney = string | null;
+export type SourcedAccountDetailIcpWhy = string | null;
