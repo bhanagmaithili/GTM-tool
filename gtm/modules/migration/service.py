@@ -8,10 +8,13 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.migration import done_means, guards, journal, unknown_domains
+from gtm.modules.migration import baseline, done_means, guards, journal, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
 from gtm.modules.migration.schemas import BatchView, DoneCheckView, FailedAccount, JobView, LinkedInSetup, MigrationOverview, MigrationSettingsChange, RepSheets, SnapshotConfirm, UnmatchedView, WaitingDomain
-from gtm.modules.migration.vocabulary import DONE, JOBS, M0, M1, M2, M5, M8, NOT_STARTED, PAUSED_BUDGET, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
+from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M5, M8, NOT_STARTED, PAUSED_BUDGET, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
+from gtm.modules.notifications import service as notifications
+from gtm.modules.notifications.events import crm_url
+from gtm.modules.notifications.vocabulary import MIGRATION_STOPPED
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -24,7 +27,6 @@ _b = MigrationBatchRecord
 _u = MigrationUnmatchedRowRecord
 _SHOWN_ROWS = 200
 _SHOWN_BATCHES = 50
-_COUNTED = (("companies", "companies"), ("contacts", "contacts"), ("deals", "deals"), ("activities", "activities"))
 
 
 def require_admin(actor: Actor) -> None:
@@ -104,9 +106,11 @@ async def confirm_snapshot(session: AsyncSession, actor: Actor, body: SnapshotCo
     if row.snapshot_confirmed_at is not None:
         raise Conflict("The snapshot's already been confirmed.")
     row.snapshot_confirmed_at, row.snapshot_confirmed_by, row.snapshot_note, row.updated_at = now, actor.user_id, body.note.strip(), now
-    counts = {label: await session.scalar(text(f"SELECT count(*) FROM {table}")) for label, table in _COUNTED}  # noqa: S608
+    # Only names from code go in here.
+    counts = {table: await session.scalar(text(f"SELECT count(*) FROM {table}")) for table in baseline.EXPECTED}  # noqa: S608
     first = await session.get(_j, M0, with_for_update=True)
     first.status, first.counts, first.started_at, first.finished_at, first.updated_at = DONE, counts, now, now, now
+    first.report = {"baseline": baseline.compare(counts), "baseline_from": baseline.DUMP_FILE}
     second = await session.get(_j, M1, with_for_update=True)
     second.status, second.started_at, second.finished_at, second.updated_at = DONE, now, now, now
     sheets = await session.get(_j, M2, with_for_update=True)
@@ -239,5 +243,19 @@ async def save_linkedin(session: AsyncSession, actor: Actor, body: LinkedInSetup
         if user is None:
             raise NotFound("That rep isn't on the team.")
         user.heyreach_sender_id = value or None
+    await session.commit()
+    return await overview(session, actor)
+
+
+async def stop_all(session: AsyncSession, actor: Actor, now: datetime) -> MigrationOverview:
+    """The first step of a rollback (spec 31.15): nothing new starts, and Rakesh and DK hear about it."""
+    require_admin(actor)
+    jobs = (await session.scalars(select(_j).where(_j.status.in_((RUNNING, PAUSED_BUDGET, DRY_RUN_DONE, NOT_STARTED))).with_for_update())).all()
+    stopped = [job.key for job in jobs if job.key not in (M0, M1)]
+    reason = f"{actor.name} stopped all jobs."
+    for job in jobs:
+        if job.key not in (M0, M1):
+            job.status, job.stop_reason, job.updated_at = STOPPED, reason, now
+    await notifications.emit(session, MIGRATION_STOPPED, {"dedupe": f"migration-stopped:all:{now.isoformat()}", "tokens": {"job": "All jobs", "reason": f"{reason} Stopped: {', '.join(stopped) or 'nothing was running'}.", "url": crm_url("/settings/migration")}}, now)
     await session.commit()
     return await overview(session, actor)

@@ -42833,6 +42833,28 @@
         ]
       }
     },
+    "/api/v2/migration/stop-all": {
+      "post": {
+        "description": "The first step of a rollback. Each job can be resumed on its own afterwards.",
+        "operationId": "stop_all_migration_jobs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stop All Migration Jobs",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
     "/api/v2/migration/unmatched/{row_id}/discard": {
       "post": {
         "operationId": "discard_unmatched_row",

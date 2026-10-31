@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 
 from gtm.modules.intent import alerts, payload as intent_payload, results as intent_results
 from gtm.modules.intent.models import IntentAlertRecord
-from gtm.modules.migration import journal, service
+from gtm.modules.migration import baseline, journal, service
 from gtm.modules.migration.models import MigrationJobRecord
 from gtm.modules.migration.schemas import MigrationSettingsChange, SnapshotConfirm
 from gtm.modules.notifications import rules as notification_rules
@@ -103,7 +103,10 @@ async def test_nothing_starts_until_the_snapshot_is_confirmed(db_session):
     view = await service.confirm_snapshot(db_session, admin, SnapshotConfirm(note="Azure backup, 21:00 PT"), NOW)
     jobs = {job.key: job for job in view.jobs}
     assert view.snapshot_note == "Azure backup, 21:00 PT" and jobs["M0"].status == "done" and jobs["M1"].status == "done" and jobs["M2"].status == "running"
-    assert set(jobs["M0"].counts) == {"companies", "contacts", "deals", "activities"}
+    assert set(jobs["M0"].counts) == {"companies", "contacts", "deals", "deal_contacts", "activities", "meetings", "call_recordings", "tasks", "outreach_sequences", "users"}
+    # The dump's counts are the baseline, shown beside what's there.
+    assert jobs["M0"].report["baseline_from"] == "beacon-prod-20261031-080532Z.dump"
+    assert jobs["M0"].report["baseline"]["contacts"]["expected"] == 6967 and jobs["M0"].report["baseline"]["contacts"]["found"] == jobs["M0"].counts["contacts"]
     with pytest.raises(Conflict, match="already"):
         await service.confirm_snapshot(db_session, admin, SnapshotConfirm(note="Again"), NOW)
 
@@ -139,6 +142,24 @@ async def test_a_job_stops_and_resumes(db_session):
     assert next(item for item in view.jobs if item.key == "M3").can_resume and job.stop_reason == "Stopped by Rakesh V."
     await service.resume(db_session, admin, "M3", NOW)
     assert job.status == "running" and job.stop_reason is None
+
+
+async def test_stop_all_stops_everything_still_to_come_and_tells_rakesh_and_dk(db_session):
+    admin = await actor_of(db_session)
+    await service.confirm_snapshot(db_session, admin, SnapshotConfirm(note="Backup"), NOW)
+    view = await service.stop_all(db_session, admin, NOW)
+    jobs = {job.key: job for job in view.jobs}
+    assert (jobs["M0"].status, jobs["M1"].status) == ("done", "done")
+    assert {key for key, job in jobs.items() if job.status == "stopped"} == {"M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10"}
+    assert jobs["M3"].stop_reason == "Rakesh V stopped all jobs." and jobs["M3"].can_resume
+    sends = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "migration.stopped"))).all()
+    assert {person for send in sends for person in send.recipients} == {"rakesh@beacon.li", "dk@beacon.li"}
+
+
+def test_the_baseline_is_the_verified_dump():
+    assert baseline.DUMP_BYTES == 50643866 and baseline.DUMP_ALEMBIC == "155" and len(baseline.EXPECTED) == 10
+    assert baseline.compare({"contacts": 7000})["contacts"] == {"expected": 6967, "found": 7000, "difference": 33}
+    assert "contact_ownership_backup_121" in baseline.KEPT_BACKUP_TABLES
 
 
 async def test_the_stop_lines_can_be_changed(db_session):

@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobView, MeRead, MigrationOverview } from "@/shared/api/generated/model";
 import { MigrationSection } from "./MigrationSection";
 
-const api = vi.hoisted(() => ({ data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn(), invalidateQueries: vi.fn(), settings: vi.fn(), preview: vi.fn(), importSheet: vi.fn(), sheetsIn: vi.fn(), retry: vi.fn(), discard: vi.fn(), map: vi.fn(), retryAccount: vi.fn(), accept: vi.fn(), linkedin: vi.fn() }));
+const api = vi.hoisted(() => ({ data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn(), invalidateQueries: vi.fn(), settings: vi.fn(), preview: vi.fn(), importSheet: vi.fn(), sheetsIn: vi.fn(), retry: vi.fn(), discard: vi.fn(), map: vi.fn(), retryAccount: vi.fn(), accept: vi.fn(), linkedin: vi.fn(), stopAll: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData, invalidateQueries: api.invalidateQueries }) }));
 vi.mock("@/features/prospects/AccountSearch", () => ({ AccountSearch: ({ onPick }: { onPick: (account: { id: string }) => void }) => <button onClick={() => onPick({ id: "c1" })}>Acme</button> }));
 vi.mock("@/shared/api/generated/migration/migration", () => ({
   useGetMigration: () => ({ data: api.data, isLoading: false, error: null }),
   changeMigrationSettings: api.settings,
+  stopAllMigrationJobs: api.stopAll,
   saveMigrationLinkedin: api.linkedin,
   retryMigrationAccount: api.retryAccount,
   acceptMigrationDomain: api.accept,
@@ -36,7 +37,7 @@ const page = () => render(<MigrationSection canEdit me={{} as MeRead} />);
 
 describe("Settings: Migration", () => {
   beforeEach(() => {
-    for (const mock of [api.confirm, api.start, api.stop, api.resume, api.undo, api.setQueryData, api.settings, api.preview, api.importSheet, api.sheetsIn, api.retry, api.discard, api.map, api.retryAccount, api.accept, api.linkedin]) mock.mockReset();
+    for (const mock of [api.confirm, api.start, api.stop, api.resume, api.undo, api.setQueryData, api.settings, api.preview, api.importSheet, api.sheetsIn, api.retry, api.discard, api.map, api.retryAccount, api.accept, api.linkedin, api.stopAll]) mock.mockReset();
     api.data = overview();
   });
 
@@ -180,5 +181,21 @@ describe("Settings: Migration", () => {
     expect(screen.getByText("Not finished: M3.")).toBeTruthy();
     expect(screen.getByLabelText("True")).toBeTruthy();
     expect(screen.getByLabelText("Not yet")).toBeTruthy();
+  });
+
+  it("shows M0's counts against the dump, how long a job took, and asks before stopping everything", async () => {
+    api.stopAll.mockResolvedValue(overview());
+    api.data = overview({
+      snapshot_confirmed_at: "2026-10-31T10:00:00Z",
+      jobs: [job({ key: "M0", report: { baseline: { contacts: { expected: 6967, found: 7000, difference: 33 } } } }), job({ key: "M3", started_at: "2026-10-31T10:00:00Z", finished_at: "2026-10-31T10:05:00Z" })],
+    });
+    page();
+    expect(screen.getByText("6967")).toBeTruthy();
+    expect(screen.getByText("33")).toBeTruthy();
+    expect(screen.getByText(/in 5 minutes/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop all jobs" }));
+    expect(api.stopAll).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop all jobs" }));
+    await waitFor(() => expect(api.stopAll).toHaveBeenCalled());
   });
 });

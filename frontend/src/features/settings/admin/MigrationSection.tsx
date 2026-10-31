@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { JobView, MigrationOverview } from "@/shared/api/generated/model";
 import {
-  changeMigrationSettings, confirmMigrationSnapshot, getGetMigrationQueryKey, resumeMigrationJob, startMigrationStudioRuns, stopMigrationJob, undoMigrationBatch, useGetMigration,
+  changeMigrationSettings, confirmMigrationSnapshot, getGetMigrationQueryKey, resumeMigrationJob, startMigrationStudioRuns, stopAllMigrationJobs, stopMigrationJob, undoMigrationBatch, useGetMigration,
 } from "@/shared/api/generated/migration/migration"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime } from "@/shared/lib/format";
@@ -31,6 +31,14 @@ const countsLine = (counts: Record<string, unknown>) =>
     .filter(([, value]) => typeof value === "number" && value !== 0)
     .map(([key, value]) => `${key.replace(/_/g, " ")}: ${String(value)}`)
     .join(", ");
+
+/** How long a job took, for the rehearsal's notes (spec 31.15). */
+function took(job: JobView): string | null {
+  if (!job.started_at || !job.finished_at) return null;
+  const seconds = Math.round((new Date(job.finished_at).getTime() - new Date(job.started_at).getTime()) / 1000);
+  if (seconds <= 0) return null;
+  return seconds < 90 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`;
+}
 
 function JobRow({ job, onAct }: { job: JobView; onAct: (work: () => Promise<MigrationOverview>) => void }) {
   const status = STATUS[job.status] ?? STATUS.not_started;
@@ -61,7 +69,7 @@ function JobRow({ job, onAct }: { job: JobView; onAct: (work: () => Promise<Migr
       {done ? <p className="text-xs break-words text-fg">{done}</p> : null}
       {job.stop_reason ? <p className="text-xs break-words text-danger">{job.stop_reason}</p> : null}
       <JobReport job={job} />
-      {job.finished_at ? <p className="text-xs text-fg-muted">Finished {formatDateTime(job.finished_at)}</p> : job.started_at ? <p className="text-xs text-fg-muted">Started {formatDateTime(job.started_at)}</p> : null}
+      {job.finished_at ? <p className="text-xs text-fg-muted">Finished {formatDateTime(job.finished_at)}{took(job) ? `, in ${took(job)}` : ""}</p> : job.started_at ? <p className="text-xs text-fg-muted">Started {formatDateTime(job.started_at)}</p> : null}
     </li>
   );
 }
@@ -99,6 +107,7 @@ export function MigrationSection(_props: SectionProps) {
   const [note, setNote] = useState("");
   const [undoing, setUndoing] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [stoppingAll, setStoppingAll] = useState(false);
   const [busy, setBusy] = useState(false);
   if (query.isLoading) return <Skeleton className="h-96" />;
   if (query.error || !query.data) return <ErrorState title="The migration didn't load" />;
@@ -110,6 +119,7 @@ export function MigrationSection(_props: SectionProps) {
       if (done) toast.success(done);
       setUndoing(null);
       setStarting(false);
+      setStoppingAll(false);
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "That didn't work");
     } finally {
@@ -183,6 +193,30 @@ export function MigrationSection(_props: SectionProps) {
           <p className="px-4 py-3 text-sm text-fg-muted">Nothing's been changed yet.</p>
         )}
       </SettingsCard>
+      {confirmed ? (
+        <div className="flex justify-end">
+          <Button variant="ghost" className="text-danger" disabled={busy} onClick={() => setStoppingAll(true)}>
+            Stop all jobs
+          </Button>
+        </div>
+      ) : null}
+      <Dialog
+        open={stoppingAll}
+        onOpenChange={setStoppingAll}
+        title="Stop every job?"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setStoppingAll(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" disabled={busy} onClick={() => void act(() => stopAllMigrationJobs(), "All jobs stopped")}>
+              Stop all jobs
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-fg">Nothing new starts, and Rakesh and DK get an email. Runs already in Studio finish. Each job can be resumed on its own.</p>
+      </Dialog>
       <Dialog
         open={undoing !== null}
         onOpenChange={(open) => !open && setUndoing(null)}

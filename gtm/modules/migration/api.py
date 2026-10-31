@@ -127,3 +127,9 @@ async def revisit_agency_account(row_id: uuid.UUID, body: RevisitAgencyAccount, 
 @router.put("/linkedin", response_model=MigrationOverview)
 async def save_migration_linkedin(body: LinkedInSetup, session: DbSession, actor: CurrentActor) -> MigrationOverview:
     return await service.save_linkedin(session, actor, body, utc_now_naive())
+
+
+@router.post("/stop-all", response_model=MigrationOverview)
+async def stop_all_migration_jobs(session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    """The first step of a rollback. Each job can be resumed on its own afterwards."""
+    return await service.stop_all(session, actor, utc_now_naive())

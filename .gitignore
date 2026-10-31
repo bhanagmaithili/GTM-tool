@@ -64,3 +64,7 @@ scripts/prod-repair/review-*/
 # dev-server start. Two had been committed; they are build output, not source.
 frontend/vite.config.ts.timestamp-*.mjs
 frontend/dist-extension/
+
+# Production backups hold customer data, and only live in their Drive folder (spec 31.15).
+*.dump
+beacon-prod-*.txt

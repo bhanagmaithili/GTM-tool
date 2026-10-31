@@ -1215,6 +1215,77 @@ export const useStartMigrationStudioRuns = <TError = unknown,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The first step of a rollback. Each job can be resumed on its own afterwards.
+ * @summary Stop All Migration Jobs
+ */
+export const getStopAllMigrationJobsUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/stop-all`
+}
+
+export const stopAllMigrationJobs = async ( options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getStopAllMigrationJobsUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getStopAllMigrationJobsMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAllMigrationJobs>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof stopAllMigrationJobs>>, TError,void, TContext> => {
+
+const mutationKey = ['stopAllMigrationJobs'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stopAllMigrationJobs>>, void> = () => {
+          
+
+          return  stopAllMigrationJobs(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StopAllMigrationJobsMutationResult = NonNullable<Awaited<ReturnType<typeof stopAllMigrationJobs>>>
+    
+    export type StopAllMigrationJobsMutationError = unknown
+
+    /**
+ * @summary Stop All Migration Jobs
+ */
+export const useStopAllMigrationJobs = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAllMigrationJobs>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof stopAllMigrationJobs>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getStopAllMigrationJobsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Discard Unmatched Row
  */
 export const getDiscardUnmatchedRowUrl = (rowId: string,) => {

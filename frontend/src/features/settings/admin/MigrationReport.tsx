@@ -18,12 +18,38 @@ export function JobReport({ job }: { job: JobView }) {
   const groups = (job.report.largest_groups ?? []) as LargeGroup[];
   const shared = (job.report.shared_list ?? []) as string[];
   const reasons = (job.report.left_out_by_reason ?? {}) as Record<string, number>;
+  const baseline = (job.report.baseline ?? {}) as Record<string, { expected: number; found: number; difference: number }>;
   const columns = reps.length ? ["name", ...Object.keys(reps[0]).filter((key) => key !== "name")] : [];
-  if (!reps.length && !groups.length && !shared.length && !Object.keys(reasons).length) return null;
+  if (!reps.length && !groups.length && !shared.length && !Object.keys(reasons).length && !Object.keys(baseline).length) return null;
   return (
     <details className="text-xs text-fg-muted">
       <summary className="cursor-pointer">Details</summary>
       <div className="mt-2 flex flex-col gap-3">
+        {Object.keys(baseline).length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr>
+                  {["Table", "In the dump", "Now", "Difference"].map((heading) => (
+                    <th key={heading} className="pr-3 font-medium whitespace-nowrap">
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(baseline).map(([table, row]) => (
+                  <tr key={table}>
+                    <td className="pr-3 whitespace-nowrap">{words(table)}</td>
+                    <td className="pr-3 tabular-nums">{row.expected}</td>
+                    <td className="pr-3 tabular-nums">{row.found}</td>
+                    <td className="pr-3 tabular-nums">{row.difference}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
         {reps.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left">
