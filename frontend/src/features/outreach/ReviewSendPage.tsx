@@ -13,6 +13,7 @@ import { formatNumber } from "@/shared/lib/format";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, Tag, toast } from "@/shared/ui";
 import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
 import { DraftRow } from "./DraftRow";
+import { PausedCampaigns } from "./PausedCampaigns";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -98,7 +99,7 @@ export default function ReviewSendPage() {
     />
   );
 
-  const nothing = data && !data.starts.length && !data.finished.length && !data.replies.length && !data.due_today.length && !data.overdue.length && !data.approved.length && !data.upcoming.length && !data.sent_today.length;
+  const nothing = data && !data.paused.length && !data.starts.length && !data.finished.length && !data.replies.length && !data.due_today.length && !data.overdue.length && !data.approved.length && !data.upcoming.length && !data.sent_today.length;
   return (
     <Page>
       <PageHeader
@@ -137,6 +138,7 @@ export default function ReviewSendPage() {
               </p>
             ) : null}
             <CampaignStarts starts={data.starts} onChanged={refresh} />
+            <PausedCampaigns paused={data.paused} onChanged={refresh} />
             {data.waiting_for_room ? <p className="text-xs text-fg-muted">{formatNumber(data.waiting_for_room)} waiting for room in your day. They start on their own as your inboxes free up.</p> : null}
             <Section title="Replies to answer" count={data.replies.length}>
               {data.replies.map((card) => row(card))}

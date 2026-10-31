@@ -49,3 +49,11 @@ START_ACTION = "start_campaign"
 FINISHED_ACTION = "campaign_finished"
 SIGNAL_ACTION = "add_signal_touch"
 TASK_SOURCE = "outreach"
+
+# Why a rep paused a campaign (spec 30.2).
+PAUSE_REASONS: dict[str, str] = {
+    "replied_handling_personally": "Replied, handling it personally", "replied_not_now": "Replied: not now", "replied_not_interested": "Replied: not interested", "meeting_booked": "Meeting booked",
+    "in_active_conversation_elsewhere": "In conversation elsewhere", "wrong_person": "Wrong person", "referred_to_someone_else": "Referred to someone else", "contact_left_company": "Left the company",
+    "account_on_hold": "Account on hold", "do_not_contact": "Do not contact", "other": "Other",
+}  # fmt: skip
+RESUME_ACTION = "resume_campaign"

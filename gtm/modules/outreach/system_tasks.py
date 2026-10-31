@@ -19,7 +19,7 @@ tasks = table(
 
 
 async def add(
-    session: AsyncSession, *, action: str, title: str, description: str | None, entity_type: str, entity_id: uuid.UUID, assigned_to: uuid.UUID | None, payload: dict[str, Any], system_key: str, now: datetime, enrollment_id: uuid.UUID | None = None
+    session: AsyncSession, *, action: str, title: str, description: str | None, entity_type: str, entity_id: uuid.UUID, assigned_to: uuid.UUID | None, payload: dict[str, Any], system_key: str, now: datetime, enrollment_id: uuid.UUID | None = None, due_at: datetime | None = None
 ) -> uuid.UUID | None:  # fmt: skip
     """One open task per key, however many times this is asked for."""
     if await session.scalar(select(tasks.c.id).where(tasks.c.system_key == system_key, tasks.c.status == "open").limit(1)):
@@ -27,7 +27,7 @@ async def add(
     task_id = uuid.uuid4()
     await session.execute(tasks.insert().values(
         id=task_id, entity_type=entity_type, entity_id=entity_id, task_type="system", title=title[:500], description=description, status="open", priority="medium", source=TASK_SOURCE, recommended_action=action, action_payload=payload,
-        system_key=system_key, due_at=now, enrollment_id=enrollment_id, assigned_to_id=assigned_to, created_at=now, updated_at=now,
+        system_key=system_key, due_at=due_at or now, enrollment_id=enrollment_id, assigned_to_id=assigned_to, created_at=now, updated_at=now,
     ))  # fmt: skip
     return task_id
 

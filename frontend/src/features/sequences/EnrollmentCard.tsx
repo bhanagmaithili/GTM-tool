@@ -12,6 +12,7 @@ import type { TouchChannel } from "./LogTouchDialog";
 import { ReviewEmailDialog } from "./ReviewEmailDialog";
 import { RunRow } from "./RunRow";
 import { useRefreshSequences } from "./useRefreshSequences";
+import { PauseCampaignDialog, ResumeCampaignDialog } from "@/features/outreach/PauseDialogs";
 
 interface Props {
   enrollment: EnrollmentView;
@@ -25,6 +26,8 @@ interface Props {
 export function EnrollmentCard({ enrollment: e, prospectId, now, onCallStep, onTouchStep }: Props) {
   const refreshSequences = useRefreshSequences();
   const [reviewing, setReviewing] = useState<string | null>(null);
+  const [pausing, setPausing] = useState(false);
+  const [resuming, setResuming] = useState(false);
   const refresh = () => refreshSequences({ prospectId, sequenceId: e.sequence_id });
   const options = { mutation: { onSuccess: refresh, onError: (error: unknown) => toast.error(isApiError(error) ? error.message : "That didn't work") } };
   const pause = usePauseEnrollment(options);
@@ -38,6 +41,27 @@ export function EnrollmentCard({ enrollment: e, prospectId, now, onCallStep, onT
 
   return (
     <div className="rounded-lg border border-line">
+      {pausing ? (
+        <PauseCampaignDialog
+          target={{ enrollmentId: e.id, name: "this person" }}
+          onClose={() => setPausing(false)}
+          onDone={() => {
+            setPausing(false);
+            refresh();
+          }}
+        />
+      ) : null}
+      {resuming && e.campaign_pause_id ? (
+        <ResumeCampaignDialog
+          pauseId={e.campaign_pause_id}
+          name="this person"
+          onClose={() => setResuming(false)}
+          onDone={() => {
+            setResuming(false);
+            refresh();
+          }}
+        />
+      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-line-subtle px-4 py-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -56,7 +80,17 @@ export function EnrollmentCard({ enrollment: e, prospectId, now, onCallStep, onT
         </div>
         {open ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            {e.status === "active" ? (
+            {e.reviewed ? (
+              e.status === "active" ? (
+                <Button size="sm" disabled={busy} onClick={() => setPausing(true)}>
+                  <Pause /> Pause campaign
+                </Button>
+              ) : e.campaign_pause_id ? (
+                <Button size="sm" disabled={busy} onClick={() => setResuming(true)}>
+                  <Play /> Resume
+                </Button>
+              ) : null
+            ) : e.status === "active" ? (
               <Button size="sm" disabled={busy} onClick={() => pause.mutate({ enrollmentId: e.id }, { onSuccess: () => toast.success("Paused") })}>
                 <Pause /> Pause
               </Button>

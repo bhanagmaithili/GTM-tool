@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Radar, ArrowLeft, BrainCircuit, ChevronRight, Combine, Copy, ExternalLink, Flag, ListPlus, MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Radar, ArrowLeft, BrainCircuit, ChevronRight, Combine, Copy, ExternalLink, Flag, ListPlus, MoreHorizontal, Pause, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model";
@@ -10,6 +11,7 @@ import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger
 import { useCheckIntent } from "@/features/intent/useCheckIntent";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
+import { PauseCampaignDialog } from "@/features/outreach/PauseDialogs";
 import type { AccountDialog } from "./AccountDialogs";
 import { dispositionColor, labelFor, laneColor, statusColor, tierColor } from "./labels";
 
@@ -28,6 +30,7 @@ interface Props {
 
 /** Who the account is, how well it fits, where it stands, and what you can do with it. */
 export function AccountHeader({ account, options, canEdit, canMerge, canDelete, backTo, onChangeStatus, onEditAll, onResearch, onDialog }: Props) {
+  const [pausingAll, setPausingAll] = useState(false);
   const checking = useCheckIntent();
   const queryClient = useQueryClient();
   const enrich = useEnrichAccount({
@@ -132,6 +135,9 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                   <MenuItem disabled={enrich.isPending} onSelect={() => enrich.mutate({ accountId: account.id })}>
                     <RefreshCw /> Enrich from Apollo (1 credit)
                   </MenuItem>
+                  <MenuItem onSelect={() => setPausingAll(true)}>
+                    <Pause /> Pause all campaigns
+                  </MenuItem>
                   <MenuItem onSelect={() => onDialog("sequence")}>
                     <ListPlus /> Add everyone to a sequence
                   </MenuItem>
@@ -160,6 +166,7 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
           </Menu>
         </div>
       </div>
+      {pausingAll ? <PauseCampaignDialog target={{ companyId: account.id, name: account.name }} onClose={() => setPausingAll(false)} onDone={() => setPausingAll(false)} /> : null}
     </header>
   );
 }

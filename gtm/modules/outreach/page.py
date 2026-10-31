@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
-from gtm.modules.outreach import campaign, capacity
+from gtm.modules.outreach import campaign, capacity, pauses
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, ReviewPage
 from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, OPEN_DRAFT, SHOWN_UPCOMING
@@ -38,7 +38,7 @@ def _select():
 def _card(row: Any, totals: dict[uuid.UUID, int]) -> DraftCard:
     draft, enrollment, contact, account, run, step, sequence, inbox_email = row
     return DraftCard(
-        id=draft.id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, step_total=totals.get(enrollment.version_id, 0), goal=step.goal if step is not None else None, sequence_name=sequence.name, status=draft.status,
+        id=draft.id, enrollment_id=draft.enrollment_id, channel=draft.channel, channel_label=CHANNEL_LABELS.get(draft.channel, draft.channel), step_index=draft.step_index, step_total=totals.get(enrollment.version_id, 0), goal=step.goal if step is not None else None, sequence_name=sequence.name, status=draft.status,
         thread=draft.thread, subject=draft.subject, body=draft.body, ps_line=draft.ps_line, edited=draft.edited, updated_with_signal=draft.updated_with_signal, drafting=draft.drafting_run_id is not None, error=draft.error, opened=draft.opened_at is not None,
         due_at=run.due_at if run is not None else draft.created_at, approved_at=draft.approved_at, scheduled_for=draft.scheduled_for, sent_at=draft.sent_at, hold_reason=draft.hold_reason, task_id=run.task_id if run is not None else None,
         send_via=draft.send_via, inbox_email=inbox_email, capacity_wait=draft.capacity_wait, send_note=draft.send_note, bounced=draft.bounced_at is not None,
@@ -110,6 +110,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     conf = await engine.settings(session)
     able = await capacity.daily_capacity(session, rep, conf, now)
     return ReviewPage(
+        paused=await pauses.open_for_rep(session, rep),
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=await campaign.starts_for(session, actor, rep), finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
         approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals) for row in sent], waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip

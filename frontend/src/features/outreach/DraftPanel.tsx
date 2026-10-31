@@ -8,6 +8,7 @@ import {
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { Button, Field, Input, Kbd, Popover, PopoverContent, PopoverTrigger, Skeleton, Textarea, toast } from "@/shared/ui";
+import { PauseCampaignButton } from "./PauseCampaignButton";
 import { roleLabel } from "./roleLabel";
 import { SendManually } from "./SendManually";
 
@@ -251,6 +252,7 @@ export function DraftPanel({ card, readOnly, onDone, onChanged, onCall }: Props)
                 <RefreshCw aria-hidden className="size-3.5" /> Try again
               </Button>
             ) : null}
+            {card.status !== "sent" ? <PauseCampaignButton enrollmentId={card.enrollment_id} name={card.contact.name} account={card.account ? { id: card.account.id, name: card.account.name } : undefined} disabled={busy} onChanged={onDone} /> : null}
             {card.status === "draft" || card.status === "held" || card.status === "failed" ? (
               <>
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => skipOutreachDraft(card.id), "It wasn't skipped", onDone)}>

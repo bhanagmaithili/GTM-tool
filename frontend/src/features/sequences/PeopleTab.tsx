@@ -30,7 +30,7 @@ const FILTERS = [
 ] as const;
 type Filter = (typeof FILTERS)[number]["value"];
 
-function RowActions({ row, onDone }: { row: PersonRow; onDone: () => void }) {
+function RowActions({ row, reviewed, onDone }: { row: PersonRow; reviewed: boolean; onDone: () => void }) {
   const options = { mutation: { onSuccess: onDone, onError: (error: unknown) => toast.error(isApiError(error) ? error.message : "That didn't work") } };
   const pause = usePauseEnrollment(options);
   const resume = useResumeEnrollment(options);
@@ -45,7 +45,7 @@ function RowActions({ row, onDone }: { row: PersonRow; onDone: () => void }) {
         </Button>
       </MenuTrigger>
       <MenuContent>
-        {row.status === "active" ? (
+        {reviewed ? null : row.status === "active" ? (
           <MenuItem onSelect={() => pause.mutate({ enrollmentId: row.enrollment_id }, { onSuccess: () => toast.success(`Paused ${name}`) })}>
             <Pause /> Pause
           </MenuItem>
@@ -131,9 +131,9 @@ export function PeopleTab({ detail, onEnroll }: { detail: SequenceDetail; onEnro
         },
       },
       { id: "added", header: "Added", cell: ({ row: { original: r } }) => <span className="text-fg-muted">{formatRelative(r.enrolled_at, now)}</span> },
-      { id: "actions", header: "", meta: { className: "w-10" }, cell: ({ row: { original: r } }) => <RowActions row={r} onDone={refresh} /> },
+      { id: "actions", header: "", meta: { className: "w-10" }, cell: ({ row: { original: r } }) => <RowActions row={r} reviewed={Boolean(detail.reviewed)} onDone={refresh} /> },
     ],
-    [now, refresh],
+    [now, refresh, detail.reviewed],
   );
 
   return (

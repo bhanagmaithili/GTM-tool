@@ -1,0 +1,42 @@
+"""Pausing a campaign by hand. Reps do this from the contact, the Review & send card or the account (spec 30.1)."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter
+
+from gtm.modules.outreach import pauses
+from gtm.modules.outreach.schemas import KeepPausedBody, PauseAllResult, PauseBody, PauseView, ResumeBody
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Unprocessable
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/outreach", tags=["outreach"])
+
+
+@router.post("/enrollments/{enrollment_id}/pause", response_model=PauseView)
+async def pause_campaign(enrollment_id: uuid.UUID, body: PauseBody, session: DbSession, actor: CurrentActor) -> PauseView:
+    return await pauses.pause_one(session, actor, enrollment_id, body, utc_now_naive())
+
+
+@router.post("/accounts/{company_id}/pause-all", response_model=PauseAllResult)
+async def pause_all_campaigns(company_id: uuid.UUID, body: PauseBody, session: DbSession, actor: CurrentActor) -> PauseAllResult:
+    return await pauses.pause_account(session, actor, company_id, body, utc_now_naive())
+
+
+@router.post("/pauses/{pause_id}/resume", response_model=PauseView)
+async def resume_campaign(pause_id: uuid.UUID, body: ResumeBody, session: DbSession, actor: CurrentActor) -> PauseView:
+    return await pauses.resume(session, actor, pause_id, body, utc_now_naive())
+
+
+@router.post("/pauses/{pause_id}/keep-paused", response_model=PauseView)
+async def keep_campaign_paused(pause_id: uuid.UUID, body: KeepPausedBody, session: DbSession, actor: CurrentActor) -> PauseView:
+    return await pauses.keep_paused(session, actor, pause_id, body.resume_on, utc_now_naive())
+
+
+@router.get("/pauses", response_model=list[PauseView])
+async def list_campaign_pauses(session: DbSession, _actor: CurrentActor, contact_id: uuid.UUID | None = None, company_id: uuid.UUID | None = None) -> list[PauseView]:
+    if not contact_id and not company_id:
+        raise Unprocessable("Say which contact or account.")
+    return await pauses.list_for(session, contact_id=contact_id, company_id=company_id)

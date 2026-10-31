@@ -7,6 +7,7 @@
 import type { DraftCard } from './draftCard';
 import type { FinishedCampaign } from './finishedCampaign';
 import type { ReviewPageInboxNote } from './reviewPageInboxNote';
+import type { PauseView } from './pauseView';
 import type { PersonRef } from './personRef';
 import type { CampaignStart } from './campaignStart';
 
@@ -18,6 +19,7 @@ export interface ReviewPage {
   /** Why this rep's campaign email can't go, when none of their inboxes can send. */
   inbox_note?: ReviewPageInboxNote;
   overdue: DraftCard[];
+  paused: PauseView[];
   rep: PersonRef;
   replies: DraftCard[];
   sent_today: DraftCard[];

@@ -4,6 +4,7 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EnrollmentViewCampaignPauseId } from './enrollmentViewCampaignPauseId';
 import type { EnrollmentViewPauseReason } from './enrollmentViewPauseReason';
 import type { EnrollmentViewPausedUntil } from './enrollmentViewPausedUntil';
 import type { EnrollmentViewRepliedAt } from './enrollmentViewRepliedAt';
@@ -15,12 +16,14 @@ import type { EnrollmentViewStopReason } from './enrollmentViewStopReason';
 import type { EnrollmentViewVersion } from './enrollmentViewVersion';
 
 export interface EnrollmentView {
+  campaign_pause_id?: EnrollmentViewCampaignPauseId;
   enrolled_at: string;
   id: string;
   pause_reason: EnrollmentViewPauseReason;
   paused_until: EnrollmentViewPausedUntil;
   replied_at: EnrollmentViewRepliedAt;
   reply_tone: EnrollmentViewReplyTone;
+  reviewed?: boolean;
   runs: RunView[];
   sender: EnrollmentViewSender;
   sequence_id: string;

@@ -196,6 +196,9 @@ class EnrollmentView(BaseModel):
     stop_label: str | None
     paused_until: UtcDatetime | None
     pause_reason: str | None
+    # A reviewed campaign is paused and resumed with a reason (spec 30), through this.
+    reviewed: bool = False
+    campaign_pause_id: uuid.UUID | None = None
     sender: PersonRef | None
     enrolled_at: UtcDatetime
     replied_at: UtcDatetime | None

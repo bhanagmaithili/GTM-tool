@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
@@ -31,6 +31,7 @@ class DraftAccount(BaseModel):
 
 class DraftCard(BaseModel):
     id: uuid.UUID
+    enrollment_id: uuid.UUID
     channel: str
     channel_label: str
     step_index: int | None = Field(description="None for a signal touch, which sits outside the schedule.")
@@ -108,9 +109,65 @@ class FinishedCampaign(BaseModel):
     company_name: str | None
 
 
+PauseReason = Literal[
+    "replied_handling_personally", "replied_not_now", "replied_not_interested", "meeting_booked", "in_active_conversation_elsewhere", "wrong_person", "referred_to_someone_else", "contact_left_company", "account_on_hold", "do_not_contact", "other",
+]  # fmt: skip
+
+
+class PauseBody(BaseModel):
+    reason: PauseReason
+    comment: str = Field(min_length=15, max_length=2000, description="What exactly happened. It goes on the timeline and to the agents.")
+    resume_on: date | None = None
+
+    @field_validator("comment")
+    @classmethod
+    def _real_comment(cls, value: str) -> str:
+        if len(value.strip()) < 15:
+            raise ValueError("Say what happened, in at least 15 characters.")
+        return value
+
+
+class ResumeBody(BaseModel):
+    comment: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("comment")
+    @classmethod
+    def _real_comment(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Say why it's starting again.")
+        return value
+
+
+class KeepPausedBody(BaseModel):
+    resume_on: date | None = None
+
+
+class PauseView(BaseModel):
+    id: uuid.UUID
+    enrollment_id: uuid.UUID
+    contact_id: uuid.UUID
+    contact_name: str
+    company_id: uuid.UUID | None
+    company_name: str | None
+    rep_name: str | None
+    reason: str
+    reason_label: str
+    comment: str
+    resume_on: date | None
+    created_at: UtcDatetime
+    resumed_at: UtcDatetime | None
+    resume_comment: str | None
+
+
+class PauseAllResult(BaseModel):
+    paused: int
+    skipped: int
+
+
 class ReviewPage(BaseModel):
     rep: PersonRef
     can_choose_rep: bool
+    paused: list[PauseView]
     starts: list[CampaignStart]
     finished: list[FinishedCampaign]
     replies: list[DraftCard]

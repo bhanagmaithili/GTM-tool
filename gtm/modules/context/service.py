@@ -18,6 +18,7 @@ from gtm.modules.deals import stage_notes
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.intent.models import IntentSignalRecord
+from gtm.modules.outreach import pause_notes
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospect_runs.payload import latest_research
 from gtm.modules.prospects.models import ProspectRecord
@@ -172,6 +173,7 @@ async def _build(session: AsyncSession, company: AccountRecord | None, contact: 
         "events": await _events(session, company.id) if company is not None else [],
         "touches": parts["touches"],
         "drafts": await _drafts(session, contact_ids),
+        "pauses": await pause_notes.for_context(session, contact_ids),
         "replies": parts["replies"],
         "calls": parts["calls"],
         "engagement": [],

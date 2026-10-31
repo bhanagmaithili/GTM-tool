@@ -38,12 +38,12 @@ vi.mock("@/shared/api/generated/outreach/outreach", () => ({
 }));
 
 const card = (fields: Partial<DraftCard> = {}): DraftCard => ({
-  id: "d1", channel: "email", channel_label: "Email", step_index: 2, step_total: 10, goal: "Their pain, and one signal", sequence_name: "Beacon 19-day", status: "draft", thread: "new", subject: "Quick question", body: "Hello Dana", ps_line: "P.S. no thanks", edited: false, updated_with_signal: false, drafting: false, error: null, opened: false,
+  id: "d1", enrollment_id: "e1", channel: "email", channel_label: "Email", step_index: 2, step_total: 10, goal: "Their pain, and one signal", sequence_name: "Beacon 19-day", status: "draft", thread: "new", subject: "Quick question", body: "Hello Dana", ps_line: "P.S. no thanks", edited: false, updated_with_signal: false, drafting: false, error: null, opened: false,
   due_at: "2026-10-31T15:00:00Z", approved_at: null, scheduled_for: null, sent_at: null, hold_reason: null, task_id: null, contact: { id: "c1", name: "Dana Lee", title: "VP Implementation", email: "dana@acme.com", email_sendable: true, phone: "+15550100", linkedin_url: "https://linkedin.com/in/dana", timezone: "America/Chicago", buying_role: "champion", why_this_person: "Runs implementation" },
   account: { id: "a1", name: "Acme", domain: "acme.com" }, ...fields,
 }); // prettier-ignore
 
-const page = (fields: Partial<ReviewPage> = {}): ReviewPage => ({ rep: { id: "u1", name: "Ada" }, can_choose_rep: false, starts: [], finished: [], replies: [], due_today: [], overdue: [], approved: [], upcoming: [], sent_today: [], waiting_for_room: 0, ...fields });
+const page = (fields: Partial<ReviewPage> = {}): ReviewPage => ({ rep: { id: "u1", name: "Ada" }, can_choose_rep: false, paused: [], starts: [], finished: [], replies: [], due_today: [], overdue: [], approved: [], upcoming: [], sent_today: [], waiting_for_room: 0, ...fields });
 
 function show() {
   render(

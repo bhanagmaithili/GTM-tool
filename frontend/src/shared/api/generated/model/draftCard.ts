@@ -37,6 +37,7 @@ export interface DraftCard {
   drafting: boolean;
   due_at: DraftCardDueAt;
   edited: boolean;
+  enrollment_id: string;
   error: DraftCardError;
   goal: DraftCardGoal;
   hold_reason: DraftCardHoldReason;

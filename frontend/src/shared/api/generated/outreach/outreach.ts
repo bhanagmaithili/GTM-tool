@@ -36,10 +36,16 @@ import type {
   HTTPValidationError,
   InboxChange,
   InboxesOverview,
+  KeepPausedBody,
+  ListCampaignPausesParams,
   ManualSend,
   OutreachSettings,
   OutreachSettingsView,
+  PauseAllResult,
+  PauseBody,
+  PauseView,
   RegenerateDraft,
+  ResumeBody,
   ReviewCount,
   ReviewPage,
   StartCampaign,
@@ -54,6 +60,78 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * @summary Pause All Campaigns
+ */
+export const getPauseAllCampaignsUrl = (companyId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/accounts/${companyId}/pause-all`
+}
+
+export const pauseAllCampaigns = async (companyId: string,
+    pauseBody: PauseBody, options?: RequestInit): Promise<PauseAllResult> => {
+  
+  return apiFetch<PauseAllResult>(getPauseAllCampaignsUrl(companyId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      pauseBody,)
+  }
+);}
+
+
+
+
+export const getPauseAllCampaignsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseAllCampaigns>>, TError,{companyId: string;data: PauseBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseAllCampaigns>>, TError,{companyId: string;data: PauseBody}, TContext> => {
+
+const mutationKey = ['pauseAllCampaigns'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseAllCampaigns>>, {companyId: string;data: PauseBody}> = (props) => {
+          const {companyId,data} = props ?? {};
+
+          return  pauseAllCampaigns(companyId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseAllCampaignsMutationResult = NonNullable<Awaited<ReturnType<typeof pauseAllCampaigns>>>
+    export type PauseAllCampaignsMutationBody = PauseBody
+    export type PauseAllCampaignsMutationError = HTTPValidationError
+
+    /**
+ * @summary Pause All Campaigns
+ */
+export const usePauseAllCampaigns = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseAllCampaigns>>, TError,{companyId: string;data: PauseBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pauseAllCampaigns>>,
+        TError,
+        {companyId: string;data: PauseBody},
+        TContext
+      > => {
+
+      const mutationOptions = getPauseAllCampaignsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Start Outreach Campaign
  */
 export const getStartOutreachCampaignUrl = (taskId: string,) => {
@@ -976,6 +1054,78 @@ export const useUnapproveOutreachDraft = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary Pause Campaign
+ */
+export const getPauseCampaignUrl = (enrollmentId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/enrollments/${enrollmentId}/pause`
+}
+
+export const pauseCampaign = async (enrollmentId: string,
+    pauseBody: PauseBody, options?: RequestInit): Promise<PauseView> => {
+  
+  return apiFetch<PauseView>(getPauseCampaignUrl(enrollmentId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      pauseBody,)
+  }
+);}
+
+
+
+
+export const getPauseCampaignMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseCampaign>>, TError,{enrollmentId: string;data: PauseBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseCampaign>>, TError,{enrollmentId: string;data: PauseBody}, TContext> => {
+
+const mutationKey = ['pauseCampaign'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseCampaign>>, {enrollmentId: string;data: PauseBody}> = (props) => {
+          const {enrollmentId,data} = props ?? {};
+
+          return  pauseCampaign(enrollmentId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseCampaignMutationResult = NonNullable<Awaited<ReturnType<typeof pauseCampaign>>>
+    export type PauseCampaignMutationBody = PauseBody
+    export type PauseCampaignMutationError = HTTPValidationError
+
+    /**
+ * @summary Pause Campaign
+ */
+export const usePauseCampaign = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseCampaign>>, TError,{enrollmentId: string;data: PauseBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pauseCampaign>>,
+        TError,
+        {enrollmentId: string;data: PauseBody},
+        TContext
+      > => {
+
+      const mutationOptions = getPauseCampaignMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Nurture brings them back in 90 days. Close leaves it there.
  * @summary Decide Finished Campaign
  */
@@ -1568,6 +1718,257 @@ export const useWaiveOutreachInboxWarmup = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getWaiveOutreachInboxWarmupMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary List Campaign Pauses
+ */
+export const getListCampaignPausesUrl = (params?: ListCampaignPausesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/outreach/pauses?${stringifiedParams}` : `/api/v2/outreach/pauses`
+}
+
+export const listCampaignPauses = async (params?: ListCampaignPausesParams, options?: RequestInit): Promise<PauseView[]> => {
+  
+  return apiFetch<PauseView[]>(getListCampaignPausesUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListCampaignPausesQueryKey = (params?: ListCampaignPausesParams,) => {
+    return [
+    `/api/v2/outreach/pauses`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListCampaignPausesQueryOptions = <TData = Awaited<ReturnType<typeof listCampaignPauses>>, TError = HTTPValidationError>(params?: ListCampaignPausesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCampaignPauses>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCampaignPausesQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCampaignPauses>>> = ({ signal }) => listCampaignPauses(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCampaignPauses>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCampaignPausesQueryResult = NonNullable<Awaited<ReturnType<typeof listCampaignPauses>>>
+export type ListCampaignPausesQueryError = HTTPValidationError
+
+
+export function useListCampaignPauses<TData = Awaited<ReturnType<typeof listCampaignPauses>>, TError = HTTPValidationError>(
+ params: undefined |  ListCampaignPausesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCampaignPauses>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCampaignPauses>>,
+          TError,
+          Awaited<ReturnType<typeof listCampaignPauses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCampaignPauses<TData = Awaited<ReturnType<typeof listCampaignPauses>>, TError = HTTPValidationError>(
+ params?: ListCampaignPausesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCampaignPauses>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCampaignPauses>>,
+          TError,
+          Awaited<ReturnType<typeof listCampaignPauses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCampaignPauses<TData = Awaited<ReturnType<typeof listCampaignPauses>>, TError = HTTPValidationError>(
+ params?: ListCampaignPausesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCampaignPauses>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Campaign Pauses
+ */
+
+export function useListCampaignPauses<TData = Awaited<ReturnType<typeof listCampaignPauses>>, TError = HTTPValidationError>(
+ params?: ListCampaignPausesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCampaignPauses>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCampaignPausesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Keep Campaign Paused
+ */
+export const getKeepCampaignPausedUrl = (pauseId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/pauses/${pauseId}/keep-paused`
+}
+
+export const keepCampaignPaused = async (pauseId: string,
+    keepPausedBody: KeepPausedBody, options?: RequestInit): Promise<PauseView> => {
+  
+  return apiFetch<PauseView>(getKeepCampaignPausedUrl(pauseId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      keepPausedBody,)
+  }
+);}
+
+
+
+
+export const getKeepCampaignPausedMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof keepCampaignPaused>>, TError,{pauseId: string;data: KeepPausedBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof keepCampaignPaused>>, TError,{pauseId: string;data: KeepPausedBody}, TContext> => {
+
+const mutationKey = ['keepCampaignPaused'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof keepCampaignPaused>>, {pauseId: string;data: KeepPausedBody}> = (props) => {
+          const {pauseId,data} = props ?? {};
+
+          return  keepCampaignPaused(pauseId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type KeepCampaignPausedMutationResult = NonNullable<Awaited<ReturnType<typeof keepCampaignPaused>>>
+    export type KeepCampaignPausedMutationBody = KeepPausedBody
+    export type KeepCampaignPausedMutationError = HTTPValidationError
+
+    /**
+ * @summary Keep Campaign Paused
+ */
+export const useKeepCampaignPaused = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof keepCampaignPaused>>, TError,{pauseId: string;data: KeepPausedBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof keepCampaignPaused>>,
+        TError,
+        {pauseId: string;data: KeepPausedBody},
+        TContext
+      > => {
+
+      const mutationOptions = getKeepCampaignPausedMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Resume Campaign
+ */
+export const getResumeCampaignUrl = (pauseId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/pauses/${pauseId}/resume`
+}
+
+export const resumeCampaign = async (pauseId: string,
+    resumeBody: ResumeBody, options?: RequestInit): Promise<PauseView> => {
+  
+  return apiFetch<PauseView>(getResumeCampaignUrl(pauseId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      resumeBody,)
+  }
+);}
+
+
+
+
+export const getResumeCampaignMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeCampaign>>, TError,{pauseId: string;data: ResumeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resumeCampaign>>, TError,{pauseId: string;data: ResumeBody}, TContext> => {
+
+const mutationKey = ['resumeCampaign'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resumeCampaign>>, {pauseId: string;data: ResumeBody}> = (props) => {
+          const {pauseId,data} = props ?? {};
+
+          return  resumeCampaign(pauseId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResumeCampaignMutationResult = NonNullable<Awaited<ReturnType<typeof resumeCampaign>>>
+    export type ResumeCampaignMutationBody = ResumeBody
+    export type ResumeCampaignMutationError = HTTPValidationError
+
+    /**
+ * @summary Resume Campaign
+ */
+export const useResumeCampaign = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resumeCampaign>>, TError,{pauseId: string;data: ResumeBody}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resumeCampaign>>,
+        TError,
+        {pauseId: string;data: ResumeBody},
+        TContext
+      > => {
+
+      const mutationOptions = getResumeCampaignMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

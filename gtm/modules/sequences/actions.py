@@ -51,14 +51,23 @@ async def _done(session: AsyncSession, enrollment: EnrollmentRecord) -> Enrollme
     return await enrollment_view(session, enrollment)
 
 
+async def _refuse_if_reviewed(session: AsyncSession, enrollment: EnrollmentRecord, words: str) -> None:
+    """A reviewed campaign needs someone to say why (spec 30.2)."""
+    sequence = await session.get(SequenceRecord, enrollment.sequence_id)
+    if sequence is not None and sequence.reviewed:
+        raise Unprocessable(words)
+
+
 async def pause(session: AsyncSession, actor: Actor, enrollment_id: uuid.UUID) -> EnrollmentView:
     enrollment = await enrollment_for(session, actor, enrollment_id)
+    await _refuse_if_reviewed(session, enrollment, "Pausing a campaign needs a reason and a comment. Use Pause campaign.")
     await engine.pause(session, enrollment, until=None, reason=f"Paused by {actor.name}")
     return await _done(session, enrollment)
 
 
 async def resume(session: AsyncSession, actor: Actor, enrollment_id: uuid.UUID) -> EnrollmentView:
     enrollment = await enrollment_for(session, actor, enrollment_id)
+    await _refuse_if_reviewed(session, enrollment, "Resuming a campaign needs a comment. Use Resume on the campaign.")
     await engine.resume(session, enrollment, await engine.settings(session))
     return await _done(session, enrollment)
 

@@ -9533,6 +9533,11 @@
             "title": "Edited",
             "type": "boolean"
           },
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
           "error": {
             "anyOf": [
               {
@@ -9713,6 +9718,7 @@
         },
         "required": [
           "id",
+          "enrollment_id",
           "channel",
           "channel_label",
           "step_index",
@@ -11069,6 +11075,18 @@
       },
       "EnrollmentView": {
         "properties": {
+          "campaign_pause_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Pause Id"
+          },
           "enrolled_at": {
             "format": "date-time",
             "title": "Enrolled At",
@@ -11124,6 +11142,11 @@
               }
             ],
             "title": "Reply Tone"
+          },
+          "reviewed": {
+            "default": false,
+            "title": "Reviewed",
+            "type": "boolean"
           },
           "runs": {
             "items": {
@@ -14783,6 +14806,24 @@
           "count"
         ],
         "title": "JourneyCount",
+        "type": "object"
+      },
+      "KeepPausedBody": {
+        "properties": {
+          "resume_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          }
+        },
+        "title": "KeepPausedBody",
         "type": "object"
       },
       "KeyCreate": {
@@ -20656,6 +20697,197 @@
         "title": "PastMeeting",
         "type": "object"
       },
+      "PauseAllResult": {
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paused",
+          "skipped"
+        ],
+        "title": "PauseAllResult",
+        "type": "object"
+      },
+      "PauseBody": {
+        "properties": {
+          "comment": {
+            "description": "What exactly happened. It goes on the timeline and to the agents.",
+            "maxLength": 2000,
+            "minLength": 15,
+            "title": "Comment",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "replied_handling_personally",
+              "replied_not_now",
+              "replied_not_interested",
+              "meeting_booked",
+              "in_active_conversation_elsewhere",
+              "wrong_person",
+              "referred_to_someone_else",
+              "contact_left_company",
+              "account_on_hold",
+              "do_not_contact",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "resume_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          }
+        },
+        "required": [
+          "reason",
+          "comment"
+        ],
+        "title": "PauseBody",
+        "type": "object"
+      },
+      "PauseView": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "contact_name": {
+            "title": "Contact Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enrollment_id": {
+            "format": "uuid",
+            "title": "Enrollment Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_label": {
+            "title": "Reason Label",
+            "type": "string"
+          },
+          "rep_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep Name"
+          },
+          "resume_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Comment"
+          },
+          "resume_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume On"
+          },
+          "resumed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumed At"
+          }
+        },
+        "required": [
+          "id",
+          "enrollment_id",
+          "contact_id",
+          "contact_name",
+          "company_id",
+          "company_name",
+          "rep_name",
+          "reason",
+          "reason_label",
+          "comment",
+          "resume_on",
+          "created_at",
+          "resumed_at",
+          "resume_comment"
+        ],
+        "title": "PauseView",
+        "type": "object"
+      },
       "PeopleCounts": {
         "properties": {
           "active": {
@@ -26498,6 +26730,21 @@
         "title": "Results",
         "type": "object"
       },
+      "ResumeBody": {
+        "properties": {
+          "comment": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Comment",
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment"
+        ],
+        "title": "ResumeBody",
+        "type": "object"
+      },
       "ReviewComment": {
         "properties": {
           "author": {
@@ -26651,6 +26898,13 @@
             "title": "Overdue",
             "type": "array"
           },
+          "paused": {
+            "items": {
+              "$ref": "#/components/schemas/PauseView"
+            },
+            "title": "Paused",
+            "type": "array"
+          },
           "rep": {
             "$ref": "#/components/schemas/PersonRef"
           },
@@ -26691,6 +26945,7 @@
         "required": [
           "rep",
           "can_choose_rep",
+          "paused",
           "starts",
           "finished",
           "replies",
@@ -43399,6 +43654,59 @@
         ]
       }
     },
+    "/api/v2/outreach/accounts/{company_id}/pause-all": {
+      "post": {
+        "operationId": "pause_all_campaigns",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseAllResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause All Campaigns",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/campaign-starts/{task_id}": {
       "post": {
         "operationId": "start_outreach_campaign",
@@ -43963,6 +44271,59 @@
         ]
       }
     },
+    "/api/v2/outreach/enrollments/{enrollment_id}/pause": {
+      "post": {
+        "operationId": "pause_campaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Enrollment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
     "/api/v2/outreach/finished/{task_id}": {
       "post": {
         "description": "Nurture brings them back in 90 days. Close leaves it there.",
@@ -44273,6 +44634,183 @@
           }
         },
         "summary": "Waive Outreach Inbox Warmup",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/pauses": {
+      "get": {
+        "operationId": "list_campaign_pauses",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "contact_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Contact Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Company Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PauseView"
+                  },
+                  "title": "Response List Campaign Pauses",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Campaign Pauses",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/pauses/{pause_id}/keep-paused": {
+      "post": {
+        "operationId": "keep_campaign_paused",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pause_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pause Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepPausedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Campaign Paused",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/pauses/{pause_id}/resume": {
+      "post": {
+        "operationId": "resume_campaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pause_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pause Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Campaign",
         "tags": [
           "outreach"
         ]

@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.outreach.pause_models import CampaignPauseRecord
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules
 from gtm.modules.sequences.engagement import engagement, manual_email
@@ -70,7 +71,8 @@ async def enrollment_view(session: AsyncSession, enrollment: EnrollmentRecord) -
         id=enrollment.id, sequence_id=enrollment.sequence_id, sequence_name=sequence.name if sequence else "Sequence", version=version.number if version else None,
         status=enrollment.status, status_label=ENROLLMENT_STATUSES.get(enrollment.status, enrollment.status), stop_reason=enrollment.stop_reason,
         stop_label=STOP_REASONS.get(enrollment.stop_reason or "") if enrollment.status in ("stopped", "removed", "completed") else None,
-        paused_until=enrollment.paused_until, pause_reason=enrollment.pause_reason,
+        paused_until=enrollment.paused_until, pause_reason=enrollment.pause_reason, reviewed=bool(sequence and sequence.reviewed),
+        campaign_pause_id=await session.scalar(select(CampaignPauseRecord.id).where(CampaignPauseRecord.enrollment_id == enrollment.id, CampaignPauseRecord.resumed_at.is_(None)).limit(1)),
         sender=PersonRef(id=sender.id, name=sender.name) if sender else None, enrolled_at=enrollment.enrolled_at,
         replied_at=enrollment.replied_at, reply_tone=enrollment.reply_tone, runs=views,
     )  # fmt: skip
