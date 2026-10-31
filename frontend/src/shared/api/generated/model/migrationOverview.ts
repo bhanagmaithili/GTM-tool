@@ -6,6 +6,7 @@
  */
 import type { BatchView } from './batchView';
 import type { MigrationOverviewBudgets } from './migrationOverviewBudgets';
+import type { DoneCheckView } from './doneCheckView';
 import type { FailedAccount } from './failedAccount';
 import type { JobView } from './jobView';
 import type { RepSheets } from './repSheets';
@@ -21,9 +22,11 @@ export interface MigrationOverview {
   batches: BatchView[];
   budgets: MigrationOverviewBudgets;
   can_start_studio: boolean;
+  done_means: DoneCheckView[];
   drafts_per_rep_per_day: number;
   failed_accounts: FailedAccount[];
   first_pass_over: boolean;
+  heyreach_key_set: boolean;
   jobs: JobView[];
   merge_stop_group: number;
   merge_stop_percent: number;

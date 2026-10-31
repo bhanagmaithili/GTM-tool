@@ -528,6 +528,16 @@ async def test_instantly_being_down_stops_after_five_goes_and_a_slowdown_doesnt_
     assert state.status == "stopped" and "5 times" in state.stop_reason
 
 
+async def test_what_it_has_read_so_far_is_saved_as_it_goes(db_session):
+    await confirmed(db_session)
+    await _history_scene(db_session)
+    source = FakeInstantly([lead("quiet@acme-m4.com"), lead("bounced@acme-m4.com"), lead("out@acme-m4.com")], page=1)
+    await tick(db_session, source)
+    await db_session.commit()
+    saved = await db_session.scalar(text("SELECT counts->>'leads' FROM migration_job WHERE key = 'M4'"))
+    assert saved == "3"
+
+
 async def test_with_no_instantly_the_job_says_so(db_session):
     await confirmed(db_session)
     await runner.tick(sessions_of(db_session), None, NOW)

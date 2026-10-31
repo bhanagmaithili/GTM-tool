@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.outreach import linkedin_rules
 from gtm.modules.outreach import making as outreach_making
 from gtm.modules.outreach import system_tasks
 from gtm.modules.outreach.vocabulary import FINISHED_ACTION
@@ -107,7 +108,7 @@ async def _task(session: AsyncSession, enrollment: EnrollmentRecord, step: StepR
     return task_id
 
 
-async def task_for(session: AsyncSession, enrollment: EnrollmentRecord, step: StepRecord | None, run: RunRecord, now: datetime) -> uuid.UUID:
+async def task_for(session: AsyncSession, enrollment: EnrollmentRecord, step: StepRecord | None, run: RunRecord, now: datetime, *, manual_linkedin: bool = False) -> uuid.UUID:
     """The task a person does for this step: the step's own title (merged), or a plain one."""
     contact, account, sender = await person(session, enrollment)
     name = " ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else "them"
@@ -116,7 +117,7 @@ async def task_for(session: AsyncSession, enrollment: EnrollmentRecord, step: St
         title = f"Review and send the email to {name}" if not run.attention else f"Fix the email to {name}"
         description = run.attention
     else:
-        title = render(step.title, values)[0] if step and step.title else f"{KINDS.get(run.kind, 'Task')}: {name}"
+        title = f"LinkedIn (manual): {name}" if manual_linkedin else render(step.title, values)[0] if step and step.title else f"{KINDS.get(run.kind, 'Task')}: {name}"
         description = render(step.notes, values)[0] if step and step.notes else None
     return await _task(session, enrollment, step, run, title, description, now)
 
@@ -133,9 +134,14 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
     for index in range(after, len(steps)):
         step, number = steps[index], index + 1
         no_email = reviewed and contact is not None and step.kind == "email" and not rules.can_be_emailed(contact)
-        if contact is None or not condition_holds(step, contact) or no_email:
+        linkedin = await linkedin_rules.decide(session, step, contact.id, enrollment.sender_id, logged_status=contact.linkedin_status) if reviewed and contact is not None and step.kind == "linkedin" else None
+        by_hand = linkedin == linkedin_rules.MANUAL
+        # What's known about the connection decides a campaign's LinkedIn steps, rather than the step's own condition.
+        settled = linkedin in (linkedin_rules.DRAFT, linkedin_rules.MANUAL)
+        skip_linkedin = linkedin is not None and not settled
+        if contact is None or not (settled or condition_holds(step, contact)) or no_email or skip_linkedin:
             session.add(RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind,
-                                  status="skipped", outcome="no_usable_email" if no_email else "condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
+                                  status="skipped", outcome=linkedin if skip_linkedin else "no_usable_email" if no_email else "condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
             continue
         jitter = random.randint(0, 25) if step.kind in ("email", "instantly") and not reviewed else 0
         due = timing.due_after(base, step.wait_amount, step.wait_unit, tz, window, jitter)
@@ -145,9 +151,9 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
                         variant=None if reviewed else variant_for(enrollment.id, step), created_at=now, updated_at=now)  # fmt: skip
         session.add(run)
         await session.flush()
-        if run.status == "waiting" and not (reviewed and step.kind in outreach_making.NO_TASK_KINDS):
-            run.task_id = await task_for(session, enrollment, step, run, now)
-        if reviewed and step.kind in outreach_making.DRAFT_KINDS:
+        if run.status == "waiting" and (by_hand or not (reviewed and step.kind in outreach_making.NO_TASK_KINDS)):
+            run.task_id = await task_for(session, enrollment, step, run, now, manual_linkedin=by_hand)
+        if reviewed and step.kind in outreach_making.DRAFT_KINDS and not by_hand:
             account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
             sender = await session.get(UserRecord, enrollment.sender_id) if enrollment.sender_id else None
             thread = "reply" if step.thread_reply and any(earlier.kind == "email" for earlier in steps[:index]) else "new"
@@ -212,9 +218,12 @@ async def resume(session: AsyncSession, enrollment: EnrollmentRecord, conf: dict
     for run in runs:
         if run.due_at is None or run.due_at < now:
             run.due_at = timing.next_open(now, tz, window, random.randint(0, 25))
-        if run.status == "waiting" and run.task_id is None and not (sequence is not None and sequence.reviewed and run.kind in outreach_making.NO_TASK_KINDS):
+        if run.status == "waiting" and run.task_id is None:
             step = await session.get(StepRecord, run.step_id) if run.step_id else None
-            run.task_id = await task_for(session, enrollment, step, run, now)
+            reviewed_without_task = sequence is not None and sequence.reviewed and run.kind in outreach_making.NO_TASK_KINDS
+            by_hand = reviewed_without_task and run.kind == "linkedin" and not await session.scalar(select(outreach_making.OutreachDraftRecord.id).where(outreach_making.OutreachDraftRecord.run_id == run.id).limit(1))
+            if by_hand or not reviewed_without_task:
+                run.task_id = await task_for(session, enrollment, step, run, now, manual_linkedin=by_hand)
     if not runs:
         # Their step ended while they were paused (skipped, or sent just as they paused), so nothing came next yet.
         ended = await session.scalar(select(func.max(RunRecord.done_at)).where(RunRecord.enrollment_id == enrollment.id))

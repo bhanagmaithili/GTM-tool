@@ -4,9 +4,11 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { RepSheetsHeyreachSenderId } from './repSheetsHeyreachSenderId';
 import type { RepSheetsLastAt } from './repSheetsLastAt';
 
 export interface RepSheets {
+  heyreach_sender_id: RepSheetsHeyreachSenderId;
   id: string;
   last_at: RepSheetsLastAt;
   name: string;

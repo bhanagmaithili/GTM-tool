@@ -8,14 +8,15 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.migration import guards, journal, unknown_domains
+from gtm.modules.migration import done_means, guards, journal, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
-from gtm.modules.migration.schemas import BatchView, FailedAccount, JobView, MigrationOverview, MigrationSettingsChange, RepSheets, SnapshotConfirm, UnmatchedView, WaitingDomain
+from gtm.modules.migration.schemas import BatchView, DoneCheckView, FailedAccount, JobView, LinkedInSetup, MigrationOverview, MigrationSettingsChange, RepSheets, SnapshotConfirm, UnmatchedView, WaitingDomain
 from gtm.modules.migration.vocabulary import DONE, JOBS, M0, M1, M2, M5, M8, NOT_STARTED, PAUSED_BUDGET, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform.secrets import seal
 from gtm.platform.types import utc_now_naive
 
 _j = MigrationJobRecord
@@ -48,7 +49,7 @@ async def _person(session: AsyncSession, user_id: uuid.UUID | None) -> PersonRef
 async def _reps(session: AsyncSession) -> list[RepSheets]:
     users = (await session.scalars(select(UserRecord).where(UserRecord.role.in_(("ae", "sdr")), UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
     sheets = {row.rep_id: row for row in (await session.execute(select(_b.rep_id, func.count().label("sheets"), func.max(_b.created_at).label("last_at")).where(_b.job_key == M2, _b.status == "open", _b.rep_id.is_not(None)).group_by(_b.rep_id))).all()}
-    return [RepSheets(id=user.id, name=user.name, role=user.role, sheets=sheets[user.id].sheets if user.id in sheets else 0, last_at=sheets[user.id].last_at if user.id in sheets else None) for user in users]
+    return [RepSheets(id=user.id, name=user.name, role=user.role, sheets=sheets[user.id].sheets if user.id in sheets else 0, last_at=sheets[user.id].last_at if user.id in sheets else None, heyreach_sender_id=user.heyreach_sender_id) for user in users]
 
 
 def _who(data: dict) -> str:
@@ -84,7 +85,9 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
     unmatched, unmatched_total = await _unmatched(session)
     failed = (await session.execute(select(MigrationAccountPlanRecord, AccountRecord.name).join(AccountRecord, AccountRecord.id == MigrationAccountPlanRecord.company_id).where(MigrationAccountPlanRecord.status == "failed").order_by(AccountRecord.name).limit(_SHOWN_ROWS))).all()
     waiting = (jobs[M8].report or {}).get("waiting") or []
+    checks = await done_means.checks(session)
     return MigrationOverview(
+        done_means=[DoneCheckView(key=check.key, label=check.label, ok=check.ok, detail=check.detail) for check in checks], heyreach_key_set=bool(row.heyreach_key_sealed),
         failed_accounts=[FailedAccount(company_id=plan.company_id, company=name, error=plan.error, tries=plan.tries) for plan, name in failed],
         waiting_domains=[WaitingDomain(company_id=item["company_id"], company=item.get("company") or "", domain=item["domain"], reason=item.get("reason")) for item in waiting],
         budgets=guards.budgets_of(row),
@@ -218,5 +221,23 @@ async def accept_domain(session: AsyncSession, actor: Actor, company_id: uuid.UU
     earlier = await session.get(_j, M5, with_for_update=True)
     if earlier.status == DONE:
         earlier.status, earlier.finished_at, earlier.updated_at = NOT_STARTED, None, now
+    await session.commit()
+    return await overview(session, actor)
+
+
+async def save_linkedin(session: AsyncSession, actor: Actor, body: LinkedInSetup, now: datetime) -> MigrationOverview:
+    """The key's only ever read from HeyReach with, and never comes back. Blank sender IDs mean that rep does LinkedIn by hand."""
+    require_admin(actor)
+    row = await settings_of(session)
+    if body.api_key and body.api_key.strip():
+        row.heyreach_key_sealed, row.updated_at = seal(body.api_key.strip()), now
+    for user_id, sender_id in body.senders.items():
+        value = sender_id.strip()
+        if value and not value.isdigit():
+            raise Unprocessable("A HeyReach sender ID is a number.")
+        user = await session.get(UserRecord, user_id)
+        if user is None:
+            raise NotFound("That rep isn't on the team.")
+        user.heyreach_sender_id = value or None
     await session.commit()
     return await overview(session, actor)

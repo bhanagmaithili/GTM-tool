@@ -28,6 +28,7 @@ import type {
   BodyImportRepSheet,
   BodyPreviewRepSheet,
   HTTPValidationError,
+  LinkedInSetup,
   MapRow,
   MigrationOverview,
   MigrationSettingsChange,
@@ -705,6 +706,77 @@ export const useStopMigrationJob = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getStopMigrationJobMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Save Migration Linkedin
+ */
+export const getSaveMigrationLinkedinUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/linkedin`
+}
+
+export const saveMigrationLinkedin = async (linkedInSetup: LinkedInSetup, options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getSaveMigrationLinkedinUrl(),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      linkedInSetup,)
+  }
+);}
+
+
+
+
+export const getSaveMigrationLinkedinMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMigrationLinkedin>>, TError,{data: LinkedInSetup}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMigrationLinkedin>>, TError,{data: LinkedInSetup}, TContext> => {
+
+const mutationKey = ['saveMigrationLinkedin'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMigrationLinkedin>>, {data: LinkedInSetup}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveMigrationLinkedin(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMigrationLinkedinMutationResult = NonNullable<Awaited<ReturnType<typeof saveMigrationLinkedin>>>
+    export type SaveMigrationLinkedinMutationBody = LinkedInSetup
+    export type SaveMigrationLinkedinMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Migration Linkedin
+ */
+export const useSaveMigrationLinkedin = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMigrationLinkedin>>, TError,{data: LinkedInSetup}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveMigrationLinkedin>>,
+        TError,
+        {data: LinkedInSetup},
+        TContext
+      > => {
+
+      const mutationOptions = getSaveMigrationLinkedinMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

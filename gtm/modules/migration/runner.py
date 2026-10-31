@@ -13,7 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.migration import dedupe, eligibility, history, history_fields, journal, studio_jobs
+from gtm.modules.migration import dedupe, eligibility, history, history_fields, journal, linkedin, monday_drafts, studio_jobs
 from gtm.modules.migration.matching import load_people
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M2, M3, M4, M5, NOT_STARTED, RUNNING, SHEETS_DUE, SHEETS_LAST, STOPPED
@@ -236,6 +236,8 @@ async def tick(sessions: Any, source: history.HistorySource | None, now: datetim
             await studio_jobs.run_intent(session, state, now)
             await studio_jobs.run_prospecting(session, state, now)
             await studio_jobs.run_domains(session, state, now)
+            await linkedin.run_mapping(session, state, linkedin.source_of(state), now, deadline)
+            await monday_drafts.run_drafts(session, state, now)
         finally:
             await session.rollback()
             await session.execute(update(_s).where(_s.id == 1).values(tick_until=None))

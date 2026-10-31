@@ -248,7 +248,8 @@ async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID
     outreach, today = outreach_settings(conf), inbox_limits.today_of(conf, now)
     sticky = await sender.sticky_inbox(session, draft.contact_id)
     inboxes = (await session.scalars(select(OutreachInboxRecord).where(OutreachInboxRecord.id == sticky if sticky else OutreachInboxRecord.user_id == enrollment.sender_id))).all()
-    able = [inbox for inbox in inboxes if inbox_limits.cap_today(inbox, outreach, now) > 0]
+    # A warming inbox can't be sent from by the CRM, but a rep can use it by hand: they've seen the warning on the card.
+    able = [inbox for inbox in inboxes if inbox.status == inbox_limits.INBOX_ACTIVE]
     if not able:
         raise Unprocessable("None of the inboxes it could go from can send right now.")
     inbox = max(able, key=lambda item: inbox_limits.room(item, outreach, now, today))

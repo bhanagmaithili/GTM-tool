@@ -12,6 +12,7 @@ from typing import Any, Protocol
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from gtm.modules.migration import journal
 from gtm.modules.migration.history_fields import classify_reply
@@ -63,6 +64,8 @@ class Reading:
 
     @property
     def counts(self) -> dict[str, Any]:
+        if self.job.counts is None:
+            self.job.counts = {}
         return self.job.counts
 
 
@@ -214,7 +217,8 @@ async def _next_page(reading: Reading, source: HistorySource, stage: str, cursor
 
 async def _save(reading: Reading, cursor: dict[str, Any]) -> None:
     reading.job.cursor = dict(cursor)
-    reading.job.counts = dict(reading.job.counts or {})
+    # The counts change in place as each page goes, which wouldn't count as a change on its own.
+    flag_modified(reading.job, "counts")
     reading.job.updated_at = reading.now
     await reading.session.commit()
 
@@ -247,7 +251,7 @@ async def link_gmail(reading: Reading) -> None:
         if person is not None:
             await journal.update_row(reading.session, reading.batch, "activities", {"id": row.id}, {"contact_id": str(person.id)}, reading.now)
             _bump(reading.counts, "gmail_linked")
-    reading.job.counts = dict(reading.job.counts or {})
+    flag_modified(reading.job, "counts")
     await reading.session.commit()
 
 

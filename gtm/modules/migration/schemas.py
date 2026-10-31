@@ -45,6 +45,14 @@ class RepSheets(BaseModel):
     role: str
     sheets: int
     last_at: UtcDatetime | None
+    heyreach_sender_id: str | None
+
+
+class DoneCheckView(BaseModel):
+    key: str
+    label: str
+    ok: bool
+    detail: str
 
 
 class UnmatchedView(BaseModel):
@@ -74,6 +82,8 @@ class WaitingDomain(BaseModel):
 
 class MigrationOverview(BaseModel):
     jobs: list[JobView]
+    done_means: list[DoneCheckView]
+    heyreach_key_set: bool
     failed_accounts: list[FailedAccount]
     waiting_domains: list[WaitingDomain]
     budgets: dict[str, int]
@@ -143,3 +153,8 @@ class AssignAgencyAccount(BaseModel):
 
 class RevisitAgencyAccount(BaseModel):
     on: date
+
+
+class LinkedInSetup(BaseModel):
+    api_key: str | None = Field(None, description="Sent once, sealed, and never returned.")
+    senders: dict[uuid.UUID, str] = Field(default_factory=dict, description="Each rep's HeyReach sender ID. Blank removes it.")

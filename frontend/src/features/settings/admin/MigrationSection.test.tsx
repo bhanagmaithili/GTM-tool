@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobView, MeRead, MigrationOverview } from "@/shared/api/generated/model";
 import { MigrationSection } from "./MigrationSection";
 
-const api = vi.hoisted(() => ({ data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn(), invalidateQueries: vi.fn(), settings: vi.fn(), preview: vi.fn(), importSheet: vi.fn(), sheetsIn: vi.fn(), retry: vi.fn(), discard: vi.fn(), map: vi.fn(), retryAccount: vi.fn(), accept: vi.fn() }));
+const api = vi.hoisted(() => ({ data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn(), invalidateQueries: vi.fn(), settings: vi.fn(), preview: vi.fn(), importSheet: vi.fn(), sheetsIn: vi.fn(), retry: vi.fn(), discard: vi.fn(), map: vi.fn(), retryAccount: vi.fn(), accept: vi.fn(), linkedin: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData, invalidateQueries: api.invalidateQueries }) }));
 vi.mock("@/features/prospects/AccountSearch", () => ({ AccountSearch: ({ onPick }: { onPick: (account: { id: string }) => void }) => <button onClick={() => onPick({ id: "c1" })}>Acme</button> }));
 vi.mock("@/shared/api/generated/migration/migration", () => ({
   useGetMigration: () => ({ data: api.data, isLoading: false, error: null }),
   changeMigrationSettings: api.settings,
+  saveMigrationLinkedin: api.linkedin,
   retryMigrationAccount: api.retryAccount,
   acceptMigrationDomain: api.accept,
   previewRepSheet: api.preview,
@@ -29,13 +30,13 @@ vi.mock("@/shared/api/generated/migration/migration", () => ({
 
 const job = (fields: Partial<JobView> = {}): JobView => ({ key: "M3", label: "Contact dedupe", what: "One record per person.", needs: ["M2"], studio: false, status: "not_started", counts: {}, report: {}, credits: {}, stop_reason: null, started_at: null, finished_at: null, can_stop: false, can_resume: false, ...fields });
 const overview = (fields: Partial<MigrationOverview> = {}): MigrationOverview => ({
-  jobs: [job()], batches: [], failed_accounts: [], waiting_domains: [], budgets: { moltsets_records_per_5_hours: 12000, moltsets_records_per_account_stop: 400, moltsets_tokens_floor: 10, exa_per_account: 6, exa_per_account_stop: 8, exa_per_day: 2000, heyreach_actions: 0 }, reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, studio_started_at: null, can_start_studio: true, merge_stop_percent: 30, merge_stop_group: 25, drafts_per_rep_per_day: 30, ...fields,
+  jobs: [job()], batches: [], done_means: [], heyreach_key_set: false, failed_accounts: [], waiting_domains: [], budgets: { moltsets_records_per_5_hours: 12000, moltsets_records_per_account_stop: 400, moltsets_tokens_floor: 10, exa_per_account: 6, exa_per_account_stop: 8, exa_per_day: 2000, heyreach_actions: 0 }, reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null, heyreach_sender_id: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, studio_started_at: null, can_start_studio: true, merge_stop_percent: 30, merge_stop_group: 25, drafts_per_rep_per_day: 30, ...fields,
 }); // prettier-ignore
 const page = () => render(<MigrationSection canEdit me={{} as MeRead} />);
 
 describe("Settings: Migration", () => {
   beforeEach(() => {
-    for (const mock of [api.confirm, api.start, api.stop, api.resume, api.undo, api.setQueryData, api.settings, api.preview, api.importSheet, api.sheetsIn, api.retry, api.discard, api.map, api.retryAccount, api.accept]) mock.mockReset();
+    for (const mock of [api.confirm, api.start, api.stop, api.resume, api.undo, api.setQueryData, api.settings, api.preview, api.importSheet, api.sheetsIn, api.retry, api.discard, api.map, api.retryAccount, api.accept, api.linkedin]) mock.mockReset();
     api.data = overview();
   });
 
@@ -131,7 +132,7 @@ describe("Settings: Migration", () => {
     expect(screen.getByText(/Shared addresses, not merged: info@b.co/)).toBeTruthy();
     expect(screen.getByText(/Left out: 4 has a deal/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Most contacts merged away (%)"), { target: { value: "45" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]);
     await waitFor(() => expect(api.settings).toHaveBeenCalledWith({ merge_stop_percent: 45, merge_stop_group: 25, drafts_per_rep_per_day: 30 }));
   });
 
@@ -154,5 +155,30 @@ describe("Settings: Migration", () => {
     fireEvent.change(screen.getByLabelText("Exa searches per day"), { target: { value: "3000" } });
     fireEvent.click(save);
     await waitFor(() => expect(api.settings).toHaveBeenCalledWith({ budgets: { exa_per_day: 3000 } }));
+  });
+
+  it("saves HeyReach senders, and clears the key field as it never comes back", async () => {
+    api.linkedin.mockResolvedValue(overview({ heyreach_key_set: true }));
+    page();
+    const save = screen.getAllByRole("button", { name: "Save" })[0] as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    const key = screen.getByLabelText("HeyReach API key") as HTMLInputElement;
+    expect(key.type).toBe("password");
+    fireEvent.change(key, { target: { value: "secret" } });
+    fireEvent.change(screen.getByLabelText("Sam's sender ID"), { target: { value: "not a number" } });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Sam's sender ID"), { target: { value: "4242" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.linkedin).toHaveBeenCalledWith({ api_key: "secret", senders: { r1: "4242" } }));
+    expect(key.value).toBe("");
+  });
+
+  it("reads out each thing done means, true or not", () => {
+    api.data = overview({ done_means: [{ key: "jobs", label: "M0 to M10 are done", ok: false, detail: "Not finished: M3." }, { key: "silent", label: "Silent mode is on", ok: true, detail: "On." }] });
+    page();
+    expect(screen.getByText("1 of 2 are true right now.")).toBeTruthy();
+    expect(screen.getByText("Not finished: M3.")).toBeTruthy();
+    expect(screen.getByLabelText("True")).toBeTruthy();
+    expect(screen.getByLabelText("Not yet")).toBeTruthy();
   });
 });

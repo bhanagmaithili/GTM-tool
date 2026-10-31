@@ -25,6 +25,8 @@ def _pacific(*when: int) -> datetime:
 # Rakesh has the first pass of sheets by Saturday noon, and an account stops waiting for its rep's on Sunday noon (spec 31.4, 31.7).
 SHEETS_DUE = _pacific(2026, 10, 31, 12)
 SHEETS_LAST = _pacific(2026, 11, 1, 12)
+# Monday's drafts start by Sunday night, whatever hasn't finished by then (spec 31.2).
+DRAFTS_AT = _pacific(2026, 11, 1, 18)
 
 
 @dataclass(frozen=True)

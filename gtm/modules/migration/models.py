@@ -23,6 +23,8 @@ class MigrationSettingsRecord(Base):
     sheets_in_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Who's running the jobs: a tick holds this while it works, so two never overlap.
     tick_until: Mapped[datetime | None] = mapped_column(DateTime)
+    # Pasted on Settings → Migration, sealed, and never sent back.
+    heyreach_key_sealed: Mapped[str | None] = mapped_column(Text)
     studio_started_at: Mapped[datetime | None] = mapped_column(DateTime)
     studio_started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     merge_stop_percent: Mapped[int] = mapped_column(Integer, default=30)

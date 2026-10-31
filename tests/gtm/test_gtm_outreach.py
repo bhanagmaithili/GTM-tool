@@ -56,6 +56,8 @@ async def make_inbox(session, rep: Actor, email: str, *, status: str = "active",
 async def rep_actor(session, role: str = "ae", *, inboxes: int = 2) -> Actor:
     """A rep whose campaigns can start, because they've inboxes that can send."""
     user = await make_user(session, role=role, name="Ada Rep", email=f"ada.{uuid.uuid4().hex[:6]}@beacon.li")
+    # Someone with no HeyReach sender does LinkedIn by hand. That has its own tests.
+    await session.execute(text("UPDATE users SET heyreach_sender_id = '1' WHERE id = :id"), {"id": user})
     actor = Actor(user_id=user, email="ada@beacon.li", name="Ada Rep", role=role)
     for number in range(inboxes):
         await make_inbox(session, actor, f"ada{number}.{uuid.uuid4().hex[:6]}@trybeacon.co")
@@ -182,7 +184,7 @@ async def test_a_step_with_its_own_words_arrives_written_and_a_later_email_repli
 async def test_a_call_step_is_a_task_with_a_card_and_logging_it_moves_on(db_session):
     rep = await rep_actor(db_session)
     company = await company_for(db_session, rep)
-    contact = await person(db_session, rep, company, "Dana", phone="+15550100")
+    contact = await person(db_session, rep, company, "Dana", phone="+15550100", linkedin_status="connected")
     sequence = await sequence_with(db_session, rep, [call_step(), message_step(1)])
     enrollment = await enrolled(db_session, rep, sequence, contact)
     draft = await draft_of(db_session, contact)
@@ -249,7 +251,7 @@ async def test_who_cant_join_says_why_and_a_bad_address_only_costs_the_email_ste
     sequence = await sequence_with(db_session, rep, [email_step(), message_step(1)])
     company = await company_for(db_session, rep)
     dnc = await person(db_session, rep, company, "Do", do_not_contact=True)
-    bounced = await person(db_session, rep, company, "Bo", email_status="bounced")
+    bounced = await person(db_session, rep, company, "Bo", email_status="bounced", linkedin_status="connected")
     weak = await person(db_session, rep, company, "Wei", grade="C")
     late_company = await company_for(db_session, rep, "Late")
     in_late = await person(db_session, rep, late_company, "Lee")
@@ -416,6 +418,32 @@ async def test_nothing_is_written_for_someone_in_cool_down_until_it_ends(db_sess
     assert await drafter.plan(db_session, soon() + timedelta(days=11), allowed=True) == 1
 
 
+async def test_with_no_heyreach_sender_a_linkedin_step_is_a_manual_task(db_session):
+    rep = await rep_actor(db_session)
+    await db_session.execute(text("UPDATE users SET heyreach_sender_id = NULL WHERE id = :id"), {"id": rep.user_id})
+    company = await company_for(db_session, rep)
+    contact = await person(db_session, rep, company, "Dana")
+    sequence = await sequence_with(db_session, rep, [connect_step(), message_step(1), email_step(1)])
+    enrollment = await enrolled(db_session, rep, sequence, contact)
+    run = await db_session.scalar(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id))
+    assert run.kind == "linkedin" and run.status == "waiting" and run.task_id is not None and await draft_of(db_session, contact) is None
+    assert await db_session.scalar(text("SELECT title FROM tasks WHERE id = :id"), {"id": run.task_id}) == "LinkedIn (manual): Dana Lee"
+
+    # Doing it moves on, to the next one by hand and then the email as a draft.
+    assert await engine.complete_task(db_session, run.task_id, contact_id=contact) is True
+    await db_session.flush()
+    second = await db_session.scalar(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.step_number == 2))
+    assert second.status == "waiting" and second.task_id is not None
+    await engine.pause(db_session, enrollment, until=None, reason="Test")
+    await engine.resume(db_session, enrollment, await engine.settings(db_session))
+    await db_session.flush()
+    await db_session.refresh(second)
+    assert second.task_id is not None and second.task_id != run.task_id
+    assert await engine.complete_task(db_session, second.task_id, contact_id=contact) is True
+    await db_session.flush()
+    assert (await draft_of(db_session, contact)).channel == "email"
+
+
 async def test_history_keeps_someone_out_of_a_new_campaign(db_session):
     rep = await rep_actor(db_session, "ae")
     company = await company_for(db_session, rep)
@@ -566,7 +594,7 @@ async def test_bulk_approve_needs_every_card_opened_and_one_step_type(db_session
     sequence = await sequence_with(db_session, rep, [email_step()])
     linkedin = await sequence_with(db_session, rep, [message_step()], name="LinkedIn")
     company = await company_for(db_session, rep)
-    opened, unopened, messaged = await person(db_session, rep, company, "One"), await person(db_session, rep, company, "Two"), await person(db_session, rep, company, "Three")
+    opened, unopened, messaged = await person(db_session, rep, company, "One"), await person(db_session, rep, company, "Two"), await person(db_session, rep, company, "Three", linkedin_status="connected")
     await enrolled(db_session, rep, sequence, opened)
     await enrolled(db_session, rep, sequence, unopened)
     await enrolled(db_session, rep, linkedin, messaged)
@@ -600,7 +628,7 @@ async def test_only_their_rep_or_an_admin_touches_a_draft(db_session):
 async def test_skipping_moves_on_and_discarding_keeps_the_step(db_session):
     rep = await rep_actor(db_session)
     company = await company_for(db_session, rep)
-    contact = await person(db_session, rep, company, "Dana")
+    contact = await person(db_session, rep, company, "Dana", linkedin_status="connected")
     sequence = await sequence_with(db_session, rep, [email_step(), message_step(1)])
     await enrolled(db_session, rep, sequence, contact)
     draft = await written(db_session, contact)

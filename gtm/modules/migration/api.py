@@ -7,7 +7,7 @@ import uuid
 from fastapi import APIRouter, File, Form, UploadFile
 
 from gtm.modules.migration import agency, service, sheet_service
-from gtm.modules.migration.schemas import AssignAgencyAccount, MapRow, MigrationOverview, MigrationSettingsChange, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm
+from gtm.modules.migration.schemas import AssignAgencyAccount, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm
 from gtm.modules.migration.sheets import MAX_BYTES
 from gtm.platform.errors import Unprocessable
 from gtm.platform.auth import CurrentActor
@@ -122,3 +122,8 @@ async def ignore_agency_account(row_id: uuid.UUID, session: DbSession, actor: Cu
 @router.post("/agency/{row_id}/revisit", status_code=204)
 async def revisit_agency_account(row_id: uuid.UUID, body: RevisitAgencyAccount, session: DbSession, actor: CurrentActor) -> None:
     await agency.revisit(session, actor, row_id, body.on, utc_now_naive())
+
+
+@router.put("/linkedin", response_model=MigrationOverview)
+async def save_migration_linkedin(body: LinkedInSetup, session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    return await service.save_linkedin(session, actor, body, utc_now_naive())

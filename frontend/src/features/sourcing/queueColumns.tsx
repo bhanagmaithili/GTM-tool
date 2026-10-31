@@ -77,6 +77,7 @@ export function queueColumns({ openId, onToggle, onAction, onIgnore }: Context):
             </a>
             <span className="mt-0.5 flex flex-wrap gap-1 empty:hidden">
               {row.status === "resubmitted" ? <Badge tone="info">Resubmitted</Badge> : null}
+              {row.status === "agency_review" ? <Badge tone="warning">Agency review</Badge> : null}
               {row.status === "rework_requested" ? <Badge tone="neutral">With Studio</Badge> : null}
               {row.comments ? <Tag className="tabular-nums">{row.comments} {row.comments === 1 ? "comment" : "comments"}</Tag> : null}
               {row.is_test ? <Tag color="purple">Test</Tag> : null}

@@ -91,6 +91,7 @@ class Settings(BaseSettings):
     google_oauth_base: str = "https://accounts.google.com"
     google_token_url: str = "https://oauth2.googleapis.com/token"
     gmail_api_base: str = "https://gmail.googleapis.com"
+    heyreach_api_base: str = "https://api.heyreach.io/api/public"
     # Outside production, the only people outreach may reach: addresses, or @domains.
     outreach_nonprod_recipients: str = ""
     # Staging runs on a copy of production's settings, so scheduled research only runs elsewhere when this says so.

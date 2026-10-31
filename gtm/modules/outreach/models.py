@@ -115,3 +115,18 @@ class InboxConnectRecord(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     browser_digest: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ContactLinkedInLinkRecord(Base):
+    """Where one rep stands with one contact on LinkedIn (spec 31.12)."""
+
+    __tablename__ = "contact_linkedin_link"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    status: Mapped[str] = mapped_column(String(12))
+    connected_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_message_at: Mapped[datetime | None] = mapped_column(DateTime)
+    source: Mapped[str] = mapped_column(String(12))
+    updated_at: Mapped[datetime] = mapped_column(DateTime)

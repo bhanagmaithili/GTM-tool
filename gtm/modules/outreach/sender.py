@@ -34,6 +34,7 @@ _e = EnrollmentRecord
 _i = OutreachInboxRecord
 PERSONAL = "personal"
 NO_INBOX = "No outreach inbox can send yet. Connect one in Settings → My outreach inboxes, or wait for its warm-up to finish."
+WARMING = "This inbox is still warming up, so the CRM won't send from it yet. You can send this by hand from it, but too much too soon can hurt its reputation."
 INBOX_DOWN = "The inbox that's been emailing them can't send right now, and follow-ups stay on one inbox. It waits until that inbox is back."
 FULL = "Tomorrow (capacity)"
 # The middle of the gap, for the time shown on a card. The real gap is chosen as each email goes.
@@ -142,7 +143,9 @@ async def plan(session: AsyncSession, now: datetime) -> int:
         else:
             choices = [inbox for inbox in inboxes.values() if inbox.user_id == enrollment.sender_id and limits.cap_today(inbox, outreach, now) > 0]
             if not choices:
-                _wait(draft, NO_INBOX, now)
+                # Someone in warm-up can still go by hand (decision 4 in the plan). The CRM itself never sends in those 21 days.
+                warming = any(inbox.user_id == enrollment.sender_id and inbox.status == limits.INBOX_ACTIVE for inbox in inboxes.values())
+                _wait(draft, WARMING if warming else NO_INBOX, now, full=warming)
                 continue
         best = max(choices, key=lambda item: left[item.id])
         tz = timing.zone(enrollment.timezone, conf["workspace_timezone"])

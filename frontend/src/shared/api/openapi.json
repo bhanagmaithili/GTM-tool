@@ -9396,6 +9396,34 @@
         "title": "DismissAccounts",
         "type": "object"
       },
+      "DoneCheckView": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "ok",
+          "detail"
+        ],
+        "title": "DoneCheckView",
+        "type": "object"
+      },
       "DraftAccount": {
         "properties": {
           "domain": {
@@ -16388,6 +16416,35 @@
         "title": "LinkInfo",
         "type": "object"
       },
+      "LinkedInSetup": {
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sent once, sealed, and never returned.",
+            "title": "Api Key"
+          },
+          "senders": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Each rep's HeyReach sender ID. Blank removes it.",
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Senders",
+            "type": "object"
+          }
+        },
+        "title": "LinkedInSetup",
+        "type": "object"
+      },
       "LiveDeal": {
         "properties": {
           "id": {
@@ -18762,6 +18819,13 @@
             "title": "Can Start Studio",
             "type": "boolean"
           },
+          "done_means": {
+            "items": {
+              "$ref": "#/components/schemas/DoneCheckView"
+            },
+            "title": "Done Means",
+            "type": "array"
+          },
           "drafts_per_rep_per_day": {
             "title": "Drafts Per Rep Per Day",
             "type": "integer"
@@ -18775,6 +18839,10 @@
           },
           "first_pass_over": {
             "title": "First Pass Over",
+            "type": "boolean"
+          },
+          "heyreach_key_set": {
+            "title": "Heyreach Key Set",
             "type": "boolean"
           },
           "jobs": {
@@ -18877,6 +18945,8 @@
         },
         "required": [
           "jobs",
+          "done_means",
+          "heyreach_key_set",
           "failed_accounts",
           "waiting_domains",
           "budgets",
@@ -25747,6 +25817,17 @@
       },
       "RepSheets": {
         "properties": {
+          "heyreach_sender_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heyreach Sender Id"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -25782,7 +25863,8 @@
           "name",
           "role",
           "sheets",
-          "last_at"
+          "last_at",
+          "heyreach_sender_id"
         ],
         "title": "RepSheets",
         "type": "object"
@@ -42240,6 +42322,47 @@
           }
         },
         "summary": "Stop Migration Job",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/linkedin": {
+      "put": {
+        "operationId": "save_migration_linkedin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedInSetup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Migration Linkedin",
         "tags": [
           "migration"
         ]

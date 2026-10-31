@@ -30,7 +30,7 @@ _MATCH_CALL = timedelta(hours=3)
 _RESEARCH_FIELDS = ("verdict", "tier", "icp_fit", "intent", "reason", "fit_type", "category", "key_signals", "icp_why", "intent_why")
 _CONTACT_FIELDS = (
     "first_name", "last_name", "title", "seniority", "email", "phone", "linkedin_url", "persona", "buying_role", "persona_match", "prospect_status", "email_grade", "email_source", "email_status", "phone_type", "phone_source",
-    "phone_status", "role_verified_at", "prospected_at", "rank", "why_this_person", "evidence_url", "do_not_contact", "do_not_contact_reason", "do_not_contact_at", "timezone", "sequence_status", "linkedin_status",
+    "phone_status", "role_verified_at", "prospected_at", "rank", "why_this_person", "evidence_url", "do_not_contact", "do_not_contact_reason", "do_not_contact_at", "timezone", "last_touched_at", "touch_count", "last_channel", "history_outcome", "cooldown_until", "past_companies", "sequence_status", "linkedin_status",
 )  # fmt: skip
 _TOUCH_TYPES = ("email", "call", "linkedin", "whatsapp", "sms")
 
