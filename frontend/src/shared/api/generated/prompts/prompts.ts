@@ -25,7 +25,9 @@ import type {
 
 import type {
   HTTPValidationError,
+  NewVersion,
   PromptChange,
+  PromptLibrary,
   PromptsOverview
 } from '.././model';
 
@@ -137,6 +139,251 @@ export function useGetPrompts<TData = Awaited<ReturnType<typeof getPrompts>>, TE
 
 
 /**
+ * Every prompt with its versions and how each did (spec 33.9).
+ * @summary Get Prompt Library
+ */
+export const getGetPromptLibraryUrl = () => {
+
+
+  
+
+  return `/api/v2/prompts/library`
+}
+
+export const getPromptLibrary = async ( options?: RequestInit): Promise<PromptLibrary> => {
+  
+  return apiFetch<PromptLibrary>(getGetPromptLibraryUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetPromptLibraryQueryKey = () => {
+    return [
+    `/api/v2/prompts/library`
+    ] as const;
+    }
+
+    
+export const getGetPromptLibraryQueryOptions = <TData = Awaited<ReturnType<typeof getPromptLibrary>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptLibrary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPromptLibraryQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPromptLibrary>>> = ({ signal }) => getPromptLibrary({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPromptLibrary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPromptLibraryQueryResult = NonNullable<Awaited<ReturnType<typeof getPromptLibrary>>>
+export type GetPromptLibraryQueryError = unknown
+
+
+export function useGetPromptLibrary<TData = Awaited<ReturnType<typeof getPromptLibrary>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptLibrary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromptLibrary>>,
+          TError,
+          Awaited<ReturnType<typeof getPromptLibrary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPromptLibrary<TData = Awaited<ReturnType<typeof getPromptLibrary>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptLibrary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromptLibrary>>,
+          TError,
+          Awaited<ReturnType<typeof getPromptLibrary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPromptLibrary<TData = Awaited<ReturnType<typeof getPromptLibrary>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptLibrary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prompt Library
+ */
+
+export function useGetPromptLibrary<TData = Awaited<ReturnType<typeof getPromptLibrary>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromptLibrary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPromptLibraryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Save Prompt Version
+ */
+export const getSavePromptVersionUrl = (key: string,) => {
+
+
+  
+
+  return `/api/v2/prompts/library/${key}/versions`
+}
+
+export const savePromptVersion = async (key: string,
+    newVersion: NewVersion, options?: RequestInit): Promise<PromptLibrary> => {
+  
+  return apiFetch<PromptLibrary>(getSavePromptVersionUrl(key),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      newVersion,)
+  }
+);}
+
+
+
+
+export const getSavePromptVersionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePromptVersion>>, TError,{key: string;data: NewVersion}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof savePromptVersion>>, TError,{key: string;data: NewVersion}, TContext> => {
+
+const mutationKey = ['savePromptVersion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePromptVersion>>, {key: string;data: NewVersion}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  savePromptVersion(key,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavePromptVersionMutationResult = NonNullable<Awaited<ReturnType<typeof savePromptVersion>>>
+    export type SavePromptVersionMutationBody = NewVersion
+    export type SavePromptVersionMutationError = HTTPValidationError
+
+    /**
+ * @summary Save Prompt Version
+ */
+export const useSavePromptVersion = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePromptVersion>>, TError,{key: string;data: NewVersion}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof savePromptVersion>>,
+        TError,
+        {key: string;data: NewVersion},
+        TContext
+      > => {
+
+      const mutationOptions = getSavePromptVersionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Activate Prompt Version
+ */
+export const getActivatePromptVersionUrl = (key: string,
+    version: number,) => {
+
+
+  
+
+  return `/api/v2/prompts/library/${key}/versions/${version}/activate`
+}
+
+export const activatePromptVersion = async (key: string,
+    version: number, options?: RequestInit): Promise<PromptLibrary> => {
+  
+  return apiFetch<PromptLibrary>(getActivatePromptVersionUrl(key,version),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getActivatePromptVersionMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activatePromptVersion>>, TError,{key: string;version: number}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof activatePromptVersion>>, TError,{key: string;version: number}, TContext> => {
+
+const mutationKey = ['activatePromptVersion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof activatePromptVersion>>, {key: string;version: number}> = (props) => {
+          const {key,version} = props ?? {};
+
+          return  activatePromptVersion(key,version,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActivatePromptVersionMutationResult = NonNullable<Awaited<ReturnType<typeof activatePromptVersion>>>
+    
+    export type ActivatePromptVersionMutationError = HTTPValidationError
+
+    /**
+ * @summary Activate Prompt Version
+ */
+export const useActivatePromptVersion = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activatePromptVersion>>, TError,{key: string;version: number}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof activatePromptVersion>>,
+        TError,
+        {key: string;version: number},
+        TContext
+      > => {
+
+      const mutationOptions = getActivatePromptVersionMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Back to how it started, samples and all.
  * @summary Reset Prompt
  */

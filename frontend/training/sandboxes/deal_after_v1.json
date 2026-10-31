@@ -1,0 +1,234 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v2/deals/options": {
+      "stages": [
+        {
+          "id": "demo_scheduled",
+          "label": "Demo scheduled",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "demo_done",
+          "label": "Demo done",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "qualified_lead",
+          "label": "Qualified",
+          "group": "active",
+          "color": "blue"
+        }
+      ],
+      "close_reasons": []
+    },
+    "/api/v2/deals/{id}": {
+      "id": "00000000-0000-4000-8000-000000000071",
+      "name": "Acme Payroll - Beacon",
+      "stage": "demo_done",
+      "company_id": "00000000-0000-4000-8000-000000000041",
+      "account": {
+        "id": "00000000-0000-4000-8000-000000000041",
+        "name": "Acme Payroll",
+        "domain": "acmepayroll.example"
+      },
+      "amount": 48000,
+      "currency": "USD",
+      "forecast_category": "pipeline"
+    },
+    "/api/v2/deal-cycle/deals/{id}": {
+      "deal_id": "00000000-0000-4000-8000-000000000071",
+      "momentum": "on_track",
+      "watch_flags": [],
+      "note": {
+        "stands": "Demo done. They want to see a deep dive on data migration.",
+        "blocking": "No economic buyer yet",
+        "next_action": "Book the deep dive for next Tuesday"
+      },
+      "note_at": "2026-11-03T16:00:00Z",
+      "brief": "## Company snapshot\nAcme Payroll, 1,200 people, HQ Austin.\n\n## Stakeholders on the call\nDana Lee, VP Services: owns implementation.\n\n## MEDDPICC discovery questions\nEconomic buyer: who signs off a pilot?\n\n## Proposed close\nA deep dive with their implementation leads.",
+      "highlights": "Acme Payroll and Beacon, Tue 10:00 PT. Ada and Sam from Beacon.\nDana Lee, VP Services: decides budget. Raj Rao, Head of IT: will ask about security, so bring the architecture diagram.\nVP joining: senior meeting, lead with business outcomes.\nSignals: hiring 6 implementation consultants.\nGet out of it: who else signs off.",
+      "brief_at": "2026-11-03T16:00:00Z",
+      "suggested_updates": [
+        {
+          "id": "u1",
+          "field": "next_step",
+          "value": "Book the deep dive for next Tuesday",
+          "reason": "Dana asked for it",
+          "status": "open"
+        }
+      ],
+      "answers": [],
+      "alerts": [],
+      "commitments": [
+        {
+          "id": "00000000-0000-4000-8000-000000000401",
+          "owner_side": "beacon",
+          "owner": "Ada Rep",
+          "text": "We'll send the ROI by Friday",
+          "due_at": "2026-11-06T17:00:00Z",
+          "status": "open",
+          "overdue": false
+        }
+      ],
+      "meetings": [
+        {
+          "meeting_id": "00000000-0000-4000-8000-000000000301",
+          "title": "Acme Payroll and Beacon",
+          "scheduled_at": "2026-11-03T17:00:00Z",
+          "notes_state": "found",
+          "notes_source": "gemini",
+          "notes_url": "https://docs.google.com/document/d/notes/edit",
+          "can_add_notes": false
+        }
+      ],
+      "open_cards": 1,
+      "refreshing": false,
+      "can_refresh": true,
+      "studio_ready": true,
+      "assessment": {
+        "meeting_type": "discovery",
+        "learned": "40 people implement. Data migration takes the longest.",
+        "meddpicc": {
+          "metrics": {
+            "score": 2,
+            "evidence": "\"We lose weeks on migration\"",
+            "gap": "How many weeks"
+          },
+          "economic_buyer": {
+            "score": 0,
+            "evidence": "",
+            "gap": "Who signs off a pilot"
+          }
+        }
+      },
+      "assessed_at": "2026-11-03T16:00:00Z",
+      "prep": {
+        "objective": "Agree the scope of a pilot",
+        "attend": "Their implementation leads, and our solutions engineer",
+        "ask": "Who signs off a pilot?",
+        "show": "Migration in Implementation Studio",
+        "risks": "No economic buyer yet"
+      },
+      "prep_at": "2026-11-03T16:00:00Z",
+      "qualified_status": "pending",
+      "qualified_due_at": "2026-11-10T16:00:00Z"
+    },
+    "/api/v2/deal-cycle/review/count": {
+      "count": 3
+    },
+    "/api/v2/deal-cycle/review": {
+      "rep": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ada Rep"
+      },
+      "can_choose_rep": false,
+      "cards": [
+        {
+          "id": "00000000-0000-4000-8000-000000000201",
+          "type": "email",
+          "deal_id": "00000000-0000-4000-8000-000000000071",
+          "deal_name": "Acme Payroll - Beacon",
+          "stage": "demo_done",
+          "stage_label": "Demo done",
+          "account": "Acme Payroll",
+          "why": "After meeting: next-step pack: What was said, what's next, what's attached.",
+          "prompt_key": "deal.mom",
+          "prompt_title": "Follow-up or minutes",
+          "prompt_version": 3,
+          "status": "draft",
+          "sender": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Ada Rep"
+          },
+          "to": [
+            "dana@acmepayroll.example"
+          ],
+          "cc": [],
+          "subject": "Today, and what's next",
+          "body": "Thanks for the time today, Dana. What we heard: 40 people implement, and data migration takes the longest. Agreed: a deep dive next Tuesday. Darwinbox cut its config time by 92% in a similar setup.\n\nAda",
+          "attachments": [
+            {
+              "name": "Darwinbox - Config",
+              "url": "https://www.youtube.com/watch?v=darwin",
+              "reason": "HR tech proof for what they described"
+            },
+            {
+              "name": "Corporate deck",
+              "url": "https://docs.google.com/presentation/d/deck1/edit",
+              "reason": "They asked who we are"
+            }
+          ],
+          "ae_checklist": [
+            "They asked about SOC 2 renewal dates, which isn't in Beacon facts. Check with Security."
+          ],
+          "flags": [],
+          "can_act": true,
+          "created_at": "2026-11-03T16:00:00Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000202",
+          "type": "roi_model",
+          "deal_id": "00000000-0000-4000-8000-000000000071",
+          "deal_name": "Acme Payroll - Beacon",
+          "stage": "demo_done",
+          "stage_label": "Demo done",
+          "account": "Acme Payroll",
+          "why": "After meeting: documents: Fills in a copy of the library's ROI template.",
+          "prompt_key": "deal.roi_model",
+          "prompt_title": "ROI model on the template",
+          "prompt_version": 3,
+          "status": "draft",
+          "sender": null,
+          "to": [],
+          "cc": [],
+          "subject": "Acme Payroll × Beacon | ROI model (draft)",
+          "body": null,
+          "attachments": [],
+          "ae_checklist": [
+            "Blended cost per FTE wasn't given"
+          ],
+          "flags": [],
+          "can_act": true,
+          "created_at": "2026-11-03T16:00:00Z",
+          "url": "https://docs.google.com/spreadsheets/d/copy/edit"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000203",
+          "type": "doc",
+          "deal_id": "00000000-0000-4000-8000-000000000071",
+          "deal_name": "Acme Payroll - Beacon",
+          "stage": "demo_done",
+          "stage_label": "Demo done",
+          "account": "Acme Payroll",
+          "why": "After meeting: documents: They walked us through their process.",
+          "prompt_key": "deal.before_after",
+          "prompt_title": "Before and after process",
+          "prompt_version": 3,
+          "status": "draft",
+          "sender": null,
+          "to": [],
+          "cc": [],
+          "subject": "Acme Payroll before and after",
+          "body": null,
+          "attachments": [],
+          "ae_checklist": [],
+          "flags": [],
+          "can_act": true,
+          "created_at": "2026-11-03T16:00:00Z",
+          "url": "https://docs.google.com/document/d/ba/edit"
+        }
+      ],
+      "sent": [],
+      "count": 3
+    }
+  }
+}

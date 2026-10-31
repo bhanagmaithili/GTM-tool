@@ -1,0 +1,76 @@
+{
+  "id": "deal-keep-moving",
+  "title": "Keeping a deal moving",
+  "personas": [
+    "ae"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "33.4",
+    "33.5",
+    "33.8"
+  ],
+  "release": "v2.6",
+  "version": "v2.6",
+  "duration_min": 3,
+  "sandbox": "deal_keep_v1",
+  "routes": [
+    "/my-day",
+    "/deals",
+    "/day-review"
+  ],
+  "summary": "Every deal has a current note and a momentum status. When one slows down, you'll know, and after a while so will John and Rakesh.",
+  "learned": [
+    "What the blinking marker means",
+    "Where commitments and reminders live",
+    "What John and Rakesh see"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "myday-momentum",
+      "text": "A blinking marker means slowing or stalled. It's on your dashboard and on the pipeline.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "route": "/deals/00000000-0000-4000-8000-000000000071?tab=cycle",
+      "target": "deal-flags",
+      "text": "This says what's wrong: no activity, no next meeting, an overdue promise. The agent can overrule these rules, and it has to say why.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "deal-note",
+      "text": "The deal note says how to keep it warm, who else to engage, and the single next best action.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "deal-commitments",
+      "text": "Dana said they'd send the numbers. It's overdue, and that counts against momentum.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "route": "/day-review",
+      "target": "review-deals",
+      "text": "The day review is what John and Rakesh see each morning. No action on something: you hear at 24 hours, day 3 and day 5. John hears at day 7, and Rakesh at day 10. Any action resets its clock.",
+      "action": "next",
+      "after": {
+        "notify": {
+          "channel": "email",
+          "title": "Escalation: Acme Payroll - Beacon",
+          "body": "A draft has waited 7 business days. Last activity: 18 Oct. Reminders so far: 3."
+        }
+      }
+    },
+    {
+      "id": "s6",
+      "target": "review-ask-0",
+      "text": "From here they can ask you for an update in one click. You'll get it on your dashboard and by email.",
+      "action": "next"
+    }
+  ]
+}

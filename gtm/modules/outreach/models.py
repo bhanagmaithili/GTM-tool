@@ -32,6 +32,9 @@ class OutreachDraftRecord(Base):
     body: Mapped[str | None] = mapped_column(Text)
     ps_line: Mapped[str | None] = mapped_column(Text)
     generated_body: Mapped[str | None] = mapped_column(Text)
+    # Which prompt and version wrote it (spec 33.9).
+    prompt_key: Mapped[str | None] = mapped_column(String(64))
+    prompt_version: Mapped[int | None] = mapped_column(Integer)
     generated_at: Mapped[datetime | None] = mapped_column(DateTime)
     edited: Mapped[bool] = mapped_column(Boolean, default=False)
     edit_distance: Mapped[int | None] = mapped_column(Integer)

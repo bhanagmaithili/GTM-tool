@@ -26,6 +26,7 @@ vi.mock("@/shared/api/generated/notifications/notifications", () => ({
   saveNotificationRule: api.saveRule,
   deleteNotificationRule: api.deleteRule,
 }));
+vi.mock("./DealLadderCard", () => ({ DealLadderCard: () => null }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u1", name: "Ada", email: "ada@beacon.li", role: "ae" }] }) }));
 vi.mock("@/shared/api/generated/deals/deals", () => ({ useGetDealOptions: () => ({ data: { stages: [{ id: "cold", label: "Cold" }] } }) }));
 

@@ -19,6 +19,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import Studio, StudioError, StudioNotConnected, studio_client
+from gtm.modules.dealcycle import intake as deal_cycle_intake
+from gtm.modules.dealcycle import payload as deal_cycle_payload
+from gtm.modules.dealcycle.vocabulary import SLOTS as DEAL_CYCLE_SLOTS
 from gtm.modules.deals import stage_notes
 from gtm.modules.events import sweeps as event_sweeps
 from gtm.modules.intent import payload as intent_payload
@@ -143,6 +146,8 @@ async def _after_failure(session: AsyncSession, run: StudioRunRecord, now: datet
         await (prospect_batches.note_failure(session, run) if prospect_batches.is_batch(run) else prospect_results.note_failure(session, run))
     elif run.job_slot == DRAFTER_SLOT:
         await outreach_drafter.note_failure(session, run)
+    elif run.job_slot in DEAL_CYCLE_SLOTS:
+        await deal_cycle_intake.note_failure(session, run)
     elif run.job_slot == rework.SLOT:
         await rework.note_failure(session, run, run.error, now)
 
@@ -158,6 +163,8 @@ async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetim
         return unknown_domains.build(run)
     if run.job_slot == DRAFTER_SLOT:
         return await outreach_drafter.build(session, run, now)
+    if run.job_slot in DEAL_CYCLE_SLOTS:
+        return await deal_cycle_payload.build(session, run, now)
     if run.job_slot == rework.SLOT:
         return await rework.build(session, run)
     return await build_payload(session, run, now.date())
@@ -172,7 +179,7 @@ def _flatten(run: StudioRunRecord, payload: dict[str, Any]) -> dict[str, Any]:
 def _entity_of(run: StudioRunRecord) -> tuple[str | None, uuid.UUID | None]:
     request = run.request or {}
     drafts = request.get("draft_ids") or []
-    found = ("company", request.get("company_id")) if request.get("company_id") else ("sourcing_account", request.get("sourcing_account_id")) if request.get("sourcing_account_id") else ("outreach_draft", drafts[0]) if len(drafts) == 1 else (None, None)
+    found = ("deal", request.get("deal_id")) if request.get("deal_id") else ("company", request.get("company_id")) if request.get("company_id") else ("sourcing_account", request.get("sourcing_account_id")) if request.get("sourcing_account_id") else ("outreach_draft", drafts[0]) if len(drafts) == 1 else (None, None)
     return (found[0], uuid.UUID(str(found[1]))) if found[1] else (None, None)
 
 
@@ -248,21 +255,12 @@ def _counts(run: StudioRunRecord, output: dict[str, Any] | None, tally: ingest.T
 
 async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, output: dict[str, Any] | None, error: str | None, now: datetime, partial: bool = False) -> None:
     """End a run and take in its results, once."""
-    if run.job_slot == INTENT_SLOT:
-        await intent_results.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
-        return
-    if run.job_slot == event_sweeps.SLOT:
-        await event_sweeps.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
-        return
     if run.job_slot in PROSPECT_SLOTS:
         ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
+    else:
+        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, DRAFTER_SLOT: outreach_drafter.finish, rework.SLOT: rework.finish, **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
+    if ending is not None:
         await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
-        return
-    if run.job_slot == DRAFTER_SLOT:
-        await outreach_drafter.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
-        return
-    if run.job_slot == rework.SLOT:
-        await rework.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     tally: ingest.Tally | None = None
     # The gate drops a company that's already in the CRM, which is every one the migration looks up. It places those itself.

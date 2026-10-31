@@ -1,0 +1,237 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true
+  },
+  "reads": {
+    "/api/v2/prompts/library": {
+      "can_edit": true,
+      "prompts": [
+        {
+          "key": "deal.mom",
+          "title": "Follow-up or minutes",
+          "purpose": "What it's for",
+          "step": "After meeting: next-step pack",
+          "flowchart_url": "https://example.com/flowchart",
+          "channel": "email",
+          "sender": "AE",
+          "group": "deal",
+          "active_version": 3,
+          "versions": [
+            {
+              "version": 3,
+              "status": "active",
+              "text": "Written for this account and these people. What we heard, what we agreed, who does what.",
+              "samples": [],
+              "example_output": "Thanks for the time today, Dana.",
+              "change_note": "Shorter",
+              "by": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "name": "Annie"
+              },
+              "at": "2026-11-01T00:00:00Z",
+              "performance": {
+                "sent": 41,
+                "replied": 19,
+                "positive_replies": 12,
+                "meetings_booked": 7,
+                "avg_hours_to_reply": 18.5
+              }
+            },
+            {
+              "version": 2,
+              "status": "retired",
+              "text": "Older words.",
+              "samples": [],
+              "example_output": null,
+              "change_note": "First edit",
+              "by": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "name": "Annie"
+              },
+              "at": "2026-10-20T00:00:00Z",
+              "performance": {
+                "sent": 60,
+                "replied": 14,
+                "positive_replies": 6,
+                "meetings_booked": 3,
+                "avg_hours_to_reply": 31.0
+              }
+            }
+          ]
+        },
+        {
+          "key": "deal.intro_email",
+          "title": "SDR intro email",
+          "purpose": "What it's for",
+          "step": "Pre-meeting: SDR intro",
+          "flowchart_url": "https://example.com/flowchart",
+          "channel": "email",
+          "sender": "AE",
+          "group": "deal",
+          "active_version": 3,
+          "versions": [
+            {
+              "version": 3,
+              "status": "active",
+              "text": "Written for this account and these people. What we heard, what we agreed, who does what.",
+              "samples": [],
+              "example_output": "Thanks for the time today, Dana.",
+              "change_note": "Shorter",
+              "by": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "name": "Annie"
+              },
+              "at": "2026-11-01T00:00:00Z",
+              "performance": {
+                "sent": 41,
+                "replied": 19,
+                "positive_replies": 12,
+                "meetings_booked": 7,
+                "avg_hours_to_reply": 18.5
+              }
+            },
+            {
+              "version": 2,
+              "status": "retired",
+              "text": "Older words.",
+              "samples": [],
+              "example_output": null,
+              "change_note": "First edit",
+              "by": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "name": "Annie"
+              },
+              "at": "2026-10-20T00:00:00Z",
+              "performance": {
+                "sent": 60,
+                "replied": 14,
+                "positive_replies": 6,
+                "meetings_booked": 3,
+                "avg_hours_to_reply": 31.0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "/api/v2/prompts": {
+      "can_edit": true,
+      "max_samples": 5,
+      "prompts": []
+    }
+  },
+  "writes": {
+    "POST /api/v2/prompts/library/{key}/versions": {
+      "can_edit": true,
+      "prompts": [
+        {
+          "key": "deal.mom",
+          "title": "Follow-up or minutes",
+          "purpose": "What it's for",
+          "step": "After meeting: next-step pack",
+          "flowchart_url": "https://example.com/flowchart",
+          "channel": "email",
+          "sender": "AE",
+          "group": "deal",
+          "active_version": 3,
+          "versions": [
+            {
+              "version": 3,
+              "status": "active",
+              "text": "Written for this account and these people. What we heard, what we agreed, who does what.",
+              "samples": [],
+              "example_output": "Thanks for the time today, Dana.",
+              "change_note": "Shorter",
+              "by": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "name": "Annie"
+              },
+              "at": "2026-11-01T00:00:00Z",
+              "performance": {
+                "sent": 41,
+                "replied": 19,
+                "positive_replies": 12,
+                "meetings_booked": 7,
+                "avg_hours_to_reply": 18.5
+              }
+            },
+            {
+              "version": 2,
+              "status": "retired",
+              "text": "Older words.",
+              "samples": [],
+              "example_output": null,
+              "change_note": "First edit",
+              "by": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "name": "Annie"
+              },
+              "at": "2026-10-20T00:00:00Z",
+              "performance": {
+                "sent": 60,
+                "replied": 14,
+                "positive_replies": 6,
+                "meetings_booked": 3,
+                "avg_hours_to_reply": 31.0
+              }
+            }
+          ]
+        },
+        {
+          "key": "deal.intro_email",
+          "title": "SDR intro email",
+          "purpose": "What it's for",
+          "step": "Pre-meeting: SDR intro",
+          "flowchart_url": "https://example.com/flowchart",
+          "channel": "email",
+          "sender": "AE",
+          "group": "deal",
+          "active_version": 3,
+          "versions": [
+            {
+              "version": 3,
+              "status": "active",
+              "text": "Written for this account and these people. What we heard, what we agreed, who does what.",
+              "samples": [],
+              "example_output": "Thanks for the time today, Dana.",
+              "change_note": "Shorter",
+              "by": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "name": "Annie"
+              },
+              "at": "2026-11-01T00:00:00Z",
+              "performance": {
+                "sent": 41,
+                "replied": 19,
+                "positive_replies": 12,
+                "meetings_booked": 7,
+                "avg_hours_to_reply": 18.5
+              }
+            },
+            {
+              "version": 2,
+              "status": "retired",
+              "text": "Older words.",
+              "samples": [],
+              "example_output": null,
+              "change_note": "First edit",
+              "by": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "name": "Annie"
+              },
+              "at": "2026-10-20T00:00:00Z",
+              "performance": {
+                "sent": 60,
+                "replied": 14,
+                "positive_replies": 6,
+                "meetings_booked": 3,
+                "avg_hours_to_reply": 31.0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,231 @@
+from __future__ import annotations
+
+import uuid
+
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import UtcDatetime
+
+
+class CycleAttachment(BaseModel):
+    name: str
+    url: str
+    reason: str | None = None
+
+
+class CycleCard(BaseModel):
+    """One thing on the Deal cycle tab: a message, an invite or a document."""
+
+    id: uuid.UUID
+    type: str = Field(description="email, invite, doc or roi_model")
+    deal_id: uuid.UUID
+    deal_name: str
+    stage: str
+    stage_label: str
+    account: str | None
+    why: str | None
+    prompt_key: str
+    prompt_title: str
+    prompt_version: int | None
+    status: str
+    sender: PersonRef | None
+    to: list[str] = []
+    cc: list[str] = []
+    subject: str | None = None
+    body: str | None = None
+    edited: bool = False
+    attachments: list[CycleAttachment] = []
+    ae_checklist: list[str] = []
+    flags: list[str] = []
+    invite: dict[str, Any] | None = None
+    url: str | None = None
+    error: str | None = None
+    rewriting: bool = False
+    pricing_required: bool = False
+    pricing_approved: bool = False
+    can_approve_pricing: bool = False
+    can_act: bool = False
+    created_at: UtcDatetime
+
+
+class CyclePage(BaseModel):
+    rep: PersonRef | None
+    can_choose_rep: bool
+    cards: list[CycleCard]
+    sent: list[CycleCard]
+    count: int
+
+
+class CycleCount(BaseModel):
+    count: int
+
+
+class CommitmentView(BaseModel):
+    id: uuid.UUID
+    owner_side: str
+    owner: str | None
+    text: str
+    due_at: UtcDatetime | None
+    status: str
+    overdue: bool
+    source: str | None
+
+
+class MeetingView(BaseModel):
+    meeting_id: uuid.UUID
+    title: str | None
+    scheduled_at: UtcDatetime
+    notes_state: str
+    notes_source: str | None
+    notes_url: str | None
+    can_add_notes: bool
+
+
+class SuggestedUpdate(BaseModel):
+    id: str
+    field: str
+    value: Any = None
+    reason: str | None = None
+    status: str
+
+
+class DealCycleView(BaseModel):
+    deal_id: uuid.UUID
+    momentum: str
+    momentum_reason: str | None
+    watch_flags: list[str]
+    note: dict[str, Any] | None
+    note_at: UtcDatetime | None
+    brief: str | None
+    highlights: str | None
+    brief_at: UtcDatetime | None
+    assessment: dict[str, Any] | None
+    assessed_at: UtcDatetime | None
+    suggested_updates: list[SuggestedUpdate]
+    prep: dict[str, Any] | None
+    answers: list[dict[str, Any]]
+    alerts: list[dict[str, Any]]
+    commitments: list[CommitmentView]
+    meetings: list[MeetingView]
+    qualified_status: str | None
+    qualified_due_at: UtcDatetime | None
+    qualified_reason: str | None
+    loss_review: str | None
+    loss_review_confirmed_at: UtcDatetime | None
+    open_cards: int
+    refreshing: bool
+    can_refresh: bool
+    studio_ready: bool
+
+
+class QualifiedDecision(BaseModel):
+    qualified: bool
+    reason: str | None = Field(default=None, max_length=2000)
+    stage: str | None = None
+
+
+class PastedNotes(BaseModel):
+    text: str | None = Field(default=None, max_length=200_000)
+    audio_id: uuid.UUID | None = None
+
+
+class CommitmentChange(BaseModel):
+    status: str
+
+
+class LossReview(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class MomentumRow(BaseModel):
+    deal_id: uuid.UUID
+    momentum: str
+
+
+class MyMeeting(BaseModel):
+    meeting_id: uuid.UUID
+    deal_id: uuid.UUID
+    deal_name: str
+    title: str | None
+    scheduled_at: UtcDatetime
+    highlights: str | None
+    brief_ready: bool
+
+
+class MyMissingNotes(BaseModel):
+    meeting_id: uuid.UUID
+    deal_id: uuid.UUID
+    deal_name: str
+    title: str | None
+    scheduled_at: UtcDatetime
+
+
+class MyDecision(BaseModel):
+    deal_id: uuid.UUID
+    deal_name: str
+    due_at: UtcDatetime | None
+    overdue: bool
+
+
+class MyDeal(BaseModel):
+    deal_id: uuid.UUID
+    deal_name: str
+    momentum: str
+    next_action: str | None
+
+
+class MyDealCycle(BaseModel):
+    briefs: list[MyMeeting]
+    missing_notes: list[MyMissingNotes]
+    decisions: list[MyDecision]
+    deals: list[MyDeal]
+
+
+class ReviewDeal(BaseModel):
+    deal_id: uuid.UUID
+    deal_name: str
+    stage_label: str
+    owner: PersonRef | None
+    momentum: str
+    reason: str | None
+    flags: list[str]
+    note: dict[str, Any] | None
+    last_activity_at: UtcDatetime | None
+    update_asked_at: UtcDatetime | None
+
+
+class ReviewItem(BaseModel):
+    deal_id: uuid.UUID
+    deal_name: str
+    owner: PersonRef | None
+    text: str
+    since: UtcDatetime | None
+    days: int
+
+
+class DayReview(BaseModel):
+    deals: list[ReviewDeal]
+    escalations: list[ReviewItem]
+    commitments: list[ReviewItem]
+    decisions: list[ReviewItem]
+    drafts: list[ReviewItem]
+
+
+class CycleSettings(BaseModel):
+    can_edit: bool
+    ladder: list[int]
+    john_email: str | None
+    rakesh_email: str | None
+    pricing_approvers: list[str]
+
+
+class CycleSettingsChange(BaseModel):
+    ladder: list[int] = Field(min_length=5, max_length=5)
+    john_email: str | None = Field(default=None, max_length=320)
+    rakesh_email: str | None = Field(default=None, max_length=320)
+    pricing_approvers: list[str] = Field(default_factory=list, max_length=10)
+
+

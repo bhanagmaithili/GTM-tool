@@ -1,0 +1,41 @@
+{
+  "me": {
+    "role": "ae",
+    "is_admin": false,
+    "capabilities": [
+      "manage_own_pipeline"
+    ]
+  },
+  "reads": {
+    "/api/v1/performance/scorecard": {
+      "header": {
+        "period_label": "This week"
+      },
+      "activity": {
+        "metrics": []
+      },
+      "outcomes": {
+        "metrics": []
+      }
+    },
+    "/api/v1/activities/me/calls-today": {
+      "total": 0,
+      "cutoff": "06:00",
+      "timezone": "America/Los_Angeles"
+    },
+    "/api/v2/deal-cycle/mine": {
+      "briefs": [],
+      "missing_notes": [
+        {
+          "meeting_id": "00000000-0000-4000-8000-000000000301",
+          "deal_id": "00000000-0000-4000-8000-000000000071",
+          "deal_name": "Acme Payroll - Beacon",
+          "title": "Acme Payroll and Beacon",
+          "scheduled_at": "2026-11-03T17:00:00Z"
+        }
+      ],
+      "decisions": [],
+      "deals": []
+    }
+  }
+}

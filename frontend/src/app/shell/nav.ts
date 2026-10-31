@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sparkles, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck } from "lucide-react";
+import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sparkles, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck } from "lucide-react";
 
 export interface CreateAction {
   label: string;
@@ -77,6 +77,7 @@ export const NAV: NavGroup[] = [
   {
     label: "Insights",
     items: [
+      { label: "Day review", icon: CalendarCheck, to: "/day-review", capability: "view_day_review" },
       { label: "Analytics", icon: ChartColumnBig, to: "/sales-analytics" },
       { label: "Sales plan", icon: Target, to: "/plan" },
     ],

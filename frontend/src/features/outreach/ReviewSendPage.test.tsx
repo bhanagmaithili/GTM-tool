@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/features/tasks/TaskWork", () => ({ TaskWork: () => null }));
+vi.mock("@/features/dealcycle/DealCycleTab", () => ({ DealCycleTab: () => <p>The deal cycle cards</p> }));
+vi.mock("@/shared/api/generated/deal-cycle/deal-cycle", () => ({ useGetDealCycleCount: () => ({ data: { count: 2 } }) }));
 vi.mock("@/features/tasks/useTaskWork", () => ({ useTaskWork: () => ({ setCall: api.setCall, setTouch: vi.fn() }) }));
 vi.mock("@/shared/api/generated/team/team", () => ({ useListTeamMembers: () => ({ data: [{ id: "u2", name: "Bo Rep" }] }) }));
 vi.mock("@/shared/api/generated/outreach/outreach", () => ({
@@ -312,5 +314,17 @@ describe("Review & send", () => {
     expect(screen.getByText(/3 waiting for room/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Whose steps"), { target: { value: "u2" } });
     expect(api.params[api.params.length - 1]).toMatchObject({ rep_id: "u2" });
+  });
+});
+
+describe("the two tabs", () => {
+  it("shows campaign drafts first, and the deal cycle on its own tab with its count", () => {
+    api.data = page({ due_today: [card()] });
+    show();
+    expect(screen.getByRole("radio", { name: "Deal cycle (2)" })).toBeInTheDocument();
+    expect(screen.queryByText("The deal cycle cards")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Deal cycle (2)" }));
+    expect(screen.getByText("The deal cycle cards")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Due today" })).not.toBeInTheDocument();
   });
 });

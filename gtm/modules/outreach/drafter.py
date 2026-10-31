@@ -21,6 +21,7 @@ from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOT, STYLE_EXAMPLES, WRITTEN_CHANNELS
 from gtm.modules.prompts import service as prompts
+from gtm.modules.prompts import versions as prompt_versions
 from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, SIGNAL_TOUCH, VOICE
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.prospects.models import ProspectRecord
@@ -136,6 +137,9 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     rep_id = uuid.UUID(request["rep_id"]) if request.get("rep_id") else None
     rep = await session.get(UserRecord, rep_id) if rep_id else None
     written = await prompts.load_all(session)
+    # Which version wrote each one, whatever's active by the time it comes back.
+    active = await prompt_versions.active_map(session, [prompt_key(draft) for draft in drafts])
+    run.request = {**request, "prompt_versions": {key: value.version for key, value in active.items()}}
     items = []
     for draft in drafts:
         enrollment = await session.get(_e, draft.enrollment_id)
@@ -181,6 +185,8 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         draft.subject = None if draft.thread == "reply" else _text(item.get("subject")) if item else None
         draft.body, draft.generated_body, draft.generated_at = body or "", body or "", now
         draft.edited, draft.edit_distance, draft.error = False, None, None
+        draft.prompt_key = prompt_key(draft)
+        draft.prompt_version = (request.get("prompt_versions") or {}).get(draft.prompt_key)
         draft.inputs = item.get("inputs") if item and isinstance(item.get("inputs"), dict) else None
         if draft.needs_refresh:
             draft.updated_with_signal = True

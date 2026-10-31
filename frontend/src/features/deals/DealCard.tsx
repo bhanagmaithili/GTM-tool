@@ -10,6 +10,7 @@ import { formatRelative } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { colorOf } from "@/shared/lib/picklists";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
+import { DealMomentum } from "@/features/dealcycle/MomentumMarker";
 import { HighIntentBadge } from "@/features/intent/HighIntent";
 import { StageNoteHint } from "./DealStageNotes";
 import { isPast, shortDate, showsCloseDate } from "./dealSignals";
@@ -76,6 +77,7 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <DealMomentum dealId={deal.id} />
         <span className="font-semibold text-fg tabular-nums">{money(deal.value, deal.currency)}</span>
         <Tooltip content={deal.stall_threshold_days ? `${deal.days_in_stage} days in this stage; stalls after ${deal.stall_threshold_days} business days` : `${deal.days_in_stage} days in this stage`}>
           <span className={cn("inline-flex items-center gap-0.5 tabular-nums", deal.stalled ? "font-medium text-warning" : "text-fg-muted")}>

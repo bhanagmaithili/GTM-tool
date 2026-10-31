@@ -1,0 +1,216 @@
+{
+  "id": "deal-replies-reschedule",
+  "title": "They ask to move the meeting",
+  "personas": [
+    "sdr",
+    "ae"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "33.2"
+  ],
+  "release": "v2.6",
+  "version": "v2.6",
+  "duration_min": 3,
+  "sandbox": "deal_replies_v1",
+  "routes": [
+    "/review-send"
+  ],
+  "summary": "When someone proposes a new time, the CRM checks everyone's calendar at Beacon and drafts the answer.",
+  "learned": [
+    "How the calendar check works",
+    "Confirm or offer other times",
+    "The updated invite"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/review-send?tab=cycle",
+      "target": "review-tabs",
+      "text": "Dana wrote back: \"Could we do Thursday at 2 instead?\" The agent reads the reply, and the CRM checks free and busy for everyone at Beacon on the invite.",
+      "action": "wait",
+      "seconds": 3,
+      "label": "Checking calendars"
+    },
+    {
+      "id": "s2",
+      "text": "What did the calendars say?",
+      "action": "choose",
+      "choices": {
+        "free": {
+          "label": "Everyone's free",
+          "update_sandbox": {
+            "set": {
+              "/api/v2/deal-cycle/review": {
+                "rep": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "name": "Ada Rep"
+                },
+                "can_choose_rep": false,
+                "cards": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000204",
+                    "type": "email",
+                    "deal_id": "00000000-0000-4000-8000-000000000071",
+                    "deal_name": "Acme Payroll - Beacon",
+                    "stage": "demo_scheduled",
+                    "stage_label": "Demo scheduled",
+                    "account": "Acme Payroll",
+                    "why": "Pre-meeting: replies: They proposed a time and every Beacon attendee is free.",
+                    "prompt_key": "deal.reschedule_confirm",
+                    "prompt_title": "Reschedule, confirmed",
+                    "prompt_version": 3,
+                    "status": "draft",
+                    "sender": {
+                      "id": "00000000-0000-4000-8000-000000000002",
+                      "name": "Sam Lane"
+                    },
+                    "to": [
+                      "dana@acmepayroll.example"
+                    ],
+                    "cc": [
+                      "ada@beacon.li"
+                    ],
+                    "subject": "Re: Tuesday with Ada",
+                    "body": "Thursday at 2 works. The updated invite is on its way.\n\nSam",
+                    "attachments": [],
+                    "ae_checklist": [],
+                    "flags": [],
+                    "can_act": true,
+                    "created_at": "2026-11-03T16:00:00Z"
+                  },
+                  {
+                    "id": "00000000-0000-4000-8000-000000000205",
+                    "type": "invite",
+                    "deal_id": "00000000-0000-4000-8000-000000000071",
+                    "deal_name": "Acme Payroll - Beacon",
+                    "stage": "demo_scheduled",
+                    "stage_label": "Demo scheduled",
+                    "account": "Acme Payroll",
+                    "why": "Pre-meeting: they proposed a time, and everyone at Beacon is free.",
+                    "prompt_key": "deal.reschedule_confirm",
+                    "prompt_title": "Reschedule, confirmed",
+                    "prompt_version": 3,
+                    "status": "draft",
+                    "sender": {
+                      "id": "00000000-0000-4000-8000-000000000002",
+                      "name": "Sam Lane"
+                    },
+                    "to": [
+                      "dana@acmepayroll.example"
+                    ],
+                    "cc": [
+                      "ada@beacon.li"
+                    ],
+                    "subject": "Acme Payroll and Beacon",
+                    "body": "Moves the invite to Thu 05 Nov 21:00 UTC, for 30 minutes.",
+                    "attachments": [],
+                    "ae_checklist": [],
+                    "flags": [],
+                    "can_act": true,
+                    "created_at": "2026-11-03T16:00:00Z"
+                  }
+                ],
+                "sent": [],
+                "count": 2
+              },
+              "/api/v2/deal-cycle/review/count": {
+                "count": 2
+              }
+            }
+          },
+          "navigate": "/review-send?tab=cycle&show=1",
+          "then": "s3-free"
+        },
+        "busy": {
+          "label": "Someone's busy",
+          "update_sandbox": {
+            "set": {
+              "/api/v2/deal-cycle/review": {
+                "rep": {
+                  "id": "00000000-0000-4000-8000-000000000001",
+                  "name": "Ada Rep"
+                },
+                "can_choose_rep": false,
+                "cards": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000206",
+                    "type": "email",
+                    "deal_id": "00000000-0000-4000-8000-000000000071",
+                    "deal_name": "Acme Payroll - Beacon",
+                    "stage": "demo_scheduled",
+                    "stage_label": "Demo scheduled",
+                    "account": "Acme Payroll",
+                    "why": "Pre-meeting: replies: They proposed a time that doesn't work for every Beacon attendee.",
+                    "prompt_key": "deal.reschedule_options",
+                    "prompt_title": "Reschedule, other times",
+                    "prompt_version": 3,
+                    "status": "draft",
+                    "sender": {
+                      "id": "00000000-0000-4000-8000-000000000002",
+                      "name": "Sam Lane"
+                    },
+                    "to": [
+                      "dana@acmepayroll.example"
+                    ],
+                    "cc": [
+                      "ada@beacon.li"
+                    ],
+                    "subject": "Re: Tuesday with Ada",
+                    "body": "Thursday at 2 is tricky on our side. Would Wednesday at 10 or Friday at 3 work?\n\nSam",
+                    "attachments": [],
+                    "ae_checklist": [],
+                    "flags": [],
+                    "can_act": true,
+                    "created_at": "2026-11-03T16:00:00Z"
+                  }
+                ],
+                "sent": [],
+                "count": 1
+              },
+              "/api/v2/deal-cycle/review/count": {
+                "count": 1
+              }
+            }
+          },
+          "navigate": "/review-send?tab=cycle&show=2",
+          "then": "s3-busy"
+        }
+      }
+    },
+    {
+      "id": "s3-free",
+      "target": "cycle-card-0",
+      "text": "Everyone can make it, so there's a confirmation in the same thread, written from their own words.",
+      "action": "next",
+      "next": "s4-free"
+    },
+    {
+      "id": "s4-free",
+      "target": "cycle-card-1",
+      "text": "And the updated invite is ready to go. Approving it moves the event on everyone's calendar.",
+      "action": "next",
+      "next": "s5"
+    },
+    {
+      "id": "s3-busy",
+      "target": "cycle-card-0",
+      "text": "Someone at Beacon can't, so the draft offers two or three times that work for everyone.",
+      "action": "next",
+      "next": "s5"
+    },
+    {
+      "id": "s5",
+      "target": "cycle-approve",
+      "text": "Either way, it's a draft until you approve it.",
+      "action": "click",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "Approved. It goes within a minute."
+        }
+      },
+      "next": "end"
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+"""The deal cycle's pages (spec 33): the Deal cycle tab, the deal page, My day, the Day review."""
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, Query, Response
+
+from gtm.modules.dealcycle import commitments, dayreview, drafts, notes, stages, store, views
+from gtm.modules.dealcycle.schemas import (
+    CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MomentumRow, MyDealCycle, PastedNotes, QualifiedDecision,
+)  # fmt: skip
+from gtm.modules.dealcycle.vocabulary import REFRESH
+from gtm.modules.deals.models import DealRecord
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
+from gtm.platform.types import utc_now_naive
+
+router = APIRouter(prefix="/deal-cycle", tags=["deal-cycle"])
+_NO_CONTENT: dict[str, Any] = {"status_code": 204, "response_class": Response}
+
+
+@router.get("/review", response_model=CyclePage)
+async def get_deal_cycle_review(session: DbSession, actor: CurrentActor, rep: uuid.UUID | None = Query(default=None)) -> CyclePage:
+    return await views.page(session, actor, rep_id=rep, now=utc_now_naive())
+
+
+@router.get("/review/count", response_model=CycleCount)
+async def get_deal_cycle_count(session: DbSession, actor: CurrentActor) -> CycleCount:
+    return CycleCount(count=await views.count_for(session, actor))
+
+
+@router.patch("/drafts/{draft_id}", **_NO_CONTENT)
+async def edit_deal_draft(draft_id: uuid.UUID, body: drafts.CycleDraftEdit, session: DbSession, actor: CurrentActor) -> None:
+    await drafts.edit(session, actor, draft_id, body, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/approve", **_NO_CONTENT)
+async def approve_deal_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await drafts.approve(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/skip", **_NO_CONTENT)
+async def skip_deal_draft(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await drafts.skip(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/approve-pricing", **_NO_CONTENT)
+async def approve_deal_draft_pricing(draft_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await drafts.approve_pricing(session, actor, draft_id, utc_now_naive())
+
+
+@router.post("/drafts/{draft_id}/regenerate", **_NO_CONTENT)
+async def regenerate_deal_draft(draft_id: uuid.UUID, body: drafts.CycleRegenerate, session: DbSession, actor: CurrentActor) -> None:
+    await drafts.regenerate(session, actor, draft_id, body, utc_now_naive())
+
+
+@router.post("/documents/{document_id}/approve", **_NO_CONTENT)
+async def approve_deal_document(document_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await drafts.approve_document(session, actor, document_id, utc_now_naive())
+
+
+@router.post("/documents/{document_id}/skip", **_NO_CONTENT)
+async def skip_deal_document(document_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await drafts.skip_document(session, actor, document_id, utc_now_naive())
+
+
+@router.post("/documents/{document_id}/approve-pricing", **_NO_CONTENT)
+async def approve_deal_document_pricing(document_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await drafts.approve_document_pricing(session, actor, document_id, utc_now_naive())
+
+
+@router.post("/documents/{document_id}/regenerate", **_NO_CONTENT)
+async def regenerate_deal_document(document_id: uuid.UUID, body: drafts.CycleRegenerate, session: DbSession, actor: CurrentActor) -> None:
+    await drafts.regenerate_document(session, actor, document_id, body, utc_now_naive())
+
+
+@router.get("/deals/{deal_id}", response_model=DealCycleView)
+async def get_deal_cycle(deal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> DealCycleView:
+    return await views.deal_view(session, actor, deal_id, utc_now_naive())
+
+
+async def _own_deal(session: DbSession, actor: CurrentActor, deal_id: uuid.UUID) -> DealRecord:
+    deal = await session.get(DealRecord, deal_id)
+    if deal is None or deal.deleted_at is not None:
+        raise NotFound("That deal isn't there any more.")
+    if actor.user_id not in (deal.assigned_to_id, deal.sdr_id) and not actor.is_admin:
+        raise Forbidden("Only the deal's AE or SDR can do this.")
+    return deal
+
+
+@router.post("/deals/{deal_id}/refresh", **_NO_CONTENT)
+async def refresh_deal_cycle(deal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """Refresh deal: a run reads it all again."""
+    deal = await _own_deal(session, actor, deal_id)
+    run = await store.queue_run(session, deal, REFRESH, utc_now_naive(), started_by=actor.user_id)
+    if run is None:
+        raise Conflict("A run's already going on this deal, or the deal_cycle slot has no webhook yet.")
+    await session.commit()
+
+
+@router.post("/deals/{deal_id}/qualified", **_NO_CONTENT)
+async def decide_deal_qualified(deal_id: uuid.UUID, body: QualifiedDecision, session: DbSession, actor: CurrentActor) -> None:
+    await stages.decide_qualified(session, actor, deal_id, qualified=body.qualified, reason=body.reason, stage=body.stage, now=utc_now_naive())
+    await session.commit()
+
+
+@router.post("/deals/{deal_id}/ask-update", **_NO_CONTENT)
+async def ask_deal_update(deal_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await dayreview.ask_for_update(session, actor, deal_id, utc_now_naive())
+
+
+@router.post("/deals/{deal_id}/loss-review", **_NO_CONTENT)
+async def confirm_deal_loss_review(deal_id: uuid.UUID, body: LossReview, session: DbSession, actor: CurrentActor) -> None:
+    await stages.confirm_loss_review(session, actor, deal_id, body.text, utc_now_naive())
+    await session.commit()
+
+
+@router.post("/deals/{deal_id}/updates/{update_id}/{decision}", **_NO_CONTENT)
+async def decide_deal_update(deal_id: uuid.UUID, update_id: str, decision: str, session: DbSession, actor: CurrentActor) -> None:
+    """One click on what the agent suggests. A stage goes through the usual move dialog first, so its gates still apply."""
+    if decision not in ("accept", "dismiss"):
+        raise Unprocessable("Accept or dismiss.")
+    deal = await _own_deal(session, actor, deal_id)
+    state = await store.state_of(session, deal.id)
+    found = next((item for item in state.suggested_updates or [] if item.get("id") == update_id), None)
+    if found is None:
+        raise NotFound("That suggestion isn't there any more.")
+    now = utc_now_naive()
+    if decision == "accept":
+        await stages.apply_update(deal, found, now)
+    state.suggested_updates = [{**item, "status": "accepted" if decision == "accept" else "dismissed"} if item.get("id") == update_id else item for item in state.suggested_updates or []]
+    await session.commit()
+
+
+@router.patch("/commitments/{commitment_id}", **_NO_CONTENT)
+async def change_deal_commitment(commitment_id: uuid.UUID, body: CommitmentChange, session: DbSession, actor: CurrentActor) -> None:
+    await commitments.set_status(session, commitment_id, body.status, utc_now_naive())
+    await session.commit()
+
+
+@router.post("/meetings/{meeting_id}/notes", **_NO_CONTENT)
+async def add_meeting_notes(meeting_id: uuid.UUID, body: PastedNotes, session: DbSession, actor: CurrentActor) -> None:
+    """Pasted, typed or spoken (spec 33.6)."""
+    if body.audio_id:
+        await notes.dictated(session, actor, meeting_id, body.audio_id)
+    else:
+        await notes.paste(session, actor, meeting_id, body.text or "", utc_now_naive())
+    await session.commit()
+
+
+@router.post("/meetings/{meeting_id}/no-show", **_NO_CONTENT)
+async def mark_meeting_no_show(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await notes.no_show(session, actor, meeting_id, utc_now_naive())
+    await session.commit()
+
+
+@router.get("/momentum", response_model=list[MomentumRow])
+async def get_deal_momentum(session: DbSession, actor: CurrentActor) -> list[MomentumRow]:
+    """Which deals are slowing or stalled, for the pipeline's markers."""
+    return await views.momentum_rows(session)
+
+
+@router.get("/mine", response_model=MyDealCycle)
+async def get_my_deal_cycle(session: DbSession, actor: CurrentActor) -> MyDealCycle:
+    return await views.mine(session, actor, utc_now_naive())
+
+
+@router.get("/day-review", response_model=DayReview)
+async def get_day_review(session: DbSession, actor: CurrentActor) -> DayReview:
+    if not await dayreview.can_view(session, actor):
+        raise Forbidden("The day review is for Rakesh, John and admins.")
+    return await dayreview.build(session, utc_now_naive())
+
+
+def _settings_view(row: Any, can_edit: bool) -> CycleSettings:
+    return CycleSettings(can_edit=can_edit, ladder=list(row.ladder or []), john_email=row.john_email, rakesh_email=row.rakesh_email, pricing_approvers=list(row.pricing_approvers or []))
+
+
+@router.get("/settings", response_model=CycleSettings)
+async def get_deal_cycle_settings(session: DbSession, actor: CurrentActor) -> CycleSettings:
+    return _settings_view(await store.settings_of(session), actor.is_admin)
+
+
+@router.put("/settings", response_model=CycleSettings)
+async def save_deal_cycle_settings(body: CycleSettingsChange, session: DbSession, actor: CurrentActor) -> CycleSettings:
+    """The reminder ladder and who's on it, from Settings → Notifications (spec 33.8)."""
+    if not actor.is_admin:
+        raise Forbidden("Only an admin can change these.")
+    if body.ladder != sorted(body.ladder) or body.ladder[0] < 1:
+        raise Unprocessable("The reminder days have to go up, from day 1.")
+    row = await store.settings_of(session)
+    row.ladder, row.john_email, row.rakesh_email, row.pricing_approvers = body.ladder, (body.john_email or "").strip().lower() or None, (body.rakesh_email or "").strip().lower() or None, [email.strip().lower() for email in body.pricing_approvers if "@" in email]
+    await session.commit()
+    return _settings_view(row, True)

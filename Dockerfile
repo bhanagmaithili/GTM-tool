@@ -35,8 +35,14 @@ WORKDIR /app
 # transcription (see app/services/text_extraction.py:_extract_video and
 # app/tasks/transcribe_call.py). The same image runs backend, worker, and beat,
 # so it must live in the final stage.
+# Node, Chromium and mermaid-cli draw the charts in the deal cycle's before/after documents (spec 33.16).
+ENV PUPPETEER_SKIP_DOWNLOAD=1 \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
+    && apt-get install -y --no-install-recommends ffmpeg chromium nodejs npm fonts-liberation \
+    && npm install -g @mermaid-js/mermaid-cli@11.4.2 \
+    && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*
 
 # Pull the dependencies installed in the builder onto the runtime interpreter.

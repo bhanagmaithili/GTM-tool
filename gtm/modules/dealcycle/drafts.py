@@ -1,0 +1,285 @@
+"""The Deal cycle tab's actions: edit, approve and send, skip, regenerate, and John or Rakesh's look at pricing (spec 33.3, 33.7)."""
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
+
+from pydantic import BaseModel, Field
+from sqlalchemy import Boolean, String, Text, column, select, table
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.integrations.gmail import Gmail, GmailError, build_raw
+from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
+from gtm.modules.dealcycle import guards, intake, ladder, singles, store
+from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
+from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SKIPPED
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
+from gtm.platform.identity import UserRecord
+from gtm.platform.outbound import BLOCKED_NOTE, may_reach
+
+logger = logging.getLogger(__name__)
+_d = DealDraftRecord
+_doc = DealDocumentRecord
+_connections = table("user_email_connections", column("user_id", UUID(as_uuid=True)), column("email_address", String), column("is_active", Boolean))
+_activities = table(
+    "activities", column("id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("type", String), column("source", String), column("medium", String), column("content", Text), column("email_message_id", String), column("email_subject", String),
+    column("email_from", String), column("email_to", Text), column("email_cc", Text), column("created_at"), column("metadata", JSONB), column("created_by_id", UUID(as_uuid=True)),
+)  # fmt: skip
+SEND_BATCH = 20
+_STUCK = timedelta(minutes=15)
+
+
+class CycleDraftEdit(BaseModel):
+    subject: str | None = Field(default=None, max_length=500)
+    body: str | None = Field(default=None, max_length=50_000)
+    to: list[str] | None = Field(default=None, max_length=50)
+    cc: list[str] | None = Field(default=None, max_length=50)
+    attachments: list[dict[str, Any]] | None = Field(default=None, max_length=50)
+
+
+class CycleRegenerate(BaseModel):
+    instruction: str | None = Field(default=None, max_length=2000)
+
+
+async def _deal_of(session: AsyncSession, deal_id: uuid.UUID) -> DealRecord:
+    deal = await session.get(DealRecord, deal_id)
+    if deal is None or deal.deleted_at is not None:
+        raise NotFound("That deal isn't there any more.")
+    return deal
+
+
+def _may_act(actor: Actor, deal: DealRecord, sender: uuid.UUID | None) -> None:
+    if actor.user_id not in (deal.assigned_to_id, deal.sdr_id, sender) and not actor.is_admin:
+        raise Forbidden("Only the deal's AE or SDR can do this.")
+
+
+async def _draft(session: AsyncSession, actor: Actor, draft_id: uuid.UUID) -> tuple[DealDraftRecord, DealRecord]:
+    row = await session.get(_d, draft_id)
+    if row is None:
+        raise NotFound("That draft isn't there any more.")
+    deal = await _deal_of(session, row.deal_id)
+    _may_act(actor, deal, row.sender_id)
+    return row, deal
+
+
+async def edit(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: CycleDraftEdit, now: datetime) -> DealDraftRecord:
+    """A changed draft is looked at again: a price added or moved needs John or Rakesh, whatever they'd seen before."""
+    row, deal = await _draft(session, actor, draft_id)
+    if row.status not in OPEN_DRAFTS:
+        raise Conflict("It's already gone, or been skipped.")
+    if body.subject is not None:
+        row.subject = body.subject.strip() or None
+    if body.body is not None:
+        row.edited = row.edited or body.body != row.body
+        row.body = body.body
+    if body.to is not None:
+        row.to_emails = [email.strip().lower() for email in body.to if "@" in email]
+    if body.cc is not None:
+        row.cc_emails = [email.strip().lower() for email in body.cc if "@" in email]
+    if body.attachments is not None:
+        made_here = frozenset(url for url in (await session.scalars(select(_doc.url).where(_doc.deal_id == deal.id, _doc.url.is_not(None)))).all())
+        row.attachments, flags = await guards.clean_attachments(session, body.attachments, made_here=made_here)
+        row.flags = list(dict.fromkeys([*(row.flags or []), *flags]))
+    pricing = guards.mentions_pricing(row.subject, row.body, *[item["name"] for item in row.attachments or []])
+    row.pricing_required = pricing or row.pricing_required
+    if row.pricing_required:
+        row.pricing_approved_by_id, row.pricing_approved_at, row.status = None, None, NEEDS_PRICING
+        await intake._pricing_needed(session, deal, f'"{row.subject or row.prompt_key}"', now, f"pricing:{row.id}:{now:%Y%m%d%H%M}")
+    row.updated_at = now
+    await ladder.touch(session, ITEM_DRAFT, str(row.id), now)
+    await session.commit()
+    return row
+
+
+async def _is_approver(session: AsyncSession, actor: Actor) -> bool:
+    settings = await store.settings_of(session)
+    return actor.email.lower() in {value.lower() for value in settings.pricing_approvers or []}
+
+
+async def approve_pricing(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
+    row = await session.get(_d, draft_id)
+    if row is None:
+        raise NotFound("That draft isn't there any more.")
+    if not await _is_approver(session, actor):
+        raise Forbidden("Only John or Rakesh can approve pricing.")
+    if row.status != NEEDS_PRICING:
+        raise Conflict("It isn't waiting on pricing.")
+    row.pricing_approved_by_id, row.pricing_approved_at, row.status, row.updated_at = actor.user_id, now, DRAFT, now
+    await ladder.touch(session, ITEM_DRAFT, str(row.id), now)
+    await session.commit()
+    return row
+
+
+async def approve(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
+    """A rep's click is the only thing that sends anything (rule 1). The worker sends it within a minute, from their own inbox."""
+    row, _ = await _draft(session, actor, draft_id)
+    if row.status == NEEDS_PRICING:
+        raise Conflict("This one has pricing in it, so John or Rakesh has to approve it first.")
+    if row.status != DRAFT:
+        raise Conflict("It's already gone, or been skipped.")
+    if row.channel == EMAIL and (not row.to_emails or not (row.body or "").strip()):
+        raise Unprocessable("It needs someone to go to, and some words.")
+    row.status, row.approved_by_id, row.approved_at, row.error, row.updated_at = APPROVED, actor.user_id, now, None, now
+    await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
+    await session.commit()
+    return row
+
+
+async def skip(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:
+    row, _ = await _draft(session, actor, draft_id)
+    if row.status in (SENT, SENDING):
+        raise Conflict("It's already gone.")
+    row.status, row.updated_at = SKIPPED, now
+    await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
+    await session.commit()
+    return row
+
+
+async def regenerate(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, body: CycleRegenerate, now: datetime) -> DealDraftRecord:
+    row, deal = await _draft(session, actor, draft_id)
+    if row.status not in OPEN_DRAFTS and row.status != FAILED:
+        raise Conflict("It's already gone, or been skipped.")
+    if row.drafting_run_id:
+        raise Conflict("It's already being rewritten.")
+    run = await singles.queue(session, deal, row.prompt_key, now, instruction=body.instruction, started_by=actor.user_id, extra={"draft_id": str(row.id), **({"meeting_id": str(row.meeting_id)} if row.meeting_id else {}), "to": row.to_emails, "cc": row.cc_emails})
+    if run is None:
+        raise Conflict("The deal cycle's single-item agent isn't set up. An admin can add its ID in Settings → Agents & Workflows.")
+    row.drafting_run_id, row.updated_at = run.id, now
+    await ladder.touch(session, ITEM_DRAFT, str(row.id), now)
+    await session.commit()
+    return row
+
+
+async def _document(session: AsyncSession, actor: Actor, document_id: uuid.UUID) -> tuple[DealDocumentRecord, DealRecord]:
+    row = await session.get(_doc, document_id)
+    if row is None:
+        raise NotFound("That document isn't there any more.")
+    deal = await _deal_of(session, row.deal_id)
+    _may_act(actor, deal, row.owner_id)
+    return row, deal
+
+
+async def approve_document(session: AsyncSession, actor: Actor, document_id: uuid.UUID, now: datetime) -> DealDocumentRecord:
+    """Approved, it goes on the deal's waiting follow-up as an attachment. It's still the AE who sends that."""
+    row, deal = await _document(session, actor, document_id)
+    if row.status != DOC_READY:
+        raise Conflict("It isn't ready to approve.")
+    if row.pricing_required and not row.pricing_approved_at:
+        raise Conflict("This one has pricing in it, so John or Rakesh has to approve it first.")
+    row.status, row.approved_by_id, row.approved_at, row.updated_at = DOC_APPROVED, actor.user_id, now, now
+    await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
+    follow_up = await session.scalar(select(_d).where(_d.deal_id == deal.id, _d.prompt_key == "deal.mom", _d.status.in_(OPEN_DRAFTS)).order_by(_d.created_at.desc()).limit(1))
+    if follow_up is not None and row.url and not any(item.get("url") == row.url for item in follow_up.attachments or []):
+        follow_up.attachments = [*(follow_up.attachments or []), {"name": row.title, "url": row.url, "reason": "A document you approved for this deal."}]
+    await session.commit()
+    return row
+
+
+async def skip_document(session: AsyncSession, actor: Actor, document_id: uuid.UUID, now: datetime) -> DealDocumentRecord:
+    row, _ = await _document(session, actor, document_id)
+    row.status, row.updated_at = DOC_SKIPPED, now
+    await ladder.resolve(session, ITEM_DRAFT, str(row.id), now)
+    await session.commit()
+    return row
+
+
+async def approve_document_pricing(session: AsyncSession, actor: Actor, document_id: uuid.UUID, now: datetime) -> DealDocumentRecord:
+    row = await session.get(_doc, document_id)
+    if row is None:
+        raise NotFound("That document isn't there any more.")
+    if not await _is_approver(session, actor):
+        raise Forbidden("Only John or Rakesh can approve pricing.")
+    row.pricing_approved_by_id, row.pricing_approved_at, row.updated_at = actor.user_id, now, now
+    await session.commit()
+    return row
+
+
+async def regenerate_document(session: AsyncSession, actor: Actor, document_id: uuid.UUID, body: CycleRegenerate, now: datetime) -> DealDocumentRecord:
+    row, deal = await _document(session, actor, document_id)
+    if row.drafting_run_id:
+        raise Conflict("It's already being rewritten.")
+    run = await singles.queue(session, deal, row.prompt_key, now, instruction=body.instruction, started_by=actor.user_id, extra={"document_id": str(row.id)})
+    if run is None:
+        raise Conflict("The deal cycle's single-item agent isn't set up. An admin can add its ID in Settings → Agents & Workflows.")
+    row.drafting_run_id, row.status, row.edited, row.error, row.updated_at = run.id, DOC_PENDING if row.kind != "roi_model" else row.status, False, None, now
+    await session.commit()
+    return row
+
+
+def _with_attachments(row: DealDraftRecord) -> str:
+    links = [f"- {item.get('name')}: {item.get('url')}" for item in row.attachments or [] if item.get("url")]
+    return f"{row.body or ''}\n\n" + "\n".join(links) if links else (row.body or "")
+
+
+async def _record(session: AsyncSession, row: DealDraftRecord, sender: str, message_id: str | None, thread_id: str | None, now: datetime) -> None:
+    await session.execute(_activities.insert().values(
+        id=uuid.uuid4(), deal_id=row.deal_id, type="email", source="deal_cycle", medium="email", content=row.body, email_message_id=message_id, email_subject=row.subject, email_from=sender, email_to=", ".join(row.to_emails or []), email_cc=", ".join(row.cc_emails or []),
+        created_at=now, metadata={"gmail_thread_id": thread_id, "synced_by_email": sender, "prompt_key": row.prompt_key, "prompt_version": row.prompt_version}, created_by_id=row.sender_id,
+    ))  # fmt: skip
+    deal = await session.get(DealRecord, row.deal_id)
+    if deal is not None:
+        deal.last_activity_at = now
+
+
+async def _send_email(session: AsyncSession, row: DealDraftRecord, gmail: Gmail, tokens: TokenSource, now: datetime) -> None:
+    sender = await session.scalar(select(_connections.c.email_address).where(_connections.c.user_id == row.sender_id, _connections.c.is_active.is_(True)).limit(1))
+    name = await session.scalar(select(UserRecord.name).where(UserRecord.id == row.sender_id))
+    if not sender:
+        raise GoogleError("They have no Google inbox connected. Connect it in Settings, then approve this again.")
+    raw = build_raw(from_email=sender, from_name=name, to=", ".join(row.to_emails), cc=", ".join(row.cc_emails or []) or None, subject=row.subject or "", body=_with_attachments(row), in_reply_to=row.in_reply_to)
+    token = await tokens.access_token(row.sender_id)
+    sent = await gmail.send(token, raw, row.thread_id)
+    row.gmail_thread_id, row.gmail_message_id = sent.get("threadId"), await gmail.rfc_message_id(token, sent["id"])
+    await _record(session, row, sender, row.gmail_message_id, row.gmail_thread_id, now)
+
+
+async def _send_invite(row: DealDraftRecord, google: Workspace) -> None:
+    invite = row.invite or {}
+    body = {"summary": invite.get("title") or row.subject, "start": {"dateTime": invite.get("start")}, "end": {"dateTime": invite.get("end")}, "attendees": [{"email": email} for email in invite.get("attendees") or row.to_emails or []]}
+    await google.save_event(row.sender_id, invite.get("event_id"), body)
+
+
+async def run_sends(session: AsyncSession, gmail: Gmail, google: Workspace, tokens: TokenSource, now: datetime) -> dict[str, int]:
+    """What reps have approved. Outside production, only allowlisted addresses, so a copy of production's data can't email anyone real."""
+    stuck = now - _STUCK
+    for row in (await session.scalars(select(_d).where(_d.status == SENDING, _d.updated_at < stuck))).all():
+        # A worker died mid-send. It may have gone, so a person decides.
+        row.status, row.error = FAILED, "This may or may not have gone: the send didn't finish. Check your Sent folder."
+    rows = (await session.scalars(select(_d).where(_d.status == APPROVED).order_by(_d.approved_at).limit(SEND_BATCH).with_for_update(skip_locked=True))).all()
+    for row in rows:
+        row.status, row.updated_at = SENDING, now
+    await session.commit()
+    sent = failed = 0
+    for row in rows:
+        everyone = [*(row.to_emails or []), *(row.cc_emails or [])]
+        blocked = await session.scalar(select(ProspectRecord.email).where(ProspectRecord.do_not_contact.is_(True), ProspectRecord.email.in_(row.to_emails or [""])).limit(1))
+        if blocked:
+            row.status, row.error = FAILED, f"Not sent: {blocked} has asked not to be contacted."
+            failed += 1
+        elif not all(may_reach(email) for email in everyone):
+            row.status, row.error = FAILED, BLOCKED_NOTE
+            failed += 1
+        elif row.sender_id is None:
+            row.status, row.error = FAILED, "This deal has nobody to send it."
+            failed += 1
+        else:
+            try:
+                if row.channel == INVITE:
+                    await _send_invite(row, google)
+                else:
+                    await _send_email(session, row, gmail, tokens, now)
+                row.status, row.sent_at, row.error = SENT, now, None
+                sent += 1
+            except (GmailError, GoogleError) as error:
+                logger.warning("A deal cycle send failed: %s", error)
+                row.status, row.error = FAILED, str(error)
+                failed += 1
+        row.updated_at = now
+        await session.commit()
+    return {"sent": sent, "failed": failed}

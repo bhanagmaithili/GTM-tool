@@ -13,6 +13,7 @@ import { useDraft } from "@/features/settings/useDraft";
 import { ChatSpacesCard } from "./ChatSpacesCard";
 import { PeopleField } from "./PeopleField";
 import { RulesCard } from "./RulesCard";
+import { DealLadderCard } from "./DealLadderCard";
 import { SendLogCard } from "./SendLogCard";
 
 /** What the CRM posts and emails from rules: where it goes, who stands in, and how every send went. */
@@ -85,6 +86,7 @@ export function NotificationsSection({ canEdit }: SectionProps) {
       </SettingsCard>
       <ChatSpacesCard view={view} editable={editable} onSaved={onSaved} />
       <RulesCard view={view} editable={editable} onSaved={onSaved} />
+      <DealLadderCard editable={editable} />
       <SendLogCard />
     </div>
   );

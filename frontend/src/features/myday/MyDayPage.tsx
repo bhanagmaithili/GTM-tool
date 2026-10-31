@@ -31,6 +31,7 @@ import { LeaderHome } from "./leaders/LeaderHome";
 import { MyNumbers } from "./MyNumbers";
 import { DealsNeedingYou, NewLeads, Replies } from "./WorkLists";
 import { StepRunner } from "./StepRunner";
+import { MyDayCycle } from "@/features/dealcycle/MyDayCycle";
 import { homeKind } from "@/shared/session/roles";
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -195,6 +196,7 @@ export function MyDayPage() {
                 </ul>
               </Panel>
             ) : null}
+            {isMe ? <MyDayCycle /> : null}
             {isMe && intentAlerts.data?.length ? (
               <Panel title="High intent" count={intentAlerts.data.length} tone="danger" className="order-2" tour="intent-panel">
                 <MyHighIntent alerts={intentAlerts.data} />

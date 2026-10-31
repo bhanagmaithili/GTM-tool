@@ -1,0 +1,64 @@
+{
+  "id": "deal-missing-notes",
+  "title": "No transcript found",
+  "personas": [
+    "ae"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "33.6"
+  ],
+  "release": "v2.6",
+  "version": "v2.6",
+  "duration_min": 2,
+  "sandbox": "deal_notes_v1",
+  "routes": [
+    "/my-day"
+  ],
+  "summary": "If there are no notes two hours after a meeting, you're asked. Paste the transcript, or say what happened.",
+  "learned": [
+    "When you're asked",
+    "Pasting, typing or speaking",
+    "What if it didn't happen"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "myday-missing-notes",
+      "text": "Two hours after the meeting, nothing's arrived from Gemini or tl;dv. You're told on your dashboard and by email.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "myday-add-notes",
+      "text": "Add the notes.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "notes-text",
+      "text": "Paste the transcript from Granola, Teams or Zoom, or just say what happened and what's next. There's a button to speak it instead.",
+      "action": "type",
+      "value": "It went well. They want the ROI model and a deep dive next Tuesday."
+    },
+    {
+      "id": "s4",
+      "target": "notes-no-show",
+      "text": "If it didn't happen, this drafts a new-times email instead.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "notes-save",
+      "text": "Save it. It's handled just like a transcript: the deal moves on and the next-step pack gets written. After 24 hours with nothing, the reminders start.",
+      "action": "click",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "Got it. The next steps are on their way."
+        }
+      }
+    }
+  ]
+}

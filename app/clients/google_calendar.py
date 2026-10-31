@@ -43,6 +43,7 @@ class CalendarEvent:
     status: str = "confirmed"            # confirmed | tentative | cancelled
     html_link: str = ""                  # link to the event in Google Calendar
     self_declined: bool = False          # the connected user declined it
+    responses: dict[str, str] = field(default_factory=dict)  # attendee email -> accepted, tentative, needsAction
 
     @property
     def is_inactive(self) -> bool:
@@ -184,6 +185,7 @@ def _parse_event(raw: dict, *, keep_inactive: bool = False) -> Optional[Calendar
         status=raw.get("status", "confirmed"),
         html_link=raw.get("htmlLink", ""),
         self_declined=self_declined,
+        responses={a["email"].lower().strip(): str(a.get("responseStatus") or "") for a in raw.get("attendees", []) if a.get("email")},
     )
 
 

@@ -6694,6 +6694,90 @@
         "title": "Commitment",
         "type": "object"
       },
+      "CommitmentChange": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "CommitmentChange",
+        "type": "object"
+      },
+      "CommitmentView": {
+        "properties": {
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "owner_side": {
+            "title": "Owner Side",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "owner_side",
+          "owner",
+          "text",
+          "due_at",
+          "status",
+          "overdue",
+          "source"
+        ],
+        "title": "CommitmentView",
+        "type": "object"
+      },
       "CommitteeMember": {
         "properties": {
           "id": {
@@ -7341,6 +7425,526 @@
         "title": "CurrencyTotal",
         "type": "object"
       },
+      "CycleAttachment": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "CycleAttachment",
+        "type": "object"
+      },
+      "CycleCard": {
+        "description": "One thing on the Deal cycle tab: a message, an invite or a document.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "ae_checklist": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Ae Checklist",
+            "type": "array"
+          },
+          "attachments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CycleAttachment"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "can_act": {
+            "default": false,
+            "title": "Can Act",
+            "type": "boolean"
+          },
+          "can_approve_pricing": {
+            "default": false,
+            "title": "Can Approve Pricing",
+            "type": "boolean"
+          },
+          "cc": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cc",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "edited": {
+            "default": false,
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invite": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite"
+          },
+          "pricing_approved": {
+            "default": false,
+            "title": "Pricing Approved",
+            "type": "boolean"
+          },
+          "pricing_required": {
+            "default": false,
+            "title": "Pricing Required",
+            "type": "boolean"
+          },
+          "prompt_key": {
+            "title": "Prompt Key",
+            "type": "string"
+          },
+          "prompt_title": {
+            "title": "Prompt Title",
+            "type": "string"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "rewriting": {
+            "default": false,
+            "title": "Rewriting",
+            "type": "boolean"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "to": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "To",
+            "type": "array"
+          },
+          "type": {
+            "description": "email, invite, doc or roi_model",
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "deal_id",
+          "deal_name",
+          "stage",
+          "stage_label",
+          "account",
+          "why",
+          "prompt_key",
+          "prompt_title",
+          "prompt_version",
+          "status",
+          "sender",
+          "created_at"
+        ],
+        "title": "CycleCard",
+        "type": "object"
+      },
+      "CycleCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "CycleCount",
+        "type": "object"
+      },
+      "CycleDraftEdit": {
+        "properties": {
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "cc": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cc"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "title": "CycleDraftEdit",
+        "type": "object"
+      },
+      "CyclePage": {
+        "properties": {
+          "can_choose_rep": {
+            "title": "Can Choose Rep",
+            "type": "boolean"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/CycleCard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sent": {
+            "items": {
+              "$ref": "#/components/schemas/CycleCard"
+            },
+            "title": "Sent",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rep",
+          "can_choose_rep",
+          "cards",
+          "sent",
+          "count"
+        ],
+        "title": "CyclePage",
+        "type": "object"
+      },
+      "CycleRegenerate": {
+        "properties": {
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          }
+        },
+        "title": "CycleRegenerate",
+        "type": "object"
+      },
+      "CycleSettings": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "john_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "John Email"
+          },
+          "ladder": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ladder",
+            "type": "array"
+          },
+          "pricing_approvers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pricing Approvers",
+            "type": "array"
+          },
+          "rakesh_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rakesh Email"
+          }
+        },
+        "required": [
+          "can_edit",
+          "ladder",
+          "john_email",
+          "rakesh_email",
+          "pricing_approvers"
+        ],
+        "title": "CycleSettings",
+        "type": "object"
+      },
+      "CycleSettingsChange": {
+        "properties": {
+          "john_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "John Email"
+          },
+          "ladder": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "minItems": 5,
+            "title": "Ladder",
+            "type": "array"
+          },
+          "pricing_approvers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Pricing Approvers",
+            "type": "array"
+          },
+          "rakesh_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rakesh Email"
+          }
+        },
+        "required": [
+          "ladder"
+        ],
+        "title": "CycleSettingsChange",
+        "type": "object"
+      },
       "DataRoomKnowledge": {
         "description": "What Zippy has read from the Data room.",
         "properties": {
@@ -7469,6 +8073,54 @@
           "upcoming_week"
         ],
         "title": "DayCounts",
+        "type": "object"
+      },
+      "DayReview": {
+        "properties": {
+          "commitments": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "title": "Commitments",
+            "type": "array"
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewDeal"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "escalations": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            },
+            "title": "Escalations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "deals",
+          "escalations",
+          "commitments",
+          "decisions",
+          "drafts"
+        ],
+        "title": "DayReview",
         "type": "object"
       },
       "DealAccount": {
@@ -8047,6 +8699,271 @@
           }
         },
         "title": "DealCredit",
+        "type": "object"
+      },
+      "DealCycleView": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "answers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "assessed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessed At"
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief"
+          },
+          "brief_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief At"
+          },
+          "can_refresh": {
+            "title": "Can Refresh",
+            "type": "boolean"
+          },
+          "commitments": {
+            "items": {
+              "$ref": "#/components/schemas/CommitmentView"
+            },
+            "title": "Commitments",
+            "type": "array"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "highlights": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlights"
+          },
+          "loss_review": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Review"
+          },
+          "loss_review_confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Review Confirmed At"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingView"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "momentum": {
+            "title": "Momentum",
+            "type": "string"
+          },
+          "momentum_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Momentum Reason"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "note_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note At"
+          },
+          "open_cards": {
+            "title": "Open Cards",
+            "type": "integer"
+          },
+          "prep": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prep"
+          },
+          "qualified_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualified Due At"
+          },
+          "qualified_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualified Reason"
+          },
+          "qualified_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qualified Status"
+          },
+          "refreshing": {
+            "title": "Refreshing",
+            "type": "boolean"
+          },
+          "studio_ready": {
+            "title": "Studio Ready",
+            "type": "boolean"
+          },
+          "suggested_updates": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedUpdate"
+            },
+            "title": "Suggested Updates",
+            "type": "array"
+          },
+          "watch_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Watch Flags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "deal_id",
+          "momentum",
+          "momentum_reason",
+          "watch_flags",
+          "note",
+          "note_at",
+          "brief",
+          "highlights",
+          "brief_at",
+          "assessment",
+          "assessed_at",
+          "suggested_updates",
+          "prep",
+          "answers",
+          "alerts",
+          "commitments",
+          "meetings",
+          "qualified_status",
+          "qualified_due_at",
+          "qualified_reason",
+          "loss_review",
+          "loss_review_confirmed_at",
+          "open_cards",
+          "refreshing",
+          "can_refresh",
+          "studio_ready"
+        ],
+        "title": "DealCycleView",
         "type": "object"
       },
       "DealDetail": {
@@ -11836,6 +12753,173 @@
           "rows"
         ],
         "title": "ExportNote",
+        "type": "object"
+      },
+      "Fact": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "claim": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Claim",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "category",
+          "claim"
+        ],
+        "title": "Fact",
+        "type": "object"
+      },
+      "FactsChange": {
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "maxItems": 500,
+            "title": "Facts",
+            "type": "array"
+          },
+          "fx": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Fx",
+            "type": "object"
+          },
+          "note": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "facts",
+          "note"
+        ],
+        "title": "FactsChange",
+        "type": "object"
+      },
+      "FactsPage": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "fx": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Fx",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/FactsVersion"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "categories",
+          "version",
+          "facts",
+          "fx",
+          "versions"
+        ],
+        "title": "FactsPage",
+        "type": "object"
+      },
+      "FactsVersion": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note",
+          "by",
+          "at",
+          "count"
+        ],
+        "title": "FactsVersion",
         "type": "object"
       },
       "FailedAccount": {
@@ -16219,6 +17303,33 @@
         "title": "Library",
         "type": "object"
       },
+      "LibraryChange": {
+        "properties": {
+          "master_link": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Master Link",
+            "type": "string"
+          },
+          "templates_doc": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Templates Doc"
+          }
+        },
+        "required": [
+          "master_link"
+        ],
+        "title": "LibraryChange",
+        "type": "object"
+      },
       "LibraryItem": {
         "properties": {
           "category": {
@@ -16373,6 +17484,375 @@
         "title": "LibraryItem",
         "type": "object"
       },
+      "LibraryLog": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "new_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Link"
+          },
+          "old_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Link"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "by",
+          "old_link",
+          "new_link",
+          "summary",
+          "at"
+        ],
+        "title": "LibraryLog",
+        "type": "object"
+      },
+      "LibraryPage": {
+        "properties": {
+          "broken": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRow"
+            },
+            "title": "Broken",
+            "type": "array"
+          },
+          "broken_proof": {
+            "items": {
+              "$ref": "#/components/schemas/ProofRow"
+            },
+            "title": "Broken Proof",
+            "type": "array"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_link_check_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Link Check At"
+          },
+          "last_summary": {
+            "additionalProperties": true,
+            "title": "Last Summary",
+            "type": "object"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "last_sync_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "log": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryLog"
+            },
+            "title": "Log",
+            "type": "array"
+          },
+          "master_link": {
+            "title": "Master Link",
+            "type": "string"
+          },
+          "proof_points": {
+            "items": {
+              "$ref": "#/components/schemas/ProofRow"
+            },
+            "title": "Proof Points",
+            "type": "array"
+          },
+          "reader": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "roi_inputs": {
+            "title": "Roi Inputs",
+            "type": "integer"
+          },
+          "sync_pending": {
+            "title": "Sync Pending",
+            "type": "boolean"
+          },
+          "templates_doc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Templates Doc"
+          },
+          "templates_exported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Templates Exported At"
+          }
+        },
+        "required": [
+          "can_edit",
+          "master_link",
+          "templates_doc",
+          "reader",
+          "sync_pending",
+          "last_sync_at",
+          "last_sync_by",
+          "last_summary",
+          "last_error",
+          "last_checked_at",
+          "last_link_check_at",
+          "templates_exported_at",
+          "items",
+          "proof_points",
+          "roi_inputs",
+          "broken",
+          "broken_proof",
+          "log"
+        ],
+        "title": "LibraryPage",
+        "type": "object"
+      },
+      "LibraryRow": {
+        "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "link_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Checked At"
+          },
+          "link_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Ok"
+          },
+          "motion": {
+            "title": "Motion",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "tab": {
+            "title": "Tab",
+            "type": "string"
+          },
+          "usable": {
+            "description": "A run may send this: Live or Current, with a link that opens.",
+            "title": "Usable",
+            "type": "boolean"
+          },
+          "use": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use"
+          }
+        },
+        "required": [
+          "id",
+          "motion",
+          "tab",
+          "name",
+          "use",
+          "package",
+          "status",
+          "link",
+          "audience",
+          "link_ok",
+          "link_checked_at",
+          "removed_at",
+          "usable"
+        ],
+        "title": "LibraryRow",
+        "type": "object"
+      },
       "LibraryStage": {
         "properties": {
           "group": {
@@ -16519,6 +17999,21 @@
           "stage_group"
         ],
         "title": "LiveDeal",
+        "type": "object"
+      },
+      "LossReview": {
+        "properties": {
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "LossReview",
         "type": "object"
       },
       "Mailbox": {
@@ -18711,6 +20206,72 @@
         "title": "MeetingPrepView",
         "type": "object"
       },
+      "MeetingView": {
+        "properties": {
+          "can_add_notes": {
+            "title": "Can Add Notes",
+            "type": "boolean"
+          },
+          "meeting_id": {
+            "format": "uuid",
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "notes_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes Source"
+          },
+          "notes_state": {
+            "title": "Notes State",
+            "type": "string"
+          },
+          "notes_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes Url"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "title",
+          "scheduled_at",
+          "notes_state",
+          "notes_source",
+          "notes_url",
+          "can_add_notes"
+        ],
+        "title": "MeetingView",
+        "type": "object"
+      },
       "MemberPresence": {
         "properties": {
           "last_active_at": {
@@ -19066,6 +20627,25 @@
           }
         },
         "title": "MigrationSettingsChange",
+        "type": "object"
+      },
+      "MomentumRow": {
+        "properties": {
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "momentum": {
+            "title": "Momentum",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deal_id",
+          "momentum"
+        ],
+        "title": "MomentumRow",
         "type": "object"
       },
       "MotionChange": {
@@ -19505,6 +21085,119 @@
         "title": "MyDay",
         "type": "object"
       },
+      "MyDeal": {
+        "properties": {
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "momentum": {
+            "title": "Momentum",
+            "type": "string"
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Action"
+          }
+        },
+        "required": [
+          "deal_id",
+          "deal_name",
+          "momentum",
+          "next_action"
+        ],
+        "title": "MyDeal",
+        "type": "object"
+      },
+      "MyDealCycle": {
+        "properties": {
+          "briefs": {
+            "items": {
+              "$ref": "#/components/schemas/MyMeeting"
+            },
+            "title": "Briefs",
+            "type": "array"
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/MyDeal"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/MyDecision"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "missing_notes": {
+            "items": {
+              "$ref": "#/components/schemas/MyMissingNotes"
+            },
+            "title": "Missing Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "briefs",
+          "missing_notes",
+          "decisions",
+          "deals"
+        ],
+        "title": "MyDealCycle",
+        "type": "object"
+      },
+      "MyDecision": {
+        "properties": {
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deal_id",
+          "deal_name",
+          "due_at",
+          "overdue"
+        ],
+        "title": "MyDecision",
+        "type": "object"
+      },
       "MyMailboxes": {
         "properties": {
           "mailboxes": {
@@ -19530,6 +21223,109 @@
           "mailboxes"
         ],
         "title": "MyMailboxes",
+        "type": "object"
+      },
+      "MyMeeting": {
+        "properties": {
+          "brief_ready": {
+            "title": "Brief Ready",
+            "type": "boolean"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "highlights": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highlights"
+          },
+          "meeting_id": {
+            "format": "uuid",
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "deal_id",
+          "deal_name",
+          "title",
+          "scheduled_at",
+          "highlights",
+          "brief_ready"
+        ],
+        "title": "MyMeeting",
+        "type": "object"
+      },
+      "MyMissingNotes": {
+        "properties": {
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "meeting_id": {
+            "format": "uuid",
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "deal_id",
+          "deal_name",
+          "title",
+          "scheduled_at"
+        ],
+        "title": "MyMissingNotes",
         "type": "object"
       },
       "NeverLogCreate": {
@@ -19696,6 +21492,54 @@
           "connection"
         ],
         "title": "NewServiceToken",
+        "type": "object"
+      },
+      "NewVersion": {
+        "properties": {
+          "change_note": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Change Note",
+            "type": "string"
+          },
+          "example_output": {
+            "anyOf": [
+              {
+                "maxLength": 12000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example Output"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Samples",
+            "type": "array"
+          },
+          "status": {
+            "default": "active",
+            "pattern": "^(active|draft)$",
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "change_note"
+        ],
+        "title": "NewVersion",
         "type": "object"
       },
       "NewsSignal": {
@@ -20695,6 +22539,36 @@
           "summary"
         ],
         "title": "PastMeeting",
+        "type": "object"
+      },
+      "PastedNotes": {
+        "properties": {
+          "audio_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Id"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 200000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "PastedNotes",
         "type": "object"
       },
       "PauseAllResult": {
@@ -23354,6 +25228,88 @@
         "title": "PromptChange",
         "type": "object"
       },
+      "PromptEntry": {
+        "properties": {
+          "active_version": {
+            "title": "Active Version",
+            "type": "integer"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "flowchart_url": {
+            "title": "Flowchart Url",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "sender": {
+            "title": "Sender",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionView"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "purpose",
+          "step",
+          "flowchart_url",
+          "channel",
+          "sender",
+          "group",
+          "active_version",
+          "versions"
+        ],
+        "title": "PromptEntry",
+        "type": "object"
+      },
+      "PromptLibrary": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/PromptEntry"
+            },
+            "title": "Prompts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "prompts"
+        ],
+        "title": "PromptLibrary",
+        "type": "object"
+      },
       "PromptView": {
         "properties": {
           "default_instructions": {
@@ -23449,6 +25405,114 @@
           "prompts"
         ],
         "title": "PromptsOverview",
+        "type": "object"
+      },
+      "ProofRow": {
+        "properties": {
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "impact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact"
+          },
+          "industry": {
+            "title": "Industry",
+            "type": "string"
+          },
+          "link_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Checked At"
+          },
+          "link_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Ok"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric"
+          },
+          "use_case": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Case"
+          },
+          "video_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Link"
+          },
+          "video_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Name"
+          }
+        },
+        "required": [
+          "id",
+          "industry",
+          "client",
+          "use_case",
+          "metric",
+          "impact",
+          "video_name",
+          "video_link",
+          "link_ok",
+          "link_checked_at"
+        ],
+        "title": "ProofRow",
         "type": "object"
       },
       "ProspectDetail": {
@@ -24695,6 +26759,42 @@
           "decided_at"
         ],
         "title": "QualificationRead",
+        "type": "object"
+      },
+      "QualifiedDecision": {
+        "properties": {
+          "qualified": {
+            "title": "Qualified",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "qualified"
+        ],
+        "title": "QualifiedDecision",
         "type": "object"
       },
       "QueueCounts": {
@@ -27022,6 +29122,158 @@
           "count"
         ],
         "title": "ReviewCount",
+        "type": "object"
+      },
+      "ReviewDeal": {
+        "properties": {
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "momentum": {
+            "title": "Momentum",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "update_asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Asked At"
+          }
+        },
+        "required": [
+          "deal_id",
+          "deal_name",
+          "stage_label",
+          "owner",
+          "momentum",
+          "reason",
+          "flags",
+          "note",
+          "last_activity_at",
+          "update_asked_at"
+        ],
+        "title": "ReviewDeal",
+        "type": "object"
+      },
+      "ReviewItem": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "deal_id": {
+            "format": "uuid",
+            "title": "Deal Id",
+            "type": "string"
+          },
+          "deal_name": {
+            "title": "Deal Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deal_id",
+          "deal_name",
+          "owner",
+          "text",
+          "since",
+          "days"
+        ],
+        "title": "ReviewItem",
         "type": "object"
       },
       "ReviewPage": {
@@ -32652,6 +34904,43 @@
         "title": "StepResult",
         "type": "object"
       },
+      "SuggestedUpdate": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "field",
+          "status"
+        ],
+        "title": "SuggestedUpdate",
+        "type": "object"
+      },
       "Suggestion": {
         "description": "A decision the CRM is asking you for, e.g. create a deal for a booked meeting.",
         "properties": {
@@ -34448,6 +36737,43 @@
         "title": "Variant",
         "type": "object"
       },
+      "VersionPerformance": {
+        "properties": {
+          "avg_hours_to_reply": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Hours To Reply"
+          },
+          "meetings_booked": {
+            "default": 0,
+            "title": "Meetings Booked",
+            "type": "integer"
+          },
+          "positive_replies": {
+            "default": 0,
+            "title": "Positive Replies",
+            "type": "integer"
+          },
+          "replied": {
+            "default": 0,
+            "title": "Replied",
+            "type": "integer"
+          },
+          "sent": {
+            "default": 0,
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "title": "VersionPerformance",
+        "type": "object"
+      },
       "VersionRef": {
         "properties": {
           "by": {
@@ -34511,6 +36837,89 @@
           "people"
         ],
         "title": "VersionRef",
+        "type": "object"
+      },
+      "VersionView": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Note"
+          },
+          "example_output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example Output"
+          },
+          "performance": {
+            "$ref": "#/components/schemas/VersionPerformance"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "status",
+          "text",
+          "samples",
+          "example_output",
+          "change_note",
+          "by",
+          "at",
+          "performance"
+        ],
+        "title": "VersionView",
         "type": "object"
       },
       "WaitingDomain": {
@@ -38060,6 +40469,66 @@
         ]
       }
     },
+    "/api/v2/beacon-facts": {
+      "get": {
+        "operationId": "get_beacon_facts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Beacon Facts",
+        "tags": [
+          "sales-library"
+        ]
+      },
+      "put": {
+        "operationId": "save_beacon_facts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Beacon Facts",
+        "tags": [
+          "sales-library"
+        ]
+      }
+    },
     "/api/v2/calls": {
       "get": {
         "description": "Logged calls newest first, each with its recording, plus recordings no call points to.",
@@ -38473,6 +40942,952 @@
         "summary": "Get Call Recording",
         "tags": [
           "calls"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/commitments/{commitment_id}": {
+      "patch": {
+        "operationId": "change_deal_commitment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "commitment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Commitment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommitmentChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Deal Commitment",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/day-review": {
+      "get": {
+        "operationId": "get_day_review",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Day Review",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/deals/{deal_id}": {
+      "get": {
+        "operationId": "get_deal_cycle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealCycleView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal Cycle",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/deals/{deal_id}/ask-update": {
+      "post": {
+        "operationId": "ask_deal_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Deal Update",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/deals/{deal_id}/loss-review": {
+      "post": {
+        "operationId": "confirm_deal_loss_review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LossReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Deal Loss Review",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/deals/{deal_id}/qualified": {
+      "post": {
+        "operationId": "decide_deal_qualified",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualifiedDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Deal Qualified",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/deals/{deal_id}/refresh": {
+      "post": {
+        "description": "Refresh deal: a run reads it all again.",
+        "operationId": "refresh_deal_cycle",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Deal Cycle",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/deals/{deal_id}/updates/{update_id}/{decision}": {
+      "post": {
+        "description": "One click on what the agent suggests. A stage goes through the usual move dialog first, so its gates still apply.",
+        "operationId": "decide_deal_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "update_id",
+            "required": true,
+            "schema": {
+              "title": "Update Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "decision",
+            "required": true,
+            "schema": {
+              "title": "Decision",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Deal Update",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/documents/{document_id}/approve": {
+      "post": {
+        "operationId": "approve_deal_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Deal Document",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/documents/{document_id}/approve-pricing": {
+      "post": {
+        "operationId": "approve_deal_document_pricing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Deal Document Pricing",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/documents/{document_id}/regenerate": {
+      "post": {
+        "operationId": "regenerate_deal_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CycleRegenerate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Regenerate Deal Document",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/documents/{document_id}/skip": {
+      "post": {
+        "operationId": "skip_deal_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Deal Document",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/drafts/{draft_id}": {
+      "patch": {
+        "operationId": "edit_deal_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CycleDraftEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/drafts/{draft_id}/approve": {
+      "post": {
+        "operationId": "approve_deal_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/drafts/{draft_id}/approve-pricing": {
+      "post": {
+        "operationId": "approve_deal_draft_pricing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Deal Draft Pricing",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/drafts/{draft_id}/regenerate": {
+      "post": {
+        "operationId": "regenerate_deal_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CycleRegenerate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Regenerate Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/drafts/{draft_id}/skip": {
+      "post": {
+        "operationId": "skip_deal_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Deal Draft",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/meetings/{meeting_id}/no-show": {
+      "post": {
+        "operationId": "mark_meeting_no_show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Meeting No Show",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/meetings/{meeting_id}/notes": {
+      "post": {
+        "description": "Pasted, typed or spoken (spec 33.6).",
+        "operationId": "add_meeting_notes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedNotes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Meeting Notes",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/mine": {
+      "get": {
+        "operationId": "get_my_deal_cycle",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDealCycle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Deal Cycle",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/momentum": {
+      "get": {
+        "description": "Which deals are slowing or stalled, for the pipeline's markers.",
+        "operationId": "get_deal_momentum",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MomentumRow"
+                  },
+                  "title": "Response Get Deal Momentum",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Deal Momentum",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/review": {
+      "get": {
+        "operationId": "get_deal_cycle_review",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "rep",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rep"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CyclePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deal Cycle Review",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/review/count": {
+      "get": {
+        "operationId": "get_deal_cycle_count",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Deal Cycle Count",
+        "tags": [
+          "deal-cycle"
+        ]
+      }
+    },
+    "/api/v2/deal-cycle/settings": {
+      "get": {
+        "operationId": "get_deal_cycle_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Deal Cycle Settings",
+        "tags": [
+          "deal-cycle"
+        ]
+      },
+      "put": {
+        "description": "The reminder ladder and who's on it, from Settings \u2192 Notifications (spec 33.8).",
+        "operationId": "save_deal_cycle_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CycleSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Deal Cycle Settings",
+        "tags": [
+          "deal-cycle"
         ]
       }
     },
@@ -45912,6 +49327,131 @@
         ]
       }
     },
+    "/api/v2/prompts/library": {
+      "get": {
+        "description": "Every prompt with its versions and how each did (spec 33.9).",
+        "operationId": "get_prompt_library",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptLibrary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Prompt Library",
+        "tags": [
+          "prompts"
+        ]
+      }
+    },
+    "/api/v2/prompts/library/{key}/versions": {
+      "post": {
+        "operationId": "save_prompt_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptLibrary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Prompt Version",
+        "tags": [
+          "prompts"
+        ]
+      }
+    },
+    "/api/v2/prompts/library/{key}/versions/{version}/activate": {
+      "post": {
+        "operationId": "activate_prompt_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptLibrary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate Prompt Version",
+        "tags": [
+          "prompts"
+        ]
+      }
+    },
     "/api/v2/prompts/{key}": {
       "delete": {
         "description": "Back to how it started, samples and all.",
@@ -47896,6 +51436,88 @@
         "summary": "Save Pod Roster",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/v2/sales-library": {
+      "get": {
+        "operationId": "get_sales_library",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Sales Library",
+        "tags": [
+          "sales-library"
+        ]
+      },
+      "put": {
+        "operationId": "change_sales_library",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Sales Library",
+        "tags": [
+          "sales-library"
+        ]
+      }
+    },
+    "/api/v2/sales-library/sync": {
+      "post": {
+        "description": "Sync now: the worker reads the sheet within a minute, with your Google access.",
+        "operationId": "sync_sales_library",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sync Sales Library",
+        "tags": [
+          "sales-library"
         ]
       }
     },

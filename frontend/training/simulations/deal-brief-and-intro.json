@@ -1,0 +1,81 @@
+{
+  "id": "deal-brief-and-intro",
+  "title": "A meeting gets booked",
+  "personas": [
+    "ae",
+    "sdr"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "33.2"
+  ],
+  "release": "v2.6",
+  "version": "v2.6",
+  "duration_min": 3,
+  "sandbox": "deal_brief_v1",
+  "routes": [
+    "/my-day",
+    "/review-send",
+    "/deals"
+  ],
+  "summary": "Once a meeting's on the calendar, the brief and the SDR's intro email are ready within an hour.",
+  "learned": [
+    "Where the highlights and the brief are",
+    "Why every card says why it exists",
+    "Approving the intro email"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/my-day",
+      "target": "myday-briefs",
+      "text": "A meeting with Acme Payroll was just booked. Within an hour your dashboard has the highlights: who's coming, how senior they are, and the one thing to get out of it.",
+      "action": "next",
+      "after": {
+        "notify": {
+          "channel": "chat",
+          "title": "AE daily briefing",
+          "body": "Acme Payroll and Beacon, Tue 10:00 PT. VP joining: lead with business outcomes."
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "route": "/deals/00000000-0000-4000-8000-000000000071?tab=cycle",
+      "target": "deal-brief",
+      "text": "The same card goes to you by email and to the AE daily briefing space. The full brief stays here on the deal, and it's refreshed the evening before.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "route": "/review-send?tab=cycle",
+      "target": "cycle-card-0",
+      "text": "The SDR's intro email is a draft on the Deal cycle tab of Review & send. It goes from the SDR's own inbox, with the AE in copy.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "cycle-why",
+      "text": "Every card says why it exists, and which step of the deal cycle it belongs to.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "cycle-attachments",
+      "text": "Attachments come only from the Sales Library, each with a reason.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "target": "cycle-approve",
+      "text": "Nothing goes until someone clicks. Approve it.",
+      "action": "click",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "Approved. It goes within a minute."
+        }
+      }
+    }
+  ]
+}

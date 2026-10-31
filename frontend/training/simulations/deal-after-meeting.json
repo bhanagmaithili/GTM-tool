@@ -1,0 +1,116 @@
+{
+  "id": "deal-after-meeting",
+  "title": "After the meeting",
+  "personas": [
+    "ae"
+  ],
+  "feature": "deal_cycle",
+  "spec_sections": [
+    "33.3",
+    "33.16"
+  ],
+  "release": "v2.6",
+  "version": "v2.6",
+  "duration_min": 5,
+  "sandbox": "deal_after_v1",
+  "routes": [
+    "/deals",
+    "/review-send"
+  ],
+  "summary": "Notes arrive, the deal moves itself to Demo done, and your next-step pack is waiting: the follow-up, attachments, documents and prep.",
+  "learned": [
+    "What moves by itself and what's only suggested",
+    "Reading the next-step pack",
+    "Checking the ROI copy and the before and after doc",
+    "Approving and sending"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/deals/00000000-0000-4000-8000-000000000071?tab=cycle",
+      "target": "deal-note",
+      "text": "Gemini's notes arrived, so the deal moved to Demo done by itself, with the summary as its note. That's the only stage move the agent makes. The deal note is rewritten after every activity.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "deal-qualified",
+      "text": "You've got five business days to say whether it's qualified. You'll be reminded, and John hears at day 7.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "suggested-accept",
+      "text": "Everything else is a suggestion you accept with one click. Accept this next step.",
+      "action": "click",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "Updated"
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "target": "deal-commitments",
+      "text": "What either side promised is picked out. Ours become tasks, and theirs get a reminder draft on the day.",
+      "action": "next"
+    },
+    {
+      "id": "s5",
+      "target": "deal-prep",
+      "text": "Prep for the next meeting: who should come, what to ask, what to show.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "route": "/review-send?tab=cycle",
+      "target": "cycle-card-0",
+      "text": "The follow-up is written for these people, with a proof line from their industry.",
+      "action": "next"
+    },
+    {
+      "id": "s7",
+      "target": "cycle-attachments",
+      "text": "Links are checked against the library exactly, and each attachment says why it's there.",
+      "action": "next"
+    },
+    {
+      "id": "s8",
+      "target": "cycle-checklist",
+      "text": "Anything not in Beacon facts goes here for you to check, rather than being claimed. It's never sent to them.",
+      "action": "next"
+    },
+    {
+      "id": "s9",
+      "target": "cycle-card-1",
+      "text": "The ROI model is a copy of the library's template in the deal's folder, in US dollars. Open it and check the cell notes: each number says where it came from. Formulas are never touched.",
+      "action": "next",
+      "after": {
+        "notify": {
+          "channel": "bell",
+          "title": "Cell note on C6",
+          "body": "Implementation team size: 110. Source: Dana, call on 12 Oct."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "target": "cycle-card-2",
+      "text": "The before and after doc follows their process step by step, with both charts drawn in. Edit it in Google Docs, and the card shows \"edited\".",
+      "action": "next"
+    },
+    {
+      "id": "s11",
+      "target": "cycle-approve",
+      "text": "Happy with it? Approve and send. It goes from your own inbox, in the same thread.",
+      "action": "click",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "Approved. It goes within a minute."
+        }
+      }
+    }
+  ]
+}

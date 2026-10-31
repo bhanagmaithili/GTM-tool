@@ -41,6 +41,12 @@ KINDS: dict[str, Kind] = {
     "team_activity_drop": Kind("Team activity", "action"),
     # The "A prospect replied" rule (key reply_received), sent as the reply arrives: app/services/reply_alerts.py.
     "reply_received": Kind("Reply", "action", "urgent"),
+    # The deal cycle (gtm/modules/dealcycle/tell.py).
+    "deal_brief_ready": Kind("Meeting brief", "action"),
+    "deal_cycle_reminder": Kind("Deal reminder", "action"),
+    "deal_notes_missing": Kind("Meeting notes missing", "action", "urgent"),
+    "deal_pricing_approval": Kind("Pricing to approve", "action", "urgent"),
+    "deal_update_asked": Kind("Update asked for", "action", "urgent"),
     # News.
     "plan_milestone": Kind("Milestone", "updates", "fyi"),  # an alert rule
     "records_added": Kind("Records added", "updates", "fyi"),  # app/services/notifications.py, on an add or import

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarClock, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarClock, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -15,6 +15,8 @@ export type SectionKey =
   | "notifications"
   | "outreach"
   | "prompts"
+  | "sales-library"
+  | "beacon-facts"
   | "routing"
   | "agents"
   | "events"
@@ -216,6 +218,8 @@ export const SECTIONS: SectionInfo[] = [
     access: "read",
     capability: "manage_sequences",
   },
+  { key: "sales-library", label: "Sales Library", group: "AI & knowledge", icon: Library, summary: "The library agents attach from: the master sheet, Sync now, broken links and proof points.", keywords: "sales library collateral sheet sync links proof points roi template videos attachments", access: "read", capability: "review_sales_sourcing" },
+  { key: "beacon-facts", label: "Beacon facts", group: "AI & knowledge", icon: BadgeCheck, summary: "The claims agents may state as fact, with versions, and the exchange rates ROI models use.", keywords: "beacon facts claims security compliance deployment clients proof fx exchange rate gbp usd", access: "read", capability: "review_sales_sourcing" },
   {
     key: "knowledge",
     label: "Team knowledge",

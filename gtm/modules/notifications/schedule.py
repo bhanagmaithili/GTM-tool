@@ -15,7 +15,7 @@ from gtm.modules.notifications import audience as who
 from gtm.modules.notifications import events, render, service
 from gtm.modules.notifications import settings as notification_settings
 from gtm.modules.notifications.models import NotificationRuleRecord, NotificationSendRecord, NotificationSettingsRecord
-from gtm.modules.notifications.vocabulary import BACKLOG_FLOOR, CAPACITY_SHORT, CONTACTS_REVIEW, DEMOS, EVENTS, MIGRATION_SUMMARY, TRAINING_OUTSTANDING
+from gtm.modules.notifications.vocabulary import BACKLOG_FLOOR, DEAL_DAY_REVIEW, LIBRARY_LINKS, CAPACITY_SHORT, CONTACTS_REVIEW, DEMOS, EVENTS, MIGRATION_SUMMARY, TRAINING_OUTSTANDING
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
@@ -38,6 +38,8 @@ class Due:
     capacity_short: int = 0
     migration_summary: int = 0
     training_outstanding: int = 0
+    deal_day_review: int = 0
+    library_links: int = 0
     digests: int = 0
     rework: int = 0
     followups: int = 0
@@ -171,6 +173,36 @@ async def _training_outstanding(session: AsyncSession, settings: NotificationSet
     return fired
 
 
+async def _deal_day_review(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> int:
+    """Each morning, for Rakesh and John (spec 33.4). Nothing to say, no email."""
+    from gtm.modules.dealcycle.dayreview import build, digest
+
+    fired = 0
+    for rule, day in await _due_rules(session, now, _r.event == DEAL_DAY_REVIEW):
+        rule.last_run_on = day
+        count, body = digest(await build(session, now))
+        if count:
+            fired += await service.fire(session, rule, {"dedupe": f"day-review:{day}", "tokens": {"count": str(count), "body": body, "url": events.crm_url("/day-review")}}, settings, now)
+    await session.commit()
+    return fired
+
+
+async def _library_links(session: AsyncSession, settings: NotificationSettingsRecord, now: datetime) -> int:
+    """Each morning, for Annie, when a library link is broken or restricted (spec 33.14 and 33.15)."""
+    from gtm.modules.sales_library.models import LibraryItemRecord, ProofPointRecord
+
+    fired = 0
+    for rule, day in await _due_rules(session, now, _r.event == LIBRARY_LINKS):
+        rule.last_run_on = day
+        items = (await session.scalars(select(LibraryItemRecord).where(LibraryItemRecord.removed_at.is_(None), LibraryItemRecord.link_ok.is_(False)))).all()
+        proof = (await session.scalars(select(ProofPointRecord).where(ProofPointRecord.removed_at.is_(None), ProofPointRecord.link_ok.is_(False)))).all()
+        lines = [f"{row.name} ({row.motion}): {row.link}" for row in items] + [f"{row.client}, {row.video_name}: {row.video_link}" for row in proof]
+        if lines:
+            fired += await service.fire(session, rule, {"dedupe": f"library-links:{day}", "tokens": {"count": str(len(lines)), "links": "\n".join(lines), "url": events.crm_url("/settings/sales-library")}}, settings, now)
+    await session.commit()
+    return fired
+
+
 async def _digests(session: AsyncSession, now: datetime) -> int:
     """Hold-for-a-digest rules: everything waiting goes as one message per channel and person."""
     sent = 0
@@ -261,5 +293,5 @@ async def run_due(session: AsyncSession, now: datetime) -> Due:
     settings = await notification_settings.load(session)
     await session.commit()
     return Due(
-        demos=await _demos(session, settings, now), backlog=await _backlog(session, settings, now), contacts_review=await _contacts_review(session, settings, now), capacity_short=await _capacity_short(session, settings, now), migration_summary=await _migration_summary(session, settings, now), training_outstanding=await _training_outstanding(session, settings, now), digests=await _digests(session, now), rework=await _rework(session, settings, now), followups=await _followups(session, settings, now),
+        demos=await _demos(session, settings, now), backlog=await _backlog(session, settings, now), contacts_review=await _contacts_review(session, settings, now), capacity_short=await _capacity_short(session, settings, now), migration_summary=await _migration_summary(session, settings, now), training_outstanding=await _training_outstanding(session, settings, now), deal_day_review=await _deal_day_review(session, settings, now), library_links=await _library_links(session, settings, now), digests=await _digests(session, now), rework=await _rework(session, settings, now), followups=await _followups(session, settings, now),
     )  # fmt: skip

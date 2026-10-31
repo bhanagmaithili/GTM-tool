@@ -33,6 +33,8 @@ import { AgentsSection } from "./workspace/agents/AgentsSection";
 import { EventsSection } from "./workspace/events/EventsSection";
 import { NotificationsSection } from "./workspace/notifications/NotificationsSection";
 import { OutreachSection } from "./workspace/outreach/OutreachSection";
+import { BeaconFactsSection } from "./workspace/library/BeaconFactsSection";
+import { SalesLibrarySection } from "./workspace/library/SalesLibrarySection";
 import { PromptsSection } from "./workspace/prompts/PromptsSection";
 import { AlertRulesSection } from "./workspace/alerts/AlertRulesSection";
 import { SalesPlanSection } from "./workspace/plan/SalesPlanSection";
@@ -54,6 +56,8 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   notifications: NotificationsSection,
   outreach: OutreachSection,
   prompts: PromptsSection,
+  "sales-library": SalesLibrarySection,
+  "beacon-facts": BeaconFactsSection,
   routing: LeadRoutingSection,
   sequences: SequencesSection,
   knowledge: KnowledgeSection,

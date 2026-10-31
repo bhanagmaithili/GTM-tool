@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.prompts import versions
 from gtm.modules.prompts.models import PromptRecord
 from gtm.modules.prompts.schemas import PromptChange, PromptsOverview, PromptView
 from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, MAX_SAMPLE, MAX_SAMPLES, PROMPTS, VOICE
@@ -14,6 +15,7 @@ from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
 
 _p = PromptRecord
 # The kinds a person asks Zippy to write. Studio's signal touches don't come through Zippy.
@@ -103,6 +105,7 @@ async def save(session: AsyncSession, actor: Actor, key: str, body: PromptChange
         row = _p(key=key, instructions=instructions)
         session.add(row)
     row.instructions, row.samples, row.updated_by_id, row.updated_at = instructions, samples, actor.user_id, now
+    await versions.record(session, key, instructions, samples, actor.user_id, "Edited in Settings", now)
     await session.commit()
     return await overview(session, actor)
 
@@ -112,6 +115,7 @@ async def reset(session: AsyncSession, actor: Actor, key: str) -> PromptsOvervie
     row = await session.get(_p, key)
     if row is not None:
         await session.delete(row)
+        await versions.record(session, key, PROMPTS[key].default, [], actor.user_id, "Reset to how it started", utc_now_naive())
         await session.commit()
     return await overview(session, actor)
 

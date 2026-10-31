@@ -1,0 +1,233 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { TooltipProvider } from "@/shared/ui";
+import type { CycleCard, DealCycleView } from "@/shared/api/generated/model";
+import DayReviewPage from "./DayReviewPage";
+import { DealCycleCard } from "./DealCycleCard";
+import { DealCyclePanel } from "./DealCyclePanel";
+import { MomentumDot } from "./MomentumMarker";
+import { MyDayCycle } from "./MyDayCycle";
+import { NotesDialog } from "./NotesDialog";
+
+const api = vi.hoisted(() => ({
+  view: null as unknown, mine: null as unknown, review: null as unknown, approve: vi.fn(() => Promise.resolve()), skip: vi.fn(() => Promise.resolve()), edit: vi.fn(() => Promise.resolve()), regenerate: vi.fn(() => Promise.resolve()), pricing: vi.fn(() => Promise.resolve()),
+  docApprove: vi.fn(() => Promise.resolve()), docSkip: vi.fn(() => Promise.resolve()), notes: vi.fn(() => Promise.resolve()), noShow: vi.fn(() => Promise.resolve()), refresh: vi.fn(() => Promise.resolve()), decide: vi.fn(() => Promise.resolve()), update: vi.fn(() => Promise.resolve()), commitment: vi.fn(() => Promise.resolve()), loss: vi.fn(() => Promise.resolve()), ask: vi.fn(() => Promise.resolve()), upload: vi.fn(() => Promise.resolve({ audio_id: "a1" })),
+})); // prettier-ignore
+
+vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock("@/shared/api/legacy", () => ({ uploadStageNoteAudio: api.upload }));
+vi.mock("@/shared/api/generated/deal-cycle/deal-cycle", () => ({
+  approveDealDraft: api.approve, skipDealDraft: api.skip, editDealDraft: api.edit, regenerateDealDraft: api.regenerate, approveDealDraftPricing: api.pricing, approveDealDocument: api.docApprove, skipDealDocument: api.docSkip, approveDealDocumentPricing: api.pricing, regenerateDealDocument: api.regenerate,
+  addMeetingNotes: api.notes, markMeetingNoShow: api.noShow, refreshDealCycle: api.refresh, decideDealQualified: api.decide, decideDealUpdate: api.update, changeDealCommitment: api.commitment, confirmDealLossReview: api.loss, askDealUpdate: api.ask,
+  useGetDealCycle: () => ({ data: api.view, isLoading: false, error: null }), getGetDealCycleQueryKey: () => ["cycle"], useGetMyDealCycle: () => ({ data: api.mine }), getGetMyDealCycleQueryKey: () => ["mine"], useGetDealMomentum: () => ({ data: [] }),
+  useGetDayReview: () => ({ data: api.review, isLoading: false, error: null }), getGetDayReviewQueryKey: () => ["review"],
+})); // prettier-ignore
+
+const show = (node: React.ReactNode) =>
+  render(
+    <MemoryRouter>
+      <TooltipProvider>{node}</TooltipProvider>
+    </MemoryRouter>,
+  );
+
+const card = (fields: Partial<CycleCard> = {}): CycleCard => ({
+  id: "c1", type: "email", deal_id: "d1", deal_name: "Acme - Beacon", stage: "demo_done", stage_label: "Demo done", account: "Acme", why: "After meeting: what's next", prompt_key: "deal.mom", prompt_title: "Follow-up or minutes", prompt_version: 3, status: "draft",
+  sender: { id: "u1", name: "Ada" }, to: ["dana@acme.example"], cc: [], subject: "Today", body: "Thanks Dana.", edited: false, attachments: [{ name: "Deck", url: "https://x.example/deck", reason: "They asked" }], ae_checklist: ["Check the date"], flags: ["A link was replaced"], invite: null, url: null, error: null, rewriting: false,
+  pricing_required: false, pricing_approved: false, can_approve_pricing: false, can_act: true, created_at: "2026-11-03T16:00:00Z", ...fields,
+}); // prettier-ignore
+
+const view = (fields: Partial<DealCycleView> = {}): DealCycleView =>
+  ({
+    deal_id: "d1", momentum: "stalled", momentum_reason: "Nothing for 15 days", watch_flags: ["No next meeting booked"], note: { stands: "Quiet", next_action: "Call Dana" }, note_at: "2026-11-03T16:00:00Z", brief: "## Snapshot", highlights: "VP joining", brief_at: "2026-11-03T16:00:00Z", assessment: { learned: "40 people", meddpicc: { metrics: { score: 2, evidence: "Weeks lost", gap: "How many" } } }, assessed_at: "2026-11-03T16:00:00Z",
+    suggested_updates: [{ id: "u1", field: "next_step", value: "Send ROI", reason: "They asked", status: "open" }], prep: { objective: "Agree a pilot" }, answers: [], alerts: [], commitments: [{ id: "k1", owner_side: "beacon", owner: "Ada", text: "Send the ROI", due_at: "2026-11-01T00:00:00Z", status: "open", overdue: true, source: null }],
+    meetings: [{ meeting_id: "m1", title: "Acme call", scheduled_at: "2026-11-03T17:00:00Z", notes_state: "missing", notes_source: null, notes_url: null, can_add_notes: true }], qualified_status: "pending", qualified_due_at: "2030-01-01T00:00:00Z", qualified_reason: null, loss_review: null, loss_review_confirmed_at: null, open_cards: 2, refreshing: false, can_refresh: true, studio_ready: true, ...fields,
+  }) as DealCycleView; // prettier-ignore
+
+beforeEach(() => {
+  for (const mock of [api.approve, api.skip, api.edit, api.regenerate, api.pricing, api.docApprove, api.docSkip, api.notes, api.noShow, api.refresh, api.decide, api.update, api.commitment, api.loss, api.ask]) mock.mockClear();
+});
+
+describe("a card on the Deal cycle tab", () => {
+  it("shows the deal, why it exists, the draft, attachments with reasons, and what to check", () => {
+    show(<DealCycleCard card={card()} onChanged={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "Acme - Beacon" })).toHaveAttribute("href", "/deals/d1");
+    expect(screen.getByText(/Why this exists: After meeting/)).toBeInTheDocument();
+    expect(screen.getByText(/prompt version 3/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Deck" })).toHaveAttribute("href", "https://x.example/deck");
+    expect(screen.getByText(/They asked/)).toBeInTheDocument();
+    expect(screen.getByText("Check the date")).toBeInTheDocument();
+    expect(screen.getByText("A link was replaced")).toBeInTheDocument();
+    expect(screen.getByText(/From Ada's own inbox to dana@acme.example/)).toBeInTheDocument();
+  });
+
+  it("approves, edits and skips", async () => {
+    const changed = vi.fn();
+    show(<DealCycleCard card={card()} onChanged={changed} />);
+    fireEvent.click(screen.getByRole("button", { name: "Approve and send" }));
+    await waitFor(() => expect(api.approve).toHaveBeenCalledWith("c1"));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "New words" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.edit).toHaveBeenCalledWith("c1", { subject: "Today", body: "New words" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    await waitFor(() => expect(api.skip).toHaveBeenCalledWith("c1"));
+  });
+
+  it("can't be sent while pricing is waiting, and an approver can clear it", async () => {
+    show(<DealCycleCard card={card({ pricing_required: true, status: "needs_pricing", can_approve_pricing: true })} onChanged={vi.fn()} />);
+    expect(screen.getByText("Needs John or Rakesh")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve and send" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Approve pricing" }));
+    await waitFor(() => expect(api.pricing).toHaveBeenCalledWith("c1"));
+  });
+
+  it("opens a document in Google, says edited, and approves", async () => {
+    show(<DealCycleCard card={card({ type: "roi_model", subject: "Acme × Beacon | ROI model (draft)", url: "https://docs.google.com/spreadsheets/d/x", edited: true, sender: null, to: [], attachments: [], flags: [], ae_checklist: [] })} onChanged={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "Open in Google" })).toHaveAttribute("href", "https://docs.google.com/spreadsheets/d/x");
+    expect(screen.getByText("Edited")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(api.docApprove).toHaveBeenCalledWith("c1"));
+  });
+
+  it("offers no actions to someone who can't act, or once it's gone", () => {
+    const { unmount } = show(<DealCycleCard card={card({ can_act: false })} onChanged={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Approve and send" })).not.toBeInTheDocument();
+    unmount();
+    show(<DealCycleCard card={card({ status: "sent" })} onChanged={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Skip" })).not.toBeInTheDocument();
+    expect(screen.getByText("Sent")).toBeInTheDocument();
+  });
+});
+
+describe("the marker", () => {
+  it("shows for slowing and stalled, and not for on track", () => {
+    const { rerender } = render(
+      <TooltipProvider>
+        <MomentumDot momentum="on_track" />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    rerender(
+      <TooltipProvider>
+        <MomentumDot momentum="stalled" />
+      </TooltipProvider>,
+    );
+    expect(screen.getByRole("img", { name: "Stalled" })).toBeInTheDocument();
+  });
+});
+
+describe("the deal page's tab", () => {
+  it("shows the note, flags, suggestions, commitments, brief and assessment", async () => {
+    api.view = view();
+    show(<DealCyclePanel dealId="d1" />);
+    expect(screen.getByText("Quiet")).toBeInTheDocument();
+    expect(screen.getByText("No next meeting booked")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Stalled" })).toBeInTheDocument();
+    expect(screen.getByText("VP joining")).toBeInTheDocument();
+    expect(screen.getByText("Weeks lost")).toBeInTheDocument();
+    expect(screen.getByText("Overdue")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith("d1", "u1", "accept"));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(api.commitment).toHaveBeenCalledWith("k1", { status: "done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh deal" }));
+    await waitFor(() => expect(api.refresh).toHaveBeenCalledWith("d1"));
+  });
+
+  it("asks qualified or not, and not qualified needs a reason", async () => {
+    api.view = view();
+    show(<DealCyclePanel dealId="d1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Not qualified" }));
+    const confirm = screen.getByRole("button", { name: "Mark not qualified" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Why isn't it qualified?"), { target: { value: "No budget this year" } });
+    fireEvent.change(screen.getByLabelText(/Where it goes/), { target: { value: "cold" } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(api.decide).toHaveBeenCalledWith("d1", { qualified: false, reason: "No budget this year", stage: "cold" }));
+  });
+
+  it("confirms a loss review", async () => {
+    api.view = view({ qualified_status: null, loss_review: "They chose a cheaper tool" });
+    show(<DealCyclePanel dealId="d1" />);
+    fireEvent.change(screen.getByLabelText("Loss review"), { target: { value: "They chose a cheaper tool in Q4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(api.loss).toHaveBeenCalledWith("d1", { text: "They chose a cheaper tool in Q4" }));
+  });
+
+  it("says when there's no webhook, rather than a button that does nothing", () => {
+    api.view = view({ studio_ready: false, suggested_updates: [], qualified_status: null });
+    show(<DealCyclePanel dealId="d1" />);
+    expect(screen.getByRole("button", { name: "Refresh deal" })).toBeDisabled();
+    expect(screen.getByText(/deal_cycle slot has no webhook/)).toBeInTheDocument();
+  });
+});
+
+describe("missing notes", () => {
+  it("pastes, needs more than a word, and can say it didn't happen", async () => {
+    const onDone = vi.fn();
+    show(<NotesDialog meetingId="m1" title="Acme call" onClose={vi.fn()} onDone={onDone} />);
+    expect(screen.getByRole("dialog", { name: "No transcript found for Acme call" })).toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("What happened, and what's next?"), { target: { value: "It went well, they want the ROI." } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.notes).toHaveBeenCalledWith("m1", { text: "It went well, they want the ROI." }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it("marks a no-show", async () => {
+    show(<NotesDialog meetingId="m1" title="Acme call" onClose={vi.fn()} onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "It didn't happen" }));
+    await waitFor(() => expect(api.noShow).toHaveBeenCalledWith("m1"));
+  });
+});
+
+describe("My day", () => {
+  it("shows what's coming up, notes it needs, decisions and deals losing momentum", () => {
+    api.mine = {
+      briefs: [{ meeting_id: "m2", deal_id: "d1", deal_name: "Acme", title: "Acme call", scheduled_at: "2026-11-05T17:00:00Z", highlights: "VP joining", brief_ready: true }],
+      missing_notes: [{ meeting_id: "m1", deal_id: "d2", deal_name: "Globex", title: "Globex call", scheduled_at: "2026-11-03T17:00:00Z" }],
+      decisions: [{ deal_id: "d3", deal_name: "Initech", due_at: "2026-11-01T00:00:00Z", overdue: true }],
+      deals: [{ deal_id: "d4", deal_name: "Umbrella", momentum: "slowing", next_action: "Call them" }],
+    };
+    show(<MyDayCycle />);
+    expect(screen.getByText("VP joining")).toBeInTheDocument();
+    expect(screen.getByText(/No transcript found for Globex call/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Initech" })).toHaveAttribute("href", "/deals/d3?tab=cycle");
+    expect(screen.getByText("Next: Call them")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add notes" }));
+    expect(screen.getByRole("dialog", { name: "No transcript found for Globex call" })).toBeInTheDocument();
+  });
+
+  it("shows nothing when there's nothing", () => {
+    api.mine = { briefs: [], missing_notes: [], decisions: [], deals: [] };
+    const { container } = show(<MyDayCycle />);
+    expect(container.querySelector("section")).toBeNull();
+  });
+});
+
+describe("the day review", () => {
+  it("lists everything that needs a push, and asks the AE for an update", async () => {
+    api.review = {
+      deals: [{ deal_id: "d1", deal_name: "Acme", stage_label: "Demo done", owner: { id: "u1", name: "Ada" }, momentum: "stalled", reason: null, flags: ["No activity for 15 days"], note: { stands: "Quiet", next_action: "Call Dana" }, last_activity_at: "2026-10-18T00:00:00Z", update_asked_at: null }],
+      escalations: [{ deal_id: "d1", deal_name: "Acme", owner: null, text: "Draft waiting (John told)", since: null, days: 7 }], commitments: [{ deal_id: "d2", deal_name: "Globex", owner: null, text: "Send the ROI", since: null, days: 2 }],
+      decisions: [{ deal_id: "d3", deal_name: "Initech", owner: null, text: "Qualified or not", since: null, days: 1 }], drafts: [{ deal_id: "d4", deal_name: "Umbrella", owner: null, text: "Old draft", since: null, days: 3 }],
+    }; // prettier-ignore
+    show(<DayReviewPage />);
+    expect(screen.getByText("Quiet")).toBeInTheDocument();
+    for (const name of ["Escalations open", "Overdue commitments", "Qualified decisions pending", "Drafts waiting over 24 hours"]) expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Escalations open" })).getByText("7 business days")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ask AE for update" }));
+    await waitFor(() => expect(api.ask).toHaveBeenCalledWith("d1"));
+  });
+
+  it("says when nothing needs a push", () => {
+    api.review = { deals: [], escalations: [], commitments: [], decisions: [], drafts: [] };
+    show(<DayReviewPage />);
+    expect(screen.getByText("Nothing needs a push today")).toBeInTheDocument();
+  });
+});

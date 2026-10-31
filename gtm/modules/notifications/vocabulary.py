@@ -19,6 +19,11 @@ CAPACITY_SHORT = "outreach.capacity_short"
 MIGRATION_SUMMARY = "migration.summary"
 MIGRATION_STOPPED = "migration.stopped"
 TRAINING_OUTSTANDING = "training.outstanding"
+DEAL_HIGHLIGHTS = "deal.highlights"
+DEAL_NUDGE = "deal.nudge"
+DEAL_ESCALATION = "deal.escalation"
+DEAL_DAY_REVIEW = "deal.day_review"
+LIBRARY_LINKS = "library.links"
 DEMOS_RULE = "demos_tomorrow"
 DEMOS_SPACE = "demos_tomorrow"
 
@@ -58,6 +63,11 @@ EVENTS: dict[str, EventInfo] = {
     INBOX_PAUSED: EventInfo("An outreach inbox paused", "An inbox's bounces passed the line, or Gmail returned a limit or abuse error.", ("inbox", "reason", "rep", "url"), sample={"inbox": "ada@trybeacon.example", "reason": "3 bounces in 40 sends this week.", "rep": "Ada Rep", "url": ""}),
     CAPACITY_SHORT: EventInfo("A rep's campaigns are waiting for room", "Checked daily: people waiting to start a campaign because their rep's outreach inboxes are full.", ("waiting", "active", "capacity", "url"), scheduled="daily", sample={"waiting": "6", "active": "1", "capacity": "15", "url": ""}),
     TRAINING_OUTSTANDING: EventInfo("Training still to do", "Mondays: who hasn't completed their required simulations.", ("people", "url"), scheduled="daily", sample={"people": "Ada: rep-review-send, rep-replies", "url": ""}),
+    DEAL_HIGHLIGHTS: EventInfo("Meeting highlights", "A meeting was booked, or it's the evening before: the short card for the AE and the briefing space.", ("highlights", "meeting", "url"), sample={"highlights": "Acme Payroll, Tue 10:00 PT. VP and CEO joining: lead with business outcomes.", "meeting": "Acme Payroll and Beacon", "url": "https://example.com"}),
+    DEAL_NUDGE: EventInfo("A deal cycle reminder", "Something on a deal is waiting for the AE or SDR: a draft, notes, a decision.", ("title", "body", "url"), sample={"title": "No transcript found for Acme Payroll and Beacon", "body": "Paste the transcript, or say what happened.", "url": "https://example.com"}),
+    DEAL_ESCALATION: EventInfo("A deal cycle escalation", "Day 7 goes to John, and day 10 to Rakesh.", ("deal", "body", "url"), sample={"deal": "Acme Payroll", "body": "A draft has waited 7 business days.", "url": "https://example.com"}),
+    DEAL_DAY_REVIEW: EventInfo("Day review", "Each morning: slowing and stalled deals, escalations, overdue commitments, pending decisions and old drafts.", ("count", "body", "url"), scheduled="daily", sample={"count": "3", "body": "Acme Payroll: stalled.", "url": "https://example.com"}),
+    LIBRARY_LINKS: EventInfo("Sales Library links to fix", "Each morning, when a library link is broken or restricted.", ("count", "links", "url"), scheduled="daily", sample={"count": "1", "links": "ROI Survey (M1)", "url": "https://example.com"}),
     MIGRATION_STOPPED: EventInfo("A migration job stopped", "A credit guard or repeated failures stopped a job, and it needs restarting.", ("job", "reason", "url"), sample={"job": "M7", "reason": "3 batches failed in a row.", "url": ""}),
     MIGRATION_SUMMARY: EventInfo("The migration's progress", "Saturday and Sunday, each job's counts and the credits used.", ("jobs", "credits", "url"), scheduled="daily", sample={"jobs": "M3 Contact dedupe: running, 12 merged", "credits": "None yet", "url": ""}),
     DEMOS: EventInfo("Tomorrow's demos", "The list of tomorrow's account meetings. Its content comes from the meetings, not a template.", (), scheduled="daily"),

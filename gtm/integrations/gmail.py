@@ -79,10 +79,12 @@ def text_of_signature(value: str | None) -> str | None:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip() or None
 
 
-def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, body: str, in_reply_to: str | None = None, references: str | None = None) -> str:
+def build_raw(*, from_email: str, from_name: str | None, to: str, subject: str, body: str, in_reply_to: str | None = None, references: str | None = None, cc: str | None = None) -> str:
     """Plain text only, as a person writes: no HTML part, no pixel, no rewritten links."""
     message = EmailMessage()
     message["To"] = to
+    if cc:
+        message["Cc"] = cc
     message["From"] = f"{from_name} <{from_email}>" if from_name else from_email
     message["Subject"] = subject
     if in_reply_to:

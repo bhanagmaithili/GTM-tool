@@ -376,6 +376,7 @@ async def sync_calendar_events(
                     "title": row.title if row else None,
                     "linkedin_url": row.linkedin_url if row else None,
                     "matched": bool(contact_id),
+                    "response": event.responses.get(attendee_email),
                 })
 
             if matched_deal_id and matched_contact_ids:

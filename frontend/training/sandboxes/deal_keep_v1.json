@@ -1,0 +1,167 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true
+  },
+  "reads": {
+    "/api/v1/performance/scorecard": {
+      "header": {
+        "period_label": "This week"
+      },
+      "activity": {
+        "metrics": []
+      },
+      "outcomes": {
+        "metrics": []
+      }
+    },
+    "/api/v1/activities/me/calls-today": {
+      "total": 0,
+      "cutoff": "06:00",
+      "timezone": "America/Los_Angeles"
+    },
+    "/api/v2/deal-cycle/mine": {
+      "briefs": [],
+      "missing_notes": [],
+      "decisions": [],
+      "deals": [
+        {
+          "deal_id": "00000000-0000-4000-8000-000000000071",
+          "deal_name": "Acme Payroll - Beacon",
+          "momentum": "stalled",
+          "next_action": "Call Dana about the numbers"
+        }
+      ]
+    },
+    "/api/v2/deal-cycle/momentum": [
+      {
+        "deal_id": "00000000-0000-4000-8000-000000000071",
+        "momentum": "stalled"
+      }
+    ],
+    "/api/v2/deals/options": {
+      "stages": [
+        {
+          "id": "demo_scheduled",
+          "label": "Demo scheduled",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "demo_done",
+          "label": "Demo done",
+          "group": "active",
+          "color": "blue"
+        },
+        {
+          "id": "qualified_lead",
+          "label": "Qualified",
+          "group": "active",
+          "color": "blue"
+        }
+      ],
+      "close_reasons": []
+    },
+    "/api/v2/deals/{id}": {
+      "id": "00000000-0000-4000-8000-000000000071",
+      "name": "Acme Payroll - Beacon",
+      "stage": "demo_done",
+      "company_id": "00000000-0000-4000-8000-000000000041",
+      "account": {
+        "id": "00000000-0000-4000-8000-000000000041",
+        "name": "Acme Payroll",
+        "domain": "acmepayroll.example"
+      },
+      "amount": 48000,
+      "currency": "USD",
+      "forecast_category": "pipeline"
+    },
+    "/api/v2/deal-cycle/deals/{id}": {
+      "deal_id": "00000000-0000-4000-8000-000000000071",
+      "momentum": "stalled",
+      "watch_flags": [
+        "No activity for 15 days",
+        "No next meeting booked",
+        "1 overdue commitment"
+      ],
+      "note": {
+        "stands": "Demo done, then quiet.",
+        "blocking": "They owe us numbers",
+        "warm": "Share the Darwinbox video",
+        "engage": "Their Head of IT, not yet engaged",
+        "next_action": "Call Dana about the numbers by Friday"
+      },
+      "note_at": "2026-11-03T16:00:00Z",
+      "brief": "## Company snapshot\nAcme Payroll, 1,200 people, HQ Austin.\n\n## Stakeholders on the call\nDana Lee, VP Services: owns implementation.\n\n## MEDDPICC discovery questions\nEconomic buyer: who signs off a pilot?\n\n## Proposed close\nA deep dive with their implementation leads.",
+      "highlights": "Acme Payroll and Beacon, Tue 10:00 PT. Ada and Sam from Beacon.\nDana Lee, VP Services: decides budget. Raj Rao, Head of IT: will ask about security, so bring the architecture diagram.\nVP joining: senior meeting, lead with business outcomes.\nSignals: hiring 6 implementation consultants.\nGet out of it: who else signs off.",
+      "brief_at": "2026-11-03T16:00:00Z",
+      "suggested_updates": [],
+      "answers": [],
+      "alerts": [],
+      "commitments": [
+        {
+          "id": "00000000-0000-4000-8000-000000000401",
+          "owner_side": "prospect",
+          "owner": "Dana Lee",
+          "text": "I'll send the numbers next week",
+          "due_at": "2026-10-20T17:00:00Z",
+          "status": "open",
+          "overdue": true
+        }
+      ],
+      "meetings": [
+        {
+          "meeting_id": "00000000-0000-4000-8000-000000000301",
+          "title": "Acme Payroll and Beacon",
+          "scheduled_at": "2026-11-10T17:00:00Z",
+          "notes_state": "waiting",
+          "can_add_notes": false
+        }
+      ],
+      "open_cards": 1,
+      "refreshing": false,
+      "can_refresh": true,
+      "studio_ready": true,
+      "momentum_reason": "Nothing for 15 days, and no next meeting."
+    },
+    "/api/v2/deal-cycle/day-review": {
+      "deals": [
+        {
+          "deal_id": "00000000-0000-4000-8000-000000000071",
+          "deal_name": "Acme Payroll - Beacon",
+          "stage_label": "Demo done",
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Ada Rep"
+          },
+          "momentum": "stalled",
+          "flags": [
+            "No activity for 15 days",
+            "1 overdue commitment"
+          ],
+          "note": {
+            "stands": "Demo done, then quiet.",
+            "next_action": "Call Dana about the numbers"
+          },
+          "last_activity_at": "2026-10-18T17:00:00Z"
+        }
+      ],
+      "escalations": [
+        {
+          "deal_id": "00000000-0000-4000-8000-000000000071",
+          "deal_name": "Acme Payroll - Beacon",
+          "owner": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Ada Rep"
+          },
+          "text": "Draft waiting: Today, and what's next (John told)",
+          "since": "2026-10-22T17:00:00Z",
+          "days": 7
+        }
+      ],
+      "commitments": [],
+      "decisions": [],
+      "drafts": []
+    }
+  }
+}

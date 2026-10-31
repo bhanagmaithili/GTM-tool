@@ -1,16 +1,18 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { DealCycleTab } from "@/features/dealcycle/DealCycleTab";
 import { TaskWork } from "@/features/tasks/TaskWork";
 import { useTaskWork } from "@/features/tasks/useTaskWork";
+import { useGetDealCycleCount } from "@/shared/api/generated/deal-cycle/deal-cycle";
 import type { DraftCard } from "@/shared/api/generated/model";
 import { bulkApproveOutreachDrafts, getGetReviewCountQueryKey, getGetReviewPageQueryKey, useGetReviewPage } from "@/shared/api/generated/outreach/outreach";
 import { useListTeamMembers } from "@/shared/api/generated/team/team";
 import { isApiError } from "@/shared/api/http";
 import { formatNumber } from "@/shared/lib/format";
-import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Select, Skeleton, Tag, toast } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Segmented, Select, Skeleton, Tag, toast } from "@/shared/ui";
 import { CampaignStarts, FinishedCampaigns } from "./CampaignStarts";
 import { DraftRow } from "./DraftRow";
 import { PausedCampaigns } from "./PausedCampaigns";
@@ -33,6 +35,10 @@ function Section({ title, count, hint, tour, children }: { title: string; count:
 /** Every step of a rep's campaigns that needs them: read it, change it, approve it. Nothing goes without this. */
 export default function ReviewSendPage() {
   const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "cycle" ? "cycle" : "prospecting";
+  const setTab = (next: "cycle" | "prospecting") => setParams(next === "cycle" ? { tab: "cycle" } : {}, { replace: true });
+  const cycleCount = useGetDealCycleCount({ query: { refetchInterval: 60_000 } });
   const [repId, setRepId] = useState<string | undefined>();
   const query = useGetReviewPage({ tz: TZ, rep_id: repId }, { query: { refetchInterval: 20_000 } });
   const data = query.data;
@@ -125,10 +131,14 @@ export default function ReviewSendPage() {
         }
       />
       <div className="flex flex-col gap-5 overflow-y-auto px-4 pt-4 pb-24 md:px-6">
-        {query.isLoading ? <Skeleton className="h-64" /> : null}
-        {query.error ? <ErrorState title="Review & send didn't load" action={<Button onClick={() => void query.refetch()}>Try again</Button>} /> : null}
-        {nothing ? <EmptyState title="Nothing waiting" description="Campaign steps land here as they come due, and a task appears here when an account's assigned to you." /> : null}
-        {data ? (
+        <span data-tour="review-tabs">
+          <Segmented label="Which drafts" value={tab} onChange={setTab} options={[{ value: "prospecting", label: "Prospecting" }, { value: "cycle", label: cycleCount.data?.count ? `Deal cycle (${cycleCount.data.count})` : "Deal cycle" }]} />
+        </span>
+        {tab === "cycle" ? <DealCycleTab repId={repId} /> : null}
+        {tab === "cycle" ? null : query.isLoading ? <Skeleton className="h-64" /> : null}
+        {tab === "cycle" ? null : query.error ? <ErrorState title="Review & send didn't load" action={<Button onClick={() => void query.refetch()}>Try again</Button>} /> : null}
+        {tab === "cycle" ? null : nothing ? <EmptyState title="Nothing waiting" description="Campaign steps land here as they come due, and a task appears here when an account's assigned to you." /> : null}
+        {data && tab !== "cycle" ? (
           <>
             {data.inbox_note ? (
               <p className="rounded-md border border-line bg-surface-overlay px-3 py-2 text-sm text-fg">

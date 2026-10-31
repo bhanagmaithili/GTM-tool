@@ -10,6 +10,7 @@ import { Badge, Button, Dialog, ErrorState, Skeleton, Textarea, toast } from "@/
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
 import { useDraft } from "@/features/settings/useDraft";
+import { PromptLibrary } from "./PromptLibrary";
 
 const MAX_INSTRUCTIONS = 4000;
 const MAX_SAMPLE = 2000;
@@ -125,6 +126,8 @@ export function PromptsSection({ canEdit }: SectionProps) {
       {prompts.map((prompt) => (
         <PromptCard key={prompt.key} prompt={prompt} editable={editable} maxSamples={maxSamples} onChange={(next) => queryClient.setQueryData(getGetPromptsQueryKey(), next)} />
       ))}
+      <h2 className="mt-2 text-sm font-semibold text-fg">Every prompt, with its versions</h2>
+      <PromptLibrary canEdit={canEdit} />
     </div>
   );
 }

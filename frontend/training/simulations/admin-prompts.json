@@ -1,0 +1,72 @@
+{
+  "id": "admin-prompts",
+  "title": "Changing a prompt",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "prompts",
+  "spec_sections": [
+    "33.9"
+  ],
+  "release": "v2.6",
+  "version": "v2.6",
+  "duration_min": 3,
+  "sandbox": "admin_prompts_v1",
+  "routes": [
+    "/settings/prompts"
+  ],
+  "summary": "Every message and document has a named prompt. Find the one behind a draft, change it, and compare how versions do.",
+  "learned": [
+    "Finding the prompt behind a draft",
+    "Every edit is a version",
+    "Comparing versions"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/settings/prompts",
+      "target": "prompts-deal",
+      "text": "Every message the agents write has a named prompt here. A card on the Deal cycle tab says which one, and which version.",
+      "action": "next"
+    },
+    {
+      "id": "s2",
+      "target": "prompt-open-deal-0",
+      "text": "Open the follow-up's prompt.",
+      "action": "click"
+    },
+    {
+      "id": "s3",
+      "target": "prompt-performance",
+      "text": "Each version shows sent, replied, positive replies, meetings booked and time to reply, so you can compare. Version 3 is doing better than version 2.",
+      "action": "next"
+    },
+    {
+      "id": "s4",
+      "target": "prompt-text",
+      "text": "Change the words.",
+      "action": "type",
+      "value": "Written for this account and these people. Under 150 words. What we heard, what we agreed, who does what."
+    },
+    {
+      "id": "s5",
+      "target": "prompt-note",
+      "text": "Say what changed and why. That's kept with the version.",
+      "action": "type",
+      "value": "Replies drop off after 150 words"
+    },
+    {
+      "id": "s6",
+      "target": "prompt-save",
+      "text": "Save it. The next draft uses it, and it records this version. You can go back to an earlier one at any time.",
+      "action": "click",
+      "after": {
+        "toast": {
+          "type": "success",
+          "text": "New version live. The next draft uses it."
+        }
+      }
+    }
+  ]
+}

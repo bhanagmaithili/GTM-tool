@@ -17,6 +17,7 @@ import { DealDocuments } from "./DealDocuments";
 import { DealEmails } from "./DealEmails";
 import { DealDetailsPanel } from "./DealDetailsPanel";
 import { DealHeader } from "./DealHeader";
+import { DealCyclePanel } from "@/features/dealcycle/DealCyclePanel";
 import { DealHistory } from "./DealHistory";
 import { DealMeddpicc } from "./DealMeddpicc";
 import { DealStageNotes } from "./DealStageNotes";
@@ -102,6 +103,9 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
       <TabsList className={panel ? "-mx-4 px-4" : "-mx-4 px-4 md:-mx-6 md:px-6"}>
         <TabsTrigger value="overview">Overview</TabsTrigger>
         {panel ? <TabsTrigger value="details">Details</TabsTrigger> : null}
+        <TabsTrigger value="cycle" data-tour="deal-tab-cycle">
+          Deal cycle
+        </TabsTrigger>
         <TabsTrigger value="meddpicc">
           MEDDPICC <span className="text-fg-subtle tabular-nums">{deal.meddpicc.score === null ? "" : `${deal.meddpicc.score}%`}</span>
         </TabsTrigger>
@@ -121,6 +125,9 @@ export function DealRecord({ deal, options, team, me, back, panel }: Props) {
           {details}
         </TabsContent>
       ) : null}
+      <TabsContent value="cycle" className="py-5">
+        <DealCyclePanel dealId={deal.id} />
+      </TabsContent>
       <TabsContent value="meddpicc">
         <DealMeddpicc deal={deal} options={options} canEdit={canEdit} save={save} />
       </TabsContent>

@@ -49,6 +49,8 @@ class StageNoteRecord(Base):
     keep_watching: Mapped[str] = mapped_column(String(8))
     watch_until: Mapped[date | None] = mapped_column(Date)
     reengage_trigger: Mapped[str | None] = mapped_column(Text)
+    # rep, or agent when the deal cycle moved it (spec 33.3).
+    moved_by: Mapped[str] = mapped_column(String(8), default="rep")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -110,9 +112,9 @@ def close_reason_of(given: StageNoteIn) -> tuple[str | None, str | None]:
     return (None if given.reason_category == DEAL_WON else given.reason_category), given.note
 
 
-def add(session: AsyncSession, deal_id: uuid.UUID, from_stage: str | None, to_stage: str, author_id: uuid.UUID | None, given: StageNoteIn, at: datetime) -> None:
+def add(session: AsyncSession, deal_id: uuid.UUID, from_stage: str | None, to_stage: str, author_id: uuid.UUID | None, given: StageNoteIn, at: datetime, *, moved_by: str = "rep") -> None:
     session.add(StageNoteRecord(
-        id=uuid.uuid4(), deal_id=deal_id, from_stage=from_stage, to_stage=to_stage, author_id=author_id, note=given.note, audio_id=given.audio_id, transcript_status="pending" if given.audio_id else None,
+        id=uuid.uuid4(), deal_id=deal_id, from_stage=from_stage, to_stage=to_stage, author_id=author_id, moved_by=moved_by, note=given.note, audio_id=given.audio_id, transcript_status="pending" if given.audio_id else None,
         reason_category=given.reason_category or "other", competitor=given.competitor, keep_watching=given.keep_watching or "yes", watch_until=given.watch_until, reengage_trigger=given.reengage_trigger, created_at=at,
     ))  # fmt: skip
 

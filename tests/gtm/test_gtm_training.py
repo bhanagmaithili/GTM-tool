@@ -31,6 +31,11 @@ def body(simulation: str, *, completed: bool = True, **fields) -> ProgressBody:
     return ProgressBody(simulation_id=simulation, simulation_version="v2.4", mode="let_me_try", started_at=NOW - timedelta(minutes=4), completed=completed, **fields)
 
 
+async def only_go_live(session) -> None:
+    """These are about one release. The later ones have their own test."""
+    await session.execute(text("DELETE FROM release WHERE version <> 'v2.4'"))
+
+
 async def go_live(session) -> ReleaseRecord:
     return await session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v2.4"))
 
@@ -42,6 +47,12 @@ async def test_the_go_live_release_is_seeded_with_its_thirteen_simulations(db_se
     assert set(release.notes_by_persona) == {"annie", "ae", "sdr", "admin"}
 
 
+async def test_the_deal_cycle_release_has_its_six_simulations_and_isnt_required(db_session):
+    release = await db_session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v2.6"))
+    assert set(release.simulation_ids) == {"deal-brief-and-intro", "deal-replies-reschedule", "deal-after-meeting", "deal-keep-moving", "deal-missing-notes", "admin-prompts"}
+    assert release.required is False and "deal-after-meeting" in (await db_session.scalar(select(ReleaseRecord).where(ReleaseRecord.version == "v3.0"))).simulation_ids
+
+
 def test_who_is_which_persona():
     assert service.personas_of(role="ae", email="ada@beacon.li") == {"ae"}
     assert service.personas_of(role="sdr", email="sam@beacon.li") == {"sdr"}
@@ -50,6 +61,7 @@ def test_who_is_which_persona():
 
 
 async def test_someone_sees_whats_new_for_their_persona_and_only_their_simulations(db_session):
+    await only_go_live(db_session)
     ae = await rep(db_session, "ae")
     view = await service.home(db_session, ae)
     assert view.personas == ["ae"] and view.has_new is True
@@ -61,6 +73,7 @@ async def test_someone_sees_whats_new_for_their_persona_and_only_their_simulatio
 
 
 async def test_later_comes_back_three_times_then_only_the_dot_stays(db_session):
+    await only_go_live(db_session)
     ae = await rep(db_session, "ae")
     release = await go_live(db_session)
     for _ in range(3):
@@ -73,6 +86,7 @@ async def test_later_comes_back_three_times_then_only_the_dot_stays(db_session):
 
 
 async def test_completing_every_simulation_clears_it(db_session):
+    await only_go_live(db_session)
     sdr = await rep(db_session, "sdr")
     release = await go_live(db_session)
     mine = (await service.home(db_session, sdr)).whats_new[0].mine
@@ -110,6 +124,7 @@ def test_a_mode_must_be_one_of_the_two():
 
 
 async def test_the_report_shows_who_what_and_where_people_stumble(db_session):
+    await only_go_live(db_session)
     admin = await rep(db_session, "admin", "Rakesh", "rakesh.report@beacon.li")
     done = await rep(db_session, "sdr", "Sam")
     behind = await rep(db_session, "sdr", "Bea")

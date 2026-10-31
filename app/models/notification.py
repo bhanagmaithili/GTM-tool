@@ -31,6 +31,12 @@ NOTIFICATION_TYPES = (
     "marketing_assignment_untouched",  # app/tasks/marketing_assignment_reminders.py
     # The same job once the lead pickup rule is on (Settings → Lead routing): the rep, then the approvers.
     "lead_pickup_overdue",
+    # The deal cycle (gtm/modules/dealcycle/tell.py).
+    "deal_brief_ready",
+    "deal_cycle_reminder",
+    "deal_notes_missing",
+    "deal_pricing_approval",
+    "deal_update_asked",
 )
 
 

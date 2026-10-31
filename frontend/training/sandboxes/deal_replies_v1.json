@@ -1,0 +1,22 @@
+{
+  "me": {
+    "role": "sdr",
+    "is_admin": false,
+    "capabilities": []
+  },
+  "reads": {
+    "/api/v2/deal-cycle/review/count": {
+      "count": 0
+    },
+    "/api/v2/deal-cycle/review": {
+      "rep": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Ada Rep"
+      },
+      "can_choose_rep": false,
+      "cards": [],
+      "sent": [],
+      "count": 0
+    }
+  }
+}

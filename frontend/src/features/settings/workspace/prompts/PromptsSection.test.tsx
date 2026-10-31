@@ -6,6 +6,7 @@ import { PromptsSection } from "./PromptsSection";
 
 const api = vi.hoisted(() => ({ data: null as unknown, save: vi.fn(), reset: vi.fn(), setQueryData: vi.fn() }));
 
+vi.mock("./PromptLibrary", () => ({ PromptLibrary: () => null }));
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData }) }));
 vi.mock("@/shared/api/generated/prompts/prompts", () => ({
   useGetPrompts: () => ({ data: api.data, isLoading: false, error: null }),

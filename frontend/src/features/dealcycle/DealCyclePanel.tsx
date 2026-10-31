@@ -1,0 +1,149 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import { useState } from "react";
+
+import { getGetDealCycleQueryKey, refreshDealCycle, useGetDealCycle } from "@/shared/api/generated/deal-cycle/deal-cycle";
+import type { DealCycleView } from "@/shared/api/generated/model";
+import { isApiError } from "@/shared/api/http";
+import { formatDateTime, formatRelative } from "@/shared/lib/format";
+import { Button, Card, CardBody, ErrorState, Skeleton, Tag, toast } from "@/shared/ui";
+import { AssessmentCard, CommitmentsCard, DecisionCard, Head, LossReviewCard, UpdatesCard } from "./DealCycleCards";
+import { MomentumDot } from "./MomentumMarker";
+import { NotesDialog } from "./NotesDialog";
+
+const NOTE_PARTS: [string, string][] = [["stands", "Where it stands"], ["blocking", "What's blocking it"], ["warm", "How to keep it warm"], ["engage", "Who else to engage"], ["next_action", "Next best action"]];
+const NOTES_WORDS: Record<string, string> = { waiting: "Waiting for notes", missing: "No notes found", found: "Notes on the deal", pasted: "Notes added by hand", no_show: "Didn't happen", skipped: "Cancelled" };
+
+function text(value: unknown): string | null {
+  if (typeof value === "string") return value || null;
+  if (Array.isArray(value)) return value.map(String).join(", ") || null;
+  return value ? JSON.stringify(value) : null;
+}
+
+function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefresh: () => void; refreshing: boolean }) {
+  const parts = NOTE_PARTS.map(([key, label]) => [label, text(view.note?.[key])] as const).filter(([, value]) => value);
+  return (
+    <Card data-tour="deal-note">
+      <Head
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            Deal note <MomentumDot momentum={view.momentum} /> {view.momentum === "on_track" ? <Tag color="green">On track</Tag> : null}
+          </span>
+        }
+        description={view.note_at ? `Rewritten ${formatRelative(view.note_at)}` : "Written after the first run."}
+        actions={
+          view.can_refresh ? (
+            <Button size="sm" disabled={refreshing || view.refreshing || !view.studio_ready} data-tour="deal-refresh" onClick={onRefresh}>
+              <RefreshCw aria-hidden className="size-3.5" /> {view.refreshing ? "Refreshing…" : "Refresh deal"}
+            </Button>
+          ) : null
+        }
+      />
+      <CardBody className="flex flex-col gap-2 text-sm">
+        {parts.map(([label, value]) => (
+          <p key={label} className="break-words">
+            <span className="font-medium text-fg">{label}: </span>
+            <span className="text-fg-muted">{value}</span>
+          </p>
+        ))}
+        {view.momentum_reason ? <p className="break-words text-xs text-fg-muted">Why {view.momentum.replace("_", " ")}: {view.momentum_reason}</p> : null}
+        {view.watch_flags.length ? (
+          <ul className="list-disc pl-5 text-xs text-fg-muted" data-tour="deal-flags">
+            {view.watch_flags.map((flag) => (
+              <li key={flag} className="break-words">
+                {flag}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {!view.studio_ready ? <p className="text-xs text-fg-muted">The deal_cycle slot has no webhook yet, so nothing's written until an admin adds it in Settings → Agents & Workflows.</p> : null}
+      </CardBody>
+    </Card>
+  );
+}
+
+function BriefCard({ view }: { view: DealCycleView }) {
+  if (!view.brief && !view.highlights) return null;
+  return (
+    <Card data-tour="deal-brief">
+      <Head title="Brief" description={view.brief_at ? `Updated ${formatRelative(view.brief_at)}` : undefined} />
+      <CardBody className="flex flex-col gap-2 text-sm">
+        {view.highlights ? <p className="whitespace-pre-wrap break-words rounded-md bg-surface-overlay px-3 py-2 text-fg">{view.highlights}</p> : null}
+        {view.brief ? (
+          <details>
+            <summary className="cursor-pointer font-medium text-fg">The full brief</summary>
+            <p className="mt-2 whitespace-pre-wrap break-words text-fg-muted">{view.brief}</p>
+          </details>
+        ) : null}
+      </CardBody>
+    </Card>
+  );
+}
+
+function MeetingsCard({ view, onChanged }: { view: DealCycleView; onChanged: () => void }) {
+  const [adding, setAdding] = useState<{ id: string; title: string } | null>(null);
+  if (!view.meetings.length) return null;
+  return (
+    <Card>
+      <Head title="Meetings" />
+      <ul className="divide-y divide-line-subtle text-sm">
+        {view.meetings.map((meeting) => (
+          <li key={meeting.meeting_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+            <span className="min-w-0 flex-1 basis-56">
+              <span className="block break-words text-fg">{meeting.title ?? "Meeting"}</span>
+              <span className="block text-xs text-fg-muted">
+                {formatDateTime(meeting.scheduled_at)}, {NOTES_WORDS[meeting.notes_state] ?? meeting.notes_state}
+              </span>
+            </span>
+            {meeting.notes_url ? (
+              <a href={meeting.notes_url} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">
+                Open the notes
+              </a>
+            ) : null}
+            {meeting.can_add_notes ? (
+              <Button size="sm" data-tour="meeting-add-notes" onClick={() => setAdding({ id: meeting.meeting_id, title: meeting.title ?? "this meeting" })}>
+                Add notes
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {adding ? <NotesDialog meetingId={adding.id} title={adding.title} onClose={() => setAdding(null)} onDone={onChanged} /> : null}
+    </Card>
+  );
+}
+
+/** The deal page's Deal cycle tab: the agent's read, and what's waiting on the AE (spec 33.3 to 33.6). */
+export function DealCyclePanel({ dealId }: { dealId: string }) {
+  const queryClient = useQueryClient();
+  const query = useGetDealCycle(dealId);
+  const [refreshing, setRefreshing] = useState(false);
+  const changed = () => void queryClient.invalidateQueries({ queryKey: getGetDealCycleQueryKey(dealId) });
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshDealCycle(dealId);
+      toast.success("A run's going. It'll be back in a few minutes.");
+      changed();
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "That didn't start");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+  if (query.isLoading) return <Skeleton className="h-64" />;
+  if (query.error || !query.data) return <ErrorState title="The deal cycle didn't load" />;
+  const view = query.data;
+  return (
+    <div className="flex flex-col gap-4">
+      <DecisionCard view={view} onChanged={changed} />
+      <LossReviewCard view={view} onChanged={changed} />
+      <NoteCard view={view} refreshing={refreshing} onRefresh={() => void refresh()} />
+      <UpdatesCard view={view} onChanged={changed} />
+      <CommitmentsCard view={view} onChanged={changed} />
+      <BriefCard view={view} />
+      <MeetingsCard view={view} onChanged={changed} />
+      <AssessmentCard view={view} />
+    </div>
+  );
+}

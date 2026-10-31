@@ -46,3 +46,4 @@ phonenumbers==9.0.34
 pytest==9.1.1
 pytest-asyncio==1.4.0
 ruff==0.7.4
+markdown==3.7

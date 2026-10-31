@@ -1,0 +1,147 @@
+"""What the pages read: the Deal cycle tab, the deal page, My day and the pipeline's markers."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.dealcycle import store
+from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
+from gtm.modules.dealcycle.schemas import (
+    CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MomentumRow, MyDeal, MyDealCycle, MyDecision, MyMeeting, MyMissingNotes, SuggestedUpdate,
+)  # fmt: skip
+from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, MISSING, ON_TRACK, OPEN, OPEN_DRAFTS, SENT, SLOT
+from gtm.modules.deals import stages as pipeline_settings
+from gtm.modules.deals.models import DealRecord
+from gtm.modules.meetings.repo import meetings
+from gtm.modules.prompts.versions import info_of
+from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
+from gtm.platform.auth import Actor
+from gtm.platform.errors import NotFound
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+_d = DealDraftRecord
+_doc = DealDocumentRecord
+SHOW_SENT = 15
+DOC_OPEN = (DOC_PENDING, DOC_READY, DOC_FAILED)
+
+
+def _title(key: str) -> str:
+    info = info_of(key)
+    return info.title if info else key
+
+
+async def _can_price(session: AsyncSession, actor: Actor) -> bool:
+    return actor.email.lower() in {value.lower() for value in (await store.settings_of(session)).pricing_approvers or []}
+
+
+def _mine(actor_id: uuid.UUID):
+    return or_(DealRecord.assigned_to_id == actor_id, DealRecord.sdr_id == actor_id)
+
+
+async def page(session: AsyncSession, actor: Actor, *, rep_id: uuid.UUID | None, now: datetime) -> CyclePage:
+    """Each card with the deal, why it's there, the draft and its attachments. John and Rakesh also see whatever's waiting on them."""
+    pipeline = await pipeline_settings.load(session)
+    can_choose = actor.is_admin
+    person = rep_id if rep_id and can_choose else actor.user_id
+    approver = await _can_price(session, actor)
+    draft_filter = _d.status.in_(OPEN_DRAFTS)
+    who = _mine(person)
+    query = select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), draft_filter, or_(who, _d.status == "needs_pricing") if approver and person == actor.user_id else who).order_by(_d.created_at.desc()).limit(100)
+    drafts = (await session.execute(query)).all()
+    failed = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(("approved", "sending", "failed")), who).order_by(_d.updated_at.desc()).limit(30))).all()
+    docs = (await session.execute(select(_doc, DealRecord).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status.in_(DOC_OPEN), who).order_by(_doc.created_at.desc()).limit(50))).all()
+    sent = (await session.execute(select(_d, DealRecord).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status == SENT, who).order_by(_d.sent_at.desc()).limit(SHOW_SENT))).all()
+    companies = {deal.company_id for rows in (drafts, failed, docs, sent) for _, deal in rows if deal.company_id}
+    accounts = dict((await session.execute(select(AccountRecord.id, AccountRecord.name).where(AccountRecord.id.in_(companies)))).tuples().all()) if companies else {}
+    people = {row.sender_id for rows in (drafts, failed, sent) for row, _ in rows if row.sender_id}
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(people | {person})))).tuples().all())
+
+    def draft_card(row: DealDraftRecord, deal: DealRecord) -> CycleCard:
+        return CycleCard(
+            id=row.id, type=row.channel, deal_id=deal.id, deal_name=deal.name, stage=deal.stage, stage_label=pipeline.label(deal.stage), account=accounts.get(deal.company_id), why=row.why, prompt_key=row.prompt_key, prompt_title=_title(row.prompt_key), prompt_version=row.prompt_version, status=row.status,
+            sender=PersonRef(id=row.sender_id, name=names.get(row.sender_id, "Former teammate")) if row.sender_id else None, to=row.to_emails or [], cc=row.cc_emails or [], subject=row.subject, body=row.body, edited=row.edited, attachments=[CycleAttachment(**item) for item in row.attachments or []],
+            ae_checklist=row.ae_checklist or [], flags=row.flags or [], invite=row.invite, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None, can_approve_pricing=approver and row.status == "needs_pricing",
+            can_act=actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, row.sender_id), created_at=row.created_at,
+        )  # fmt: skip
+
+    def doc_card(row: DealDocumentRecord, deal: DealRecord) -> CycleCard:
+        return CycleCard(
+            id=row.id, type=row.kind, deal_id=deal.id, deal_name=deal.name, stage=deal.stage, stage_label=pipeline.label(deal.stage), account=accounts.get(deal.company_id), why=row.why, prompt_key=row.prompt_key, prompt_title=_title(row.prompt_key), prompt_version=row.prompt_version, status=row.status,
+            sender=None, subject=row.title, edited=row.edited, ae_checklist=row.ae_checklist or [], flags=row.flags or [], url=row.url, error=row.error, rewriting=row.drafting_run_id is not None, pricing_required=row.pricing_required, pricing_approved=row.pricing_approved_at is not None,
+            can_approve_pricing=approver and row.pricing_required and row.pricing_approved_at is None, can_act=actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id, row.owner_id), created_at=row.created_at,
+        )  # fmt: skip
+
+    cards = [*[draft_card(row, deal) for row, deal in drafts], *[draft_card(row, deal) for row, deal in failed], *[doc_card(row, deal) for row, deal in docs]]
+    cards.sort(key=lambda card: card.created_at, reverse=True)
+    return CyclePage(rep=PersonRef(id=person, name=names.get(person, "Former teammate")), can_choose_rep=can_choose, cards=cards, sent=[draft_card(row, deal) for row, deal in sent], count=len(cards))
+
+
+async def count_for(session: AsyncSession, actor: Actor) -> int:
+    who = _mine(actor.user_id)
+    drafts = await session.scalar(select(func.count()).select_from(_d).join(DealRecord, DealRecord.id == _d.deal_id).where(DealRecord.deleted_at.is_(None), _d.status.in_(OPEN_DRAFTS), who)) or 0
+    docs = await session.scalar(select(func.count()).select_from(_doc).join(DealRecord, DealRecord.id == _doc.deal_id).where(DealRecord.deleted_at.is_(None), _doc.status == DOC_READY, who)) or 0
+    return drafts + docs
+
+
+async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now: datetime) -> DealCycleView:
+    deal = await session.get(DealRecord, deal_id)
+    if deal is None or deal.deleted_at is not None:
+        raise NotFound("That deal isn't there any more.")
+    state = await session.get(DealStateRecord, deal_id)
+    commitments = (await session.scalars(select(CommitmentRecord).where(CommitmentRecord.deal_id == deal_id).order_by(CommitmentRecord.status, CommitmentRecord.due_at.asc().nulls_last()))).all()
+    users = {row.user_id for row in commitments if row.user_id}
+    contacts = {row.owner_contact_id for row in commitments if row.owner_contact_id}
+    user_names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(users)))).tuples().all()) if users else {}
+    contact_names = {row.id: row.name for row in (await session.scalars(select(ProspectRecord).where(ProspectRecord.id.in_(contacts)))).all()} if contacts else {}
+    meeting_rows = (await session.execute(select(MeetingStateRecord, meetings.c.title).join(meetings, meetings.c.id == MeetingStateRecord.meeting_id).where(MeetingStateRecord.deal_id == deal_id).order_by(MeetingStateRecord.scheduled_at.desc()).limit(10))).all()
+    open_drafts = await session.scalar(select(func.count()).select_from(_d).where(_d.deal_id == deal_id, _d.status.in_(OPEN_DRAFTS))) or 0
+    open_docs = await session.scalar(select(func.count()).select_from(_doc).where(_doc.deal_id == deal_id, _doc.status == DOC_READY)) or 0
+    running = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["deal_id"].astext == str(deal_id)).limit(1))
+    slot = await session.get(StudioJobSlotRecord, SLOT)
+    return DealCycleView(
+        deal_id=deal_id, momentum=state.momentum if state else ON_TRACK, momentum_reason=state.momentum_reason if state else None, watch_flags=(state.watch_flags or []) if state else [], note=state.deal_note if state else None, note_at=state.note_at if state else None,
+        brief=state.brief if state else None, highlights=state.highlights if state else None, brief_at=state.brief_at if state else None, assessment=state.assessment if state else None, assessed_at=state.assessed_at if state else None,
+        suggested_updates=[SuggestedUpdate(**item) for item in (state.suggested_updates or []) if item.get("status") == "open"] if state else [], prep=state.prep if state else None, answers=(state.answers or []) if state else [], alerts=(state.alerts or []) if state else [],
+        commitments=[CommitmentView(
+            id=row.id, owner_side=row.owner_side, owner=user_names.get(row.user_id) if row.user_id else contact_names.get(row.owner_contact_id), text=row.text, due_at=row.due_at, status=row.status, overdue=row.status == OPEN and row.due_at is not None and row.due_at < now, source=row.source,
+        ) for row in commitments],
+        meetings=[MeetingView(meeting_id=row.meeting_id, title=title, scheduled_at=row.scheduled_at, notes_state=row.notes_state, notes_source=row.notes_source, notes_url=row.notes_url, can_add_notes=row.notes_state in (MISSING,) or (row.notes_state == "waiting" and row.ends_at <= now)) for row, title in meeting_rows],
+        qualified_status=state.qualified_status if state else None, qualified_due_at=state.qualified_due_at if state else None, qualified_reason=state.qualified_reason if state else None, loss_review=state.loss_review if state else None, loss_review_confirmed_at=state.loss_review_confirmed_at if state else None,
+        open_cards=open_drafts + open_docs, refreshing=running is not None, can_refresh=actor.is_admin or actor.user_id in (deal.assigned_to_id, deal.sdr_id), studio_ready=bool(slot is not None and slot.ready),
+    )  # fmt: skip
+
+
+async def momentum_rows(session: AsyncSession) -> list[MomentumRow]:
+    rows = (await session.execute(select(DealStateRecord.deal_id, DealStateRecord.momentum).where(DealStateRecord.momentum != ON_TRACK))).all()
+    return [MomentumRow(deal_id=deal_id, momentum=momentum) for deal_id, momentum in rows]
+
+
+def _next_action(note: dict[str, Any] | None) -> str | None:
+    return str(note.get("next_action") or note.get("next_best_action") or "") or None if note else None
+
+
+async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycle:
+    """For My day: briefs for what's coming up, notes it's waiting on, decisions due, and deals losing momentum."""
+    s = MeetingStateRecord
+    upcoming = (await session.execute(
+        select(s, DealRecord.name, meetings.c.title, DealStateRecord.highlights, DealStateRecord.brief).join(DealRecord, DealRecord.id == s.deal_id).join(meetings, meetings.c.id == s.meeting_id).outerjoin(DealStateRecord, DealStateRecord.deal_id == s.deal_id)
+        .where(_mine(actor.user_id), s.scheduled_at > now, s.notes_state == "waiting", DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at).limit(8)
+    )).all()  # fmt: skip
+    missing = (await session.execute(
+        select(s, DealRecord.name, meetings.c.title).join(DealRecord, DealRecord.id == s.deal_id).join(meetings, meetings.c.id == s.meeting_id).where(_mine(actor.user_id), s.notes_state == MISSING, DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at.desc()).limit(10)
+    )).all()  # fmt: skip
+    pending = (await session.execute(select(DealStateRecord, DealRecord.name).join(DealRecord, DealRecord.id == DealStateRecord.deal_id).where(_mine(actor.user_id), DealStateRecord.qualified_status == "pending", DealRecord.deleted_at.is_(None)).order_by(DealStateRecord.qualified_due_at).limit(10))).all()
+    slowing = (await session.execute(select(DealStateRecord, DealRecord.name).join(DealRecord, DealRecord.id == DealStateRecord.deal_id).where(_mine(actor.user_id), DealStateRecord.momentum != ON_TRACK, DealRecord.deleted_at.is_(None)).order_by(DealStateRecord.momentum.desc()).limit(10))).all()
+    return MyDealCycle(
+        briefs=[MyMeeting(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at, highlights=highlights, brief_ready=bool(brief)) for row, name, title, highlights, brief in upcoming],
+        missing_notes=[MyMissingNotes(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at) for row, name, title in missing],
+        decisions=[MyDecision(deal_id=row.deal_id, deal_name=name, due_at=row.qualified_due_at, overdue=bool(row.qualified_due_at and row.qualified_due_at < now)) for row, name in pending],
+        deals=[MyDeal(deal_id=row.deal_id, deal_name=name, momentum=row.momentum, next_action=_next_action(row.deal_note)) for row, name in slowing],
+    )  # fmt: skip

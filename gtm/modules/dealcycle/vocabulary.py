@@ -1,0 +1,86 @@
+"""The deal cycle's words and numbers (spec 33). Agent logic and the writing itself live in Studio and Settings → Prompts."""
+from __future__ import annotations
+
+SLOT = "deal_cycle"
+SINGLE_SLOT = "deal_cycle.single"
+SLOTS = (SLOT, SINGLE_SLOT)
+
+BOOKED = "meeting_booked"
+BRIEF_REFRESH = "brief_refresh"
+ENDED = "meeting_ended"
+INBOUND = "inbound_email"
+WATCH = "daily_watch"
+REFRESH = "refresh"
+LOST = "closed_lost"
+FOLLOWUP = "day_before"
+EVENTS = (BOOKED, BRIEF_REFRESH, ENDED, INBOUND, WATCH, REFRESH, LOST, FOLLOWUP)
+
+# The prompts a run might need, so the payload stays small.
+_ALWAYS = ("deal.deal_note",)
+_REPLIES = ("deal.thanks_answers", "deal.reschedule_confirm", "deal.reschedule_options", "deal.cancelled")
+_DOCUMENTS = ("deal.custom_onepager", "deal.tech_answers", "deal.roi_prefill", "deal.roi_model", "deal.before_after", "deal.pilot_proposal", "deal.mandate_questionnaire", "deal.delivery_handoff")
+EVENT_PROMPTS: dict[str, tuple[str, ...]] = {
+    BOOKED: (*_ALWAYS, "deal.brief", "deal.brief_highlights", "deal.intro_email"),
+    BRIEF_REFRESH: (*_ALWAYS, "deal.brief", "deal.brief_highlights"),
+    ENDED: (*_ALWAYS, "deal.mom", "deal.next_meeting_prep", *_DOCUMENTS),
+    INBOUND: (*_ALWAYS, *_REPLIES, "deal.mom"),
+    WATCH: _ALWAYS,
+    REFRESH: (*_ALWAYS, "deal.mom", "deal.next_meeting_prep", *_DOCUMENTS),
+    LOST: _ALWAYS,
+    FOLLOWUP: ("deal.followup_not_accepted", "deal.followup_accepted"),
+}
+
+ON_TRACK, SLOWING, STALLED = "on_track", "slowing", "stalled"
+MOMENTUM = (ON_TRACK, SLOWING, STALLED)
+
+# A draft's life. "needs_pricing" waits for John or Rakesh before the rep can send it (spec 33.3).
+DRAFT, NEEDS_PRICING, APPROVED, SENDING, SENT, SKIPPED, FAILED = "draft", "needs_pricing", "approved", "sending", "sent", "skipped", "failed"
+OPEN_DRAFTS = (DRAFT, NEEDS_PRICING)
+EMAIL, INVITE = "email", "invite"
+
+# A document's life: written by the agent, then made in Drive.
+DOC_PENDING, DOC_READY, DOC_FAILED, DOC_APPROVED, DOC_SKIPPED = "pending", "ready", "failed", "approved", "skipped"
+DOC, ROI = "doc", "roi_model"
+ROI_KEY, BEFORE_AFTER_KEY = "deal.roi_model", "deal.before_after"
+
+BEACON, PROSPECT = "beacon", "prospect"
+OPEN, DONE, DROPPED = "open", "done", "dropped"
+
+WAITING, FOUND, MISSING, NO_SHOW, PASTED = "waiting", "found", "missing", "no_show", "pasted"
+NOTES_CHECK_MINUTES = 30
+NOTES_WINDOW_HOURS = 24
+MISSING_AFTER_HOURS = 2
+BRIEF_MEETING_MINUTES = 60
+FIRST_DEAL_STAGE, HELD_STAGE, QUALIFIED_STAGE = "demo_scheduled", "demo_done", "qualified_lead"
+QUALIFY_BUSINESS_DAYS = 5
+NOT_QUALIFIED_STAGES = ("nurture", "cold")
+ACTIVE_RUN_STATES = ("queued", "running")
+LOST_STAGE = "closed_lost"
+WON_STAGE = "closed_won"
+
+# Business days with no action on an item, then who hears (spec 33.8). Editable in Settings → Notifications.
+DEFAULT_LADDER = (1, 3, 5, 7, 10)
+AE_STEPS = 3
+RAKESH_EMAIL = "rakesh@beacon.li"
+ITEM_DRAFT, ITEM_QUALIFIED, ITEM_NOTES, ITEM_COMMITMENT, ITEM_STALLED = "draft", "qualified", "missing_notes", "commitment", "stalled"
+ITEM_LABELS = {ITEM_DRAFT: "A draft is waiting", ITEM_QUALIFIED: "Qualified decision pending", ITEM_NOTES: "Meeting notes are missing", ITEM_COMMITMENT: "A commitment is overdue", ITEM_STALLED: "The deal has stalled"}
+
+# Watch rules (spec 33.4). Guidance: the agent can override with a reason.
+NO_ACTIVITY_SLOWING_DAYS = 7
+NO_ACTIVITY_STALLED_DAYS = 14
+NO_BUYER_BY_DAY = 21
+LEGAL_STUCK_BUSINESS_DAYS = 10
+DAILY_WATCH_HOUR = 6
+WATCH_TIMEZONE = "America/Los_Angeles"
+DRAFT_WAITING_HOURS = 24
+
+MAX_NOTES_CHARS = 40_000
+MAX_EMAIL_CHARS = 4_000
+PAYLOAD_MEETINGS = 6
+PAYLOAD_EMAILS = 40
+PAYLOAD_ACTIVITIES = 30
+WORKDAY_START, WORKDAY_END = 9, 17
+SLOT_MINUTES = 30
+
+# Bell notifications (gtm/modules/inbox/kinds.py).
+BELL_BRIEF, BELL_NUDGE, BELL_NOTES, BELL_PRICING, BELL_UPDATE = "deal_brief_ready", "deal_cycle_reminder", "deal_notes_missing", "deal_pricing_approval", "deal_update_asked"
