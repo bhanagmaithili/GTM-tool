@@ -25,6 +25,8 @@ KINDS: dict[str, Kind] = {
     "marketing_assignment_untouched": Kind("Lead not picked up", "action", "urgent"),
     "lead_pickup_overdue": Kind("Lead not picked up", "action", "urgent"),
     "prospect_followup_due": Kind("Follow-up due", "action"),  # app/services/prospect_reminders.py
+    "salesnav_calibration": Kind("Calibration to review", "action"),  # app/api/v1/endpoints/salesnav.py
+    "event_pre_alert": Kind("Event coming up", "action"),  # app/tasks/sourcing.py
     "next_step_due": Kind("Next step due", "action"),  # app/services/deal_reminders.py
     # app/services/disposition_effects.py and the Instantly reply webhook.
     "meeting_booked_suggest_deal": Kind("Create the deal?", "action"),

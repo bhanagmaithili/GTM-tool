@@ -15,6 +15,7 @@ import { useDraft } from "@/features/settings/useDraft";
 import { IntentCard } from "./IntentCard";
 import { MotionCard } from "./MotionCard";
 import { RatesCard } from "./RatesCard";
+import { SalesNavCard } from "./SalesNavCard";
 import { SlotsCard } from "./SlotsCard";
 
 const WINDOWS: { key: keyof ExclusionWindows; label: string; description?: string; max: number; unit: string }[] = [
@@ -58,7 +59,7 @@ function WindowsCard({ view, onSaved }: { view: SourcingSettingsView; onSaved: (
   );
 }
 
-/** Agent Studio in one place: the IDs the CRM calls, when research runs, how long accounts stay out, and every run. */
+/** Agent Studio in one place: the IDs the CRM calls, when research runs, the Sales Navigator extension, how long accounts stay out, and every run. */
 export function AgentsSection(_props: SectionProps) {
   const queryClient = useQueryClient();
   const query = useGetSourcingSettings();
@@ -81,6 +82,7 @@ export function AgentsSection(_props: SectionProps) {
         <MotionCard key={motion.motion} motion={motion} editable={view.can_edit} scheduleAllowed={view.schedule_allowed} onSaved={onSaved} onTest={(id, label) => setTesting({ motion: id, label })} />
       ))}
       <IntentCard />
+      <SalesNavCard />
       <WindowsCard view={view} onSaved={onSaved} />
       <RatesCard view={view} onSaved={onSaved} />
       <div ref={log} className="scroll-mt-20">

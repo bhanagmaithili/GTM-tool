@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.studio import Studio, StudioClient, StudioError
+from gtm.modules.events import sweeps as event_sweeps
 from gtm.modules.intent import payload as intent_payload
 from gtm.modules.intent import results as intent_results
 from gtm.modules.intent import schedule as intent_schedule
@@ -27,6 +28,7 @@ from gtm.modules.sourcing import backlog, ingest, known, loop, past_context, rev
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, RUN_TIMEOUT_MINUTES, SCHEDULE_WINDOW_MINUTES, SECTION_OF, TEST_RUN_DEFAULTS
+from gtm.modules.watchtower import queue as watch_queue
 from gtm.platform.clock import zone_for
 from gtm.platform.config import get_settings
 from gtm.platform.errors import Conflict
@@ -132,7 +134,12 @@ async def _start(session: AsyncSession, run: StudioRunRecord, studio: Studio, no
         _fail(run, f"The {run.job_slot} slot has no Studio ID.", now)
         return
     try:
-        payload = await intent_payload.build(session, run, now) if run.job_slot == INTENT_SLOT else await build_payload(session, run, now.date())
+        if run.job_slot == INTENT_SLOT:
+            payload = await intent_payload.build(session, run, now)
+        elif run.job_slot == event_sweeps.SLOT:
+            payload = await event_sweeps.build_payload(session, run, now.date())
+        else:
+            payload = await build_payload(session, run, now.date())
         run.execution_id = await studio.start(workflow_id, payload)
     except StudioError as exc:
         _fail(run, str(exc), now)
@@ -169,6 +176,9 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     """End a run and take in its results, once."""
     if run.job_slot == INTENT_SLOT:
         await intent_results.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
+        return
+    if run.job_slot == event_sweeps.SLOT:
+        await event_sweeps.finish(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return
     tally: ingest.Tally | None = None
     if output and run.ingested_at is None:
@@ -290,7 +300,9 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     client = studio or studio_client()
     await intent_watchlist.reconcile(session, current)
     fired = await _fire_schedules(session, current)
+    await watch_queue.nightly_if_due(session, current)
     planned = await intent_schedule.plan_if_due(session, current, allowed=schedule_allowed(), sweep=intent_sweep.run)
+    await event_sweeps.plan_due(session, current, allowed=schedule_allowed())
     started = await _each(session, "queued", lambda run: _start(session, run, client, current))
     polled = await _each(session, "running", lambda run: _poll(session, run, client, current))
     await _give_up_on_stale(session, current)

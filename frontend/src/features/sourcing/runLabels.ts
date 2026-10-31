@@ -11,6 +11,11 @@ export function runSummary(run: RunRead): string {
     const hot = typeof counts.high_intent === "number" && counts.high_intent ? `, ${counts.high_intent} high intent` : "";
     return `Checked ${counts.checked ?? 0} of ${counts.items}${hot}`;
   }
+  if (run.job_slot === "events.participation") {
+    if (run.status === "running") return "Looking for participants";
+    if (typeof counts.participations !== "number") return run.status === "failed" ? "Failed before finding anything" : "Finished";
+    return `Found ${counts.participations}, ${counts.new ?? 0} new`;
+  }
   if (run.status === "running") return `Researching, target ${run.target_qualified ?? "?"}`;
   const qualified = typeof counts.qualified_count === "number" ? counts.qualified_count : null;
   if (qualified === null) return run.status === "failed" ? "Failed before finding anything" : "Finished";
@@ -44,6 +49,12 @@ export function runFacts(run: RunRead): { label: string; value: string }[] {
   add("Errors", counts.errors);
   add("High intent alerts", counts.high_intent_alerts);
   add("MQLs qualified", counts.mql_qualified);
+  add("Participants found", counts.participations);
+  add("New", counts.new);
+  add("To confirm", counts.to_confirm);
+  add("Intent checks triggered", counts.triggers);
+  add("Not in the CRM", counts.no_company);
+  add("Pages not found", counts.not_found);
   add("Researched", counts.researched_count);
   add("Qualified", counts.qualified_count);
   add("Added to queues", counts.inserted);

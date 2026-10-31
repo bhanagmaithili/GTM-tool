@@ -1,0 +1,157 @@
+"""What the Watchtower extension, Settings and the triage lists exchange."""
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from gtm.modules.watchtower.vocabulary import AckStatus
+from gtm.platform.schemas import PersonRef
+from gtm.platform.types import UtcDatetime
+
+
+class ExtensionConfig(BaseModel):
+    enabled: bool
+    saves_enabled: bool
+    save_cap: int
+    max_alert_pages: int
+    list_name: str
+    min_delay_s: int
+    max_delay_s: int
+
+
+class QueueItem(BaseModel):
+    queue_id: uuid.UUID
+    name: str
+    company: str
+    linkedin_url: str
+    salesnav_url: str | None = None
+
+
+class WatchQueue(BaseModel):
+    items: list[QueueItem]
+
+
+class QueueAck(BaseModel):
+    queue_id: uuid.UUID
+    status: AckStatus
+    detail: str | None = None
+
+
+class IncomingSignal(BaseModel):
+    """As the extension sends it. Everything's optional: one odd alert mustn't cost the rest of a sync."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    type: str | None = None
+    key: str | None = None
+    person: str | None = None
+    person_url: str | None = None
+    company: str | None = None
+    company_url: str | None = None
+    post_url: str | None = None
+    detail: str | None = None
+    time_text: str | None = None
+    captured_at: str | None = None
+    salesnav_type: str | None = None
+    kind: str | None = None
+    title: str | None = None
+    headline: str | None = None
+
+
+class SignalsBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    run_id: str | None = None
+    signals: list[IncomingSignal] = Field(default_factory=list, max_length=1000)
+
+
+class SignalsResult(BaseModel):
+    received: int = 0
+    stored: int = 0
+    duplicates: int = 0
+    unmatched: int = 0
+    ignored: int = Field(default=0, description="At a company marked do not target, so not kept.")
+    triggered: int = 0
+    disabled: bool = Field(default=False, description="The extension is switched off for this person, so nothing was kept.")
+
+
+class CalibrationBody(BaseModel):
+    payload: Any
+
+
+class SalesNavSettings(BaseModel):
+    enabled: bool
+    save_cap: int = Field(ge=0, le=100)
+    max_alert_pages: int = Field(ge=1, le=10)
+    list_name: str = Field(min_length=1, max_length=100)
+    min_delay_s: int = Field(ge=5, le=600)
+    max_delay_s: int = Field(ge=5, le=600)
+
+
+class SalesNavPersonView(BaseModel):
+    user: PersonRef
+    enabled: bool
+    saves_enabled: bool
+    last_sync_at: UtcDatetime | None = None
+    last_client: str | None = None
+    alerts_read: int = Field(default=0, description="In the last sync.")
+    signals_stored: int = Field(default=0, description="In the last sync.")
+    saves_today: int = 0
+    errors_today: int = 0
+    last_error: str | None = None
+    pending: int = 0
+    saved_total: int = 0
+    calibration_at: UtcDatetime | None = None
+
+
+class SalesNavOverview(BaseModel):
+    can_edit: bool
+    settings: SalesNavSettings
+    people: list[SalesNavPersonView]
+    last_filled_on: str | None = None
+    signado_connected: bool = Field(description="Whether the server has Signado's webhook secret.")
+
+
+class SalesNavPersonChange(BaseModel):
+    enabled: bool | None = None
+    saves_enabled: bool | None = None
+
+
+class FillResult(BaseModel):
+    queued: int = 0
+    retried: int = 0
+    removed: int = 0
+
+
+class Calibration(BaseModel):
+    received_at: UtcDatetime | None = None
+    payload: Any = None
+
+
+class TriageRow(BaseModel):
+    id: uuid.UUID
+    source: str
+    person: str | None = None
+    person_url: str | None = None
+    title: str | None = None
+    company_name: str | None = None
+    domain: str | None = None
+    company_id: uuid.UUID | None = None
+    type: str | None = None
+    detail: str | None = None
+    monitor: str | None = None
+    source_url: str | None = None
+    date: str | None = None
+    strength: str | None = None
+    created_at: UtcDatetime
+
+
+class TriagePage(BaseModel):
+    items: list[TriageRow]
+    total: int
+    limit: int
+    offset: int
+    candidates: int = 0
+    unmatched: int = 0

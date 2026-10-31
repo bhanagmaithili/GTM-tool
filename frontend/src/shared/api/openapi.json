@@ -736,6 +736,89 @@
         "title": "AccountEngagement",
         "type": "object"
       },
+      "AccountEvent": {
+        "properties": {
+          "beacon_attending": {
+            "title": "Beacon Attending",
+            "type": "boolean"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "edition_year": {
+            "title": "Edition Year",
+            "type": "integer"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "event_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Date"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "upcoming": {
+            "title": "Upcoming",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "event",
+          "edition_year",
+          "role",
+          "confirmed",
+          "beacon_attending",
+          "upcoming"
+        ],
+        "title": "AccountEvent",
+        "type": "object"
+      },
       "AccountExport": {
         "properties": {
           "ids": {
@@ -4263,6 +4346,27 @@
           "prospect_ids"
         ],
         "title": "BulkProspectEnrichRequest",
+        "type": "object"
+      },
+      "Calibration": {
+        "properties": {
+          "payload": {
+            "title": "Payload"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          }
+        },
+        "title": "Calibration",
         "type": "object"
       },
       "CallBrief": {
@@ -9623,6 +9727,466 @@
         "title": "EnrollmentView",
         "type": "object"
       },
+      "EventChange": {
+        "properties": {
+          "beacon_attending": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beacon Attending"
+          },
+          "beacon_people": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beacon People"
+          },
+          "date_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date End"
+          },
+          "date_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Start"
+          },
+          "edition_year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 2000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Year"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "title": "EventChange",
+        "type": "object"
+      },
+      "EventContact": {
+        "properties": {
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EventContact",
+        "type": "object"
+      },
+      "EventCreate": {
+        "properties": {
+          "beacon_attending": {
+            "default": false,
+            "title": "Beacon Attending",
+            "type": "boolean"
+          },
+          "beacon_people": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Beacon People",
+            "type": "array"
+          },
+          "date_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date End"
+          },
+          "date_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Start"
+          },
+          "edition_year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 2000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Year"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EventCreate",
+        "type": "object"
+      },
+      "EventRow": {
+        "properties": {
+          "beacon_attending": {
+            "title": "Beacon Attending",
+            "type": "boolean"
+          },
+          "beacon_people": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            },
+            "title": "Beacon People",
+            "type": "array"
+          },
+          "confirmed_count": {
+            "default": 0,
+            "title": "Confirmed Count",
+            "type": "integer"
+          },
+          "date_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date End"
+          },
+          "date_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Start"
+          },
+          "edition_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Year"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_run_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Error"
+          },
+          "last_run_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Status"
+          },
+          "last_swept_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Swept At"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "sweeping": {
+            "default": false,
+            "title": "Sweeping",
+            "type": "boolean"
+          },
+          "unconfirmed_count": {
+            "default": 0,
+            "title": "Unconfirmed Count",
+            "type": "integer"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "beacon_attending"
+        ],
+        "title": "EventRow",
+        "type": "object"
+      },
+      "EventSettingsChange": {
+        "properties": {
+          "weekly_enabled": {
+            "title": "Weekly Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "weekly_enabled"
+        ],
+        "title": "EventSettingsChange",
+        "type": "object"
+      },
+      "EventsOverview": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "schedule_allowed": {
+            "description": "False where scheduled runs don't fire, as on staging.",
+            "title": "Schedule Allowed",
+            "type": "boolean"
+          },
+          "slot_ready": {
+            "description": "Whether the events.participation slot is on and has a Studio ID.",
+            "title": "Slot Ready",
+            "type": "boolean"
+          },
+          "weekly_enabled": {
+            "title": "Weekly Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "can_edit",
+          "weekly_enabled",
+          "schedule_allowed",
+          "slot_ready",
+          "connected",
+          "items"
+        ],
+        "title": "EventsOverview",
+        "type": "object"
+      },
       "ExclusionWindows": {
         "properties": {
           "backlog_floor": {
@@ -10010,6 +10574,27 @@
           "options"
         ],
         "title": "FieldUpdate",
+        "type": "object"
+      },
+      "FillResult": {
+        "properties": {
+          "queued": {
+            "default": 0,
+            "title": "Queued",
+            "type": "integer"
+          },
+          "removed": {
+            "default": 0,
+            "title": "Removed",
+            "type": "integer"
+          },
+          "retried": {
+            "default": 0,
+            "title": "Retried",
+            "type": "integer"
+          }
+        },
+        "title": "FillResult",
         "type": "object"
       },
       "FirstMeeting": {
@@ -17256,6 +17841,143 @@
         "title": "Page[ProspectListItem]",
         "type": "object"
       },
+      "Participant": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "contacts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EventContact"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
+          "deal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deal Id"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "edition_year": {
+            "title": "Edition Year",
+            "type": "integer"
+          },
+          "event_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "matched_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched On"
+          },
+          "matched_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Text"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its segment if it's on the watchlist.",
+            "title": "Segment"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "company_name",
+          "edition_year",
+          "role",
+          "confirmed"
+        ],
+        "title": "Participant",
+        "type": "object"
+      },
       "PastMeeting": {
         "properties": {
           "id": {
@@ -24143,6 +24865,224 @@
         "title": "RunView",
         "type": "object"
       },
+      "SalesNavOverview": {
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "last_filled_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Filled On"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/SalesNavPersonView"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SalesNavSettings"
+          },
+          "signado_connected": {
+            "description": "Whether the server has Signado's webhook secret.",
+            "title": "Signado Connected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "can_edit",
+          "settings",
+          "people",
+          "signado_connected"
+        ],
+        "title": "SalesNavOverview",
+        "type": "object"
+      },
+      "SalesNavPersonChange": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "saves_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saves Enabled"
+          }
+        },
+        "title": "SalesNavPersonChange",
+        "type": "object"
+      },
+      "SalesNavPersonView": {
+        "properties": {
+          "alerts_read": {
+            "default": 0,
+            "description": "In the last sync.",
+            "title": "Alerts Read",
+            "type": "integer"
+          },
+          "calibration_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibration At"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "errors_today": {
+            "default": 0,
+            "title": "Errors Today",
+            "type": "integer"
+          },
+          "last_client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Client"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "pending": {
+            "default": 0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "saved_total": {
+            "default": 0,
+            "title": "Saved Total",
+            "type": "integer"
+          },
+          "saves_enabled": {
+            "title": "Saves Enabled",
+            "type": "boolean"
+          },
+          "saves_today": {
+            "default": 0,
+            "title": "Saves Today",
+            "type": "integer"
+          },
+          "signals_stored": {
+            "default": 0,
+            "description": "In the last sync.",
+            "title": "Signals Stored",
+            "type": "integer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PersonRef"
+          }
+        },
+        "required": [
+          "user",
+          "enabled",
+          "saves_enabled"
+        ],
+        "title": "SalesNavPersonView",
+        "type": "object"
+      },
+      "SalesNavSettings": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "list_name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "List Name",
+            "type": "string"
+          },
+          "max_alert_pages": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Alert Pages",
+            "type": "integer"
+          },
+          "max_delay_s": {
+            "maximum": 600.0,
+            "minimum": 5.0,
+            "title": "Max Delay S",
+            "type": "integer"
+          },
+          "min_delay_s": {
+            "maximum": 600.0,
+            "minimum": 5.0,
+            "title": "Min Delay S",
+            "type": "integer"
+          },
+          "save_cap": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Save Cap",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "save_cap",
+          "max_alert_pages",
+          "list_name",
+          "min_delay_s",
+          "max_delay_s"
+        ],
+        "title": "SalesNavSettings",
+        "type": "object"
+      },
       "Scorecard": {
         "properties": {
           "ae": {
@@ -26960,6 +27900,20 @@
         "title": "Suggestion",
         "type": "object"
       },
+      "SweepStarted": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "SweepStarted",
+        "type": "object"
+      },
       "TalkingPoint": {
         "properties": {
           "cites": {
@@ -28022,6 +28976,205 @@
           "tone"
         ],
         "title": "ToneChange",
+        "type": "object"
+      },
+      "TriagePage": {
+        "properties": {
+          "candidates": {
+            "default": 0,
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TriageRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unmatched": {
+            "default": 0,
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "TriagePage",
+        "type": "object"
+      },
+      "TriageRow": {
+        "properties": {
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "monitor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monitor"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "person_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Url"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "created_at"
+        ],
+        "title": "TriageRow",
         "type": "object"
       },
       "UsageReport": {
@@ -32720,6 +33873,406 @@
         "summary": "Get Deal Meetings",
         "tags": [
           "deals"
+        ]
+      }
+    },
+    "/api/v2/events": {
+      "get": {
+        "description": "Every event, with what's been found. Anyone can read it: attendees open it from their pre-event alert.",
+        "operationId": "list_crm_events",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Crm Events",
+        "tags": [
+          "events"
+        ]
+      },
+      "post": {
+        "operationId": "create_crm_event",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Crm Event",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/accounts/{account_id}": {
+      "get": {
+        "description": "The Account page's Events panel: this company's current and past participation.",
+        "operationId": "list_account_events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountEvent"
+                  },
+                  "title": "Response List Account Events",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Account Events",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/participations/{participation_id}/confirm": {
+      "post": {
+        "operationId": "confirm_event_participation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "participation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Participation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Event Participation",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/participations/{participation_id}/reject": {
+      "post": {
+        "operationId": "reject_event_participation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "participation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Participation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Event Participation",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/settings": {
+      "put": {
+        "operationId": "save_event_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventSettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Event Settings",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}": {
+      "delete": {
+        "operationId": "delete_crm_event",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Crm Event",
+        "tags": [
+          "events"
+        ]
+      },
+      "patch": {
+        "operationId": "update_crm_event",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventsOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Crm Event",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/participants": {
+      "get": {
+        "operationId": "list_event_participants",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Participant"
+                  },
+                  "title": "Response List Event Participants",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Event Participants",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v2/events/{event_id}/sweep": {
+      "post": {
+        "description": "Look for this event's participants now. It starts within a minute, whatever the schedule says.",
+        "operationId": "sweep_crm_event",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SweepStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sweep Crm Event",
+        "tags": [
+          "events"
         ]
       }
     },
@@ -42836,6 +44389,292 @@
         "summary": "Get Prospect Timeline",
         "tags": [
           "timeline"
+        ]
+      }
+    },
+    "/api/v2/watchtower/fill": {
+      "post": {
+        "description": "Refill every AE's list now, rather than waiting for tonight.",
+        "operationId": "fill_salesnav_queues",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Fill Salesnav Queues",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/people/{user_id}": {
+      "patch": {
+        "description": "Turn the extension, or its saves, on or off for one person.",
+        "operationId": "save_salesnav_person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalesNavPersonChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesNavOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Salesnav Person",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/people/{user_id}/calibration": {
+      "get": {
+        "operationId": "get_salesnav_calibration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calibration"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Salesnav Calibration",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/settings": {
+      "get": {
+        "operationId": "get_salesnav_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesNavOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Salesnav Settings",
+        "tags": [
+          "watchtower"
+        ]
+      },
+      "put": {
+        "operationId": "save_salesnav_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalesNavSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesNavOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Salesnav Settings",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/triage": {
+      "get": {
+        "description": "New account candidates from Signado, or Sales Navigator signals that match nothing.",
+        "operationId": "list_signal_triage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "which",
+            "required": false,
+            "schema": {
+              "default": "candidate",
+              "enum": [
+                "candidate",
+                "unmatched"
+              ],
+              "title": "Which",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Signal Triage",
+        "tags": [
+          "watchtower"
+        ]
+      }
+    },
+    "/api/v2/watchtower/triage/{signal_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_signal_triage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "signal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Signal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Signal Triage",
+        "tags": [
+          "watchtower"
         ]
       }
     }

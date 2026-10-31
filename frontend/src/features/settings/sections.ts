@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, Clock, Layers, ListChecks, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, CalendarClock, CalendarDays, Clock, Layers, ListChecks, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -13,6 +13,7 @@ export type SectionKey =
   | "alerts"
   | "routing"
   | "agents"
+  | "events"
   | "sequences"
   | "knowledge"
   | "meetings"
@@ -138,6 +139,16 @@ export const SECTIONS: SectionInfo[] = [
     summary: "The Agent Studio IDs the CRM calls, when account research runs, how long accounts stay excluded, and every run.",
     keywords: "studio agent workflow slot sourcing research schedule target motion exclusion window test run log",
     access: "admin",
+    capability: "manage_sourcing",
+  },
+  {
+    key: "events",
+    label: "Events",
+    group: "Sales process",
+    icon: CalendarDays,
+    summary: "The events we watch, who's going, and which accounts are sponsoring, exhibiting or speaking.",
+    keywords: "event conference sponsor exhibitor speaker participation tsia pavilion attending sweep",
+    access: "read",
     capability: "manage_sourcing",
   },
   {

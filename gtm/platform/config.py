@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     studio_api_token: str = ""
     # What Studio must send to /api/v1/studio/events. Unset, that endpoint refuses everything.
     studio_events_secret: str = ""
+    # What Signado must send to /api/v1/signals/webhook/signado. Unset, that endpoint refuses everything.
+    signado_webhook_secret: str = ""
     # Staging runs on a copy of production's settings, so scheduled research only runs elsewhere when this says so.
     sourcing_enable_nonprod_schedule: bool = False
 

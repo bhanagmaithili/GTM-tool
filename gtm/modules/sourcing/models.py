@@ -210,5 +210,7 @@ class SourcingSettingsRecord(Base):
     windows: Mapped[dict[str, Any]] = mapped_column(JSONB)
     intent: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     fx_rates: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    salesnav: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    event_sweeps: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

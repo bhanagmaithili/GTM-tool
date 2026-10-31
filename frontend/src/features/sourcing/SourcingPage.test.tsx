@@ -12,6 +12,7 @@ vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), u
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ isLoading: false }), useCan: () => state.can }));
 vi.mock("./ResearchQueue", () => ({ ResearchQueue: ({ motion }: { motion: string }) => <div>Queue for {motion}</div> }));
 vi.mock("./RunLog", () => ({ RunLog: () => null }));
+vi.mock("./SignalsTab", () => ({ SignalsTab: () => <div>Signals list</div> }));
 vi.mock("./BacklogTab", () => ({ BacklogTab: ({ section }: { section: string }) => <div>Backlog for {section}</div> }));
 vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   useGetSourcingOverview: (_params: unknown, options: { query: { enabled: boolean } }) => {
@@ -78,6 +79,13 @@ describe("Sourcing page", () => {
     expect(screen.queryByText("Queue for M1")).toBeNull();
     expect(screen.queryByRole("button", { name: /Find new accounts/ })).toBeNull();
     expect(screen.getByRole("radio", { name: "Account Backlog" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("opens Signals from the link on sales, and only there", () => {
+    show("/sales-sourcing?tab=signals");
+    expect(screen.getByText("Signals list")).toBeTruthy();
+    expect(screen.queryByText("Queue for M1")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Signals" })).toBeTruthy();
   });
 
   it("says when Studio isn't connected", () => {

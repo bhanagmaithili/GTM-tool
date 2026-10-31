@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import { formatNumber, formatRelative, humanize } from "@/shared/lib/format";
 import { Button, EmptyState, InlineEdit, Tag } from "@/shared/ui";
 import { AccountResearch } from "./AccountResearch";
+import { AccountEvents } from "./AccountEvents";
 import { AccountSignals } from "./AccountSignals";
 import { AccountEngagementPanel, BuyingCommittee } from "./BuyingCommittee";
 import { labelFor, statusColor } from "./labels";
@@ -97,6 +98,7 @@ export function AccountOverview({ account, options, canEdit, canWriteBrief, save
       <AccountEngagementPanel accountId={account.id} />
       <BuyingCommittee account={{ id: account.id, name: account.name }} openTab={openTab} />
       <AccountSignals account={{ id: account.id, name: account.name }} />
+      <AccountEvents accountId={account.id} />
 
       {canEdit && onResearch && !account.account_thesis?.trim() && !account.why_now?.trim() ? (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-line px-4 py-3 text-sm">

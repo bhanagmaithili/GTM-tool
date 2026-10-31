@@ -2,29 +2,26 @@
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import String, column, func, or_, select, table
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import String, column, func, select, table
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.events.brief import for_companies as events_for_companies
 from gtm.modules.intent.models import IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
+from gtm.modules.intent.people import key_people
 from gtm.modules.intent.schedule import settings_of
-from gtm.modules.intent.vocabulary import KEY_PEOPLE, MQL_STAGE, PREVIOUS_SIGNALS, SIGNALS_PER_ITEM
-from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.intent.vocabulary import MQL_STAGE, PREVIOUS_SIGNALS, SIGNALS_PER_ITEM
 from gtm.modules.sourcing import past_context
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.identity import UserRecord
 
-_SENIOR = re.compile(r"\b(vp|svp|evp|vice president|head|director|chief)\b", re.IGNORECASE)
-_RELEVANT = re.compile(r"professional services|implementation|delivery|onboarding|customer success|services|operations", re.IGNORECASE)
-_activities = table("activities", column("contact_id", UUID), column("source", String), column("type", String), column("metadata", JSONB))
 _recotap = table("recotap_accounts", column("company_id", UUID), column("score"), column("journey_stage", String), column("crm_journey_stage", String))
 _EXTERNAL_SOURCES = ("crm_engagement", "recotap", "salesnav", "signado", "events", "job_board", "news_feed")
 
@@ -42,35 +39,6 @@ def _uploaded_signals(account_signals: Any) -> list[str]:
     return lines
 
 
-async def _key_people(session: AsyncSession, company_ids: set[uuid.UUID]) -> dict[uuid.UUID, list[dict[str, Any]]]:
-    """Up to five people to watch: those who've met or replied to us first, then senior people in the teams we sell to."""
-    people = list((await session.execute(
-        select(ProspectRecord.id, ProspectRecord.company_id, ProspectRecord.first_name, ProspectRecord.last_name, ProspectRecord.title, ProspectRecord.linkedin_url)
-        .where(ProspectRecord.company_id.in_(company_ids), ProspectRecord.linkedin_url.is_not(None), ProspectRecord.linkedin_url != "")
-    )).all())  # fmt: skip
-    engaged = set((await session.scalars(
-        select(_activities.c.contact_id).where(
-            _activities.c.contact_id.in_([person.id for person in people]),
-            or_(_activities.c.source == "email_reply", _activities.c.metadata["event_type"].astext == "reply_received", _activities.c.type == "meeting"),
-        )
-    )).all()) if people else set()  # fmt: skip
-    grouped: dict[uuid.UUID, list[Any]] = {}
-    for person in people:
-        grouped.setdefault(person.company_id, []).append(person)
-
-    def rank(person: Any) -> tuple[int, int]:
-        title = person.title or ""
-        return (0 if person.id in engaged else 1, 0 if _SENIOR.search(title) and _RELEVANT.search(title) else 1)
-
-    return {
-        company_id: [
-            {"name": " ".join(part for part in (person.first_name, person.last_name) if part), "title": person.title, "linkedin_url": person.linkedin_url}
-            for person in sorted(found, key=rank)[:KEY_PEOPLE]
-        ]
-        for company_id, found in grouped.items()
-    }  # fmt: skip
-
-
 async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> dict[str, Any]:
     request = run.request or {}
     ids = [uuid.UUID(value) for value in request.get("watch_ids", [])]
@@ -85,12 +53,13 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
     recotap = {found.company_id: found for found in (await session.execute(
         select(_recotap.c.company_id, func.max(_recotap.c.score).label("score"), func.max(func.coalesce(_recotap.c.crm_journey_stage, _recotap.c.journey_stage)).label("stage")).where(_recotap.c.company_id.in_(company_ids)).group_by(_recotap.c.company_id)
     )).all()} if company_ids else {}  # fmt: skip
-    signals = list((await session.scalars(select(IntentSignalRecord).where(IntentSignalRecord.domain.in_(domains)).order_by(IntentSignalRecord.created_at.desc()))).all())
+    signals = list((await session.scalars(select(IntentSignalRecord).where(IntentSignalRecord.domain.in_(domains), IntentSignalRecord.triage.is_(None)).order_by(IntentSignalRecord.created_at.desc()))).all())
     latest_score = {}
     for score in (await session.scalars(select(IntentScoreRecord).where(IntentScoreRecord.domain.in_(domains)).order_by(IntentScoreRecord.created_at))).all():
         latest_score[score.domain] = score.score
-    people = await _key_people(session, company_ids) if company_ids else {}
+    people = await key_people(session, company_ids) if company_ids else {}
     contexts = await past_context.build(session, company_ids)
+    events = await events_for_companies(session, company_ids) if company_ids else {}
 
     items = []
     for row in rows:
@@ -100,7 +69,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         checked_found = [signal for signal in own if signal.source == "intent_agent"]
         previous = (_uploaded_signals(accounts.get(row.company_id)) + [f"{'+' if signal.polarity == 'positive' else '-'} {signal.type or 'signal'}: {signal.detail}" for signal in checked_found if signal.detail])[:PREVIOUS_SIGNALS]
         external = [
-            {"source": signal.source, "type": signal.type, "person": None, "title": None, "detail": signal.detail, "date": signal.date, "url": signal.source_url}
+            {"source": signal.source, "type": signal.type, "person": signal.person, "title": signal.title, "detail": signal.detail, "date": signal.date, "url": signal.source_url}
             for signal in own
             if signal.source in _EXTERNAL_SOURCES and (row.last_checked_at is None or signal.created_at > row.last_checked_at)
         ][:SIGNALS_PER_ITEM]
@@ -112,7 +81,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             "owner": {"ae": ae.name if ae else None, "sdr": sdr.name if sdr else None, "ae_active": bool(ae and ae.is_active), "sdr_active": bool(sdr and sdr.is_active)},
             "last_checked_at": row.last_checked_at.isoformat() if row.last_checked_at else None,
             "previous_intent_score": latest_score.get(row.domain, row.last_score), "previous_signals": previous, "past_context": contexts.get(row.company_id),
-            "recotap": {"stage": seen.stage, "score": seen.score} if seen else None, "contacts": people.get(row.company_id, []), "external_signals": external, "events": [],
+            "recotap": {"stage": seen.stage, "score": seen.score} if seen else None, "contacts": [person.for_studio() for person in people.get(row.company_id, [])], "external_signals": external, "events": events.get(row.company_id, []),
         })  # fmt: skip
     settings = settings_of(await load_settings(session))
     # Nested objects go as a JSON string, because Studio templates read top-level values.

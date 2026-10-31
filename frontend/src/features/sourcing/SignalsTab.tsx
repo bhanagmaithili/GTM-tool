@@ -1,0 +1,120 @@
+import type { ColumnDef } from "@tanstack/react-table";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import type { ListSignalTriageWhich, TriageRow } from "@/shared/api/generated/model";
+import { dismissSignalTriage, getListSignalTriageQueryKey, useListSignalTriage } from "@/shared/api/generated/watchtower/watchtower";
+import { isApiError } from "@/shared/api/http";
+import { formatRelative } from "@/shared/lib/format";
+import { Button, DataTable, EmptyState, Pagination, Segmented, Tag, Toolbar, toast } from "@/shared/ui";
+
+const PAGE = 50;
+const EMPTY: Record<ListSignalTriageWhich, { title: string; description: string }> = {
+  candidate: { title: "No new account candidates", description: "People Signado hears from, at companies nobody's watching yet, show up here. They never go to research by themselves." },
+  unmatched: { title: "Nothing unmatched", description: "Sales Navigator alerts that match no contact or watched company wait here for 30 days." },
+};
+
+function webUrl(value: string | null | undefined): string | null {
+  return value && /^https?:\/\//i.test(value) ? value : null;
+}
+
+/** What Signado and Sales Navigator saw that isn't tied to a watched company yet: Annie's to look through. */
+export function SignalsTab() {
+  const queryClient = useQueryClient();
+  const [which, setWhich] = useState<ListSignalTriageWhich>("candidate");
+  const [offset, setOffset] = useState(0);
+  const query = useListSignalTriage({ which, limit: PAGE, offset }, { query: { placeholderData: keepPreviousData, refetchInterval: 60_000 } });
+  const dismiss = async (id: string) => {
+    try {
+      await dismissSignalTriage(id);
+      await queryClient.invalidateQueries({ queryKey: getListSignalTriageQueryKey() });
+    } catch (error) {
+      toast.error(isApiError(error) ? error.message : "Couldn't dismiss that");
+    }
+  };
+  const columns: ColumnDef<TriageRow, unknown>[] = [
+    {
+      id: "person",
+      header: "Person",
+      meta: { sticky: true, className: "min-w-44" },
+      cell: ({ row: { original: row } }) => (
+        <div className="min-w-0">
+          {webUrl(row.person_url) ? (
+            <a href={webUrl(row.person_url) as string} target="_blank" rel="noreferrer noopener" className="font-medium text-fg hover:underline">
+              {row.person ?? "On LinkedIn"}
+            </a>
+          ) : (
+            <span className="font-medium text-fg">{row.person ?? "No person named"}</span>
+          )}
+          {row.title ? <p className="truncate text-xs text-fg-muted">{row.title}</p> : null}
+        </div>
+      ),
+    },
+    {
+      id: "company",
+      header: "Company",
+      cell: ({ row: { original: row } }) => (
+        <span className="flex max-w-48 flex-col">
+          <span className="truncate">{row.company_name ?? "Not named"}</span>
+          {row.domain ? <span className="truncate text-xs text-fg-muted">{row.domain}</span> : null}
+        </span>
+      ),
+    },
+    {
+      id: "what",
+      header: "What happened",
+      cell: ({ row: { original: row } }) => (
+        <span className="block max-w-96 min-w-52 whitespace-normal">
+          {row.type ? <Tag className="mr-1.5">{row.type.replace(/_/g, " ")}</Tag> : null}
+          <span className="line-clamp-2 break-words">{row.detail}</span>
+          {webUrl(row.source_url) ? (
+            <a href={webUrl(row.source_url) as string} target="_blank" rel="noreferrer noopener" className="text-xs text-accent hover:underline">
+              See it
+            </a>
+          ) : null}
+        </span>
+      ),
+    },
+    { id: "source", header: "Heard through", cell: ({ row: { original: row } }) => <span className="block max-w-40 truncate">{row.source === "signado" ? `Signado${row.monitor ? `: ${row.monitor}` : ""}` : "Sales Navigator"}</span> },
+    { id: "when", header: "When", cell: ({ row }) => <span className="whitespace-nowrap text-fg-muted">{formatRelative(row.original.created_at)}</span> },
+    {
+      id: "actions",
+      header: "",
+      cell: ({ row }) => (
+        <Button size="sm" variant="ghost" onClick={() => void dismiss(row.original.id)}>
+          Dismiss
+        </Button>
+      ),
+    },
+  ];
+  const counted = query.data;
+  return (
+    <>
+      <Toolbar>
+        <Segmented
+          label="Which signals"
+          value={which}
+          onChange={(next) => {
+            setWhich(next);
+            setOffset(0);
+          }}
+          options={[
+            { value: "candidate", label: counted ? `New account candidates (${counted.candidates})` : "New account candidates" },
+            { value: "unmatched", label: counted ? `Unmatched (${counted.unmatched})` : "Unmatched" },
+          ]}
+        />
+      </Toolbar>
+      <DataTable<TriageRow>
+        className="flex-1"
+        columns={columns}
+        rows={query.data?.items}
+        getRowId={(row) => row.id}
+        isLoading={query.isLoading}
+        error={query.error}
+        onRetry={() => query.refetch()}
+        empty={<EmptyState title={EMPTY[which].title} description={EMPTY[which].description} />}
+      />
+      <Pagination total={query.data?.total ?? 0} limit={PAGE} offset={offset} onOffsetChange={setOffset} />
+    </>
+  );
+}

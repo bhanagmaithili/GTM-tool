@@ -22,6 +22,7 @@ ENTERED_RECENTLY_DAYS = 2
 SIGNALS_PER_ITEM = 15
 PREVIOUS_SIGNALS = 5
 KEY_PEOPLE = 5
+KEY_PEOPLE_AT_LEAST = 3
 
 DEFAULT_INTENT: dict[str, object] = {
     "enabled": False, "run_time": "04:00", "timezone": "America/Los_Angeles", "nightly_cap": 60, "min_gap_active": 3, "min_gap_other": 7,

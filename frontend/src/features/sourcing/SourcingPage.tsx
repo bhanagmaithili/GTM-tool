@@ -15,6 +15,7 @@ import { RUN_STATUS_LABEL, runSummary, runTone } from "./runLabels";
 import { queueFiltersFrom } from "./queueFilters";
 import { ResearchQueue } from "./ResearchQueue";
 import { RunLog } from "./RunLog";
+import { SignalsTab } from "./SignalsTab";
 import { TestRunDialog } from "./TestRunDialog";
 
 const CAPABILITY: Record<GetSourcingOverviewSection, string> = { sales: "review_sales_sourcing", partner: "review_partner_sourcing" };
@@ -63,12 +64,13 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
 
   const view = overview.data;
   const current = view.motions.find((motion) => motion.motion === params.get("motion")) ?? view.motions[0];
-  const tab = params.get("tab") === "backlog" ? "backlog" : "research";
-  const setTab = (next: "research" | "backlog") =>
+  const asked = params.get("tab");
+  const tab = asked === "backlog" || (asked === "signals" && section === "sales") ? asked : "research";
+  const setTab = (next: "research" | "backlog" | "signals") =>
     setParams((before) => {
       const after = new URLSearchParams(before);
-      if (next === "backlog") after.set("tab", "backlog");
-      else after.delete("tab");
+      if (next === "research") after.delete("tab");
+      else after.set("tab", next);
       return after;
     });
   const refresh = () => {
@@ -123,6 +125,8 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
               options={[
                 { value: "research", label: "Account Research" },
                 { value: "backlog", label: "Account Backlog" },
+                // People Signado and Sales Navigator saw, at companies nobody's watching yet: Annie's to look through.
+                ...(section === "sales" ? [{ value: "signals" as const, label: "Signals" }] : []),
               ]}
             />
             {tab === "research" ? (
@@ -159,6 +163,8 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
       ) : null}
       {tab === "backlog" ? (
         <BacklogTab section={section} />
+      ) : tab === "signals" ? (
+        <SignalsTab />
       ) : (
         <>
           <div className="border-b border-line px-4 pt-1 md:px-6">

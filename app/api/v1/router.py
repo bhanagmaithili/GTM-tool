@@ -44,6 +44,7 @@ from app.api.v1.endpoints import (
     sales_resources,
     settings,
     signals,
+    salesnav,
     sourcing,
     tasks,
     tldv,
@@ -80,6 +81,7 @@ router.include_router(sales_resources.router)
 router.include_router(sales_reports.router)
 router.include_router(account_sourcing.router)
 router.include_router(sourcing.router)
+router.include_router(salesnav.router)
 router.include_router(settings.router)
 router.include_router(personal_email_sync.router)
 router.include_router(drive.router)

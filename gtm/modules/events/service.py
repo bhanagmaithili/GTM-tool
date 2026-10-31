@@ -1,0 +1,173 @@
+"""Settings → Events: the list of events and the matches a person looks at."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import case, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.events import sweeps
+from gtm.modules.events.models import EventParticipationRecord, EventRecord
+from gtm.modules.events.schemas import EventChange, EventCreate, EventRow
+from gtm.modules.intent.models import IntentWatchRecord
+from gtm.modules.sourcing.models import StudioRunRecord
+from gtm.modules.sourcing.settings import load as load_settings
+from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
+from gtm.platform.errors import Conflict, NotFound, Unprocessable
+from gtm.platform.identity import UserRecord
+from gtm.platform.schemas import PersonRef
+
+_p = EventParticipationRecord
+
+
+def _clean(value: str | None) -> str | None:
+    return (value or "").strip() or None
+
+
+def _website(value: str | None) -> str | None:
+    cleaned = _clean(value)
+    if cleaned and not cleaned.lower().startswith(("http://", "https://")):
+        cleaned = f"https://{cleaned}"
+    return cleaned
+
+
+async def _check_people(session: AsyncSession, ids: list[uuid.UUID]) -> None:
+    found = set((await session.scalars(select(UserRecord.id).where(UserRecord.id.in_(ids), UserRecord.is_active.is_(True)))).all()) if ids else set()
+    if set(ids) - found:
+        raise Unprocessable("Everyone going must be an active teammate.")
+
+
+def _check_dates(start: date | None, end: date | None) -> None:
+    if start and end and end < start:
+        raise Unprocessable("An event can't end before it starts.")
+
+
+async def list_events(session: AsyncSession) -> list[EventRow]:
+    rows = list((await session.scalars(select(EventRecord).order_by(EventRecord.date_start.is_(None), EventRecord.date_start, func.lower(EventRecord.name)))).all())
+    counts = {
+        row.event_id: (row.confirmed, row.unconfirmed)
+        for row in (await session.execute(
+            select(_p.event_id, func.count(case((_p.confirmed.is_(True), 1))).label("confirmed"), func.count(case((_p.confirmed.is_(False), 1))).label("unconfirmed")).where(_p.rejected.is_(False)).group_by(_p.event_id)
+        )).all()
+    }  # fmt: skip
+    person_ids = {person for row in rows for person in (row.beacon_people or [])}
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(person_ids)))).tuples().all()) if person_ids else {}
+    run_ids = {row.last_run_id for row in rows if row.last_run_id}
+    runs = {run.id: run for run in (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.id.in_(run_ids)))).all()} if run_ids else {}
+    found = []
+    for row in rows:
+        run = runs.get(row.last_run_id) if row.last_run_id else None
+        confirmed, unconfirmed = counts.get(row.id, (0, 0))
+        found.append(EventRow(
+            id=row.id, name=row.name, website=row.website, location=row.location, date_start=row.date_start, date_end=row.date_end, edition_year=row.edition_year, beacon_attending=row.beacon_attending,
+            beacon_people=[PersonRef(id=person, name=names.get(person, "Someone")) for person in (row.beacon_people or [])], notes=row.notes, last_swept_at=row.last_swept_at, last_run_status=run.status if run else None,
+            last_run_error=run.error if run else None, sweeping=bool(run and run.status in ACTIVE_RUN_STATES), confirmed_count=confirmed, unconfirmed_count=unconfirmed,
+        ))  # fmt: skip
+    return found
+
+
+async def _commit_or_taken(session: AsyncSession) -> None:
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise Conflict("There's already an event with that name and year.") from None
+
+
+async def create(session: AsyncSession, actor_id: uuid.UUID, body: EventCreate, now: datetime) -> EventRecord:
+    """Add an event. If Studio's slot is ready, its sweep (this edition and the two before) starts within a minute."""
+    _check_dates(body.date_start, body.date_end)
+    await _check_people(session, body.beacon_people)
+    event = EventRecord(
+        id=uuid.uuid4(), name=body.name.strip(), website=_website(body.website), location=_clean(body.location), date_start=body.date_start, date_end=body.date_end, edition_year=body.edition_year or (body.date_start.year if body.date_start else None),
+        beacon_attending=body.beacon_attending, beacon_people=body.beacon_people, notes=_clean(body.notes), pre_alerts_sent=[], created_by_id=actor_id, created_at=now, updated_at=now,
+    )  # fmt: skip
+    session.add(event)
+    await _commit_or_taken(session)
+    if await sweeps.usable_slot(session) is not None:
+        await sweeps.queue_sweep(session, event, now, started_by=actor_id)
+        await session.commit()
+    return event
+
+
+async def _event(session: AsyncSession, event_id: uuid.UUID) -> EventRecord:
+    event = await session.get(EventRecord, event_id)
+    if event is None:
+        raise NotFound("That event doesn't exist.")
+    return event
+
+
+async def change(session: AsyncSession, event_id: uuid.UUID, body: EventChange, now: datetime) -> None:
+    event = await _event(session, event_id)
+    updates: dict[str, Any] = body.model_dump(exclude_unset=True)
+    if "name" in updates:
+        if not (updates["name"] or "").strip():
+            raise Unprocessable("An event needs a name.")
+        updates["name"] = updates["name"].strip()
+    if "website" in updates:
+        updates["website"] = _website(updates["website"])
+    for key in ("location", "notes"):
+        if key in updates:
+            updates[key] = _clean(updates[key])
+    for key in ("beacon_attending", "beacon_people"):
+        if key in updates and updates[key] is None:
+            del updates[key]
+    if updates.get("beacon_people"):
+        await _check_people(session, updates["beacon_people"])
+    _check_dates(updates.get("date_start", event.date_start), updates.get("date_end", event.date_end))
+    # A moved date is a new countdown, so the alerts go again.
+    if "date_start" in updates and updates["date_start"] != event.date_start:
+        event.pre_alerts_sent = []
+        if "edition_year" not in updates and updates["date_start"]:
+            updates["edition_year"] = updates["date_start"].year
+    for key, value in updates.items():
+        setattr(event, key, value)
+    event.updated_at = now
+    await _commit_or_taken(session)
+
+
+async def delete(session: AsyncSession, event_id: uuid.UUID) -> None:
+    await session.delete(await _event(session, event_id))
+    await session.commit()
+
+
+async def sweep_now(session: AsyncSession, actor_id: uuid.UUID, event_id: uuid.UUID, now: datetime) -> StudioRunRecord:
+    run = await sweeps.queue_sweep(session, await _event(session, event_id), now, started_by=actor_id)
+    await session.commit()
+    return run
+
+
+async def save_settings(session: AsyncSession, actor_id: uuid.UUID, weekly_enabled: bool, now: datetime) -> None:
+    row = await load_settings(session)
+    row.event_sweeps = {**sweeps.settings_of(row), "weekly_enabled": weekly_enabled}
+    row.updated_by_id, row.updated_at = actor_id, now
+    await session.commit()
+
+
+async def _participation(session: AsyncSession, participation_id: uuid.UUID) -> EventParticipationRecord:
+    found = await session.get(_p, participation_id)
+    if found is None:
+        raise NotFound("That match doesn't exist.")
+    return found
+
+
+async def confirm(session: AsyncSession, participation_id: uuid.UUID, now: datetime) -> None:
+    """A person says the short-name match is right, so it counts from now on, as if it had just been found."""
+    found = await _participation(session, participation_id)
+    if found.confirmed or found.rejected:
+        return
+    found.confirmed = True
+    event = await _event(session, found.event_id)
+    watch = await session.scalar(select(IntentWatchRecord).where(IntentWatchRecord.company_id == found.company_id))
+    sweeps.announce(session, event, found.role, found.edition_year, found.source_url, watch, now.date(), now)
+    await session.commit()
+
+
+async def reject(session: AsyncSession, participation_id: uuid.UUID) -> None:
+    """Not this company. The row stays, so the next sweep doesn't bring it back."""
+    found = await _participation(session, participation_id)
+    found.rejected, found.confirmed = True, False
+    await session.commit()

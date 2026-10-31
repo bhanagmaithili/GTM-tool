@@ -16,6 +16,7 @@ from gtm.modules.deals.api import router as deals_router
 from gtm.modules.extension.api import router as extension_router
 from gtm.modules.inbox.api import router as inbox_router
 from gtm.modules.intake.api import router as intake_router
+from gtm.modules.events.api import router as events_router
 from gtm.modules.intent.api import router as intent_router
 from gtm.modules.knowledge.api import router as knowledge_router
 from gtm.modules.library.api import router as library_router
@@ -33,6 +34,7 @@ from gtm.modules.sequences.api import router as sequences_router
 from gtm.modules.sourcing.api import router as sourcing_router
 from gtm.modules.sourcing.backlog_api import router as sourcing_backlog_router
 from gtm.modules.sourcing.review_api import router as sourcing_review_router
+from gtm.modules.watchtower.api import router as watchtower_router
 from gtm.modules.tasks.api import router as tasks_router
 from gtm.modules.team.api import router as team_router
 from gtm.modules.timeline.api import router as timeline_router
@@ -72,6 +74,8 @@ MODULE_ROUTERS: tuple[APIRouter, ...] = (
     sourcing_review_router,
     sourcing_backlog_router,
     intent_router,
+    watchtower_router,
+    events_router,
 )
 
 

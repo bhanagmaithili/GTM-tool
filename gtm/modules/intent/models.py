@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from gtm.modules.accounts.models import AccountRecord  # noqa: F401  (the foreign keys below resolve through it)
 from gtm.modules.deals.models import DealRecord  # noqa: F401
+from gtm.modules.prospects.models import ProspectRecord  # noqa: F401
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord  # noqa: F401
 from gtm.platform.db import Base
 
@@ -47,7 +48,8 @@ class IntentSignalRecord(Base):
     __tablename__ = "intent_signal"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    domain: Mapped[str] = mapped_column(String)
+    # None for a signal not tied to a company yet: it waits in ``triage``.
+    domain: Mapped[str | None] = mapped_column(String)
     deal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("deals.id", ondelete="SET NULL"))
     sourcing_account_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sourcing_accounts.id", ondelete="SET NULL"))
     source: Mapped[str] = mapped_column(String(32), default="intent_agent")
@@ -59,6 +61,24 @@ class IntentSignalRecord(Base):
     strength: Mapped[str | None] = mapped_column(String(8))
     is_trigger: Mapped[bool] = mapped_column(Boolean, default=False)
     execution_id: Mapped[str | None] = mapped_column(String)
+    # Who and what a Sales Navigator or Signado signal is about, as it arrived and as it matched.
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="SET NULL"))
+    company_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"))
+    ae_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    signal_key: Mapped[str | None] = mapped_column(String)
+    person: Mapped[str | None] = mapped_column(String)
+    person_url: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(String)
+    headline: Mapped[str | None] = mapped_column(Text)
+    company_name: Mapped[str | None] = mapped_column(String)
+    company_url: Mapped[str | None] = mapped_column(Text)
+    salesnav_type: Mapped[str | None] = mapped_column(String)
+    kind: Mapped[str | None] = mapped_column(String)
+    monitor: Mapped[str | None] = mapped_column(String)
+    time_text: Mapped[str | None] = mapped_column(String)
+    captured_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # unmatched or candidate: not tied to a watched company, so it waits for a person. dismissed: they said no.
+    triage: Mapped[str | None] = mapped_column(String(12))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

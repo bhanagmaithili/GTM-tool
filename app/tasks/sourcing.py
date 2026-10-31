@@ -32,6 +32,7 @@ async def _tick() -> dict:
     async with task_session() as session:
         result = await tick(session)
         result["assignments_synced"] = await sync_assignments(session)
+        result["pre_event_alerts"] = await send_pre_event_alerts(session)
         return result
 
 
@@ -67,6 +68,27 @@ async def sync_assignments(session) -> int:
         done += 1
     await session.commit()
     return done
+
+
+async def send_pre_event_alerts(session) -> int:
+    """14 and 3 days out, tell an event's Beacon attendees who's taking part. Email and chat follow with the notification rules."""
+    from app.services.notifications import create_notification
+    from gtm.modules.events.brief import due_alerts, mark_sent
+    from gtm.platform.types import utc_now_naive
+
+    sent = 0
+    for alert in await due_alerts(session, utc_now_naive().date()):
+        count = len(alert.companies)
+        listed = ", ".join(alert.companies[:5]) + (f" and {count - 5} more" if count > 5 else "")
+        for person in alert.recipients:
+            await create_notification(
+                session, user_id=person, type="event_pre_alert", title=f"{alert.event.name} is in {alert.days} days", body=f"{count} watched {'company is' if count == 1 else 'companies are'} taking part: {listed}" if count else "No watched companies found yet.",
+                action_payload={"url": "/settings/events"}, dedup_key=f"events:pre:{alert.event.id}:{alert.days}", commit=False,
+            )  # fmt: skip
+            sent += 1
+        mark_sent(alert.event, alert.days)
+    await session.commit()
+    return sent
 
 
 @celery_app.task(name="app.tasks.sourcing.transcribe_sourcing_voice", bind=True, soft_time_limit=540, time_limit=600)
