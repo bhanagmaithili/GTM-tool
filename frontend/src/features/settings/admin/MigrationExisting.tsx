@@ -143,7 +143,7 @@ function Checking({ job, view, busy, onAct }: { job: JobView; view: MigrationOve
         ))}
       </ul>
       <span className="flex justify-end px-4 pb-3">
-        <Button variant="primary" disabled={busy || !Object.keys(ticked).length} onClick={() => onAct(() => importExistingDataFolder({ files: ticked }), "Importing on the next run")}>
+        <Button variant="primary" disabled={busy || !Object.keys(ticked).length} onClick={() => onAct(() => importExistingDataFolder({ files: ticked, listing: job.report.listing as string | undefined }), "Importing on the next run")}>
           Import what's ticked
         </Button>
       </span>
@@ -171,7 +171,7 @@ export function MigrationExisting({ view, confirmed, busy, onAct }: { view: Migr
       </div>
       {reading ? <p className="px-4 pb-3 text-sm text-fg-muted">Reading the folder. This takes a couple of minutes, using your Google account.</p> : null}
       {importing ? <p className="px-4 pb-3 text-sm text-fg-muted">Importing. Dedupe, history and eligibility run again once it's in.</p> : null}
-      {job.status === "dry_run_done" && files.length ? <Checking key={files.map((file) => file.id).join()} job={job} view={view} busy={busy} onAct={onAct} /> : null}
+      {job.status === "dry_run_done" && files.length ? <Checking key={String(job.report.listing ?? files.map((file) => file.id).join())} job={job} view={view} busy={busy} onAct={onAct} /> : null}
       {job.status === "done" ? (
         <p className="px-4 pb-3 text-sm text-fg-muted">{job.report.nothing_new ? "Nothing new in that folder: every sheet is already imported." : "Imported. When more files are added, read the folder again. Only new or changed files go in, and M3 to M5 run again."}</p>
       ) : null}

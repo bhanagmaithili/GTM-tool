@@ -173,6 +173,7 @@ class ExistingFileChoice(BaseModel):
 
 class ExistingImport(BaseModel):
     files: dict[str, ExistingFileChoice]
+    listing: str | None = Field(default=None, description="Which reading of the folder these choices came from, from the job's report.")
 
 
 class MigrationOverview(BaseModel):

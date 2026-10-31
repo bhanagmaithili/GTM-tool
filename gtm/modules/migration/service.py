@@ -199,6 +199,8 @@ async def import_existing_folder(session: AsyncSession, actor: Actor, body: Exis
     job = await session.get(_j, M2B, with_for_update=True)
     if job.status != DRY_RUN_DONE:
         raise Conflict("There's no checked folder waiting to import.")
+    if (job.report or {}).get("listing") != body.listing:
+        raise Conflict("The folder's been read again since this page loaded. Check what it found, then import.")
     known = {item["id"] for item in (job.report or {}).get("files", []) if item.get("tabs")}
     allowed = set(sheets.EXISTING_FIELDS)
     choices = {}

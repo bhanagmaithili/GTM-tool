@@ -197,7 +197,9 @@ async def _fill(sheet: Sheet, person: Person, row: Row, company: Company) -> Non
         changes.update(phones)
     elif phones and "".join(filter(str.isdigit, str(current.get("phone")))) != "".join(filter(str.isdigit, phones["phone"])):
         disagree("phone", phones["phone"])
-    if str(current.get("company_id")) != str(company.id):
+    if not current.get("company_id"):
+        changes["company_id"] = str(company.id)
+    elif str(current.get("company_id")) != str(company.id):
         disagree("company", company.name)
         sheet.tally.different_company += 1
     if row.extra:

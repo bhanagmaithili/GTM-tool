@@ -82,7 +82,7 @@ async def read_and_import(session, admin, google, *, reps: dict[str, Any] | None
         tabs = [tab for tab in item["tabs"] if not tab.get("read_me")]
         if tabs:
             files[item["id"]] = ExistingFileChoice(rep_id=(reps or {}).get(item["id"]), tabs={tab["name"]: {column["header"]: column["field"] for column in tab["columns"]} for tab in tabs}, roles={tab["name"]: tab["role"] for tab in tabs})
-    await service.import_existing_folder(session, admin, ExistingImport(files=files), NOW)
+    await service.import_existing_folder(session, admin, ExistingImport(files=files, listing=(await job(session, "M2b")).report.get("listing")), NOW)
     await tick(session, google)
     return await job(session, "M2b")
 
@@ -363,7 +363,7 @@ async def test_a_file_that_wont_read_on_import_stops_it_and_resume_finishes_the_
     await tick(db_session, google)
     state = await job(db_session, "M2b")
     files = {item["id"]: ExistingFileChoice(tabs={tab["name"]: {column["header"]: column["field"] for column in tab["columns"]} for tab in item["tabs"]}) for item in state.report["files"]}
-    await service.import_existing_folder(db_session, admin, ExistingImport(files=files), NOW)
+    await service.import_existing_folder(db_session, admin, ExistingImport(files=files, listing=(await job(db_session, "M2b")).report.get("listing")), NOW)
     google.files["f2"] = ("Later.xlsx", XLSX, GoogleError("Google refused reading a file (403).", status=403))
     await tick(db_session, google)
     state = await job(db_session, "M2b")
@@ -378,16 +378,16 @@ async def test_a_file_that_wont_read_on_import_stops_it_and_resume_finishes_the_
 async def test_only_a_checked_folder_can_be_imported_and_only_known_files_and_fields(db_session):
     admin = await confirmed(db_session)
     with pytest.raises(Conflict):
-        await service.import_existing_folder(db_session, admin, ExistingImport(files={}), NOW)
+        await service.import_existing_folder(db_session, admin, ExistingImport(files={}, listing=(await job(db_session, "M2b")).report.get("listing")), NOW)
     google = folder_of([["Dana", "Lee"]])
     await service.read_existing_folder(db_session, admin, ExistingFolder(link=FOLDER), NOW)
     await tick(db_session, google)
     with pytest.raises(NotFound):
-        await service.import_existing_folder(db_session, admin, ExistingImport(files={"nope": ExistingFileChoice(tabs={"Active": {}})}), NOW)
+        await service.import_existing_folder(db_session, admin, ExistingImport(files={"nope": ExistingFileChoice(tabs={"Active": {}})}, listing=(await job(db_session, "M2b")).report.get("listing")), NOW)
     with pytest.raises(Unprocessable):
-        await service.import_existing_folder(db_session, admin, ExistingImport(files={"f1": ExistingFileChoice(tabs={"Active": {"Stage": "password"}})}), NOW)
+        await service.import_existing_folder(db_session, admin, ExistingImport(files={"f1": ExistingFileChoice(tabs={"Active": {"Stage": "password"}})}, listing=(await job(db_session, "M2b")).report.get("listing")), NOW)
     with pytest.raises(Unprocessable):
-        await service.import_existing_folder(db_session, admin, ExistingImport(files={"f1": ExistingFileChoice(tabs={})}), NOW)
+        await service.import_existing_folder(db_session, admin, ExistingImport(files={"f1": ExistingFileChoice(tabs={})}, listing=(await job(db_session, "M2b")).report.get("listing")), NOW)
 
 
 # The folder's own rules (handoff log, 2026-10-31).
@@ -549,7 +549,7 @@ async def test_dedupe_waits_while_it_imports(db_session):
     await tick(db_session, google)
     state = await job(db_session, "M2b")
     files = {item["id"]: ExistingFileChoice(tabs={tab["name"]: {column["header"]: column["field"] for column in tab["columns"]} for tab in item["tabs"]}) for item in state.report["files"]}
-    await service.import_existing_folder(db_session, admin, ExistingImport(files=files), NOW)
+    await service.import_existing_folder(db_session, admin, ExistingImport(files=files, listing=(await job(db_session, "M2b")).report.get("listing")), NOW)
     assert existing_import.is_importing(await job(db_session, "M2b"))
     # With no time left in the tick, the import can't finish, and the jobs after it don't start on half of it.
     await runner.tick(sessions_of(db_session), FakeInstantly(), NOW, google=google, budget=-1)

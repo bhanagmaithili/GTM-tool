@@ -133,9 +133,9 @@ def names_agree(name: str | None, domain: str) -> bool:
 
 
 def _domain_of(row: sheet_import.Row) -> str | None:
-    """The row's domain column, or its work email's if that looks like the company it names."""
+    """The row's domain column if it looks like the company the row names, or its work email's if that does. A website that names some other company isn't one to make a company from (PTC and chief.com)."""
     named = root_domain(row.domain)
-    if named:
+    if named and (not row.company or names_agree(row.company, named)):
         return named
     domain = _email_domain(row)
     return domain if domain and row.company and names_agree(row.company, domain) else None
@@ -213,11 +213,7 @@ async def new_company(sheet: sheet_import.Sheet, book: Book, row: sheet_import.R
     await journal.insert_row(sheet.session, sheet.batch, "companies", values, now=sheet.now)
     owner = book.owners.get(_plain(row.owner)) or book.owners.get(_plain(sheet.rep_name))
     company = Company(id=uuid.UUID(values["id"]), name=name, domain=domain, assigned_to_id=uuid.UUID(owners["assigned_to_id"]) if "assigned_to_id" in owners else None, sdr_id=uuid.UUID(owners["sdr_id"]) if "sdr_id" in owners else None, ae_email=owner.email if owner and "assigned_to_id" in owners else None, sdr_name=owner.name if owner and "sdr_id" in owners else None)
-    companies.by_id[company.id] = company
-    companies.by_domain[domain] = company
-    key = company_key(name)
-    if key:
-        companies.by_name.setdefault(key, []).append(company)
+    companies.add(company, domain)
     sheet.tally.companies_created += 1
     return company
 
@@ -310,6 +306,16 @@ async def _take_deal(sheet: sheet_import.Sheet, book: Book, row: sheet_import.Ro
         await _link(sheet, deal, person_id)
 
 
+def _named_alike(companies: Companies, row: sheet_import.Row) -> Company | None:
+    """The same company under a slightly different name, unless the row's own address says it's somewhere else."""
+    domain = root_domain(row.domain) or _email_domain(row)
+    company = companies.similar(row.company or (domain.split(".")[0] if domain else ""))
+    address = _email_domain(row)
+    if company is not None and address and address != root_domain(company.domain) and not names_agree(company.name, address):
+        return None
+    return company
+
+
 def _names_someone(row: sheet_import.Row) -> bool:
     return bool(row.first_name or row.last_name or email_key(row.email) or slug_of(row.linkedin_url))
 
@@ -324,9 +330,11 @@ async def take_row(sheet: sheet_import.Sheet, book: Book, row: sheet_import.Row,
     if company is None:
         company, reason = companies.match(domain=row.domain, page=row.company_page, name=row.company)
         if company is None:
-            # Names get misspelt, and addresses don't: PowerSchool and Powershool are one company.
-            by_email = companies.by_domain.get(_email_domain(row) or "")
-            company = by_email if by_email is not None and row.company and names_agree(row.company, _email_domain(row)) else None
+            # Names get misspelt and addresses don't: a work email at a company we know says where they are, whatever the sheet calls it.
+            company = companies.by_domain.get(_email_domain(row) or "")
+        if company is None:
+            company = _named_alike(companies, row)
+            chosen = company is not None
         if company is None and (row.domain or row.company):
             company = await new_company(sheet, book, row, companies)
         if company is None and row.company and _email_domain(row):

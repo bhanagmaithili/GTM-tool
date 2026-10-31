@@ -78,7 +78,7 @@ async def take_account(sheet: sheet_import.Sheet, book: Book, row: sheet_import.
     if company is None and reason == "More than one company has that name":
         sheet_import.hold(sheet, row, reason, row_number)
         return
-    company = company or (_like_a_known_domain(companies, row.company) if row.company else None)
+    company = company or (companies.similar(row.company) or _like_a_known_domain(companies, row.company) if row.company else None)
     company = company or await existing_rows.new_company(sheet, book, row, companies)
     if company is None and row.company.strip():
         company = await existing_rows.new_company(sheet, book, row, companies, domain=_placeholder(row.company))

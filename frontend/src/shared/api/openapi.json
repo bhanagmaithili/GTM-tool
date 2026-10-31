@@ -12981,6 +12981,18 @@
             },
             "title": "Files",
             "type": "object"
+          },
+          "listing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which reading of the folder these choices came from, from the job's report.",
+            "title": "Listing"
           }
         },
         "required": [

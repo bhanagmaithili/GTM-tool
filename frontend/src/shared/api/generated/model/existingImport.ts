@@ -5,7 +5,10 @@
  * OpenAPI spec version: 2
  */
 import type { ExistingImportFiles } from './existingImportFiles';
+import type { ExistingImportListing } from './existingImportListing';
 
 export interface ExistingImport {
   files: ExistingImportFiles;
+  /** Which reading of the folder these choices came from, from the job's report. */
+  listing?: ExistingImportListing;
 }

@@ -160,7 +160,8 @@ async def _list(session: AsyncSession, google: Workspace, job: MigrationJobRecor
                 item["error"] = str(error)[:200] or "It wouldn't open."
         files.append(item)
     usable = [item for item in files if item["tabs"]]
-    job.report = {**_kept_report(job), "files": files, "file_count": len(usable), "tab_count": sum(len(item["tabs"]) for item in usable), "row_count": sum(tab["rows"] for item in usable for tab in item["tabs"])}
+    # Says which reading of the folder this is, so a page still showing the one before can't import from it.
+    job.report = {**_kept_report(job), "listing": uuid.uuid4().hex, "files": files, "file_count": len(usable), "tab_count": sum(len(item["tabs"]) for item in usable), "row_count": sum(tab["rows"] for item in usable for tab in item["tabs"])}
     if not usable and any(item.get("already_imported") for item in files):
         await _nothing_new(session, job, now)
         return

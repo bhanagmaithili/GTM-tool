@@ -1,6 +1,8 @@
 """The real rep sheets' shapes (handoff log, 2026-10-31 15:00), with made-up people: their headers, their blocks, their phone marks and their account lists."""
 from __future__ import annotations
 
+import re
+import uuid
 from datetime import timedelta
 from typing import Any
 
@@ -9,10 +11,12 @@ from sqlalchemy import select, text
 
 from gtm.integrations.google_workspace import DriveEntry
 from gtm.modules.migration import runner, service, sheets
+from gtm.modules.migration.records import Companies
 from gtm.modules.migration.models import MigrationSettingsRecord
 from gtm.modules.migration.schemas import ExistingFileChoice, ExistingFolder, ExistingImport
 from gtm.modules.prospects.models import ProspectRecord
-from tests.gtm.factories import make_account, make_user
+from gtm.platform.errors import Conflict
+from tests.gtm.factories import make_account, make_prospect, make_user
 from tests.gtm.test_gtm_migration_existing import FOLDER, NOW, XLSX, Folder, confirmed, tick
 from tests.gtm.test_gtm_migration_jobs import job, sessions_of, workbook
 
@@ -101,7 +105,7 @@ async def _read_and_import(session, admin, google) -> dict[str, Any]:
         tabs = [tab for tab in item["tabs"] if tab["role"] != "skip"]
         if tabs:
             choices[item["id"]] = ExistingFileChoice(rep_id=item["rep_id"], tabs={tab["name"]: {column["header"]: column["field"] for column in tab["columns"]} for tab in tabs}, roles={tab["name"]: tab["role"] for tab in tabs})
-    await service.import_existing_folder(session, admin, ExistingImport(files=choices), NOW)
+    await service.import_existing_folder(session, admin, ExistingImport(files=choices, listing=(await job(session, "M2b")).report.get("listing")), NOW)
     await tick(session, google)
     return report
 
@@ -230,3 +234,86 @@ async def test_the_page_can_tell_when_a_worker_last_ran(db_session):
     assert (await service.overview(db_session, admin)).last_tick_at is None
     await tick(db_session, OwnedFolder({}))
     assert (await service.overview(db_session, admin)).last_tick_at is not None
+
+
+# After the staging import (handoff log, 2026-10-31 16:45).
+
+
+async def test_a_page_showing_an_older_reading_of_the_folder_cant_import_from_it(db_session):
+    admin = await confirmed(db_session)
+    google = OwnedFolder({"f1": ("List", XLSX, workbook({"Contacts": [["Company", "Domain", "Name", "Email"], ["Stale Co", "stale-real.com", "Ada Lee", "ada@stale-real.com"]]}))})
+    await service.read_existing_folder(db_session, admin, ExistingFolder(link=FOLDER), NOW)
+    await tick(db_session, google)
+    first = (await job(db_session, "M2b")).report
+    await service.read_existing_folder(db_session, admin, ExistingFolder(link=FOLDER), NOW)
+    await tick(db_session, google)
+    second = (await job(db_session, "M2b")).report
+    assert first["listing"] != second["listing"]
+    tabs = {"Contacts": {column["header"]: column["field"] for column in first["files"][0]["tabs"][0]["columns"]}}
+    with pytest.raises(Conflict, match="read again"):
+        await service.import_existing_folder(db_session, admin, ExistingImport(files={"f1": ExistingFileChoice(tabs=tabs)}, listing=first["listing"]), NOW)
+    with pytest.raises(Conflict, match="read again"):
+        await service.import_existing_folder(db_session, admin, ExistingImport(files={"f1": ExistingFileChoice(tabs=tabs)}), NOW)
+    assert (await job(db_session, "M2b")).status == "dry_run_done"
+    await service.import_existing_folder(db_session, admin, ExistingImport(files={"f1": ExistingFileChoice(tabs=tabs)}, listing=second["listing"]), NOW)
+    assert (await job(db_session, "M2b")).status == "running"
+
+
+def _book_of(*names: str) -> Companies:
+    return Companies([{"id": uuid.uuid4(), "name": name, "domain": f"{re.sub(r'[^a-z]', '', name.lower())}-crm.com", "assigned_to_id": None, "sdr_id": None, "ae_email": None, "sdr_name": None, "additional_domains": None} for name in names], [])
+
+
+@pytest.mark.parametrize(("in_the_crm", "on_the_sheet"), [
+    ("Magnit", "Magnit Global"), ("AvidXchange", "AvidExchange"), ("ClearCompany", "ClearCo"), ("Zip", "ZIP HQ"), ("Kyriba", "Kryiba"), ("Zellis", "Zellis - Services"), ("Alteryx", "Alteryx, Inc"),
+    ("Enfusion", "enfusionsystems"), ("ECI Software Solutions", "ecisolutions"), ("Clearwater Analytics", "clearwateranalytics"), ("Field Nation", "fieldnation"), ("EPIC Systems", "Epic"),
+])  # fmt: skip
+def test_names_that_are_the_same_company(in_the_crm, on_the_sheet):
+    found = _book_of(in_the_crm, "Workiva", "Procore").similar(on_the_sheet)
+    assert found is not None and found.name == in_the_crm
+
+
+@pytest.mark.parametrize(("in_the_crm", "on_the_sheet"), [
+    (["Cloudflare"], "Cloud"), (["ServiceNow"], "Service"), (["Workiva"], "Procore"), (["Zuora Inc", "Zuora Systems"], "Zuora"), (["Medallia", "Medalia"], "Medalla"), (["PTC Windchill"], "PTC"),
+])  # fmt: skip
+def test_names_that_arent_or_arent_clear_enough(in_the_crm, on_the_sheet):
+    assert _book_of(*in_the_crm).similar(on_the_sheet) is None
+
+
+async def _import_rows(session, admin, rows: list[list[str]], *, headers: list[str] | None = None) -> None:
+    await _read_and_import(session, admin, OwnedFolder({"f1": ("List", XLSX, workbook({"Contacts": [headers or ["Company", "Name", "Title", "Email", "Website"], *rows]}))}))
+
+
+async def test_a_work_email_at_a_company_we_know_beats_what_the_sheet_calls_it(db_session):
+    admin = await confirmed(db_session)
+    known = await make_account(db_session, name="Kyriba", domain="kyriba-real.com")
+    await db_session.commit()
+    await _import_rows(db_session, admin, [["Treasury Tools Unit", "Ada Lee", "VP", "ada@kyriba-real.com", ""]])
+    assert (await _contact(db_session, "Ada")).company_id == known
+
+
+async def test_a_slightly_different_name_finds_the_company_and_an_address_elsewhere_stops_it(db_session):
+    admin = await confirmed(db_session)
+    known = await make_account(db_session, name="Magnit", domain="magnit-real.com")
+    await db_session.commit()
+    await _import_rows(db_session, admin, [["Magnit Global", "Ada Lee", "VP", "", ""], ["Magnit Global", "Bo Lee", "VP", "bo@somewhere-else.com", ""]])
+    assert (await _contact(db_session, "Ada")).company_id == known
+    assert await _contact(db_session, "Bo") is None
+    assert await _company(db_session, "somewhere-else.com") is None
+
+
+async def test_a_website_that_names_another_company_makes_no_company(db_session):
+    admin = await confirmed(db_session)
+    await _import_rows(db_session, admin, [["PTC", "Ada Lee", "VP", "", "chief.com"]])
+    assert await _company(db_session, "chief.com") is None
+    assert (await db_session.execute(text("SELECT count(*) FROM migration_unmatched_row WHERE data->>'first_name' = 'Ada'"))).scalar() == 1
+
+
+async def test_a_contact_with_no_company_gets_the_one_on_the_sheet(db_session):
+    admin = await confirmed(db_session)
+    known = await make_account(db_session, name="Moorepay", domain="moorepay-real.com")
+    person = await make_prospect(db_session, None, first_name="Ada", last_name="Lee", email="ada@moorepay-real.com")
+    await db_session.commit()
+    await _import_rows(db_session, admin, [["Moorepay", "Ada Lee", "VP", "ada@moorepay-real.com", ""]])
+    state = await job(db_session, "M2b")
+    contact = await db_session.get(ProspectRecord, person, populate_existing=True)
+    assert contact.company_id == known and not state.counts.get("different_company")
