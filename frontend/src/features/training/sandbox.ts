@@ -91,6 +91,11 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+const CLASSIC_OBJECTS: Record<string, unknown> = {
+  "/api/v1/performance/scorecard": { header: { period_label: "This week" }, activity: { metrics: [] }, outcomes: { metrics: [] } },
+  "/api/v1/activities/me/calls-today": { total: 0, cutoff: "06:00", timezone: "America/Los_Angeles" },
+};
+
 /** What the page gets back for this request. */
 export function answer(sandbox: Sandbox, method: string, path: string): Response {
   const isRead = method === "GET" || method === "HEAD";
@@ -107,8 +112,8 @@ export function answer(sandbox: Sandbox, method: string, path: string): Response
   const given = key ? table[key] : undefined;
   if (schema) return json(fill(sandbox.openapi, schema, given), Number(success) || 200);
   if (given !== undefined) return json(given);
-  // The classic API isn't in the schema. Its reads are nearly all lists.
-  return json(isRead ? [] : {});
+  // The classic API isn't in the schema. Its reads are nearly all lists, and these are what isn't.
+  return json(isRead ? (CLASSIC_OBJECTS[path] ?? []) : {});
 }
 
 let installed: { fetch: typeof window.fetch } | null = null;

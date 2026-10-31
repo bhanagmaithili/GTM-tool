@@ -145,6 +145,14 @@ describe("the sandbox", () => {
     expect(answer(sandbox, "POST", "/api/v1/some/classic/thing").status).toBe(200);
   });
 
+  it("gives My day's classic reads the shape they need, whichever simulation is running", async () => {
+    const sandbox = createSandbox({}, spec);
+    const scorecard = await answer(sandbox, "GET", "/api/v1/performance/scorecard").json();
+    expect(scorecard.activity.metrics).toEqual([]);
+    expect(scorecard.outcomes.metrics).toEqual([]);
+    expect(await answer(sandbox, "GET", "/api/v1/some/list").json()).toEqual([]);
+  });
+
   it("changes a read when a step says so, and back", async () => {
     const sandbox = createSandbox({ reads: { "/api/v2/migration": { merge_stop_percent: 30 } } }, spec);
     applyPatch(sandbox, { set: { "/api/v2/migration": { merge_stop_percent: 45 } } });
