@@ -355,11 +355,12 @@ async def test_no_inbox_doesnt_stop_the_drafts_and_nothing_is_sent(db_session):
     await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), NOW)
     enrollment = await _enrolled(db_session, ids[0])
     assert enrollment.status == "active"  # Not queued for capacity, though this rep has no inbox at all.
-    first = await db_session.scalar(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id))
-    assert first.kind == "linkedin" and first.task_id is not None and first.status == "waiting"
-    title = await db_session.scalar(text("SELECT title FROM tasks WHERE id = :id"), {"id": first.task_id})
+    title = await db_session.scalar(text("SELECT title FROM tasks WHERE enrollment_id = :id AND title LIKE 'LinkedIn%' LIMIT 1"), {"id": enrollment.id})
     assert title.startswith("LinkedIn (manual): P0")
     assert await db_session.scalar(select(_d).where(_d.contact_id == ids[0], _d.channel == "linkedin_connect")) is None
+    # There's something on Review & send, though the campaign opens with a LinkedIn step they do by hand.
+    waiting = await db_session.scalar(select(_d).where(_d.contact_id == ids[0], _d.status == "draft"))
+    assert waiting.channel == "email"
     assert (await db_session.scalars(select(_d).where(_d.contact_id == ids[0], _d.status.in_(("approved", "scheduled", "sent"))))).all() == []
 
 

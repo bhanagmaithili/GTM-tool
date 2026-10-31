@@ -143,6 +143,13 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
             session.add(RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind,
                                   status="skipped", outcome=linkedin if skip_linkedin else "no_usable_email" if no_email else "condition", due_at=base, done_at=base, created_at=now, updated_at=now))  # fmt: skip
             continue
+        if by_hand:
+            # A task on the side, so it doesn't hold up the emails after it: a rep with no HeyReach sender would otherwise have no drafts at all (spec 31.13).
+            side = RunRecord(id=uuid.uuid4(), enrollment_id=enrollment.id, step_id=step.id, step_number=number, kind=step.kind, status="skipped", outcome="manual_task", due_at=base, done_at=base, created_at=now, updated_at=now)
+            session.add(side)
+            await session.flush()
+            await task_for(session, enrollment, step, side, now, manual_linkedin=True)
+            continue
         jitter = random.randint(0, 25) if step.kind in ("email", "instantly") and not reviewed else 0
         due = timing.due_after(base, step.wait_amount, step.wait_unit, tz, window, jitter)
         review = step.kind == "email" and (reviewed or step.email_mode == "review")
@@ -151,9 +158,9 @@ async def schedule_next(session: AsyncSession, enrollment: EnrollmentRecord, *, 
                         variant=None if reviewed else variant_for(enrollment.id, step), created_at=now, updated_at=now)  # fmt: skip
         session.add(run)
         await session.flush()
-        if run.status == "waiting" and (by_hand or not (reviewed and step.kind in outreach_making.NO_TASK_KINDS)):
-            run.task_id = await task_for(session, enrollment, step, run, now, manual_linkedin=by_hand)
-        if reviewed and step.kind in outreach_making.DRAFT_KINDS and not by_hand:
+        if run.status == "waiting" and not (reviewed and step.kind in outreach_making.NO_TASK_KINDS):
+            run.task_id = await task_for(session, enrollment, step, run, now)
+        if reviewed and step.kind in outreach_making.DRAFT_KINDS:
             account = await session.get(AccountRecord, contact.company_id) if contact.company_id else None
             sender = await session.get(UserRecord, enrollment.sender_id) if enrollment.sender_id else None
             thread = "reply" if step.thread_reply and any(earlier.kind == "email" for earlier in steps[:index]) else "new"
@@ -218,12 +225,9 @@ async def resume(session: AsyncSession, enrollment: EnrollmentRecord, conf: dict
     for run in runs:
         if run.due_at is None or run.due_at < now:
             run.due_at = timing.next_open(now, tz, window, random.randint(0, 25))
-        if run.status == "waiting" and run.task_id is None:
+        if run.status == "waiting" and run.task_id is None and not (sequence is not None and sequence.reviewed and run.kind in outreach_making.NO_TASK_KINDS):
             step = await session.get(StepRecord, run.step_id) if run.step_id else None
-            reviewed_without_task = sequence is not None and sequence.reviewed and run.kind in outreach_making.NO_TASK_KINDS
-            by_hand = reviewed_without_task and run.kind == "linkedin" and not await session.scalar(select(outreach_making.OutreachDraftRecord.id).where(outreach_making.OutreachDraftRecord.run_id == run.id).limit(1))
-            if by_hand or not reviewed_without_task:
-                run.task_id = await task_for(session, enrollment, step, run, now, manual_linkedin=by_hand)
+            run.task_id = await task_for(session, enrollment, step, run, now)
     if not runs:
         # Their step ended while they were paused (skipped, or sent just as they paused), so nothing came next yet.
         ended = await session.scalar(select(func.max(RunRecord.done_at)).where(RunRecord.enrollment_id == enrollment.id))

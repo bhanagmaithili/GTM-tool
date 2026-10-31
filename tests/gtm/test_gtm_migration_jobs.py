@@ -528,6 +528,15 @@ async def test_instantly_being_down_stops_after_five_goes_and_a_slowdown_doesnt_
     assert state.status == "stopped" and "5 times" in state.stop_reason
 
 
+async def test_someone_who_bounced_and_opted_out_is_both(db_session):
+    await confirmed(db_session)
+    people = await _history_scene(db_session)
+    bounce = lead("bounced@acme-m4.com", status=-1)
+    await tick(db_session, FakeInstantly([bounce], [reply("bounced@acme-m4.com", datetime(2026, 6, 2), "b1", "Please remove me from this list")]))
+    both = await contact(db_session, people["bounced"])
+    assert (both.email_status, both.do_not_contact, both.history_outcome) == ("bounced", True, "opted_out")
+
+
 async def test_what_it_has_read_so_far_is_saved_as_it_goes(db_session):
     await confirmed(db_session)
     await _history_scene(db_session)

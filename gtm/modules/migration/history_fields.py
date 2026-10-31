@@ -162,7 +162,8 @@ async def derive(session: AsyncSession, batch: MigrationBatchRecord, now: dateti
             changes.update(last_touched_at=fact.last_touch.isoformat(), last_channel=fact.last_channel)
         if outcome != (contact.history_outcome or NONE) or contact.history_outcome is None:
             changes["history_outcome"] = outcome
-        if outcome == BOUNCED and contact.email_status != "bounced" and contact.email:
+        # Whatever else happened: someone can have opted out and bounced, and the address is still bad.
+        if (outcome == BOUNCED or fact.bounced) and contact.email_status != "bounced" and contact.email:
             changes["email_status"] = "bounced"
         if outcome in (OPTED_OUT, NEGATIVE) and not contact.do_not_contact:
             changes.update(do_not_contact=True, do_not_contact_reason="Opted out in the campaign history" if outcome == OPTED_OUT else "Negative reply in the campaign history", do_not_contact_at=now.isoformat())

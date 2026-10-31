@@ -418,30 +418,24 @@ async def test_nothing_is_written_for_someone_in_cool_down_until_it_ends(db_sess
     assert await drafter.plan(db_session, soon() + timedelta(days=11), allowed=True) == 1
 
 
-async def test_with_no_heyreach_sender_a_linkedin_step_is_a_manual_task(db_session):
+async def test_with_no_heyreach_sender_a_linkedin_step_is_a_manual_task_beside_the_campaign(db_session):
     rep = await rep_actor(db_session)
     await db_session.execute(text("UPDATE users SET heyreach_sender_id = NULL WHERE id = :id"), {"id": rep.user_id})
     company = await company_for(db_session, rep)
     contact = await person(db_session, rep, company, "Dana")
     sequence = await sequence_with(db_session, rep, [connect_step(), message_step(1), email_step(1)])
     enrollment = await enrolled(db_session, rep, sequence, contact)
-    run = await db_session.scalar(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id))
-    assert run.kind == "linkedin" and run.status == "waiting" and run.task_id is not None and await draft_of(db_session, contact) is None
-    assert await db_session.scalar(text("SELECT title FROM tasks WHERE id = :id"), {"id": run.task_id}) == "LinkedIn (manual): Dana Lee"
-
-    # Doing it moves on, to the next one by hand and then the email as a draft.
-    assert await engine.complete_task(db_session, run.task_id, contact_id=contact) is True
-    await db_session.flush()
-    second = await db_session.scalar(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id, RunRecord.step_number == 2))
-    assert second.status == "waiting" and second.task_id is not None
-    await engine.pause(db_session, enrollment, until=None, reason="Test")
-    await engine.resume(db_session, enrollment, await engine.settings(db_session))
-    await db_session.flush()
-    await db_session.refresh(second)
-    assert second.task_id is not None and second.task_id != run.task_id
-    assert await engine.complete_task(db_session, second.task_id, contact_id=contact) is True
-    await db_session.flush()
+    # The email's waiting straight away. The LinkedIn steps don't hold it up, or a rep with no sender would have no drafts.
     assert (await draft_of(db_session, contact)).channel == "email"
+    runs_of = (await db_session.scalars(select(RunRecord).where(RunRecord.enrollment_id == enrollment.id).order_by(RunRecord.step_number))).all()
+    assert [(run.kind, run.status, run.outcome) for run in runs_of] == [("linkedin", "skipped", "manual_task"), ("linkedin", "skipped", "manual_task"), ("email", "waiting", None)]
+    titles = (await db_session.execute(text("SELECT title, status FROM tasks WHERE enrollment_id = :id"), {"id": enrollment.id})).all()
+    assert [(row.title, row.status) for row in titles] == [("LinkedIn (manual): Dana Lee", "open"), ("LinkedIn (manual): Dana Lee", "open")]
+
+    # Someone can do those whenever they get to them, and pausing the campaign takes them off their day.
+    assert await db_session.scalar(text("SELECT count(*) FROM outreach_draft WHERE contact_id = :c AND channel LIKE 'linkedin%'"), {"c": contact}) == 0
+    await engine.pause(db_session, enrollment, until=None, reason="Test")
+    assert await db_session.scalar(text("SELECT count(*) FROM tasks WHERE enrollment_id = :id AND status = 'open'"), {"id": enrollment.id}) == 0
 
 
 async def test_history_keeps_someone_out_of_a_new_campaign(db_session):

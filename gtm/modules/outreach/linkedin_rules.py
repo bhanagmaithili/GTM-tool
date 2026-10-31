@@ -25,7 +25,7 @@ async def has_sender(session: AsyncSession, user_id: uuid.UUID | None) -> bool:
 async def decide(session: AsyncSession, step: Any, contact_id: uuid.UUID, sender_id: uuid.UUID | None, *, logged_status: str | None = None) -> str:
     """Draft it, make it a manual task, or the outcome it's skipped with.
 
-    Someone with no HeyReach sender does every LinkedIn step by hand. Nothing moves someone from pending to connected until HeyReach's
+    Someone with no HeyReach sender does every LinkedIn step by hand, as a task beside the campaign rather than a step it waits for. Nothing moves someone from pending to connected until HeyReach's
     webhooks arrive, so a message waiting on an acceptance is a manual task too, rather than the spec's 14-day wait with nothing to end it.
     """
     if not await has_sender(session, sender_id):
