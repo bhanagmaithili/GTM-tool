@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select, text, update
@@ -276,11 +276,14 @@ async def run_intent(session: AsyncSession, state: MigrationSettingsRecord, now:
     sent = set(cursor.get("sent") or [])
     size = max(1, int(intent_schedule.settings_of(await intent_schedule.load_settings(session))["batch_items"]))
     active = await _active(session, M6)
+    # Runs start in queued_at order, so each run queued here sits a microsecond after the one before: Agency checks go first.
+    order = 0
     agency_left = [(row, domain) for row, domain in with_domain if domain and domain not in sent]
     while agency_left and active < MAX_RUNS_AT_ONCE:
         chosen, agency_left = agency_left[:size], agency_left[size:]
         watches = [await _watch_for(session, row, domain, now) for row, domain in chosen]
-        run = intent_schedule.queue_run(session, slot, watches, "baseline", now)
+        run = intent_schedule.queue_run(session, slot, watches, "baseline", now + timedelta(microseconds=order))
+        order += 1
         run.request = {**run.request, "migration_job": M6, "agency": [{"domain": domain, "company_id": str(row.id)} for row, domain in chosen]}
         await session.flush()
         for watch in watches:
@@ -292,7 +295,8 @@ async def run_intent(session: AsyncSession, state: MigrationSettingsRecord, now:
         rows = [row for row in await _baseline_rows(session) if row.domain not in sent][: max(0, BASELINE_CAP - base_sent)]
         while rows and active < MAX_RUNS_AT_ONCE:
             chosen, rows = rows[:size], rows[size:]
-            run = intent_schedule.queue_run(session, slot, chosen, "baseline", now)
+            run = intent_schedule.queue_run(session, slot, chosen, "baseline", now + timedelta(microseconds=order))
+            order += 1
             run.request = {**run.request, "migration_job": M6}
             await session.flush()
             for watch in chosen:
