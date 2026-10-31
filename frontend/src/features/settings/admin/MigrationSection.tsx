@@ -4,13 +4,14 @@ import { useState } from "react";
 
 import type { JobView, MigrationOverview } from "@/shared/api/generated/model";
 import {
-  confirmMigrationSnapshot, getGetMigrationQueryKey, resumeMigrationJob, startMigrationStudioRuns, stopMigrationJob, undoMigrationBatch, useGetMigration,
+  changeMigrationSettings, confirmMigrationSnapshot, getGetMigrationQueryKey, resumeMigrationJob, startMigrationStudioRuns, stopMigrationJob, undoMigrationBatch, useGetMigration,
 } from "@/shared/api/generated/migration/migration"; // prettier-ignore
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime } from "@/shared/lib/format";
 import { Badge, Button, Dialog, ErrorState, Field, Input, Skeleton, toast } from "@/shared/ui";
 import type { SectionProps } from "@/features/settings/sectionProps";
 import { SettingRow, SettingsCard } from "@/features/settings/ui/SettingsCard";
+import { JobReport } from "./MigrationReport";
 import { MigrationSheets } from "./MigrationSheets";
 
 const STATUS: Record<string, { label: string; tone: "neutral" | "info" | "success" | "warning" | "danger" }> = {
@@ -24,8 +25,8 @@ const STATUS: Record<string, { label: string; tone: "neutral" | "info" | "succes
 
 const countsLine = (counts: Record<string, unknown>) =>
   Object.entries(counts)
-    .filter(([, value]) => typeof value === "number")
-    .map(([key, value]) => `${String(value)} ${key.replace(/_/g, " ")}`)
+    .filter(([, value]) => typeof value === "number" && value !== 0)
+    .map(([key, value]) => `${key.replace(/_/g, " ")}: ${String(value)}`)
     .join(", ");
 
 function JobRow({ job, onAct }: { job: JobView; onAct: (work: () => Promise<MigrationOverview>) => void }) {
@@ -56,8 +57,35 @@ function JobRow({ job, onAct }: { job: JobView; onAct: (work: () => Promise<Migr
       {report ? <p className="text-xs break-words text-fg-muted">Dry run: {report}</p> : null}
       {done ? <p className="text-xs break-words text-fg">{done}</p> : null}
       {job.stop_reason ? <p className="text-xs break-words text-danger">{job.stop_reason}</p> : null}
+      <JobReport job={job} />
       {job.finished_at ? <p className="text-xs text-fg-muted">Finished {formatDateTime(job.finished_at)}</p> : job.started_at ? <p className="text-xs text-fg-muted">Started {formatDateTime(job.started_at)}</p> : null}
     </li>
+  );
+}
+
+function StopLines({ view, busy, onSave }: { view: MigrationOverview; busy: boolean; onSave: (work: () => Promise<MigrationOverview>) => void }) {
+  const [percent, setPercent] = useState(String(view.merge_stop_percent));
+  const [group, setGroup] = useState(String(view.merge_stop_group));
+  const [drafts, setDrafts] = useState(String(view.drafts_per_rep_per_day));
+  const body = { merge_stop_percent: Number(percent), merge_stop_group: Number(group), drafts_per_rep_per_day: Number(drafts) };
+  const valid = Object.values(body).every((value) => Number.isInteger(value) && value > 0);
+  return (
+    <SettingsCard title="Stop lines" icon={<Square aria-hidden className="size-4 text-fg-muted" />} description="The dedupe stops before merging if its dry run goes over these, so someone can read the report first.">
+      <div className="flex flex-wrap items-end gap-2 px-4 py-3">
+        <Field label="Most contacts merged away (%)" className="w-44">
+          <Input type="number" inputMode="numeric" value={percent} onChange={(event) => setPercent(event.target.value)} />
+        </Field>
+        <Field label="Biggest merge group" className="w-36">
+          <Input type="number" inputMode="numeric" value={group} onChange={(event) => setGroup(event.target.value)} />
+        </Field>
+        <Field label="New drafts per rep per day" className="w-44">
+          <Input type="number" inputMode="numeric" value={drafts} onChange={(event) => setDrafts(event.target.value)} />
+        </Field>
+        <Button disabled={busy || !valid} onClick={() => onSave(() => changeMigrationSettings(body))}>
+          Save
+        </Button>
+      </div>
+    </SettingsCard>
   );
 }
 
@@ -124,7 +152,8 @@ export function MigrationSection(_props: SectionProps) {
           ))}
         </ul>
       </SettingsCard>
-      <MigrationSheets confirmed={confirmed} />
+      <MigrationSheets view={view} confirmed={confirmed} />
+      <StopLines key={`${view.merge_stop_percent}-${view.merge_stop_group}-${view.drafts_per_rep_per_day}`} view={view} busy={busy} onSave={(work) => void act(work, "Saved")} />
       <SettingsCard title="Batches" icon={<Undo2 aria-hidden className="size-4 text-fg-muted" />} description="Everything one go of a job changed. Undoing puts it all back, including contacts it merged.">
         {view.batches.length ? (
           <ul className="divide-y divide-line-subtle">

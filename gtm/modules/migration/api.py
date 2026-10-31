@@ -1,12 +1,15 @@
 """Settings → Migration. Admins only."""
 from __future__ import annotations
 
+import json
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, File, Form, UploadFile
 
-from gtm.modules.migration import service
-from gtm.modules.migration.schemas import MigrationOverview, MigrationSettingsChange, SnapshotConfirm
+from gtm.modules.migration import service, sheet_service
+from gtm.modules.migration.schemas import MapRow, MigrationOverview, MigrationSettingsChange, SheetPreview, SheetResult, SnapshotConfirm
+from gtm.modules.migration.sheets import MAX_BYTES
+from gtm.platform.errors import Unprocessable
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.types import utc_now_naive
@@ -48,3 +51,49 @@ async def resume_migration_job(key: str, session: DbSession, actor: CurrentActor
 @router.post("/batches/{batch_id}/undo", response_model=MigrationOverview)
 async def undo_migration_batch(batch_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MigrationOverview:
     return await service.undo_batch(session, actor, batch_id, utc_now_naive())
+
+
+@router.post("/sheets-in", response_model=MigrationOverview)
+async def say_sheets_are_in(session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    """The first pass of sheets is done, so the dedupe can start."""
+    return await service.sheets_are_in(session, actor, utc_now_naive())
+
+
+async def _read(file: UploadFile) -> bytes:
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise Unprocessable("That file's over 25 MB.")
+    return data
+
+
+@router.post("/sheets/preview", response_model=SheetPreview)
+async def preview_rep_sheet(actor: CurrentActor, file: UploadFile = File(...)) -> SheetPreview:
+    """What's in a sheet and which column looks like what. Nothing's kept."""
+    return sheet_service.preview(actor, file.filename or "sheet", await _read(file))
+
+
+@router.post("/sheets/import", response_model=SheetResult)
+async def import_rep_sheet(session: DbSession, actor: CurrentActor, file: UploadFile = File(...), rep_id: uuid.UUID = Form(...), mappings: str = Form(..., description="JSON: for each tab to import, each header and the field it holds.")) -> SheetResult:
+    """Rows become contacts on companies already in the CRM. The file isn't kept."""
+    try:
+        parsed = json.loads(mappings)
+    except ValueError as error:
+        raise Unprocessable("That column mapping can't be read.") from error
+    if not isinstance(parsed, dict):
+        raise Unprocessable("That column mapping can't be read.")
+    return await sheet_service.import_sheet(session, actor, file.filename or "sheet", await _read(file), rep_id, parsed, utc_now_naive())
+
+
+@router.post("/unmatched/{row_id}/map", response_model=MigrationOverview)
+async def map_unmatched_row(row_id: uuid.UUID, body: MapRow, session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    return await sheet_service.map_row(session, actor, row_id, body.company_id, utc_now_naive())
+
+
+@router.post("/unmatched/{row_id}/retry", response_model=MigrationOverview)
+async def retry_unmatched_row(row_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    return await sheet_service.retry_row(session, actor, row_id, utc_now_naive())
+
+
+@router.post("/unmatched/{row_id}/discard", response_model=MigrationOverview)
+async def discard_unmatched_row(row_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    return await sheet_service.discard_row(session, actor, row_id, utc_now_naive())

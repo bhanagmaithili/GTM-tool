@@ -4572,6 +4572,46 @@
         "title": "BattleCard",
         "type": "object"
       },
+      "Body_import_rep_sheet": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "mappings": {
+            "description": "JSON: for each tab to import, each header and the field it holds.",
+            "title": "Mappings",
+            "type": "string"
+          },
+          "rep_id": {
+            "format": "uuid",
+            "title": "Rep Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "rep_id",
+          "mappings"
+        ],
+        "title": "Body_import_rep_sheet",
+        "type": "object"
+      },
+      "Body_preview_rep_sheet": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_rep_sheet",
+        "type": "object"
+      },
       "BookedProspect": {
         "properties": {
           "account": {
@@ -6535,6 +6575,43 @@
           "typical_days_to_win"
         ],
         "title": "Cohorts",
+        "type": "object"
+      },
+      "ColumnView": {
+        "properties": {
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "header": {
+            "title": "Header",
+            "type": "string"
+          }
+        },
+        "required": [
+          "header",
+          "field",
+          "example"
+        ],
+        "title": "ColumnView",
         "type": "object"
       },
       "CommentOnAccounts": {
@@ -16481,6 +16558,20 @@
         "title": "ManualSend",
         "type": "object"
       },
+      "MapRow": {
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id"
+        ],
+        "title": "MapRow",
+        "type": "object"
+      },
       "MarketingAccount": {
         "properties": {
           "added_at": {
@@ -18618,6 +18709,10 @@
             "title": "Drafts Per Rep Per Day",
             "type": "integer"
           },
+          "first_pass_over": {
+            "title": "First Pass Over",
+            "type": "boolean"
+          },
           "jobs": {
             "items": {
               "$ref": "#/components/schemas/JobView"
@@ -18632,6 +18727,25 @@
           "merge_stop_percent": {
             "title": "Merge Stop Percent",
             "type": "integer"
+          },
+          "reps": {
+            "items": {
+              "$ref": "#/components/schemas/RepSheets"
+            },
+            "title": "Reps",
+            "type": "array"
+          },
+          "sheets_in_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheets In At"
           },
           "snapshot_confirmed_at": {
             "anyOf": [
@@ -18677,11 +18791,27 @@
               }
             ],
             "title": "Studio Started At"
+          },
+          "unmatched": {
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedView"
+            },
+            "title": "Unmatched",
+            "type": "array"
+          },
+          "unmatched_total": {
+            "title": "Unmatched Total",
+            "type": "integer"
           }
         },
         "required": [
           "jobs",
           "batches",
+          "reps",
+          "unmatched",
+          "unmatched_total",
+          "sheets_in_at",
+          "first_pass_over",
           "snapshot_confirmed_at",
           "snapshot_confirmed_by",
           "snapshot_note",
@@ -25527,6 +25657,48 @@
         "title": "Relationship",
         "type": "object"
       },
+      "RepSheets": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "sheets": {
+            "title": "Sheets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "sheets",
+          "last_at"
+        ],
+        "title": "RepSheets",
+        "type": "object"
+      },
       "Reply": {
         "description": "A prospect wrote back and you haven't touched them since.",
         "properties": {
@@ -29258,6 +29430,83 @@
         "title": "SettingsBody",
         "type": "object"
       },
+      "SheetPreview": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "tabs": {
+            "items": {
+              "$ref": "#/components/schemas/TabPreview"
+            },
+            "title": "Tabs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "file_name",
+          "fields",
+          "tabs"
+        ],
+        "title": "SheetPreview",
+        "type": "object"
+      },
+      "SheetResult": {
+        "properties": {
+          "conflicts": {
+            "title": "Conflicts",
+            "type": "integer"
+          },
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "different_company": {
+            "title": "Different Company",
+            "type": "integer"
+          },
+          "filled": {
+            "title": "Filled",
+            "type": "integer"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "unmatched": {
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "created",
+          "matched",
+          "filled",
+          "unmatched",
+          "notes",
+          "conflicts",
+          "different_company"
+        ],
+        "title": "SheetResult",
+        "type": "object"
+      },
       "SkippedAccount": {
         "properties": {
           "company": {
@@ -31803,6 +32052,32 @@
         "title": "SweepStarted",
         "type": "object"
       },
+      "TabPreview": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnView"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "rows",
+          "columns"
+        ],
+        "title": "TabPreview",
+        "type": "object"
+      },
       "TalkingPoint": {
         "properties": {
           "cites": {
@@ -33126,6 +33401,90 @@
           "created_at"
         ],
         "title": "TriageRow",
+        "type": "object"
+      },
+      "UnmatchedView": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rep_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rep Name"
+          },
+          "row_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Number"
+          },
+          "tab": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tab"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "tab",
+          "row_number",
+          "rep_name",
+          "who",
+          "company",
+          "reason"
+        ],
+        "title": "UnmatchedView",
         "type": "object"
       },
       "UsageReport": {
@@ -41575,6 +41934,112 @@
         ]
       }
     },
+    "/api/v2/migration/sheets-in": {
+      "post": {
+        "description": "The first pass of sheets is done, so the dedupe can start.",
+        "operationId": "say_sheets_are_in",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Say Sheets Are In",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/sheets/import": {
+      "post": {
+        "description": "Rows become contacts on companies already in the CRM. The file isn't kept.",
+        "operationId": "import_rep_sheet",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_rep_sheet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Rep Sheet",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/sheets/preview": {
+      "post": {
+        "description": "What's in a sheet and which column looks like what. Nothing's kept.",
+        "operationId": "preview_rep_sheet",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_rep_sheet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Rep Sheet",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
     "/api/v2/migration/snapshot": {
       "post": {
         "description": "Says the snapshot exists, and lets the CRM-only jobs start.",
@@ -41633,6 +42098,145 @@
           }
         },
         "summary": "Start Migration Studio Runs",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/unmatched/{row_id}/discard": {
+      "post": {
+        "operationId": "discard_unmatched_row",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Unmatched Row",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/unmatched/{row_id}/map": {
+      "post": {
+        "operationId": "map_unmatched_row",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapRow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Map Unmatched Row",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/unmatched/{row_id}/retry": {
+      "post": {
+        "operationId": "retry_unmatched_row",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Row Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Unmatched Row",
         "tags": [
           "migration"
         ]

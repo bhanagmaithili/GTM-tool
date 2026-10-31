@@ -466,6 +466,13 @@ class InstantlyClient:
             return []
         return result if isinstance(result, list) else result.get("items", [])
 
+    async def list_emails_page(self, *, campaign_id: str, starting_after: Optional[str] = None, limit: int = 100) -> dict | None:
+        """One page of a campaign's emails, with the cursor for the next: {"items": [...], "next_starting_after": "..."}."""
+        params: dict[str, Any] = {"limit": min(limit, 100), "campaign_id": campaign_id}
+        if starting_after:
+            params["starting_after"] = starting_after
+        return await self._request("GET", "/emails", params=params)
+
     async def get_email(self, email_id: str) -> dict | None:
         """Get a specific email/thread by ID."""
         return await self._request("GET", f"/emails/{email_id}")

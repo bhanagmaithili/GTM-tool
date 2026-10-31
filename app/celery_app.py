@@ -17,6 +17,7 @@ celery_app = Celery(
         "app.tasks.knowledge_sources",
         "app.tasks.sequence_runner",
         "app.tasks.outreach_sending",
+        "app.tasks.migration",
         "app.tasks.sales_reports",
         "app.tasks.weekly_digest",
         "app.tasks.team_activity_report",
@@ -251,6 +252,11 @@ celery_app.conf.update(
         "sync-outreach-inboxes": {
             "task": "app.tasks.outreach_sending.sync_outreach_inboxes",
             "schedule": 180,
+        },
+        # The migration's CRM-only jobs. Nothing happens until the snapshot is confirmed on Settings → Migration.
+        "migration-tick": {
+            "task": "app.tasks.migration.run_migration",
+            "schedule": 120,
         },
         "sourcing-tick": {
             "task": "app.tasks.sourcing.sourcing_tick",

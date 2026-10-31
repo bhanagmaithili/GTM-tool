@@ -38,9 +38,33 @@ class BatchView(BaseModel):
     undone_at: UtcDatetime | None
 
 
+class RepSheets(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: str
+    sheets: int
+    last_at: UtcDatetime | None
+
+
+class UnmatchedView(BaseModel):
+    id: uuid.UUID
+    file_name: str | None
+    tab: str | None
+    row_number: int | None
+    rep_name: str | None
+    who: str
+    company: str
+    reason: str | None
+
+
 class MigrationOverview(BaseModel):
     jobs: list[JobView]
     batches: list[BatchView]
+    reps: list[RepSheets]
+    unmatched: list[UnmatchedView]
+    unmatched_total: int
+    sheets_in_at: UtcDatetime | None
+    first_pass_over: bool
     snapshot_confirmed_at: UtcDatetime | None
     snapshot_confirmed_by: PersonRef | None
     snapshot_note: str | None
@@ -59,3 +83,36 @@ class MigrationSettingsChange(BaseModel):
     merge_stop_percent: int | None = Field(None, ge=1, le=100)
     merge_stop_group: int | None = Field(None, ge=2, le=1000)
     drafts_per_rep_per_day: int | None = Field(None, ge=1, le=500)
+
+
+class ColumnView(BaseModel):
+    header: str
+    field: str | None
+    example: str | None
+
+
+class TabPreview(BaseModel):
+    name: str
+    rows: int
+    columns: list[ColumnView]
+
+
+class SheetPreview(BaseModel):
+    file_name: str
+    fields: list[str]
+    tabs: list[TabPreview]
+
+
+class SheetResult(BaseModel):
+    rows: int
+    created: int
+    matched: int
+    filled: int
+    unmatched: int
+    notes: int
+    conflicts: int
+    different_company: int
+
+
+class MapRow(BaseModel):
+    company_id: uuid.UUID

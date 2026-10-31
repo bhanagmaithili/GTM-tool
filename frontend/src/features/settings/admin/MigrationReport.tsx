@@ -1,0 +1,73 @@
+import type { JobView } from "@/shared/api/generated/model";
+
+interface RepLine {
+  name: string;
+  [key: string]: string | number;
+}
+interface LargeGroup {
+  size: number;
+  who: string;
+  emails?: string[];
+}
+
+const words = (key: string) => key.replace(/_/g, " ");
+
+/** What's behind a job's counts, for reading later (spec 31.5, 31.6, 31.7). It doesn't hold anything up. */
+export function JobReport({ job }: { job: JobView }) {
+  const reps = (job.report.by_rep ?? []) as RepLine[];
+  const groups = (job.report.largest_groups ?? []) as LargeGroup[];
+  const shared = (job.report.shared_list ?? []) as string[];
+  const reasons = (job.report.left_out_by_reason ?? {}) as Record<string, number>;
+  const columns = reps.length ? ["name", ...Object.keys(reps[0]).filter((key) => key !== "name")] : [];
+  if (!reps.length && !groups.length && !shared.length && !Object.keys(reasons).length) return null;
+  return (
+    <details className="text-xs text-fg-muted">
+      <summary className="cursor-pointer">Details</summary>
+      <div className="mt-2 flex flex-col gap-3">
+        {reps.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr>
+                  {columns.map((key) => (
+                    <th key={key} className="pr-3 font-medium whitespace-nowrap">
+                      {key === "name" ? "Rep" : words(key)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {reps.map((rep) => (
+                  <tr key={rep.name}>
+                    {columns.map((key) => (
+                      <td key={key} className="pr-3 whitespace-nowrap tabular-nums">
+                        {rep[key]}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {Object.keys(reasons).length ? (
+          <p className="break-words">Left out: {Object.entries(reasons).map(([key, value]) => `${value} ${words(key)}`).join(", ")}</p>
+        ) : null}
+        {groups.length ? (
+          <div>
+            <p className="font-medium">Largest merge groups</p>
+            <ul>
+              {groups.map((group) => (
+                <li key={`${group.who}-${group.size}`} className="break-words">
+                  {group.size} records: {group.who}
+                  {group.emails?.length ? ` (${group.emails.join(", ")})` : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {shared.length ? <p className="break-words">Shared addresses, not merged: {shared.join(", ")}</p> : null}
+      </div>
+    </details>
+  );
+}

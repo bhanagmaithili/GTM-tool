@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,6 +19,10 @@ class MigrationSettingsRecord(Base):
     snapshot_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
     snapshot_confirmed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     snapshot_note: Mapped[str | None] = mapped_column(Text)
+    # When an admin said the first pass of sheets is in. Otherwise that's Saturday noon (spec 31.4).
+    sheets_in_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Who's running the jobs: a tick holds this while it works, so two never overlap.
+    tick_until: Mapped[datetime | None] = mapped_column(DateTime)
     studio_started_at: Mapped[datetime | None] = mapped_column(DateTime)
     studio_started_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     merge_stop_percent: Mapped[int] = mapped_column(Integer, default=30)
@@ -56,6 +60,8 @@ class MigrationBatchRecord(Base):
     status: Mapped[str] = mapped_column(String(10), default="open")
     counts: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Whose sheet it was. An account waits for this rep's sheet (spec 31.7).
+    rep_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime)
     undone_at: Mapped[datetime | None] = mapped_column(DateTime)
     undone_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
@@ -90,3 +96,20 @@ class MigrationUnmatchedRowRecord(Base):
     reason: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(10), default="open")
     created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class MigrationAccountPlanRecord(Base):
+    """What prospecting does for one eligible account (spec 31.7): M5 decides, M7 runs."""
+
+    __tablename__ = "migration_account_plan"
+
+    company_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    mode: Mapped[str] = mapped_column(String(8))
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    waits_for_sheet: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(10), default="planned")
+    run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    tries: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)

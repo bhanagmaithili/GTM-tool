@@ -24,9 +24,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BodyImportRepSheet,
+  BodyPreviewRepSheet,
   HTTPValidationError,
+  MapRow,
   MigrationOverview,
   MigrationSettingsChange,
+  SheetPreview,
+  SheetResult,
   SnapshotConfirm
 } from '.././model';
 
@@ -419,6 +424,227 @@ export const useChangeMigrationSettings = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * The first pass of sheets is done, so the dedupe can start.
+ * @summary Say Sheets Are In
+ */
+export const getSaySheetsAreInUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/sheets-in`
+}
+
+export const saySheetsAreIn = async ( options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getSaySheetsAreInUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getSaySheetsAreInMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saySheetsAreIn>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saySheetsAreIn>>, TError,void, TContext> => {
+
+const mutationKey = ['saySheetsAreIn'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saySheetsAreIn>>, void> = () => {
+          
+
+          return  saySheetsAreIn(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaySheetsAreInMutationResult = NonNullable<Awaited<ReturnType<typeof saySheetsAreIn>>>
+    
+    export type SaySheetsAreInMutationError = unknown
+
+    /**
+ * @summary Say Sheets Are In
+ */
+export const useSaySheetsAreIn = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saySheetsAreIn>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saySheetsAreIn>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getSaySheetsAreInMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Rows become contacts on companies already in the CRM. The file isn't kept.
+ * @summary Import Rep Sheet
+ */
+export const getImportRepSheetUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/sheets/import`
+}
+
+export const importRepSheet = async (bodyImportRepSheet: BodyImportRepSheet, options?: RequestInit): Promise<SheetResult> => {
+    const formData = new FormData();
+formData.append(`file`, bodyImportRepSheet.file)
+formData.append(`mappings`, bodyImportRepSheet.mappings)
+formData.append(`rep_id`, bodyImportRepSheet.rep_id)
+
+  return apiFetch<SheetResult>(getImportRepSheetUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getImportRepSheetMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importRepSheet>>, TError,{data: BodyImportRepSheet}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importRepSheet>>, TError,{data: BodyImportRepSheet}, TContext> => {
+
+const mutationKey = ['importRepSheet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importRepSheet>>, {data: BodyImportRepSheet}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importRepSheet(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportRepSheetMutationResult = NonNullable<Awaited<ReturnType<typeof importRepSheet>>>
+    export type ImportRepSheetMutationBody = BodyImportRepSheet
+    export type ImportRepSheetMutationError = HTTPValidationError
+
+    /**
+ * @summary Import Rep Sheet
+ */
+export const useImportRepSheet = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importRepSheet>>, TError,{data: BodyImportRepSheet}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importRepSheet>>,
+        TError,
+        {data: BodyImportRepSheet},
+        TContext
+      > => {
+
+      const mutationOptions = getImportRepSheetMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What's in a sheet and which column looks like what. Nothing's kept.
+ * @summary Preview Rep Sheet
+ */
+export const getPreviewRepSheetUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/sheets/preview`
+}
+
+export const previewRepSheet = async (bodyPreviewRepSheet: BodyPreviewRepSheet, options?: RequestInit): Promise<SheetPreview> => {
+    const formData = new FormData();
+formData.append(`file`, bodyPreviewRepSheet.file)
+
+  return apiFetch<SheetPreview>(getPreviewRepSheetUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    ,
+    body: 
+      formData,
+  }
+);}
+
+
+
+
+export const getPreviewRepSheetMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewRepSheet>>, TError,{data: BodyPreviewRepSheet}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewRepSheet>>, TError,{data: BodyPreviewRepSheet}, TContext> => {
+
+const mutationKey = ['previewRepSheet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewRepSheet>>, {data: BodyPreviewRepSheet}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewRepSheet(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewRepSheetMutationResult = NonNullable<Awaited<ReturnType<typeof previewRepSheet>>>
+    export type PreviewRepSheetMutationBody = BodyPreviewRepSheet
+    export type PreviewRepSheetMutationError = HTTPValidationError
+
+    /**
+ * @summary Preview Rep Sheet
+ */
+export const usePreviewRepSheet = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewRepSheet>>, TError,{data: BodyPreviewRepSheet}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewRepSheet>>,
+        TError,
+        {data: BodyPreviewRepSheet},
+        TContext
+      > => {
+
+      const mutationOptions = getPreviewRepSheetMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Says the snapshot exists, and lets the CRM-only jobs start.
  * @summary Confirm Migration Snapshot
  */
@@ -557,6 +783,218 @@ export const useStartMigrationStudioRuns = <TError = unknown,
       > => {
 
       const mutationOptions = getStartMigrationStudioRunsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Discard Unmatched Row
+ */
+export const getDiscardUnmatchedRowUrl = (rowId: string,) => {
+
+
+  
+
+  return `/api/v2/migration/unmatched/${rowId}/discard`
+}
+
+export const discardUnmatchedRow = async (rowId: string, options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getDiscardUnmatchedRowUrl(rowId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getDiscardUnmatchedRowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof discardUnmatchedRow>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof discardUnmatchedRow>>, TError,{rowId: string}, TContext> => {
+
+const mutationKey = ['discardUnmatchedRow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof discardUnmatchedRow>>, {rowId: string}> = (props) => {
+          const {rowId} = props ?? {};
+
+          return  discardUnmatchedRow(rowId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DiscardUnmatchedRowMutationResult = NonNullable<Awaited<ReturnType<typeof discardUnmatchedRow>>>
+    
+    export type DiscardUnmatchedRowMutationError = HTTPValidationError
+
+    /**
+ * @summary Discard Unmatched Row
+ */
+export const useDiscardUnmatchedRow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof discardUnmatchedRow>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof discardUnmatchedRow>>,
+        TError,
+        {rowId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDiscardUnmatchedRowMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Map Unmatched Row
+ */
+export const getMapUnmatchedRowUrl = (rowId: string,) => {
+
+
+  
+
+  return `/api/v2/migration/unmatched/${rowId}/map`
+}
+
+export const mapUnmatchedRow = async (rowId: string,
+    mapRow: MapRow, options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getMapUnmatchedRowUrl(rowId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      mapRow,)
+  }
+);}
+
+
+
+
+export const getMapUnmatchedRowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mapUnmatchedRow>>, TError,{rowId: string;data: MapRow}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mapUnmatchedRow>>, TError,{rowId: string;data: MapRow}, TContext> => {
+
+const mutationKey = ['mapUnmatchedRow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mapUnmatchedRow>>, {rowId: string;data: MapRow}> = (props) => {
+          const {rowId,data} = props ?? {};
+
+          return  mapUnmatchedRow(rowId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MapUnmatchedRowMutationResult = NonNullable<Awaited<ReturnType<typeof mapUnmatchedRow>>>
+    export type MapUnmatchedRowMutationBody = MapRow
+    export type MapUnmatchedRowMutationError = HTTPValidationError
+
+    /**
+ * @summary Map Unmatched Row
+ */
+export const useMapUnmatchedRow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mapUnmatchedRow>>, TError,{rowId: string;data: MapRow}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof mapUnmatchedRow>>,
+        TError,
+        {rowId: string;data: MapRow},
+        TContext
+      > => {
+
+      const mutationOptions = getMapUnmatchedRowMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Retry Unmatched Row
+ */
+export const getRetryUnmatchedRowUrl = (rowId: string,) => {
+
+
+  
+
+  return `/api/v2/migration/unmatched/${rowId}/retry`
+}
+
+export const retryUnmatchedRow = async (rowId: string, options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getRetryUnmatchedRowUrl(rowId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRetryUnmatchedRowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryUnmatchedRow>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryUnmatchedRow>>, TError,{rowId: string}, TContext> => {
+
+const mutationKey = ['retryUnmatchedRow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryUnmatchedRow>>, {rowId: string}> = (props) => {
+          const {rowId} = props ?? {};
+
+          return  retryUnmatchedRow(rowId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryUnmatchedRowMutationResult = NonNullable<Awaited<ReturnType<typeof retryUnmatchedRow>>>
+    
+    export type RetryUnmatchedRowMutationError = HTTPValidationError
+
+    /**
+ * @summary Retry Unmatched Row
+ */
+export const useRetryUnmatchedRow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryUnmatchedRow>>, TError,{rowId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryUnmatchedRow>>,
+        TError,
+        {rowId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRetryUnmatchedRowMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

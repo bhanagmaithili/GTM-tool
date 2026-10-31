@@ -4,11 +4,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobView, MeRead, MigrationOverview } from "@/shared/api/generated/model";
 import { MigrationSection } from "./MigrationSection";
 
-const api = vi.hoisted(() => ({ data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn() }));
+const api = vi.hoisted(() => ({ data: null as unknown, confirm: vi.fn(), start: vi.fn(), stop: vi.fn(), resume: vi.fn(), undo: vi.fn(), setQueryData: vi.fn(), invalidateQueries: vi.fn(), settings: vi.fn(), preview: vi.fn(), importSheet: vi.fn(), sheetsIn: vi.fn(), retry: vi.fn(), discard: vi.fn(), map: vi.fn() }));
 
-vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData }) }));
+vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData, invalidateQueries: api.invalidateQueries }) }));
+vi.mock("@/features/prospects/AccountSearch", () => ({ AccountSearch: ({ onPick }: { onPick: (account: { id: string }) => void }) => <button onClick={() => onPick({ id: "c1" })}>Acme</button> }));
 vi.mock("@/shared/api/generated/migration/migration", () => ({
   useGetMigration: () => ({ data: api.data, isLoading: false, error: null }),
+  changeMigrationSettings: api.settings,
+  previewRepSheet: api.preview,
+  importRepSheet: api.importSheet,
+  saySheetsAreIn: api.sheetsIn,
+  retryUnmatchedRow: api.retry,
+  discardUnmatchedRow: api.discard,
+  mapUnmatchedRow: api.map,
   getGetMigrationQueryKey: () => ["migration"],
   confirmMigrationSnapshot: api.confirm,
   startMigrationStudioRuns: api.start,
@@ -19,13 +27,13 @@ vi.mock("@/shared/api/generated/migration/migration", () => ({
 
 const job = (fields: Partial<JobView> = {}): JobView => ({ key: "M3", label: "Contact dedupe", what: "One record per person.", needs: ["M2"], studio: false, status: "not_started", counts: {}, report: {}, credits: {}, stop_reason: null, started_at: null, finished_at: null, can_stop: false, can_resume: false, ...fields });
 const overview = (fields: Partial<MigrationOverview> = {}): MigrationOverview => ({
-  jobs: [job()], batches: [], snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, studio_started_at: null, can_start_studio: true, merge_stop_percent: 30, merge_stop_group: 25, drafts_per_rep_per_day: 30, ...fields,
+  jobs: [job()], batches: [], reps: [{ id: "r1", name: "Sam", role: "sdr", sheets: 0, last_at: null }], unmatched: [], unmatched_total: 0, sheets_in_at: null, first_pass_over: false, snapshot_confirmed_at: null, snapshot_confirmed_by: null, snapshot_note: null, studio_started_at: null, can_start_studio: true, merge_stop_percent: 30, merge_stop_group: 25, drafts_per_rep_per_day: 30, ...fields,
 }); // prettier-ignore
 const page = () => render(<MigrationSection canEdit me={{} as MeRead} />);
 
 describe("Settings: Migration", () => {
   beforeEach(() => {
-    for (const mock of [api.confirm, api.start, api.stop, api.resume, api.undo, api.setQueryData]) mock.mockReset();
+    for (const mock of [api.confirm, api.start, api.stop, api.resume, api.undo, api.setQueryData, api.settings, api.preview, api.importSheet, api.sheetsIn, api.retry, api.discard, api.map]) mock.mockReset();
     api.data = overview();
   });
 
@@ -43,8 +51,8 @@ describe("Settings: Migration", () => {
   it("shows what each job found and did, and why it stopped", () => {
     api.data = overview({ jobs: [job({ status: "stopped", report: { would_merge: 12 }, counts: { merged: 3 }, stop_reason: "Stopped by Ada.", can_resume: true })] });
     page();
-    expect(screen.getByText("Dry run: 12 would merge")).toBeTruthy();
-    expect(screen.getByText("3 merged")).toBeTruthy();
+    expect(screen.getByText("Dry run: would merge: 12")).toBeTruthy();
+    expect(screen.getByText("merged: 3")).toBeTruthy();
     expect(screen.getByText("Stopped by Ada.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Resume/ })).toBeTruthy();
   });
@@ -67,5 +75,61 @@ describe("Settings: Migration", () => {
     expect(api.undo).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Undo batch" }));
     await waitFor(() => expect(api.undo).toHaveBeenCalledWith("b1"));
+  });
+
+  it("shows a sheet's tabs and columns, then imports only the ticked tabs for the chosen rep", async () => {
+    api.data = overview({ snapshot_confirmed_at: "2026-10-31T10:00:00Z" });
+    api.preview.mockResolvedValue({ file_name: "s.xlsx", fields: ["email", "title"], tabs: [
+      { name: "Yes", rows: 4, columns: [{ header: "Mail", field: "email", example: "a@b.co" }, { header: "Score", field: null, example: "9" }] },
+      { name: "No", rows: 2, columns: [{ header: "Mail", field: "email", example: null }] },
+    ] }); // prettier-ignore
+    api.importSheet.mockResolvedValue({ rows: 4, created: 3, matched: 1, filled: 1, unmatched: 0, notes: 0, conflicts: 0, different_company: 0 });
+    page();
+    fireEvent.click(screen.getByRole("button", { name: /Import rep sheet/ }));
+    const dialog = within(screen.getByRole("dialog"));
+    const go = dialog.getByRole("button", { name: "Import" }) as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    const file = new File(["x"], "s.xlsx");
+    fireEvent.change(dialog.getByLabelText("Excel or CSV file"), { target: { files: [file] } });
+    await waitFor(() => expect(dialog.getByText("Score")).toBeTruthy());
+    fireEvent.change(dialog.getByLabelText("Whose sheet"), { target: { value: "r1" } });
+    fireEvent.change(dialog.getByLabelText("What Score holds"), { target: { value: "title" } });
+    fireEvent.click(dialog.getByRole("checkbox", { name: /No/ }));
+    fireEvent.click(go);
+    await waitFor(() => expect(api.importSheet).toHaveBeenCalled());
+    const sent = api.importSheet.mock.calls[0][0] as { rep_id: string; mappings: string };
+    expect(sent.rep_id).toBe("r1");
+    expect(JSON.parse(sent.mappings)).toEqual({ Yes: { Mail: "email", Score: "title" } });
+    expect(await screen.findByText(/4 rows: 3 new/)).toBeTruthy();
+  });
+
+  it("lets someone place, retry or discard a row with no company, and says the sheets are in", async () => {
+    const row = { id: "u1", file_name: "s.xlsx", tab: "Yes", row_number: 3, rep_name: "Sam", who: "Ada Lee", company: "Elsewhere", reason: "No company in the CRM matches" };
+    api.data = overview({ snapshot_confirmed_at: "2026-10-31T10:00:00Z", unmatched: [row], unmatched_total: 1 });
+    for (const mock of [api.map, api.discard, api.retry, api.sheetsIn]) mock.mockResolvedValue(overview());
+    page();
+    expect(screen.getByText("Ada Lee at Elsewhere")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(api.retry).toHaveBeenCalledWith("u1"));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(api.discard).toHaveBeenCalledWith("u1"));
+    fireEvent.click(screen.getByRole("button", { name: "Choose company" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Acme" }));
+    await waitFor(() => expect(api.map).toHaveBeenCalledWith("u1", { company_id: "c1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sheets are in" }));
+    await waitFor(() => expect(api.sheetsIn).toHaveBeenCalled());
+  });
+
+  it("changes the stop lines and shows what's behind a job's counts", async () => {
+    api.settings.mockResolvedValue(overview());
+    api.data = overview({ jobs: [job({ report: { by_rep: [{ name: "Sam", skip: 1, fill: 2 }], largest_groups: [{ size: 3, who: "Ada", emails: ["a@b.co"] }], shared_list: ["info@b.co"], left_out_by_reason: { has_a_deal: 4 } } })] });
+    page();
+    expect(screen.getAllByText("Sam")).toHaveLength(2);
+    expect(screen.getByText(/3 records: Ada/)).toBeTruthy();
+    expect(screen.getByText(/Shared addresses, not merged: info@b.co/)).toBeTruthy();
+    expect(screen.getByText(/Left out: 4 has a deal/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Most contacts merged away (%)"), { target: { value: "45" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.settings).toHaveBeenCalledWith({ merge_stop_percent: 45, merge_stop_group: 25, drafts_per_rep_per_day: 30 }));
   });
 });

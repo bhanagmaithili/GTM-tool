@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 NOT_STARTED = "not_started"
 DRY_RUN_DONE = "dry_run_done"
@@ -11,6 +13,18 @@ STOPPED = "stopped"
 DONE = "done"
 
 M0, M1, M2, M3, M4, M5, M6, M7, M8, M9, M10 = "M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10"
+
+
+_PACIFIC = ZoneInfo("America/Los_Angeles")
+
+
+def _pacific(*when: int) -> datetime:
+    return datetime(*when, tzinfo=_PACIFIC).astimezone(UTC).replace(tzinfo=None)
+
+
+# Rakesh has the first pass of sheets by Saturday noon, and an account stops waiting for its rep's on Sunday noon (spec 31.4, 31.7).
+SHEETS_DUE = _pacific(2026, 10, 31, 12)
+SHEETS_LAST = _pacific(2026, 11, 1, 12)
 
 
 @dataclass(frozen=True)

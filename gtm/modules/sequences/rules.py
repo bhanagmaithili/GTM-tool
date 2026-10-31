@@ -106,6 +106,16 @@ def can_be_emailed(contact: Any) -> bool:
     return bool((contact.email or "").strip()) and contact.email_grade in SENDABLE_GRADES and contact.email_status != "bounced" and not contact.do_not_contact
 
 
+def history_hold(contact: Any, now: datetime) -> str | None:
+    """What their campaign history says about starting something new (spec 31.6): emailed lately, or a good reply a person should answer."""
+    if contact.cooldown_until and contact.cooldown_until > now.date():
+        return f"In cool-down until {contact.cooldown_until:%d %b}: they were emailed recently."
+    touched = contact.last_touched_at
+    if contact.history_outcome == "replied_positive" and touched and now - touched < timedelta(days=90):
+        return "They replied well recently, so follow up personally."
+    return None
+
+
 def may_enroll(actor_id: uuid.UUID, is_admin: bool, contact: ProspectRecord, account: AccountRecord | None) -> bool:
     """Admins, or the prospect's or its account's AE or SDR: enrolling changes the prospect's outreach."""
     owners = {contact.assigned_to_id, contact.sdr_id, *((account.assigned_to_id, account.sdr_id) if account else ())}
@@ -170,6 +180,8 @@ async def checks(session: AsyncSession, *, actor_id: uuid.UUID, is_admin: bool, 
             reason = "Only their AE or SDR, or an admin, can add them."
         elif prospect_id in busy:
             reason = f"Already in “{busy[prospect_id]}”."
+        elif hold := history_hold(contact, datetime.utcnow()):
+            reason = hold
         elif stop:
             reason = {"do_not_contact": "Marked do not contact.", "unsubscribed": "Opted out of email.", "bounced": "Their email bounced.",
                       "meeting_booked": "A meeting is already booked.", "not_interested": "Marked not interested.",

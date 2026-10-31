@@ -6,20 +6,28 @@
  */
 import type { BatchView } from './batchView';
 import type { JobView } from './jobView';
+import type { RepSheets } from './repSheets';
+import type { MigrationOverviewSheetsInAt } from './migrationOverviewSheetsInAt';
 import type { MigrationOverviewSnapshotConfirmedAt } from './migrationOverviewSnapshotConfirmedAt';
 import type { MigrationOverviewSnapshotConfirmedBy } from './migrationOverviewSnapshotConfirmedBy';
 import type { MigrationOverviewSnapshotNote } from './migrationOverviewSnapshotNote';
 import type { MigrationOverviewStudioStartedAt } from './migrationOverviewStudioStartedAt';
+import type { UnmatchedView } from './unmatchedView';
 
 export interface MigrationOverview {
   batches: BatchView[];
   can_start_studio: boolean;
   drafts_per_rep_per_day: number;
+  first_pass_over: boolean;
   jobs: JobView[];
   merge_stop_group: number;
   merge_stop_percent: number;
+  reps: RepSheets[];
+  sheets_in_at: MigrationOverviewSheetsInAt;
   snapshot_confirmed_at: MigrationOverviewSnapshotConfirmedAt;
   snapshot_confirmed_by: MigrationOverviewSnapshotConfirmedBy;
   snapshot_note: MigrationOverviewSnapshotNote;
   studio_started_at: MigrationOverviewStudioStartedAt;
+  unmatched: UnmatchedView[];
+  unmatched_total: number;
 }

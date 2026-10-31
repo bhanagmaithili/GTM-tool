@@ -102,7 +102,7 @@ async def test_nothing_starts_until_the_snapshot_is_confirmed(db_session):
 
     view = await service.confirm_snapshot(db_session, admin, SnapshotConfirm(note="Azure backup, 21:00 PT"), NOW)
     jobs = {job.key: job for job in view.jobs}
-    assert view.snapshot_note == "Azure backup, 21:00 PT" and jobs["M0"].status == "done" and jobs["M1"].status == "done" and jobs["M2"].status == "not_started"
+    assert view.snapshot_note == "Azure backup, 21:00 PT" and jobs["M0"].status == "done" and jobs["M1"].status == "done" and jobs["M2"].status == "running"
     assert set(jobs["M0"].counts) == {"companies", "contacts", "deals", "activities"}
     with pytest.raises(Conflict, match="already"):
         await service.confirm_snapshot(db_session, admin, SnapshotConfirm(note="Again"), NOW)

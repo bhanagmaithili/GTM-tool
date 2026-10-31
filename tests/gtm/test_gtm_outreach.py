@@ -409,6 +409,28 @@ async def test_the_nightly_batch_reaches_a_day_ahead_and_runs_once(db_session):
     assert (await outreach_settings.state_of(db_session))["last_batch_on"] == "2030-01-07"
 
 
+async def test_nothing_is_written_for_someone_in_cool_down_until_it_ends(db_session):
+    _, contact, _ = await drafter_scene(db_session)
+    await db_session.execute(text("UPDATE contacts SET cooldown_until = :until WHERE id = :id"), {"until": (soon() + timedelta(days=10)).date(), "id": contact})
+    assert await drafter.plan(db_session, soon(), allowed=True) == 0
+    assert await drafter.plan(db_session, soon() + timedelta(days=11), allowed=True) == 1
+
+
+async def test_history_keeps_someone_out_of_a_new_campaign(db_session):
+    rep = await rep_actor(db_session, "ae")
+    company = await company_for(db_session, rep)
+    cooling = await person(db_session, rep, company, "Cool")
+    warm = await person(db_session, rep, company, "Warm")
+    clear = await person(db_session, rep, company, "Clear")
+    await db_session.execute(text("UPDATE contacts SET cooldown_until = :until WHERE id = :id"), {"until": (now() + timedelta(days=10)).date(), "id": cooling})
+    await db_session.execute(text("UPDATE contacts SET history_outcome = 'replied_positive', last_touched_at = :at WHERE id = :id"), {"at": now() - timedelta(days=20), "id": warm})
+    sequence = await sequence_with(db_session, rep, [email_step()])
+    found = {item.prospect_id: item for item in await enroll.check(db_session, rep, sequence, [cooling, warm, clear])}
+    assert not found[cooling].ok and "cool-down" in found[cooling].reason
+    assert not found[warm].ok and "follow up personally" in found[warm].reason
+    assert found[clear].ok
+
+
 async def test_a_batch_waits_while_the_account_is_being_rechecked(db_session):
     _, _, draft = await drafter_scene(db_session)
     db_session.add(StudioRunRecord(id=uuid.uuid4(), job_slot="prospecting", status="running", is_test=False, counts={}, skipped=[], request={"mode": "reverify", "company_id": str(draft.account_company_id)}))

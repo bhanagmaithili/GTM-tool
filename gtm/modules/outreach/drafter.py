@@ -23,6 +23,7 @@ from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOT, STYLE_EXA
 from gtm.modules.prompts import service as prompts
 from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, SIGNAL_TOUCH, VOICE
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
+from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
@@ -89,9 +90,11 @@ async def plan(session: AsyncSession, now: datetime, *, allowed: bool) -> int:
         .order_by(due)
     )).all()  # fmt: skip
     waiting = await _companies_being_rechecked(session)
+    # Emailed lately, by an earlier campaign: nothing new is written for them before this date (spec 31.6).
+    cooling = set((await session.scalars(select(ProspectRecord.id).where(ProspectRecord.cooldown_until > now.date()))).all())
     by_rep: dict[uuid.UUID | None, list[OutreachDraftRecord]] = {}
     for draft, sender in rows:
-        if str(draft.account_company_id) not in waiting:
+        if str(draft.account_company_id) not in waiting and draft.contact_id not in cooling:
             by_rep.setdefault(sender, []).append(draft)
     planned = 0
     for rep_id, drafts in by_rep.items():

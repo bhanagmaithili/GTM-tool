@@ -4,25 +4,28 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.migration import journal
-from gtm.modules.migration.models import MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord
-from gtm.modules.migration.schemas import BatchView, JobView, MigrationOverview, MigrationSettingsChange, SnapshotConfirm
-from gtm.modules.migration.vocabulary import DONE, JOBS, M0, M1, NOT_STARTED, PAUSED_BUDGET, RUNNING, STOPPED, STUDIO_STARTERS
+from gtm.modules.migration.models import MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
+from gtm.modules.migration.schemas import BatchView, JobView, MigrationOverview, MigrationSettingsChange, RepSheets, SnapshotConfirm, UnmatchedView
+from gtm.modules.migration.vocabulary import DONE, JOBS, M0, M1, M2, NOT_STARTED, PAUSED_BUDGET, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
+from gtm.platform.types import utc_now_naive
 
 _j = MigrationJobRecord
 _b = MigrationBatchRecord
+_u = MigrationUnmatchedRowRecord
+_SHOWN_ROWS = 200
 _SHOWN_BATCHES = 50
 _COUNTED = (("companies", "companies"), ("contacts", "contacts"), ("deals", "deals"), ("activities", "activities"))
 
 
-def _admin(actor: Actor) -> None:
+def require_admin(actor: Actor) -> None:
     if not actor.is_admin or actor.impersonated_by:
         raise Forbidden("Only an admin can run the migration.")
 
@@ -41,8 +44,26 @@ async def _person(session: AsyncSession, user_id: uuid.UUID | None) -> PersonRef
     return PersonRef(id=user.id, name=user.name) if user else None
 
 
+async def _reps(session: AsyncSession) -> list[RepSheets]:
+    users = (await session.scalars(select(UserRecord).where(UserRecord.role.in_(("ae", "sdr")), UserRecord.is_active.is_(True)).order_by(UserRecord.name))).all()
+    sheets = {row.rep_id: row for row in (await session.execute(select(_b.rep_id, func.count().label("sheets"), func.max(_b.created_at).label("last_at")).where(_b.job_key == M2, _b.status == "open", _b.rep_id.is_not(None)).group_by(_b.rep_id))).all()}
+    return [RepSheets(id=user.id, name=user.name, role=user.role, sheets=sheets[user.id].sheets if user.id in sheets else 0, last_at=sheets[user.id].last_at if user.id in sheets else None) for user in users]
+
+
+def _who(data: dict) -> str:
+    return " ".join(part for part in (data.get("first_name"), data.get("last_name")) if part) or data.get("email") or "No name"
+
+
+async def _unmatched(session: AsyncSession) -> tuple[list[UnmatchedView], int]:
+    open_rows = select(_u).where(_u.status == "open")
+    rows = (await session.scalars(open_rows.order_by(_u.created_at.desc(), _u.row_number).limit(_SHOWN_ROWS))).all()
+    total = await session.scalar(select(func.count()).select_from(_u).where(_u.status == "open")) or 0
+    names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_({row.rep_id for row in rows if row.rep_id})))).all())
+    return [UnmatchedView(id=row.id, file_name=row.file_name, tab=row.tab, row_number=row.row_number, rep_name=names.get(row.rep_id), who=_who(row.data or {}), company=str((row.data or {}).get("company") or (row.data or {}).get("domain") or ""), reason=row.reason) for row in rows], total
+
+
 async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
-    _admin(actor)
+    require_admin(actor)
     row = await settings_of(session)
     jobs = {job.key: job for job in (await session.scalars(select(_j))).all()}
     views = []
@@ -50,13 +71,18 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
         job = jobs[info.key]
         views.append(JobView(
             key=info.key, label=info.label, what=info.what, needs=list(info.needs), studio=info.studio, status=job.status, counts=job.counts or {}, report=job.report or {}, credits=job.credits or {}, stop_reason=job.stop_reason, started_at=job.started_at, finished_at=job.finished_at,
-            can_stop=job.status in (RUNNING, PAUSED_BUDGET), can_resume=job.status == STOPPED,
+            can_stop=job.status in (RUNNING, PAUSED_BUDGET) and info.key != M2, can_resume=job.status == STOPPED,
         ))  # fmt: skip
-    batches = (await session.execute(
-        select(_b, func.count(MigrationChangeRecord.id)).outerjoin(MigrationChangeRecord, MigrationChangeRecord.batch_id == _b.id).group_by(_b.id).order_by(_b.created_at.desc()).limit(_SHOWN_BATCHES)
+    # A batch that changed nothing has nothing to undo. Jobs in one tick share a time, so the later job goes first: that's the order to undo them in.
+    found = (await session.execute(
+        select(_b, func.count(MigrationChangeRecord.id)).join(MigrationChangeRecord, MigrationChangeRecord.batch_id == _b.id).group_by(_b.id).order_by(_b.created_at.desc()).limit(_SHOWN_BATCHES)
     )).all()  # fmt: skip
+    order = [job.key for job in JOBS]
+    batches = sorted(found, key=lambda row: (row[0].created_at, order.index(row[0].job_key)), reverse=True)
     batch_views = [BatchView(id=batch.id, job_key=batch.job_key, label=batch.label, status=batch.status, counts=batch.counts or {}, changes=changes, by=await _person(session, batch.created_by_id), created_at=batch.created_at, undone_at=batch.undone_at) for batch, changes in batches]
+    unmatched, unmatched_total = await _unmatched(session)
     return MigrationOverview(
+        reps=await _reps(session), unmatched=unmatched, unmatched_total=unmatched_total, sheets_in_at=row.sheets_in_at, first_pass_over=row.sheets_in_at is not None or utc_now_naive() >= SHEETS_DUE,
         jobs=views, batches=batch_views, snapshot_confirmed_at=row.snapshot_confirmed_at, snapshot_confirmed_by=await _person(session, row.snapshot_confirmed_by), snapshot_note=row.snapshot_note, studio_started_at=row.studio_started_at, can_start_studio=actor.email.lower() in STUDIO_STARTERS and row.studio_started_at is None,
         merge_stop_percent=row.merge_stop_percent, merge_stop_group=row.merge_stop_group, drafts_per_rep_per_day=row.drafts_per_rep_per_day,
     )  # fmt: skip
@@ -64,7 +90,7 @@ async def overview(session: AsyncSession, actor: Actor) -> MigrationOverview:
 
 async def confirm_snapshot(session: AsyncSession, actor: Actor, body: SnapshotConfirm, now: datetime) -> MigrationOverview:
     """The gate on everything else: M0 records the counts, and from here the CRM-only jobs run by themselves."""
-    _admin(actor)
+    require_admin(actor)
     row = await settings_of(session)
     if row.snapshot_confirmed_at is not None:
         raise Conflict("The snapshot's already been confirmed.")
@@ -74,12 +100,14 @@ async def confirm_snapshot(session: AsyncSession, actor: Actor, body: SnapshotCo
     first.status, first.counts, first.started_at, first.finished_at, first.updated_at = DONE, counts, now, now, now
     second = await session.get(_j, M1, with_for_update=True)
     second.status, second.started_at, second.finished_at, second.updated_at = DONE, now, now, now
+    sheets = await session.get(_j, M2, with_for_update=True)
+    sheets.status, sheets.started_at, sheets.updated_at = RUNNING, now, now
     await session.commit()
     return await overview(session, actor)
 
 
 async def start_studio(session: AsyncSession, actor: Actor, now: datetime) -> MigrationOverview:
-    _admin(actor)
+    require_admin(actor)
     if actor.email.lower() not in STUDIO_STARTERS:
         raise Forbidden("Only Rakesh can start the Studio runs.")
     row = await settings_of(session)
@@ -92,7 +120,7 @@ async def start_studio(session: AsyncSession, actor: Actor, now: datetime) -> Mi
 
 
 async def stop(session: AsyncSession, actor: Actor, key: str, now: datetime) -> MigrationOverview:
-    _admin(actor)
+    require_admin(actor)
     job = await session.get(_j, key, with_for_update=True)
     if job is None:
         raise NotFound("There's no such job.")
@@ -104,30 +132,50 @@ async def stop(session: AsyncSession, actor: Actor, key: str, now: datetime) -> 
 
 
 async def resume(session: AsyncSession, actor: Actor, key: str, now: datetime) -> MigrationOverview:
-    _admin(actor)
+    require_admin(actor)
     job = await session.get(_j, key, with_for_update=True)
     if job is None:
         raise NotFound("There's no such job.")
     if job.status != STOPPED:
         raise Conflict("It isn't stopped.")
     job.status, job.stop_reason, job.updated_at = RUNNING if job.started_at else NOT_STARTED, None, now
+    job.finished_at = None
     await session.commit()
     return await overview(session, actor)
 
 
 async def undo_batch(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, now: datetime) -> MigrationOverview:
-    _admin(actor)
+    require_admin(actor)
     await journal.undo(session, batch_id, actor.user_id, now)
+    batch = await session.get(_b, batch_id)
+    await session.execute(update(_u).where(_u.batch_id == batch_id, _u.status == "open").values(status="discarded"))
+    # Or the next tick would simply do it all again.
+    job = await session.get(_j, batch.job_key, with_for_update=True)
+    if batch.job_key != M2 and job.status in (RUNNING, DONE, PAUSED_BUDGET):
+        job.status, job.stop_reason, job.finished_at, job.updated_at = STOPPED, f"{actor.name} undid a batch. Resume to run it again.", None, now
+        # What it counted and how far it got went with the batch, so Resume starts it from the top.
+        job.counts, job.cursor = {}, {}
     await session.commit()
     return await overview(session, actor)
 
 
 async def change_settings(session: AsyncSession, actor: Actor, body: MigrationSettingsChange, now: datetime) -> MigrationOverview:
-    _admin(actor)
+    require_admin(actor)
     row = await settings_of(session)
     for name, value in body.model_dump(exclude_unset=True).items():
         if value is not None:
             setattr(row, name, value)
     row.updated_at = now
+    await session.commit()
+    return await overview(session, actor)
+
+
+async def sheets_are_in(session: AsyncSession, actor: Actor, now: datetime) -> MigrationOverview:
+    """The first pass of sheets is done, so the dedupe needn't wait for Saturday noon."""
+    require_admin(actor)
+    row = await settings_of(session)
+    if row.snapshot_confirmed_at is None:
+        raise Conflict("Confirm the snapshot first.")
+    row.sheets_in_at, row.updated_at = row.sheets_in_at or now, now
     await session.commit()
     return await overview(session, actor)

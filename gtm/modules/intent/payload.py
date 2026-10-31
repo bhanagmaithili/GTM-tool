@@ -25,7 +25,7 @@ from gtm.modules.sourcing.settings import load as load_settings
 from gtm.platform.identity import UserRecord
 
 _recotap = table("recotap_accounts", column("company_id", UUID), column("score"), column("journey_stage", String), column("crm_journey_stage", String))
-_EXTERNAL_SOURCES = ("crm_engagement", "recotap", "salesnav", "signado", "events", "job_board", "news_feed")
+_EXTERNAL_SOURCES = ("crm_engagement", "recotap", "salesnav", "signado", "events", "job_board", "news_feed", "migration")
 
 
 def _uploaded_signals(account_signals: Any) -> list[str]:
