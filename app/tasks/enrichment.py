@@ -27,6 +27,12 @@ def _run_async(coro: Awaitable[T]) -> T:
         loop.close()
 
 
+def _retired(task: str, subject: str) -> dict:
+    """Company research comes from the agents now, so a queued or old task (an open system task, say) spends nothing on Apollo, Hunter or Claude."""
+    logger.info("%s retired: nothing run for %s", task, subject)
+    return {"status": "retired", "subject": subject}
+
+
 @celery_app.task(
     name="app.tasks.enrichment.enrich_company_task",
     bind=True,
@@ -41,12 +47,7 @@ def enrich_company_task(self, company_id: str, requested_by: str | None = None) 
     at a single retry (was 3) so a transient failure can re-bill the waterfall
     at most twice instead of up to four times.
     """
-    try:
-        _run_async(_async_enrich(UUID(company_id), requested_by))
-        return {"status": "completed", "company_id": company_id}
-    except Exception as exc:
-        logger.error(f"Enrichment task failed for {company_id}: {exc}")
-        raise self.retry(exc=exc)
+    return _retired("enrich_company_task", company_id)
 
 
 async def _async_enrich(company_id: UUID, requested_by: str | None = None) -> None:
@@ -141,7 +142,7 @@ def process_sourcing_upload_task(self, batch_id: str, rows: list[dict], admin_pa
 
 async def _async_process_sourcing_upload(batch_id: UUID, rows: list[dict], admin_payload: dict) -> None:
     from app.models.sourcing_batch import SourcingBatch
-    from app.api.v1.endpoints.account_sourcing import _process_uploaded_rows, _queue_batch_enrichment
+    from app.api.v1.endpoints.account_sourcing import _finish_batch, _process_uploaded_rows
 
     engine, SessionLocal = _make_session()
     try:
@@ -154,7 +155,7 @@ async def _async_process_sourcing_upload(batch_id: UUID, rows: list[dict], admin
             if not final_batch:
                 return
             if not bool((final_batch.meta or {}).get("requires_confirmation")):
-                await _queue_batch_enrichment(session, final_batch)
+                await _finish_batch(session, final_batch)
     finally:
         await engine.dispose()
 
@@ -258,12 +259,7 @@ async def _async_enrich_batch(batch_id: UUID) -> None:
 )
 def re_enrich_company_task(self, company_id: str, requested_by: str | None = None) -> dict:
     """Re-enrich a single company through the tiered pipeline."""
-    try:
-        _run_async(_async_re_enrich_company(UUID(company_id), requested_by))
-        return {"status": "completed", "company_id": company_id}
-    except Exception as exc:
-        logger.error(f"Re-enrich task failed for {company_id}: {exc}")
-        raise self.retry(exc=exc)
+    return _retired("re_enrich_company_task", company_id)
 
 
 async def _async_re_enrich_company(company_id: UUID, requested_by: str | None = None) -> None:
@@ -306,12 +302,7 @@ def icp_research_batch_task(self, batch_id: str) -> dict:
     This replaces the standard enrichment for 'minimal' uploads (company names only).
     Each company goes through: web research → Apollo → Claude ICP analysis.
     """
-    try:
-        _run_async(_async_icp_research_batch(UUID(batch_id)))
-        return {"status": "completed", "batch_id": batch_id}
-    except Exception as exc:
-        logger.error(f"ICP research batch task failed for {batch_id}: {exc}")
-        raise self.retry(exc=exc)
+    return _retired("icp_research_batch_task", batch_id)
 
 
 async def _async_icp_research_batch(batch_id: UUID) -> None:
@@ -426,12 +417,7 @@ async def _async_icp_research_batch(batch_id: UUID) -> None:
 )
 def icp_research_free_task(self, company_id: str, requested_by: str | None = None) -> dict:
     """Run ICP research using only free data sources (no Apollo/Hunter credits)."""
-    try:
-        _run_async(_async_icp_research_free(UUID(company_id), requested_by))
-        return {"status": "completed", "company_id": company_id}
-    except Exception as exc:
-        logger.error(f"Free ICP research task failed for {company_id}: {exc}")
-        raise self.retry(exc=exc)
+    return _retired("icp_research_free_task", company_id)
 
 
 async def _async_icp_research_free(company_id: UUID, requested_by: str | None = None) -> None:
@@ -447,12 +433,7 @@ async def _async_icp_research_free(company_id: UUID, requested_by: str | None = 
 )
 def icp_research_single_task(self, company_id: str, requested_by: str | None = None) -> dict:
     """Run ICP intelligence pipeline for a single company."""
-    try:
-        _run_async(_async_icp_research_single(UUID(company_id), requested_by))
-        return {"status": "completed", "company_id": company_id}
-    except Exception as exc:
-        logger.error(f"ICP research task failed for {company_id}: {exc}")
-        raise self.retry(exc=exc)
+    return _retired("icp_research_single_task", company_id)
 
 
 async def _async_icp_research_single(company_id: UUID, requested_by: str | None = None) -> None:

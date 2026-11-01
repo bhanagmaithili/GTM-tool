@@ -895,9 +895,8 @@ def _build_upload_verdict_summary(rows: list[dict]) -> dict[str, object]:
     pass_auto = _is_minimal_upload(rows) or (
         has_uploaded_verdicts and counts["target"] > 0 and counts["non_target"] == 0
     ) or (not has_uploaded_verdicts)
-    requires_confirmation = not pass_auto and has_uploaded_verdicts
     message = (
-        "TAL verdicts look safe to enrich."
+        "TAL verdicts look fine."
         if pass_auto
         else "Some uploaded accounts are marked as non-target or missing a clear target verdict."
     )
@@ -905,7 +904,8 @@ def _build_upload_verdict_summary(rows: list[dict]) -> dict[str, object]:
         **counts,
         "has_uploaded_verdicts": has_uploaded_verdicts,
         "pass_auto": pass_auto,
-        "requires_confirmation": requires_confirmation,
+        # Saving a file spends nothing now, so no file waits for a go-ahead.
+        "requires_confirmation": False,
         "message": message,
     }
 
@@ -937,9 +937,9 @@ async def _batch_contacts_found(session, batch_id: UUID) -> int:
 async def _batch_current_stage(session, batch_id: UUID, batch: SourcingBatch) -> tuple[str | None, str | None]:
     meta = batch.meta if isinstance(batch.meta, dict) else {}
     if batch.status == "awaiting_confirmation":
-        return "tal_review", "Waiting for approval before running enrichment"
+        return "tal_review", "Saved"
     if batch.status == "cancelled":
-        return "cancelled", "Import saved without enrichment"
+        return "cancelled", "Saved"
     if batch.status == "pending":
         return "queued", str(meta.get("progress_message") or "Queued for research")
     if batch.status == "processing":
@@ -950,7 +950,7 @@ async def _batch_current_stage(session, batch_id: UUID, batch: SourcingBatch) ->
         )
         return str(meta.get("current_stage") or "research_running"), str(meta.get("progress_message") or fallback)
     if batch.status == "completed":
-        return "completed", "Research complete"
+        return "completed", "Saved"
     if batch.status == "failed":
         return "failed", str(meta.get("progress_message") or "Research failed")
     return str(meta.get("current_stage") or "unknown"), str(meta.get("progress_message") or "")
@@ -970,28 +970,24 @@ async def _build_batch_read(session, batch: SourcingBatch) -> SourcingBatchRead:
     return read
 
 
-async def _queue_batch_enrichment(session, batch: SourcingBatch) -> None:
-    batch.status = "processing"
+def _research_moved() -> HTTPException:
+    """Kept as an explicit 410 (rather than deleting the routes) so a stale client gets a clear signal, as /contacts/discover does."""
+    return HTTPException(status_code=410, detail="Company research moved to the agents: Sourcing 1 finds and qualifies accounts, and Prospecting 1 finds their people.")
+
+
+async def _finish_batch(session, batch: SourcingBatch) -> None:
+    """The accounts are saved, and that's the end of it. Research and contacts come from the agents (Sourcing 1,
+    Prospecting 1), so adding or importing an account spends nothing on Apollo, Hunter or Claude."""
+    batch.status = "completed"
+    batch.processed_rows = batch.total_rows
     meta = dict(batch.meta or {})
-    meta["auto_started"] = True
     meta["requires_confirmation"] = False
-    meta["current_stage"] = "queued"
-    meta["progress_message"] = "Queued for enrichment"
+    meta["current_stage"] = "completed"
+    meta["progress_message"] = "Saved"
     batch.meta = meta
     batch.updated_at = datetime.utcnow()
     session.add(batch)
     await session.commit()
-    try:
-        from app.tasks.enrichment import icp_research_batch_task
-
-        icp_research_batch_task.delay(str(batch.id))
-    except Exception as exc:
-        batch.status = "failed"
-        batch.error_log = [*(batch.error_log or []), {"batch": str(batch.id), "error": str(exc)}]
-        batch.updated_at = datetime.utcnow()
-        session.add(batch)
-        await session.commit()
-        raise HTTPException(status_code=500, detail="Failed to queue batch enrichment") from exc
 
 
 async def _queue_batch_import(
@@ -1777,7 +1773,7 @@ async def confirm_batch_enrichment(
     if batch.status == "completed":
         return await _build_batch_read(session, batch)
     if batch.status == "awaiting_confirmation" and payload.force:
-        await _queue_batch_enrichment(session, batch)
+        await _finish_batch(session, batch)
         await session.refresh(batch)
     return await _build_batch_read(session, batch)
 
@@ -1791,7 +1787,7 @@ async def cancel_batch_enrichment(batch_id: UUID, _admin: CurrentUser, session: 
         raise HTTPException(status_code=403, detail="Admin access required")
     batch.status = "cancelled"
     meta = dict(batch.meta or {})
-    meta["progress_message"] = "Import kept without enrichment"
+    meta["progress_message"] = "Saved"
     meta["current_stage"] = "cancelled"
     batch.meta = meta
     batch.updated_at = datetime.utcnow()
@@ -1999,7 +1995,7 @@ async def create_manual_company(
                 "has_uploaded_verdicts": False,
                 "pass_auto": True,
                 "requires_confirmation": False,
-                "message": "Manual account added and queued for enrichment.",
+                "message": "Manual account added.",
             },
             "requires_confirmation": False,
             "auto_started": False,
@@ -2212,7 +2208,7 @@ async def create_manual_company(
                 "channel": company.marketing_channel,
             }],
         )
-    await _queue_batch_enrichment(session, batch)
+    await _finish_batch(session, batch)
     await session.refresh(batch)
     return await _build_batch_read(session, batch)
 
@@ -3281,156 +3277,28 @@ async def export_sourced_contacts(
 # ── Company Re-enrich ─────────────────────────────────────────────────────────
 
 @router.post("/companies/{company_id}/re-enrich")
-async def re_enrich_company(company_id: UUID, _user: CurrentUser, session: DBSession = None):
-    """Re-run the deep TAL / ICP research pipeline for a company."""
-    company = await session.get(Company, company_id)
-    if not company or not can_see_company(company, _user):
-        raise HTTPException(status_code=404, detail="Company not found")
-    authorize_company_edit(_user, company)
-    try:
-        from app.tasks.enrichment import icp_research_single_task
-
-        task = icp_research_single_task.delay(str(company_id), requested_by=str(_user.id))
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail="Failed to queue company re-enrichment") from exc
-    return {
-        "company_id": str(company_id),
-        "task_id": task.id,
-        "status": "queued",
-        "message": "Deep research re-enrichment started",
-    }
+async def re_enrich_company(company_id: UUID, _user: CurrentUser):
+    """RETIRED: research comes from the agents now."""
+    raise _research_moved()
 
 
 @router.post("/companies/bulk-icp-research")
-async def bulk_icp_research_companies(
-    unenriched_only: bool = Query(default=False, description="Only queue companies with no enriched_at timestamp"),
-    session: DBSession = None,
-    _: AdminUser = None,
-):
-    """Queue free ICP research (no Apollo/Hunter credits) for all sourced companies.
-
-    Uses existing DB contacts + web research + Claude analysis.
-    """
-    stmt = CompanyRepository.visible_to(_).where(
-        # NULL-safe: NULL enrichment_sources must PASS these exclusions
-        # (`NOT (NULL @> x)` is NULL and silently drops the row).
-        or_(
-            Company.enrichment_sources.is_(None),
-            and_(
-                ~Company.enrichment_sources.contains({"clickup_import": {}}),
-                ~Company.enrichment_sources.contains({"prospect_import_placeholder": {}}),
-            ),
-        ),
-    )
-    if unenriched_only:
-        stmt = stmt.where(Company.enriched_at.is_(None))
-
-    result = await session.execute(stmt)
-    companies = result.scalars().all()
-
-    try:
-        from app.tasks.enrichment import icp_research_free_task
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail="ICP research task not available") from exc
-
-    queued = 0
-    for company in companies:
-        try:
-            icp_research_free_task.delay(str(company.id), requested_by=str(_.id))
-            queued += 1
-        except Exception:
-            pass
-
-    return {
-        "queued": queued,
-        "total": len(companies),
-        "unenriched_only": unenriched_only,
-        "message": f"Queued {queued} companies for free ICP research (no Apollo/Hunter credits)",
-    }
+async def bulk_icp_research_companies(_: AdminUser = None):
+    """RETIRED: research comes from the agents now."""
+    raise _research_moved()
 
 
 @router.post("/companies/bulk-enrich")
-async def bulk_enrich_companies(
-    unenriched_only: bool = Query(default=False, description="Only queue companies with no enriched_at timestamp"),
-    session: DBSession = None,
-    _: AdminUser = None,
-):
-    """Queue ICP research for all (or unenriched-only) sourced companies.
-
-    Returns counts of how many tasks were queued and skipped.
-    """
-    stmt = CompanyRepository.visible_to(_).where(
-        # NULL-safe: NULL enrichment_sources must PASS these exclusions
-        # (`NOT (NULL @> x)` is NULL and silently drops the row).
-        or_(
-            Company.enrichment_sources.is_(None),
-            and_(
-                ~Company.enrichment_sources.contains({"clickup_import": {}}),
-                ~Company.enrichment_sources.contains({"prospect_import_placeholder": {}}),
-            ),
-        ),
-    )
-    if unenriched_only:
-        stmt = stmt.where(Company.enriched_at.is_(None))
-
-    result = await session.execute(stmt)
-    companies = result.scalars().all()
-
-    try:
-        from app.tasks.enrichment import icp_research_single_task
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail="Enrichment task not available") from exc
-
-    queued = 0
-    for company in companies:
-        try:
-            icp_research_single_task.delay(str(company.id), requested_by=str(_.id))
-            queued += 1
-        except Exception:
-            pass
-
-    return {
-        "queued": queued,
-        "total": len(companies),
-        "unenriched_only": unenriched_only,
-        "message": f"Queued {queued} companies for enrichment",
-    }
+async def bulk_enrich_companies(_: AdminUser = None):
+    """RETIRED: research comes from the agents now."""
+    raise _research_moved()
 
 
 @router.post("/companies/{company_id}/icp-research")
-async def icp_research_company(
-    company_id: UUID,
-    _user: CurrentUser,
-    session: DBSession = None,
-    free: bool = Query(default=False, description="Web search and Claude only: no Apollo or Hunter credits."),
-):
-    """Run the full ICP intelligence pipeline for a single company.
+async def icp_research_company(company_id: UUID, _user: CurrentUser):
+    """RETIRED: research comes from the agents now."""
+    raise _research_moved()
 
-    Uses web search, Apollo, website scraping, and Claude AI to produce
-    comprehensive ICP analysis with TAL filtering and intent scoring.
-    ``free=true`` runs the credit-free variant the bulk research uses (the
-    account's existing contacts, web research and Claude).
-    """
-    company = await session.get(Company, company_id)
-    if not company or not can_see_company(company, _user):
-        raise HTTPException(status_code=404, detail="Company not found")
-    authorize_company_edit(_user, company)
-    try:
-        from app.tasks.enrichment import icp_research_free_task, icp_research_single_task
-
-        # The research runs in the worker; it's credited to whoever asked, as work done in this request would be.
-        task = (icp_research_free_task if free else icp_research_single_task).delay(str(company_id), requested_by=str(_user.id))
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail="Failed to queue ICP research") from exc
-    return {
-        "company_id": str(company_id),
-        "task_id": task.id,
-        "status": "queued",
-        "message": "ICP intelligence research started — this takes 15-30 seconds per company",
-    }
-
-
-# ── Company Contacts ──────────────────────────────────────────────────────────
 
 @router.get("/companies/{company_id}/contacts", response_model=list[ContactRead])
 async def get_company_contacts(company_id: UUID, session: DBSession, current_user: CurrentUser):

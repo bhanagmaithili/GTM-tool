@@ -4,7 +4,7 @@ import uuid
 from dataclasses import replace
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
@@ -17,11 +17,8 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.accounts.repo import AccountFilters
 from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
-from gtm.modules.research import account as account_research_run
-from gtm.modules.research import budget as research_budget
-from gtm.modules.research import runs as research_runs
 from gtm.modules.research import views as research_views
-from gtm.modules.research.schemas import AccountResearchView, ResearchRun
+from gtm.modules.research.schemas import AccountResearchView
 from gtm.modules.accounts.schemas import (
     AccountDetail,
     AccountEngagement,
@@ -44,9 +41,9 @@ from gtm.modules.accounts.vocabulary import (
 )
 from gtm.platform.schemas import HistoryEntry
 from gtm.platform.auth import Actor, CurrentActor
-from gtm.platform.db import BackgroundSessions, DbSession
+from gtm.platform.db import DbSession
 from gtm.platform import access_log
-from gtm.platform.errors import Forbidden, NotFound, Unprocessable
+from gtm.platform.errors import Forbidden, Gone, NotFound, Unprocessable
 from gtm.platform.pagination import Page, Paging
 from gtm.platform.types import utc_now_naive
 
@@ -225,17 +222,9 @@ async def get_account_research(account_id: uuid.UUID, session: DbSession, _actor
     return await research_views.account(session, account_id)
 
 
-@router.post("/{account_id}/research", response_model=ResearchRun, status_code=202)
-async def start_account_research(
-    account_id: uuid.UUID, session: DbSession, actor: CurrentActor, background: BackgroundTasks, sessions: BackgroundSessions
-) -> ResearchRun:
-    """Research the account with Claude on the web, our CRM history and Beacon's knowledge (no Apollo or Hunter credits; about a
-    minute or two). A run already under way comes back instead of a second one."""
-    await service.ensure_can_edit(session, actor, account_id)
-    await research_budget.check(session, actor)
-    brief, new = await research_runs.start(session, "account", actor.user_id, account_id=account_id)
-    if new:
-        background.add_task(account_research_run.research, sessions, brief.id, account_id, actor)
-    return await research_views.run_view(session, brief)
+@router.post("/{account_id}/research", include_in_schema=False)
+async def account_research_moved(account_id: uuid.UUID, _actor: CurrentActor) -> None:
+    """Retired. An explicit 410, so a tab left open gets a clear message and starts no paid run."""
+    raise Gone("Account research moved to the agents: Sourcing 1 researches each account, and Intent 1 keeps its signals current.")
 
 
