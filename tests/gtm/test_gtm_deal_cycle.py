@@ -1051,6 +1051,7 @@ async def test_the_day_review_lists_it_all_and_asking_for_an_update_tells_the_ae
     review = await dayreview.build(db_session, NOW)
     row = next(item for item in review.deals if item.deal_id == deal.id)
     assert row.engagement.state == "cooling" and row.note["next_action"] == "Call Dana" and row.owner.name == "Ada"
+    assert row.last_activity_at.replace(tzinfo=None) == NOW - timedelta(days=29)  # The touch the tag read, not an older date on the deal.
     assert any(item.text == "Send the ROI" for item in review.commitments) and any(item.deal_id == deal.id for item in review.decisions) and any(item.text == "Old draft" for item in review.drafts)
     count, body = dayreview.digest(review)
     assert count >= 4 and "Cooling:" in body and "Send the ROI" in body

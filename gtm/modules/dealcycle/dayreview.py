@@ -41,7 +41,7 @@ async def build(session: AsyncSession, now: datetime) -> DayReview:
     listed = {deal_id: reading for deal_id, reading in readings.items() if momentum.tag_of(reading) in REVIEW_TAGS}
     states = {row.deal_id: row for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_(list(listed))))).all()}
     deals = [
-        ReviewDeal(deal_id=deal_id, deal_name=live[deal_id].name, stage_label=pipeline.label(live[deal_id].stage), owner=owner(live[deal_id]), engagement=reading.engagement, flags=reading.flags, note=states[deal_id].deal_note if deal_id in states else None, last_activity_at=live[deal_id].last_activity_at, update_asked_at=states[deal_id].update_asked_at if deal_id in states else None)
+        ReviewDeal(deal_id=deal_id, deal_name=live[deal_id].name, stage_label=pipeline.label(live[deal_id].stage), owner=owner(live[deal_id]), engagement=reading.engagement, flags=reading.flags, note=states[deal_id].deal_note if deal_id in states else None, last_activity_at=reading.engagement.last_touch_at or live[deal_id].last_activity_at, update_asked_at=states[deal_id].update_asked_at if deal_id in states else None)
         for deal_id, reading in listed.items()
     ]  # fmt: skip
     deals.sort(key=lambda row: (REVIEW_TAGS.index(row.engagement.state), row.deal_name))
