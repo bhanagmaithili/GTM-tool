@@ -8,8 +8,11 @@ and meeting analytics still counted it.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
+
+import pytest
 
 from app.clients import google_calendar
 from app.clients.google_calendar import CalendarEvent, _parse_event
@@ -175,3 +178,24 @@ def test_cancellation_for_an_unknown_event_creates_nothing(monkeypatch):
     stats, session = _run_cancel(monkeypatch, None, uuid4(), _cancelled())
     assert stats["meetings_created"] == 0
     assert session.added == []
+
+
+# ── sync: a rescheduled meeting the calendar moves ahead is on again ──────────
+
+NOW = datetime(2026, 11, 3, 16, 0)
+
+
+@pytest.mark.parametrize(
+    "status, moved_to, then, source",
+    [
+        ("rescheduled", NOW + timedelta(days=2), "scheduled", None),
+        ("rescheduled", NOW - timedelta(hours=1), "rescheduled", "manual"),
+        ("no_show", NOW + timedelta(days=2), "no_show", "manual"),
+        ("completed", NOW + timedelta(days=2), "completed", "manual"),
+    ],
+    ids=["moved ahead", "moved into the past", "a no-show keeps its outcome", "held keeps its outcome"],
+)
+def test_only_a_rescheduled_meeting_moved_ahead_goes_back_to_scheduled(status, moved_to, then, source):
+    meeting = SimpleNamespace(status=status, outcome_source="manual")
+    calendar_sync.reopen_if_moved_ahead(meeting, moved_to, NOW)
+    assert meeting.status == then and meeting.outcome_source == source
