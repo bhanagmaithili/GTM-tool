@@ -21,6 +21,14 @@ from tests.gtm.test_gtm_migration_studio import NOW, job, plan_of, queued_runs, 
 
 OLD = datetime(2026, 6, 1)
 
+@pytest.fixture(autouse=True)
+def _batches_of_ten(monkeypatch, request):
+    """Production sends one account per run. What these tests check is how a run of several behaves, which the code still handles."""
+    if "one_account" not in request.node.name:
+        monkeypatch.setattr("gtm.modules.migration.studio_jobs.PROSPECT_BATCH", 10)
+        monkeypatch.setattr("gtm.modules.migration.older_review.PROSPECT_BATCH", 10)
+
+
 
 @pytest.fixture
 def automatic(monkeypatch):

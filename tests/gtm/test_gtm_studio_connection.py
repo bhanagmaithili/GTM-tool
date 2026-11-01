@@ -119,7 +119,7 @@ async def test_settings_never_return_the_webhook(api, db_session):
     saved = await api.put("/api/v2/sourcing/settings/slots/prospecting", json={"webhook_url": WEBHOOK, "max_run_minutes": 40}, headers=admin)
     assert saved.status_code == 200 and "the-secret-key" not in saved.text and "abcd1234" not in saved.text
     row = next(item for item in saved.json()["slots"] if item["key"] == "prospecting")
-    assert row["webhook_set"] is True and row["webhook_hint"] == "…1234" and row["max_run_minutes"] == 40 and row["default_max_run_minutes"] == 20
+    assert row["webhook_set"] is True and row["webhook_hint"] == "…1234" and row["max_run_minutes"] == 40 and row["default_max_run_minutes"] == 10
     assert "the-secret-key" not in (await api.get("/api/v2/sourcing/settings", headers=admin)).text
     check = (await api.post("/api/v2/sourcing/settings/slots/prospecting/check", headers=admin)).json()
     assert check["ok"] is None and "format" in check["message"]
@@ -584,12 +584,12 @@ async def test_a_workflow_that_never_answers_tells_someone(db_session, studio):
     assert run.status == "no_result"
     sent = (await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "run.problem"))).all()
     assert any("sent no result" in (row.subject or "") for row in sent)
-    assert run.status == "no_result" and "20 minutes" in run.error
+    assert run.status == "no_result" and "10 minutes" in run.error
 
 
-def test_prospecting_gets_more_time_per_ten_accounts():
+def test_prospecting_gets_more_time_for_more_accounts():
     slot = StudioJobSlotRecord(key="prospecting", kind="workflow", enabled=True, schedule="")
     run = StudioRunRecord(request={"company_ids": [str(index) for index in range(25)]})
-    assert runs.max_minutes(slot, run) == 60
+    assert runs.max_minutes(slot, run) == 30
     run.request = {"company_id": "one"}
-    assert runs.max_minutes(slot, run) == 20
+    assert runs.max_minutes(slot, run) == 10
