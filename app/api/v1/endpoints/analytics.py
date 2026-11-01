@@ -635,7 +635,7 @@ async def _build_meeting_stage_gate(session, stage_settings, meetings=None):
     # A customer's call or a meeting a rep ignored isn't anyone's meeting to count, whatever its stage.
     from gtm.modules.meetings.work import hidden_ids
 
-    hidden = set((await session.scalars(hidden_ids())).all())
+    hidden = set((await session.execute(hidden_ids())).scalars().all())
 
     def gate(row) -> bool:
         if row.id in hidden:
