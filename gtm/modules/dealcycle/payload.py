@@ -33,7 +33,16 @@ _documents = table("deal_documents", column("deal_id", UUID(as_uuid=True)), colu
 
 
 def _iso(value: Any) -> str | None:
+    """Stored times are UTC with no zone, so they're sent saying so. A date is just a date."""
+    if isinstance(value, datetime):
+        return value.isoformat() + ("Z" if value.tzinfo is None else "")
     return value.isoformat() if value is not None else None
+
+
+def _on_the_invites_clock(value: datetime | None, zone: str | None) -> str | None:
+    """So the agent needn't work it out: told 10:30 and Asia/Kolkata, it wrote 10:30 IST when it's 16:00."""
+    known = zones.known_zone(zone)
+    return zones.in_zone(value, known).isoformat() if value is not None and known else None
 
 
 async def _team(session: AsyncSession, deal: DealRecord, rows: list[Any]) -> list[dict[str, Any]]:
@@ -55,7 +64,7 @@ async def _meetings(session: AsyncSession, deal: DealRecord) -> list[dict[str, A
         state = states.get(row.id)
         notes = (state.notes_text if state is not None else None) or row.raw_notes or row.ai_summary
         found.append({
-            "id": str(row.id), "title": row.title, "start": _iso(row.scheduled_at), "end": _iso(row.ends_at), "time_zone": row.time_zone, "status": row.status, "attendees": row.attendees if isinstance(row.attendees, list) else [],
+            "id": str(row.id), "title": row.title, "start": _iso(row.scheduled_at), "end": _iso(row.ends_at), "start_local": _on_the_invites_clock(row.scheduled_at, row.time_zone), "end_local": _on_the_invites_clock(row.ends_at, row.time_zone), "time_zone": row.time_zone, "status": row.status, "attendees": row.attendees if isinstance(row.attendees, list) else [],
             "notes_url": state.notes_url if state is not None else None, "notes": (notes or "")[:MAX_NOTES_CHARS] or None, "transcript": (notes or "")[:MAX_NOTES_CHARS] if state is not None and state.notes_source == "tldv" else None, "attachments": attachments,
         })  # fmt: skip
     return found
