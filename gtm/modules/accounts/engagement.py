@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import String, column, func, select, table
+from sqlalchemy import String, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +28,7 @@ from gtm.platform.types import utc_now_naive
 
 _contacts = table(
     "contacts", column("id", UUID), column("company_id", UUID), column("first_name", String), column("last_name", String),
-    column("title", String), column("persona", String), column("sequence_status", String),
+    column("title", String), column("persona", String), column("buying_role", String), column("prospect_status", String), column("sequence_status", String),
 )  # fmt: skip
 _deals = table("deals", column("id", UUID), column("company_id", UUID), column("deleted_at"))
 _activities = table("activities", column("id", UUID), column("type", String), column("contact_id", UUID), column("deal_id", UUID), column("created_by_id", UUID), column("created_at"))
@@ -36,6 +36,16 @@ _activities = table("activities", column("id", UUID), column("type", String), co
 TOUCHES = ("call", "email", "linkedin", "meeting", "whatsapp")
 RECENT, WINDOW = timedelta(days=14), timedelta(days=90)
 UNKNOWN = "unknown"
+# Every account needs these two (spec 20). Other roles show once someone's in them.
+REQUIRED_ROLES = ("economic_buyer", "champion")
+# Roles Prospecting 1 sets that the persona picklist doesn't have.
+AGENT_ROLES = {
+    "second_budget": ("Second budget", "Can fund it from another budget: revenue or presales"),
+    "signer": ("Signer", "Signs the contract: the CFO or CEO"),
+    "adjacent": ("Adjacent", "Near the buying group; a person approves them"),
+}
+# Someone a reviewer turned down, or who's kept out, isn't in the committee.
+_NOT_IN_COMMITTEE = ("rejected", "suppressed")
 
 
 def last_touch_subquery(account_column):
@@ -57,13 +67,17 @@ def last_touch_subquery(account_column):
 
 
 async def _committee(session: AsyncSession, account_id: uuid.UUID, people: dict[uuid.UUID, service.Tally]) -> tuple[list[CommitteeRole], int]:
-    """The account's prospects under their buying roles (the workspace's persona picklist), most engaged first."""
+    """The account's prospects under their buying roles, most engaged first: the role Prospecting 1 gave them, else their persona."""
     roles = {p.value: CommitteeRole(persona=p.value, label=p.label, hint=p.hint, people=[]) for p in await options(session, PROSPECT, "persona")}
+    for value, (label, hint) in AGENT_ROLES.items():
+        roles.setdefault(value, CommitteeRole(persona=value, label=label, hint=hint, people=[]))
     roles.setdefault(UNKNOWN, CommitteeRole(persona=UNKNOWN, label="Unknown", hint=None, people=[]))
-    found = (await session.execute(select(_contacts).where(_contacts.c.company_id == account_id))).all()
+    found = (await session.execute(
+        select(_contacts).where(_contacts.c.company_id == account_id, or_(_contacts.c.prospect_status.is_(None), _contacts.c.prospect_status.not_in(_NOT_IN_COMMITTEE)))
+    )).all()  # fmt: skip
     for person in found:
         seen = people.get(person.id, service.Tally())
-        roles.get(person.persona or UNKNOWN, roles[UNKNOWN]).people.append(
+        roles.get(person.buying_role or person.persona or UNKNOWN, roles[UNKNOWN]).people.append(
             CommitteeMember(
                 id=person.id, name=" ".join(p for p in (person.first_name, person.last_name) if p) or "Unnamed prospect", title=person.title,
                 seniority=seniority(person.title), rep_touches=seen.rep, responses=seen.client, last_touch_at=seen.last_at,
@@ -72,7 +86,7 @@ async def _committee(session: AsyncSession, account_id: uuid.UUID, people: dict[
         )
     for role in roles.values():
         role.people.sort(key=lambda member: (-member.responses, -member.rep_touches, member.name))
-    return list(roles.values()), len(found)
+    return [role for role in roles.values() if role.people or role.persona in (*REQUIRED_ROLES, UNKNOWN)], len(found)
 
 
 async def _relationships(session: AsyncSession, events: list[Event], now: datetime) -> list[Relationship]:
@@ -104,7 +118,7 @@ async def account_engagement(session: AsyncSession, account_id: uuid.UUID) -> Ac
     return AccountEngagement(
         engagement=await service.detail(session, found, now),
         committee=committee,
-        missing_roles=[role.persona for role in committee if role.persona != UNKNOWN and not role.people],
+        missing_roles=[role.persona for role in committee if role.persona in REQUIRED_ROLES and not role.people],
         prospects=prospects,
         untouched=sum(1 for role in committee for member in role.people if not member.rep_touches),
         relationships=await _relationships(session, found.events, now),

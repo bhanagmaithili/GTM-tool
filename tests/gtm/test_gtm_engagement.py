@@ -200,7 +200,7 @@ async def test_the_account_picture_reads_both_sides_per_person_and_who_knows_the
     assert (cara["name"], cara["seniority"], cara["rep_touches"], cara["responses"]) == ("Cara Fin", "exec", 1, 1)
     assert (chad["rep_touches"], chad["responses"]) == (4, 1)  # three unanswered calls, and the meeting they attended
     assert [person["name"] for person in roles["unknown"]["people"]] == ["Una Known"]
-    assert body["missing_roles"] == ["technical_evaluator"] and (body["prospects"], body["untouched"]) == (3, 1)
+    assert body["missing_roles"] == [] and (body["prospects"], body["untouched"]) == (3, 1)
     assert [r["person"]["name"] for r in body["relationships"]] == ["Ari AE", "Sam SDR"]
     engagement = body["engagement"]
     # Cara's reply is unanswered: a booked meeting doesn't answer it.
@@ -216,7 +216,7 @@ async def test_an_untouched_account_and_a_missing_one(api, db_session):
     body = await _get(api, token, f"/api/v2/accounts/{account}/engagement")
 
     assert body["engagement"]["state"] == "not_started" and body["relationships"] == [] and body["prospects"] == 0
-    assert set(body["missing_roles"]) == {"economic_buyer", "champion", "technical_evaluator"}
+    assert set(body["missing_roles"]) == {"economic_buyer", "champion"}
     assert (await api.get(f"/api/v2/accounts/{uuid.uuid4()}/engagement", headers=bearer(token))).status_code == 404
 
 
