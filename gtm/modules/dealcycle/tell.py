@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, String, Text, column, select, table
+from sqlalchemy import DateTime, String, Text, column, select, table, update
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +16,7 @@ from gtm.platform.identity import UserRecord
 
 _bell = table(
     "notifications", column("id", UUID(as_uuid=True)), column("user_id", UUID(as_uuid=True)), column("type", String), column("title", String), column("body", Text),
-    column("action_payload", JSONB), column("dedup_key", String), column("created_at", DateTime), column("updated_at", DateTime),
+    column("action_payload", JSONB), column("dedup_key", String), column("dismissed_at", DateTime), column("created_at", DateTime), column("updated_at", DateTime),
 )  # fmt: skip
 
 
@@ -32,6 +32,11 @@ async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, titl
     payload: dict[str, Any] = {"deal_id": str(deal_id)} if deal_id else {}
     await session.execute(_bell.insert().values(id=uuid.uuid4(), user_id=user_id, type=kind, title=title[:300], body=body, action_payload=payload, dedup_key=dedupe, created_at=now, updated_at=now))
     return True
+
+
+async def clear_bells(session: AsyncSession, dedupe_starts: str, now: datetime) -> None:
+    """They needn't look any more. An email that's gone has gone."""
+    await session.execute(update(_bell).where(_bell.c.dedup_key.startswith(dedupe_starts, autoescape=True), _bell.c.dismissed_at.is_(None)).values(dismissed_at=now, updated_at=now))
 
 
 async def nudge(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal: DealRecord | None, now: datetime, *, dedupe: str) -> None:

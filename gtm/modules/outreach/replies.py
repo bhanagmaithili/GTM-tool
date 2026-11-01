@@ -134,8 +134,8 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         raise StudioError("That reply has gone since this was queued.")
     sent = (await session.scalars(select(_d).where(_d.contact_id == contact_id, _d.sent_at.is_not(None)).order_by(_d.sent_at.desc()).limit(_THREAD_SHOWN))).all()
     data = {
-        "channel": "email", "reply_text": words, "subject": request.get("subject"), "from": request.get("from"), "received_at": request.get("received_at"),
-        "thread": [{"subject": draft.subject, "body": draft.body, "sent_at": draft.sent_at} for draft in reversed(sent)], "context": await context_service.for_contact(session, contact_id, now),
+        "channel": "email", "reply_text": words, "subject": request.get("subject"), "from": request.get("from"), "received_at": f"{request.get('received_at')}Z" if request.get("received_at") else None,
+        "thread": [{"subject": draft.subject, "body": draft.body, "sent_at": f"{draft.sent_at.isoformat()}Z"} for draft in reversed(sent)], "context": await context_service.for_contact(session, contact_id, now),
     }  # fmt: skip
     return {"mode": "reply", "channel": "email", "data": json.dumps(data, default=str)}
 
