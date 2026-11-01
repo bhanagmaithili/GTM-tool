@@ -321,6 +321,14 @@ def test_what_counts_as_abnormal(usage, counts, says):
     assert says in guards.abnormal(run, guards.DEFAULT_BUDGETS)
 
 
+@pytest.mark.parametrize("request_body", [{"watch_ids": [str(number) for number in range(25)]}, {"agency": [{"domain": f"{number}.com"} for number in range(25)]}])
+def test_an_intent_batch_counts_every_account_it_checked(request_body):
+    fine = StudioRunRecord(id=uuid.uuid4(), usage={"exa_searches": 69}, counts={}, request=request_body)
+    assert guards.abnormal(fine, guards.DEFAULT_BUDGETS) is None
+    too_many = StudioRunRecord(id=uuid.uuid4(), usage={"exa_searches": 201}, counts={}, request=request_body)
+    assert "201 Exa searches on 25 accounts" in guards.abnormal(too_many, guards.DEFAULT_BUDGETS)
+
+
 def test_ordinary_use_isnt_abnormal():
     run = StudioRunRecord(id=uuid.uuid4(), usage={"moltsets_records": 3000, "exa_searches": 50, "moltsets_phone_tokens": 3, "heyreach_actions": 0, "fullenrich_credits": 1200}, counts={"directors_sent": 2, "created": 4}, request={"company_ids": [str(number) for number in range(10)]})
     assert guards.abnormal(run, guards.DEFAULT_BUDGETS) is None

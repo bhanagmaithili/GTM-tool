@@ -90,7 +90,9 @@ def abnormal(run: StudioRunRecord, budgets: dict[str, int]) -> str | None:
     if number(usage.get(HEYREACH)) > budgets["heyreach_actions"]:
         return f"Run {run.id} used {number(usage.get(HEYREACH))} HeyReach actions, and none are allowed before go-live."
     per_account = counts.get("account_usage") if isinstance(counts.get("account_usage"), dict) else {}
-    accounts = len((run.request or {}).get("company_ids") or []) or 1
+    # Prospecting names its accounts in company_ids. Intent names them in watch_ids and agency.
+    request = run.request or {}
+    accounts = max(len(request.get(key) or []) for key in ("company_ids", "watch_ids", "agency")) or 1
     for company_id, used in per_account.items():
         if number(used.get(RECORDS)) > budgets["moltsets_records_per_account_stop"]:
             return f"Run {run.id} used {number(used.get(RECORDS))} MoltSets records on account {company_id}, over the line of {budgets['moltsets_records_per_account_stop']}."
