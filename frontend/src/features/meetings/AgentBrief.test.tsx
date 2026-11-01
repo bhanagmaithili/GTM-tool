@@ -24,12 +24,13 @@ describe("the Deal Assistant's brief on a meeting", () => {
     show(onDeal, view({
       highlights: "VP joining: lead with outcomes.", brief: "## Snapshot\nThe full text.", brief_at: "2026-11-01T10:00:00Z",
       attendees: [{ name: "Kim Ray", title: "VP Delivery", why: "Owns the budget", linkedin_url: "javascript:alert(1)" }],
-      answers: [{ question: "Which system?", answer: "Workday" }], prep: { objective: "Agree a pilot", who_to_bring: ["CTO", "Finance"] },
+      answers: [{ answer: "Workday", question: "Which system?" }, { reply: "Next quarter" }], prep: { objective: "Agree a pilot", who_to_bring: ["CTO", "Finance"] },
     })); // prettier-ignore
     expect(screen.getByText("VP joining: lead with outcomes.")).toBeInTheDocument();
     expect(screen.getByText("Kim Ray, VP Delivery").closest("a")).toBeNull(); // a link that isn't a web link stays plain text
     expect(screen.getByText(": Owns the budget")).toBeInTheDocument();
-    expect(screen.getByText("Which system?, Workday")).toBeInTheDocument();
+    expect(screen.getByText("Which system? Workday")).toBeInTheDocument();
+    expect(screen.getByText("Next quarter")).toBeInTheDocument();
     expect(screen.getByText("CTO; Finance")).toBeInTheDocument();
     expect(screen.queryByText(/Written before this meeting/)).not.toBeInTheDocument();
   });

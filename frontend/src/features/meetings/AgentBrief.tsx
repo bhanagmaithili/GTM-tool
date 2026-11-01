@@ -14,6 +14,11 @@ function say(value: unknown): string {
   return value === null || value === undefined ? "" : String(value);
 }
 
+/** Stored JSON sorts its keys, so a question and its answer are put back in that order. */
+function answerLine(item: Record<string, unknown>): string {
+  return item.answer ? [item.question, item.answer].map(say).filter(Boolean).join(" ") : say(item);
+}
+
 function Person({ person }: { person: Record<string, unknown> }) {
   const who = [person.name, person.title].filter((part) => typeof part === "string" && part).join(", ");
   const profile = safeUrl(person.linkedin_url ?? person.linkedin);
@@ -32,7 +37,7 @@ function Person({ person }: { person: Record<string, unknown> }) {
 }
 
 function Written({ view, current }: { view: DealCycleView; current: boolean }) {
-  const answers = (view.answers ?? []).map(say).filter(Boolean);
+  const answers = (view.answers ?? []).map(answerLine).filter(Boolean);
   const prep = Object.entries(view.prep ?? {}).filter(([, value]) => say(value));
   return (
     <CardBody className="flex flex-col gap-3 text-sm">
