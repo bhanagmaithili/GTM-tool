@@ -619,6 +619,34 @@ async def _wire_prospecting(session) -> None:
     await session.execute(text("UPDATE studio_job_slots SET studio_id = coalesce(studio_id, key), enabled = true, webhook_sealed = 'sealed' WHERE key = 'prospecting'"))
 
 
+async def test_replan_adds_an_account_that_has_its_domain_now_and_leaves_what_is_done(db_session):
+    admin = await confirmed(db_session)
+    finished = await _eligible_account(db_session, name="Finished Co")
+    waiting = await _eligible_account(db_session, name="Waiting Co")
+    await db_session.execute(text("UPDATE companies SET domain = 'waiting-co.unknown' WHERE id = :id"), {"id": waiting})
+    await tick(db_session, folder_of([]))
+    assert (await job(db_session, "M5")).status == "done"
+    assert await db_session.get(MigrationAccountPlanRecord, waiting) is None
+    done = await db_session.get(MigrationAccountPlanRecord, finished)
+    done.status = "done"
+    await db_session.execute(text("UPDATE companies SET domain = 'waiting-co.com' WHERE id = :id"), {"id": waiting})
+    await db_session.flush()
+
+    other = Actor(user_id=admin.user_id, email="annie@beacon.li", name="Annie", role="admin")
+    with pytest.raises(Forbidden, match="Rakesh"):
+        await service.replan(db_session, other, NOW)
+    await service.replan(db_session, admin, NOW)
+    assert (await job(db_session, "M5")).status == "not_started"
+    with pytest.raises(Conflict, match="already running"):
+        await service.replan(db_session, admin, NOW)
+    await tick(db_session, folder_of([]))
+
+    assert (await job(db_session, "M5")).status == "done"
+    db_session.expire_all()
+    assert (await db_session.get(MigrationAccountPlanRecord, waiting)).status == "planned"
+    assert (await db_session.get(MigrationAccountPlanRecord, finished)).status == "done"
+
+
 async def test_m7_only_queues_once_its_button_and_the_import_say_so_and_stops_if_the_import_is_undone(db_session):
     admin = await confirmed(db_session)
     await _eligible_account(db_session)

@@ -49126,6 +49126,28 @@
         ]
       }
     },
+    "/api/v2/migration/replan": {
+      "post": {
+        "description": "Rakesh only: eligibility looks again at accounts that have changed. What's done or under way stays.",
+        "operationId": "replan_migration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Replan Migration",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
     "/api/v2/migration/settings": {
       "put": {
         "operationId": "change_migration_settings",

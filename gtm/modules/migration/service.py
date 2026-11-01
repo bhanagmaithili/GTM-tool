@@ -248,6 +248,19 @@ async def resume(session: AsyncSession, actor: Actor, key: str, now: datetime) -
     return await overview(session, actor)
 
 
+async def replan(session: AsyncSession, actor: Actor, now: datetime) -> MigrationOverview:
+    """Rakesh only: eligibility runs again on the next tick, for accounts that have changed since, such as one that's just got its real domain. What's done or under way is left as it is."""
+    require_admin(actor)
+    if actor.email.lower() not in STUDIO_STARTERS:
+        raise Forbidden("Only Rakesh can start this.")
+    job = await session.get(_j, M5, with_for_update=True)
+    if job.status != DONE:
+        raise Conflict("Eligibility is already running, or it's stopped.")
+    job.status, job.counts, job.cursor, job.finished_at, job.updated_at = NOT_STARTED, {}, {}, None, now
+    await session.commit()
+    return await overview(session, actor)
+
+
 async def undo_batch(session: AsyncSession, actor: Actor, batch_id: uuid.UUID, now: datetime) -> MigrationOverview:
     require_admin(actor)
     await journal.undo(session, batch_id, actor.user_id, now)

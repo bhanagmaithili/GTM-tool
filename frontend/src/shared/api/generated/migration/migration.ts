@@ -1430,6 +1430,77 @@ export const useReleaseHeldAccounts = <TError = unknown,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Rakesh only: eligibility looks again at accounts that have changed. What's done or under way stays.
+ * @summary Replan Migration
+ */
+export const getReplanMigrationUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/replan`
+}
+
+export const replanMigration = async ( options?: RequestInit): Promise<MigrationOverview> => {
+  
+  return apiFetch<MigrationOverview>(getReplanMigrationUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getReplanMigrationMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replanMigration>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replanMigration>>, TError,void, TContext> => {
+
+const mutationKey = ['replanMigration'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replanMigration>>, void> = () => {
+          
+
+          return  replanMigration(requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplanMigrationMutationResult = NonNullable<Awaited<ReturnType<typeof replanMigration>>>
+    
+    export type ReplanMigrationMutationError = unknown
+
+    /**
+ * @summary Replan Migration
+ */
+export const useReplanMigration = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replanMigration>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replanMigration>>,
+        TError,
+        void,
+        TContext
+      > => {
+
+      const mutationOptions = getReplanMigrationMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Change Migration Settings
  */
 export const getChangeMigrationSettingsUrl = () => {

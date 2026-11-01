@@ -40,6 +40,12 @@ async def get_migration_estimate(session: DbSession, actor: CurrentActor, hold: 
     return await service.estimate_with(session, actor, hold)
 
 
+@router.post("/replan", response_model=MigrationOverview)
+async def replan_migration(session: DbSession, actor: CurrentActor) -> MigrationOverview:
+    """Rakesh only: eligibility looks again at accounts that have changed. What's done or under way stays."""
+    return await service.replan(session, actor, utc_now_naive())
+
+
 @router.post("/release-held", response_model=MigrationOverview)
 async def release_held_accounts(session: DbSession, actor: CurrentActor) -> MigrationOverview:
     """Rakesh only: Part 2. What was held goes to prospecting (spec 31.17)."""
