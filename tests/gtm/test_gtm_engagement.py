@@ -2,7 +2,9 @@
 prospect pictures, the thresholds, and the board's cache."""
 from __future__ import annotations
 
+import json
 import uuid
+from collections import Counter
 from datetime import timedelta
 
 from sqlalchemy import text
@@ -285,3 +287,75 @@ async def test_a_deal_sees_a_meeting_with_its_stakeholder_that_the_calendar_left
     prints = {row.deal_id: (int(row.n), int(row.v)) for row in await db_session.execute(store._FINGERPRINTS, {"ids": [platform, services], "types": list(store.TOUCH_TYPES)})}
     # What's kept is the fingerprint of the rows read, and it matches the database's own count.
     assert store._DEALS[platform][0] == prints[platform] and store._DEALS[services][0] == prints.get(services, (0, 0))
+
+
+async def test_a_deal_counts_its_accounts_people_not_a_teammate_or_another_accounts_contact(api, db_session):
+    now = utc_now_naive()
+    ago = lambda days: now - timedelta(days=days)  # noqa: E731
+    rep = await make_user(db_session, name="Rae Rep", email="rae@beacon.li")
+    hub = await make_account(db_session, name="Hub Co", domain="hub.example")
+    await db_session.execute(text("UPDATE companies SET additional_domains = CAST(:d AS jsonb) WHERE id = :id"), {"d": json.dumps(["hubgroup.example"]), "id": hub})
+    other = await make_account(db_session, name="Other Co", domain="other.example")
+    deal, sibling = await make_deal(db_session, hub, name="Hub - Beacon"), await make_deal(db_session, other, name="Other - Beacon")
+    buyer = await make_prospect(db_session, hub, first_name="Ana", last_name="Buyer", email="ana@hub.example")
+    teammate = await make_prospect(db_session, None, first_name="Tom", last_name="Mate", email="tom@beacon.li")  # added for collaboration
+    outsider = await make_prospect(db_session, other, first_name="Tess", last_name="Other", email="tess@other.example")  # her meeting was filed here
+    for person in (buyer, teammate, outsider):
+        await link_stakeholder(db_session, deal, person)
+    await link_stakeholder(db_session, sibling, outsider)
+
+    async def email(deal_id, contact_id, sender: str, recipient: str, days: float):
+        await add_activity(db_session, deal_id=deal_id, contact_id=contact_id, type="email", source="gmail", email_from=sender, email_to=recipient, created_at=ago(days))
+
+    await email(deal, buyer, "ana@hub.example", "rae@beacon.li", 3)  # theirs
+    await email(deal, buyer, "rae@beacon.li", "ana@hub.example", 4)  # ours
+    await email(deal, None, "rae@beacon.li", "kim@hub.example", 5)  # no contact on it: nothing says it isn't theirs
+    await email(deal, teammate, "reminder@tool.example", "tom@beacon.li", 1)  # a tool's notice to a teammate is no reply from the client
+    await email(deal, outsider, "tess@other.example", "rae@beacon.li", 2)  # filed here with her
+    await email(sibling, outsider, "tess@other.example", "rae@beacon.li", 2)  # filed on her own deal, reaching this one through her
+    both = [{"email": "tess@other.example", "contact_id": str(outsider)}, {"email": "tom@beacon.li", "contact_id": str(teammate)}]
+    meetings = {
+        "Hub demo": [{"email": "ANA@hub.example"}, {"email": "rae@beacon.li"}],  # a stakeholder, by email
+        "Hub intro": [{"email": "new@hubgroup.example"}],  # someone new on the account's other domain
+        "Other Co session": both,  # the calendar followed a teammate and her to this deal
+        "Linked by hand": both,  # but a person said so
+    }
+    for days, (title, attendees) in enumerate(meetings.items(), start=10):
+        await insert_row(db_session, "meetings", title=title, deal_id=deal, company_id=hub, scheduled_at=ago(days), attendees=attendees,
+                         manually_linked=title == "Linked by hand")  # fmt: skip
+    await db_session.commit()
+
+    found = await store.deal(db_session, deal, now)
+
+    tally = Counter((e.side, e.kind) for e in found.events)
+    assert tally == {("client", "reply"): 1, ("rep", "email_sent"): 2, ("client", "meeting"): 3, ("rep", "meeting"): 3}
+    assert {person for e in found.events for person in e.persons} == {buyer}
+    body = await _get(api, token_for(rep), f"/api/v2/deals/{deal}/engagement")
+    assert (body["rep_90d"], body["client_90d"], body["meetings_90d"]) == (5, 4, 3)
+    assert [person["name"] for person in body["people"]] == ["Ana Buyer"]
+    # The cache still sees the rows it read as the database counts them.
+    prints = {row.deal_id: (int(row.n), int(row.v)) for row in await db_session.execute(store._FINGERPRINTS, {"ids": [deal], "types": list(store.TOUCH_TYPES)})}
+    await store.deals(db_session, [deal], now)
+    assert store._DEALS[deal][0] == prints[deal]
+
+
+async def test_what_cannot_be_judged_still_counts_but_a_teammate_never_does(db_session):
+    now = utc_now_naive()
+    unresolved = await make_account(db_session, name="Fresh Co", domain="fresh.unknown")
+    fresh = await make_deal(db_session, unresolved, name="Fresh")
+    await insert_row(db_session, "meetings", title="Intro", deal_id=fresh, company_id=unresolved, scheduled_at=now - timedelta(days=3),
+                     attendees=[{"email": "who@elsewhere.example"}], manually_linked=False)  # fmt: skip
+    # A deal with no account: another account's contact can't be told from its own, a teammate still can.
+    loose = await make_deal(db_session, None, name="Loose")
+    stranger = await make_prospect(db_session, await make_account(db_session, name="Elsewhere"), email="sam@elsewhere.example")
+    teammate = await make_prospect(db_session, None, email="tom@beacon.li")
+    for person in (stranger, teammate):
+        await link_stakeholder(db_session, loose, person)
+    await add_activity(db_session, contact_id=stranger, type="email", source="gmail", email_from="sam@elsewhere.example", created_at=now - timedelta(days=2))
+    await add_activity(db_session, contact_id=teammate, type="email", source="gmail", email_from="reminder@tool.example", created_at=now - timedelta(days=1))
+    await db_session.commit()
+
+    found = await store.deals(db_session, [fresh, loose], now)
+
+    assert Counter((e.side, e.kind) for e in found[fresh].events) == {("client", "meeting"): 1, ("rep", "meeting"): 1}
+    assert [(e.side, e.kind, e.contact_id) for e in found[loose].events] == [("client", "reply", stranger)]

@@ -90,17 +90,19 @@ def _both(at: datetime, contact_id: uuid.UUID | None, activity_id: uuid.UUID | N
             Event(at, "client", "meeting", "meeting", contact_id, activity_id, meeting_id, rep_id, people)]  # fmt: skip
 
 
-def _attendees(raw: Any, emails: dict[str, uuid.UUID]) -> tuple[uuid.UUID, ...]:
-    """The client's people on the invite: by the calendar's match, else by their email."""
+def _attendees(raw: Any, emails: dict[str, uuid.UUID], allowed: frozenset[uuid.UUID] | None = None) -> tuple[uuid.UUID, ...]:
+    """The client's people on the invite: by the calendar's match, else by their email. With ``allowed``, only those:
+    the calendar matches a teammate or another account's contact just as well, and neither is the scope's client."""
     found: dict[uuid.UUID, None] = {}
     for attendee in raw if isinstance(raw, list) else []:
         if not isinstance(attendee, dict):
             continue
         try:
-            found[uuid.UUID(str(attendee["contact_id"]))] = None
+            person = uuid.UUID(str(attendee["contact_id"]))
         except (KeyError, TypeError, ValueError):
-            if (person := emails.get(str(attendee.get("email") or "").strip().lower())) is not None:
-                found[person] = None
+            person = emails.get(str(attendee.get("email") or "").strip().lower())
+        if person is not None and (allowed is None or person in allowed):
+            found[person] = None
     return tuple(found)
 
 
@@ -160,9 +162,10 @@ class Upcoming:
     at: datetime
 
 
-def from_meetings(rows: list[Any], now: datetime, emails: dict[str, uuid.UUID] | None = None) -> tuple[list[Event], list[Upcoming]]:
+def from_meetings(rows: list[Any], now: datetime, emails: dict[str, uuid.UUID] | None = None,
+                  allowed: frozenset[uuid.UUID] | None = None) -> tuple[list[Event], list[Upcoming]]:  # fmt: skip
     """Held meetings (both sides) and no-shows from the calendar, and the meetings still to come; ``emails`` (lowercased)
-    finds the scope's prospects on an invite the calendar didn't match."""
+    finds the scope's prospects on an invite the calendar didn't match, and ``allowed`` limits who is named on it."""
     events: list[Event] = []
     upcoming: list[Upcoming] = []
     emails = emails or {}
@@ -181,9 +184,9 @@ def from_meetings(rows: list[Any], now: datetime, emails: dict[str, uuid.UUID] |
             if status not in NOT_HELD:
                 upcoming.append(Upcoming(meeting.id, meeting.title or "Meeting", meeting.scheduled_at))
         elif status == NO_SHOW:
-            events.append(Event(meeting.scheduled_at, "client", "meeting", NO_SHOW, meeting_id=meeting.id, people=_attendees(meeting.attendees, emails)))
+            events.append(Event(meeting.scheduled_at, "client", "meeting", NO_SHOW, meeting_id=meeting.id, people=_attendees(meeting.attendees, emails, allowed)))
         elif status not in NOT_HELD:
-            people = _attendees(meeting.attendees, emails)
+            people = _attendees(meeting.attendees, emails, allowed)
             events += _both(meeting.scheduled_at, None, meeting_id=meeting.id, rep_id=meeting.owner_user_id, people=people)
     return events, sorted(upcoming, key=lambda meeting: meeting.at)
 

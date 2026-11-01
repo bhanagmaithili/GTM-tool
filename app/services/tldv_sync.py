@@ -21,6 +21,7 @@ from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.models.settings import WorkspaceSettings
 from app.services.call_levels import apply_auto_call_level
+from app.services.deal_linker import contact_fits_deal
 from app.services.internal_domains import get_internal_domains, is_internal_only
 from gtm.platform.domains import is_internal_address, is_test_prospect
 from app.services.tasks import refresh_system_tasks_for_entity
@@ -106,6 +107,8 @@ def _parse_dt(value: str | None) -> datetime | None:
 
 
 async def _ensure_deal_contact(session: AsyncSession, deal_id: UUID, contact_id: UUID) -> None:
+    if not await contact_fits_deal(session, deal_id, contact_id):
+        return
     existing = await session.execute(
         select(DealContact).where(
             DealContact.deal_id == deal_id,

@@ -32,7 +32,7 @@ from app.models.company import Company
 from app.models.meeting import Meeting
 from app.services.deal_linker import FREE_EMAIL_PROVIDERS
 from app.services.internal_domains import get_internal_domains
-from gtm.platform.domains import is_test_prospect
+from gtm.platform.domains import is_internal_address, is_test_prospect
 from app.services.tldv_sync import (
     _ensure_deal_contact,
     _match_company_from_domains,
@@ -98,7 +98,10 @@ async def _resolve_link(
         return None, None, []
 
     company = await _match_company_from_domains(session, domains)
-    contacts = await _match_contacts(session, emails)
+    # Only outside attendees steer the deal, as in the live ingest. A teammate is a contact and sits on deals for
+    # collaboration, so matching one would hand the meeting to whatever deal they are on, and then every other
+    # account's call they join would follow it (and add its contacts to that deal).
+    contacts = await _match_contacts(session, [email for email in emails if not is_internal_address(email, internal_domains)])
     contact_ids = [contact.id for contact in contacts if contact.id]
     deal = await _match_deal_from_contacts(session, contact_ids)
 
