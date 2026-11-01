@@ -50,6 +50,12 @@ function show(props: Partial<Parameters<typeof EngagementPanel>[0]> = {}) {
 }
 
 describe("EngagementPanel", () => {
+  it("says their touches are down in plain words", () => {
+    show({ detail: detail({ momentum: "down" }) });
+    expect(screen.getByText("Less from them")).toBeInTheDocument();
+    expect(screen.queryByText("Slowing")).not.toBeInTheDocument();
+  });
+
   it("shows the state, why, both sides' latest touch and the next meeting", () => {
     show();
     expect(screen.getByText("Waiting on us")).toBeInTheDocument();

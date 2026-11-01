@@ -14,13 +14,14 @@ function Side({ who, touch, none, now }: { who: string; touch: EngagementTouch |
   );
 }
 
-/** How a deal is going, as one chip: the state, with why and both sides' latest touch on hover. */
+/** Where we stand with this buyer, as one chip: the state, with what to do, why and both sides' latest touch on hover. */
 export function EngagementChip({ engagement, now }: { engagement: EngagementBrief | null | undefined; now: Date }) {
   if (!engagement) return null;
   const tone = stateTone(engagement.state);
   const tip = (
     <span className="flex max-w-80 flex-col gap-1.5">
-      <span className="font-medium">{engagement.reason}</span>
+      <span className="font-medium">{tone.action}</span>
+      <span>{engagement.reason}</span>
       <Side who="Us" touch={engagement.last_rep} none="nothing yet" now={now} />
       <Side who="Them" touch={engagement.last_client} none="nothing yet" now={now} />
       {engagement.next_meeting ? (
