@@ -3,10 +3,10 @@ import { AskZippy } from "@/features/zippy/AskZippy";
 import { formatDay } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
 
-/** Zippy on the meeting: prep, the debrief that updates the deal, and documents drafted from the meeting. */
+/** Zippy on the meeting. On a deal the Deal Assistant writes the minutes and documents, so Zippy offers to draft them only without one. */
 export function MeetingZippyMenu({ meeting: m, options }: { meeting: MeetingDetail; options: MeetingOptions | undefined }) {
   const people = m.attendees.filter((a) => !a.internal).map((a) => [a.name ?? a.email, a.title].filter(Boolean).join(", "));
-  const documents = (options?.zippy_documents ?? []).map((document) => ({
+  const documents = (m.deal ? [] : options?.zippy_documents ?? []).map((document) => ({
     label: document.label,
     request: (document.hint ?? document.label)
       .replace(/\{account\}/g, m.account?.name ?? "the account")

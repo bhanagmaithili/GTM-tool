@@ -7,7 +7,11 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import text
 
+from gtm.modules.dealcycle.models import DealStateRecord
+from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.meetings.levels import seniority, suggest_level
+from gtm.modules.research.models import ResearchBrief
+from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
 
@@ -58,7 +62,9 @@ async def test_filters_search_types_levels_prep_and_the_24_hour_review(api, db_s
     account = await make_account(db_session, name="Filter Co", assigned_to_id=me)
     deal = await make_deal(db_session, account, assigned_to_id=me)
     soon = utc_now_naive() + timedelta(hours=5)
-    briefed = await _meeting(db_session, "Briefed demo", scheduled_at=soon, company_id=account, deal_id=deal, meeting_type="demo", call_level="L2", pre_brief="Ready.")
+    briefed = await _meeting(db_session, "Briefed demo", scheduled_at=soon, company_id=account, deal_id=deal, meeting_type="demo", call_level="L2")
+    db_session.add(DealStateRecord(deal_id=deal, brief="Ready.", brief_at=utc_now_naive() + timedelta(minutes=1)))
+    await db_session.flush()
     unlinked = await _meeting(db_session, "No deal yet", scheduled_at=soon, company_id=account, owner_user_id=me,
                               attendees=[{"name": "Ana", "email": "ana@buyer.example"}])  # fmt: skip
 
@@ -74,6 +80,37 @@ async def test_filters_search_types_levels_prep_and_the_24_hour_review(api, db_s
     assert body["review_soon"] == 1
     assert {m["id"]: m["needs_review"] for m in body["items"]} == {str(briefed): False, str(unlinked): True}
     assert (await api.get("/api/v2/meetings?rep=nobody", headers=bearer(token_for(me, "ae")))).status_code == 400
+
+
+async def test_prep_counts_the_agents_brief_and_the_fallback_prep_not_what_older_tools_wrote(api, db_session):
+    me = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Prep Co", assigned_to_id=me)
+    now = utc_now_naive()
+    soon = now + timedelta(days=1)
+
+    async def on_a_deal(title, brief_at=None, **columns):
+        deal = await make_deal(db_session, account, assigned_to_id=me)
+        meeting = await _meeting(db_session, title, scheduled_at=soon, company_id=account, deal_id=deal, created_at=now, **columns)
+        if brief_at:
+            db_session.add(DealStateRecord(deal_id=deal, highlights="Who's coming.", brief_at=brief_at))
+        return meeting
+
+    written = await on_a_deal("Brief since booked", brief_at=now + timedelta(minutes=5))
+    earlier = await on_a_deal("Brief from an earlier meeting", brief_at=now - timedelta(days=3))
+    old = await on_a_deal("Only old tools", pre_brief="Old brief.", demo_strategy="Old story.", research_data={"executive_briefing": "Old intel."}, meeting_score=70)
+    fallback = await on_a_deal("Fallback prep")
+    db_session.add(ResearchBrief(kind="meeting", meeting_id=fallback, status="ready", content={"goal": "Agree a pilot."}))
+    await db_session.flush()
+
+    body = await _list(api, me)
+    assert {m["id"]: m["prep"] for m in body["items"]} == {
+        str(written): {"agent_brief": True, "researched": False},
+        str(earlier): {"agent_brief": False, "researched": False},
+        str(old): {"agent_brief": False, "researched": False},
+        str(fallback): {"agent_brief": False, "researched": True},
+    }
+    assert {m["id"] for m in (await _list(api, me, prep="ready"))["items"]} == {str(written), str(fallback)}
+    assert {m["id"] for m in (await _list(api, me, prep="missing"))["items"]} == {str(earlier), str(old)}
 
 
 async def test_a_meeting_shows_who_is_in_the_room_its_prep_its_outcome_and_the_earlier_ones(api, db_session):
@@ -103,13 +140,33 @@ async def test_a_meeting_shows_who_is_in_the_room_its_prep_its_outcome_and_the_e
     assert d["attendees"][0]["prospect_id"] == str(known) and d["attendees"][0]["title"] == "VP Professional Services"
     assert d["top_seniority"] == "exec" and d["external_count"] == 2
     assert d["level"]["suggestion"]["level"] == "L3" and d["level"]["suggestion"]["confidence"] == "high"
-    assert d["research"] is None and d["prep"]["intel"] is False and d["recording"]["follow_up_email_draft"] == "Hi Kim"
+    assert d["research"] is None and d["prep"] == {"agent_brief": False, "researched": False} and d["recording"]["follow_up_email_draft"] == "Hi Kim"
     assert d["join_url"] is None and d["recording_page"] == "https://tldv.io/app/meetings/abc" and d["has_recording"] is True
     assert d["outcome"]["notes"] == "They want a PoC." and d["outcome"]["score"] == 80 and d["outcome"]["next_steps"] == "Send the scope."
     assert [(p["id"], p["summary"]) for p in d["previous"]] == [(str(earlier), "Agreed to a demo.")]
     assert d["account_research"] == {"icp_analysis": {"beacon_angle": "Capacity"}}
     missing = await api.get(f"/api/v2/meetings/{account}", headers=bearer(token_for(me, "ae")))
     assert missing.status_code == 404
+
+
+async def test_the_research_tab_reads_what_the_agents_found_and_nothing_older(api, db_session):
+    me = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Agent Co", domain="agentco.example")
+    now = utc_now_naive()
+    meeting = await _meeting(db_session, "Agent demo", scheduled_at=now + timedelta(days=1), company_id=account, research_data={"executive_briefing": "Old intel."})
+    unlinked = await _meeting(db_session, "No account", scheduled_at=now + timedelta(days=1))
+    db_session.add(SourcingAccountRecord(company_name="Agent Co", domain="agentco.example", section="sales", company_id=account, motion="M1", lead_package="Implementation", is_test=False, status="backlog", research={"verdict": "Target", "icp_why": "Services heavy.", "personas": ["VP PS"], "internal_note": "not for agents"}))
+    db_session.add(IntentSignalRecord(company_id=account, domain="agentco.example", source="exa", type="hiring", polarity="positive", detail="Hiring a VP of Delivery", created_at=now - timedelta(days=1)))
+    db_session.add(IntentSignalRecord(company_id=account, domain="agentco.example", source="exa", type="news", polarity="positive", detail="Too long ago", created_at=now - timedelta(days=200)))
+    await db_session.flush()
+    headers = bearer(token_for(me, "ae"))
+
+    body = (await api.get(f"/api/v2/meetings/{meeting}/agent-research", headers=headers)).json()
+
+    assert body["research"] == {"verdict": "Target", "icp_why": "Services heavy."} and body["motion"] == "M1" and body["package"] == "Implementation" and body["personas"] == ["VP PS"]
+    assert [signal["detail"] for signal in body["signals"]] == ["Hiring a VP of Delivery"] and body["events"] == []
+    assert (await api.get(f"/api/v2/meetings/{unlinked}/agent-research", headers=headers)).json() == {"research": {}, "motion": None, "package": None, "personas": [], "signals": [], "events": []}
+    assert (await api.get(f"/api/v2/meetings/{account}/agent-research", headers=headers)).status_code == 404
 
 
 async def test_options_carry_the_outcome_flags_and_the_sop_guidance(api, db_session):

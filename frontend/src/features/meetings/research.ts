@@ -130,28 +130,6 @@ export function intent(research: Json, account: Json): { hiring: string[]; fundi
   return hiring.length || funding ? { hiring, funding } : null;
 }
 
-export interface FoundPerson {
-  name: string;
-  title: string | null;
-  email: string | null;
-  linkedin: string | null;
-}
-
-/** People Hunter found at the account (a flat list or {contacts: [...]}). */
-export function hunterPeople(account: Json, research: Json): FoundPerson[] {
-  const raw = account?.hunter_contacts ?? research?.hunter_contacts;
-  const people = Array.isArray(raw) ? raw : isObject(raw) ? list(raw.contacts) : [];
-  return people
-    .filter(isObject)
-    .map((person) => ({
-      name: [text(person.first_name), text(person.last_name)].filter(Boolean).join(" ") || text(person.name) || text(person.email) || "Unknown",
-      title: text(person.title) ?? text(person.position),
-      email: text(person.email) ?? text(person.value),
-      linkedin: safeUrl(person.linkedin_url) ?? safeUrl(person.linkedin),
-    }))
-    .slice(0, 6);
-}
-
 export function background(research: Json): { summary: string | null; founded: string | null; url: string | null } | null {
   const b = isObject(research?.company_background) ? research.company_background : null;
   if (!b) return null;

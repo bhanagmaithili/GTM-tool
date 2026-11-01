@@ -12,7 +12,7 @@ import { TalkSplit } from "./PastMeetingCard";
 import { recordingInsights } from "./research";
 import { errorText } from "./useMeetingActions";
 
-/** What tl;dv captured: the summary, who spoke, tl;dv's notes, the action items and risks, a follow-up draft and the
+/** What tl;dv captured: the summary, who spoke, tl;dv's notes, the action items and risks, a follow-up template and the
  * transcript. A calendar meeting shows its recording's; tl;dv's own copy of the call points back to the calendar meeting. */
 export function RecordingInsights({ meeting: m }: { meeting: MeetingDetail }) {
   const [opening, setOpening] = useState(false);
@@ -113,10 +113,11 @@ export function RecordingInsights({ meeting: m }: { meeting: MeetingDetail }) {
             </ul>
           </div>
         ) : null}
-        {insights?.followUp ? (
+        {/* On a deal the Deal Assistant writes the follow-up; this is only a template from the sync. */}
+        {insights?.followUp && !m.deal ? (
           <div className="rounded-md bg-surface-raised p-2.5">
             <div className="mb-1 flex items-center gap-2">
-              <p className="font-medium text-fg">Follow-up tl;dv drafted</p>
+              <p className="font-medium text-fg">A follow-up to start from</p>
               {to.length ? (
                 <Button asChild size="sm" className="ml-auto">
                   <a href={gmailDraft({ to, subject: `Following up: ${m.title}`, body: insights.followUp })} target="_blank" rel="noreferrer">

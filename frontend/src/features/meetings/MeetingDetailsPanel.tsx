@@ -88,7 +88,6 @@ export function MeetingDetailsPanel({ meeting: m, options, actions, canEdit, now
         {m.added_by ? <span className="text-fg-muted"> · {m.added_by.name}</span> : null}
         {m.added_at ? <span className="text-fg-subtle"> · {formatRelative(m.added_at, now)}</span> : null}
       </KeyValue>
-      <KeyValue label="Brief email">{m.prep.sent_at ? `Sent ${formatRelative(m.prep.sent_at, now)}` : "Not sent yet"}</KeyValue>
       {m.manually_linked ? <p className="mt-2 text-xs text-fg-subtle">Linked by hand: calendar sync leaves the account and deal alone.</p> : null}
       {m.source === "google_calendar" ? <p className="mt-1 text-xs text-fg-subtle">The time, title and join link come from Google Calendar; change them there.</p> : null}
     </dl>

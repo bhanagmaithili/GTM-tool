@@ -9,8 +9,8 @@ import type { InternalFilter, MeetingListState, PrepFilter } from "./useMeetingL
 
 const PREP = [
   { value: "", label: "Any prep" },
-  { value: "ready", label: "Brief or intel ready" },
-  { value: "missing", label: "No prep yet" },
+  { value: "ready", label: "Brief ready" },
+  { value: "missing", label: "No brief yet" },
   { value: "review", label: "No account or deal" },
 ];
 const INTERNAL = [

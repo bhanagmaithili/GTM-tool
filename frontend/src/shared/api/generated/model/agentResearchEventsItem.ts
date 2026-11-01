@@ -5,7 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-/**
- * When the pre-meeting email went to the rep.
- */
-export type MeetingPrepSentAt = string | null;
+export type AgentResearchEventsItem = { [key: string]: unknown };

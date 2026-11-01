@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { angle, competitors, hunterPeople, recordingInsights, safeUrl, stakeholders } from "./research";
+import { angle, competitors, recordingInsights, safeUrl, stakeholders } from "./research";
 
 describe("meeting research readers", () => {
   it("keeps only web links", () => {
@@ -22,10 +22,6 @@ describe("meeting research readers", () => {
   it("falls back from the meeting's snapshot to the account's ICP research", () => {
     expect(angle(null, { icp_analysis: { beacon_angle: "Capacity", pain_points: ["Slipped go-lives"] } })).toMatchObject({ angle: "Capacity", pains: ["Slipped go-lives"] });
     expect(angle({}, {})).toBeNull();
-  });
-
-  it("reads Hunter's people in either shape", () => {
-    expect(hunterPeople({ hunter_contacts: { contacts: [{ first_name: "Ana", last_name: "Diaz", position: "VP PS" }] } }, null)).toEqual([{ name: "Ana Diaz", title: "VP PS", email: null, linkedin: null }]);
   });
 
   it("turns a tl;dv transcript into speaker lines", () => {

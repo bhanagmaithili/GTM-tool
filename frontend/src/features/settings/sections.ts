@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarClock, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -22,7 +22,6 @@ export type SectionKey =
   | "events"
   | "sequences"
   | "knowledge"
-  | "meetings"
   | "reports"
   | "integrations"
   | "ai"
@@ -229,15 +228,6 @@ export const SECTIONS: SectionInfo[] = [
     keywords: "zippy knowledge documents sop playbook training manual bdr comp plan battlecards objections scripts personas google doc pdf brief context",
     access: "read",
     capability: "manage_knowledge",
-  },
-  {
-    key: "meetings",
-    label: "Meeting prep",
-    group: "AI & knowledge",
-    icon: CalendarClock,
-    summary: "Automatic pre-meeting briefs: when they're prepared and sent.",
-    keywords: "pre-meeting brief research prep automation demo strategy",
-    access: "read",
   },
   {
     key: "reports",

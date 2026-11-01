@@ -2,9 +2,9 @@
  * Bridge to the classic /api/v1 writes behind meetings.
  *
  * The classic server keeps the calendar locks (a manual link survives re-sync),
- * the duplicate check on create, the deal-contact linking, the call-level
- * classifier and the AI pipelines (web intel, briefs, stories, scoring). Each
- * function goes when its write moves to /api/v2 (docs/rewrite/PLAN.md §7.2).
+ * the duplicate check on create, the deal-contact linking and the call-level
+ * classifier. Each function goes when its write moves to /api/v2
+ * (docs/rewrite/PLAN.md §7.2).
  */
 import { apiFetch } from "./http";
 
@@ -66,31 +66,4 @@ export function setCallLevel(meetingId: string, level: string | null) {
 /** A short-lived signed link to the tl;dv recording, fetched at click time. */
 export function recordingUrl(meetingId: string) {
   return apiFetch<{ url?: string | null }>(`/api/v1/meetings/${meetingId}/recording-url`);
-}
-
-/** Web intel: the website, news, Hunter, signals, competitors, attendee intel and an AI briefing. */
-export function runIntel(meetingId: string) {
-  return apiFetch<Record<string, unknown>>(`/api/v1/meetings/${meetingId}/intelligence`, { method: "POST" });
-}
-
-/** What's missing from the account's research, without running anything. */
-export function researchGaps(meetingId: string) {
-  return apiFetch<{ gaps?: Array<string | { key?: string; label?: string }> } | Array<string | { key?: string; label?: string }>>(
-    `/api/v1/meetings/${meetingId}/research-gaps`,
-  );
-}
-
-/** Fetches only the missing research pieces. */
-export function researchMore(meetingId: string) {
-  return apiFetch<Record<string, unknown>>(`/api/v1/meetings/${meetingId}/research-more`, { method: "POST" });
-}
-
-/** The demo story: opening hook, discovery question, story lineup, differentiation, objections, next step. */
-export function writeStory(meetingId: string) {
-  return apiFetch<Record<string, unknown>>(`/api/v1/meetings/${meetingId}/demo-strategy`, { method: "POST" });
-}
-
-/** The AI pre-meeting brief. */
-export function writeBrief(meetingId: string) {
-  return apiFetch<{ pre_brief?: string }>(`/api/v1/meetings/${meetingId}/pre-brief`, { method: "POST" });
 }
