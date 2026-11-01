@@ -226,6 +226,20 @@ async def test_my_inbox_panel_leaves_out_alerts_a_panel_here_already_lists(api, 
     assert titles == {"Reply to a teammate's prospect", "Teammate's lead", "Recording couldn't be written out", "Update asked for"}
 
 
+async def test_a_lead_shows_once_when_i_am_both_its_ae_and_its_sdr(api, db_session):
+    me = await make_user(db_session, role="ae")
+    now = utc_now_naive()
+    both = await make_account(db_session, name="Both Roles Co")
+    other = await make_account(db_session, name="One Role Co")
+    await make_prospect(db_session, both, first_name="Ada", last_name="Quinn")
+    for account, role in ((both, "ae"), (both, "sdr"), (other, "ae")):
+        await insert_row(db_session, "marketing_assignment_reminders", company_id=account, user_id=me, role=role, assigned_at=now - timedelta(hours=2), remind_at=now + timedelta(hours=22), status="pending")
+
+    leads = (await _my_day(api, me, "ae")).json()["new_leads"]
+
+    assert sorted(lead["account"]["name"] for lead in leads) == ["Both Roles Co", "One Role Co"]
+
+
 async def test_a_booked_meeting_asks_to_open_the_deal_it_already_has_rather_than_create_one(api, db_session):
     me = await make_user(db_session, role="sdr")
     now = utc_now_naive()
