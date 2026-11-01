@@ -61,11 +61,6 @@ def test_everyone_else_at_beacon_stays_ours():
     assert not is_internal_address("buyer@acme.com", INTERNAL) and not is_ours("buyer@acme.com")
 
 
-def test_beaconai_is_already_outside_with_no_exception():
-    assert not is_ours("tester@beaconai.co") and not is_internal_address("tester@beaconai.co", INTERNAL)
-    assert not personal_email_sync._is_internal_address("tester@beaconai.co", "beacon.li")
-
-
 def test_an_untagged_answer_is_put_back_on_the_address_it_answers():
     assert reply_sender("tester@beacon.li", TESTER) == TESTER
     assert reply_sender(" Tester@Beacon.li ", "tester+tp2@beacon.li") == "tester+tp2@beacon.li"

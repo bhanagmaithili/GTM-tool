@@ -29,6 +29,7 @@ from app.repositories.base import BaseRepository
 from app.services.business_days import business_days_between
 from app.services.deal_activity import engagement_only
 from app.services.deal_flags import compute_deal_flags
+from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.platform.domains import is_test_prospect
 
 
@@ -258,7 +259,7 @@ class DealRepository(BaseRepository[Deal]):
             return False
         domain = cls._email_domain(value)
         shared_domain = cls._email_domain(settings.GMAIL_SHARED_INBOX)
-        return bool(domain and domain in {"beacon.li", shared_domain})
+        return bool(domain and (domain == shared_domain or domain in BEACON_SENDING_DOMAINS))
 
     @classmethod
     def _is_seller_touch(cls, row) -> bool:

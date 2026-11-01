@@ -1,7 +1,7 @@
 """Whose an email address is: Beacon's own domains, and the bulk senders that are nobody's conversation.
 
-beacon.li is the team's mail; beaconli.com, beaconli.co (any beaconli.*) are the outreach domains
-Instantly sends from; the team's shared inbox counts too. Engagement reads this one rule, so an email
+beacon.li is the team's mail; beaconli.com, beaconli.co (any beaconli.*) and beaconai.co are the outreach
+domains reps rotate through; the team's shared inbox counts too. Engagement reads this one rule, so an email
 from any of them is our side of the conversation wherever it's counted.
 
 The one exception is a test prospect: a beacon.li address tagged +testprospect, +testprospect2 or +tp1, so a
@@ -16,7 +16,7 @@ from collections.abc import Collection
 
 from gtm.platform.config import get_settings
 
-OUR_DOMAINS = frozenset({"beacon.li", "beaconli.com", "beaconli.co"})
+OUR_DOMAINS = frozenset({"beacon.li", "beaconli.com", "beaconli.co", "beaconai.co"})
 TEST_PROSPECT_DOMAIN = "beacon.li"
 _TEST_TAGS = r"\+(?:testprospect[0-9]*|tp[0-9]+)"
 # The same rule for a database's regular expressions.

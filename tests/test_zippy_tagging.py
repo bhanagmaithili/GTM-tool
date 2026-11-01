@@ -14,7 +14,7 @@ from app.services.zippy_tagging import (
 
 
 def test_all_three_sending_domains_are_known():
-    assert BEACON_SENDING_DOMAINS == {"beacon.li", "beaconli.co", "beaconli.com"}
+    assert BEACON_SENDING_DOMAINS == {"beacon.li", "beaconli.co", "beaconli.com", "beaconai.co"}
 
 
 def test_plain_zippy_mailbox_is_tagged():
