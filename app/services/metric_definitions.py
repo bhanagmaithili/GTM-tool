@@ -86,7 +86,7 @@ def workspace_today(tz: ZoneInfo, now_utc: Optional[datetime] = None) -> date:
 
 # Instantly cold-outreach lookalike domains — unattributed sends on them are
 # campaign traffic.
-INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com"})
+INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com", "beaconai.co"})
 
 # Statuses of a manual "Log Email" entry that record a SEND. The dialog also
 # logs outcomes ("replied", "no_response", "meeting_booked") of mail sent earlier.
@@ -243,8 +243,8 @@ def email_out_bucket(row) -> Optional[Literal["manual", "instantly"]]:
         - source personal_email_sync (rep's own inbox)
         - source gmail_sync (shared Zippy inbox)
         - Zippy in CC/BCC, plain or zippy+<deal-alias> form
-    5. Otherwise, the beaconli.com/.co cold-outreach domains default to
-       Instantly; a bare @beacon.li row with no signal is not counted.
+    5. Otherwise, the beaconli.com/.co and beaconai.co cold-outreach domains
+       default to Instantly; a bare @beacon.li row with no signal is not counted.
     """
     source = str(getattr(row, "source", None) or "").strip().lower()
     external_source = str(getattr(row, "external_source", None) or "").strip().lower()

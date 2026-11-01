@@ -41,6 +41,7 @@ from app.services.meddpicc_updates import (
 )
 from app.services.task_codes import CODE_TO_ACTION, LLM_CODES
 from app.services.task_signals import _stage_reached
+from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.platform.domains import is_test_prospect
 
 logger = logging.getLogger(__name__)
@@ -199,7 +200,7 @@ def _activity_snippet(activity: Activity) -> str:
 
 
 def _internal_domains() -> set[str]:
-    domains = {"beacon.li"}
+    domains = set(BEACON_SENDING_DOMAINS)
     shared_inbox = (settings.GMAIL_SHARED_INBOX or "").strip().lower()
     if "@" in shared_inbox:
         domains.add(shared_inbox.split("@", 1)[1])

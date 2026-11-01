@@ -29,8 +29,8 @@ from sqlalchemy.types import DateTime
 
 from gtm.platform.domains import is_test_prospect
 
-SENDING_DOMAINS = frozenset({"beacon.li", "beaconli.co", "beaconli.com"})
-INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com"})
+SENDING_DOMAINS = frozenset({"beacon.li", "beaconli.co", "beaconli.com", "beaconai.co"})
+INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com", "beaconai.co"})
 MANUAL_LOG_SEND_STATUSES = frozenset({"", "sent"})
 _ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
 _SUBJECT_PREFIX = re.compile(r"^\s*(?:re|fw|fwd)\s*:\s*", re.IGNORECASE)

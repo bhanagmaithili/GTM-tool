@@ -34,6 +34,7 @@ from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.services.call_levels import apply_auto_call_level
 from app.services.tldv_sync import is_multi_party_event
+from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.platform.domains import is_test_prospect, mailbox_of
 
 logger = logging.getLogger(__name__)
@@ -119,13 +120,16 @@ def _infer_meeting_type(title: str) -> str:
     return "discovery"
 
 
+def _is_outside(email: str, user_email: str) -> bool:
+    """Someone other than this user who isn't on any domain we send from. A test prospect always is."""
+    if email.lower().strip() == user_email.lower().strip():
+        return False
+    domain = _domain_from_email(email)
+    return is_test_prospect(email) or (domain != _domain_from_email(user_email) and domain not in BEACON_SENDING_DOMAINS)
+
+
 def _is_internal_meeting(attendee_emails: list[str], user_email: str) -> bool:
-    user_domain = _domain_from_email(user_email)
-    external = [
-        email for email in attendee_emails
-        if email and email.lower().strip() != user_email.lower().strip() and (is_test_prospect(email) or _domain_from_email(email) != user_domain)
-    ]
-    return len(external) == 0
+    return not any(email and _is_outside(email, user_email) for email in attendee_emails)
 
 
 def _response_of(email: str, responses: dict[str, str]) -> str | None:
@@ -239,7 +243,6 @@ async def sync_calendar_events(
             contact_email_map[row.email.lower().strip()] = row.id
         contact_company_map[row.id] = row.company_id
 
-    user_domain = _domain_from_email(user_email)
 
     deal_rows = (await session.execute(
         select(Deal.id, Deal.company_id, Deal.stage)
@@ -256,10 +259,7 @@ async def sync_calendar_events(
                 stats["skipped"] += 1
                 continue
 
-            external_attendees = [
-                e for e in event.attendee_emails
-                if e != user_email and (is_test_prospect(e) or _domain_from_email(e) != user_domain)
-            ]
+            external_attendees = [e for e in event.attendee_emails if _is_outside(e, user_email)]
 
             # Three or more outside companies in the room means this is an
             # event, not an account meeting — record it, but never guess an
