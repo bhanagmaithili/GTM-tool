@@ -14,6 +14,7 @@ from gtm.modules.dealcycle.vocabulary import (
     AE_STEPS, BELL_NUDGE, DOC_READY, ITEM_COMMITMENT, ITEM_DRAFT, ITEM_LABELS, ITEM_NOTES, ITEM_QUALIFIED, ITEM_TAG, LADDER_TAGS, MISSING, OPEN, OPEN_DRAFTS, PROSPECT,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.meetings.work import hidden_ids
 
 _r = ReminderRecord
 PRE_MEETING_KEYS = ("deal.intro_email", "deal.thanks_answers", "deal.followup_not_accepted", "deal.followup_accepted", "deal.reschedule_confirm", "deal.reschedule_options", "deal.cancelled")
@@ -41,7 +42,7 @@ async def _open_items(session: AsyncSession) -> dict[tuple[str, str], dict[str, 
         items[(ITEM_DRAFT, str(row.id))] = {"deal_id": row.deal_id, "label": f"Document waiting: {row.title}", "pre": False, "from": row.updated_at}
     for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.qualified_status == "pending"))).all():
         items[(ITEM_QUALIFIED, str(row.deal_id))] = {"deal_id": row.deal_id, "label": ITEM_LABELS[ITEM_QUALIFIED], "pre": False, "from": row.updated_at}
-    for row in (await session.scalars(select(MeetingStateRecord).where(MeetingStateRecord.notes_state == MISSING))).all():
+    for row in (await session.scalars(select(MeetingStateRecord).where(MeetingStateRecord.notes_state == MISSING, MeetingStateRecord.meeting_id.not_in(hidden_ids())))).all():
         items[(ITEM_NOTES, str(row.meeting_id))] = {"deal_id": row.deal_id, "label": ITEM_LABELS[ITEM_NOTES], "pre": False, "from": row.ends_at}
     return items
 

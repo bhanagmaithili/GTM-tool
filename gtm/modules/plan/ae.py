@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.plan.calendar import Span, fiscal_year_of, month_of, months_in, next_quarter, quarter_of, quarters_of
+from gtm.modules.meetings.work import hidden_ids
 from gtm.modules.plan.first_meetings import Context, in_month, local_day
 from gtm.modules.plan.schemas import AeCard, AeDeal, FirstMeeting, PlanSettings
 from gtm.modules.plan.sdr import gate, measure
@@ -124,7 +125,7 @@ async def follow_ups(session: AsyncSession, settings: PlanSettings, start: datet
         select(m.c.id, m.c.scheduled_at, m.c.meeting_type, m.c.deal_id, m.c.raw_notes, m.c.next_steps, m.c.updated_at, d.c.next_step_updated_at,
                func.coalesce(d.c.assigned_to_id, c.c.assigned_to_id, m.c.owner_user_id).label("ae"))
         .select_from(m.outerjoin(d, d.c.id == m.c.deal_id).outerjoin(c, c.c.id == m.c.company_id))
-        .where(m.c.status == "completed", func.coalesce(m.c.is_internal, False).is_(False), m.c.scheduled_at >= start, m.c.scheduled_at < end)
+        .where(m.c.status == "completed", func.coalesce(m.c.is_internal, False).is_(False), m.c.id.not_in(hidden_ids()), m.c.scheduled_at >= start, m.c.scheduled_at < end)
     )).all()  # fmt: skip
     window = timedelta(hours=settings.ae.follow_up_hours)
     moves: dict[uuid.UUID, list[datetime]] = defaultdict(list)

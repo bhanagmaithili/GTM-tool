@@ -9,6 +9,7 @@ import type { MeetingAttendee } from './meetingAttendee';
 import type { MeetingListItemCallLevel } from './meetingListItemCallLevel';
 import type { MeetingListItemDeal } from './meetingListItemDeal';
 import type { MeetingListItemHeldFrom } from './meetingListItemHeldFrom';
+import type { MeetingListItemHidden } from './meetingListItemHidden';
 import type { MeetingListItemJoinUrl } from './meetingListItemJoinUrl';
 import type { MeetingPrep } from './meetingPrep';
 import type { MeetingListItemRep } from './meetingListItemRep';
@@ -29,6 +30,8 @@ export interface MeetingListItem {
   has_recording: boolean;
   /** Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it. */
   held_from?: MeetingListItemHeldFrom;
+  /** Set when it isn't work: lists leave these out unless asked. */
+  hidden?: MeetingListItemHidden;
   id: string;
   internal: boolean;
   join_url: MeetingListItemJoinUrl;

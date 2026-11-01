@@ -225,7 +225,7 @@ export function MyDayPage() {
           </div>
           <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
             <Panel title="Today's meetings" count={d.meetings.length} className="order-1">
-              <MeetingsToday meetings={d.meetings} now={now} />
+              <MeetingsToday meetings={d.meetings} now={now} canAct={canAct} />
             </Panel>
             {d.to_close.length ? (
               <Panel title="Log what happened" count={d.to_close.length} className="order-1">
