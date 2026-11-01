@@ -19381,6 +19381,7 @@
             ]
           },
           "has_brief": {
+            "description": "The Deal Assistant has written a brief on this meeting's deal.",
             "title": "Has Brief",
             "type": "boolean"
           },

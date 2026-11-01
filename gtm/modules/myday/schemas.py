@@ -52,7 +52,7 @@ class Meeting(BaseModel):
     account: Ref | None
     deal: Ref | None
     url: str | None
-    has_brief: bool
+    has_brief: bool = Field(description="The Deal Assistant has written a brief on this meeting's deal.")
 
 
 class DealAttention(BaseModel):

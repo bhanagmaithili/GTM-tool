@@ -33,8 +33,9 @@ _meetings = table(
     "meetings",
     column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
     column("status", String), column("meeting_type", String), column("call_level", String), column("meeting_url", Text),
-    column("pre_brief", Text), column("owner_user_id", UUID), column("is_internal", Boolean), column("external_source", String),
+    column("owner_user_id", UUID), column("is_internal", Boolean), column("external_source", String),
 )  # fmt: skip
+_deal_state = table("deal_cycle_state", column("deal_id", UUID), column("brief", Text))
 _activities = table(
     "activities",
     column("id", UUID), column("contact_id", UUID), column("deal_id", UUID), column("type", String), column("source", String),
@@ -134,9 +135,10 @@ def my_deal_ids(me: uuid.UUID):
 def _meeting_rows(*where):
     m = _meetings
     return (
-        select(m, companies.c.name.label("account_name"), _deals.c.name.label("deal_name"))
+        select(m, companies.c.name.label("account_name"), _deals.c.name.label("deal_name"), _deal_state.c.brief.label("deal_brief"))
         .outerjoin(companies, companies.c.id == m.c.company_id)
         .outerjoin(_deals, _deals.c.id == m.c.deal_id)
+        .outerjoin(_deal_state, _deal_state.c.deal_id == m.c.deal_id)
         .where(m.c.is_internal.is_not(True), *where)
     )
 
@@ -147,7 +149,7 @@ def _to_meeting(r: Any) -> Meeting:
         account=Ref(id=r.company_id, name=r.account_name) if r.company_id and r.account_name else None,
         deal=Ref(id=r.deal_id, name=r.deal_name) if r.deal_id and r.deal_name else None,
         # tl;dv keeps its recording page in meeting_url, not a link to join.
-        url=None if r.external_source == "tldv" else r.meeting_url, has_brief=bool((r.pre_brief or "").strip()),
+        url=None if r.external_source == "tldv" else r.meeting_url, has_brief=bool(r.deal_name and (r.deal_brief or "").strip()),
     )  # fmt: skip
 
 

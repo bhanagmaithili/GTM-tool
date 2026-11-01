@@ -110,8 +110,9 @@ async def test_todays_meetings_are_the_external_ones_i_own_or_that_are_on_my_dea
         values = {"manually_linked": False, "scheduled_at": later, "company_id": account, "owner_user_id": me, **columns}
         return await insert_row(db_session, "meetings", title=title, **values)
 
-    await meeting("Discovery", pre_brief="Their CFO joins", meeting_url="https://meet.example/abc")
+    await meeting("Discovery", pre_brief="An old brief", meeting_url="https://meet.example/abc")
     await meeting("Demo", owner_user_id=other, deal_id=deal, scheduled_at=later - timedelta(minutes=1))
+    await db_session.execute(text("INSERT INTO deal_cycle_state (deal_id, brief) VALUES (:deal, 'Their CFO joins')"), {"deal": deal})
     await meeting("Internal sync", is_internal=True)
     await meeting("Cancelled", status="cancelled")
     await meeting("Tomorrow", scheduled_at=day.end + timedelta(hours=1))
@@ -120,8 +121,8 @@ async def test_todays_meetings_are_the_external_ones_i_own_or_that_are_on_my_dea
     body = (await _my_day(api, me, "ae")).json()
 
     assert [m["title"] for m in body["meetings"]] == ["Demo", "Discovery"] and body["counts"]["meetings"] == 2
-    assert body["meetings"][0]["deal"] == {"id": str(deal), "name": "Meet Co - Beacon"}
-    assert body["meetings"][1]["has_brief"] is True and body["meetings"][1]["url"] == "https://meet.example/abc"
+    assert body["meetings"][0]["deal"] == {"id": str(deal), "name": "Meet Co - Beacon"} and body["meetings"][0]["has_brief"] is True
+    assert body["meetings"][1]["has_brief"] is False and body["meetings"][1]["url"] == "https://meet.example/abc"
 
 
 async def test_new_leads_unanswered_replies_and_decisions_waiting_on_me(api, db_session):
