@@ -14,6 +14,7 @@ from sqlalchemy import and_, func, or_, select
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.analytics.vocabulary import load_stages
+from gtm.modules.dealcycle.vocabulary import NO_MOMENTUM_STAGES
 from gtm.modules.deals.board import board, today_in
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.filters import DealFilters
@@ -66,6 +67,9 @@ async def _deals(session, me: uuid.UUID, tz: str, now) -> list[DealAttention]:
     ranked = []
     for card in cards:
         reasons = _reasons(card, now)
+        # Reprospect and Marketing leads carry no marker: on those, only a client waiting on us asks for a move.
+        if card.stage in NO_MOMENTUM_STAGES:
+            reasons = [reason for reason in reasons if reason == "waiting_on_us"]
         if reasons:
             ranked.append((min(REASON_ORDER.index(r) for r in reasons), card, reasons))
     ranked.sort(key=lambda item: (item[0], -(item[1].value or 0)))

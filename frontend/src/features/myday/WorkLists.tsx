@@ -131,7 +131,7 @@ const REASONS: Record<string, { label: (d: DealAttention) => string; color: TagC
   next_step_overdue: { label: () => "Next step overdue", color: "red" },
   no_next_step: { label: () => "No next step", color: "amber" },
   stalled: {
-    label: (d) => `Stalled · ${d.days_in_stage}d in stage`,
+    label: (d) => `Over stage limit · ${d.days_in_stage}d in stage`,
     color: "amber",
   },
   no_touch: { label: () => "No touch in 14+ days", color: "gray" },

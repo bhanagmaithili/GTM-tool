@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from gtm.platform.clock import local_day
 from gtm.platform.types import utc_now_naive
-from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
+from tests.gtm.factories import add_activity, bearer, insert_row, link_stakeholder, make_account, make_deal, make_prospect, make_user, token_for
 
 
 async def _my_day(api, user, role="sdr", **params):
@@ -252,6 +252,25 @@ async def test_deals_that_need_a_move_say_why_the_most_pressing_first(api, db_se
 
     assert [d["name"] for d in deals] == ["Overdue step", "No step"]
     assert deals[0]["reasons"][0] == "next_step_overdue" and deals[1]["reasons"][0] == "no_next_step" and deals[0]["next_step"] == "Send the proposal"
+
+
+async def test_reprospect_and_marketing_leads_ask_for_a_move_only_when_a_client_is_waiting(api, db_session):
+    me = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Lane Co")
+    await make_deal(db_session, account, name="Reprospect, quiet", stage="reprospect", assigned_to_id=me)
+    await make_deal(db_session, account, name="Marketing lead, quiet", stage="new_stage_18", assigned_to_id=me)
+    worked = await make_deal(db_session, account, name="In a demo, quiet", stage="demo_done", assigned_to_id=me)
+    waiting = await make_deal(db_session, account, name="Reprospect, waiting", stage="reprospect", assigned_to_id=me)
+    buyer = await make_prospect(db_session, account, first_name="Ana", email="ana@lane.example")
+    await link_stakeholder(db_session, waiting, buyer)
+    now = utc_now_naive()
+    await add_activity(db_session, deal_id=waiting, contact_id=buyer, type="email", source="gmail", created_by_id=me, email_from="rae@beacon.li", email_to="ana@lane.example", created_at=now - timedelta(days=5))
+    await add_activity(db_session, deal_id=waiting, contact_id=buyer, type="email", source="gmail", created_by_id=me, email_from="ana@lane.example", email_to="rae@beacon.li", created_at=now - timedelta(days=2))
+
+    deals = {deal["id"]: deal["reasons"] for deal in (await _my_day(api, me, "ae")).json()["deals"]}
+
+    assert set(deals) == {str(worked), str(waiting)}
+    assert deals[str(waiting)] == ["waiting_on_us"] and "no_next_step" in deals[str(worked)]
 
 
 async def test_my_deals_the_forecast_cant_place_are_asked_about_oldest_first(api, db_session):
