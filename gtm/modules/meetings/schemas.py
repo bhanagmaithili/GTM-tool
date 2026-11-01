@@ -45,10 +45,8 @@ class Speaker(BaseModel):
 
 
 class MeetingPrep(BaseModel):
-    brief: bool = Field(description="An AI brief was written (pre_brief).")
-    intel: bool = Field(description="Web intel has been run (research_data).")
-    story: bool = Field(description="A demo story exists (demo_strategy).")
-    sent_at: UtcDatetime | None = Field(description="When the pre-meeting email went to the rep.")
+    agent_brief: bool = Field(description="The Deal Assistant has written the deal's brief since this meeting was booked.")
+    researched: bool = Field(description="The fallback prep has been written for this meeting.")
 
 
 class MeetingListItem(BaseModel):

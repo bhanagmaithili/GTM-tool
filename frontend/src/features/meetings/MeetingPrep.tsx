@@ -49,7 +49,6 @@ export function MeetingPrep({ meeting: m, options, ai, canEdit, canIntel, now, o
       {researched ? null : (
         <Block
           title="The brief"
-          hint={m.prep.sent_at ? `Emailed to the rep ${formatDay(m.prep.sent_at)}` : undefined}
           action={
             canIntel && brief.length ? (
               <Button size="sm" variant="ghost" loading={ai.brief.isPending} disabled={!m.account} onClick={() => ai.brief.mutate()}>

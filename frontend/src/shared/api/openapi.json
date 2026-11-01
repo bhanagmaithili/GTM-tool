@@ -20482,40 +20482,20 @@
       },
       "MeetingPrep": {
         "properties": {
-          "brief": {
-            "description": "An AI brief was written (pre_brief).",
-            "title": "Brief",
+          "agent_brief": {
+            "description": "The Deal Assistant has written the deal's brief since this meeting was booked.",
+            "title": "Agent Brief",
             "type": "boolean"
           },
-          "intel": {
-            "description": "Web intel has been run (research_data).",
-            "title": "Intel",
-            "type": "boolean"
-          },
-          "sent_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the pre-meeting email went to the rep.",
-            "title": "Sent At"
-          },
-          "story": {
-            "description": "A demo story exists (demo_strategy).",
-            "title": "Story",
+          "researched": {
+            "description": "The fallback prep has been written for this meeting.",
+            "title": "Researched",
             "type": "boolean"
           }
         },
         "required": [
-          "brief",
-          "intel",
-          "story",
-          "sent_at"
+          "agent_brief",
+          "researched"
         ],
         "title": "MeetingPrep",
         "type": "object"

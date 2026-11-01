@@ -79,7 +79,7 @@ export function MeetingResearch({ meeting: m, ai, canIntel }: Props) {
         </Button>
       ) : null}
       <Button size="sm" loading={ai.intel.isPending} onClick={() => ai.intel.mutate()}>
-        <Radar /> {m.prep.intel ? "Re-run web intel" : "Run web intel"}
+        <Radar /> {m.research ? "Re-run web intel" : "Run web intel"}
       </Button>
     </>
   ) : null;
