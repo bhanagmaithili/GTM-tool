@@ -1,21 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, Download, Upload } from "lucide-react";
 import { useState } from "react";
 
-import { isApiError } from "@/shared/api/http";
-import { cancelImport, confirmImport, exportImportCsv, exportProspectsCsv, listImports, type ImportBatch } from "@/shared/api/legacyAccounts";
+import { exportImportCsv, exportProspectsCsv, listImports, type ImportBatch } from "@/shared/api/legacyAccounts";
 import { downloadBlob } from "@/shared/lib/csv";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Button, Dialog, EmptyState, ErrorState, Skeleton, Tag, toast } from "@/shared/ui";
-import { useRefreshAccounts } from "../useRefreshAccounts";
 import { etaText, fileSlug, importErrors, importPercent, importState } from "./importProgress";
 
 const STATE_TAG = {
-  review: { color: "amber", label: "Waiting for review" },
-  running: { color: "blue", label: "Researching" },
+  running: { color: "blue", label: "Saving" },
   done: { color: "green", label: "Done" },
   failed: { color: "red", label: "Failed" },
-  kept: { color: "gray", label: "Kept without research" },
+  kept: { color: "gray", label: "Saved" },
 } as const;
 
 interface Props {
@@ -23,12 +20,11 @@ interface Props {
   onImport?: () => void;
   /** Show one import's accounts on the list. */
   onView: (batchId: string) => void;
-  isAdmin: boolean;
   origin?: "marketing";
 }
 
 /** Recent imports with their progress; refreshes itself while one is still running. */
-export function ImportsSheet({ onClose, onImport, onView, isAdmin, origin }: Props) {
+export function ImportsSheet({ onClose, onImport, onView, origin }: Props) {
   const queryKey = ["account-imports", origin ?? "sales"];
   const imports = useQuery({
     queryKey,
@@ -42,7 +38,7 @@ export function ImportsSheet({ onClose, onImport, onView, isAdmin, origin }: Pro
       open
       onOpenChange={(open) => !open && onClose()}
       title="Imports"
-      description="Each file's accounts, their research progress and what was skipped."
+      description="Each file's accounts, its progress and what was skipped."
       footer={
         onImport ? (
           <Button variant="primary" onClick={onImport}>
@@ -64,7 +60,7 @@ export function ImportsSheet({ onClose, onImport, onView, isAdmin, origin }: Pro
       ) : (
         <ul className="flex flex-col gap-3">
           {imports.data.map((batch) => (
-            <ImportCard key={batch.id} batch={batch} queryKey={queryKey} isAdmin={isAdmin} onView={() => onView(batch.id)} />
+            <ImportCard key={batch.id} batch={batch} onView={() => onView(batch.id)} />
           ))}
         </ul>
       )}
@@ -72,25 +68,13 @@ export function ImportsSheet({ onClose, onImport, onView, isAdmin, origin }: Pro
   );
 }
 
-function ImportCard({ batch, queryKey, isAdmin, onView }: { batch: ImportBatch; queryKey: string[]; isAdmin: boolean; onView: () => void }) {
-  const queryClient = useQueryClient();
-  const refresh = useRefreshAccounts();
+function ImportCard({ batch, onView }: { batch: ImportBatch; onView: () => void }) {
   const [showErrors, setShowErrors] = useState(false);
   const state = importState(batch);
   const tag = STATE_TAG[state];
   const errors = importErrors(batch.error_log);
-  const verdicts = batch.verdict_summary;
   const eta = etaText(batch.eta_seconds);
 
-  const decide = useMutation({
-    mutationFn: (research: boolean) => (research ? confirmImport(batch.id) : cancelImport(batch.id)),
-    onSuccess: (_, research) => {
-      void queryClient.invalidateQueries({ queryKey });
-      refresh();
-      toast.success(research ? "Research started for the whole file" : "Accounts kept without research");
-    },
-    onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't update the import"),
-  });
   const download = useMutation({
     mutationFn: async (what: "accounts" | "prospects") => {
       const blob = what === "accounts" ? await exportImportCsv(batch.id) : await exportProspectsCsv(batch.id);
@@ -138,28 +122,6 @@ function ImportCard({ batch, queryKey, isAdmin, onView }: { batch: ImportBatch; 
           </div>
         ))}
       </dl>
-
-      {state === "review" ? (
-        <div className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning-soft px-3 py-2.5">
-          <p className="flex items-start gap-2 text-fg">
-            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-            <span>
-              {verdicts?.target ?? 0} Target, {verdicts?.watch ?? 0} Watch, {verdicts?.non_target ?? 0} Non-Target and {verdicts?.unknown ?? 0} without a verdict. Researching all of them spends Apollo,
-              Hunter and Claude credits on accounts you may not want.
-            </span>
-          </p>
-          {isAdmin ? (
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button size="sm" loading={decide.isPending && decide.variables === false} onClick={() => decide.mutate(false)}>
-                Keep without research
-              </Button>
-              <Button size="sm" variant="primary" loading={decide.isPending && decide.variables === true} onClick={() => decide.mutate(true)}>
-                Research all {formatNumber(batch.total_rows)}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
 
       {batch.failed_rows ? (
         <div className="text-xs">

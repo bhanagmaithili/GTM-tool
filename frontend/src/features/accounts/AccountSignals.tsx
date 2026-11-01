@@ -1,13 +1,10 @@
-import { useMutation } from "@tanstack/react-query";
-import { Activity, ExternalLink, Handshake, Newspaper, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Activity, ExternalLink, Handshake, Newspaper, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useGetAccountResearch, useGetAccountSignals } from "@/shared/api/generated/accounts/accounts";
 import type { RecotapIntent } from "@/shared/api/generated/model";
-import { isApiError } from "@/shared/api/http";
-import { refreshNews } from "@/shared/api/legacyAccounts";
 import { formatDate, formatRelative, humanize } from "@/shared/lib/format";
-import { Button, Card, CardBody, CardHeader, Skeleton, Tag, Tooltip, toast } from "@/shared/ui";
+import { Card, CardBody, CardHeader, Skeleton, Tag, Tooltip } from "@/shared/ui";
 import { INTENT_LABELS, intentColor } from "./labels";
 
 const SOURCES: [keyof RecotapIntent, string][] = [
@@ -76,14 +73,6 @@ function Intent({ intent }: { intent: RecotapIntent }) {
 export function AccountSignals({ account }: { account: { id: string; name: string } }) {
   const signals = useGetAccountSignals(account.id);
   const cited = Boolean(useGetAccountResearch(account.id).data?.brief);
-  const news = useMutation({
-    mutationFn: () => refreshNews(account.id),
-    onSuccess: (result) => {
-      void signals.refetch();
-      toast.success(result.signals_created ? `${result.signals_created} new item${result.signals_created === 1 ? "" : "s"} found` : "No new news");
-    },
-    onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't check the news"),
-  });
   const s = signals.data;
   if (signals.isLoading) return <Skeleton className="h-40" />;
   if (!s) return null;
@@ -99,16 +88,9 @@ export function AccountSignals({ account }: { account: { id: string; name: strin
             <Activity aria-hidden className="size-4 text-fg-muted" /> Buying signals
           </span>
         }
-        actions={
-          <Tooltip content="Google News, free">
-            <Button size="sm" variant="ghost" loading={news.isPending} onClick={() => news.mutate()}>
-              <RefreshCw /> Check news
-            </Button>
-          </Tooltip>
-        }
       />
       <CardBody className="flex flex-col gap-4">
-        {empty ? <p className="text-sm text-fg-muted">No signals yet. Check the news, or research the account with AI to find hiring, funding and leadership moves.</p> : null}
+        {empty ? <p className="text-sm text-fg-muted">No signals yet. Intent 1 adds hiring, funding and leadership moves when it checks this account.</p> : null}
         {s.recotap ? <Intent intent={s.recotap} /> : null}
 
         {research && (research.positive.length || research.negative.length) ? (

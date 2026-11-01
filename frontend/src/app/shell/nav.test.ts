@@ -50,9 +50,8 @@ describe("shell navigation", () => {
     expect(isActive(accounts, `/account-sourcing/contacts/${ID}`)).toBe(false);
   });
 
-  it("offers company search only to admins (it spends provider credits)", () => {
-    expect(createActionsFor(false).some((action) => action.to === "/accounts/find")).toBe(false);
-    expect(createActionsFor(true).some((action) => action.to === "/accounts/find")).toBe(true);
+  it("no longer offers company search: Sales Sourcing finds accounts now", () => {
+    expect(createActionsFor(true).some((action) => action.to === "/accounts/find")).toBe(false);
   });
 
   it("opens Tasks from My day: My day carries the due badge and stays lit on Tasks, which search still finds", () => {

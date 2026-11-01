@@ -7,18 +7,14 @@ type Touched = NonNullable<ListAccountsParams["touched"]>;
 const TOUCHED: Touched[] = ["never", "quiet", "recent"];
 
 export const PAGE_SIZE = 50;
-const LIST_FIELDS = ["status", "tier", "ae", "sdr", "disposition", "lane", "event", "intent", "journey", "hq", "verdict", "channel"] as const;
-const YES_NO = ["true", "false"];
+const LIST_FIELDS = ["status", "tier", "ae", "sdr", "disposition", "event", "intent", "journey", "hq", "channel"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
 export interface AccountListState extends Record<ListField, string[]> {
   q: string;
   mine: boolean;
   origin: "" | "marketing" | "all";
-  enriched: "" | "true" | "false";
   touched: "" | Touched;
-  /** The AI research has run ("true") or not yet ("false"). */
-  researched: "" | "true" | "false";
   /** Still on a placeholder domain. */
   unresolved: "" | "true";
   /** Prospect count bounds, as typed. */
@@ -41,9 +37,12 @@ export const ACCOUNT_SORTS: { value: ListAccountsSort; label: string }[] = [
   { value: "icp_desc", label: "Best ICP fit first" },
   { value: "name_asc", label: "Name A → Z" },
   { value: "name_desc", label: "Name Z → A" },
-  { value: "unenriched_first", label: "Not enriched first" },
-  { value: "enriched_first", label: "Enriched first" },
 ];
+
+/** A saved link can still name a sort that's gone, such as "Not enriched first". */
+function sortFrom(value: string | null): ListAccountsSort {
+  return ACCOUNT_SORTS.find((sort) => sort.value === value)?.value ?? DEFAULT_SORT;
+}
 
 /** A whole number of prospects, or "" when absent or not a number. */
 function wholeNumber(value: string | null): string {
@@ -53,23 +52,19 @@ function wholeNumber(value: string | null): string {
 function parse(params: URLSearchParams, defaultMine: boolean): AccountListState {
   const lists = Object.fromEntries(LIST_FIELDS.map((field) => [field, params.getAll(field)])) as Record<ListField, string[]>;
   const origin = params.get("origin");
-  const enriched = params.get("enriched");
   const touched = params.get("touched") as Touched | null;
-  const researched = params.get("researched") ?? "";
   const mine = params.get("mine");
   return {
     ...lists,
     q: params.get("q") ?? "",
     mine: mine === null ? defaultMine : mine === "1",
     origin: origin === "marketing" || origin === "all" ? origin : "",
-    enriched: enriched === "true" || enriched === "false" ? enriched : "",
     touched: touched && TOUCHED.includes(touched) ? touched : "",
-    researched: YES_NO.includes(researched) ? (researched as AccountListState["researched"]) : "",
     unresolved: params.get("unresolved") === "true" ? "true" : "",
     pmin: wholeNumber(params.get("pmin")),
     pmax: wholeNumber(params.get("pmax")),
     batch: params.get("batch") ?? "",
-    sort: (params.get("sort") as ListAccountsSort | null) ?? DEFAULT_SORT,
+    sort: sortFrom(params.get("sort")),
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
   };
 }
@@ -79,9 +74,7 @@ function serialize(state: AccountListState, defaultMine: boolean): URLSearchPara
   if (state.q) params.set("q", state.q);
   if (state.mine !== defaultMine) params.set("mine", state.mine ? "1" : "0");
   if (state.origin) params.set("origin", state.origin);
-  if (state.enriched) params.set("enriched", state.enriched);
   if (state.touched) params.set("touched", state.touched);
-  if (state.researched) params.set("researched", state.researched);
   if (state.unresolved) params.set("unresolved", state.unresolved);
   if (state.pmin) params.set("pmin", state.pmin);
   if (state.pmax) params.set("pmax", state.pmax);
@@ -100,9 +93,7 @@ export function toQuery(state: AccountListState, withPaging = true): ListAccount
     ...(state.q ? { q: state.q } : {}),
     ...(state.mine ? { mine: true } : {}),
     ...(state.origin ? { origin: state.origin } : {}),
-    ...(state.enriched ? { enriched: state.enriched === "true" } : {}),
     ...(state.touched ? { touched: state.touched } : {}),
-    ...(state.researched ? { researched: state.researched === "true" } : {}),
     ...(state.unresolved ? { domain_unresolved: true } : {}),
     ...(state.pmin ? { prospects_min: Number(state.pmin) } : {}),
     ...(state.pmax ? { prospects_max: Number(state.pmax) } : {}),
@@ -136,7 +127,7 @@ export function useAccountListState({ defaultMine }: { defaultMine: boolean }) {
 
   const filterCount =
     LIST_FIELDS.reduce((count, field) => count + (state[field].length ? 1 : 0), 0) +
-    [state.origin, state.enriched, state.touched, state.researched, state.unresolved, state.pmin || state.pmax, state.batch].filter(Boolean).length;
+    [state.origin, state.touched, state.unresolved, state.pmin || state.pmax, state.batch].filter(Boolean).length;
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);
 

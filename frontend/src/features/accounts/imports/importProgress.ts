@@ -1,12 +1,12 @@
 import type { ImportBatch } from "@/shared/api/legacyAccounts";
 
 /** Where an import is, in the words its card uses. */
-export type ImportState = "review" | "running" | "done" | "failed" | "kept";
+export type ImportState = "running" | "done" | "failed" | "kept";
 
 export function importState(batch: Pick<ImportBatch, "status">): ImportState {
   switch (batch.status) {
+    // Files that were waiting for a go-ahead to research: there's no research now, and their accounts are saved.
     case "awaiting_confirmation":
-      return "review";
     case "cancelled":
       return "kept";
     case "failed":

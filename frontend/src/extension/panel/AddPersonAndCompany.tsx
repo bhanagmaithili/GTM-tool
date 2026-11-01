@@ -41,7 +41,7 @@ export function AddPersonAndCompany({ context, tabId, onAdded }: Props) {
         linkedin_url: context.url,
         company_id: companyId,
       });
-      toast.success(`${draft.first.trim()} and ${draft.company.trim()} added. The CRM is researching the account.`);
+      toast.success(`${draft.first.trim()} and ${draft.company.trim()} added.`);
       onAdded();
     } catch (error) {
       toast.error(isApiError(error) ? error.message : error instanceof Error ? error.message : "They weren't added. Try again.");

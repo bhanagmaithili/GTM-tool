@@ -5,7 +5,7 @@ import { channelFilterOptions } from "@/shared/lib/channels";
 import { useSearchDraft } from "@/shared/lib/useSearchDraft";
 import { Button, MultiSelect, SearchInput, Segmented, SelectChip, Toolbar } from "@/shared/ui";
 import { useMarketingChannels } from "@/features/marketing/useChannels";
-import { INTENT_LABELS, coloured, dispositionColor, intentColor, laneColor, statusColor, tierColor, verdictColor } from "./labels";
+import { INTENT_LABELS, coloured, dispositionColor, intentColor, statusColor, tierColor } from "./labels";
 import { ProspectCountFilter } from "./ProspectCountFilter";
 import type { AccountListState } from "./useAccountListState";
 
@@ -23,12 +23,6 @@ interface Props {
   options: AccountOptions | undefined;
   team: TeamMember[] | undefined;
 }
-
-const RESEARCH = [
-  { value: "", label: "Any" },
-  { value: "true", label: "Researched" },
-  { value: "false", label: "Not yet" },
-];
 
 const INTENTS = [...coloured(Object.entries(INTENT_LABELS).map(([value, label]) => ({ value, label })), intentColor), { value: "__empty__", label: "Not scored" }];
 
@@ -70,20 +64,7 @@ export function AccountsToolbar({ state, update, reset, hasFilters, options, tea
         value={state.disposition}
         onChange={(disposition) => update({ disposition })}
       />
-      <MultiSelect
-        label="Lane"
-        options={[{ value: "__empty__", label: "Auto / unset" }, ...coloured(options?.lanes, laneColor)]}
-        value={state.lane}
-        onChange={(lane) => update({ lane })}
-      />
       <MultiSelect label="Event" options={(options?.events ?? []).map((event) => ({ value: event, label: event }))} value={state.event} onChange={(event) => update({ event })} />
-      <MultiSelect
-        label="Verdict"
-        options={[...coloured(options?.verdicts, verdictColor), { value: "__empty__", label: "No verdict" }]}
-        value={state.verdict}
-        onChange={(verdict) => update({ verdict })}
-      />
-      <SelectChip label="AI research" options={RESEARCH} value={state.researched} onChange={(researched) => update({ researched: researched as AccountListState["researched"] })} />
       <ProspectCountFilter value={{ pmin: state.pmin, pmax: state.pmax }} onChange={(range) => update(range)} />
       <MultiSelect label="HQ" options={[...(options?.continents ?? []), { value: "__empty__", label: "No headquarters" }]} value={state.hq} onChange={(hq) => update({ hq })} />
       <SelectChip label="Source" options={SOURCES} value={state.origin} onChange={(origin) => update({ origin: origin as AccountListState["origin"] })} />

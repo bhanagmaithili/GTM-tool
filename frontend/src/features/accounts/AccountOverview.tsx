@@ -1,10 +1,9 @@
-import { BrainCircuit } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { AccountDetail, AccountOptions, AccountPatch } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatNumber, formatRelative, humanize } from "@/shared/lib/format";
-import { Button, EmptyState, InlineEdit, Tag } from "@/shared/ui";
+import { EmptyState, InlineEdit, Tag } from "@/shared/ui";
 import { AccountResearch } from "./AccountResearch";
 import { AccountEvents } from "./AccountEvents";
 import { AccountSignals } from "./AccountSignals";
@@ -49,13 +48,10 @@ interface Props {
   canWriteBrief: boolean;
   save: (field: Exclude<keyof AccountPatch, "version">, value: string | null) => Promise<unknown>;
   openTab: (tab: string) => void;
-  /** Research the account with AI (free of provider credits); offered while the brief is empty. */
-  onResearch?: () => void;
-  researching?: boolean;
 }
 
 /** At a glance, who's in the deal and why now, then the account brief, every part of it editable in place. */
-export function AccountOverview({ account, options, canEdit, canWriteBrief, save, openTab, onResearch, researching }: Props) {
+export function AccountOverview({ account, options, canEdit, canWriteBrief, save, openTab }: Props) {
   const visible = BRIEF.filter(({ field }) => canEdit || account[field]?.trim());
   const reason = account.account_status_reason?.trim();
   const score = account.icp_score;
@@ -63,7 +59,7 @@ export function AccountOverview({ account, options, canEdit, canWriteBrief, save
   return (
     <div className="flex flex-col gap-6 py-5">
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-        <Highlight label="ICP fit" hint={account.icp_tier ? `${labelFor(options?.tiers, account.icp_tier)} tier` : "Enrich to score"}>
+        <Highlight label="ICP fit" hint={account.icp_tier ? `${labelFor(options?.tiers, account.icp_tier)} tier` : "Not scored"}>
           {score === null ? "—" : (
             <span className="flex items-center gap-2">
               {score}
@@ -94,21 +90,11 @@ export function AccountOverview({ account, options, canEdit, canWriteBrief, save
         </div>
       ) : null}
 
-      <AccountResearch account={{ id: account.id, name: account.name }} canAct={canWriteBrief} onResearch={canEdit ? onResearch : undefined} researching={researching} />
+      <AccountResearch account={{ id: account.id, name: account.name }} canAct={canWriteBrief} />
       <AccountEngagementPanel accountId={account.id} />
       <BuyingCommittee account={{ id: account.id, name: account.name }} openTab={openTab} />
       <AccountSignals account={{ id: account.id, name: account.name }} />
       <AccountEvents accountId={account.id} />
-
-      {canEdit && onResearch && !account.account_thesis?.trim() && !account.why_now?.trim() ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-line px-4 py-3 text-sm">
-          <BrainCircuit aria-hidden className="size-5 text-accent" />
-          <span className="min-w-0 flex-1 text-fg-muted">No brief yet. Claude can research the company and its prospects and write the thesis, why now and Beacon angle. No Apollo or Hunter credits.</span>
-          <Button size="sm" loading={researching} onClick={onResearch}>
-            Research with AI
-          </Button>
-        </div>
-      ) : null}
 
       {visible.length ? (
         <div className="flex flex-col gap-4">

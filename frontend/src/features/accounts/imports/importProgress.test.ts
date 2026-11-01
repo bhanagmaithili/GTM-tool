@@ -4,7 +4,7 @@ import { etaText, fileSlug, importErrors, importPercent, importState } from "./i
 
 describe("import progress", () => {
   it("names each import status", () => {
-    expect(importState({ status: "awaiting_confirmation" })).toBe("review");
+    expect(importState({ status: "awaiting_confirmation" })).toBe("kept");
     expect(importState({ status: "processing" })).toBe("running");
     expect(importState({ status: "pending" })).toBe("running");
     expect(importState({ status: "cancelled" })).toBe("kept");

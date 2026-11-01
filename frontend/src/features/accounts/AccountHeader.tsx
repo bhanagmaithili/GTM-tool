@@ -1,11 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Radar, ArrowLeft, BrainCircuit, ChevronRight, Combine, Copy, ExternalLink, Flag, ListPlus, MoreHorizontal, Pause, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Radar, ArrowLeft, ChevronRight, Combine, Copy, ExternalLink, Flag, ListPlus, MoreHorizontal, Pause, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { AccountDetail, AccountOptions } from "@/shared/api/generated/model";
-import { getListEnrichmentRunsQueryKey, useEnrichAccount } from "@/shared/api/generated/prospecting/prospecting";
-import { isApiError } from "@/shared/api/http";
 import { formatDate } from "@/shared/lib/format";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast } from "@/shared/ui";
 import { useCheckIntent } from "@/features/intent/useCheckIntent";
@@ -24,24 +21,13 @@ interface Props {
   backTo: string;
   onChangeStatus: () => void;
   onEditAll: () => void;
-  onResearch: () => void;
   onDialog: (dialog: AccountDialog) => void;
 }
 
 /** Who the account is, how well it fits, where it stands, and what you can do with it. */
-export function AccountHeader({ account, options, canEdit, canMerge, canDelete, backTo, onChangeStatus, onEditAll, onResearch, onDialog }: Props) {
+export function AccountHeader({ account, options, canEdit, canMerge, canDelete, backTo, onChangeStatus, onEditAll, onDialog }: Props) {
   const [pausingAll, setPausingAll] = useState(false);
   const checking = useCheckIntent();
-  const queryClient = useQueryClient();
-  const enrich = useEnrichAccount({
-    mutation: {
-      onSuccess: () => {
-        toast.success("Enriching this account", { description: "New values appear here in a few seconds." });
-        void queryClient.invalidateQueries({ queryKey: getListEnrichmentRunsQueryKey(account.id) });
-      },
-      onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't start enrichment"),
-    },
-  });
   const status = labelFor(options?.statuses, account.account_status);
   const channelName = useChannelLabel(account.lead_origin === "marketing");
 
@@ -128,12 +114,6 @@ export function AccountHeader({ account, options, canEdit, canMerge, canDelete, 
                 <>
                   <MenuItem onSelect={onEditAll}>
                     <Pencil /> Edit all fields
-                  </MenuItem>
-                  <MenuItem onSelect={onResearch}>
-                    <BrainCircuit /> Research with AI (free)
-                  </MenuItem>
-                  <MenuItem disabled={enrich.isPending} onSelect={() => enrich.mutate({ accountId: account.id })}>
-                    <RefreshCw /> Enrich from Apollo (1 credit)
                   </MenuItem>
                   <MenuItem onSelect={() => setPausingAll(true)}>
                     <Pause /> Pause all campaigns

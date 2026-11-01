@@ -1,16 +1,11 @@
-import { UserSearch, Users } from "lucide-react";
-import { useState } from "react";
+import { Users } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { canFindPeople } from "@/features/prospects/access";
 import { EngagementPanel } from "@/features/engagement/EngagementPanel";
-import { FindPeopleSheet } from "@/features/prospects/FindPeopleSheet";
 import { useGetAccountEngagement } from "@/shared/api/generated/accounts/accounts";
-import type { CommitteeRole } from "@/shared/api/generated/model";
 import { formatRelative } from "@/shared/lib/format";
-import { useMe } from "@/shared/session/me";
-import { Avatar, Button, Card, CardBody, CardHeader, Skeleton, Tooltip } from "@/shared/ui";
-import { coverage, memberTouches, roleSearch } from "./committee";
+import { Avatar, Card, CardBody, CardHeader, Skeleton, Tooltip } from "@/shared/ui";
+import { coverage, memberTouches } from "./committee";
 
 const SHOWN_PER_ROLE = 4;
 
@@ -27,9 +22,7 @@ export function AccountEngagementPanel({ accountId }: { accountId: string }) {
 
 /** Who's in the buying committee and who isn't yet, how each of them is engaging, and who on the team knows them. */
 export function BuyingCommittee({ account, openTab }: Props) {
-  const { data: me } = useMe();
   const engagement = useGetAccountEngagement(account.id);
-  const [finding, setFinding] = useState<CommitteeRole | null>(null);
   const e = engagement.data;
   if (engagement.isLoading) return <Skeleton className="h-48" />;
   if (!e) return null;
@@ -85,14 +78,7 @@ export function BuyingCommittee({ account, openTab }: Props) {
                   ) : null}
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-warning">No one yet</span>
-                  {canFindPeople(me) ? (
-                    <Button size="sm" variant="ghost" onClick={() => setFinding(role)}>
-                      <UserSearch /> Find a {role.label.toLowerCase()}
-                    </Button>
-                  ) : null}
-                </div>
+                <p className="text-sm text-warning">No one yet</p>
               )}
             </li>
           ))}
@@ -117,18 +103,6 @@ export function BuyingCommittee({ account, openTab }: Props) {
           </div>
         </div>
       </CardBody>
-      {finding ? (
-        <FindPeopleSheet
-          open
-          onOpenChange={(open) => {
-            if (open) return;
-            setFinding(null);
-            void engagement.refetch();
-          }}
-          account={account}
-          initialCriteria={roleSearch(finding)}
-        />
-      ) : null}
     </Card>
   );
 }

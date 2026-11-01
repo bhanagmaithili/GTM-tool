@@ -9,7 +9,6 @@ import { formatNumber } from "@/shared/lib/format";
 import { Button, InlineEdit, Popover, PopoverContent, PopoverTrigger, SourceNote, Tag, toast } from "@/shared/ui";
 import { OwnerCell } from "./AccountCells";
 import { AccountDomains } from "./AccountDomains";
-import { EnrichmentStatus } from "./EnrichmentStatus";
 import { EventPicker } from "./EventPicker";
 import { dispositionColor, labelFor, laneColor } from "./labels";
 import { useRefreshAccounts } from "./useRefreshAccounts";
@@ -90,7 +89,7 @@ function Events({ account, options, canEdit }: { account: AccountDetail; options
   );
 }
 
-/** Owners, firmographics (editable in place, with sources) and enrichment. */
+/** Owners and firmographics, editable in place, with sources. */
 export function AccountDetailsPanel({ account, options, team, owners, canEdit, save }: Props) {
   const text = (field: Field & keyof AccountDetail, label: string) => (
     <Row label={label}>
@@ -204,10 +203,6 @@ export function AccountDetailsPanel({ account, options, team, owners, canEdit, s
         <Row label="Events">
           <Events account={account} options={options} canEdit={canEdit} />
         </Row>
-      </Section>
-
-      <Section title="Enrichment">
-        <EnrichmentStatus accountId={account.id} canEdit={canEdit} />
       </Section>
     </div>
   );
