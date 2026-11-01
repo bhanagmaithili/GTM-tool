@@ -30,6 +30,10 @@ def _batches_of_ten(monkeypatch, request):
     if "one_account" not in request.node.name:
         monkeypatch.setattr("gtm.modules.migration.studio_jobs.PROSPECT_BATCH", 10)
         monkeypatch.setattr("gtm.modules.migration.older_review.PROSPECT_BATCH", 10)
+        monkeypatch.setattr("gtm.modules.migration.studio_jobs.PROSPECT_RUNS_AT_ONCE", 3)
+        monkeypatch.setattr("gtm.modules.migration.older_review.PROSPECT_RUNS_AT_ONCE", 3)
+        monkeypatch.setattr("gtm.modules.migration.studio_jobs.INTENT_RUNS_AT_ONCE", 3)
+        monkeypatch.setattr("gtm.modules.migration.studio_jobs.FAILED_IN_A_ROW", 3)
 
 
 

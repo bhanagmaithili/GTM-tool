@@ -14,8 +14,9 @@ from gtm.modules.intent.models import IntentAlertRecord, IntentSignalRecord, Int
 from gtm.modules.migration import eligibility, guards, starts
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.schemas import OlderAccount, OlderAccounts, OlderAccountsApproved, OlderDeal
-from gtm.modules.migration.vocabulary import M7, MAX_RUNS_AT_ONCE, PROSPECT_BATCH, STOPPED
+from gtm.modules.migration.vocabulary import M7, PROSPECT_BATCH, PROSPECT_RUNS_AT_ONCE, STOPPED
 from gtm.modules.prospect_runs import batches, queueing
+from gtm.modules.sourcing import pacing
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, REVIEW_CAPABILITY
@@ -147,11 +148,11 @@ async def run_approved(session: AsyncSession, state: MigrationSettingsRecord, no
     """What Annie approved goes in batches beside M7, with no start button. Stopping M7 stops these too, and they wait out a budget like everything else (spec 31.10, 31.18)."""
     job = await session.get(MigrationJobRecord, M7, populate_existing=True)
     waiting = await session.scalar(select(func.count()).select_from(_p).where(_p.status == eligibility.APPROVED)) or 0
-    if waiting and job.status != STOPPED and queueing.automatic_allowed() and not await starts.prospecting_held(session) and not await guards.out_of_room(session, state, now):
+    if waiting and job.status != STOPPED and not pacing.in_deal_watch_window(now) and queueing.automatic_allowed() and not await starts.prospecting_held(session) and not await guards.out_of_room(session, state, now):
         slot = await queueing.usable_slot(session)
         active = await session.scalar(select(func.count()).select_from(_r).where(_r.status.in_(ACTIVE_RUN_STATES), _r.request["migration_job"].astext == M7)) or 0
         budgets = guards.budgets_of(state)
-        while slot is not None and active < MAX_RUNS_AT_ONCE:
+        while slot is not None and active < PROSPECT_RUNS_AT_ONCE:
             rows = (await session.scalars(select(_p).where(_p.status == eligibility.APPROVED).order_by(_p.reviewed_at, _p.company_id).limit(PROSPECT_BATCH).with_for_update(skip_locked=True))).all()
             if not rows:
                 break

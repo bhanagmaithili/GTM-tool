@@ -44,6 +44,7 @@ async def _run() -> dict:
     from app.tasks.deal_cycle import ConnectionTokens
     from gtm.integrations.google_workspace import GoogleWorkspace
     from gtm.modules.migration.runner import tick
+    from gtm.modules.sourcing.starts import start_queued
 
     db = create_async_engine(settings.DATABASE_URL, echo=False)
     sessions = sessionmaker(db, class_=AsyncSession, expire_on_commit=False)
@@ -59,7 +60,11 @@ async def _run() -> dict:
                 return token
 
     try:
-        return await tick(sessions, None if client.is_mock else _InstantlyHistory(client), datetime.utcnow(), google=GoogleWorkspace(Tokens()))
+        result = await tick(sessions, None if client.is_mock else _InstantlyHistory(client), datetime.utcnow(), google=GoogleWorkspace(Tokens()))
+        # What this tick queued goes now, rather than waiting up to a minute for the sourcing tick.
+        async with sessions() as session:
+            result["runs_started"] = await start_queued(session)
+        return result
     finally:
         await db.dispose()
 

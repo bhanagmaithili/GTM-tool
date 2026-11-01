@@ -15,11 +15,12 @@ from gtm.modules.intent.models import IntentWatchRecord
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
 from gtm.modules.migration import agency, eligibility, guards, journal, older_review, starts, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
-from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M1, M5, M6, M7, M8, MAX_RUNS_AT_ONCE, NOT_STARTED, PAUSED_BUDGET, PROSPECT_BATCH, RUNNING, STOPPED
+from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M1, M5, M6, M7, M8, INTENT_RUNS_AT_ONCE, MAX_RUNS_AT_ONCE, NOT_STARTED, PAUSED_BUDGET, PROSPECT_BATCH, PROSPECT_RUNS_AT_ONCE, RUNNING, STOPPED
 from gtm.modules.notifications import service as notifications
 from gtm.modules.notifications.events import crm_url
 from gtm.modules.notifications.vocabulary import MIGRATION_STOPPED
 from gtm.modules.prospect_runs import batches, queueing
+from gtm.modules.sourcing import pacing
 from gtm.modules.sourcing import ingest
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.names import root_domain
@@ -27,7 +28,8 @@ from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, RESEARCH_SLOT
 
 logger = logging.getLogger(__name__)
 BASELINE_CAP = 400
-FAILED_IN_A_ROW = 3
+# Pacing halves the speed at 3 in a row, so this is what's left if that doesn't help.
+FAILED_IN_A_ROW = 6
 _ENDED_FAILED = ("failed", "failed_to_start", "no_result")
 _j = MigrationJobRecord
 _p = MigrationAccountPlanRecord
@@ -53,7 +55,7 @@ def _bump(job: MigrationJobRecord, **values: int) -> None:
 def _can_go(started_at: datetime | None, job: MigrationJobRecord, now: datetime) -> bool:
     if job.status == DRY_RUN_DONE and started_at is not None:
         job.status, job.started_at, job.updated_at = RUNNING, job.started_at or now, now
-    return job.status in (RUNNING, PAUSED_BUDGET)
+    return job.status in (RUNNING, PAUSED_BUDGET) and not pacing.in_deal_watch_window(now)
 
 
 async def _batch_of(session: AsyncSession, job: MigrationJobRecord, label: str, now: datetime) -> MigrationBatchRecord:
@@ -206,8 +208,12 @@ async def run_prospecting(session: AsyncSession, state: MigrationSettingsRecord,
         return
     active = await _active(session, M7)
     slot = await queueing.usable_slot(session)
-    job.stop_reason = None if slot is not None else "Waiting: the prospecting slot has no webhook yet."
-    while slot is not None and active < MAX_RUNS_AT_ONCE:
+    easing = await pacing.backing_off(session, now)
+    if easing and job.stop_reason != easing:
+        logger.warning("M7: %s", easing)
+    job.stop_reason = easing or (None if slot is not None else "Waiting: the prospecting slot has no webhook yet.")
+    limit = PROSPECT_RUNS_AT_ONCE // 2 if easing else PROSPECT_RUNS_AT_ONCE
+    while slot is not None and active < limit:
         rows = (await session.execute(
             select(_p).join(AccountRecord, AccountRecord.id == _p.company_id).where(_p.status == eligibility.PLANNED, _p.mode.in_(eligibility.RUNS))
             .order_by(AccountRecord.updated_at.desc()).limit(PROSPECT_BATCH).with_for_update(skip_locked=True, of=_p)
@@ -277,10 +283,15 @@ async def run_intent(session: AsyncSession, state: MigrationSettingsRecord, now:
     sent = set(cursor.get("sent") or [])
     size = max(1, int(intent_schedule.settings_of(await intent_schedule.load_settings(session))["batch_items"]))
     active = await _active(session, M6)
+    easing = await pacing.backing_off(session, now)
+    if easing and job.stop_reason != easing:
+        logger.warning("M6: %s", easing)
+    job.stop_reason = easing
+    limit = INTENT_RUNS_AT_ONCE // 2 if easing else INTENT_RUNS_AT_ONCE
     # Runs start in queued_at order, so each run queued here sits a microsecond after the one before: Agency checks go first.
     order = 0
     agency_left = [(row, domain) for row, domain in with_domain if domain and domain not in sent]
-    while agency_left and active < MAX_RUNS_AT_ONCE:
+    while agency_left and active < limit:
         chosen, agency_left = agency_left[:size], agency_left[size:]
         watches = [await _watch_for(session, row, domain, now) for row, domain in chosen]
         run = intent_schedule.queue_run(session, slot, watches, "baseline", now + timedelta(microseconds=order))
@@ -293,7 +304,7 @@ async def run_intent(session: AsyncSession, state: MigrationSettingsRecord, now:
         active += 1
     # Annie sorts the older accounts by what this finds (spec 31.18). They come after Agency, and don't count against the baseline's cap.
     older_left = [(row, domain) for row, domain in older_rows if domain and domain not in sent]
-    while not agency_left and older_left and active < MAX_RUNS_AT_ONCE:
+    while not agency_left and older_left and active < limit:
         chosen, older_left = older_left[:size], older_left[size:]
         watches = [await _watch_for(session, row, domain, now) for row, domain in chosen]
         run = intent_schedule.queue_run(session, slot, watches, "baseline", now + timedelta(microseconds=order))
@@ -307,7 +318,7 @@ async def run_intent(session: AsyncSession, state: MigrationSettingsRecord, now:
     if not agency_left and not older_left:
         base_sent = int(cursor.get("baseline_sent") or 0)
         rows = [row for row in await _baseline_rows(session) if row.domain not in sent][: max(0, BASELINE_CAP - base_sent)]
-        while rows and active < MAX_RUNS_AT_ONCE:
+        while rows and active < limit:
             chosen, rows = rows[:size], rows[size:]
             run = intent_schedule.queue_run(session, slot, chosen, "baseline", now + timedelta(microseconds=order))
             order += 1
