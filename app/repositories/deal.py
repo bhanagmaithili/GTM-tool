@@ -29,6 +29,7 @@ from app.repositories.base import BaseRepository
 from app.services.business_days import business_days_between
 from app.services.deal_activity import engagement_only
 from app.services.deal_flags import compute_deal_flags
+from gtm.platform.domains import is_test_prospect
 
 
 def _user_is_admin(user: User) -> bool:
@@ -253,6 +254,8 @@ class DealRepository(BaseRepository[Deal]):
 
     @classmethod
     def _is_internal_email(cls, value: str | None) -> bool:
+        if is_test_prospect(value):
+            return False
         domain = cls._email_domain(value)
         shared_domain = cls._email_domain(settings.GMAIL_SHARED_INBOX)
         return bool(domain and domain in {"beacon.li", shared_domain})

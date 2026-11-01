@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+
+from gtm.platform.domains import is_test_prospect
 from typing import Optional
 
 
@@ -269,7 +271,7 @@ def is_system_email_address(email: str | None) -> bool:
         return False
 
     local, _, domain = normalized.partition("@")
-    if not local or not domain:
+    if not local or not domain or is_test_prospect(normalized):
         return False
 
     if domain == "beacon.li":

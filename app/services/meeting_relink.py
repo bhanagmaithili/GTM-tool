@@ -32,6 +32,7 @@ from app.models.company import Company
 from app.models.meeting import Meeting
 from app.services.deal_linker import FREE_EMAIL_PROVIDERS
 from app.services.internal_domains import get_internal_domains
+from gtm.platform.domains import is_test_prospect
 from app.services.tldv_sync import (
     _ensure_deal_contact,
     _match_company_from_domains,
@@ -74,7 +75,8 @@ async def _resolve_link(
         return None, None, []
     domains = list(
         dict.fromkeys(
-            _normalize_domain(email.split("@", 1)[1]) for email in emails if "@" in email
+            # A test prospect's account is the contact's, not whatever's at beacon.li.
+            _normalize_domain(email.split("@", 1)[1]) for email in emails if "@" in email and not is_test_prospect(email)
         )
     )
 
