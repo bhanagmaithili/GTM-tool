@@ -588,3 +588,16 @@ def test_a_flowchart_source_exists_for_each_chart():
 
 def test_contract_says_which_replies_count_as_positive():
     assert contract.ANSWERED in contract.POSITIVE and contract.DECLINE not in contract.POSITIVE
+
+
+def test_prep_in_a_block_is_unwrapped_and_its_momentum_reason_is_kept():
+    reading = contract.read({"prep": {"prep": {"objective": "Agree a pilot"}, "deal_note": {"stands": "Waiting"}, "momentum": "stalled", "momentum_reason": "No reply in two weeks", "alerts": ["Risk"]}})
+    assert reading.prep == {"objective": "Agree a pilot"}
+    assert reading.deal_note == {"stands": "Waiting"} and reading.momentum == "stalled" and reading.alerts == ["Risk"]
+    assert reading.momentum_reason == "No reply in two weeks" and reading.unread == []
+
+
+def test_a_saved_prep_block_reads_the_same_and_a_flat_one_is_untouched():
+    assert contract.unwrap_prep({"prep": {"objective": "Agree a pilot"}, "deal_note": "Waiting"}) == {"objective": "Agree a pilot"}
+    assert contract.unwrap_prep({"objective": "Agree a pilot"}) == {"objective": "Agree a pilot"}
+    assert contract.unwrap_prep(None) is None

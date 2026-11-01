@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
+from gtm.modules.dealcycle.contract import unwrap_prep
 from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord
 from gtm.modules.deals import stage_notes
 from gtm.modules.deals.models import DealRecord
@@ -65,7 +66,7 @@ async def _deal_read(session: AsyncSession, deal: DealRecord, key: str) -> str:
     commitments = (await session.scalars(select(CommitmentRecord).where(CommitmentRecord.deal_id == deal.id, CommitmentRecord.status == "open"))).all()
     lines = []
     if state is not None:
-        lines += [f"- {label}: {_said(value)}" for label, value in (("Deal note", state.deal_note), ("Last assessment", state.assessment), ("Answers to the pre-call questions", state.answers), ("Earlier next-meeting prep", state.prep)) if value]
+        lines += [f"- {label}: {_said(value)}" for label, value in (("Deal note", state.deal_note), ("Last assessment", state.assessment), ("Answers to the pre-call questions", state.answers), ("Earlier next-meeting prep", unwrap_prep(state.prep))) if value]
     lines += [f"- Open commitment ({row.owner_side}): {_said(row.text)}{f' by {row.due_at:%d %b %Y}' if row.due_at else ''}" for row in commitments]
     return _section(f"The Deal Assistant's read of this deal [{key}]:", lines)
 
