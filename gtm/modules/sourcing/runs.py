@@ -42,7 +42,7 @@ from gtm.modules.prospect_runs import planning as prospect_planning
 from gtm.modules.prospect_runs import results as prospect_results
 from gtm.modules.prospect_runs.vocabulary import SLOT as PROSPECT_SLOT
 from gtm.modules.prospect_runs.vocabulary import SLOTS as PROSPECT_SLOTS
-from gtm.modules.sourcing import backlog, connection, ingest, known, past_context, review, rework
+from gtm.modules.sourcing import backlog, connection, ingest, known, pacing, past_context, review, rework
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, MOTIONS, SCHEDULE_WINDOW_MINUTES, SECTION_OF, START_RETRY_SECONDS, TEST_RUN_DEFAULTS
@@ -389,6 +389,7 @@ async def tick(session: AsyncSession, studio: Studio | None = None, now: datetim
     await prospect_planning.plan_backlogged(session, current, allowed=schedule_allowed())
     outreach = await outreach_tick.run(session, current, allowed=schedule_allowed())
     reworks = await rework.plan(session, current)
+    await pacing.hold_over_limit(session, current)
     started = await _each(session, "queued", lambda run: _start(session, run, client, current), due_by=current)
     checked = await _each(session, "running", lambda run: _check_time(session, run, current), due_by=current)
     await _give_up_on_stale(session, current)

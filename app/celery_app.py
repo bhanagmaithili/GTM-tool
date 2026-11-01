@@ -250,7 +250,7 @@ celery_app.conf.update(
         # The migration's CRM-only jobs. Nothing happens until the snapshot is confirmed on Settings → Migration.
         "migration-tick": {
             "task": "app.tasks.migration.run_migration",
-            "schedule": 120,
+            "schedule": 20,
         },
         "sourcing-tick": {
             "task": "app.tasks.sourcing.sourcing_tick",

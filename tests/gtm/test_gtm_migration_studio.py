@@ -34,6 +34,10 @@ def _batches_of_ten(monkeypatch, request):
     if "one_account" not in request.node.name:
         monkeypatch.setattr("gtm.modules.migration.studio_jobs.PROSPECT_BATCH", 10)
         monkeypatch.setattr("gtm.modules.migration.older_review.PROSPECT_BATCH", 10)
+        monkeypatch.setattr("gtm.modules.migration.studio_jobs.PROSPECT_RUNS_AT_ONCE", 3)
+        monkeypatch.setattr("gtm.modules.migration.older_review.PROSPECT_RUNS_AT_ONCE", 3)
+        monkeypatch.setattr("gtm.modules.migration.studio_jobs.INTENT_RUNS_AT_ONCE", 3)
+        monkeypatch.setattr("gtm.modules.migration.studio_jobs.FAILED_IN_A_ROW", 3)
 
 
 
@@ -138,14 +142,14 @@ async def test_only_rakesh_can_click_it(db_session):
 # M7
 
 
-async def test_production_sends_one_account_per_run_three_at_a_time(db_session):
+async def test_production_sends_one_account_per_run_nine_at_a_time(db_session):
     await start(db_session)
-    for number in range(5):
+    for number in range(12):
         await rep_account(db_session, f"Single {number}")
     await db_session.commit()
     await tick(db_session)
-    assert [len(run.request["accounts"]) for run in await queued_runs(db_session)] == [1, 1, 1]
-    assert (await job(db_session, "M7")).counts["accounts_queued"] == 3
+    assert [len(run.request["accounts"]) for run in await queued_runs(db_session)] == [1] * 9
+    assert (await job(db_session, "M7")).counts["accounts_queued"] == 9
 
 
 async def test_ten_accounts_to_a_run_three_runs_at_a_time(db_session):

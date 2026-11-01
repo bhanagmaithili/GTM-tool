@@ -17,6 +17,9 @@ INTENT, RESOURCING, PROSPECTING = "intent", "resourcing", "prospecting"
 # One account per run: a Studio run only posts its result at the very end, so a crash partway through a batch lost every account already finished (spec 31.9 asked for 10).
 PROSPECT_BATCH = 1
 MAX_RUNS_AT_ONCE = 3
+# Inside Studio's 15, leaving room for scheduled runs and what people start by hand.
+PROSPECT_RUNS_AT_ONCE = 9
+INTENT_RUNS_AT_ONCE = 4
 
 
 _PACIFIC = ZoneInfo("America/Los_Angeles")
