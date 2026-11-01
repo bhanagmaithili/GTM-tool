@@ -53,12 +53,17 @@ export function Readiness({ meeting: m, canEdit, onLink, onAttendees }: Props) {
       done: m.level.source === "manual",
       label: m.level.source === "manual" ? `Call level ${m.call_level} confirmed` : `Confirm the call level${m.call_level ? ` (suggested ${m.call_level})` : ""}`,
     },
-    {
-      key: "prep",
-      done: m.prep.agent_brief || m.prep.researched,
-      label: m.prep.agent_brief ? "Brief ready" : m.prep.researched ? "Prep ready" : "No brief yet",
-      detail: m.prep.agent_brief || m.prep.researched ? undefined : "From the Deal Assistant, or prepare one below",
-    },
+    // A meeting no brief is coming for (a customer's, say) has nothing to tick off here.
+    ...(m.prep.agent_brief || m.prep.researched || m.prep.brief_due
+      ? [
+          {
+            key: "prep",
+            done: m.prep.agent_brief || m.prep.researched,
+            label: m.prep.agent_brief ? "Brief ready" : m.prep.researched ? "Prep ready" : "No brief yet",
+            detail: m.prep.agent_brief || m.prep.researched ? undefined : "From the Deal Assistant, or prepare one below",
+          },
+        ]
+      : []),
   ];
   const done = steps.filter((step) => step.done).length;
   return (

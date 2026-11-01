@@ -21178,6 +21178,11 @@
             "title": "Agent Brief",
             "type": "boolean"
           },
+          "brief_due": {
+            "description": "The deal cycle follows this meeting on an open deal, so a brief should come. False for a customer's meeting, a repeat of a series or one added by hand.",
+            "title": "Brief Due",
+            "type": "boolean"
+          },
           "researched": {
             "description": "The fallback prep has been written for this meeting.",
             "title": "Researched",
@@ -21186,7 +21191,8 @@
         },
         "required": [
           "agent_brief",
-          "researched"
+          "researched",
+          "brief_due"
         ],
         "title": "MeetingPrep",
         "type": "object"
@@ -47979,7 +47985,7 @@
             }
           },
           {
-            "description": "review: no account or no deal.",
+            "description": "missing: a brief should come and hasn't. review: no account or no deal.",
             "in": "query",
             "name": "prep",
             "required": false,
@@ -47997,7 +48003,7 @@
                   "type": "null"
                 }
               ],
-              "description": "review: no account or no deal.",
+              "description": "missing: a brief should come and hasn't. review: no account or no deal.",
               "title": "Prep"
             }
           },

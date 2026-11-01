@@ -22,6 +22,8 @@ function answerLine(item: Record<string, unknown>): string {
 function Person({ person }: { person: Record<string, unknown> }) {
   const who = [person.name, person.title].filter((part) => typeof part === "string" && part).join(", ");
   const profile = safeUrl(person.linkedin_url ?? person.linkedin);
+  // Studio sends why they matter as `note`.
+  const why = person.note ?? person.why;
   return (
     <li className="break-words">
       {profile ? (
@@ -31,17 +33,18 @@ function Person({ person }: { person: Record<string, unknown> }) {
       ) : (
         <span className="font-medium text-fg">{who}</span>
       )}
-      {person.why ? <span className="text-fg-muted">: {say(person.why)}</span> : null}
+      {why ? <span className="text-fg-muted">: {say(why)}</span> : null}
+      {person.buying_role ? <span className="block text-xs text-fg-subtle">{say(person.buying_role)}</span> : null}
     </li>
   );
 }
 
-function Written({ view, current }: { view: DealCycleView; current: boolean }) {
+function Written({ view, current, due }: { view: DealCycleView; current: boolean; due: boolean }) {
   const answers = (view.answers ?? []).map(answerLine).filter(Boolean);
   const prep = Object.entries(view.prep ?? {}).filter(([, value]) => say(value));
   return (
     <CardBody className="flex flex-col gap-3 text-sm">
-      {!current ? <p className="text-xs text-warning">Written before this meeting was booked. A newer one comes when the Deal Assistant next runs.</p> : null}
+      {!current ? <p className="text-xs text-warning">{due ? "Written before this meeting was booked. A newer one comes when the Deal Assistant next runs." : "Written for an earlier meeting on this deal."}</p> : null}
       {view.highlights ? <p className="whitespace-pre-wrap break-words rounded-md bg-surface-raised px-3 py-2 text-fg">{view.highlights}</p> : null}
       {view.attendees?.length ? (
         <section className="flex flex-col gap-1">
@@ -124,7 +127,7 @@ export function AgentBrief({ meeting: m, view, loading, failed, canEdit, onLink 
         }
       />
       {written && view ? (
-        <Written view={view} current={m.prep.agent_brief} />
+        <Written view={view} current={m.prep.agent_brief} due={m.prep.brief_due} />
       ) : (
         <CardBody className="text-sm text-fg-muted">
           {!m.deal ? (
@@ -140,8 +143,10 @@ export function AgentBrief({ meeting: m, view, loading, failed, canEdit, onLink 
             <ErrorState title="The brief didn't load" />
           ) : view?.refreshing ? (
             <p>The Deal Assistant is working on this deal now. The brief shows here when it's back.</p>
-          ) : (
+          ) : m.prep.brief_due ? (
             <p>No brief has come back yet. The Deal Assistant writes one when a meeting is booked, and again the evening before.</p>
+          ) : (
+            <p>The Deal Assistant doesn't write a brief for this meeting. It covers meetings booked on the calendar for open deals, not customers' meetings or repeats of a series.</p>
           )}
         </CardBody>
       )}

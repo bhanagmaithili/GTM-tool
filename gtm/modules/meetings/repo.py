@@ -9,6 +9,7 @@ from sqlalchemy import Boolean, Integer, String, Text, and_, column, false, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.dealcycle.meetings import CLOSED
 from gtm.modules.meetings.levels import seniority
 from gtm.modules.meetings.schemas import MeetingAccount, MeetingAttendee, MeetingDeal, MeetingListItem, MeetingPrep
 from gtm.platform.domains import is_internal_address
@@ -40,6 +41,7 @@ contacts = table(
 )  # fmt: skip
 # What the deal cycle and the fallback prep have written, read without importing either of them.
 _cycle = table("deal_cycle_state", column("deal_id", UUID), column("brief", Text), column("highlights", Text), column("brief_at"))
+_followed = table("deal_cycle_meetings", column("meeting_id", UUID), column("notes_state", String))
 _prepared = table("research_briefs", column("meeting_id", UUID), column("kind", String), column("status", String))
 _settings = table("workspace_settings", column("id", Integer), column("internal_domains", JSONB))
 _company_cache = table("companies", column("id", UUID), column("enrichment_cache", JSONB))
@@ -62,11 +64,12 @@ def base_query():
             companies.c.assigned_to_id.label("account_ae_id"), companies.c.sdr_id.label("account_sdr_id"),
             deals.c.name.label("deal_name"), deals.c.stage.label("deal_stage"),
             deals.c.assigned_to_id.label("deal_ae_id"), deals.c.sdr_id.label("deal_sdr_id"),
-            agent_brief().label("agent_brief"), researched().label("researched"),
+            agent_brief().label("agent_brief"), researched().label("researched"), brief_due().label("brief_due"),
         )
         .outerjoin(companies, companies.c.id == meetings.c.company_id)
         .outerjoin(deals, and_(deals.c.id == meetings.c.deal_id, deals.c.deleted_at.is_(None)))
         .outerjoin(_cycle, _cycle.c.deal_id == deals.c.id)
+        .outerjoin(_followed, _followed.c.meeting_id == meetings.c.id)
     )  # fmt: skip
 
 
@@ -111,6 +114,11 @@ def researched():
     """The fallback prep has been written for this meeting."""
     p = _prepared.c
     return select(p.meeting_id).where(p.meeting_id == meetings.c.id, p.kind == "meeting", p.status == "ready").exists()
+
+
+def brief_due():
+    """The deal cycle follows this meeting on an open deal, so a brief should come. It leaves customers' meetings, repeats of a series and meetings added by hand alone."""
+    return func.coalesce(and_(_followed.c.notes_state != "skipped", deals.c.stage.not_in(CLOSED)), false())
 
 
 def has_prep():
@@ -203,7 +211,7 @@ def to_item(row: Any, attendees: list[MeetingAttendee], names: dict[uuid.UUID, s
         deal=MeetingDeal(id=row.deal_id, name=row.deal_name, stage=row.deal_stage) if row.deal_id and row.deal_name else None,
         rep=person(names, row.deal_ae_id or row.account_ae_id or row.owner_user_id), sdr=person(names, row.deal_sdr_id or row.account_sdr_id),
         attendees_preview=theirs[:PREVIEW], external_count=len(theirs), top_seniority=ranked[0] if ranked else None,
-        prep=MeetingPrep(agent_brief=bool(row.agent_brief), researched=bool(row.researched)),
+        prep=MeetingPrep(agent_brief=bool(row.agent_brief), researched=bool(row.researched), brief_due=bool(row.brief_due)),
         needs_review=not row.is_internal and not (row.company_id and row.account_name and row.deal_id and row.deal_name),
         # tl;dv stores its recording page in meeting_url, not a link to join.
         join_url=None if source == "tldv" else (row.meeting_url or "").strip() or None, source=source, score=row.meeting_score,

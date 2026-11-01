@@ -8,6 +8,8 @@
 export interface MeetingPrep {
   /** The Deal Assistant has written the deal's brief since this meeting was booked. */
   agent_brief: boolean;
+  /** The deal cycle follows this meeting on an open deal, so a brief should come. False for a customer's meeting, a repeat of a series or one added by hand. */
+  brief_due: boolean;
   /** The fallback prep has been written for this meeting. */
   researched: boolean;
 }

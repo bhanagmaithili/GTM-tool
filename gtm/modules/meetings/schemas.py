@@ -47,6 +47,7 @@ class Speaker(BaseModel):
 class MeetingPrep(BaseModel):
     agent_brief: bool = Field(description="The Deal Assistant has written the deal's brief since this meeting was booked.")
     researched: bool = Field(description="The fallback prep has been written for this meeting.")
+    brief_due: bool = Field(description="The deal cycle follows this meeting on an open deal, so a brief should come. False for a customer's meeting, a repeat of a series or one added by hand.")
 
 
 class MeetingListItem(BaseModel):
