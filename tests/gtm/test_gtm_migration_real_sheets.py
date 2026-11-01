@@ -195,6 +195,20 @@ async def test_undoing_a_list_takes_its_companies_and_notes_back(db_session):
     assert await _company(db_session, "revalize.unknown") is None
 
 
+async def test_rows_find_a_company_with_a_www_domain_and_a_longer_name(db_session):
+    """As one real tab has it: some rows with a work email, some with only a name, and the CRM's name is a little longer than the sheet's."""
+    admin = await confirmed(db_session)
+    await make_user(db_session, role="ae", name="Samantha Example", email="samantha@example.com")
+    company = await make_account(db_session, name="Fernhill (part of IFS)", domain="www.fernhill-co.com")
+    await db_session.commit()
+    header = ["Company Name", "First Name", "Last Name", "Job Title", "Email", "Person Linkedin Url", "Mobile Phone", "Company Phone", "Company Linkedin Url"]
+    book = workbook({"August-26": [header, ["fernhill", "Jo", "Emailed", "Chief Executive Officer", "jo@fernhill-co.com", "http://www.linkedin.com/in/jo-emailed", "+1 920-285-0775", "+1 855-833-2848", "http://www.linkedin.com/company/fernhill"], ["Fernhill", "Al", "Nameonly", "VP", "", "https://www.linkedin.com/in/al-nameonly"]]})
+    await _read_and_import(db_session, admin, OwnedFolder({"f1": ("Sams list", XLSX, book)}, owner="samantha@example.com"))
+    people = (await db_session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company).execution_options(populate_existing=True))).all()
+    assert {person.last_name for person in people} == {"Emailed", "Nameonly"}
+    assert await db_session.scalar(text("SELECT count(*) FROM companies WHERE lower(name) LIKE 'fernhill%'")) == 1
+
+
 # The worker.
 
 

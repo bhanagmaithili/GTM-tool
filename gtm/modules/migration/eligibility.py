@@ -69,10 +69,17 @@ class Plan:
         return {"eligible": len(self.accounts), "older_review": len(self.accounts) - len(run), **modes, "left_out": sum(self.left_out.values()), "left_out_by_reason": self.left_out, "by_rep": [{"name": name, **numbers} for name, numbers in sorted(reps.items())]}
 
 
+def _deal_rank(deal: Any) -> int:
+    if deal.stage in LATE_STAGES:
+        return 3
+    if deal.stage == MQL_STAGE:
+        return 0
+    return 2 if deal.stage in ELIGIBLE_STAGES else 1
+
+
 def _deciding_deal(deals: list[Any]) -> Any | None:
-    """With more than one deal, the most advanced open one decides. A customer or a POC outranks a new demo, so nothing's spent on them."""
-    live = [deal for deal in deals if deal.live]
-    return max(live, key=lambda deal: 2 if deal.stage in LATE_STAGES else 1 if deal.stage in ELIGIBLE_STAGES else 0, default=None)
+    """With more than one deal, the most advanced open one decides. A customer or a POC outranks a new demo, so nothing's spent on them. A Marketing lead counts as no deal (spec 31.17), so a past deal beside it still makes the account past."""
+    return max((deal for deal in deals if deal.live), key=_deal_rank, default=None)
 
 
 def _left_out(company: Any, roles: dict[uuid.UUID, str], deals: list[Any]) -> str | None:

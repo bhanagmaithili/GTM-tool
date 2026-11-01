@@ -694,6 +694,11 @@ async def test_which_accounts_prospecting_may_run_for(db_session):
     deal_ae = await make_user(db_session, role="ae", name="Deal AE")
     deal_only = await make_account(db_session, name="Deal Only Co", domain="deal-only-co.com")
     await make_deal(db_session, deal_only, name="Deal only", stage="qualified_lead", assigned_to_id=deal_ae)
+    # A Marketing lead counts as no deal: any past deal beside it makes the account past, and a live one decides.
+    lead_past = await _in_stage(db_session, "Lead Past Co", "on_hold")
+    await make_deal(db_session, lead_past, name="New lead", stage="new_stage_18")
+    lead_live = await _in_stage(db_session, "Lead Live Co", "new_stage_18")
+    await make_deal(db_session, lead_live, name="Live one", stage="demo_done")
     # A Marketing lead needs someone on it: the account or its deal, and a rep rather than anyone else.
     mql_owned = await make_account(db_session, name="Owned Lead Co", domain="owned-lead-co.com")
     await make_deal(db_session, mql_owned, name="Owned lead", stage="new_stage_18", assigned_to_id=deal_ae)
@@ -720,12 +725,13 @@ async def test_which_accounts_prospecting_may_run_for(db_session):
     assert (await plan_of(db_session, no_deal)).detail["deal_stage"] is None
     for company in (working, second_try, deal_only, mql_owned):
         assert await plan_of(db_session, company) is not None
+    assert (await plan_of(db_session, lead_live)).detail["deal_stage"] == "demo_done"
     deal_plan = await plan_of(db_session, deal_only)
     assert deal_plan.owner_id == deal_ae and deal_plan.detail["owners"] == [str(deal_ae)]
-    for company in (*late, *past, trashed, *parked, moved_on, agency, head, unowned, blocked, unknown, mql_nobody, mql_head):
+    for company in (*late, *past, trashed, *parked, moved_on, agency, head, unowned, blocked, unknown, mql_nobody, mql_head, lead_past):
         assert await plan_of(db_session, company) is None
     reasons = state.report["left_out_by_reason"]
-    assert reasons["skip_late_stage"] == 8 and reasons["skip_past"] == 13 and reasons["skip_unassigned"] == 2
+    assert reasons["skip_late_stage"] == 8 and reasons["skip_past"] == 14 and reasons["skip_unassigned"] == 2
     assert reasons["agency"] == 1 and reasons["owner_not_ae_or_sdr"] == 2 and reasons["do_not_target"] == 1 and reasons["unknown_domain"] == 1
 
 
