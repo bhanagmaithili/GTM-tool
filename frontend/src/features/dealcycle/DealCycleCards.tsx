@@ -6,6 +6,13 @@ import { isApiError } from "@/shared/api/http";
 import { formatDate, formatRelative } from "@/shared/lib/format";
 import { Badge, Button, Card, CardBody, Field, Select, Textarea, toast } from "@/shared/ui";
 
+/** What an agent writes can be a list or an object, or a list of either. */
+function readable(value: unknown): string {
+  if (Array.isArray(value)) return value.map(readable).filter(Boolean).join("; ");
+  if (value && typeof value === "object") return Object.entries(value).map(([key, item]) => `${key.replace(/_/g, " ")}: ${readable(item)}`).join("; ");
+  return value === null || value === undefined ? "" : String(value);
+}
+
 /** A card's heading, with a line under it and room for a button. */
 export function Head({ title, description, actions }: { title: ReactNode; description?: string; actions?: ReactNode }) {
   return (
@@ -180,7 +187,7 @@ export function AssessmentCard({ view }: { view: DealCycleView }) {
     <Card>
       <Head title="Assessment" description={view.assessed_at ? `After the last activity, ${formatRelative(view.assessed_at)}` : undefined} />
       <CardBody className="flex flex-col gap-3 text-sm">
-        {a.learned ? <p className="whitespace-pre-wrap break-words text-fg-muted">{String(a.learned)}</p> : null}
+        {readable(a.learned) ? <p className="whitespace-pre-wrap break-words text-fg-muted">{readable(a.learned)}</p> : null}
         {Object.keys(meddpicc).length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-96 text-left text-xs">
@@ -212,7 +219,7 @@ export function AssessmentCard({ view }: { view: DealCycleView }) {
               {Object.entries(prep).map(([key, value]) => (
                 <div key={key} className="break-words">
                   <dt className="inline font-medium text-fg capitalize">{key.replace(/_/g, " ")}: </dt>
-                  <dd className="inline">{Array.isArray(value) ? value.map(String).join("; ") : String(value)}</dd>
+                  <dd className="inline">{readable(value)}</dd>
                 </div>
               ))}
             </dl>

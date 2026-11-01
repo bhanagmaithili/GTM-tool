@@ -173,11 +173,11 @@ async def _save_documents(session: AsyncSession, run: StudioRunRecord | None, de
     return made
 
 
-def _momentum(state: DealStateRecord, value: Any, now: datetime) -> None:
+def _momentum(state: DealStateRecord, value: Any, now: datetime, reason: str | None = None) -> None:
     status = value.get("status") if isinstance(value, dict) else value
     if status in MOMENTUM:
         state.momentum, state.momentum_at = status, now
-        state.momentum_reason = _text(value.get("reason")) if isinstance(value, dict) else None
+        state.momentum_reason = (_text(value.get("reason")) if isinstance(value, dict) else None) or reason
 
 
 def _updates(state: DealStateRecord, raw: list[dict[str, Any]]) -> None:
@@ -217,7 +217,7 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
     note = reading.deal_note
     if isinstance(note, dict) or _text(note):
         state.deal_note, state.note_at = note if isinstance(note, dict) else {"stands": _text(note)}, now
-    _momentum(state, reading.momentum, now)
+    _momentum(state, reading.momentum, now, reading.momentum_reason)
     if isinstance(reading.prep, dict):
         state.prep, state.prep_at = reading.prep, now
     elif _text(reading.prep):
