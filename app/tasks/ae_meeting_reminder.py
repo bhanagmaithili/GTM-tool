@@ -385,7 +385,13 @@ async def _send_with_engine(engine, webhook_url: str) -> dict:
     meeting_lines: list[str] = []
 
     async with SessionLocal() as session:
+        # A customer's repeating call or what a rep ignored isn't worth a reminder. The sync saves events as gcal:{id}.
+        from gtm.modules.meetings.work import hidden_source_ids
+
+        hidden = await hidden_source_ids(session, [f"gcal:{ev.event_id}" for ev in tomorrow_events])
         for ev in tomorrow_events:
+            if f"gcal:{ev.event_id}" in hidden:
+                continue
             company = await _match_company(session, ev.attendee_emails, ev.title)
             if not company:
                 logger.debug("ae_meeting_reminder: no CRM match for event '%s'", ev.title)

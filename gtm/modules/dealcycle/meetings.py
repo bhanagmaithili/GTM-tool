@@ -14,9 +14,10 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle import store, tell, zones
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, NOT_QUALIFIED_STAGES, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, CLOSED, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
+from gtm.modules.meetings.work import hidden_ids, series_of
 from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform.domains import is_test_prospect
 from gtm.platform.identity import UserRecord
@@ -31,9 +32,6 @@ BATCH = 40
 DEFAULT_LENGTH = timedelta(hours=1)
 EVENING_HOUR = 17
 MORNING_HOUR = 8
-CLOSED = (WON_STAGE, LOST_STAGE, "closed", "churned", "not_a_fit", *NOT_QUALIFIED_STAGES, "on_hold", "backlog")
-# Google names each meeting of a repeating invite after its series: abc123_20261209T150000Z.
-_REPEATS = re.compile(r"^(.+)_\d{8}(?:T\d{6}Z)?$")
 _NOT_TRACKED = "skipped"
 BRIEF_RETRY_AFTER = timedelta(hours=6)
 BRIEF_RETRIES = 3
@@ -61,18 +59,13 @@ async def _title_match(session: AsyncSession, title: str, accounts: list[tuple[u
     return await session.get(AccountRecord, best[0]) if len(best) == 1 else None
 
 
-def _series_of(source_id: str | None) -> str | None:
-    found = _REPEATS.match(source_id or "")
-    return found.group(1) if found else None
-
-
 async def _series_already_tracked(session: AsyncSession) -> set[str]:
     rows = await session.scalars(select(_m.c.external_source_id).select_from(_m).join(_s, _s.meeting_id == _m.c.id).where(_s.notes_state != _NOT_TRACKED))
-    return {series for series in map(_series_of, rows.all()) if series}
+    return {series for series in map(series_of, rows.all()) if series}
 
 
 async def _series_already_asked(session: AsyncSession, meeting_id: uuid.UUID, *, before: datetime | None = None) -> bool:
-    series = _series_of(await session.scalar(select(_m.c.external_source_id).where(_m.c.id == meeting_id)))
+    series = series_of(await session.scalar(select(_m.c.external_source_id).where(_m.c.id == meeting_id)))
     if series is None:
         return False
     asked = select(_s.meeting_id).join(_m, _m.c.id == _s.meeting_id).where(_m.c.external_source_id.startswith(f"{series}_", autoescape=True), _s.brief_requested_at.is_not(None))
@@ -94,12 +87,6 @@ async def _brief_ask_went_nowhere(session: AsyncSession, state: MeetingStateReco
     if await _series_already_asked(session, state.meeting_id, before=state.scheduled_at):
         return False
     return deal.company_id is None or not await session.scalar(select(DealRecord.id).where(DealRecord.company_id == deal.company_id, DealRecord.stage == WON_STAGE, DealRecord.deleted_at.is_(None)).limit(1))
-
-
-def _customers_only() -> Any:
-    """Won, with nothing open: their meetings are delivery, not a new sale. An open deal beside a won one is a real upsell, and counts."""
-    live = (DealRecord.deleted_at.is_(None), DealRecord.company_id.is_not(None))
-    return select(DealRecord.company_id).where(DealRecord.stage == WON_STAGE, *live).except_(select(DealRecord.company_id).where(DealRecord.stage.not_in(CLOSED), *live))
 
 
 async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.UUID, str, str]], now: datetime) -> DealRecord | None:
@@ -134,12 +121,12 @@ async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.U
 async def scan_booked(session: AsyncSession, now: datetime) -> int:
     """New meetings with someone outside: link the deal, and ask for the brief and the intro. If Studio can't take it yet, it's tried again.
 
-    A repeating invite is one booking: its first meeting counts, and the rest are noted so they aren't looked at again. A customer's meetings aren't a booking at all.
+    A repeating invite is one booking: its first meeting counts, and the rest are noted so they aren't looked at again. A customer's calls and what a rep ignored aren't a booking at all.
     Soonest first, a batch at a time. A meeting that can't get a deal yet is looked at again next time and doesn't use up the batch, so however many there are, one that can still gets its brief.
     """
     known = select(_s.meeting_id)
     rows = (await session.execute(
-        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), or_(_m.c.company_id.is_(None), _m.c.company_id.not_in(_customers_only()))).order_by(_m.c.scheduled_at)
+        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), _m.c.id.not_in(hidden_ids())).order_by(_m.c.scheduled_at)
     )).all()  # fmt: skip
     tracked = await _series_already_tracked(session)
     accounts = await _ae_accounts(session) if rows else []
@@ -152,7 +139,7 @@ async def scan_booked(session: AsyncSession, now: datetime) -> int:
             continue
         taken += 1
         earlier = await session.scalar(select(func.count()).select_from(_m).where(_m.c.deal_id == deal.id, _m.c.id != row.id, _m.c.scheduled_at < row.scheduled_at, _m.c.status != "cancelled")) or 0
-        series = _series_of(row.external_source_id)
+        series = series_of(row.external_source_id)
         repeat = series in tracked
         state = _s(meeting_id=row.id, deal_id=deal.id, scheduled_at=row.scheduled_at, ends_at=row.ends_at or row.scheduled_at + DEFAULT_LENGTH, is_first=earlier == 0, notes_state=_NOT_TRACKED if repeat else WAITING, created_at=now)
         session.add(state)
@@ -229,7 +216,7 @@ def _past_the_evening_before(local: datetime, meeting_day: Any) -> bool:
 
 async def before_meetings(session: AsyncSession, now: datetime) -> dict[str, int]:
     """Retries of the first ask, another ask when one ended with nothing, the brief refreshed the evening before on the invite's clock, and the follow-up on the morning of the prospect's day before if their questions are unanswered."""
-    rows = (await session.scalars(select(_s).where(_s.scheduled_at > now, _s.scheduled_at <= now + timedelta(days=5), _s.notes_state == WAITING))).all()
+    rows = (await session.scalars(select(_s).where(_s.scheduled_at > now, _s.scheduled_at <= now + timedelta(days=5), _s.notes_state == WAITING, _s.meeting_id.not_in(hidden_ids())))).all()
     ours = {email.lower() for email in (await session.scalars(select(UserRecord.email))).all()}
     done = {"briefs": 0, "refreshes": 0, "followups": 0}
     for state in rows:

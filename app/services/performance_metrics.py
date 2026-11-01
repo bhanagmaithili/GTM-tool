@@ -454,6 +454,8 @@ async def meetings_done(
     version required status in (held, completed, done) on raw rows, so it
     undercounted vs the dashboard for the same rep and label.
     """
+    from gtm.modules.meetings.work import hidden_ids
+
     rows = (
         await session.execute(
             select(
@@ -468,6 +470,7 @@ async def meetings_done(
             ).where(
                 Meeting.scheduled_at >= period.start,
                 Meeting.scheduled_at < period.end,
+                Meeting.id.not_in(hidden_ids()),
             )
         )
     ).all()

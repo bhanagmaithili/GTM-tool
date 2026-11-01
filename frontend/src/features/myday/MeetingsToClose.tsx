@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { IgnoreMeeting } from "@/features/meetings/IgnoreMeeting";
 import { dayLabel, timeOf } from "@/features/meetings/meetingTime";
 import { OutcomeQuick } from "@/features/meetings/OutcomeQuick";
 import { useMeetingActions } from "@/features/meetings/useMeetingActions";
@@ -21,8 +22,9 @@ export function MeetingsToClose({ meetings, now, canAct }: { meetings: Meeting[]
           <Link to={`/meetings/${m.id}?tab=outcome`} state={{ backTo: "/my-day", backLabel: "My day" }} className="mt-0.5 block font-medium text-fg hover:underline">
             {m.title}
           </Link>
-          <div className="mt-2">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <OutcomeQuick meetingId={m.id} status="scheduled" outcomes={options?.outcomes} actions={actions} disabled={!canAct} />
+            {canAct ? <IgnoreMeeting meetingId={m.id} /> : null}
           </div>
         </li>
       ))}

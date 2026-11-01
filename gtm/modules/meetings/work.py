@@ -1,0 +1,138 @@
+"""Which meetings are a rep's work.
+
+A customer's delivery calls and what someone chose to ignore stay on the calendar and in the account's history, and ask
+nothing of anyone: no place on My Day or the meetings list, no outcome, no brief, no credits, no new deal, no reports.
+"""
+from __future__ import annotations
+
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any, Literal
+
+from sqlalchemy import String, and_, column, func, or_, select, table, update
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gtm.modules.dealcycle.vocabulary import CLOSED, WON_STAGE
+from gtm.modules.meetings.models import MeetingIgnoreRecord
+
+Span = Literal["one", "days_30", "days_60", "forever"]
+
+_DAYS = {"days_30": 30, "days_60": 60}
+_r = MeetingIgnoreRecord
+# An alias, so these subqueries never get mixed up with the meetings table of whichever query they're added to.
+_m = table(
+    "meetings", column("id", UUID(as_uuid=True)), column("title", String), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)),
+    column("scheduled_at"), column("external_source_id", String), column("owner_user_id", UUID(as_uuid=True)),
+).alias("work_meeting")  # fmt: skip
+_d = table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("stage", String), column("deleted_at"))
+# Google names each meeting of a repeating invite after its series: abc123_20261209T150000Z.
+_REPEATS = re.compile(r"^(.+)_\d{8}(?:T\d{6}Z)?$")
+_REPEATS_SQL = r"_[0-9]{8}(T[0-9]{6}Z)?$"
+# On a customer with something else open, a repeating call with one of these in its title is still selling.
+_SALE_WORDS = r"\m(intro|introduction|introductory|discovery|demo|poc|pov|pilot|proposal|pricing|commercials?|negotiation|expansion|upsell|renewal|business case)\M"
+
+
+def series_of(source_id: str | None) -> str | None:
+    found = _REPEATS.match(source_id or "")
+    return found.group(1) if found else None
+
+
+def _live() -> tuple[Any, ...]:
+    return _d.c.deleted_at.is_(None), _d.c.company_id.is_not(None)
+
+
+def _won():
+    return select(_d.c.company_id).where(_d.c.stage == WON_STAGE, *_live())
+
+
+def _customers_only():
+    """Won, with nothing open: their meetings are delivery, not a new sale. An open deal beside a won one can be a real upsell."""
+    return _won().except_(select(_d.c.company_id).where(_d.c.stage.not_in(CLOSED), *_live()))
+
+
+def _customer_call():
+    """On an account that's only a customer, or a repeating invite on any account with a won deal unless its title says it's still selling."""
+    account = func.coalesce(_m.c.company_id, select(_d.c.company_id).where(_d.c.id == _m.c.deal_id).correlate(_m).scalar_subquery())
+    repeats = and_(_m.c.external_source_id.op("~")(_REPEATS_SQL), func.coalesce(_m.c.title, "").op("!~*")(_SALE_WORDS))
+    return or_(account.in_(_customers_only()), and_(account.in_(_won()), repeats))
+
+
+def _covers():
+    """It names this meeting or its Google series, or has the same title on the same account, which is how a tl;dv copy with no series is found. With no account, it has to be the same person's calendar too."""
+    series = func.regexp_replace(_m.c.external_source_id, _REPEATS_SQL, "")
+    same_title = and_(
+        _r.title_key == func.lower(func.trim(_m.c.title)),
+        _r.company_id.is_not_distinct_from(_m.c.company_id),
+        or_(_r.company_id.is_not(None), _r.owner_user_id.is_not_distinct_from(_m.c.owner_user_id)),
+    )
+    return or_(_r.meeting_id == _m.c.id, _r.series_key == series, same_title)
+
+
+def _in_force():
+    """Goes by when the meeting is, so one inside the 30 days stays ignored afterwards and only later ones come back."""
+    return and_(_r.ended_at.is_(None), or_(_r.until.is_(None), _m.c.scheduled_at.is_(None), _m.c.scheduled_at < _r.until))
+
+
+def hidden_ids():
+    """Every meeting that isn't anyone's work, for ``meeting_id.not_in(hidden_ids())``."""
+    ignored = select(_r.id).where(_in_force(), _covers()).correlate(_m).exists()
+    return select(_m.c.id).where(or_(ignored, _customer_call()))
+
+
+@dataclass(frozen=True)
+class Reason:
+    kind: Literal["customer", "ignored"]
+    until: datetime | None = None
+    by_id: uuid.UUID | None = None
+    at: datetime | None = None
+    just_this_one: bool = False
+
+
+async def reasons(session: AsyncSession, meeting_ids: list[uuid.UUID]) -> dict[uuid.UUID, Reason]:
+    """Why each of these isn't work. Being ignored comes first, as that's the one someone can undo."""
+    if not meeting_ids:
+        return {}
+    found = {meeting_id: Reason("customer") for meeting_id in (await session.scalars(select(_m.c.id).where(_m.c.id.in_(meeting_ids), _customer_call()))).all()}
+    rows = await session.execute(
+        select(_m.c.id, _r.until, _r.created_by_id, _r.created_at, _r.meeting_id)
+        .select_from(_m).join(_r, and_(_in_force(), _covers())).where(_m.c.id.in_(meeting_ids)).order_by(_r.created_at)
+    )  # fmt: skip
+    for row in rows:
+        found[row.id] = Reason("ignored", until=row.until, by_id=row.created_by_id, at=row.created_at, just_this_one=row.meeting_id is not None)
+    return found
+
+
+async def is_hidden(session: AsyncSession, meeting_id: uuid.UUID) -> bool:
+    return meeting_id in await reasons(session, [meeting_id])
+
+
+async def hidden_source_ids(session: AsyncSession, source_ids: list[str]) -> set[str]:
+    """Which of these calendar events are saved as meetings that aren't anyone's work."""
+    if not source_ids:
+        return set()
+    rows = await session.scalars(select(_m.c.external_source_id).where(_m.c.external_source_id.in_(source_ids), _m.c.id.in_(hidden_ids())))
+    return set(rows.all())
+
+
+async def stop_ignoring(session: AsyncSession, meeting_id: uuid.UUID, by: uuid.UUID, now: datetime) -> None:
+    """Ends everything covering this meeting, and keeps the rows: who ignored it, and who brought it back."""
+    covering = select(_r.id).select_from(_m).join(_r, and_(_r.ended_at.is_(None), _covers())).where(_m.c.id == meeting_id)
+    await session.execute(update(_r).where(_r.id.in_(covering)).values(ended_at=now, ended_by_id=by).execution_options(synchronize_session=False))
+
+
+async def ignore(session: AsyncSession, meeting_id: uuid.UUID, by: uuid.UUID, span: Span, now: datetime) -> None:
+    """Choosing again replaces what was there. The caller checks the meeting exists."""
+    await stop_ignoring(session, meeting_id, by, now)
+    if span == "one":
+        session.add(_r(meeting_id=meeting_id, created_by_id=by, created_at=now))
+        return
+    row = (await session.execute(select(_m.c.title, _m.c.company_id, _m.c.owner_user_id, _m.c.external_source_id, _m.c.scheduled_at).where(_m.c.id == meeting_id))).one()
+    # Counted from the meeting if it's further off, so the one you clicked is always covered.
+    start = max(now, row.scheduled_at or now)
+    session.add(_r(
+        series_key=series_of(row.external_source_id), title_key=(row.title or "").strip().lower() or None, company_id=row.company_id, owner_user_id=row.owner_user_id,
+        until=start + timedelta(days=_DAYS[span]) if span in _DAYS else None, created_by_id=by, created_at=now,
+    ))  # fmt: skip

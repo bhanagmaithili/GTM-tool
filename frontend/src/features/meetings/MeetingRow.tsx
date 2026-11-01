@@ -5,6 +5,7 @@ import type { MeetingListItem, MeetingOptions } from "@/shared/api/generated/mod
 import { cn } from "@/shared/lib/cn";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Tag, Tooltip } from "@/shared/ui";
+import { HiddenTag, IgnoreMeeting, StopIgnoring } from "./IgnoreMeeting";
 import { AttendeeAvatars, JoinButton, OutcomeTag, PrepTag, SeniorityTag } from "./MeetingBits";
 import { countdown, phaseOf, timeOf } from "./meetingTime";
 import { OutcomeQuick } from "./OutcomeQuick";
@@ -49,6 +50,7 @@ export function MeetingRow({ meeting: m, view, now, options, stageLabel, actions
             </Tooltip>
           ) : null}
           {m.internal ? <Tag>Internal</Tag> : null}
+          {m.hidden ? <HiddenTag hidden={m.hidden} /> : null}
           {m.has_recording ? (
             <Tooltip content="Recorded on tl;dv">
               <Mic aria-label="Recorded" className="size-3.5 text-fg-subtle" />
@@ -92,7 +94,12 @@ export function MeetingRow({ meeting: m, view, now, options, stageLabel, actions
         ) : null}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
-        {view === "past" || !open ? (
+        {m.hidden ? (
+          <>
+            {open && !late ? <JoinButton meeting={m} now={now} /> : null}
+            {canAct && m.hidden.kind === "ignored" ? <StopIgnoring meetingId={m.id} /> : null}
+          </>
+        ) : view === "past" || !open ? (
           <OutcomeTag status={m.status} outcomes={options?.outcomes} />
         ) : late || view === "needs_outcome" ? (
           <OutcomeQuick meetingId={m.id} status={m.status} outcomes={options?.outcomes} actions={actions} disabled={!canAct} />
@@ -102,6 +109,7 @@ export function MeetingRow({ meeting: m, view, now, options, stageLabel, actions
             <JoinButton meeting={m} now={now} />
           </>
         )}
+        {canAct && !m.hidden ? <IgnoreMeeting meetingId={m.id} /> : null}
       </div>
     </li>
   );

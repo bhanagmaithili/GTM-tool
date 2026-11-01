@@ -59,6 +59,7 @@ NOT_QUALIFIED_STAGES = ("nurture", "cold")
 ACTIVE_RUN_STATES = ("queued", "running")
 LOST_STAGE = "closed_lost"
 WON_STAGE = "closed_won"
+CLOSED = (WON_STAGE, LOST_STAGE, "closed", "churned", "not_a_fit", *NOT_QUALIFIED_STAGES, "on_hold", "backlog")
 
 # Business days with no action on an item, then who hears (spec 33.8). Editable in Settings → Notifications.
 DEFAULT_LADDER = (1, 3, 5, 7, 10)

@@ -50,6 +50,20 @@ class MeetingPrep(BaseModel):
     brief_due: bool = Field(description="The deal cycle follows this meeting on an open deal, so a brief should come. False for a customer's meeting, a repeat of a series or one added by hand.")
 
 
+class MeetingHidden(BaseModel):
+    """Why a meeting isn't anyone's work: a customer's call, or someone ignored it."""
+
+    kind: Literal["customer", "ignored"]
+    until: UtcDatetime | None = Field(None, description="When its repeats come back. None with kind ignored means for good.")
+    by: PersonRef | None = None
+    at: UtcDatetime | None = None
+    just_this_one: bool = False
+
+
+class IgnoreMeetingIn(BaseModel):
+    span: Literal["one", "days_30", "days_60", "forever"] = Field(description="one: only this meeting. The others cover all its repeats.")
+
+
 class MeetingListItem(BaseModel):
     id: uuid.UUID
     title: str
@@ -71,6 +85,7 @@ class MeetingListItem(BaseModel):
     source: str | None = Field(description="google_calendar, tldv, fireflies or manual.")
     score: int | None
     has_recording: bool
+    hidden: MeetingHidden | None = Field(None, description="Set when it isn't work: lists leave these out unless asked.")
     held_from: Literal["recording", "stage_move", "email"] | None = Field(
         None, description="Set when Beacon marked it held itself, from a tl;dv recording, the deal moving on or a follow-up email; None when a rep logged it.")
 

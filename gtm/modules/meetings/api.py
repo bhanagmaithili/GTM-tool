@@ -13,11 +13,11 @@ from fastapi import APIRouter, BackgroundTasks, Query
 from sqlalchemy import Text, and_, cast, func, or_, select
 
 from gtm.modules.context import service as context_service
-from gtm.modules.meetings import notetaker, recordings, repo, vocabulary
+from gtm.modules.meetings import notetaker, recordings, repo, vocabulary, work
 from gtm.modules.meetings.levels import suggest_level
 from gtm.modules.meetings.repo import companies, meetings
 from gtm.modules.meetings.schemas import (
-    AgentResearch, MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, NotetakerNote, PastMeeting,
+    AgentResearch, IgnoreMeetingIn, MeetingHidden, MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, NotetakerNote, PastMeeting,
 )  # fmt: skip
 from gtm.modules.research import budget, runs
 from gtm.modules.research import notes as prep_notes
@@ -58,6 +58,7 @@ async def list_meetings(
     prep: Literal["ready", "missing", "review"] | None = Query(None, description="missing: a brief should come and hasn't. review: no account or no deal."),
     source: list[str] = Query([], description="google_calendar, tldv, fireflies or manual."),
     internal: Literal["exclude", "only", "include"] = "exclude",
+    hidden: Literal["exclude", "only"] = Query("exclude", description="only: customers' calls and what someone ignored, which the list otherwise leaves out."),
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> MeetingList:
@@ -69,7 +70,8 @@ async def list_meetings(
         scoped.append(m.c.is_internal.is_not(True))
     elif internal == "only":
         scoped.append(m.c.is_internal.is_(True))
-    filters = list(scoped)
+    is_work = m.c.id.not_in(work.hidden_ids())
+    filters = [*scoped, is_work if hidden == "exclude" else m.c.id.in_(work.hidden_ids())]
     if rep == "unassigned":
         filters.append(repo.rep_column().is_(None))
     elif rep:
@@ -104,10 +106,10 @@ async def list_meetings(
     counts = MeetingCounts(upcoming=counted[0], needs_outcome=counted[1], past=counted[2])
     order = m.c.scheduled_at.asc().nulls_last() if view == "upcoming" else m.c.scheduled_at.desc().nulls_last()
     rows = (await session.execute(repo.base_query().where(*filters, repo.view_filter(view, now)).order_by(order, m.c.id).limit(limit).offset(offset))).all()
-    upcoming = repo.base_query().where(*scoped, repo.view_filter("upcoming", now), m.c.scheduled_at.is_not(None))
+    upcoming = repo.base_query().where(*scoped, is_work, repo.view_filter("upcoming", now), m.c.scheduled_at.is_not(None))
     next_row = (await session.execute(upcoming.order_by(m.c.scheduled_at).limit(1))).first()
     review_soon = await session.scalar(
-        repo.base_query().with_only_columns(func.count()).where(*scoped, repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON, repo.needs_review())
+        repo.base_query().with_only_columns(func.count()).where(*scoped, is_work, repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON, repo.needs_review())
     )
     items = await repo.to_items(session, [*rows, *([next_row] if next_row else [])])
     return MeetingList(
@@ -132,8 +134,9 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
         attendees = recordings.merge_attendees(attendees, repo.attendees_of(twin, internal, lookup))
     ids = {row.deal_ae_id, row.account_ae_id, row.owner_user_id, row.deal_sdr_id, row.account_sdr_id, row.call_level_set_by_id, row.synced_by_user_id}
     notes_from = await notetaker.for_meeting(session, [row.id, *([twin.id] if twin else [])])
-    names = await repo.people_names(session, ids | {n["user_id"] for n in notes_from})
-    item = repo.to_item(row, attendees, names)
+    reason = (await work.reasons(session, [row.id])).get(row.id)
+    names = await repo.people_names(session, ids | {n["user_id"] for n in notes_from} | ({reason.by_id} if reason else set()))
+    item = repo.to_item(row, attendees, names, reason)
     theirs = [{"name": a.name, "email": a.email, "title": a.title} for a in attendees if not a.internal]
 
     anchor = meetings.c.company_id == row.company_id if row.company_id else meetings.c.deal_id == row.deal_id if row.deal_id else None
@@ -182,6 +185,24 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
 async def _meeting_exists(session: DbSession, meeting_id: uuid.UUID) -> None:
     if not await session.scalar(select(meetings.c.id).where(meetings.c.id == meeting_id)):
         raise NotFound("This meeting doesn't exist.")
+
+
+@router.post("/{meeting_id}/ignore", response_model=MeetingHidden)
+async def ignore_meeting(meeting_id: uuid.UUID, body: IgnoreMeetingIn, session: DbSession, actor: CurrentActor) -> MeetingHidden:
+    """It stops asking anything of anyone, for everyone, and stays in the account's history. Later meetings of a series come back when the time's up."""
+    await _meeting_exists(session, meeting_id)
+    await work.ignore(session, meeting_id, actor.user_id, body.span, utc_now_naive())
+    await session.commit()
+    reason = (await work.reasons(session, [meeting_id]))[meeting_id]
+    return repo.hidden_of(reason, await repo.people_names(session, {reason.by_id}))
+
+
+@router.delete("/{meeting_id}/ignore", status_code=204)
+async def stop_ignoring_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    """Back on everyone's lists. A customer's call stays off them, as nobody chose that."""
+    await _meeting_exists(session, meeting_id)
+    await work.stop_ignoring(session, meeting_id, actor.user_id, utc_now_naive())
+    await session.commit()
 
 
 @router.get("/{meeting_id}/agent-research", response_model=AgentResearch)
