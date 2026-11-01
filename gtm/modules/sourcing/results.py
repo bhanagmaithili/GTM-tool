@@ -37,13 +37,13 @@ class Incoming:
 
 
 def _agents_words(value: Any) -> Any:
-    """An agent's answer is its text, or an object or content blocks holding the text. Anything else is the answer itself."""
+    """An agent's answer is its text, or an object or content blocks holding the text. Studio's is {files, result, sessionId}. Anything else is the answer itself."""
     if isinstance(value, list):
         texts = [item["text"] for item in value if isinstance(item, dict) and isinstance(item.get("text"), str)]
         return "\n".join(texts) if texts else value
     if isinstance(value, dict):
-        for key in ("output", "response", "answer", "message", "content", "text"):
-            if isinstance(value.get(key), (str, list)) and value[key]:
+        for key in ("result", "output", "response", "answer", "message", "content", "text"):
+            if isinstance(value.get(key), (str, list, dict)) and value[key]:
                 return _agents_words(value[key])
     return value
 

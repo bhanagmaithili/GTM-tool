@@ -510,6 +510,8 @@ def _callback(run_id: str, answer: Any) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("answer", [
+    # As Studio really sends it: seen on production on 2026-11-01.
+    {"files": [], "result": '{"ok":true}', "sessionId": "6ae6ffb3d04c90d30f25f609"}, {"files": [], "result": {"ok": True}, "sessionId": "x"},
     '{"ok": true}', '```json\n{"ok": true}\n```', 'Here you go: {"ok": true} Thanks!', {"ok": True}, {"text": '{"ok": true}'}, {"output": '{"ok": true}'}, {"content": [{"type": "text", "text": '{"ok": true}'}]}, [{"type": "text", "text": '{"ok": true}'}],
 ])
 async def test_an_agents_answer_is_read_however_studio_wraps_it(v1_api, db_session, answer):
@@ -532,7 +534,8 @@ async def test_a_real_callback_ends_the_run_as_succeeded(v1_api, db_session):
     run = StudioRunRecord(id=run_id, job_slot="outreach_drafter", workflow_id="x", status="running", is_test=False, queued_at=NOW, started_at=NOW, counts={}, skipped=[], request={"mode": "single", "draft_ids": []})
     db_session.add(run)
     await db_session.commit()
-    got = await v1_api.post("/api/v1/studio/results", json=_callback(str(run_id), '{"subject": "Hi", "body": "Hello"}'), headers={"Authorization": f"Bearer {made.token}"})
+    answer = {"files": [], "result": '{"subject": "Hi", "body": "Hello"}', "sessionId": "x"}
+    got = await v1_api.post("/api/v1/studio/results", json=_callback(str(run_id), answer), headers={"Authorization": f"Bearer {made.token}"})
     assert got.status_code == 200 and got.json() == {"ok": True}
     db_session.expire_all()
     assert (await db_session.get(StudioRunRecord, run_id)).status == "succeeded"
