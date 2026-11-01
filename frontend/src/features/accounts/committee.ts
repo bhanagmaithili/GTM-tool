@@ -1,4 +1,4 @@
-import type { AccountEngagement, CommitteeMember, CommitteeRole } from "@/shared/api/generated/model";
+import type { AccountEngagement, CommitteeMember } from "@/shared/api/generated/model";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 
 /** The named buying roles (not "unknown"), and how many have someone in them. */
