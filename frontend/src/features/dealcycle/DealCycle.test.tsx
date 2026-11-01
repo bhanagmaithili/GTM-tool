@@ -40,7 +40,7 @@ const card = (fields: Partial<CycleCard> = {}): CycleCard => ({
 const view = (fields: Partial<DealCycleView> = {}): DealCycleView =>
   ({
     deal_id: "d1", watch_flags: ["No next meeting booked"], note: { stands: "Quiet", next_action: "Call Dana" }, note_at: "2026-11-03T16:00:00Z", brief: "## Snapshot", highlights: "VP joining", attendees: [{ name: "Pat Kim", title: "CFO", why: "Holds the budget" }], brief_at: "2026-11-03T16:00:00Z", assessment: { learned: "40 people", meddpicc: { metrics: { score: 2, evidence: "Weeks lost", gap: "How many" } } }, assessed_at: "2026-11-03T16:00:00Z",
-    suggested_updates: [{ id: "u1", field: "next_step", value: "Send ROI", reason: "They asked", status: "open" }], prep: { objective: "Agree a pilot" }, answers: [], alerts: [], commitments: [{ id: "k1", owner_side: "beacon", owner: "Ada", text: "Send the ROI", due_at: "2026-11-01T00:00:00Z", status: "open", overdue: true, source: null }],
+    suggested_updates: [{ id: "u1", field: "next_step", value: "Send ROI", reason: "They asked", status: "open" }], prep: { objective: "Agree a pilot" }, answers: [], alerts: [{ text: "A competitor came up" }], commitments: [{ id: "k1", owner_side: "beacon", owner: "Ada", text: "Send the ROI", due_at: "2026-11-01T00:00:00Z", status: "open", overdue: true, source: null }],
     meetings: [{ meeting_id: "m1", title: "Acme call", scheduled_at: "2026-11-03T17:00:00Z", notes_state: "missing", notes_source: null, notes_url: null, can_add_notes: true }], qualified_status: "pending", qualified_due_at: "2030-01-01T00:00:00Z", qualified_reason: null, loss_review: null, loss_review_confirmed_at: null, open_cards: 2, refreshing: false, can_refresh: true, studio_ready: true, ...fields,
   }) as DealCycleView; // prettier-ignore
 
@@ -112,6 +112,7 @@ describe("the deal page's tab", () => {
     expect(screen.getByText("No next meeting booked")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /stalled|slowing/i })).not.toBeInTheDocument();
     expect(screen.getByText("VP joining")).toBeInTheDocument();
+    expect(screen.getByText("A competitor came up")).toBeInTheDocument();
     expect(screen.getByText("Weeks lost")).toBeInTheDocument();
     expect(screen.getByText("Overdue")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));

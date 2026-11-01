@@ -56,6 +56,24 @@ function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefr
   );
 }
 
+/** What the agent flagged on its last runs. Only the Intent agent's alerts blink. */
+function FlaggedCard({ view }: { view: DealCycleView }) {
+  const lines = view.alerts.map((item) => text(item.text ?? item.title ?? item.message ?? item.summary ?? item)).filter(Boolean);
+  if (!lines.length) return null;
+  return (
+    <Card>
+      <Head title="Flagged by the deal assistant" />
+      <ul className="divide-y divide-line-subtle text-sm">
+        {lines.map((line, index) => (
+          <li key={`${line}-${index}`} className="break-words px-4 py-2.5 text-fg-muted">
+            {line}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function attendeeLine(person: Record<string, unknown>) {
   const who = [person.name, person.title].filter((part) => typeof part === "string" && part).join(", ");
   return [who, typeof person.why === "string" ? person.why : ""].filter(Boolean).join(": ");
@@ -148,6 +166,7 @@ export function DealCyclePanel({ dealId }: { dealId: string }) {
       <DecisionCard view={view} onChanged={changed} />
       <LossReviewCard view={view} onChanged={changed} />
       <NoteCard view={view} refreshing={refreshing} onRefresh={() => void refresh()} />
+      <FlaggedCard view={view} />
       <UpdatesCard view={view} onChanged={changed} />
       <CommitmentsCard view={view} onChanged={changed} />
       <BriefCard view={view} />
