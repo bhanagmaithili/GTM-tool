@@ -20,7 +20,6 @@ from gtm.modules.meetings import api as meetings
 from gtm.modules.prospects import service as prospects
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.timeline import api as timeline
-from gtm.platform.errors import NotFound
 from gtm.platform.pagination import PageParams
 from gtm.platform.types import utc_now_naive
 
@@ -150,10 +149,8 @@ async def _deal_assistant(ctx: ToolContext, deal_id: uuid.UUID) -> dict[str, Any
 
 
 async def _high_intent_alert(ctx: ToolContext, deal_id: uuid.UUID) -> dict[str, Any] | str:
-    """The newest open alert: the one behind the deal's High intent badge."""
-    try:
-        alert = await intent_alerts.for_deal(ctx.session, deal_id)
-    except NotFound:
+    alert = await intent_alerts.newest_open(ctx.session, deal_id, utc_now_naive().date())
+    if alert is None:
         return "None open."
     return {"title": alert.title, "kind": alert.kind, "why_now": alert.why_now, "next_step": alert.suggested_next_step, "raised": alert.created_at}
 

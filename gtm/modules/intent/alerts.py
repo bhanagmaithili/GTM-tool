@@ -66,6 +66,12 @@ async def for_deal(session: AsyncSession, deal_id: uuid.UUID) -> AlertView:
     return view(row[0], row[1])
 
 
+async def newest_open(session: AsyncSession, deal_id: uuid.UUID, today: date) -> AlertView | None:
+    """The alert Zippy reads on a deal: the newest open one, any snoozed or raised silently last. None rather than a 404, as most deals have none."""
+    row = await session.scalar(select(_x).where(_x.deal_id == deal_id, _x.status == "open").order_by(_not_snoozed(today).desc(), _x.silent, _x.created_at.desc()).limit(1))
+    return view(row) if row is not None else None
+
+
 async def _alert(session: AsyncSession, alert_id: uuid.UUID) -> IntentAlertRecord:
     alert = await session.get(_x, alert_id)
     if alert is None:

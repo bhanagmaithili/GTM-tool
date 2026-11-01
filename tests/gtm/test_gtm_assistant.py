@@ -119,6 +119,8 @@ async def test_zippy_reads_what_the_agents_wrote_on_a_deal_and_is_told_what_they
         IntentAlertRecord(idempotency_key="newest", domain="acme.example", deal_id=deal, kind="hiring", title="Hiring a VP of Services", created_at=now,
                           payload={"why_now": "Posted this week", "suggested_next_step": "Call Dana"}),
         IntentAlertRecord(idempotency_key="dealt", domain="acme.example", deal_id=deal, title="Dealt with", status="resolved", created_at=now + timedelta(days=1)),
+        IntentAlertRecord(idempotency_key="snoozed", domain="acme.example", deal_id=deal, title="Snoozed", snoozed_until=now.date() + timedelta(days=5), created_at=now + timedelta(days=1)),
+        IntentAlertRecord(idempotency_key="silent", domain="acme.example", deal_id=deal, title="Silent", silent=True, created_at=now + timedelta(days=1)),
     ])  # fmt: skip
     await db_session.commit()
     thread = await _thread(api, rep)
