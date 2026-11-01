@@ -154,6 +154,7 @@ async def get_my_day(
         tasks=await repo.to_items(session, actor, task_rows),
         meetings=meetings,
         to_close=await sources.to_close(session, me, day),
+        to_link=await sources.to_link(session, me, day),
         first_meetings=first_meetings,
         deals=await _deals(session, me, tz, day.now),
         close_dates=await _close_dates(session, me, tz),

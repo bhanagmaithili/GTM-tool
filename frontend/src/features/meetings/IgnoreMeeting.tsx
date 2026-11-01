@@ -69,12 +69,18 @@ export function StopIgnoring({ meetingId }: { meetingId: string }) {
 
 function hiddenLabel(hidden: MeetingHidden): string {
   if (hidden.kind === "customer") return "Customer call";
+  if (hidden.kind === "internal") return "Internal";
+  if (hidden.kind === "no_account") return "Needs an account";
+  if (hidden.kind === "many_companies") return "Several companies";
   if (hidden.just_this_one) return "Ignored";
   return hidden.until ? `Ignored until ${formatDate(hidden.until)}` : "Ignored for good";
 }
 
 function hiddenWhy(hidden: MeetingHidden): string {
   if (hidden.kind === "customer") return "On a customer's account, so it's delivery rather than a sale. Opening a new deal brings their other meetings back.";
+  if (hidden.kind === "internal") return "Nobody outside Beacon is on the invite, so it asks nothing of anyone.";
+  if (hidden.kind === "no_account") return "It has no account or deal, so there's nowhere for a brief or credit to go. Link it to count it.";
+  if (hidden.kind === "many_companies") return "Three or more outside companies, which usually means an event. Link it if it's really one account's meeting.";
   const when = hidden.at ? ` on ${formatDate(hidden.at)}` : "";
   return `${hidden.by ? `${hidden.by.name} ignored this` : "Ignored"}${when}. It asks nothing of anyone until it's brought back.`;
 }

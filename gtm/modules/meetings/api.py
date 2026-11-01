@@ -58,7 +58,9 @@ async def list_meetings(
     prep: Literal["ready", "missing", "review"] | None = Query(None, description="missing: a brief should come and hasn't. review: no account or no deal."),
     source: list[str] = Query([], description="google_calendar, tldv, fireflies or manual."),
     internal: Literal["exclude", "only", "include"] = "exclude",
-    hidden: Literal["exclude", "only"] = Query("exclude", description="only: customers' calls and what someone ignored, which the list otherwise leaves out."),
+    hidden: Literal["exclude", "only", "needs_account"] = Query(
+        "exclude", description="only: customers' calls, what someone ignored and calls with nobody outside Beacon. needs_account: no account or deal yet. The list otherwise leaves both out."
+    ),
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> MeetingList:
@@ -71,7 +73,8 @@ async def list_meetings(
     elif internal == "only":
         scoped.append(m.c.is_internal.is_(True))
     is_work = m.c.id.not_in(work.hidden_ids())
-    filters = [*scoped, is_work if hidden == "exclude" else m.c.id.in_(work.hidden_ids())]
+    wanted = {"exclude": is_work, "only": m.c.id.in_(work.settled_ids()), "needs_account": m.c.id.in_(work.needs_account_ids())}
+    filters = [*scoped, wanted[hidden]]
     if rep == "unassigned":
         filters.append(repo.rep_column().is_(None))
     elif rep:
@@ -111,10 +114,13 @@ async def list_meetings(
     review_soon = await session.scalar(
         repo.base_query().with_only_columns(func.count()).where(*scoped, is_work, repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON, repo.needs_review())
     )
+    needs_account_soon = await session.scalar(
+        repo.base_query().with_only_columns(func.count()).where(*scoped, m.c.id.in_(work.needs_account_ids()), repo.is_open(), m.c.scheduled_at >= now, m.c.scheduled_at < now + SOON)
+    )
     items = await repo.to_items(session, [*rows, *([next_row] if next_row else [])])
     return MeetingList(
         items=items[: len(rows)], total=getattr(counts, view), counts=counts,
-        next=items[len(rows)] if next_row else None, review_soon=review_soon or 0,
+        next=items[len(rows)] if next_row else None, review_soon=review_soon or 0, needs_account_soon=needs_account_soon or 0,
     )  # fmt: skip
 
 

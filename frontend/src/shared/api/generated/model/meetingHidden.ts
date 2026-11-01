@@ -10,7 +10,7 @@ import type { MeetingHiddenKind } from './meetingHiddenKind';
 import type { MeetingHiddenUntil } from './meetingHiddenUntil';
 
 /**
- * Why a meeting isn't anyone's work: a customer's call, or someone ignored it.
+ * Why a meeting isn't anyone's work: a customer's call, someone ignored it, nobody outside Beacon is on it, it has no account yet, or it's an event with several companies.
  */
 export interface MeetingHidden {
   at?: MeetingHiddenAt;

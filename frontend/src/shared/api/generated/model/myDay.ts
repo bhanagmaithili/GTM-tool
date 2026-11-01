@@ -42,4 +42,6 @@ export interface MyDay {
   tasks: TaskItem[];
   /** Your meetings from the last three days with no outcome logged. */
   to_close: Meeting[];
+  /** Your meetings with no account whose title sounds like a sale, from the last three days and the next seven: link them to count them. */
+  to_link?: Meeting[];
 }

@@ -90,6 +90,17 @@ export function MeetingsPage() {
             </Button>
           </div>
         ) : null}
+        {d?.needs_account_soon && state.hidden !== "needs_account" ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm">
+            <CircleAlert aria-hidden className="size-4 shrink-0 text-warning" />
+            <span className="flex-1 text-fg">
+              {d.needs_account_soon} {d.needs_account_soon === 1 ? "meeting" : "meetings"} in the next 24 hours {d.needs_account_soon === 1 ? "has" : "have"} no account. Link what's a real sales meeting, so it gets a brief and counts.
+            </span>
+            <Button size="sm" onClick={() => update({ view: "upcoming", hidden: "needs_account" })}>
+              Review
+            </Button>
+          </div>
+        ) : null}
         {state.view === "needs_outcome" && state.hidden === "exclude" && d?.items.length ? (
           <p className="text-sm text-fg-muted">Meetings from the last two weeks with nothing logged. Mark each one, so the reports count what really happened.</p>
         ) : null}

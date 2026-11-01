@@ -1,7 +1,8 @@
 """Which meetings are a rep's work.
 
-A customer's delivery calls and what someone chose to ignore stay on the calendar and in the account's history, and ask
-nothing of anyone: no place on My Day or the meetings list, no outcome, no brief, no credits, no new deal, no reports.
+A customer's delivery calls, what someone chose to ignore, a call with nobody outside Beacon on it and a meeting with no
+account or deal stay on the calendar and in the account's history, and ask nothing of anyone: no place on My Day or the
+meetings list, no outcome, no brief, no credits, no new deal, no reports. Linking a meeting to an account brings it back.
 """
 from __future__ import annotations
 
@@ -11,12 +12,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import String, and_, column, func, or_, select, table, update
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Boolean, Integer, String, and_, column, false, func, literal_column, or_, select, table, update
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.dealcycle.vocabulary import CLOSED, WON_STAGE
 from gtm.modules.meetings.models import MeetingIgnoreRecord
+from gtm.platform.domains import OUR_DOMAINS, TEST_PROSPECT_PATTERN
 
 Span = Literal["one", "days_30", "days_60", "forever"]
 
@@ -25,14 +27,38 @@ _r = MeetingIgnoreRecord
 # An alias, so these subqueries never get mixed up with the meetings table of whichever query they're added to.
 _m = table(
     "meetings", column("id", UUID(as_uuid=True)), column("title", String), column("company_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)),
-    column("scheduled_at"), column("status", String), column("external_source_id", String), column("owner_user_id", UUID(as_uuid=True)),
+    column("scheduled_at"), column("status", String), column("external_source", String), column("external_source_id", String), column("owner_user_id", UUID(as_uuid=True)),
+    column("is_internal", Boolean), column("attendees", JSONB),
 ).alias("work_meeting")  # fmt: skip
 _d = table("deals", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)), column("stage", String), column("stage_entered_at"), column("deleted_at"))
+_c = table("contacts", column("id", UUID(as_uuid=True)), column("company_id", UUID(as_uuid=True)))
 # Google names each meeting of a repeating invite after its series: abc123_20261209T150000Z.
 _REPEATS = re.compile(r"^(.+)_\d{8}(?:T\d{6}Z)?$")
 _REPEATS_SQL = r"_[0-9]{8}(T[0-9]{6}Z)?$"
 # On a customer with something else open, a repeating call with one of these in its title is still selling.
 _SALE_WORDS = r"\m(intro|introduction|introductory|discovery|demo|poc|pov|pilot|proposal|pricing|commercials?|negotiation|expansion|upsell|renewal|business case)\M"
+MANY_COMPANIES = 3
+# Everyone on the invite with an address, leaving out meeting rooms and shared calendars, which are Google's and nobody's.
+# Every name below is qualified, as an unqualified one can reach out to a table of whichever query this is added to.
+_PEOPLE = """
+    SELECT lower(trim(person.entry ->> 'email')) AS address
+    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(CAST(work_meeting.attendees AS jsonb)) = 'array' THEN CAST(work_meeting.attendees AS jsonb) ELSE CAST('[]' AS jsonb) END) AS person(entry)
+    WHERE lower(trim(person.entry ->> 'email')) LIKE '%@%' AND lower(trim(person.entry ->> 'email')) !~ '@([a-z0-9.-]+[.])?calendar[.]google[.]com$'
+"""
+_OURS = ", ".join(f"'{domain}'" for domain in sorted(OUR_DOMAINS))
+_WORKSPACE_DOMAINS = """
+    SELECT lower(regexp_replace(trim(listed.domain), '^www[.]', ''))
+    FROM workspace_settings AS settings, jsonb_array_elements_text(COALESCE(CAST(settings.internal_domains AS jsonb), CAST('[]' AS jsonb))) AS listed(domain)
+    WHERE settings.id = 1
+"""
+# The same rule as gtm.platform.domains: our domains and the workspace's, except that a test prospect counts as outside.
+_OUTSIDE = f"""(invited.address ~ '{TEST_PROSPECT_PATTERN}' OR NOT (
+    split_part(invited.address, '@', 2) IN ({_OURS}) OR split_part(invited.address, '@', 2) LIKE 'beaconli.%'
+    OR regexp_replace(split_part(invited.address, '@', 2), '^www[.]', '') IN ({_WORKSPACE_DOMAINS})
+))"""
+_HAS_PEOPLE = literal_column(f"EXISTS ({_PEOPLE})", Boolean)
+_HAS_OUTSIDER = literal_column(f"EXISTS (SELECT 1 FROM ({_PEOPLE}) AS invited WHERE {_OUTSIDE})", Boolean)
+_OUTSIDE_COMPANIES = literal_column(f"(SELECT count(DISTINCT split_part(invited.address, '@', 2)) FROM ({_PEOPLE}) AS invited WHERE {_OUTSIDE})", Integer)
 
 
 def series_of(source_id: str | None) -> str | None:
@@ -49,6 +75,25 @@ def _customer_call():
     on_another_deal = select(_d.c.id).where(_d.c.id == _m.c.deal_id, _d.c.stage != WON_STAGE, live).correlate(_m).exists()
     repeats = and_(_m.c.external_source_id.op("~")(_REPEATS_SQL), func.coalesce(_m.c.title, "").op("!~*")(_SALE_WORDS))
     return and_(since_won, or_(and_(nothing_open, ~on_another_deal), repeats))
+
+
+def _not_flagged():
+    return func.coalesce(_m.c.is_internal, false()).is_(False)
+
+
+def _internal():
+    """Nobody outside Beacon on the invite, though it isn't marked internal. A row with no attendee data says nothing either way."""
+    return and_(_not_flagged(), _HAS_PEOPLE, ~_HAS_OUTSIDER)
+
+
+def _unlinked():
+    """No account and no deal, so nothing to credit or brief. Something a person added by hand is theirs to keep, and one marked internal already has its own list."""
+    has_deal = select(_d.c.id).where(_d.c.id == _m.c.deal_id, _d.c.deleted_at.is_(None)).correlate(_m).exists()
+    return and_(_m.c.company_id.is_(None), ~has_deal, func.coalesce(_m.c.external_source, "manual") != "manual", _not_flagged())
+
+
+def _many_companies():
+    return _OUTSIDE_COMPANIES >= MANY_COMPANIES
 
 
 def _covers():
@@ -69,15 +114,54 @@ def _in_force():
     return and_(_r.ended_at.is_(None), from_now_on, or_(_r.until.is_(None), _m.c.scheduled_at.is_(None), _m.c.scheduled_at < _r.until))
 
 
+def _ignored():
+    return select(_r.id).where(_in_force(), _covers()).correlate(_m).exists()
+
+
 def hidden_ids():
     """Every meeting that isn't anyone's work, for ``meeting_id.not_in(hidden_ids())``."""
-    ignored = select(_r.id).where(_in_force(), _covers()).correlate(_m).exists()
-    return select(_m.c.id).where(or_(ignored, _customer_call()))
+    return select(_m.c.id).where(or_(_ignored(), _customer_call(), _internal(), _unlinked()))
+
+
+def settled_ids():
+    """What linking wouldn't change. For what matches an account itself, as the booked-meeting scan and the reminder do, and for the list of what's been left out."""
+    return select(_m.c.id).where(or_(_ignored(), _customer_call(), _internal()))
+
+
+def needs_account_ids():
+    """The queue: no account yet, and nobody's said it doesn't matter."""
+    return select(_m.c.id).where(_unlinked(), ~_ignored(), ~_internal())
+
+
+def to_link_ids():
+    """Worth asking the owner to link: its title sounds like a sale. Recruiters and analysts use these words too, so this only ever prompts and never counts."""
+    return needs_account_ids().where(func.coalesce(_m.c.title, "").op("~*")(_SALE_WORDS), func.coalesce(_OUTSIDE_COMPANIES, 0) < MANY_COMPANIES)
+
+
+def customer_only_accounts():
+    """Won, with nothing open. An open deal beside a won one can be a real upsell."""
+    live = (_d.c.deleted_at.is_(None), _d.c.company_id.is_not(None))
+    return select(_d.c.company_id).where(_d.c.stage == WON_STAGE, *live).except_(select(_d.c.company_id).where(_d.c.stage.not_in(CLOSED), *live))
+
+
+async def is_customer_only(session: AsyncSession, entity_type: str, entity_id: uuid.UUID | None) -> bool:
+    """Whether what a task would be about sits on a customer with nothing else open."""
+    if entity_id is None:
+        return False
+    if entity_type in ("company", "account"):
+        account = select(_d.c.company_id).where(_d.c.company_id == entity_id).limit(1).scalar_subquery()
+    elif entity_type == "deal":
+        account = select(_d.c.company_id).where(_d.c.id == entity_id).scalar_subquery()
+    elif entity_type == "contact":
+        account = select(_c.c.company_id).where(_c.c.id == entity_id).scalar_subquery()
+    else:
+        return False
+    return bool(await session.scalar(select(account.in_(customer_only_accounts()))))
 
 
 @dataclass(frozen=True)
 class Reason:
-    kind: Literal["customer", "ignored"]
+    kind: Literal["customer", "ignored", "internal", "no_account", "many_companies"]
     until: datetime | None = None
     by_id: uuid.UUID | None = None
     at: datetime | None = None
@@ -88,7 +172,17 @@ async def reasons(session: AsyncSession, meeting_ids: list[uuid.UUID]) -> dict[u
     """Why each of these isn't work. Being ignored comes first, as that's the one someone can undo."""
     if not meeting_ids:
         return {}
-    found = {meeting_id: Reason("customer") for meeting_id in (await session.scalars(select(_m.c.id).where(_m.c.id.in_(meeting_ids), _customer_call()))).all()}
+    found: dict[uuid.UUID, Reason] = {}
+    rules = (await session.execute(
+        select(_m.c.id, _customer_call().label("customer"), _internal().label("internal"), _unlinked().label("unlinked"), _many_companies().label("many")).where(_m.c.id.in_(meeting_ids))
+    )).all()  # fmt: skip
+    for rule in rules:
+        if rule.internal:
+            found[rule.id] = Reason("internal")
+        elif rule.customer:
+            found[rule.id] = Reason("customer")
+        elif rule.unlinked:
+            found[rule.id] = Reason("many_companies" if rule.many else "no_account")
     rows = await session.execute(
         select(_m.c.id, _r.until, _r.created_by_id, _r.created_at, _r.series_key, _r.title_key)
         .select_from(_m).join(_r, and_(_in_force(), _covers())).where(_m.c.id.in_(meeting_ids)).order_by(_r.created_at)
@@ -103,10 +197,10 @@ async def is_hidden(session: AsyncSession, meeting_id: uuid.UUID) -> bool:
 
 
 async def hidden_source_ids(session: AsyncSession, source_ids: list[str]) -> set[str]:
-    """Which of these calendar events are saved as meetings that aren't anyone's work."""
+    """Which of these calendar events are saved as meetings nobody needs reminding of. The reminder matches accounts itself, so having none saved yet isn't a reason."""
     if not source_ids:
         return set()
-    rows = await session.scalars(select(_m.c.external_source_id).where(_m.c.external_source_id.in_(source_ids), _m.c.id.in_(hidden_ids())))
+    rows = await session.scalars(select(_m.c.external_source_id).where(_m.c.external_source_id.in_(source_ids), _m.c.id.in_(settled_ids())))
     return set(rows.all())
 
 

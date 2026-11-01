@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.dealcycle.vocabulary import MISSING, WAITING
-from gtm.modules.meetings.work import hidden_ids
+from gtm.modules.meetings.work import hidden_ids, to_link_ids
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.inbox.schemas import InboxItem
 from gtm.modules.myday.schemas import Callable, FollowUp, Meeting, NewLead, Ref, Reply, Suggestion
@@ -76,6 +76,7 @@ LIST_CAP = 100
 # A meeting counts as over an hour after it starts; its outcome is asked for over the next three days.
 ENDED = timedelta(hours=1)
 CLOSE_WINDOW = timedelta(days=3)
+LINK_AHEAD = timedelta(days=7)
 
 
 def owned_by(me: uuid.UUID):
@@ -144,14 +145,14 @@ def my_deal_ids(me: uuid.UUID):
     return select(_deals.c.id).where(_deals.c.deleted_at.is_(None), or_(_deals.c.assigned_to_id == me, _deals.c.sdr_id == me))
 
 
-def _meeting_rows(*where):
+def _meeting_rows(*where, work_only: bool = True):
     m = _meetings
     return (
         select(m, companies.c.name.label("account_name"), _deals.c.name.label("deal_name"), _deal_state.c.brief.label("deal_brief"))
         .outerjoin(companies, companies.c.id == m.c.company_id)
         .outerjoin(_deals, _deals.c.id == m.c.deal_id)
         .outerjoin(_deal_state, _deal_state.c.deal_id == m.c.deal_id)
-        .where(m.c.is_internal.is_not(True), m.c.id.not_in(hidden_ids()), *where)
+        .where(m.c.is_internal.is_not(True), *((m.c.id.not_in(hidden_ids()),) if work_only else ()), *where)
     )
 
 
@@ -181,6 +182,14 @@ async def to_close(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[
     window = (m.c.scheduled_at >= day.now - CLOSE_WINDOW, m.c.scheduled_at < day.now - ENDED)
     query = _meeting_rows(*window, func.coalesce(m.c.status, "scheduled") == "scheduled", _mine(me))
     return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at.desc()).limit(10))).all()]
+
+
+async def to_link(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Meeting]:
+    """On your calendar, soon or just gone, with no account, and its title sounds like a sale: link it, rather than saying what happened."""
+    m = _meetings
+    window = (m.c.scheduled_at >= day.now - CLOSE_WINDOW, m.c.scheduled_at < day.now + LINK_AHEAD)
+    query = _meeting_rows(*window, func.coalesce(m.c.status, "scheduled") == "scheduled", _mine(me), m.c.id.in_(to_link_ids()), work_only=False)
+    return [_to_meeting(r) for r in (await session.execute(query.order_by(m.c.scheduled_at).limit(10))).all()]
 
 
 async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[NewLead]:

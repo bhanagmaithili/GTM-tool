@@ -20763,7 +20763,7 @@
         "type": "object"
       },
       "MeetingHidden": {
-        "description": "Why a meeting isn't anyone's work: a customer's call, or someone ignored it.",
+        "description": "Why a meeting isn't anyone's work: a customer's call, someone ignored it, nobody outside Beacon is on it, it has no account yet, or it's an event with several companies.",
         "properties": {
           "at": {
             "anyOf": [
@@ -20795,7 +20795,10 @@
           "kind": {
             "enum": [
               "customer",
-              "ignored"
+              "ignored",
+              "internal",
+              "no_account",
+              "many_companies"
             ],
             "title": "Kind",
             "type": "string"
@@ -20880,6 +20883,12 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "needs_account_soon": {
+            "default": 0,
+            "description": "In the next 24 hours, with no account yet.",
+            "title": "Needs Account Soon",
+            "type": "integer"
           },
           "next": {
             "anyOf": [
@@ -22416,6 +22425,15 @@
               "$ref": "#/components/schemas/Meeting"
             },
             "title": "To Close",
+            "type": "array"
+          },
+          "to_link": {
+            "default": [],
+            "description": "Your meetings with no account whose title sounds like a sale, from the last three days and the next seven: link them to count them.",
+            "items": {
+              "$ref": "#/components/schemas/Meeting"
+            },
+            "title": "To Link",
             "type": "array"
           }
         },
@@ -48138,16 +48156,17 @@
             }
           },
           {
-            "description": "only: customers' calls and what someone ignored, which the list otherwise leaves out.",
+            "description": "only: customers' calls, what someone ignored and calls with nobody outside Beacon. needs_account: no account or deal yet. The list otherwise leaves both out.",
             "in": "query",
             "name": "hidden",
             "required": false,
             "schema": {
               "default": "exclude",
-              "description": "only: customers' calls and what someone ignored, which the list otherwise leaves out.",
+              "description": "only: customers' calls, what someone ignored and calls with nobody outside Beacon. needs_account: no account or deal yet. The list otherwise leaves both out.",
               "enum": [
                 "exclude",
-                "only"
+                "only",
+                "needs_account"
               ],
               "title": "Hidden",
               "type": "string"
