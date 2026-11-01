@@ -41,6 +41,7 @@ from app.services.meddpicc_updates import (
 )
 from app.services.task_codes import CODE_TO_ACTION, LLM_CODES
 from app.services.task_signals import _stage_reached
+from gtm.platform.domains import is_test_prospect
 
 logger = logging.getLogger(__name__)
 
@@ -207,7 +208,8 @@ def _internal_domains() -> set[str]:
 
 def _email_domain(value: str | None) -> str:
     email = (value or "").strip().lower()
-    if "@" not in email:
+    # A test prospect isn't on our domain, whatever the address says.
+    if "@" not in email or is_test_prospect(email):
         return ""
     return email.split("@", 1)[1]
 

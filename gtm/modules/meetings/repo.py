@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.meetings.levels import seniority
 from gtm.modules.meetings.schemas import MeetingAccount, MeetingAttendee, MeetingDeal, MeetingListItem, MeetingPrep
+from gtm.platform.domains import is_internal_address
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
@@ -129,10 +130,6 @@ async def internal_domains(session: AsyncSession) -> set[str]:
     return domains or {"beacon.li"}
 
 
-def _domain(email: str | None) -> str:
-    return email.split("@", 1)[1].strip().lower().removeprefix("www.") if email and "@" in email else ""
-
-
 async def prospect_lookup(session: AsyncSession, rows: list[Any]) -> dict[str, Any]:
     """Prospects behind attendees, by contact id and by email, to fill in missing titles."""
     ids, emails = set(), set()
@@ -168,7 +165,7 @@ def attendees_of(row: Any, internal: set[str], lookup: dict[str, Any]) -> list[M
         contact = lookup.get(str(raw.get("contact_id") or "")) or lookup.get((email or "").lower())
         title = raw.get("title") or (contact.title if contact else None)
         name = raw.get("name") or (" ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else None)
-        is_internal = bool(email) and _domain(email) in internal
+        is_internal = is_internal_address(email, internal)
         people.append(MeetingAttendee(
             name=name or None, email=email, title=title or None, internal=is_internal, organizer=raw.get("role") == "organizer",
             seniority=None if is_internal else seniority(title), prospect_id=contact.id if contact else None,

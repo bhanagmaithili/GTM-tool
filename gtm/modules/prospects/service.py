@@ -30,6 +30,7 @@ from gtm.modules.prospects.vocabulary import ENTITY
 from gtm.modules.sequences.rules import can_be_emailed
 from gtm.platform import picklists
 from gtm.platform.auth import Actor
+from gtm.platform.domains import is_test_prospect
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.pagination import Page, PageParams
@@ -50,7 +51,7 @@ def _host(value: str | None) -> str:
 
 def domain_mismatch(email: str | None, domain: str | None, aliases: list[str] | None) -> bool:
     """True when the prospect's email isn't on any of the account's domains."""
-    if not email or "@" not in email or not domain:
+    if not email or "@" not in email or not domain or is_test_prospect(email):
         return False
     host = _host(email.rsplit("@", 1)[1])
     owned = {_host(domain), *(_host(alias) for alias in aliases or [])}

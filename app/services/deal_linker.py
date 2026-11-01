@@ -29,6 +29,7 @@ from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.repositories.deal import _is_noise_email_from
 from app.services.internal_domains import get_internal_domains
+from gtm.platform.domains import is_internal_address
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ def _candidate_ok(email: str, internal_domains: set[str]) -> bool:
     if not email or "@" not in email:
         return False
     domain = email.rsplit("@", 1)[1]
-    if domain in internal_domains or domain in FREE_EMAIL_PROVIDERS:
+    if is_internal_address(email, internal_domains) or domain in FREE_EMAIL_PROVIDERS:
         return False
     if _is_noise_email_from(email):
         return False

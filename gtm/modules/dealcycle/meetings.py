@@ -18,6 +18,7 @@ from gtm.modules.dealcycle.vocabulary import (
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.sourcing.models import StudioRunRecord
+from gtm.platform.domains import is_test_prospect
 from gtm.platform.identity import UserRecord
 
 _s = MeetingStateRecord
@@ -263,7 +264,7 @@ async def scan_inbound(session: AsyncSession, started_at: datetime | None, now: 
     rows = (await session.execute(select(a.deal_id, a.email_from, func.max(a.created_at)).where(a.type == "email", a.deal_id.is_not(None), a.created_at >= since, a.email_from.is_not(None)).group_by(a.deal_id, a.email_from))).all()
     newest: dict[uuid.UUID, datetime] = {}
     for deal_id, sender, at in rows:
-        if str(sender).rsplit("@", 1)[-1].strip(" >").lower() not in domains:
+        if is_test_prospect(sender) or str(sender).rsplit("@", 1)[-1].strip(" >").lower() not in domains:
             newest[deal_id] = max(newest.get(deal_id, at), at)
     queued = 0
     for deal_id, at in newest.items():

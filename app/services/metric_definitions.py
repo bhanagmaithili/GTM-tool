@@ -39,6 +39,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from app.models.activity import Activity
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS, is_zippy_address
+from gtm.platform.domains import is_test_prospect
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +175,8 @@ def reported_email_from(row) -> str:
 
 def email_from_domain(row) -> str:
     from_addr = reported_email_from(row).strip().lower()
-    return from_addr.split("@", 1)[1] if "@" in from_addr else ""
+    # A test prospect isn't on our domain, whatever the address says.
+    return from_addr.split("@", 1)[1] if "@" in from_addr and not is_test_prospect(from_addr) else ""
 
 
 def zippy_in_cc_or_bcc(row) -> bool:
@@ -190,7 +192,7 @@ def beacon_sender_local(email_from) -> Optional[str]:
     """Local-part of ``email_from`` when it is one of OUR sending identities,
     else None (received mail or a non-rep sender)."""
     local, _, domain = str(email_from or "").strip().lower().partition("@")
-    if not local or not domain:
+    if not local or not domain or is_test_prospect(email_from):
         return None
     if domain in BEACON_SENDING_DOMAINS or domain.startswith("beaconli."):
         return local

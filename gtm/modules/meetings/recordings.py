@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.meetings import repo
 from gtm.modules.meetings.schemas import MeetingAttendee, Speaker
+from gtm.platform.domains import is_internal_address
 from gtm.platform.identity import UserRecord
 
 WINDOW = timedelta(minutes=30)
@@ -36,7 +37,7 @@ def theirs(row: Any, internal: set[str]) -> set[str]:
     emails = set()
     for attendee in row.attendees if isinstance(row.attendees, list) else []:
         email = str(attendee.get("email") or "").strip().lower() if isinstance(attendee, dict) else ""
-        if "@" in email and email.split("@", 1)[1].removeprefix("www.") not in internal:
+        if "@" in email and not is_internal_address(email, internal):
             emails.add(email)
     return emails
 

@@ -16,6 +16,8 @@ Einstein Activity Capture's matching, Attio's internal-mail rule):
   sent copy, that row takes the real Message-ID instead of the email being logged a second time.
 - A prospect answering an email we sent has replied: it ends their sequence, as an Instantly
   reply does, and the email counts as a reply wherever replies are counted.
+- A test prospect's answer comes from their plain mailbox with no tag (Gmail drops it), so one in a
+  thread that went to their test address is put back as coming from that address.
 """
 from __future__ import annotations
 
@@ -24,7 +26,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import String, column, func, or_, select, table, update
+from sqlalchemy import String, and_, column, func, or_, select, table, update
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +34,7 @@ from app.clients.gmail_inbox import EmailMessage
 from app.models.activity import Activity
 from app.models.contact import Contact
 from app.models.deal import Deal
+from gtm.platform.domains import could_play_a_prospect, tagged_address_for
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +98,28 @@ def thread_ids(msg: EmailMessage) -> list[str]:
     """The Message-IDs this one answers, nearest first."""
     ids = [msg.in_reply_to, *reversed(msg.references or [])]
     return [i for i in dict.fromkeys(ids) if i and i != msg.message_id]
+
+
+async def tag_test_prospect_reply(session: AsyncSession, msg: EmailMessage, mailbox: str) -> bool:
+    """rakesh@beacon.li answering mail sent to rakesh+tp1@beacon.li is the test prospect talking. Only on such a thread: anything else he sends is his own."""
+    if not could_play_a_prospect(msg.from_addr):
+        return False
+    on_thread = []
+    if ids := thread_ids(msg):
+        on_thread.append(Activity.email_message_id.in_(ids))
+    if msg.thread_id:
+        # Gmail's thread ids are per mailbox, so this only finds what this mailbox logged or sent.
+        on_thread.append(and_(Activity.event_metadata["gmail_thread_id"].astext == msg.thread_id, func.lower(Activity.event_metadata["synced_by_email"].astext) == mailbox.lower()))
+    if not on_thread:
+        return False
+    plus = f"{msg.from_addr.strip().lower().partition('@')[0]}+"
+    went_there = or_(func.lower(Activity.email_to).contains(plus, autoescape=True), func.lower(Activity.email_cc).contains(plus, autoescape=True))
+    rows = (await session.execute(select(Activity.email_to, Activity.email_cc).where(or_(*on_thread), went_there).order_by(Activity.created_at.desc()))).all()
+    for row in rows:
+        if tagged := tagged_address_for(f"{row.email_to or ''}, {row.email_cc or ''}", msg.from_addr):
+            msg.from_addr = tagged
+            return True
+    return False
 
 
 async def thread_deal(session: AsyncSession, msg: EmailMessage) -> UUID | None:

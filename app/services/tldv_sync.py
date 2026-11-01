@@ -22,6 +22,7 @@ from app.models.meeting import Meeting
 from app.models.settings import WorkspaceSettings
 from app.services.call_levels import apply_auto_call_level
 from app.services.internal_domains import get_internal_domains, is_internal_only
+from gtm.platform.domains import is_internal_address, is_test_prospect
 from app.services.tasks import refresh_system_tasks_for_entity
 
 logger = logging.getLogger(__name__)
@@ -761,11 +762,12 @@ async def sync_tldv_meeting(
     attendee_emails = [
         email
         for email in (_normalize_email(attendee.get("email")) for attendee in attendees)
-        if email and "@" in email and _normalize_domain(email.split("@", 1)[1]) not in internal_domains
+        if email and "@" in email and not is_internal_address(email, internal_domains)
     ]
     attendee_domains = list(
         dict.fromkeys(
-            _normalize_domain(email.split("@", 1)[1]) for email in attendee_emails if "@" in email
+            # A test prospect's account is the contact's, not whatever's at beacon.li.
+            _normalize_domain(email.split("@", 1)[1]) for email in attendee_emails if "@" in email and not is_test_prospect(email)
         )
     )
 
@@ -836,7 +838,7 @@ async def sync_tldv_meeting(
             if isinstance(attendee.get("email"), str)
             and attendee["email"]
             and "@" in attendee["email"]
-            and _normalize_domain(attendee["email"].split("@", 1)[1]) not in internal_domains
+            and not is_internal_address(attendee["email"], internal_domains)
         ),
         None,
     )

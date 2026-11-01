@@ -34,6 +34,7 @@ from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.services.call_levels import apply_auto_call_level
 from app.services.tldv_sync import is_multi_party_event
+from gtm.platform.domains import is_test_prospect, mailbox_of
 
 logger = logging.getLogger(__name__)
 
@@ -122,9 +123,17 @@ def _is_internal_meeting(attendee_emails: list[str], user_email: str) -> bool:
     user_domain = _domain_from_email(user_email)
     external = [
         email for email in attendee_emails
-        if email and email.lower().strip() != user_email.lower().strip() and _domain_from_email(email) != user_domain
+        if email and email.lower().strip() != user_email.lower().strip() and (is_test_prospect(email) or _domain_from_email(email) != user_domain)
     ]
     return len(external) == 0
+
+
+def _response_of(email: str, responses: dict[str, str]) -> str | None:
+    """What they said to the invite. A test prospect's answer can come back under their plain mailbox, as Gmail delivers it there."""
+    said = responses.get(email)
+    if said in (None, "", "needsAction") and (mailbox := mailbox_of(email)):
+        return responses.get(mailbox) or said
+    return said
 
 
 async def _find_calendar_meeting(session: AsyncSession, source_id: str) -> Meeting | None:
@@ -249,7 +258,7 @@ async def sync_calendar_events(
 
             external_attendees = [
                 e for e in event.attendee_emails
-                if e != user_email and _domain_from_email(e) != user_domain
+                if e != user_email and (is_test_prospect(e) or _domain_from_email(e) != user_domain)
             ]
 
             # Three or more outside companies in the room means this is an
@@ -309,7 +318,8 @@ async def sync_calendar_events(
             domain_company_ids: set[UUID] = set()
             for addr in external_attendees:
                 domain = _domain_from_email(addr)
-                if not domain or domain in FREE_EMAIL_PROVIDERS:
+                # A test prospect's account is the contact's, not whatever's at beacon.li.
+                if not domain or domain in FREE_EMAIL_PROVIDERS or is_test_prospect(addr):
                     continue
                 if domain in company_domain_map:
                     domain_company_ids.add(company_domain_map[domain][0])
@@ -376,7 +386,7 @@ async def sync_calendar_events(
                     "title": row.title if row else None,
                     "linkedin_url": row.linkedin_url if row else None,
                     "matched": bool(contact_id),
-                    "response": event.responses.get(attendee_email),
+                    "response": _response_of(attendee_email, event.responses),
                 })
 
             if matched_deal_id and matched_contact_ids:

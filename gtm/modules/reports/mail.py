@@ -27,6 +27,8 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import DateTime
 
+from gtm.platform.domains import is_test_prospect
+
 SENDING_DOMAINS = frozenset({"beacon.li", "beaconli.co", "beaconli.com"})
 INSTANTLY_DOMAINS = frozenset({"beaconli.co", "beaconli.com"})
 MANUAL_LOG_SEND_STATUSES = frozenset({"", "sent"})
@@ -71,6 +73,8 @@ def sender(row) -> str:
 
 def ours(address: object) -> str | None:
     """The local part of one of our sending addresses, else None."""
+    if is_test_prospect(address):
+        return None
     local, _, domain = _low(address).partition("@")
     return local if local and domain and (domain in SENDING_DOMAINS or domain.startswith("beaconli.")) else None
 
@@ -103,7 +107,7 @@ def bucket(row) -> Literal["manual", "instantly"] | None:
         return "manual"
     address = _low(sender(row))
     domain = address.split("@", 1)[1] if "@" in address else ""
-    if domain not in SENDING_DOMAINS and not domain.startswith("beaconli."):
+    if is_test_prospect(address) or (domain not in SENDING_DOMAINS and not domain.startswith("beaconli.")):
         return None
     if source in {"personal_email_sync", "gmail_sync"} or zippy_copied(row):
         return "manual"

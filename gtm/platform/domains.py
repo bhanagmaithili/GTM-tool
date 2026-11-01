@@ -3,14 +3,25 @@
 beacon.li is the team's mail; beaconli.com, beaconli.co (any beaconli.*) are the outreach domains
 Instantly sends from; the team's shared inbox counts too. Engagement reads this one rule, so an email
 from any of them is our side of the conversation wherever it's counted.
+
+The one exception is a test prospect: a beacon.li address tagged +testprospect, +testprospect2 or +tp1, so a
+person on the team can play a buyer. It counts as outside wherever anyone asks. Gmail delivers it to that
+person's own mailbox and their answer comes back from the plain address, so whatever reads mail puts the tag
+back with reply_sender or tagged_address_for.
 """
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 
 from gtm.platform.config import get_settings
 
 OUR_DOMAINS = frozenset({"beacon.li", "beaconli.com", "beaconli.co"})
+TEST_PROSPECT_DOMAIN = "beacon.li"
+_TEST_TAGS = r"\+(?:testprospect[0-9]*|tp[0-9]+)"
+# The same rule for a database's regular expressions.
+TEST_PROSPECT_PATTERN = rf"^[^+@]+{_TEST_TAGS}@beacon\.li$"
+_TEST_PROSPECT = re.compile(rf"([^+@]+){_TEST_TAGS}@beacon\.li")
 _ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}")
 _NOISE_LOCAL = {
     "noreply", "no-reply", "donotreply", "do-not-reply", "mailer-daemon", "postmaster", "bounce", "notification",
@@ -36,7 +47,45 @@ def domain_of(value: object) -> str:
     return found[0].rsplit("@", 1)[1] if found else ""
 
 
+def is_test_prospect(value: object) -> bool:
+    """rakesh+testprospect@beacon.li or rakesh+tp1@beacon.li: someone on the team playing a buyer, so outside us everywhere."""
+    found = addresses(value)
+    return bool(found) and _TEST_PROSPECT.fullmatch(found[0]) is not None
+
+
+def mailbox_of(address: object) -> str | None:
+    """Where a test address lands: rakesh+tp1@beacon.li gives rakesh@beacon.li. None for any other address."""
+    found = addresses(address)
+    matched = _TEST_PROSPECT.fullmatch(found[0]) if found else None
+    return f"{matched.group(1)}@{TEST_PROSPECT_DOMAIN}" if matched else None
+
+
+def could_play_a_prospect(sender: object) -> bool:
+    """A plain beacon.li address, which is where any of its test addresses land."""
+    found = addresses(sender)
+    return bool(found) and found[0].rsplit("@", 1)[1] == TEST_PROSPECT_DOMAIN and "+" not in found[0]
+
+
+def tagged_address_for(recipients: object, sender: str) -> str | None:
+    """Which of these recipients is this sender playing: rakesh@beacon.li answering mail to rakesh+tp1@beacon.li is rakesh+tp1@beacon.li."""
+    wanted = sender.strip().lower()
+    return next((address for address in addresses(recipients) if mailbox_of(address) == wanted), None)
+
+
+def reply_sender(sender: str, contact_email: object) -> str:
+    """Who to record an answer as. Mail to a test address comes back from the plain mailbox with no tag, and that's the test prospect talking."""
+    return tagged_address_for(contact_email, sender) or sender
+
+
+def is_internal_address(value: object, internal: Collection[str]) -> bool:
+    """On one of the workspace's internal domains, and not a test prospect."""
+    found = addresses(value)
+    return bool(found) and not is_test_prospect(found[0]) and found[0].rsplit("@", 1)[1].removeprefix("www.") in internal
+
+
 def is_ours(value: object) -> bool:
+    if is_test_prospect(value):
+        return False
     domain = domain_of(value)
     if not domain:
         return False
