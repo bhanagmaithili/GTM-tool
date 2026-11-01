@@ -28,8 +28,8 @@ def _pacific(*when: int) -> datetime:
 # M2 closes on Sunday noon (spec 31.4). The dedupe waits for the folder to be imported or an admin to say the sheets are in, and no longer than that, so it counts what's imported and nothing merges just because M0 was confirmed. A rep's accounts only wait if Rakesh holds them (spec 31.17).
 SHEETS_LAST = _pacific(2026, 11, 1, 12)
 SHEETS_DUE = SHEETS_LAST
-# Monday's drafts start by Sunday night, whatever hasn't finished by then (spec 31.2).
-DRAFTS_AT = _pacific(2026, 11, 1, 18)
+# Monday's drafts start by Sunday night, whatever hasn't finished by then (spec 31.2). This has to come before the nightly batch at 17:00 PT, or a first draft is only written when it falls due at 08:00 in the contact's zone, which for Mountain and Pacific is after Monday's 06:00 PT go-live.
+DRAFTS_AT = _pacific(2026, 11, 1, 16, 30)
 
 
 @dataclass(frozen=True)

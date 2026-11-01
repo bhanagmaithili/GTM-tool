@@ -13,7 +13,7 @@ from gtm.modules.research import budget
 from gtm.platform import ai
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Forbidden
-from tests.gtm.factories import bearer, make_account, make_user, token_for
+from tests.gtm.factories import make_user
 
 
 def _limit(monkeypatch, value):

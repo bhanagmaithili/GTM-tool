@@ -15,6 +15,8 @@ from gtm.platform.schemas import PersonRef
 
 BUTTONS: tuple[tuple[str, str, str], ...] = ((INTENT, "Start intent (M6)", M6), (RESOURCING, "Start re-sourcing (M8)", M8), (PROSPECTING, "Start prospecting (M7)", M7))
 RELEASE = "release"
+# Sourcing 1 has no domain lookup yet, so M8's request would start a full research run. Shut until Studio has one.
+RESOURCING_NOT_READY = "Not ready: Sourcing 1 can't look up a domain yet, so this would start a full research run."
 _OWNERS = text(
     """
     SELECT DISTINCT u.id, u.name FROM migration_account_plan p CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(p.detail->'owners', '[]'::jsonb)) AS owner(id)
@@ -61,6 +63,8 @@ def buttons(state: MigrationSettingsRecord, jobs: dict[str, MigrationJobRecord],
             why = "Confirm the snapshot first."
         elif which == PROSPECTING:
             why = prospecting_blocker(jobs)
+        elif which == RESOURCING:
+            why = RESOURCING_NOT_READY
         if why is None and not allowed:
             why = "Only Rakesh can start this."
         at = started_at(state, which)

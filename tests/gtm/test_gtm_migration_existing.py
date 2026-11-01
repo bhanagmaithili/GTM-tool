@@ -576,7 +576,9 @@ async def test_three_buttons_for_rakesh_only_and_each_starts_only_its_own(db_ses
         await service.start_run(db_session, admin, "everything", NOW)
     view = await service.start_run(db_session, admin, "intent", NOW)
     assert button(view, "intent").started_at is not None and not button(view, "intent").can_click and button(view, "intent").why_not is None
-    assert button(view, "resourcing").started_at is None and button(view, "resourcing").can_click and button(view, "prospecting").started_at is None
+    assert button(view, "resourcing").started_at is None and not button(view, "resourcing").can_click and "domain" in button(view, "resourcing").why_not and button(view, "prospecting").started_at is None
+    with pytest.raises(Conflict, match="domain"):
+        await service.start_run(db_session, admin, "resourcing", NOW)
 
 
 async def test_prospecting_stays_locked_until_the_import_and_eligibility_have_finished_and_says_why(db_session):
@@ -623,9 +625,8 @@ async def test_m7_only_queues_once_its_button_and_the_import_say_so_and_stops_if
     await _wire_prospecting(db_session)
     await tick(db_session, folder_of([]))
     assert (await job(db_session, "M7")).status == "dry_run_done" and await _prospecting_runs(db_session) == []
-    # The other two buttons don't start it.
+    # The intent button doesn't start it.
     await service.start_run(db_session, admin, "intent", NOW)
-    await service.start_run(db_session, admin, "resourcing", NOW)
     await tick(db_session, folder_of([]))
     assert (await job(db_session, "M7")).status == "dry_run_done" and await _prospecting_runs(db_session) == []
     imported = await job(db_session, "M2b")
