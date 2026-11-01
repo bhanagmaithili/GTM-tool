@@ -4,11 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { EngagementBrief } from './engagementBrief';
 import type { MyDealNextAction } from './myDealNextAction';
 
 export interface MyDeal {
   deal_id: string;
   deal_name: string;
-  momentum: string;
+  engagement: EngagementBrief;
   next_action: MyDealNextAction;
 }

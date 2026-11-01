@@ -20,7 +20,7 @@ interface Props {
 /** Everything about the deal, edited in place; each change saves on its own. */
 export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) {
   const readOnly = !canEdit;
-  const pick = (field: "priority_tag" | "health" | "geography" | "source" | "meeting_booked_with" | "meeting_booked_from", label: string, list: { value: string; label: string }[] | undefined, value: string | null, empty = "Not set") => (
+  const pick = (field: "priority_tag" | "geography" | "source" | "meeting_booked_with" | "meeting_booked_from", label: string, list: { value: string; label: string }[] | undefined, value: string | null, empty = "Not set") => (
     <Row label={label}>
       <InlineEdit kind="select" label={label} emptyLabel={empty} value={value} options={list} display={value ? labelOf(list, value) : undefined} readOnly={readOnly} onSave={(next) => save({ [field]: next })} />
     </Row>
@@ -96,7 +96,6 @@ export function DealDetailsPanel({ deal, options, team, canEdit, save }: Props) 
             onSave={(next) => save({ priority_tag: next })}
           />
         </Row>
-        {pick("health", "Health", options?.healths, deal.health)}
         {pick("geography", "Geography", options?.geographies, deal.geography)}
         {pick("source", "Source", options?.sources, deal.source)}
         {pick("meeting_booked_with", "Meeting with", options?.meeting_with, deal.meeting_booked_with, "Their level")}

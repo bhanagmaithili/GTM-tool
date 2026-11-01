@@ -52,7 +52,7 @@ PLAYBOOKS = [
              "Use list_prospects (my follow-ups due today or overdue, then ones never called with a phone). Prefer people whose time zone "
              "is in business hours now. Give up to eight, each with one line on why and what to open with.", "home", ("sdr", "agency", *ADMINS)),
     Playbook("deals_attention", "Deals that need me", "Which of my deals need attention this week?",
-             "Use list_deals with needs_attention and stalled for me. Rank by value and risk; for each give the one thing to do next. "
+             "Use list_deals with needs_attention and over_stage_limit for me. Rank by value and risk; for each give the one thing to do next. "
              "Offer next-step updates or tasks as cards only where the next move is clear.", "home", ("ae", *ADMINS)),
     Playbook("pipeline_week", "What changed this week", "What changed in the pipeline this week, and what needs my attention?",
              "Use pipeline_report movement (7 days) and risks. Lead with the numbers that moved (new, advanced, won, lost, pushed), then "

@@ -65,6 +65,7 @@ class DealFilters:
     engagement: tuple[str, ...] = ()
     contacts: tuple[str, ...] = ()
     committed: bool = False
+    close_passed: bool = False
     needs_attention: bool = False
     stalled: bool = False
     high_intent: bool = False
@@ -127,6 +128,8 @@ def matches(card: Any, f: DealFilters, today: date) -> bool:
     if f.close and not _close_ok(card, f.close, today):
         return False
     if f.close_month and (card.close_date_est.isoformat()[:7] if card.close_date_est else "") != f.close_month:
+        return False
+    if f.close_passed and (card.is_closed or not card.close_date or card.close_date >= today):
         return False
     if f.next_step:
         has = bool((card.next_step or "").strip())

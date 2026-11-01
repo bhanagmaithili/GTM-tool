@@ -6,9 +6,8 @@ import { getGetDealCycleQueryKey, refreshDealCycle, useGetDealCycle } from "@/sh
 import type { DealCycleView } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
-import { Button, Card, CardBody, ErrorState, Skeleton, Tag, toast } from "@/shared/ui";
+import { Button, Card, CardBody, ErrorState, Skeleton, toast } from "@/shared/ui";
 import { AssessmentCard, CommitmentsCard, DecisionCard, Head, LossReviewCard, UpdatesCard } from "./DealCycleCards";
-import { MomentumDot } from "./MomentumMarker";
 import { NotesDialog } from "./NotesDialog";
 
 const NOTE_PARTS: [string, string][] = [["stands", "Where it stands"], ["blocking", "What's blocking it"], ["warm", "How to keep it warm"], ["engage", "Who else to engage"], ["next_action", "Next best action"]];
@@ -25,11 +24,7 @@ function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefr
   return (
     <Card data-tour="deal-note">
       <Head
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            Deal note <MomentumDot momentum={view.momentum} /> {view.momentum === "on_track" ? <Tag color="green">On track</Tag> : null}
-          </span>
-        }
+        title="Deal note"
         description={view.note_at ? `Rewritten ${formatRelative(view.note_at)}` : "Written after the first run."}
         actions={
           view.can_refresh ? (
@@ -46,7 +41,6 @@ function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefr
             <span className="text-fg-muted">{value}</span>
           </p>
         ))}
-        {view.momentum_reason ? <p className="break-words text-xs text-fg-muted">Why {view.momentum.replace("_", " ")}: {view.momentum_reason}</p> : null}
         {view.watch_flags.length ? (
           <ul className="list-disc pl-5 text-xs text-fg-muted" data-tour="deal-flags">
             {view.watch_flags.map((flag) => (
@@ -58,6 +52,24 @@ function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefr
         ) : null}
         {!view.studio_ready ? <p className="text-xs text-fg-muted">The deal_cycle slot has no webhook yet, so nothing's written until an admin adds it in Settings → Agents & Workflows.</p> : null}
       </CardBody>
+    </Card>
+  );
+}
+
+/** What the agent flagged on its last runs. Only the Intent agent's alerts blink. */
+function FlaggedCard({ view }: { view: DealCycleView }) {
+  const lines = view.alerts.map((item) => text(item.text ?? item.title ?? item.message ?? item.summary ?? item)).filter(Boolean);
+  if (!lines.length) return null;
+  return (
+    <Card>
+      <Head title="Flagged by the deal assistant" />
+      <ul className="divide-y divide-line-subtle text-sm">
+        {lines.map((line, index) => (
+          <li key={`${line}-${index}`} className="break-words px-4 py-2.5 text-fg-muted">
+            {line}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -154,6 +166,7 @@ export function DealCyclePanel({ dealId }: { dealId: string }) {
       <DecisionCard view={view} onChanged={changed} />
       <LossReviewCard view={view} onChanged={changed} />
       <NoteCard view={view} refreshing={refreshing} onRefresh={() => void refresh()} />
+      <FlaggedCard view={view} />
       <UpdatesCard view={view} onChanged={changed} />
       <CommitmentsCard view={view} onChanged={changed} />
       <BriefCard view={view} />

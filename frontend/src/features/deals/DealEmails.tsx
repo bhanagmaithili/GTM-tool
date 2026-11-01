@@ -7,7 +7,7 @@ import type { DealDetail, DealOptions, EmailMessage, EmailThread } from "@/share
 import { gmailConnectUrl, gmailStatus } from "@/shared/api/legacyWork";
 import { formatDateTime, formatRelative } from "@/shared/lib/format";
 import { useNow } from "@/shared/lib/useNow";
-import { Button, EmptyState, ErrorState, Menu, MenuContent, MenuItem, MenuTrigger, Skeleton, Tag, toast } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, Menu, MenuContent, MenuItem, MenuTrigger, Skeleton, toast } from "@/shared/ui";
 import { EmailComposer, type Draft } from "./EmailComposer";
 
 function fill(text: string, deal: DealDetail): string {
@@ -37,7 +37,6 @@ function Thread({ thread, now, onReply }: { thread: EmailThread; now: Date; onRe
                 <span className="text-xs text-fg-subtle" title={formatDateTime(message.at)}>
                   {formatRelative(message.at, now)}
                 </span>
-                {message.intent ? <Tag color="purple">{message.intent}</Tag> : null}
                 <span className="flex-1" />
                 <Button size="sm" variant="ghost" onClick={() => onReply(message)}>
                   <Reply /> Reply

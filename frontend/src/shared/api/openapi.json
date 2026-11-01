@@ -8605,6 +8605,12 @@
               }
             ]
           },
+          "blinking": {
+            "default": false,
+            "description": "Something new happened: an open alert, not snoozed and not raised in silent mode.",
+            "title": "Blinking",
+            "type": "boolean"
+          },
           "close_date": {
             "anyOf": [
               {
@@ -8715,6 +8721,18 @@
             "description": "Intent tracking raised an alert nobody has dealt with yet.",
             "title": "High Intent",
             "type": "boolean"
+          },
+          "high_intent_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "buying_signal, deal_acceleration, deal_risk or champion_moved.",
+            "title": "High Intent Kind"
           },
           "high_intent_title": {
             "anyOf": [
@@ -9171,21 +9189,6 @@
             "title": "Meetings",
             "type": "array"
           },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
-          },
-          "momentum_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Momentum Reason"
-          },
           "note": {
             "anyOf": [
               {
@@ -9285,8 +9288,6 @@
         },
         "required": [
           "deal_id",
-          "momentum",
-          "momentum_reason",
           "watch_flags",
           "note",
           "note_at",
@@ -9325,6 +9326,12 @@
                 "type": "null"
               }
             ]
+          },
+          "blinking": {
+            "default": false,
+            "description": "Something new happened: an open alert, not snoozed and not raised in silent mode.",
+            "title": "Blinking",
+            "type": "boolean"
           },
           "close_date": {
             "anyOf": [
@@ -9508,6 +9515,18 @@
             "description": "Intent tracking raised an alert nobody has dealt with yet.",
             "title": "High Intent",
             "type": "boolean"
+          },
+          "high_intent_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "buying_signal, deal_acceleration, deal_risk or champion_moved.",
+            "title": "High Intent Kind"
           },
           "high_intent_title": {
             "anyOf": [
@@ -21797,25 +21816,6 @@
         "title": "MigrationSettingsChange",
         "type": "object"
       },
-      "MomentumRow": {
-        "properties": {
-          "deal_id": {
-            "format": "uuid",
-            "title": "Deal Id",
-            "type": "string"
-          },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
-          }
-        },
-        "required": [
-          "deal_id",
-          "momentum"
-        ],
-        "title": "MomentumRow",
-        "type": "object"
-      },
       "MotionChange": {
         "properties": {
           "enabled": {
@@ -22264,9 +22264,8 @@
             "title": "Deal Name",
             "type": "string"
           },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
+          "engagement": {
+            "$ref": "#/components/schemas/EngagementBrief"
           },
           "next_action": {
             "anyOf": [
@@ -22283,7 +22282,7 @@
         "required": [
           "deal_id",
           "deal_name",
-          "momentum",
+          "engagement",
           "next_action"
         ],
         "title": "MyDeal",
@@ -31303,6 +31302,9 @@
             "title": "Deal Name",
             "type": "string"
           },
+          "engagement": {
+            "$ref": "#/components/schemas/EngagementBrief"
+          },
           "flags": {
             "items": {
               "type": "string"
@@ -31321,10 +31323,6 @@
               }
             ],
             "title": "Last Activity At"
-          },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
           },
           "note": {
             "anyOf": [
@@ -31348,17 +31346,6 @@
               }
             ]
           },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
           "stage_label": {
             "title": "Stage Label",
             "type": "string"
@@ -31381,8 +31368,7 @@
           "deal_name",
           "stage_label",
           "owner",
-          "momentum",
-          "reason",
+          "engagement",
           "flags",
           "note",
           "last_activity_at",
@@ -36124,7 +36110,7 @@
                 "type": "null"
               }
             ],
-            "description": "Business days before a deal here counts as stalled; blank never flags it. Open stages only.",
+            "description": "Business days before a deal here is over its stage limit; blank never flags it. Open stages only.",
             "title": "Stall Days"
           },
           "trashed": {
@@ -36314,7 +36300,7 @@
                 "type": "null"
               }
             ],
-            "description": "Business days before a deal here counts as stalled; blank never flags it. Open stages only.",
+            "description": "Business days before a deal here is over its stage limit; blank never flags it. Open stages only.",
             "title": "Stall Days"
           }
         },
@@ -43978,32 +43964,6 @@
         ]
       }
     },
-    "/api/v2/deal-cycle/momentum": {
-      "get": {
-        "description": "Which deals are slowing or stalled, for the pipeline's markers.",
-        "operationId": "get_deal_momentum",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MomentumRow"
-                  },
-                  "title": "Response Get Deal Momentum",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Deal Momentum",
-        "tags": [
-          "deal-cycle"
-        ]
-      }
-    },
     "/api/v2/deal-cycle/review": {
       "get": {
         "operationId": "get_deal_cycle_review",
@@ -44439,6 +44399,18 @@
             "schema": {
               "default": false,
               "title": "Committed",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Open deals whose real close date is in the past.",
+            "in": "query",
+            "name": "close_passed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Open deals whose real close date is in the past.",
+              "title": "Close Passed",
               "type": "boolean"
             }
           },
@@ -46461,7 +46433,7 @@
     },
     "/api/v2/intent/deals/{deal_id}/alert": {
       "get": {
-        "description": "What's behind a deal's High intent badge.",
+        "description": "What's behind a deal's blinker.",
         "operationId": "get_deal_intent_alert",
         "parameters": [
           {

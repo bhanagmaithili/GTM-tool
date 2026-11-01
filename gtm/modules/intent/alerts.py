@@ -59,8 +59,15 @@ async def mine(session: AsyncSession, user_id: uuid.UUID, today: date) -> list[A
     return [view(alert, name) for alert, name in rows]
 
 
-async def for_deal(session: AsyncSession, deal_id: uuid.UUID) -> AlertView:
-    row = (await session.execute(select(_x, DealRecord.name).join(DealRecord, DealRecord.id == _x.deal_id).where(_x.deal_id == deal_id, _x.status == "open").order_by(_x.created_at.desc()).limit(1))).first()
+async def blinking(session: AsyncSession, deal_ids: list[uuid.UUID], today: date) -> dict[uuid.UUID, IntentAlertRecord]:
+    """Each deal's newest alert that's news: open, not snoozed, and raised with silent mode off, as a silent one is a baseline rather than something that just happened."""
+    rows = await session.scalars(select(_x).where(_x.deal_id.in_(deal_ids), _x.status == "open", _x.silent.is_(False), _not_snoozed(today)).order_by(_x.created_at))
+    return {row.deal_id: row for row in rows}
+
+
+async def for_deal(session: AsyncSession, deal_id: uuid.UUID, today: date) -> AlertView:
+    """The alert behind the deal's blinker. The one that's blinking comes first, then any other that's still open."""
+    row = (await session.execute(select(_x, DealRecord.name).join(DealRecord, DealRecord.id == _x.deal_id).where(_x.deal_id == deal_id, _x.status == "open").order_by(_not_snoozed(today).desc(), _x.silent, _x.created_at.desc()).limit(1))).first()
     if row is None:
         raise NotFound("This deal has no open alert.")
     return view(row[0], row[1])

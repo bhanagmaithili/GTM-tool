@@ -28,7 +28,7 @@ function plural(count: number, one: string, many: string): string {
 function Momentum({ momentum }: { momentum: EngagementDetail["momentum"] }) {
   if (!momentum) return null;
   const [Icon, label, tone] =
-    momentum === "up" ? [TrendingUp, "Picking up", "text-success"] : momentum === "down" ? [TrendingDown, "Slowing", "text-warning"] : [Minus, "Steady", "text-fg-muted"];
+    momentum === "up" ? [TrendingUp, "Picking up", "text-success"] : momentum === "down" ? [TrendingDown, "Less from them", "text-warning"] : [Minus, "Steady", "text-fg-muted"];
   return (
     <Tooltip content="Their touches in the last four weeks against the four before">
       <span className={`inline-flex items-center gap-1 text-xs font-medium ${tone}`}>

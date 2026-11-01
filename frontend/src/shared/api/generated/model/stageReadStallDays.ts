@@ -6,6 +6,6 @@
  */
 
 /**
- * Business days before a deal here counts as stalled; blank never flags it. Open stages only.
+ * Business days before a deal here is over its stage limit; blank never flags it. Open stages only.
  */
 export type StageReadStallDays = number | null;

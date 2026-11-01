@@ -28,17 +28,20 @@
         {
           "deal_id": "00000000-0000-4000-8000-000000000071",
           "deal_name": "Acme Payroll - Beacon",
-          "momentum": "stalled",
-          "next_action": "Call Dana about the numbers"
+          "next_action": "Call Dana about the numbers",
+          "engagement": {
+            "state": "gone_quiet",
+            "label": "Gone quiet",
+            "reason": "Nothing from either side in 2 weeks",
+            "last_rep": null,
+            "last_client": null,
+            "since_reply": 3,
+            "last_touch_at": "2026-10-19T17:00:00Z",
+            "next_meeting": null
+          }
         }
       ]
     },
-    "/api/v2/deal-cycle/momentum": [
-      {
-        "deal_id": "00000000-0000-4000-8000-000000000071",
-        "momentum": "stalled"
-      }
-    ],
     "/api/v2/deals/options": {
       "stages": [
         {
@@ -78,7 +81,6 @@
     },
     "/api/v2/deal-cycle/deals/{id}": {
       "deal_id": "00000000-0000-4000-8000-000000000071",
-      "momentum": "stalled",
       "watch_flags": [
         "No activity for 15 days",
         "No next meeting booked",
@@ -121,8 +123,7 @@
       "open_cards": 1,
       "refreshing": false,
       "can_refresh": true,
-      "studio_ready": true,
-      "momentum_reason": "Nothing for 15 days, and no next meeting."
+      "studio_ready": true
     },
     "/api/v2/deal-cycle/day-review": {
       "deals": [
@@ -134,7 +135,6 @@
             "id": "00000000-0000-4000-8000-000000000001",
             "name": "Ada Rep"
           },
-          "momentum": "stalled",
           "flags": [
             "No activity for 15 days",
             "1 overdue commitment"
@@ -143,7 +143,17 @@
             "stands": "Demo done, then quiet.",
             "next_action": "Call Dana about the numbers"
           },
-          "last_activity_at": "2026-10-18T17:00:00Z"
+          "last_activity_at": "2026-10-18T17:00:00Z",
+          "engagement": {
+            "state": "gone_quiet",
+            "label": "Gone quiet",
+            "reason": "Nothing from either side in 2 weeks",
+            "last_rep": null,
+            "last_client": null,
+            "since_reply": 3,
+            "last_touch_at": "2026-10-19T17:00:00Z",
+            "next_meeting": null
+          }
         }
       ],
       "escalations": [

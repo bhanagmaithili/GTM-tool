@@ -64,14 +64,21 @@ WON_STAGE = "closed_won"
 DEFAULT_LADDER = (1, 3, 5, 7, 10)
 AE_STEPS = 3
 RAKESH_EMAIL = "rakesh@beacon.li"
-ITEM_DRAFT, ITEM_QUALIFIED, ITEM_NOTES, ITEM_COMMITMENT, ITEM_STALLED = "draft", "qualified", "missing_notes", "commitment", "stalled"
-ITEM_LABELS = {ITEM_DRAFT: "A draft is waiting", ITEM_QUALIFIED: "Qualified decision pending", ITEM_NOTES: "Meeting notes are missing", ITEM_COMMITMENT: "A commitment is overdue", ITEM_STALLED: "The deal has stalled"}
+# ITEM_TAG keeps "stalled" as its stored value, so reminders already running carry on.
+ITEM_DRAFT, ITEM_QUALIFIED, ITEM_NOTES, ITEM_COMMITMENT, ITEM_TAG = "draft", "qualified", "missing_notes", "commitment", "stalled"
+ITEM_LABELS = {ITEM_DRAFT: "A draft is waiting", ITEM_QUALIFIED: "Qualified decision pending", ITEM_NOTES: "Meeting notes are missing", ITEM_COMMITMENT: "A commitment is overdue"}
 
 # Watch rules (spec 33.4). Guidance: the agent can override with a reason.
 NO_ACTIVITY_SLOWING_DAYS = 7
 NO_ACTIVITY_STALLED_DAYS = 14
-# Reprospect and Marketing leads are parked: being quiet there is normal, so they get no marker.
+# Reprospect and Marketing leads are parked: being quiet there is normal, so they're left out of what needs a push.
 NO_MOMENTUM_STAGES = ("reprospect", "new_stage_18")
+# Day review lists every tag but Engaged, the most pressing first.
+REVIEW_TAGS = ("waiting_on_us", "gone_quiet", "chasing", "cooling", "not_started")
+# My day's buyers to re-engage.
+PUSH_TAGS = ("gone_quiet", "chasing", "cooling")
+# Nobody on our side is acting, so the reminder ladder runs. A touch from us changes the tag, which stops its clock.
+LADDER_TAGS = {"waiting_on_us": "A buyer is waiting on us", "gone_quiet": "The buyer has gone quiet", "not_started": "Nobody has started on this deal"}
 NO_BUYER_BY_DAY = 21
 LEGAL_STUCK_BUSINESS_DAYS = 10
 DAILY_WATCH_HOUR = 6

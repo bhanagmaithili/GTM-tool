@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Response
 
 from gtm.modules.dealcycle import commitments, dayreview, drafts, notes, stages, store, views
 from gtm.modules.dealcycle.schemas import (
-    CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MomentumRow, MyDealCycle, PastedNotes, QualifiedDecision,
+    CommitmentChange, CycleCount, CyclePage, CycleSettings, CycleSettingsChange, DayReview, DealCycleView, LossReview, MyDealCycle, PastedNotes, QualifiedDecision,
 )  # fmt: skip
 from gtm.modules.dealcycle.vocabulary import REFRESH
 from gtm.modules.deals.models import DealRecord
@@ -154,12 +154,6 @@ async def add_meeting_notes(meeting_id: uuid.UUID, body: PastedNotes, session: D
 async def mark_meeting_no_show(meeting_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     await notes.no_show(session, actor, meeting_id, utc_now_naive())
     await session.commit()
-
-
-@router.get("/momentum", response_model=list[MomentumRow])
-async def get_deal_momentum(session: DbSession, actor: CurrentActor) -> list[MomentumRow]:
-    """Which deals are slowing or stalled, for the pipeline's markers."""
-    return await views.momentum_rows(session, utc_now_naive())
 
 
 @router.get("/mine", response_model=MyDealCycle)

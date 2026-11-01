@@ -10,8 +10,7 @@ import { formatRelative } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { colorOf } from "@/shared/lib/picklists";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
-import { DealMomentum } from "@/features/dealcycle/MomentumMarker";
-import { HighIntentBadge } from "@/features/intent/HighIntent";
+import { Blinker } from "@/features/intent/HighIntent";
 import { StageNoteHint } from "./DealStageNotes";
 import { isPast, shortDate, showsCloseDate } from "./dealSignals";
 
@@ -30,7 +29,7 @@ interface Props {
 /** What an AE scans for: value, how long it's sat, what's next, and who touched it last. */
 export function DealCard({ deal, options, now, selected, active = false, onSelect, onOpen, onDragStart }: Props) {
   const closeVisible = deal.close_date && showsCloseDate(options?.stage_rules, deal.stage);
-  // A closed deal's close date is history, not a warning.
+  // A closed deal's close date is history, not a warning, and there's no buyer to stand with.
   const open = options?.stages.find((stage) => stage.id === deal.stage)?.group !== "closed";
   const openCard = (event: MouseEvent<HTMLElement>) => {
     if (!(event.target as HTMLElement).closest("a, button, input, label")) onOpen();
@@ -58,6 +57,11 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
           onChange={(event) => onSelect(event.target.checked)}
           className={cn("mt-0.5 size-3.5 shrink-0 accent-accent transition-opacity duration-(--ui-duration-fast)", selected ? "" : "opacity-0 group-hover/card:opacity-100 focus:opacity-100")}
         />
+        {deal.blinking ? (
+          <span className="mt-1 flex shrink-0">
+            <Blinker dealId={deal.id} title={deal.high_intent_title} kind={deal.high_intent_kind} />
+          </span>
+        ) : null}
         <div className="min-w-0 flex-1">
           <Link
             to={`/deals/${deal.id}`}
@@ -77,9 +81,8 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <DealMomentum dealId={deal.id} />
         <span className="font-semibold text-fg tabular-nums">{money(deal.value, deal.currency)}</span>
-        <Tooltip content={deal.stall_threshold_days ? `${deal.days_in_stage} days in this stage; stalls after ${deal.stall_threshold_days} business days` : `${deal.days_in_stage} days in this stage`}>
+        <Tooltip content={deal.stall_threshold_days ? `${deal.days_in_stage} days in this stage; the limit is ${deal.stall_threshold_days} business days` : `${deal.days_in_stage} days in this stage`}>
           <span className={cn("inline-flex items-center gap-0.5 tabular-nums", deal.stalled ? "font-medium text-warning" : "text-fg-muted")}>
             <Clock aria-hidden className="size-3" /> {deal.days_in_stage}d
           </span>
@@ -105,12 +108,8 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
 
       <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-          {deal.high_intent ? <HighIntentBadge dealId={deal.id} title={deal.high_intent_title} /> : null}
           {deal.latest_note ? <StageNoteHint note={deal.latest_note} /> : null}
-          <EngagementChip engagement={deal.engagement} now={now} />
-          {deal.tags.slice(0, 2).map((tag) => (
-            <Tag key={tag}>{tag}</Tag>
-          ))}
+          {open ? <EngagementChip engagement={deal.engagement} now={now} /> : null}
         </div>
         <Tooltip content={deal.owner ? `AE: ${deal.owner.name}` : "No AE"}>
           <span>

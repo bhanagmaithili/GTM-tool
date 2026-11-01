@@ -73,7 +73,6 @@ export function DealsToolbar({ state, update, reset, hasFilters, options, team, 
       <MultiSelect label="Stage" options={stages} value={state.stage} onChange={(stage) => update({ stage })} />
       <MultiSelect label="AE" options={people} value={state.owner} onChange={(owner) => update({ owner })} />
       <MultiSelect label="Priority" options={filterOptions(options?.priorities)} value={state.priority} onChange={(priority) => update({ priority })} />
-      <MultiSelect label="Health" options={filterOptions(options?.healths)} value={state.health} onChange={(health) => update({ health })} />
       <MultiSelect label="Engagement" options={ENGAGEMENT} value={state.engagement} onChange={(engagement) => update({ engagement })} />
       <MultiSelect label="Date of meeting" options={CLOSE} value={state.close} onChange={(close) => update({ close })} />
       {more ? (

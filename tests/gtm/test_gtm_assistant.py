@@ -140,7 +140,7 @@ async def test_changes_are_cards_that_change_nothing_until_applied(api, db_sessi
     rep = token_for(await make_user(db_session, role="ae"), "ae")
     deal = await make_deal(db_session, await make_account(db_session), stage="demo_done", next_step="Old step")
     thread = await _thread(api, rep)
-    change = {"deal_id": str(deal), "next_step": "Send the POC plan", "next_step_due": "2026-11-03",
+    change = {"deal_id": str(deal), "next_step": "Send the POC plan", "next_step_due": "2026-11-03", "close_date": "2026-12-31",
               "evidence": [{"dimension": "champion", "notes": "Priya offered to run the internal review"}]}  # fmt: skip
     claude.script = [
         _stream({"type": "tool_use", "id": "toolu_1", "name": "propose_deal_update", "input": change}, stop="tool_use"),
@@ -150,7 +150,8 @@ async def test_changes_are_cards_that_change_nothing_until_applied(api, db_sessi
     events = _events((await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "Update it"}, headers=bearer(rep))).text)
 
     card = next(e["card"] for e in events if e["type"] == "card")
-    assert card["kind"] == "deal" and card["payload"]["changes"] == {"next_step": "Send the POC plan", "next_step_due_at": "2026-11-03T09:00:00"}
+    assert card["kind"] == "deal" and card["payload"]["changes"] == {"next_step": "Send the POC plan", "next_step_due_at": "2026-11-03T09:00:00", "close_date": "2026-12-31"}
+    assert "Close date: none → 2026-12-31" in card["lines"]
     assert card["payload"]["notes"][0]["key"] == "champion" and "Next step: Send the POC plan" in card["lines"]
     assert (await db_session.execute(text("SELECT next_step FROM deals WHERE id = :d"), {"d": deal})).scalar() == "Old step"
     assert (await api.post(f"/api/v2/assistant/actions/{card['id']}", json={"status": "applied"}, headers=bearer(rep))).status_code == 204

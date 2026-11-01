@@ -359,7 +359,7 @@ export const useCheckIntentNow = <TError = HTTPValidationError,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * What's behind a deal's High intent badge.
+ * What's behind a deal's blinker.
  * @summary Get Deal Intent Alert
  */
 export const getGetDealIntentAlertUrl = (dealId: string,) => {

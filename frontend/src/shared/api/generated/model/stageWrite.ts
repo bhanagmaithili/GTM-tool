@@ -28,6 +28,6 @@ export interface StageWrite {
   probability?: number;
   /** Stage-rule flags: what a deal needs at this stage. */
   rules?: StageWriteRules;
-  /** Business days before a deal here counts as stalled; blank never flags it. Open stages only. */
+  /** Business days before a deal here is over its stage limit; blank never flags it. Open stages only. */
   stall_days?: StageWriteStallDays;
 }

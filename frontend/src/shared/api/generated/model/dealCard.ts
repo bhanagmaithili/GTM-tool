@@ -12,6 +12,7 @@ import type { DealCardForecastCategory } from './dealCardForecastCategory';
 import type { DealCardGeography } from './dealCardGeography';
 import type { DealCardHealth } from './dealCardHealth';
 import type { DealCardHealthScore } from './dealCardHealthScore';
+import type { DealCardHighIntentKind } from './dealCardHighIntentKind';
 import type { DealCardHighIntentTitle } from './dealCardHighIntentTitle';
 import type { DealCardIntentScore } from './dealCardIntentScore';
 import type { DealCardIntentTrend } from './dealCardIntentTrend';
@@ -33,6 +34,8 @@ import type { DealCardWatchUntil } from './dealCardWatchUntil';
 
 export interface DealCard {
   account: DealCardAccount;
+  /** Something new happened: an open alert, not snoozed and not raised in silent mode. */
+  blinking?: boolean;
   /** The real close date, set by hand. */
   close_date: DealCardCloseDate;
   /** The date of meeting: drives analytics and the close-date filters. */
@@ -51,6 +54,8 @@ export interface DealCard {
   health_score: DealCardHealthScore;
   /** Intent tracking raised an alert nobody has dealt with yet. */
   high_intent?: boolean;
+  /** buying_signal, deal_acceleration, deal_risk or champion_moved. */
+  high_intent_kind?: DealCardHighIntentKind;
   high_intent_title?: DealCardHighIntentTitle;
   id: string;
   intent_score?: DealCardIntentScore;

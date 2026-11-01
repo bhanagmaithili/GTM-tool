@@ -5,13 +5,13 @@ import type { TagColor } from "@/shared/ui";
 export type EngagementState = EngagementBrief["state"];
 
 /** Every state, the most pressing first: the board's filter, the chips and the legend read this one list. */
-export const ENGAGEMENT_STATES: { value: EngagementState; label: string; color: TagColor; hint: string }[] = [
-  { value: "waiting_on_us", label: "Waiting on us", color: "orange", hint: "They reached out and nobody on our side has answered" },
-  { value: "engaged", label: "Engaged", color: "green", hint: "They've responded recently, or a meeting is booked" },
-  { value: "cooling", label: "Cooling", color: "amber", hint: "They've responded before, but not lately" },
-  { value: "chasing", label: "Chasing", color: "blue", hint: "We're reaching out and they haven't responded" },
-  { value: "gone_quiet", label: "Gone quiet", color: "red", hint: "Nothing from either side for a while" },
-  { value: "not_started", label: "Not started", color: "gray", hint: "No touches yet on either side" },
+export const ENGAGEMENT_STATES: { value: EngagementState; label: string; color: TagColor; hint: string; action: string }[] = [
+  { value: "waiting_on_us", label: "Waiting on us", color: "orange", hint: "They reached out and nobody on our side has answered", action: "Answer them" },
+  { value: "engaged", label: "Engaged", color: "green", hint: "They've responded recently, or a meeting is booked", action: "Keep going" },
+  { value: "cooling", label: "Cooling", color: "amber", hint: "They've responded before, but not lately", action: "Give them a reason to re-engage" },
+  { value: "chasing", label: "Chasing", color: "blue", hint: "We're reaching out and they haven't responded", action: "Change the approach or the person" },
+  { value: "gone_quiet", label: "Gone quiet", color: "red", hint: "Nothing from either side for a while", action: "Revive it or close it" },
+  { value: "not_started", label: "Not started", color: "gray", hint: "No touches yet on either side", action: "Start" },
 ];
 
 const BY_STATE = Object.fromEntries(ENGAGEMENT_STATES.map((state) => [state.value, state])) as Record<EngagementState, (typeof ENGAGEMENT_STATES)[number]>;

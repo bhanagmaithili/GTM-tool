@@ -14,9 +14,10 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle import store, tell, zones
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, NOT_QUALIFIED_STAGES, REPLY, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, NOT_QUALIFIED_STAGES, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
+from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform.identity import UserRecord
 
 _s = MeetingStateRecord
@@ -33,6 +34,9 @@ CLOSED = (WON_STAGE, LOST_STAGE, "closed", "churned", "not_a_fit", *NOT_QUALIFIE
 # Google names each meeting of a repeating invite after its series: abc123_20261209T150000Z.
 _REPEATS = re.compile(r"^(.+)_\d{8}(?:T\d{6}Z)?$")
 _NOT_TRACKED = "skipped"
+BRIEF_RETRY_AFTER = timedelta(hours=6)
+BRIEF_RETRIES = 3
+_ENDED_WITH_NOTHING = ("no_result", "failed")
 
 
 def _words(text: str) -> str:
@@ -61,11 +65,29 @@ async def _series_already_tracked(session: AsyncSession) -> set[str]:
     return {series for series in map(_series_of, rows.all()) if series}
 
 
-async def _series_already_asked(session: AsyncSession, meeting_id: uuid.UUID) -> bool:
+async def _series_already_asked(session: AsyncSession, meeting_id: uuid.UUID, *, before: datetime | None = None) -> bool:
     series = _series_of(await session.scalar(select(_m.c.external_source_id).where(_m.c.id == meeting_id)))
     if series is None:
         return False
-    return bool(await session.scalar(select(_s.meeting_id).join(_m, _m.c.id == _s.meeting_id).where(_m.c.external_source_id.startswith(f"{series}_", autoescape=True), _s.brief_requested_at.is_not(None)).limit(1)))
+    asked = select(_s.meeting_id).join(_m, _m.c.id == _s.meeting_id).where(_m.c.external_source_id.startswith(f"{series}_", autoescape=True), _s.brief_requested_at.is_not(None))
+    if before is not None:
+        asked = asked.where(_s.scheduled_at < before)
+    return bool(await session.scalar(asked.limit(1)))
+
+
+async def _brief_ask_went_nowhere(session: AsyncSession, state: MeetingStateRecord, deal: DealRecord, now: datetime) -> bool:
+    """The last ask for this meeting's brief ended with nothing, and no brief's been written since. One retry per meeting per 6 hours and at most 3, so a broken workflow can't loop. A repeating invite retries only its earliest meeting, and a customer's deal isn't asked again, as that would draft them an intro."""
+    if now - state.brief_requested_at < BRIEF_RETRY_AFTER:
+        return False
+    cycle = await session.get(DealStateRecord, deal.id)
+    if cycle is not None and cycle.brief_at is not None and cycle.brief_at >= state.brief_requested_at:
+        return False
+    asks = (await session.scalars(select(StudioRunRecord.status).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.request["event"].astext == BOOKED, StudioRunRecord.request["meeting_id"].astext == str(state.meeting_id)).order_by(StudioRunRecord.queued_at.desc()))).all()
+    if not asks or asks[0] not in _ENDED_WITH_NOTHING or len(asks) > BRIEF_RETRIES:
+        return False
+    if await _series_already_asked(session, state.meeting_id, before=state.scheduled_at):
+        return False
+    return deal.company_id is None or not await session.scalar(select(DealRecord.id).where(DealRecord.company_id == deal.company_id, DealRecord.stage == WON_STAGE, DealRecord.deleted_at.is_(None)).limit(1))
 
 
 def _customers_only() -> Any:
@@ -180,7 +202,7 @@ def _accepted(attendees: Any, ours: set[str]) -> bool:
 
 
 async def before_meetings(session: AsyncSession, now: datetime) -> dict[str, int]:
-    """Retries of the first ask, the brief refreshed the evening before on the invite's clock, and the follow-up on the morning of the prospect's day before if their questions are unanswered."""
+    """Retries of the first ask, another ask when one ended with nothing, the brief refreshed the evening before on the invite's clock, and the follow-up on the morning of the prospect's day before if their questions are unanswered."""
     rows = (await session.scalars(select(_s).where(_s.scheduled_at > now, _s.scheduled_at <= now + timedelta(days=5), _s.notes_state == WAITING))).all()
     ours = {email.lower() for email in (await session.scalars(select(UserRecord.email))).all()}
     done = {"briefs": 0, "refreshes": 0, "followups": 0}
@@ -192,6 +214,11 @@ async def before_meetings(session: AsyncSession, now: datetime) -> dict[str, int
             if await _series_already_asked(session, state.meeting_id):
                 state.notes_state = _NOT_TRACKED
                 continue
+            if await store.queue_run(session, deal, BOOKED, now, meeting_id=state.meeting_id) is not None:
+                state.brief_requested_at = now
+                done["briefs"] += 1
+            continue
+        if await _brief_ask_went_nowhere(session, state, deal, now):
             if await store.queue_run(session, deal, BOOKED, now, meeting_id=state.meeting_id) is not None:
                 state.brief_requested_at = now
                 done["briefs"] += 1
