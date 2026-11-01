@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import String, Text, column, func, or_, select, table, update
+from sqlalchemy import String, Text, and_, column, func, or_, select, table, update
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +14,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle import store, tell, zones
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, NOT_QUALIFIED_STAGES, REPLY, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, MISSING, NOT_QUALIFIED_STAGES, REPLY, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.platform.identity import UserRecord
@@ -160,8 +160,8 @@ async def scan_moved_to_demo(session: AsyncSession, started_at: datetime | None,
 
 
 async def keep_in_step(session: AsyncSession, now: datetime) -> int:
-    """A meeting that moved takes its clocks with it. One that's been cancelled needs nothing more."""
-    rows = (await session.execute(select(_s, _m.c.scheduled_at, _m.c.ends_at, _m.c.status).join(_m, _m.c.id == _s.meeting_id).where(_s.scheduled_at > now - timedelta(days=1), _s.notes_state == WAITING))).all()
+    """A meeting that moved takes its clocks with it, and however late it moves, asking for the old time's notes stops and the new time starts over. One that's been cancelled needs nothing more."""
+    rows = (await session.execute(select(_s, _m.c.scheduled_at, _m.c.ends_at, _m.c.status).join(_m, _m.c.id == _s.meeting_id).where(or_(and_(_s.scheduled_at > now - timedelta(days=1), _s.notes_state == WAITING), and_(_m.c.scheduled_at > now, _s.notes_state.in_((WAITING, MISSING))))))).all()
     changed = 0
     for state, scheduled_at, ends_at, status in rows:
         if status == "cancelled":
@@ -169,6 +169,7 @@ async def keep_in_step(session: AsyncSession, now: datetime) -> int:
             changed += 1
         elif scheduled_at is not None and scheduled_at != state.scheduled_at:
             state.scheduled_at, state.ends_at, state.evening_refresh_at, state.day_before_at = scheduled_at, ends_at or scheduled_at + DEFAULT_LENGTH, None, None
+            state.notes_state, state.missing_told_at = WAITING, None
             changed += 1
         elif ends_at is not None and ends_at != state.ends_at:
             state.ends_at = ends_at

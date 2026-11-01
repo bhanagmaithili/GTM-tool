@@ -32,6 +32,7 @@ _activities = table(
 )  # fmt: skip
 SUMMARY_CHARS = 900
 BATCH = 50
+_RESCHEDULED = "rescheduled"
 
 
 async def _read_doc(google: Workspace, user_id: Any, url: str | None) -> str | None:
@@ -46,12 +47,12 @@ async def _read_doc(google: Workspace, user_id: Any, url: str | None) -> str | N
 
 
 async def _typed(session: AsyncSession, state: MeetingStateRecord, now: datetime) -> str | None:
-    """The meeting page's Notes box. Notes once taken stay, so a transcript gets until the rep would be asked for one. Anything saved before the meeting began was prep."""
+    """The meeting page's Notes box. Notes once taken stay, so a transcript gets until the rep would be asked for one. Anything saved before the meeting began was prep, and on a meeting logged as rescheduled it's about the move."""
     if now - state.ends_at < timedelta(hours=MISSING_AFTER_HOURS):
         return None
-    row = (await session.execute(select(meetings.c.raw_notes, meetings.c.updated_at).where(meetings.c.id == state.meeting_id))).first()
+    row = (await session.execute(select(meetings.c.raw_notes, meetings.c.updated_at, meetings.c.status).where(meetings.c.id == state.meeting_id))).first()
     typed = (row.raw_notes or "").strip() if row is not None else ""
-    if len(typed) < MIN_NOTES_CHARS or (row.updated_at is not None and row.updated_at < state.scheduled_at):
+    if len(typed) < MIN_NOTES_CHARS or row.status == _RESCHEDULED or (row.updated_at is not None and row.updated_at < state.scheduled_at):
         return None
     return typed
 
@@ -110,7 +111,7 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
     since = now - timedelta(hours=NOTES_WINDOW_HOURS)
     last_look = now - timedelta(minutes=NOTES_CHECK_MINUTES)
     # The ladder keeps asking about missing notes after the day of looking, so what the rep then records on the meeting page still counts.
-    recorded = select(meetings.c.id).where(or_(meetings.c.status.in_(("cancelled", NO_SHOW)), meetings.c.raw_notes.is_not(None)))
+    recorded = select(meetings.c.id).where(or_(meetings.c.status.in_(("cancelled", NO_SHOW, _RESCHEDULED)), meetings.c.raw_notes.is_not(None)))
     query = select(_s).where(_s.notes_state.in_((WAITING, MISSING)), _s.ends_at <= now, or_(_s.ends_at >= since, and_(_s.notes_state == MISSING, _s.meeting_id.in_(recorded))), (_s.notes_checked_at.is_(None)) | (_s.notes_checked_at <= last_look)).order_by(_s.ends_at).limit(BATCH)
     found = told = no_shows = 0
     for state in (await session.scalars(query)).all():
@@ -129,11 +130,16 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
         if notes is not None:
             await take(session, state, deal, notes[0], notes[1], notes[2], now)
             found += 1
+        elif status == _RESCHEDULED:
+            # Nobody's asked about a time the rep says moved. It stays waiting, so a transcript still counts and keep_in_step follows the invite if it moves.
+            if state.notes_state == MISSING:
+                state.notes_state, state.missing_told_at = WAITING, None
+                await ladder.resolve(session, ITEM_NOTES, str(state.meeting_id), now)
         elif now - state.ends_at >= timedelta(hours=MISSING_AFTER_HOURS) and state.missing_told_at is None:
             state.notes_state, state.missing_told_at = MISSING, now
             title = await session.scalar(select(meetings.c.title).where(meetings.c.id == state.meeting_id))
             await tell.nudge(
-                session, deal.assigned_to_id, BELL_NOTES, f"No transcript found for {title or deal.name}", "Paste the transcript (Granola, Teams, Zoom) or tell us in a few lines (typed or voice) what happened and what's next.", deal, now, dedupe=f"notes-missing:{state.meeting_id}",
+                session, deal.assigned_to_id, BELL_NOTES, f"No transcript found for {title or deal.name}", "Paste the transcript (Granola, Teams, Zoom) or tell us in a few lines (typed or voice) what happened and what's next.", deal, now, dedupe=f"notes-missing:{state.meeting_id}:{state.ends_at:%Y%m%d%H%M}",
             )  # fmt: skip
             told += 1
         await session.commit()

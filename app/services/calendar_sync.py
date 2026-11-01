@@ -151,6 +151,19 @@ def should_cancel_meeting(meeting: Meeting, owner_user_id: UUID | None) -> bool:
     return meeting.owner_user_id is None or meeting.owner_user_id == owner_user_id
 
 
+def reopen_if_moved_ahead(meeting: Meeting, scheduled_at: datetime, now: datetime) -> None:
+    """A meeting logged as rescheduled that the calendar now has at a new time still ahead is on again.
+
+    It's the same event on the same row, so the old outcome would keep the real
+    meeting off every upcoming list. A no-show or a held meeting keeps its
+    outcome, as those say what happened. The outcome source goes too, so the
+    job that marks meetings held can act on the new time.
+    """
+    if meeting.status == "rescheduled" and scheduled_at > now:
+        meeting.status = "scheduled"
+        meeting.outcome_source = None
+
+
 def _naive_utc(dt: datetime) -> datetime:
     """Convert a tz-aware datetime to naive UTC (matches DB column type)."""
     if dt.tzinfo is not None:
@@ -400,6 +413,7 @@ async def sync_calendar_events(
                 changed = False
                 if scheduled_at and existing.scheduled_at != scheduled_at:
                     existing.scheduled_at = scheduled_at
+                    reopen_if_moved_ahead(existing, scheduled_at, now)
                     changed = True
                 if ends_at and existing.ends_at != ends_at:
                     existing.ends_at = ends_at
