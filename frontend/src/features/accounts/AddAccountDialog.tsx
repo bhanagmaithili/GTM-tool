@@ -87,7 +87,7 @@ export function AddAccountDialog({ onClose, team, origin, initialName = "" }: Pr
         <Field label="Company name">
           <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Acme Corp" />
         </Field>
-        <Field label="Website" hint="Its domain finds the right company and matches prospects' emails to it.">
+        <Field label="Website" hint="Prospects match the account by this domain.">
           <Input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="acme.com" inputMode="url" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
