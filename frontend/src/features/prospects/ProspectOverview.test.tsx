@@ -60,6 +60,13 @@ describe("the prospect's overview", () => {
     expect(screen.getByText(/role comes from their title/)).toBeTruthy();
   });
 
+  it("doesn't say the agent hasn't looked when it filled in their details", () => {
+    show({ buying_role: "champion", prospected_at: "2026-11-01T08:47:24Z" });
+    expect(screen.getByText(/checked their details on/)).toBeTruthy();
+    expect(screen.getByText(/only gives a reason for people it finds itself/)).toBeTruthy();
+    expect(screen.queryByText(/hasn't looked/)).toBeNull();
+  });
+
   it("labels the old prep and old account brief as older research", () => {
     show({ conversation_starter: "Congrats on 2024" });
     expect(screen.getByText("Older research")).toBeTruthy();
