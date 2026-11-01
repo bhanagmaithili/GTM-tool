@@ -10,14 +10,19 @@ from gtm.modules.accounts import service as accounts
 from gtm.modules.accounts.repo import AccountFilters
 from gtm.modules.assistant import lookup
 from gtm.modules.assistant.toolkit import Tool, ToolContext, Verbatim
+from gtm.modules.dealcycle import views as deal_cycle
+from gtm.modules.dealcycle.vocabulary import OPEN
 from gtm.modules.deals import board, files, record
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.filters import DealFilters
+from gtm.modules.intent import alerts as intent_alerts
 from gtm.modules.meetings import api as meetings
 from gtm.modules.prospects import service as prospects
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.timeline import api as timeline
+from gtm.platform.errors import NotFound
 from gtm.platform.pagination import PageParams
+from gtm.platform.types import utc_now_naive
 
 Kind = Literal["account", "prospect", "deal", "meeting"]
 
@@ -126,6 +131,33 @@ class DealParams(BaseModel):
     deal_id: uuid.UUID
 
 
+def _gaps(assessment: dict[str, Any]) -> list[str]:
+    """The gaps the agent wrote, without its scores: the deal's own MEDDPICC levels stay the only ones Zippy sees."""
+    scored = assessment.get("meddpicc")
+    return [f"{key.replace('_', ' ')}: {item['gap']}" for key, item in scored.items() if isinstance(item, dict) and item.get("gap")] if isinstance(scored, dict) else []
+
+
+async def _deal_assistant(ctx: ToolContext, deal_id: uuid.UUID) -> dict[str, Any]:
+    """The Deal cycle tab's own read, so Zippy can't contradict it. Results drop empty values, so what's unwritten is named."""
+    view = await deal_cycle.deal_view(ctx.session, ctx.actor, deal_id, utc_now_naive())
+    assessment = view.assessment or {}
+    learned, gaps = assessment.get("learned"), _gaps(assessment)
+    return {
+        "note": view.note, "note_at": view.note_at, "learned": learned, "gaps": gaps, "assessed_at": view.assessed_at, "highlights": view.highlights, "brief_at": view.brief_at,
+        "open_commitments": [{"who": c.owner, "side": c.owner_side, "text": c.text, "due": c.due_at, "overdue": c.overdue or None} for c in view.commitments if c.status == OPEN] or "None on record.",
+        "not_written_yet": [label for label, value in (("deal note", view.note), ("what was learned", learned), ("gaps", gaps), ("brief highlights", view.highlights)) if not value],
+    }  # fmt: skip
+
+
+async def _high_intent_alert(ctx: ToolContext, deal_id: uuid.UUID) -> dict[str, Any] | str:
+    """The newest open alert: the one behind the deal's High intent badge."""
+    try:
+        alert = await intent_alerts.for_deal(ctx.session, deal_id)
+    except NotFound:
+        return "None open."
+    return {"title": alert.title, "kind": alert.kind, "why_now": alert.why_now, "next_step": alert.suggested_next_step, "raised": alert.created_at}
+
+
 async def get_deal(ctx: ToolContext, p: DealParams) -> dict[str, Any]:
     d = await record.get_deal(ctx.session, p.deal_id)
     settings = await deal_stages.load(ctx.session)
@@ -142,7 +174,8 @@ async def get_deal(ctx: ToolContext, p: DealParams) -> dict[str, Any]:
         email_threads=[{"subject": t.subject, "latest": t.latest_at, "messages": len(t.messages)} for t in threads[:6]],
         documents=[doc.filename for doc in docs[:10]],
     )  # fmt: skip
-    return out
+    # First, as a long result is cut from the end.
+    return {"deal_assistant": await _deal_assistant(ctx, p.deal_id), "high_intent_alert": await _high_intent_alert(ctx, p.deal_id), **out}
 
 
 # ── Accounts and prospects ────────────────────────────────────────────────────
@@ -280,8 +313,9 @@ TOOLS = [
          lambda p: f"Searched for “{p.query}”"),
     Tool("list_deals", "List deals with the pipeline's own filters (owner, stage, stalled, needing attention, closing window, quiet). Use for "
          "pipeline questions about many deals.", DealListParams, list_deals, "Looking at deals", lambda p: "Looked at deals"),
-    Tool("get_deal", "Everything about one deal: stage, value, close date, next step, MEDDPICC with evidence, stakeholders, recent "
-         "activity, email threads and documents. Use before advising on, summarising or changing a deal.", DealParams, get_deal,
+    Tool("get_deal", "Everything about one deal: what the agents wrote (deal note, what was learned, gaps, open commitments, brief highlights, "
+         "the open High intent alert), stage, value, close date, next step, MEDDPICC with evidence, stakeholders, recent activity, email threads "
+         "and documents. Use before advising on, summarising or changing a deal.", DealParams, get_deal,
          "Reading a deal", lambda p: "Read the deal"),
     Tool("get_account", "Everything about one account: firmographics, status, owners, intent and journey, research, its prospects, "
          "deals and recent activity.", AccountParams, get_account, "Reading an account", lambda p: "Read the account"),
