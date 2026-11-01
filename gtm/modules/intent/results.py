@@ -13,6 +13,7 @@ from gtm.modules.accounts.models import AccountRecord, SourcingBatch
 from gtm.modules.accounts.repo import find_by_domains
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentAlertRecord, IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
+from gtm.modules.intent.people import who_to_contact
 from gtm.modules.intent.vocabulary import JUNK_TAG, is_watching
 from gtm.modules.notifications import events as notification_events
 from gtm.modules.notifications import settings as notification_settings
@@ -93,6 +94,10 @@ async def _high_trigger(session: AsyncSession, event: dict[str, Any], now: datet
     kind = alert.get("kind")
     if kind == "champion_moved" and new_account:
         row = await _champion_moved(session, alert, new_account, now) or row
+    # The agent doesn't always name anyone, and the chat post, the email and the alert all say who to contact.
+    company_id = deal.company_id if deal is not None else row.company_id if row is not None else None
+    if company_id and not alert.get("contacts"):
+        alert = {**alert, "contacts": await who_to_contact(session, company_id, deal.id if deal is not None else None)}
     triggers = _list(event.get("triggers"))
     title = str(alert.get("title") or (triggers[0].get("title") if triggers and isinstance(triggers[0], dict) else (triggers[0] if triggers else "")) or "High intent")
     alert_id = uuid.uuid4()
