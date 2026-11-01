@@ -159,7 +159,7 @@ async def mark_meeting_no_show(meeting_id: uuid.UUID, session: DbSession, actor:
 @router.get("/momentum", response_model=list[MomentumRow])
 async def get_deal_momentum(session: DbSession, actor: CurrentActor) -> list[MomentumRow]:
     """Which deals are slowing or stalled, for the pipeline's markers."""
-    return await views.momentum_rows(session)
+    return await views.momentum_rows(session, utc_now_naive())
 
 
 @router.get("/mine", response_model=MyDealCycle)

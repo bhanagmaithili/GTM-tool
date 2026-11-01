@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.dealcycle import store
+from gtm.modules.dealcycle import momentum, store
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
     CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MomentumRow, MyDeal, MyDealCycle, MyDecision, MyMeeting, MyMissingNotes, SuggestedUpdate,
@@ -122,8 +122,9 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     open_docs = await session.scalar(select(func.count()).select_from(_doc).where(_doc.deal_id == deal_id, _doc.status == DOC_READY)) or 0
     running = await session.scalar(select(StudioRunRecord.id).where(StudioRunRecord.job_slot == SLOT, StudioRunRecord.status.in_(ACTIVE_RUN_STATES), StudioRunRecord.request["deal_id"].astext == str(deal_id)).limit(1))
     slot = await session.get(StudioJobSlotRecord, SLOT)
+    reading = (await momentum.live(session, now, [deal]))[deal_id]
     return DealCycleView(
-        deal_id=deal_id, momentum=state.momentum if state else ON_TRACK, momentum_reason=state.momentum_reason if state else None, watch_flags=(state.watch_flags or []) if state else [], note=state.deal_note if state else None, note_at=state.note_at if state else None,
+        deal_id=deal_id, momentum=reading.momentum, momentum_reason=reading.reason, watch_flags=reading.flags, note=state.deal_note if state else None, note_at=state.note_at if state else None,
         brief=state.brief if state else None, highlights=state.highlights if state else None, attendees=(state.attendees or []) if state else [], brief_at=state.brief_at if state else None, assessment=state.assessment if state else None, assessed_at=state.assessed_at if state else None,
         suggested_updates=[SuggestedUpdate(**item) for item in (state.suggested_updates or []) if item.get("status") == "open"] if state else [], prep=state.prep if state else None, answers=(state.answers or []) if state else [], alerts=(state.alerts or []) if state else [],
         commitments=[CommitmentView(
@@ -135,9 +136,8 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     )  # fmt: skip
 
 
-async def momentum_rows(session: AsyncSession) -> list[MomentumRow]:
-    rows = (await session.execute(select(DealStateRecord.deal_id, DealStateRecord.momentum).where(DealStateRecord.momentum != ON_TRACK))).all()
-    return [MomentumRow(deal_id=deal_id, momentum=momentum) for deal_id, momentum in rows]
+async def momentum_rows(session: AsyncSession, now: datetime) -> list[MomentumRow]:
+    return [MomentumRow(deal_id=deal_id, momentum=reading.momentum) for deal_id, reading in (await momentum.live(session, now)).items() if reading.momentum != ON_TRACK]
 
 
 def _next_action(note: dict[str, Any] | None) -> str | None:
@@ -155,10 +155,14 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
         select(s, DealRecord.name, meetings.c.title).join(DealRecord, DealRecord.id == s.deal_id).join(meetings, meetings.c.id == s.meeting_id).where(_mine(actor.user_id), s.notes_state == MISSING, DealRecord.deleted_at.is_(None)).order_by(s.scheduled_at.desc()).limit(10)
     )).all()  # fmt: skip
     pending = (await session.execute(select(DealStateRecord, DealRecord.name).join(DealRecord, DealRecord.id == DealStateRecord.deal_id).where(_mine(actor.user_id), DealStateRecord.qualified_status == "pending", DealRecord.deleted_at.is_(None)).order_by(DealStateRecord.qualified_due_at).limit(10))).all()
-    slowing = (await session.execute(select(DealStateRecord, DealRecord.name).join(DealRecord, DealRecord.id == DealStateRecord.deal_id).where(_mine(actor.user_id), DealStateRecord.momentum != ON_TRACK, DealRecord.deleted_at.is_(None)).order_by(DealStateRecord.momentum.desc()).limit(10))).all()
+    my_deals = list((await session.scalars(select(DealRecord).where(_mine(actor.user_id), DealRecord.deleted_at.is_(None)))).all())
+    readings = await momentum.live(session, now, my_deals)
+    # Stalled before slowing, as the marker's stronger.
+    slowing = sorted((deal for deal in my_deals if readings[deal.id].momentum != ON_TRACK), key=lambda deal: readings[deal.id].momentum)[:10]
+    notes = {row.deal_id: row.deal_note for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_([deal.id for deal in slowing])))).all()}
     return MyDealCycle(
         briefs=[MyMeeting(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at, highlights=highlights, brief_ready=bool(brief)) for row, name, title, highlights, brief in upcoming],
         missing_notes=[MyMissingNotes(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at) for row, name, title in missing],
         decisions=[MyDecision(deal_id=row.deal_id, deal_name=name, due_at=row.qualified_due_at, overdue=bool(row.qualified_due_at and row.qualified_due_at < now)) for row, name in pending],
-        deals=[MyDeal(deal_id=row.deal_id, deal_name=name, momentum=row.momentum, next_action=_next_action(row.deal_note)) for row, name in slowing],
+        deals=[MyDeal(deal_id=deal.id, deal_name=deal.name, momentum=readings[deal.id].momentum, next_action=_next_action(notes.get(deal.id))) for deal in slowing],
     )  # fmt: skip

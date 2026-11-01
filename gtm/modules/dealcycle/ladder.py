@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import store, tell
+from gtm.modules.dealcycle import momentum, store, tell
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import (
     AE_STEPS, BELL_NUDGE, DOC_READY, ITEM_COMMITMENT, ITEM_DRAFT, ITEM_LABELS, ITEM_NOTES, ITEM_QUALIFIED, ITEM_STALLED, MISSING, OPEN, OPEN_DRAFTS, PROSPECT, STALLED,
@@ -52,8 +52,9 @@ async def sync(session: AsyncSession, now: datetime) -> int:
     for row in (await session.scalars(select(CommitmentRecord).where(CommitmentRecord.status == OPEN, CommitmentRecord.due_at.is_not(None), CommitmentRecord.due_at < now))).all():
         side = "They" if row.owner_side == PROSPECT else "We"
         items[(ITEM_COMMITMENT, str(row.id))] = {"deal_id": row.deal_id, "label": f"{side} said: {row.text}", "pre": False, "from": row.due_at}
-    for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.momentum == STALLED))).all():
-        items[(ITEM_STALLED, str(row.deal_id))] = {"deal_id": row.deal_id, "label": ITEM_LABELS[ITEM_STALLED], "pre": False, "from": row.momentum_at or now}
+    for deal_id, reading in (await momentum.live(session, now)).items():
+        if reading.momentum == STALLED:
+            items[(ITEM_STALLED, str(deal_id))] = {"deal_id": deal_id, "label": ITEM_LABELS[ITEM_STALLED], "pre": False, "from": now}
     current = {(row.item_type, row.item_id): row for row in (await session.scalars(select(_r).where(_r.resolved_at.is_(None)))).all()}
     for key, row in current.items():
         if key not in items:

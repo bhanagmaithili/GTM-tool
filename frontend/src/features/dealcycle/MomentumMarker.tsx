@@ -20,6 +20,6 @@ export function MomentumDot({ momentum, className }: { momentum: string | null |
 
 /** Which deals have a marker. One request, however many cards are on the board. */
 export function DealMomentum({ dealId }: { dealId: string }) {
-  const { data } = useGetDealMomentum({ query: { staleTime: 60_000 } });
+  const { data } = useGetDealMomentum({ query: { staleTime: 30_000, refetchInterval: 60_000 } });
   return <MomentumDot momentum={data?.find((row) => row.deal_id === dealId)?.momentum} />;
 }

@@ -70,6 +70,8 @@ ITEM_LABELS = {ITEM_DRAFT: "A draft is waiting", ITEM_QUALIFIED: "Qualified deci
 # Watch rules (spec 33.4). Guidance: the agent can override with a reason.
 NO_ACTIVITY_SLOWING_DAYS = 7
 NO_ACTIVITY_STALLED_DAYS = 14
+# Reprospect and Marketing leads are parked: being quiet there is normal, so they get no marker.
+NO_MOMENTUM_STAGES = ("reprospect", "new_stage_18")
 NO_BUYER_BY_DAY = 21
 LEGAL_STUCK_BUSINESS_DAYS = 10
 DAILY_WATCH_HOUR = 6

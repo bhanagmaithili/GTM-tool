@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.dealcycle import store, tell
+from gtm.modules.dealcycle import momentum, store, tell
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, ReminderRecord
 from gtm.modules.dealcycle.schemas import DayReview, ReviewDeal, ReviewItem
 from gtm.modules.dealcycle.vocabulary import AE_STEPS, BELL_UPDATE, DOC_READY, DRAFT_WAITING_HOURS, ON_TRACK, OPEN, OPEN_DRAFTS, SLOWING, STALLED
@@ -37,10 +37,11 @@ async def build(session: AsyncSession, now: datetime) -> DayReview:
     def item(deal: DealRecord, text: str, since: datetime | None) -> ReviewItem:
         return ReviewItem(deal_id=deal.id, deal_name=deal.name, owner=owner(deal), text=text, since=since, days=store.business_days_between(since, now) if since else 0)
 
-    states = (await session.scalars(select(DealStateRecord).where(DealStateRecord.momentum != ON_TRACK))).all()
+    readings = await momentum.live(session, now, list(live.values()))
+    states = {row.deal_id: row for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_([deal_id for deal_id, reading in readings.items() if reading.momentum != ON_TRACK])))).all()}
     deals = [
-        ReviewDeal(deal_id=state.deal_id, deal_name=live[state.deal_id].name, stage_label=pipeline.label(live[state.deal_id].stage), owner=owner(live[state.deal_id]), momentum=state.momentum, reason=state.momentum_reason, flags=state.watch_flags or [], note=state.deal_note, last_activity_at=live[state.deal_id].last_activity_at, update_asked_at=state.update_asked_at)
-        for state in states if state.deal_id in live
+        ReviewDeal(deal_id=deal_id, deal_name=live[deal_id].name, stage_label=pipeline.label(live[deal_id].stage), owner=owner(live[deal_id]), momentum=reading.momentum, reason=reading.reason, flags=reading.flags, note=states[deal_id].deal_note if deal_id in states else None, last_activity_at=live[deal_id].last_activity_at, update_asked_at=states[deal_id].update_asked_at if deal_id in states else None)
+        for deal_id, reading in readings.items() if reading.momentum != ON_TRACK
     ]  # fmt: skip
     deals.sort(key=lambda row: (row.momentum != STALLED, row.deal_name))
     escalations = [
