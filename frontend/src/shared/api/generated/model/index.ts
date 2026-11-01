@@ -2234,6 +2234,7 @@ export * from './stageWriteId';
 export * from './stageWriteRules';
 export * from './stageWriteStallDays';
 export * from './stakeholder';
+export * from './stakeholderBuyingRole';
 export * from './stakeholderEmail';
 export * from './stakeholderPersona';
 export * from './stakeholderRole';
