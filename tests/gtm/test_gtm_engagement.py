@@ -361,3 +361,21 @@ async def test_what_cannot_be_judged_still_counts_but_a_teammate_never_does(db_s
 
     assert Counter((e.side, e.kind) for e in found[fresh].events) == {("client", "meeting"): 1, ("rep", "meeting"): 1}
     assert [(e.side, e.kind, e.contact_id) for e in found[loose].events] == [("client", "reply", stranger)]
+
+
+async def test_a_contact_filed_under_another_account_still_counts_on_the_accounts_own_domain(db_session):
+    now = utc_now_naive()
+    alight = await make_account(db_session, name="Alight Co", domain="alight.example")
+    strada = await make_account(db_session, name="Strada Co", domain="strada.example")
+    deal = await make_deal(db_session, alight, name="Alight - Beacon")
+    renamed = await make_prospect(db_session, strada, email="vp@alight.example")  # the payroll arm's VP, still on the parent's address
+    stranger = await make_prospect(db_session, strada, email="sam@strada.example")
+    for person in (renamed, stranger):
+        await link_stakeholder(db_session, deal, person)
+    for person, sender in ((renamed, "vp@alight.example"), (stranger, "sam@strada.example")):
+        await add_activity(db_session, contact_id=person, type="email", source="gmail", email_from=sender, created_at=now - timedelta(days=2))
+    await db_session.commit()
+
+    found = await store.deal(db_session, deal, now)
+
+    assert [(e.side, e.kind, e.contact_id) for e in found.events] == [("client", "reply", renamed)]
