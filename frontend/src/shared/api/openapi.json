@@ -35302,6 +35302,18 @@
       },
       "Stakeholder": {
         "properties": {
+          "buying_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent.",
+            "title": "Buying Role"
+          },
           "email": {
             "anyOf": [
               {
@@ -35362,6 +35374,7 @@
           "title",
           "email",
           "persona",
+          "buying_role",
           "role"
         ],
         "title": "Stakeholder",

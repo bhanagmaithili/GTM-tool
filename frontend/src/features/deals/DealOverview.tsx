@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { EngagementPanel } from "@/features/engagement/EngagementPanel";
+import { roleLabel } from "@/features/outreach/roleLabel";
 import { useGetDealEngagement } from "@/shared/api/generated/deals/deals";
 import type { DealDetail, DealOptions } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
@@ -136,7 +137,7 @@ export function DealOverview({ deal, options, canEdit, now, save }: Props) {
                   </Link>
                   <span className="block truncate text-xs text-fg-muted">{[person.title, person.role ? humanize(person.role) : null].filter(Boolean).join(" · ") || "—"}</span>
                 </span>
-                {person.persona && person.persona !== "unknown" ? <Tag>{humanize(person.persona)}</Tag> : null}
+                {roleLabel(person.buying_role) ? <Tag>{roleLabel(person.buying_role)}</Tag> : null}
                 {person.email ? (
                   <Tooltip content={`Email ${person.email}`}>
                     <a href={`mailto:${person.email}`} aria-label={`Email ${person.name}`} className="rounded p-1 text-fg-muted hover:bg-surface-overlay hover:text-fg">

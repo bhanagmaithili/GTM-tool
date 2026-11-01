@@ -58,7 +58,7 @@ async def _stakeholders(session: AsyncSession, deal_id: uuid.UUID) -> list[Stake
         .order_by(DealContactRecord.added_at.asc().nulls_last())
     )
     return [
-        Stakeholder(id=p.id, name=p.name or p.email or "Unnamed", title=p.title, email=p.email, persona=p.persona, role=role)
+        Stakeholder(id=p.id, name=p.name or p.email or "Unnamed", title=p.title, email=p.email, persona=p.persona, buying_role=p.buying_role, role=role)
         for role, p in rows.all()
     ]
 

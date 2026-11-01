@@ -4,12 +4,15 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { StakeholderBuyingRole } from './stakeholderBuyingRole';
 import type { StakeholderEmail } from './stakeholderEmail';
 import type { StakeholderPersona } from './stakeholderPersona';
 import type { StakeholderRole } from './stakeholderRole';
 import type { StakeholderTitle } from './stakeholderTitle';
 
 export interface Stakeholder {
+  /** The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent. */
+  buying_role: StakeholderBuyingRole;
   email: StakeholderEmail;
   id: string;
   name: string;
