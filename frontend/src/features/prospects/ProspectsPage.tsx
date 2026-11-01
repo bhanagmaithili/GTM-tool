@@ -1,6 +1,6 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
-import { BarChart3, Download, FileUp, PhoneCall, Plus, UserSearch, UsersRound } from "lucide-react";
+import { BarChart3, Download, FileUp, PhoneCall, Plus, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -20,12 +20,11 @@ import { Button, ColumnChooser, DataTable, EmptyState, IconMark, Page, PageHeade
 import { CallScreen } from "@/features/calls/CallScreen";
 import { useChannelLabel } from "@/features/marketing/useChannels";
 import { useCallBlock } from "@/features/calls/useCallBlock";
-import { canAssignProspect, canEditProspect, canFindPeople, canLogCall, isRep } from "./access";
+import { canAssignProspect, canEditProspect, canLogCall, isRep } from "./access";
 import { AddProspectDialog } from "./AddProspectDialog";
 import { prospectsCsv } from "./exportCsv";
 import { ProspectBoard } from "./ProspectBoard";
 import { UploadProspectsDialog } from "./UploadProspectsDialog";
-import { FindPeopleSheet } from "./FindPeopleSheet";
 import { PROSPECT_COLUMNS, prospectColumns } from "./prospectColumns";
 import { ProspectBulkBar } from "./ProspectBulkBar";
 import { ProspectStats } from "./ProspectStats";
@@ -67,7 +66,6 @@ export function ProspectsPage() {
   const [layout, setLayout] = usePreference<ColumnLayout | null>("prospects.columns", null);
   const [view, setView] = usePreference<"table" | "board">("prospects.view", "table");
   const [statusFor, setStatusFor] = useState<ProspectListItem | null>(null);
-  const [finding, setFinding] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [params, setParams] = useSearchParams();
   const [uploading, setUploading] = useState(false);
@@ -85,7 +83,9 @@ export function ProspectsPage() {
   const manages = adminHere(me, Boolean(marketing));
   const canAdd = Boolean(me && !me.impersonated_by) && (!marketing || manages);
   const canUpload = canAdd && Boolean(me && (marketing ? manages : me.capabilities.includes("prospect_migration")));
-  const block = useCallBlock(prospects.data?.items, options?.statuses);
+  // Nobody marked do not contact, and no number we know is wrong, joins a run of calls.
+  const callable = useMemo(() => prospects.data?.items.filter((p) => !p.do_not_contact && p.phone_status !== "invalid"), [prospects.data?.items]);
+  const block = useCallBlock(callable, options?.statuses);
   const openCall = block.open;
   const calls = Boolean(me && canLogCall(me, { owner: null, sdr: null }));
 
@@ -132,7 +132,7 @@ export function ProspectsPage() {
       action={<Button onClick={() => update({ mine: false })}>Show all prospects</Button>}
     />
   ) : (
-    <EmptyState title="No prospects yet" description="Find people at your accounts and add them as prospects." />
+    <EmptyState title="No prospects yet" description="Prospecting finds people when an account goes on the backlog. You can also add or upload them." />
   );
 
   return (
@@ -179,11 +179,6 @@ export function ProspectsPage() {
             {canAdd ? (
               <Button size="sm" onClick={() => setAdding(true)}>
                 <Plus /> <span className="max-sm:hidden">Add</span>
-              </Button>
-            ) : null}
-            {canFindPeople(me) ? (
-              <Button variant="primary" size="sm" onClick={() => setFinding(true)}>
-                <UserSearch /> Find people
               </Button>
             ) : null}
           </>
@@ -234,7 +229,6 @@ export function ProspectsPage() {
       {statusFor ? (
         <ProspectStatusDialog prospect={statusFor} options={options?.statuses} open onOpenChange={(open) => !open && setStatusFor(null)} />
       ) : null}
-      {finding ? <FindPeopleSheet open onOpenChange={setFinding} /> : null}
       <CallScreen target={block.target} onClose={block.close} next={block.next} onAdvance={block.advance} />
       {adding && canAdd ? <AddProspectDialog origin={marketing} onClose={() => setAdding(false)} /> : null}
       {uploading ? <UploadProspectsDialog origin={marketing} isAdmin={isAdmin} onClose={() => setUploading(false)} /> : null}

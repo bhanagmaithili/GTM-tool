@@ -1,10 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Copy, Flag, Handshake, Linkedin, Mail, MessageCircle, MoreHorizontal, Phone, RefreshCw, Trash2, UserSearch } from "lucide-react";
+import { ArrowLeft, ChevronRight, Copy, Flag, Handshake, Linkedin, Mail, MessageCircle, MoreHorizontal, Phone, Trash2, UserPlus } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/model";
-import { getListProspectEnrichmentRunsQueryKey, useEnrichProspect } from "@/shared/api/generated/prospecting/prospecting";
-import { isApiError } from "@/shared/api/http";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Avatar, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tag, toast, Tooltip } from "@/shared/ui";
 import type { TouchChannel } from "@/features/sequences/LogTouchDialog";
@@ -12,18 +9,19 @@ import { useChannelLabel } from "@/features/marketing/useChannels";
 import { AskZippy } from "@/features/zippy/AskZippy";
 import { LocalTime, OptionTag } from "./ProspectCells";
 import { gmailCompose, safeLinkedIn, telHref } from "./links";
+import { BuyingRoleTag, ProspectFlags } from "./ProspectFlags";
 
 interface Props {
   prospect: ProspectDetail;
   options: ProspectOptions | undefined;
   canEdit: boolean;
   canCall: boolean;
-  canFindPeople: boolean;
+  canAskForContacts: boolean;
   back: { to: string; label: string };
   accountHref: string | null;
   now: Date;
   onChangeStatus: () => void;
-  onFindPeople: () => void;
+  onAskForContacts: () => void;
   onCall: () => void;
   onTouch: (channel: TouchChannel) => void;
   /** AEs, SDRs and admins: convert to a deal, and delete. */
@@ -32,17 +30,7 @@ interface Props {
 }
 
 /** Who they are, where they stand, and one click to call, email or message them. */
-export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFindPeople, back, accountHref, now, onChangeStatus, onFindPeople, onCall, onTouch, onConvert, onDelete }: Props) {
-  const queryClient = useQueryClient();
-  const enrich = useEnrichProspect({
-    mutation: {
-      onSuccess: () => {
-        toast.success("Enriching this prospect", { description: "New values appear here in a few seconds." });
-        void queryClient.invalidateQueries({ queryKey: getListProspectEnrichmentRunsQueryKey(p.id) });
-      },
-      onError: (error) => toast.error(isApiError(error) ? error.message : "Couldn't start enrichment"),
-    },
-  });
+export function ProspectHeader({ prospect: p, options, canEdit, canCall, canAskForContacts, back, accountHref, now, onChangeStatus, onAskForContacts, onCall, onTouch, onConvert, onDelete }: Props) {
   const linkedin = safeLinkedIn(p.linkedin_url);
   const status = labelOf(options?.statuses, p.status);
   const channelName = useChannelLabel(p.lead_origin === "marketing");
@@ -92,8 +80,8 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
             ) : p.status ? (
               <OptionTag options={options?.statuses} value={p.status} dot />
             ) : null}
-            {p.persona && p.persona !== "unknown" ? <OptionTag options={options?.personas} value={p.persona} /> : null}
-            {p.sequence_status ? <OptionTag options={options?.sequence_statuses} value={p.sequence_status} /> : null}
+            <BuyingRoleTag value={p.buying_role} />
+            <ProspectFlags prospect={p} now={now} />
             {p.lead_origin === "marketing" ? <Tag color="green">Marketing{p.marketing_channel ? ` · ${channelName(p.marketing_channel)}` : ""}</Tag> : null}
             {p.events.slice(0, 3).map((event) => (
               <Tag key={event} color="purple">
@@ -111,7 +99,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {p.phone && canCall ? (
+          {p.do_not_contact ? null : p.phone && canCall ? (
             <Button variant="primary" size="sm" onClick={onCall}>
               <Phone /> Call
             </Button>
@@ -122,7 +110,7 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
               </a>
             </Button>
           ) : null}
-          {p.email ? (
+          {p.email && !p.do_not_contact ? (
             <Button asChild size="sm">
               <a href={gmailCompose(p.email)} target="_blank" rel="noreferrer">
                 <Mail /> Email
@@ -163,17 +151,14 @@ export function ProspectHeader({ prospect: p, options, canEdit, canCall, canFind
                   <MenuSeparator />
                 </>
               ) : null}
-              {canEdit ? (
-                <MenuItem disabled={enrich.isPending} onSelect={() => enrich.mutate({ prospectId: p.id })}>
-                  <RefreshCw /> Enrich now
-                </MenuItem>
+              {canAskForContacts && p.account ? (
+                <>
+                  <MenuItem onSelect={onAskForContacts}>
+                    <UserPlus /> Ask for more contacts at {p.account.name}
+                  </MenuItem>
+                  <MenuSeparator />
+                </>
               ) : null}
-              {canFindPeople && p.account ? (
-                <MenuItem onSelect={onFindPeople}>
-                  <UserSearch /> Find more people at {p.account.name}
-                </MenuItem>
-              ) : null}
-              {canEdit || (canFindPeople && p.account) ? <MenuSeparator /> : null}
               {onConvert ? (
                 <MenuItem onSelect={onConvert}>
                   <Handshake /> Convert to deal

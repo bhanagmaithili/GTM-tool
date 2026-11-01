@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -8,8 +9,12 @@ import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/mod
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime, formatNumber, formatRelative } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
-import { Button, Skeleton } from "@/shared/ui";
+import { Button } from "@/shared/ui";
+import { EMAIL_ELSEWHERE, emailState, roleOf } from "./agentFields";
+import { OverviewSection as Section } from "./OverviewSection";
 import { OptionTag } from "./ProspectCells";
+import { BuyingRoleTag } from "./ProspectFlags";
+import { ProspectIntelPanel } from "./ProspectIntelPanel";
 
 function Highlight({ label, children, hint, tone }: { label: string; children: ReactNode; hint?: string; tone?: "danger" }) {
   return (
@@ -21,22 +26,9 @@ function Highlight({ label, children, hint, tone }: { label: string; children: R
   );
 }
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section>
-      <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <h3 className="text-xs font-medium text-fg-muted">{title}</h3>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** The account's brief, so the rep has the "why us, why now" before dialling. */
-function AccountBrief({ accountId, href }: { accountId: string; href: string | null }) {
-  const account = useGetAccount(accountId);
-  if (account.isLoading) return <Skeleton className="h-20" />;
+/** The old call prep and the account's old brief: written before the agents, by old research, so they're kept and labelled. */
+function OlderResearch({ prospect: p, accountHref }: { prospect: ProspectDetail; accountHref: string | null }) {
+  const account = useGetAccount(p.account?.id ?? "", { query: { enabled: Boolean(p.account) } });
   const a = account.data;
   const parts = a
     ? [
@@ -45,21 +37,66 @@ function AccountBrief({ accountId, href }: { accountId: string; href: string | n
         { label: "Beacon angle", text: a.beacon_angle },
       ].filter((part) => part.text?.trim())
     : [];
-  if (!parts.length) return <p className="text-sm text-fg-subtle">The account has no brief yet. Its AE or SDR can add one on the account.</p>;
+  const hasPrep = Boolean(p.conversation_starter?.trim() || p.talking_points.length || p.personalization_notes?.trim());
+  if (!hasPrep && !parts.length) return null;
   return (
-    <dl className="flex flex-col gap-2 rounded-lg bg-surface-raised px-3.5 py-3 text-sm">
-      {parts.map((part) => (
-        <div key={part.label}>
-          <dt className="text-xs text-fg-muted">{part.label}</dt>
-          <dd className="whitespace-pre-line text-fg">{part.text}</dd>
+    <Section title="Older research">
+      <div className="flex flex-col gap-3 rounded-lg border border-line-subtle px-3.5 py-3 text-sm">
+        <p className="text-xs text-fg-subtle">Written before the new agents, so it may be out of date. Check it before you use it.</p>
+        {p.conversation_starter?.trim() ? <blockquote className="border-l-2 border-line pl-3 text-fg-muted">{p.conversation_starter}</blockquote> : null}
+        {p.talking_points.length ? (
+          <ul className="list-disc space-y-1 pl-5 text-fg-muted marker:text-fg-subtle">
+            {p.talking_points.slice(0, 6).map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        ) : null}
+        {p.personalization_notes?.trim() ? <p className="whitespace-pre-line text-fg-muted">{p.personalization_notes}</p> : null}
+        {parts.length ? (
+          <dl className="flex flex-col gap-2">
+            {parts.map((part) => (
+              <div key={part.label}>
+                <dt className="text-xs text-fg-subtle">{part.label}</dt>
+                <dd className="whitespace-pre-line text-fg-muted">{part.text}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {accountHref ? (
+          <Link to={accountHref} className="text-xs font-medium text-accent hover:underline">
+            Open the account
+          </Link>
+        ) : null}
+      </div>
+    </Section>
+  );
+}
+
+/** Why prospecting picked them, or that it hasn't looked yet. A role from the title rule has no reason behind it. */
+function WhyThisPerson({ prospect: p }: { prospect: ProspectDetail }) {
+  return (
+    <Section title="Why this person">
+      <div className="flex flex-col gap-1.5 text-sm">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <BuyingRoleTag value={p.buying_role} />
+          {p.persona_match === "core" ? <span className="text-xs text-fg-subtle">Core role</span> : p.persona_match === "adjacent" ? <span className="text-xs text-fg-subtle">Adjacent role</span> : null}
+          {p.rank ? <span className="text-xs text-fg-subtle">Ranked {p.rank} at the account</span> : null}
+          {p.role_verified_at ? <span className="text-xs text-fg-subtle">Role checked {formatRelative(p.role_verified_at)}</span> : null}
         </div>
-      ))}
-      {href ? (
-        <Link to={href} className="text-xs font-medium text-accent hover:underline">
-          Open the account
-        </Link>
-      ) : null}
-    </dl>
+        {p.why_this_person?.trim() ? (
+          <p className="whitespace-pre-line text-fg">{p.why_this_person}</p>
+        ) : (
+          <p className="text-fg-subtle">
+            {roleOf(p.buying_role) ? "The role comes from their title. The Prospecting Agent hasn't looked at them yet." : "The Prospecting Agent hasn't looked at them yet."}
+          </p>
+        )}
+        {p.evidence_url ? (
+          <a href={p.evidence_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-xs font-medium text-accent hover:underline">
+            See the evidence <ExternalLink aria-hidden className="size-3" />
+          </a>
+        ) : null}
+      </div>
+    </Section>
   );
 }
 
@@ -80,12 +117,13 @@ export function ProspectOverview({ prospect: p, options, accountHref, now }: Pro
   const [allNotes, setAllNotes] = useState(false);
   const overdue = Boolean(p.next_followup_at && new Date(p.next_followup_at) < now);
   const notes = allNotes ? p.notes : p.notes.slice(0, 3);
-  const hasPrep = Boolean(p.conversation_starter?.trim() || p.talking_points.length || p.personalization_notes?.trim());
+  const email = emailState(p);
+  const elsewhere = p.left_company_suspected || p.email_status === EMAIL_ELSEWHERE;
 
   return (
     <div className="flex flex-col gap-6 py-5">
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-        <Highlight label="Calls" hint={p.call_disposition ? `Last: ${labelOf(options?.call_outcomes, p.call_disposition)}` : "Since the SDR took over"}>
+        <Highlight label="Calls" hint={p.call_disposition ? `Since the SDR took over · Last: ${labelOf(options?.call_outcomes, p.call_disposition)}` : "Since the SDR took over"}>
           {formatNumber(p.calls)}
         </Highlight>
         <Highlight label="Next follow-up" hint={p.next_followup_at ? formatDateTime(p.next_followup_at) : "None scheduled"} tone={overdue ? "danger" : undefined}>
@@ -94,11 +132,23 @@ export function ProspectOverview({ prospect: p, options, accountHref, now }: Pro
         <Highlight label="Last touch" hint="Call, email or LinkedIn">
           {p.last_touch_at ? formatRelative(p.last_touch_at, now) : "Never"}
         </Highlight>
-        {/* Not opens: mail apps and link scanners open everything, so an open says little. A verified address bounces less. */}
-        <Highlight label="Email" hint={!p.email ? "No address yet" : p.email_verified ? "Verified: safe to send" : "Not verified: it may bounce"}>
-          {!p.email ? "None" : p.email_verified ? "Verified" : "Not verified"}
+        {/* Not opens: mail apps and link scanners open everything, so an open says little. This is the rule campaigns send by. */}
+        <Highlight label="Email" hint={email.hint} tone={p.email && !email.sendable ? "danger" : undefined}>
+          {email.label}
         </Highlight>
       </div>
+
+      {p.do_not_contact ? (
+        <div className="rounded-lg border border-danger bg-danger-soft px-3.5 py-2.5 text-sm text-fg">
+          <span className="font-medium">Do not contact.</span> {p.do_not_contact_reason ?? "Don't call or email them."}
+        </div>
+      ) : null}
+
+      {elsewhere ? (
+        <div className="rounded-lg border border-warning bg-warning-soft px-3.5 py-2.5 text-sm text-fg">
+          <span className="font-medium">They may have left.</span> Prospecting found their email at another company{p.email_other_company ? ` (${p.email_other_company})` : ""}, so campaigns won't email them. Check before you reach out.
+        </div>
+      ) : null}
 
       {p.status_reason?.trim() ? (
         <div className="flex items-start gap-2 rounded-lg border border-line bg-surface-raised px-3.5 py-2.5 text-sm">
@@ -107,31 +157,11 @@ export function ProspectOverview({ prospect: p, options, accountHref, now }: Pro
         </div>
       ) : null}
 
+      <WhyThisPerson prospect={p} />
+
       <ProspectEngagement prospectId={p.id} now={now} />
 
-      <Section title="Call prep">
-        {hasPrep ? (
-          <div className="flex flex-col gap-3 text-sm">
-            {p.conversation_starter?.trim() ? (
-              <blockquote className="border-l-2 border-accent pl-3 text-fg">{p.conversation_starter}</blockquote>
-            ) : null}
-            {p.talking_points.length ? (
-              <ul className="list-disc space-y-1 pl-5 text-fg marker:text-fg-subtle">
-                {p.talking_points.slice(0, 6).map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-            ) : null}
-            {p.personalization_notes?.trim() ? <p className="whitespace-pre-line text-fg-muted">{p.personalization_notes}</p> : null}
-          </div>
-        ) : (
-          <p className="text-sm text-fg-subtle">No call prep yet. It's written when the account is researched.</p>
-        )}
-      </Section>
-
-      <Section title="About the account">
-        {p.account ? <AccountBrief accountId={p.account.id} href={accountHref} /> : <p className="text-sm text-fg-subtle">Not on an account yet.</p>}
-      </Section>
+      <ProspectIntelPanel prospectId={p.id} now={now} />
 
       {p.notes.length ? (
         <Section
@@ -157,6 +187,8 @@ export function ProspectOverview({ prospect: p, options, accountHref, now }: Pro
           </ul>
         </Section>
       ) : null}
+
+      <OlderResearch prospect={p} accountHref={accountHref} />
     </div>
   );
 }

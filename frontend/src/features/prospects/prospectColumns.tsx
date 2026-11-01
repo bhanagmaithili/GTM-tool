@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { BadgeCheck, Mail, Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { ProspectListItem, ProspectOptions, TeamMember } from "@/shared/api/generated/model";
@@ -8,7 +8,9 @@ import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { ChannelCell } from "@/features/marketing/ChannelCell";
 import { AccountCell, Dash, LocalTime, OptionTag, ProspectOwnerCell, ProspectStatusCell } from "./ProspectCells";
+import { emailState } from "./agentFields";
 import { gmailCompose, telHref } from "./links";
+import { BuyingRoleTag, ProspectFlags } from "./ProspectFlags";
 
 export interface ColumnContext {
   options: ProspectOptions | undefined;
@@ -32,7 +34,7 @@ export const PROSPECT_COLUMNS: ColumnOption[] = [
   { id: "company_asc", label: "Account" },
   { id: "channel", label: "Channel" },
   { id: "status", label: "Status" },
-  { id: "persona", label: "Persona" },
+  { id: "persona", label: "Buying role" },
   { id: "call", label: "Last call" },
   { id: "followup", label: "Follow-up" },
   { id: "phone", label: "Phone" },
@@ -62,7 +64,10 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
         <Link to={`/prospects/${p.id}`} state={ctx.linkState} className="flex min-w-0 items-center gap-2.5 py-1">
           <Avatar name={p.name} />
           <span className="min-w-0">
-            <span className="block truncate font-medium text-fg hover:underline">{p.name || "Unnamed"}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-medium text-fg hover:underline">{p.name || "Unnamed"}</span>
+              <ProspectFlags prospect={p} now={ctx.now} />
+            </span>
             <span className="block max-w-56 truncate text-xs text-fg-subtle">{p.title ?? "No title"}</span>
           </span>
         </Link>
@@ -86,7 +91,8 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       header: "Status",
       cell: ({ row: { original: p } }) => <ProspectStatusCell status={p.status} options={o?.statuses} onEdit={ctx.canEdit(p) ? () => ctx.onStatus(p) : undefined} />,
     },
-    { id: "persona", header: "Persona", cell: ({ row: { original: p } }) => (p.persona && p.persona !== "unknown" ? <OptionTag options={o?.personas} value={p.persona} /> : <Dash />) },
+    // The id stays "persona" so saved column layouts and the account's prospect list keep this column.
+    { id: "persona", header: "Buying role", cell: ({ row: { original: p } }) => (p.buying_role ? <BuyingRoleTag value={p.buying_role} /> : <Dash />) },
     {
       id: "call",
       header: "Last call",
@@ -120,7 +126,9 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       id: "phone",
       header: "Phone",
       cell: ({ row: { original: p } }) =>
-        p.phone && ctx.onCall ? (
+        p.phone && p.do_not_contact ? (
+          <span className="whitespace-nowrap text-fg-subtle">{p.phone}</span>
+        ) : p.phone && ctx.onCall ? (
           <button
             type="button"
             onClick={() => ctx.onCall?.(p)}
@@ -128,6 +136,7 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
             className="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-0.5 whitespace-nowrap text-fg hover:border-fg-subtle hover:bg-surface-overlay"
           >
             <Phone aria-hidden className="size-3.5 text-success" /> {p.phone}
+            {p.phone_status === "invalid" ? <Tag color="red">Invalid</Tag> : null}
           </button>
         ) : p.phone ? (
           <a href={telHref(p.phone)} className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg hover:underline">
@@ -141,16 +150,27 @@ export function prospectColumns(ctx: ColumnContext): ColumnDef<ProspectListItem,
       id: "email",
       header: "Email",
       meta: { className: "max-w-64" },
-      cell: ({ row: { original: p } }) =>
-        p.email ? (
-          <a href={gmailCompose(p.email)} target="_blank" rel="noreferrer" title={`Email ${p.email} in Gmail`} className="flex min-w-0 items-center gap-1.5 text-fg hover:underline">
-            <Mail aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
-            <span className="truncate">{p.email}</span>
-            {p.email_verified ? <BadgeCheck aria-label="Verified" className="size-3.5 shrink-0 text-success" /> : null}
-          </a>
-        ) : (
-          <span className="text-fg-subtle">No email</span>
-        ),
+      cell: ({ row: { original: p } }) => {
+        if (!p.email) return <span className="text-fg-subtle">No email</span>;
+        const state = emailState(p);
+        return (
+          <span className="flex min-w-0 items-center gap-1.5">
+            {p.do_not_contact ? (
+              <span className="truncate text-fg-subtle">{p.email}</span>
+            ) : (
+              <a href={gmailCompose(p.email)} target="_blank" rel="noreferrer" title={`Email ${p.email} in Gmail`} className="flex min-w-0 items-center gap-1.5 text-fg hover:underline">
+                <Mail aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+                <span className="truncate">{p.email}</span>
+              </a>
+            )}
+            <Tooltip content={state.hint}>
+              <span className="shrink-0">
+                <Tag color={state.sendable ? undefined : "red"}>{state.label}</Tag>
+              </span>
+            </Tooltip>
+          </span>
+        );
+      },
     },
     { id: "local_time", header: "Local time", cell: ({ row: { original: p } }) => <LocalTime timezone={p.timezone} now={ctx.now} /> },
     {

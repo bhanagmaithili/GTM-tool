@@ -92,7 +92,6 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
       refresh();
       onAdded?.();
       toast.success(company ? `${name} and ${company.name.trim()} added` : `${name} added`, {
-        description: company ? "The company's research and enrichment have started." : undefined,
         action: { label: "Open", onClick: () => navigate(`/prospects/${created.id}`) },
       });
       onClose();
@@ -108,7 +107,7 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
       open
       onOpenChange={(open) => !open && !saving && onClose()}
       title={marketing ? "Add a marketing lead" : "Add a prospect"}
-      description="Persona and time zone are worked out for you; enrich them afterwards for the rest."
+      description="The time zone is worked out for you."
       footer={
         <>
           {tried && blocker ? <span className="min-w-0 flex-1 self-center text-sm text-danger">{blocker}</span> : null}
@@ -142,7 +141,6 @@ export function AddProspectDialog({ onClose, origin, account: initialAccount, al
             <button type="button" className="self-start text-accent hover:underline" onClick={() => setCompany(company ? null : { name: "", website: "" })}>
               {company ? "Pick a company that's already in the CRM" : "Company isn't in the CRM yet? Add it with the lead"}
             </button>
-            {company ? <span className="text-fg-muted">Adding it starts its research and enrichment, as adding an account by hand does (uses Apollo credits).</span> : null}
           </div>
         ) : null}
         {marketing ? (

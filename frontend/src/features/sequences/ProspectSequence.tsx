@@ -54,13 +54,12 @@ export function ProspectSequence({ prospect, now, onCallStep, onTouchStep }: Pro
           <OctagonX aria-hidden className="size-4 shrink-0 text-warning" /> No more outreach to {prospect.name}: {o.blocked} Sequences refuse them.
         </p>
       ) : null}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
         <Stat
           label="Emails"
           value={e.emails_sent}
           sub={[e.automatic_emails ? `${formatNumber(e.automatic_emails)} by sequences, ${formatNumber(manual)} by hand` : null, e.replies ? `${formatNumber(e.replies)} replies` : null].filter(Boolean).join(" · ") || null}
         />
-        <Stat label="Opens" value={e.email_opens} sub={e.last_opened_at ? `last ${formatRelative(e.last_opened_at, now)}` : null} />
         <Stat label="Calls" value={e.calls} sub={`${formatNumber(e.connected_calls)} connected`} />
         <Stat label="LinkedIn" value={e.linkedin_touches} />
         <Stat label="WhatsApp" value={e.whatsapp_touches} />
