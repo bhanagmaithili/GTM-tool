@@ -13,22 +13,9 @@ import { cn } from "@/shared/lib/cn";
 import { formatRelative, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
 import { Beacon, Button, Input, Tag, toast, type TagColor } from "@/shared/ui";
+import { useFirstFew } from "./useFirstFew";
 
 const hours = (ms: number) => Math.max(1, Math.round(Math.abs(ms) / 3_600_000));
-const FIRST = 5;
-
-/** The first few, then a button for the rest, so one long list doesn't push the others off the page. */
-function useFirstFew<T>(items: T[]) {
-  const [all, setAll] = useState(false);
-  const hidden = all ? 0 : Math.max(0, items.length - FIRST);
-  const more = hidden ? (
-    <Button size="sm" variant="ghost" className="self-start" onClick={() => setAll(true)}>
-      Show {hidden} more
-    </Button>
-  ) : null;
-  return { shown: all ? items : items.slice(0, FIRST), more };
-}
-
 /** Marketing accounts handed to you that you haven't touched, against the 24-hour pickup. */
 export function NewLeads({ leads, now, onCall }: { leads: NewLead[]; now: Date; onCall: (person: Callable) => void }) {
   const { shown, more } = useFirstFew(leads);

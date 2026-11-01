@@ -64,7 +64,7 @@ class TaskItem(BaseModel):
     prospect: TaskProspect | None
     step: TaskStep | None
     comment_count: int
-    recommended_action: str | None = Field(description="A suggested task's one-click action.")
+    recommended_action: str | None = Field(description="A suggested task's one-click action, or what an agent or the migration left this task for.")
     can_manage: bool = Field(description="You may complete, reschedule, reassign and comment: the assignee, its creator or an admin.")
     can_delete: bool = Field(description="Its creator or an admin.")
 

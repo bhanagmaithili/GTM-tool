@@ -33,7 +33,7 @@ export interface TaskItem {
   kind: TaskItemKind;
   priority: TaskItemPriority;
   prospect: TaskItemProspect;
-  /** A suggested task's one-click action. */
+  /** A suggested task's one-click action, or what an agent or the migration left this task for. */
   recommended_action: TaskItemRecommendedAction;
   record: TaskItemRecord;
   /** open, completed or dismissed */

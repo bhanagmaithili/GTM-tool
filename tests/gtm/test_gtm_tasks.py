@@ -142,7 +142,7 @@ async def test_what_the_agents_and_the_migration_leave_for_a_person_lists_as_a_t
 
     wanted = {str(promised), str(personally), str(revisit)}
     assert {item["id"] for item in items} == wanted and {item["id"] for item in tasks_only} == wanted
-    assert {item["kind"] for item in items} == {"task"} and {item["recommended_action"] for item in items} == {None}
+    assert {item["kind"] for item in items} == {"task"} and {item["recommended_action"] for item in items} == {"deal_commitment", "follow_up_personally", "revisit_agency_account"}
     assert [row["id"] for row in on_deal] == [str(promised)]
     assert {task["id"] for task in day["tasks"]} == wanted
     assert next(item for item in items if item["id"] == str(revisit))["record"] is None

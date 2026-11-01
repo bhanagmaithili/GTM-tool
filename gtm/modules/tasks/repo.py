@@ -164,7 +164,7 @@ async def to_items(session: AsyncSession, actor: Actor, rows: list[Any]) -> list
             prospect=prospects.get(row.entity_id) if row.entity_type == "contact" else None,
             step=steps.get(row.step_id) if row.step_id else None,
             comment_count=counted.get(row.id, 0),
-            recommended_action=row.recommended_action if kind == "suggested" else None,
+            recommended_action=row.recommended_action if kind == "suggested" or row.recommended_action in FOR_A_PERSON else None,
             can_manage=manages and not actor.impersonated_by,
             can_delete=(actor.is_admin or row.created_by_id == actor.user_id) and not actor.impersonated_by,
         ))  # fmt: skip

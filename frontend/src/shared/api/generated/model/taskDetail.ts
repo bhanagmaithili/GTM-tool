@@ -35,7 +35,7 @@ export interface TaskDetail {
   kind: TaskDetailKind;
   priority: TaskDetailPriority;
   prospect: TaskDetailProspect;
-  /** A suggested task's one-click action. */
+  /** A suggested task's one-click action, or what an agent or the migration left this task for. */
   recommended_action: TaskDetailRecommendedAction;
   record: TaskDetailRecord;
   /** open, completed or dismissed */

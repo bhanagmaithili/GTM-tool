@@ -16,6 +16,15 @@ describe("mergeDay", () => {
   });
 });
 
+describe("mergeDay, with the migration's follow-ups", () => {
+  it("keeps them after what's really due, however old their date", () => {
+    const backlog = { ...task("Follow up personally: Ana", "2026-11-01T10:00:00Z"), recommended_action: "follow_up_personally" } as TaskItem;
+    const promised = { ...task("Send the ROI", "2026-11-02T10:00:00Z"), recommended_action: "deal_commitment" } as TaskItem;
+    const items = mergeDay([followUp("Bo", "2026-11-02T16:00:00Z")], [backlog, task("Call step", "2026-11-02T15:00:00Z"), promised]);
+    expect(items.map((item) => (item.kind === "followup" ? item.followup.prospect.name : item.task.title))).toEqual(["Send the ROI", "Call step", "Bo", "Follow up personally: Ana"]);
+  });
+});
+
 describe("weekOf", () => {
   it("is the Monday of the week, Sunday included", () => {
     expect(weekOf(new Date(2026, 9, 28))).toBe("2026-10-26");
