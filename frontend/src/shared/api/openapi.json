@@ -29339,6 +29339,24 @@
             "title": "At",
             "type": "string"
           },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the Reply Agent says this reply is, for a campaign reply it has read.",
+            "title": "Category"
+          },
+          "on_review_send": {
+            "default": false,
+            "description": "Review & send has this reply waiting for your decision.",
+            "title": "On Review Send",
+            "type": "boolean"
+          },
           "prospect": {
             "$ref": "#/components/schemas/Callable"
           },
@@ -29363,6 +29381,18 @@
               }
             ],
             "title": "Subject"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Reply Agent's summary of it.",
+            "title": "Summary"
           }
         },
         "required": [

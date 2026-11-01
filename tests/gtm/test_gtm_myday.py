@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import text
@@ -156,6 +157,29 @@ async def test_new_leads_unanswered_replies_and_decisions_waiting_on_me(api, db_
     assert body["new_leads"][0]["channel"] == "webinar" and [p["name"] for p in body["new_leads"][0]["prospects"]] == ["Cal Zed", "Em Ace"]
     assert [(r["prospect"]["name"], r["subject"]) for r in body["replies"]] == [("Ria Lee", "Re: Intro")]
     assert [(s["notification_id"], s["prospect_id"]) for s in body["suggestions"]] == [(str(waiting), str(replier))]
+
+
+async def test_a_campaign_reply_shows_what_the_reply_agent_made_of_it_and_leaves_once_its_decided(api, db_session):
+    me = await make_user(db_session, role="sdr")
+    now = utc_now_naive()
+    ago = now - timedelta(hours=2)
+
+    async def reply(first_name, **metadata):
+        person = await make_prospect(db_session, None, first_name=first_name, last_name="Lee", sdr_id=me, email=f"{first_name}@acme.example")
+        activity = await add_activity(db_session, contact_id=person, type="email", source="campaign", email_subject="Re: Hello", content="Tell me more", metadata=metadata, created_at=ago)
+        return person, activity
+
+    _, read = await reply("Read", event="reply_received", event_type="reply_received", reply_category="interested", reply_summary="Wants pricing")
+    await insert_row(db_session, "tasks", entity_type="contact", entity_id=uuid.uuid4(), task_type="system", title="Replied", status="open", source="outreach", system_key=f"reply:{read}", created_at=now, updated_at=now)
+    _, older = await reply("Older", event="reply_received")
+    await reply("Decided", event="reply_received", event_type="reply_received", reply_category="not_now", reply_decision="continue")
+
+    replies = {r["prospect"]["name"]: r for r in (await _my_day(api, me)).json()["replies"]}
+
+    assert set(replies) == {"Read Lee", "Older Lee"}
+    assert (replies["Read Lee"]["category"], replies["Read Lee"]["summary"], replies["Read Lee"]["on_review_send"]) == ("Interested", "Wants pricing", True)
+    assert (replies["Older Lee"]["activity_id"], replies["Older Lee"]["category"], replies["Older Lee"]["on_review_send"]) == (str(older), None, False)
+    assert replies["Older Lee"]["snippet"] == "Tell me more"
 
 
 async def test_deals_that_need_a_move_say_why_the_most_pressing_first(api, db_session):

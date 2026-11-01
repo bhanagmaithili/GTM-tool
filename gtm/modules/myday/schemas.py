@@ -101,6 +101,9 @@ class Reply(BaseModel):
     subject: str | None
     snippet: str | None
     at: UtcDatetime
+    category: str | None = Field(None, description="What the Reply Agent says this reply is, for a campaign reply it has read.")
+    summary: str | None = Field(None, description="The Reply Agent's summary of it.")
+    on_review_send: bool = Field(False, description="Review & send has this reply waiting for your decision.")
 
 
 class Suggestion(BaseModel):

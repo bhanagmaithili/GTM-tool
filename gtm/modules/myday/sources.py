@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
 from gtm.modules.myday.schemas import Callable, FollowUp, Meeting, NewLead, Ref, Reply, Suggestion
+from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES, REPLY_KEY
 from gtm.modules.prospects import followups as followups_done
 from gtm.platform.clock import LocalDay
 from gtm.platform.types import utc_now_naive
@@ -44,6 +45,7 @@ _assignments = table(
     "marketing_assignment_reminders",
     column("id", UUID), column("company_id", UUID), column("user_id", UUID), column("assigned_at"), column("remind_at"), column("status", String),
 )  # fmt: skip
+_tasks = table("tasks", column("system_key", String), column("status", String))
 _notifications = table(
     "notifications",
     column("id", UUID), column("user_id", UUID), column("type", String), column("title", String), column("body", Text),
@@ -202,12 +204,16 @@ async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list
 
 
 async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Reply]:
-    """Replies to your prospects in the last three days with nothing from you since."""
+    """Replies to your prospects in the last three days with nothing from you since, and no decision made on a campaign's.
+
+    Campaign replies from before ``event_type`` was written say ``event``. One held for the Reply Agent shows from when it
+    arrives, and its decision is on Review & send once the agent has read it.
+    """
     act = _activities
-    event = act.c.metadata["event_type"].astext
+    event = func.coalesce(act.c.metadata["event_type"].astext, act.c.metadata["event"].astext)
     rows = (
         await session.execute(
-            select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.content, act.c.created_at.label("replied_at"))
+            select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.content, act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
             .join(contacts, contacts.c.id == act.c.contact_id)
             .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received")
             .order_by(act.c.created_at.desc())
@@ -219,14 +225,19 @@ async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[R
         newest.setdefault(row.id, row)
     waiting = []
     for row in newest.values():
+        if (row.said or {}).get("reply_decision"):
+            continue
         answered = await session.scalar(
             select(func.count()).select_from(act).where(act.c.contact_id == row.id, act.c.created_by_id == me, act.c.created_at > row.replied_at)
         )
         if not answered:
             waiting.append(row)
     people = await callables(session, waiting)
+    keys = [f"{REPLY_KEY}{row.activity_id}" for row in waiting]
+    deciding = set((await session.scalars(select(_tasks.c.system_key).where(_tasks.c.system_key.in_(keys), _tasks.c.status == "open"))).all()) if keys else set()
     return [
-        Reply(activity_id=r.activity_id, prospect=people[r.id], subject=r.email_subject, snippet=(r.content or "")[:240] or None, at=r.replied_at)
+        Reply(activity_id=r.activity_id, prospect=people[r.id], subject=r.email_subject, snippet=(r.content or "")[:240] or None, at=r.replied_at,
+              category=REPLY_CATEGORIES.get((r.said or {}).get("reply_category")), summary=(r.said or {}).get("reply_summary"), on_review_send=f"{REPLY_KEY}{r.activity_id}" in deciding)  # fmt: skip
         for r in waiting
     ]
 
