@@ -43,16 +43,21 @@ def _words(text: str) -> str:
     return f" {' '.join(re.sub(r'[^a-z0-9]+', ' ', (text or '').lower()).split())} "
 
 
-async def _title_match(session: AsyncSession, title: str) -> AccountRecord | None:
+async def _ae_accounts(session: AsyncSession) -> list[tuple[uuid.UUID, str, str]]:
+    """AEs' accounts with their names as words. Read once a scan, as every meeting with no account is compared with all of them."""
+    rows = (await session.execute(select(AccountRecord.id, AccountRecord.name).join(UserRecord, UserRecord.id == AccountRecord.assigned_to_id).where(UserRecord.role.in_(("ae", "sales_head"))))).all()
+    return [(row.id, row.name, _words(row.name)) for row in rows]
+
+
+async def _title_match(session: AsyncSession, title: str, accounts: list[tuple[uuid.UUID, str, str]]) -> AccountRecord | None:
     """The event title names an AE's account, and only one. Short names and ties are left alone rather than guessed at (spec 33.1)."""
     wanted = _words(title)
     if wanted == "  ":
         return None
-    rows = (await session.execute(select(AccountRecord.id, AccountRecord.name).join(UserRecord, UserRecord.id == AccountRecord.assigned_to_id).where(UserRecord.role.in_(("ae", "sales_head"))))).all()
-    hits = [row for row in rows if len(_words(row.name).strip()) >= 4 and _words(row.name) in wanted]
-    longest = max((len(row.name) for row in hits), default=0)
-    best = [row for row in hits if len(row.name) == longest]
-    return await session.get(AccountRecord, best[0].id) if len(best) == 1 else None
+    hits = [(account_id, name) for account_id, name, words in accounts if len(words.strip()) >= 4 and words in wanted]
+    longest = max((len(name) for _, name in hits), default=0)
+    best = [account_id for account_id, name in hits if len(name) == longest]
+    return await session.get(AccountRecord, best[0]) if len(best) == 1 else None
 
 
 def _series_of(source_id: str | None) -> str | None:
@@ -96,13 +101,13 @@ def _customers_only() -> Any:
     return select(DealRecord.company_id).where(DealRecord.stage == WON_STAGE, *live).except_(select(DealRecord.company_id).where(DealRecord.stage.not_in(CLOSED), *live))
 
 
-async def _deal_for(session: AsyncSession, row: Any, now: datetime) -> DealRecord | None:
+async def _deal_for(session: AsyncSession, row: Any, accounts: list[tuple[uuid.UUID, str, str]], now: datetime) -> DealRecord | None:
     if row.deal_id:
         linked = await session.get(DealRecord, row.deal_id)
         # A meeting on a closed deal isn't for that deal: it's a new conversation, or a customer's.
         if linked is None or linked.stage not in CLOSED:
             return linked
-    account = await session.get(AccountRecord, row.company_id) if row.company_id else await _title_match(session, row.title or "")
+    account = await session.get(AccountRecord, row.company_id) if row.company_id else await _title_match(session, row.title or "", accounts)
     if account is None:
         return None
     existing = (await session.scalars(select(DealRecord).where(DealRecord.company_id == account.id, DealRecord.deleted_at.is_(None), DealRecord.stage.not_in(CLOSED)).order_by(DealRecord.updated_at.desc()).limit(2))).all()
@@ -129,17 +134,22 @@ async def scan_booked(session: AsyncSession, now: datetime) -> int:
     """New meetings with someone outside: link the deal, and ask for the brief and the intro. If Studio can't take it yet, it's tried again.
 
     A repeating invite is one booking: its first meeting counts, and the rest are noted so they aren't looked at again. A customer's meetings aren't a booking at all.
+    Soonest first, a batch at a time. A meeting that can't get a deal yet is looked at again next time and doesn't use up the batch, so however many there are, one that can still gets its brief.
     """
     known = select(_s.meeting_id)
     rows = (await session.execute(
-        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), or_(_m.c.company_id.is_(None), _m.c.company_id.not_in(_customers_only()))).order_by(_m.c.created_at.desc()).limit(BATCH)
+        select(_m.c.id, _m.c.title, _m.c.company_id, _m.c.deal_id, _m.c.scheduled_at, _m.c.ends_at, _m.c.attendees, _m.c.external_source_id).where(_m.c.id.not_in(known), _m.c.external_source == "google_calendar", _m.c.status == "scheduled", _m.c.scheduled_at > now, func.coalesce(_m.c.is_internal, False).is_(False), or_(_m.c.company_id.is_(None), _m.c.company_id.not_in(_customers_only()))).order_by(_m.c.scheduled_at)
     )).all()  # fmt: skip
     tracked = await _series_already_tracked(session)
-    seen = 0
-    for row in sorted(rows, key=lambda item: item.scheduled_at):
-        deal = await _deal_for(session, row, now)
+    accounts = await _ae_accounts(session) if rows else []
+    seen = taken = 0
+    for row in rows:
+        if taken == BATCH:
+            break
+        deal = await _deal_for(session, row, accounts, now)
         if deal is None or deal.deleted_at is not None:
             continue
+        taken += 1
         earlier = await session.scalar(select(func.count()).select_from(_m).where(_m.c.deal_id == deal.id, _m.c.id != row.id, _m.c.scheduled_at < row.scheduled_at, _m.c.status != "cancelled")) or 0
         series = _series_of(row.external_source_id)
         repeat = series in tracked

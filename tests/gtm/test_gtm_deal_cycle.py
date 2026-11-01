@@ -229,6 +229,28 @@ async def test_the_events_title_can_name_the_account_but_a_short_or_tied_name_do
     assert await db_session.get(MeetingStateRecord, second) is None
 
 
+async def _no_deal_to_be_had(session, count: int) -> None:
+    for number in range(count):
+        await _meeting_row(session, title=f"Coffee {number}", scheduled_at=NOW + timedelta(hours=1, minutes=number), status="scheduled", external_source="google_calendar", external_source_id=f"gcal:none{number}", attendees="[]", created_at=NOW)
+
+
+async def test_meetings_that_cant_get_a_deal_dont_hold_up_one_that_can(db_session):
+    _, _, _, deal = await scene(db_session)
+    older = await _meeting_row(db_session, title="Acme and Beacon", company_id=deal.company_id, deal_id=deal.id, scheduled_at=NOW + timedelta(days=2), status="scheduled", external_source="google_calendar", external_source_id="gcal:older", attendees="[]", created_at=NOW - timedelta(days=3))
+    await _no_deal_to_be_had(db_session, meetings.BATCH + 5)  # All newer than it, and all sooner.
+    assert await meetings.scan_booked(db_session, NOW) == 1
+    assert (await db_session.get(MeetingStateRecord, older)).brief_requested_at == NOW
+
+
+async def test_a_big_sync_is_taken_a_batch_at_a_time_soonest_first(db_session):
+    _, _, _, deal = await scene(db_session)
+    await _no_deal_to_be_had(db_session, 3)
+    ids = [await _meeting_row(db_session, title="Acme and Beacon", company_id=deal.company_id, deal_id=deal.id, scheduled_at=NOW + timedelta(hours=number + 1), status="scheduled", external_source="google_calendar", external_source_id=f"gcal:big{number}", attendees="[]", created_at=NOW + timedelta(seconds=number)) for number in range(meetings.BATCH + 2)]
+    assert await meetings.scan_booked(db_session, NOW) == meetings.BATCH
+    assert await db_session.get(MeetingStateRecord, ids[0]) is not None and await db_session.get(MeetingStateRecord, ids[-1]) is None
+    assert await meetings.scan_booked(db_session, NOW + timedelta(minutes=1)) == 2
+
+
 async def _repeating(session, deal, title: str, series: str, days: tuple[int, ...]) -> list[uuid.UUID]:
     """As Google hands them over: one row per meeting, named after the series."""
     found = []
@@ -673,6 +695,90 @@ async def test_a_cancelled_meeting_stops_waiting(db_session):
     await db_session.execute(text("UPDATE meetings SET status = 'cancelled' WHERE id = :id"), {"id": meeting_id})
     await notes.check(db_session, FakeWorkspace(), NOW)
     assert state.notes_state == "skipped"
+
+
+# What a rep records on the meeting page.
+
+TYPED = "They want a pilot and the ROI model next week."
+
+
+async def logged(session, meeting_id, at=NOW, **columns):
+    """What saving on the meeting page leaves behind."""
+    changes = ", ".join(f"{name} = :{name}" for name in columns)
+    await session.execute(text(f"UPDATE meetings SET {changes}, updated_at = :at WHERE id = :id"), {**columns, "at": at, "id": meeting_id})
+
+
+async def asked_for_a_transcript(session, ae):
+    return (await session.execute(text("SELECT title FROM notifications WHERE user_id = :id AND type = 'deal_notes_missing'"), {"id": ae.user_id})).scalars().all()
+
+
+async def test_notes_typed_on_the_meeting_page_count_and_nobody_is_asked_for_a_transcript(db_session):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    await logged(db_session, meeting_id, raw_notes=f"  {TYPED}\n")
+    found = await notes.check(db_session, FakeWorkspace(), NOW)
+    assert found["notes_found"] == 1 and found["notes_asked"] == 0
+    assert state.notes_state == PASTED and state.notes_source == "typed" and state.notes_text == TYPED and deal.stage == "demo_done"
+    assert (await run_of(db_session, ENDED)).request["meeting_id"] == str(meeting_id)
+    assert await asked_for_a_transcript(db_session, ae) == []
+
+
+async def test_a_transcript_gets_its_chance_before_what_was_typed_is_taken(db_session):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    state.ends_at = NOW - timedelta(minutes=20)
+    await logged(db_session, meeting_id, raw_notes=TYPED)
+    assert (await notes.check(db_session, FakeWorkspace(), NOW))["notes_found"] == 0 and state.notes_state == "waiting"
+    await insert_row(db_session, "meeting_notes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id="m1", subject="Notes", sender="gemini-notes@google.com", received_at=NOW, text="The whole call, as Gemini heard it.", matched_by="title", created_at=NOW)
+    assert (await notes.check(db_session, FakeWorkspace(), NOW + timedelta(minutes=31)))["notes_found"] == 1
+    assert state.notes_source == "gemini" and state.notes_text == "The whole call, as Gemini heard it."
+
+
+@pytest.mark.parametrize("typed, saved", [(TYPED, NOW - timedelta(days=1)), ("ok", NOW), ("   ", NOW)], ids=["prep before it began", "a word", "blank"])
+async def test_prep_or_a_word_or_two_isnt_notes_from_the_meeting(db_session, typed, saved):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    await logged(db_session, meeting_id, at=saved, raw_notes=typed)
+    assert (await notes.check(db_session, FakeWorkspace(), NOW))["notes_asked"] == 1
+    assert state.notes_state == MISSING and deal.stage == "demo_scheduled" and len(await asked_for_a_transcript(db_session, ae)) == 1
+
+
+async def test_a_no_show_logged_on_the_meeting_page_is_the_same_as_saying_so_on_the_deal(db_session):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    await logged(db_session, meeting_id, status="no_show", raw_notes=TYPED)
+    found = await notes.check(db_session, FakeWorkspace(), NOW)
+    assert found["no_shows"] == 1 and found["notes_found"] == 0 and found["notes_asked"] == 0
+    assert state.notes_state == NO_SHOW and deal.stage == "demo_scheduled" and await asked_for_a_transcript(db_session, ae) == []
+    google = FakeWorkspace()
+    assert await calendar.process_pending(db_session, google, NOW) == 1
+    single = await db_session.scalar(select(StudioRunRecord).where(StudioRunRecord.job_slot == SINGLE_SLOT))
+    assert single.request["prompt_key"] == "deal.no_show" and len(single.request["slots"]) == 3 and single.request["to"] == ["dana@acme.example"]
+    # Said again, on either page, it's still one ask.
+    await notes.no_show(db_session, ae, meeting_id, NOW)
+    assert (await notes.check(db_session, google, NOW + timedelta(hours=1)))["no_shows"] == 0
+    assert await calendar.process_pending(db_session, google, NOW + timedelta(hours=1)) == 0
+    # What the agent writes waits for the rep.
+    await intake.finish(db_session, single, status="succeeded", output={"subject": "New times", "body": "Sorry we missed you."}, error=None, now=NOW)
+    draft = await db_session.scalar(select(_d).where(_d.deal_id == deal.id, _d.prompt_key == "deal.no_show"))
+    gmail = FakeGmail()
+    await drafts.run_sends(db_session, gmail, google, FakeTokens(), NOW)
+    assert draft.status == DRAFT and gmail.sent == []
+
+
+@pytest.mark.parametrize("record, then", [({"status": "no_show"}, NO_SHOW), ({"raw_notes": TYPED}, PASTED), ({"status": "cancelled"}, "skipped")], ids=["no-show", "notes", "cancelled"])
+async def test_what_a_rep_records_after_the_first_day_ends_the_chasing(db_session, record, then):
+    _, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    state.notes_state, state.ends_at = MISSING, NOW - timedelta(days=3)
+    await ladder.sync(db_session, NOW)
+    reminder = await db_session.scalar(select(ReminderRecord).where(ReminderRecord.item_id == str(meeting_id)))
+    await notes.check(db_session, FakeWorkspace(), NOW)
+    assert state.notes_checked_at is None and reminder.resolved_at is None  # Past the day of looking, and nothing's been said.
+    await logged(db_session, meeting_id, **record)
+    await notes.check(db_session, FakeWorkspace(), NOW)
+    await ladder.sync(db_session, NOW)
+    assert state.notes_state == then and reminder.resolved_at == NOW
 
 
 # Replies.
