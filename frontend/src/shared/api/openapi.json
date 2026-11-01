@@ -3189,6 +3189,73 @@
         "title": "AgentIntent",
         "type": "object"
       },
+      "AgentResearch": {
+        "description": "What the agents found about a meeting's account: the read the Deal Assistant is sent.",
+        "properties": {
+          "events": {
+            "description": "Events they're confirmed at.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
+          },
+          "personas": {
+            "description": "Who to reach there, as the Sourcing Qualifier listed them.",
+            "items": {},
+            "title": "Personas",
+            "type": "array"
+          },
+          "research": {
+            "additionalProperties": true,
+            "description": "The Sourcing Qualifier's read: verdict, tier, fit, intent, why, key signals. Empty until it has researched the account.",
+            "title": "Research",
+            "type": "object"
+          },
+          "signals": {
+            "description": "The Intent agent's and the sweeps' signals from the last 90 days, newest first.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Signals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "research",
+          "motion",
+          "package",
+          "personas",
+          "signals",
+          "events"
+        ],
+        "title": "AgentResearch",
+        "type": "object"
+      },
       "AiSettingsRead": {
         "properties": {
           "company_context": {
@@ -4968,6 +5035,57 @@
         "title": "BookedProspect",
         "type": "object"
       },
+      "BriefCampaign": {
+        "description": "Where their outreach stands, from every touch we've logged.",
+        "properties": {
+          "emails_sent": {
+            "title": "Emails Sent",
+            "type": "integer"
+          },
+          "last_subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Subject"
+          },
+          "linkedin_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Status"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The furthest campaign step they've had, counted from 0.",
+            "title": "Step"
+          }
+        },
+        "required": [
+          "step",
+          "emails_sent",
+          "last_subject",
+          "linkedin_status"
+        ],
+        "title": "BriefCampaign",
+        "type": "object"
+      },
       "BriefEmail": {
         "properties": {
           "clicked": {
@@ -5007,6 +5125,50 @@
           "clicked"
         ],
         "title": "BriefEmail",
+        "type": "object"
+      },
+      "BriefReply": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "at",
+          "category",
+          "summary"
+        ],
+        "title": "BriefReply",
         "type": "object"
       },
       "BriefSignal": {
@@ -5209,6 +5371,20 @@
       "CallBrief": {
         "description": "What to know before dialling, assembled from the CRM alone so it's instant.",
         "properties": {
+          "buying_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buying Role"
+          },
+          "campaign": {
+            "$ref": "#/components/schemas/BriefCampaign"
+          },
           "employees": {
             "anyOf": [
               {
@@ -5219,6 +5395,17 @@
               }
             ],
             "title": "Employees"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
           },
           "first_email_snippet": {
             "anyOf": [
@@ -5253,10 +5440,32 @@
             ],
             "title": "Industry"
           },
+          "last_call_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI summary of their latest recorded call.",
+            "title": "Last Call Summary"
+          },
           "last_email": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/BriefEmail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_reply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefReply"
               },
               {
                 "type": "null"
@@ -5311,6 +5520,17 @@
             "description": "The prospect has no talking points of their own; these are the persona's.",
             "title": "Talking Points Generic",
             "type": "boolean"
+          },
+          "why_this_person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why This Person"
           }
         },
         "required": [
@@ -5324,7 +5544,13 @@
           "objections",
           "linkedin_message",
           "first_email_subject",
-          "first_email_snippet"
+          "first_email_snippet",
+          "buying_role",
+          "why_this_person",
+          "evidence_url",
+          "campaign",
+          "last_reply",
+          "last_call_summary"
         ],
         "title": "CallBrief",
         "type": "object"
@@ -8344,6 +8570,12 @@
               }
             ]
           },
+          "blinking": {
+            "default": false,
+            "description": "Something new happened: an open alert, not snoozed and not raised in silent mode.",
+            "title": "Blinking",
+            "type": "boolean"
+          },
           "close_date": {
             "anyOf": [
               {
@@ -8454,6 +8686,18 @@
             "description": "Intent tracking raised an alert nobody has dealt with yet.",
             "title": "High Intent",
             "type": "boolean"
+          },
+          "high_intent_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "buying_signal, deal_acceleration, deal_risk or champion_moved.",
+            "title": "High Intent Kind"
           },
           "high_intent_title": {
             "anyOf": [
@@ -8910,21 +9154,6 @@
             "title": "Meetings",
             "type": "array"
           },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
-          },
-          "momentum_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Momentum Reason"
-          },
           "note": {
             "anyOf": [
               {
@@ -9024,8 +9253,6 @@
         },
         "required": [
           "deal_id",
-          "momentum",
-          "momentum_reason",
           "watch_flags",
           "note",
           "note_at",
@@ -9064,6 +9291,12 @@
                 "type": "null"
               }
             ]
+          },
+          "blinking": {
+            "default": false,
+            "description": "Something new happened: an open alert, not snoozed and not raised in silent mode.",
+            "title": "Blinking",
+            "type": "boolean"
           },
           "close_date": {
             "anyOf": [
@@ -9247,6 +9480,18 @@
             "description": "Intent tracking raised an alert nobody has dealt with yet.",
             "title": "High Intent",
             "type": "boolean"
+          },
+          "high_intent_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "buying_signal, deal_acceleration, deal_risk or champion_moved.",
+            "title": "High Intent Kind"
           },
           "high_intent_title": {
             "anyOf": [
@@ -13341,6 +13586,31 @@
         "title": "FeatureUse",
         "type": "object"
       },
+      "FieldConflict": {
+        "description": "A value someone else found for a field a person already set. The person's stays; this sits beside it to check.",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "source": {
+            "description": "Who found it: Studio, or the rep's sheet it came from.",
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "value",
+          "source"
+        ],
+        "title": "FieldConflict",
+        "type": "object"
+      },
       "FieldRead": {
         "properties": {
           "anyone_edits": {
@@ -15656,6 +15926,394 @@
           "tests"
         ],
         "title": "IntakeResult",
+        "type": "object"
+      },
+      "IntelDeal": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_deal": {
+            "description": "This prospect is linked to the deal.",
+            "title": "On Deal",
+            "type": "boolean"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stage",
+          "on_deal"
+        ],
+        "title": "IntelDeal",
+        "type": "object"
+      },
+      "IntelEvent": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "edition_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Year"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "name",
+          "date",
+          "role",
+          "edition_year",
+          "url"
+        ],
+        "title": "IntelEvent",
+        "type": "object"
+      },
+      "IntelIntent": {
+        "description": "The Intent agent's latest check of the account.",
+        "properties": {
+          "alert": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open high-intent alert's title, if there is one.",
+            "title": "Alert"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "segment": {
+            "title": "Segment",
+            "type": "string"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          }
+        },
+        "required": [
+          "score",
+          "trend",
+          "segment",
+          "checked_at",
+          "alert"
+        ],
+        "title": "IntelIntent",
+        "type": "object"
+      },
+      "IntelResearch": {
+        "description": "The Sourcing Qualifier's latest research on the account.",
+        "properties": {
+          "icp_fit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icp Fit"
+          },
+          "icp_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icp Why"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "intent_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Why"
+          },
+          "lead_package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Package"
+          },
+          "motion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motion"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "researched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Researched At"
+          },
+          "signals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "verdict",
+          "tier",
+          "icp_fit",
+          "intent",
+          "motion",
+          "lead_package",
+          "reason",
+          "icp_why",
+          "intent_why",
+          "signals",
+          "researched_at"
+        ],
+        "title": "IntelResearch",
+        "type": "object"
+      },
+      "IntelSignal": {
+        "properties": {
+          "about_them": {
+            "description": "About this prospect, not just their company.",
+            "title": "About Them",
+            "type": "boolean"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "is_trigger": {
+            "title": "Is Trigger",
+            "type": "boolean"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "polarity": {
+            "title": "Polarity",
+            "type": "string"
+          },
+          "seen_at": {
+            "format": "date-time",
+            "title": "Seen At",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "source",
+          "type",
+          "polarity",
+          "is_trigger",
+          "detail",
+          "person",
+          "about_them",
+          "date",
+          "url",
+          "seen_at"
+        ],
+        "title": "IntelSignal",
         "type": "object"
       },
       "IntentAlertNote": {
@@ -19413,6 +20071,7 @@
             ]
           },
           "has_brief": {
+            "description": "The Deal Assistant has written a brief on this meeting's deal.",
             "title": "Has Brief",
             "type": "boolean"
           },
@@ -19678,7 +20337,7 @@
                 "type": "null"
               }
             ],
-            "description": "The account's cached research: ICP analysis, intent, Hunter, competitors, news.",
+            "description": "The account's older cached research: ICP analysis, intent, competitors, news.",
             "title": "Account Research"
           },
           "added_at": {
@@ -20514,40 +21173,20 @@
       },
       "MeetingPrep": {
         "properties": {
-          "brief": {
-            "description": "An AI brief was written (pre_brief).",
-            "title": "Brief",
+          "agent_brief": {
+            "description": "The Deal Assistant has written the deal's brief since this meeting was booked.",
+            "title": "Agent Brief",
             "type": "boolean"
           },
-          "intel": {
-            "description": "Web intel has been run (research_data).",
-            "title": "Intel",
-            "type": "boolean"
-          },
-          "sent_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the pre-meeting email went to the rep.",
-            "title": "Sent At"
-          },
-          "story": {
-            "description": "A demo story exists (demo_strategy).",
-            "title": "Story",
+          "researched": {
+            "description": "The fallback prep has been written for this meeting.",
+            "title": "Researched",
             "type": "boolean"
           }
         },
         "required": [
-          "brief",
-          "intel",
-          "story",
-          "sent_at"
+          "agent_brief",
+          "researched"
         ],
         "title": "MeetingPrep",
         "type": "object"
@@ -21257,25 +21896,6 @@
         "title": "MigrationSettingsChange",
         "type": "object"
       },
-      "MomentumRow": {
-        "properties": {
-          "deal_id": {
-            "format": "uuid",
-            "title": "Deal Id",
-            "type": "string"
-          },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
-          }
-        },
-        "required": [
-          "deal_id",
-          "momentum"
-        ],
-        "title": "MomentumRow",
-        "type": "object"
-      },
       "MotionChange": {
         "properties": {
           "enabled": {
@@ -21724,9 +22344,8 @@
             "title": "Deal Name",
             "type": "string"
           },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
+          "engagement": {
+            "$ref": "#/components/schemas/EngagementBrief"
           },
           "next_action": {
             "anyOf": [
@@ -21743,7 +22362,7 @@
         "required": [
           "deal_id",
           "deal_name",
-          "momentum",
+          "engagement",
           "next_action"
         ],
         "title": "MyDeal",
@@ -26341,6 +26960,18 @@
             "title": "Additional Phones",
             "type": "array"
           },
+          "buying_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent.",
+            "title": "Buying Role"
+          },
           "call_disposition": {
             "anyOf": [
               {
@@ -26357,6 +26988,13 @@
             "title": "Calls",
             "type": "integer"
           },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/FieldConflict"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
           "conversation_starter": {
             "anyOf": [
               {
@@ -26368,10 +27006,38 @@
             ],
             "title": "Conversation Starter"
           },
+          "cooldown_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Emailed recently: no new campaign before this date.",
+            "title": "Cooldown Until"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "do_not_contact": {
+            "title": "Do Not Contact",
+            "type": "boolean"
+          },
+          "do_not_contact_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Do Not Contact Reason"
           },
           "domain_mismatch": {
             "description": "The email's domain isn't one of the account's: check the mapping.",
@@ -26389,9 +27055,54 @@
             ],
             "title": "Email"
           },
+          "email_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A to F as graded. No grade on an existing email counts as B; a found email with no grade is stored as C.",
+            "title": "Email Grade"
+          },
           "email_opens": {
             "title": "Email Opens",
             "type": "integer"
+          },
+          "email_other_company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address prospecting found at another company; it's never used to send.",
+            "title": "Email Other Company"
+          },
+          "email_sendable": {
+            "description": "A campaign may email this address: graded A or B, not bounced or at another company, and not do not contact.",
+            "title": "Email Sendable",
+            "type": "boolean"
+          },
+          "email_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Source"
+          },
+          "email_status": {
+            "description": "valid, unknown, bounced, or elsewhere (prospecting found their address at another company).",
+            "title": "Email Status",
+            "type": "string"
           },
           "email_verified": {
             "title": "Email Verified",
@@ -26416,9 +27127,32 @@
             "title": "Events",
             "type": "array"
           },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
           "first_name": {
             "title": "First Name",
             "type": "string"
+          },
+          "history_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What their campaign history came to: no_reply, replied_positive, replied_negative, opted_out, bounced, out_of_office or none.",
+            "title": "History Outcome"
           },
           "id": {
             "format": "uuid",
@@ -26436,6 +27170,17 @@
             ],
             "title": "Instantly Status"
           },
+          "last_channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Channel"
+          },
           "last_name": {
             "title": "Last Name",
             "type": "string"
@@ -26452,6 +27197,18 @@
             ],
             "title": "Last Touch At"
           },
+          "last_touched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Touched At"
+          },
           "lead_origin": {
             "anyOf": [
               {
@@ -26462,6 +27219,10 @@
               }
             ],
             "title": "Lead Origin"
+          },
+          "left_company_suspected": {
+            "title": "Left Company Suspected",
+            "type": "boolean"
           },
           "linkedin_status": {
             "anyOf": [
@@ -26484,6 +27245,17 @@
               }
             ],
             "title": "Linkedin Url"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
           },
           "marketing_channel": {
             "anyOf": [
@@ -26542,6 +27314,13 @@
               }
             ]
           },
+          "past_companies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Past Companies",
+            "type": "array"
+          },
           "persona": {
             "anyOf": [
               {
@@ -26552,6 +27331,18 @@
               }
             ],
             "title": "Persona"
+          },
+          "persona_match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "core or adjacent. Adjacent people wait for a person's review.",
+            "title": "Persona Match"
           },
           "personalization_notes": {
             "anyOf": [
@@ -26575,12 +27366,88 @@
             ],
             "title": "Phone"
           },
+          "phone_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Source"
+          },
+          "phone_status": {
+            "description": "valid, invalid or unknown.",
+            "title": "Phone Status",
+            "type": "string"
+          },
+          "phone_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "mobile, direct or hq, when prospecting found the number.",
+            "title": "Phone Type"
+          },
+          "prospect_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ready, pending_review, rejected or suppressed. Only ready people get campaign drafts.",
+            "title": "Prospect Status"
+          },
+          "prospected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospected At"
+          },
           "provenance": {
             "additionalProperties": {
               "$ref": "#/components/schemas/FieldSource"
             },
             "title": "Provenance",
             "type": "object"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the Prospecting Agent ranked them at the account; 1 is the best fit.",
+            "title": "Rank"
+          },
+          "role_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Verified At"
           },
           "sdr": {
             "anyOf": [
@@ -26613,6 +27480,18 @@
               }
             ],
             "title": "Sequence Status"
+          },
+          "source_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the record came from, such as whose sheet it was on.",
+            "title": "Source Detail"
           },
           "status": {
             "anyOf": [
@@ -26665,6 +27544,17 @@
             ],
             "title": "Title"
           },
+          "touch_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touch Count"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -26673,6 +27563,17 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "why_this_person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why This Person"
           }
         },
         "required": [
@@ -26702,6 +27603,15 @@
           "last_touch_at",
           "next_followup_at",
           "created_at",
+          "buying_role",
+          "prospect_status",
+          "email_grade",
+          "email_status",
+          "email_sendable",
+          "do_not_contact",
+          "phone_type",
+          "phone_status",
+          "cooldown_until",
           "first_name",
           "last_name",
           "additional_phones",
@@ -26715,7 +27625,26 @@
           "personalization_notes",
           "talking_points",
           "notes",
-          "version"
+          "version",
+          "persona_match",
+          "why_this_person",
+          "evidence_url",
+          "rank",
+          "role_verified_at",
+          "prospected_at",
+          "do_not_contact_reason",
+          "email_source",
+          "phone_source",
+          "location",
+          "left_company_suspected",
+          "email_other_company",
+          "history_outcome",
+          "touch_count",
+          "last_channel",
+          "last_touched_at",
+          "past_companies",
+          "source_detail",
+          "conflicts"
         ],
         "title": "ProspectDetail",
         "type": "object"
@@ -26814,6 +27743,61 @@
         "title": "ProspectHistoryEntry",
         "type": "object"
       },
+      "ProspectIntel": {
+        "description": "What the agents and captured signals say about a prospect and their account.",
+        "properties": {
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/IntelDeal"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/IntelEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntelIntent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "research": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntelResearch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/IntelSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "research",
+          "intent",
+          "signals",
+          "events",
+          "deals"
+        ],
+        "title": "ProspectIntel",
+        "type": "object"
+      },
       "ProspectListItem": {
         "properties": {
           "account": {
@@ -26825,6 +27809,18 @@
                 "type": "null"
               }
             ]
+          },
+          "buying_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent.",
+            "title": "Buying Role"
           },
           "call_disposition": {
             "anyOf": [
@@ -26842,10 +27838,27 @@
             "title": "Calls",
             "type": "integer"
           },
+          "cooldown_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Emailed recently: no new campaign before this date.",
+            "title": "Cooldown Until"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "do_not_contact": {
+            "title": "Do Not Contact",
+            "type": "boolean"
           },
           "domain_mismatch": {
             "description": "The email's domain isn't one of the account's: check the mapping.",
@@ -26863,9 +27876,31 @@
             ],
             "title": "Email"
           },
+          "email_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A to F as graded. No grade on an existing email counts as B; a found email with no grade is stored as C.",
+            "title": "Email Grade"
+          },
           "email_opens": {
             "title": "Email Opens",
             "type": "integer"
+          },
+          "email_sendable": {
+            "description": "A campaign may email this address: graded A or B, not bounced or at another company, and not do not contact.",
+            "title": "Email Sendable",
+            "type": "boolean"
+          },
+          "email_status": {
+            "description": "valid, unknown, bounced, or elsewhere (prospecting found their address at another company).",
+            "title": "Email Status",
+            "type": "string"
           },
           "email_verified": {
             "title": "Email Verified",
@@ -26988,6 +28023,35 @@
             ],
             "title": "Phone"
           },
+          "phone_status": {
+            "description": "valid, invalid or unknown.",
+            "title": "Phone Status",
+            "type": "string"
+          },
+          "phone_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "mobile, direct or hq, when prospecting found the number.",
+            "title": "Phone Type"
+          },
+          "prospect_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ready, pending_review, rejected or suppressed. Only ready people get campaign drafts.",
+            "title": "Prospect Status"
+          },
           "sdr": {
             "anyOf": [
               {
@@ -27080,7 +28144,16 @@
           "domain_mismatch",
           "last_touch_at",
           "next_followup_at",
-          "created_at"
+          "created_at",
+          "buying_role",
+          "prospect_status",
+          "email_grade",
+          "email_status",
+          "email_sendable",
+          "do_not_contact",
+          "phone_type",
+          "phone_status",
+          "cooldown_until"
         ],
         "title": "ProspectListItem",
         "type": "object"
@@ -29312,6 +30385,24 @@
             "title": "At",
             "type": "string"
           },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the Reply Agent says this reply is, for a campaign reply it has read.",
+            "title": "Category"
+          },
+          "on_review_send": {
+            "default": false,
+            "description": "Review & send has this reply waiting for your decision.",
+            "title": "On Review Send",
+            "type": "boolean"
+          },
           "prospect": {
             "$ref": "#/components/schemas/Callable"
           },
@@ -29336,6 +30427,18 @@
               }
             ],
             "title": "Subject"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Reply Agent's summary of it.",
+            "title": "Summary"
           }
         },
         "required": [
@@ -30171,6 +31274,9 @@
             "title": "Deal Name",
             "type": "string"
           },
+          "engagement": {
+            "$ref": "#/components/schemas/EngagementBrief"
+          },
           "flags": {
             "items": {
               "type": "string"
@@ -30189,10 +31295,6 @@
               }
             ],
             "title": "Last Activity At"
-          },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
           },
           "note": {
             "anyOf": [
@@ -30216,17 +31318,6 @@
               }
             ]
           },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
           "stage_label": {
             "title": "Stage Label",
             "type": "string"
@@ -30249,8 +31340,7 @@
           "deal_name",
           "stage_label",
           "owner",
-          "momentum",
-          "reason",
+          "engagement",
           "flags",
           "note",
           "last_activity_at",
@@ -34992,7 +36082,7 @@
                 "type": "null"
               }
             ],
-            "description": "Business days before a deal here counts as stalled; blank never flags it. Open stages only.",
+            "description": "Business days before a deal here is over its stage limit; blank never flags it. Open stages only.",
             "title": "Stall Days"
           },
           "trashed": {
@@ -35182,7 +36272,7 @@
                 "type": "null"
               }
             ],
-            "description": "Business days before a deal here counts as stalled; blank never flags it. Open stages only.",
+            "description": "Business days before a deal here is over its stage limit; blank never flags it. Open stages only.",
             "title": "Stall Days"
           }
         },
@@ -36072,6 +37162,12 @@
               }
             ],
             "title": "Body"
+          },
+          "has_open_deal": {
+            "default": false,
+            "description": "They already have an open deal, so accepting opens it rather than creating one.",
+            "title": "Has Open Deal",
+            "type": "boolean"
           },
           "notification_id": {
             "format": "uuid",
@@ -42985,32 +44081,6 @@
         ]
       }
     },
-    "/api/v2/deal-cycle/momentum": {
-      "get": {
-        "description": "Which deals are slowing or stalled, for the pipeline's markers.",
-        "operationId": "get_deal_momentum",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MomentumRow"
-                  },
-                  "title": "Response Get Deal Momentum",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Deal Momentum",
-        "tags": [
-          "deal-cycle"
-        ]
-      }
-    },
     "/api/v2/deal-cycle/review": {
       "get": {
         "operationId": "get_deal_cycle_review",
@@ -43446,6 +44516,18 @@
             "schema": {
               "default": false,
               "title": "Committed",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Open deals whose real close date is in the past.",
+            "in": "query",
+            "name": "close_passed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Open deals whose real close date is in the past.",
+              "title": "Close Passed",
               "type": "boolean"
             }
           },
@@ -45468,7 +46550,7 @@
     },
     "/api/v2/intent/deals/{deal_id}/alert": {
       "get": {
-        "description": "What's behind a deal's High intent badge.",
+        "description": "What's behind a deal's blinker.",
         "operationId": "get_deal_intent_alert",
         "parameters": [
           {
@@ -47048,6 +48130,50 @@
           }
         },
         "summary": "Get Meeting",
+        "tags": [
+          "meetings"
+        ]
+      }
+    },
+    "/api/v2/meetings/{meeting_id}/agent-research": {
+      "get": {
+        "description": "What the Sourcing Qualifier and the Intent agent found about the meeting's account, as the Deal Assistant is told it. No AI runs here.",
+        "operationId": "get_meeting_agent_research",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Meeting Agent Research",
         "tags": [
           "meetings"
         ]
@@ -51680,6 +52806,36 @@
             }
           },
           {
+            "description": "Buying role, or none.",
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Buying role, or none.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Role",
+              "type": "array"
+            }
+          },
+          {
+            "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+            "in": "query",
+            "name": "prospect_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Prospect Status",
+              "type": "array"
+            }
+          },
+          {
             "in": "query",
             "name": "sequence",
             "required": false,
@@ -51922,6 +53078,50 @@
         ]
       }
     },
+    "/api/v2/prospects/accounts/{account_id}/more-contacts": {
+      "post": {
+        "description": "Run the Prospecting Agent on this account again, leaving out the people it already has. Spends MoltSets credits,\nand starts within a minute. New people arrive ready or waiting for review, like any prospecting result.",
+        "operationId": "ask_for_more_contacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask For More Contacts",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
     "/api/v2/prospects/deleted": {
       "get": {
         "description": "Prospects deleted for good, newest first: who deleted each, and when (admins, for Settings \u2192 Trash).",
@@ -52103,6 +53303,36 @@
                 "type": "string"
               },
               "title": "Persona",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Buying role, or none.",
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Buying role, or none.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Role",
+              "type": "array"
+            }
+          },
+          {
+            "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+            "in": "query",
+            "name": "prospect_status",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "ready, pending_review, rejected, suppressed, none, or do_not_contact.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Prospect Status",
               "type": "array"
             }
           },
@@ -52507,6 +53737,50 @@
           }
         },
         "summary": "Get Prospect History",
+        "tags": [
+          "prospects"
+        ]
+      }
+    },
+    "/api/v2/prospects/{prospect_id}/intel": {
+      "get": {
+        "description": "What the agents say about them and their account: the Sourcing Qualifier's research, the Intent agent's latest check,\nrecent signals, events, and any open deal. Empty until those have run.",
+        "operationId": "get_prospect_intel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prospect Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProspectIntel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prospect Intel",
         "tags": [
           "prospects"
         ]
