@@ -150,7 +150,7 @@ async def _on_inbound(session: AsyncSession, inbox: OutreachInboxRecord, message
         return
     activity_id = await touches.log_email(
         session, contact_id=contact.id, by=None, source="campaign", content=message.text, subject=message.header("subject"), sender=sender, to=inbox.email, message_id=rfc,
-        metadata={"event": "reply_received", "inbox_id": str(inbox.id), "gmail_id": message.id, "thread_id": message.thread_id, **({"draft_id": str(draft.id)} if draft is not None else {})}, now=now,
+        metadata={"event": "reply_received", "event_type": "reply_received", "inbox_id": str(inbox.id), "gmail_id": message.id, "thread_id": message.thread_id, **({"draft_id": str(draft.id)} if draft is not None else {})}, now=now,
     )  # fmt: skip
     # With no agent to read it, a reply ends their campaign as it does everywhere else.
     if not await replies.received(session, contact, draft, activity_id=activity_id, inbox=inbox, message=message, sender=sender, now=now):

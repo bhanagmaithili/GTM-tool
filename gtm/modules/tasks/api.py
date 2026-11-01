@@ -71,9 +71,9 @@ async def get_task_queue(
     if kind == "sequence":
         filters.append((tasks.c.enrollment_id.is_not(None)) | (tasks.c.source == "cadence"))
     elif kind == "suggested":
-        filters.append((tasks.c.task_type == "system") & tasks.c.enrollment_id.is_(None) & tasks.c.source.is_distinct_from("cadence"))
+        filters.append((tasks.c.task_type == "system") & ~repo.for_a_person() & tasks.c.enrollment_id.is_(None) & tasks.c.source.is_distinct_from("cadence"))
     elif kind == "task":
-        filters.append((tasks.c.task_type != "system") & tasks.c.enrollment_id.is_(None) & tasks.c.source.is_distinct_from("cadence"))
+        filters.append(((tasks.c.task_type != "system") | repo.for_a_person()) & tasks.c.enrollment_id.is_(None) & tasks.c.source.is_distinct_from("cadence"))
     if entity_type:
         filters.append(tasks.c.entity_type == entity_type)
     if q and q.strip():

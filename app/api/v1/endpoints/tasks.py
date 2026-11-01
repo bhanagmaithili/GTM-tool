@@ -5,7 +5,7 @@ from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Query, Response
-from sqlalchemy import and_, case, delete, func, or_, select
+from sqlalchemy import and_, case, delete, func, or_, select, text
 
 from app.config import settings
 from app.core.dependencies import CurrentUser, DBSession
@@ -194,6 +194,9 @@ async def _visible_entity_or_raise(
         stmt = await ContactRepository.visible_to(session, current_user)
     elif entity_type == "deal":
         stmt = DealRepository.visible_to(current_user)
+    elif entity_type == "sourcing_account":
+        # An agency row with no account yet: only its revisit task is about one, and it has no page to hide.
+        return None
     else:  # Defensive: callers validate before reaching this helper.
         raise ValidationError(f"entity_type must be one of: {sorted(TASK_ENTITY_TYPES)}")
     entity = (
@@ -431,6 +434,8 @@ async def get_task_count(session: DBSession, current_user: CurrentUser):
 
 # Closed (completed/dismissed) history is paged; open tasks — the actual work
 # queue — are always returned in full.
+# A task's status, as the deal cycle's commitment behind it says it.
+_COMMITMENT_STATUS = {"open": "open", "completed": "done", "dismissed": "dropped"}
 WORKSPACE_CLOSED_TASKS_DEFAULT_LIMIT = 200
 WORKSPACE_CLOSED_TASKS_MAX_LIMIT = 1000
 
@@ -612,6 +617,12 @@ async def update_task(task_id: UUID, payload: TaskUpdate, session: DBSession, cu
         setattr(task, key, value)
     task.updated_at = datetime.utcnow()
     session.add(task)
+    # The deal cycle's commitment behind this task stays open on the deal, the day review and the marker until it closes too.
+    if task.recommended_action == "deal_commitment" and update_data.get("status") in _COMMITMENT_STATUS:
+        await session.execute(
+            text("UPDATE deal_commitment SET status = :status, updated_at = :now WHERE task_id = :task_id"),
+            {"status": _COMMITMENT_STATUS[update_data["status"]], "now": task.updated_at, "task_id": task.id},
+        )
     if cadence_close == "completed":
         await session.flush()
         await complete_cadence_step(session, task_id=task.id)

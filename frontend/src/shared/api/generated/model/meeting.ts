@@ -16,6 +16,7 @@ export interface Meeting {
   at: string;
   call_level: MeetingCallLevel;
   deal: MeetingDealProperty;
+  /** The Deal Assistant has written a brief on this meeting's deal. */
   has_brief: boolean;
   id: string;
   meeting_type: MeetingMeetingType;

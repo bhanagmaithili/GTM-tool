@@ -60,7 +60,7 @@ async def test_a_reply_holds_the_campaign_and_the_agent_gets_the_thread(db_sessi
     assert run.status == "queued" and run.request["contact_id"] == str(contact_id) and run.request["rfc"] == "<r1@x>"
     assert all(step.status == "held" and step.hold_reason == REPLY_HOLD for step in await open_steps(db_session, enrollment))
     row = (await db_session.execute(text("SELECT content, metadata FROM activities WHERE email_message_id = '<r1@x>'"))).one()
-    assert row.content == "Tell me more" and row.metadata["event"] == "reply_received"
+    assert row.content == "Tell me more" and row.metadata["event"] == "reply_received" and row.metadata["event_type"] == "reply_received"
 
     studio = FakeStudio()
     await runs.tick(db_session, studio, moment(hour=15) + timedelta(minutes=1))

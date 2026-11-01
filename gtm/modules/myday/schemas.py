@@ -52,7 +52,7 @@ class Meeting(BaseModel):
     account: Ref | None
     deal: Ref | None
     url: str | None
-    has_brief: bool
+    has_brief: bool = Field(description="The Deal Assistant has written a brief on this meeting's deal.")
 
 
 class DealAttention(BaseModel):
@@ -101,6 +101,9 @@ class Reply(BaseModel):
     subject: str | None
     snippet: str | None
     at: UtcDatetime
+    category: str | None = Field(None, description="What the Reply Agent says this reply is, for a campaign reply it has read.")
+    summary: str | None = Field(None, description="The Reply Agent's summary of it.")
+    on_review_send: bool = Field(False, description="Review & send has this reply waiting for your decision.")
 
 
 class Suggestion(BaseModel):
@@ -112,6 +115,7 @@ class Suggestion(BaseModel):
     body: str | None
     prospect_id: uuid.UUID | None
     at: UtcDatetime
+    has_open_deal: bool = Field(False, description="They already have an open deal, so accepting opens it rather than creating one.")
 
 
 class DayCounts(BaseModel):

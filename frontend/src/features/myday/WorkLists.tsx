@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Mail, Phone } from "lucide-react";
+import { ClipboardCheck, Mail, Phone } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -74,7 +74,7 @@ export function NewLeads({ leads, now, onCall }: { leads: NewLead[]; now: Date; 
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-xs text-fg-muted">No prospects on it yet: find people on the account.</p>
+                <p className="mt-1 text-xs text-fg-muted">No prospects on it yet.</p>
               )}
             </li>
           );
@@ -85,7 +85,7 @@ export function NewLeads({ leads, now, onCall }: { leads: NewLead[]; now: Date; 
   );
 }
 
-/** Prospects who wrote back that you haven't answered. */
+/** Prospects who wrote back that you haven't answered: what the Reply Agent made of a campaign reply, and where to answer it. */
 export function Replies({ replies, now, onCall }: { replies: Reply[]; now: Date; onCall: (person: Callable) => void }) {
   return (
     <ul className="flex flex-col gap-2">
@@ -95,12 +95,19 @@ export function Replies({ replies, now, onCall }: { replies: Reply[]; now: Date;
             <Link to={`/prospects/${reply.prospect.id}`} className="font-medium text-fg hover:underline">
               {reply.prospect.name}
             </Link>
+            {reply.category ? <Tag color="purple">{reply.category}</Tag> : null}
             <span className="text-xs text-fg-subtle">{formatRelative(reply.at, now)}</span>
           </div>
           {reply.subject ? <div className="text-fg">{reply.subject}</div> : null}
-          {reply.snippet ? <p className="line-clamp-2 text-fg-muted">{reply.snippet}</p> : null}
+          {reply.summary || reply.snippet ? <p className="line-clamp-2 text-fg-muted">{reply.summary ?? reply.snippet}</p> : null}
           <div className="mt-1.5 flex gap-1.5">
-            {reply.prospect.email ? (
+            {reply.on_review_send ? (
+              <Button asChild size="sm" variant="primary">
+                <Link to="/review-send">
+                  <ClipboardCheck /> Open Review & send
+                </Link>
+              </Button>
+            ) : reply.prospect.email ? (
               <Button asChild size="sm" variant="primary">
                 <a href={gmailCompose(reply.prospect.email)} target="_blank" rel="noreferrer">
                   <Mail /> Reply
@@ -124,7 +131,7 @@ const REASONS: Record<string, { label: (d: DealAttention) => string; color: TagC
   next_step_overdue: { label: () => "Next step overdue", color: "red" },
   no_next_step: { label: () => "No next step", color: "amber" },
   stalled: {
-    label: (d) => `Stalled · ${d.days_in_stage}d in stage`,
+    label: (d) => `Over stage limit · ${d.days_in_stage}d in stage`,
     color: "amber",
   },
   no_touch: { label: () => "No touch in 14+ days", color: "gray" },
