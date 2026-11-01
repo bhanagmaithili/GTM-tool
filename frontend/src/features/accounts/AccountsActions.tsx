@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
-import { Download, Ellipsis, History, ListChecks, Plus, RefreshCw, Sparkles, Upload, Users } from "lucide-react";
+import { Download, Ellipsis, History, ListChecks, Plus, RefreshCw, Upload, Users } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import type { TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
@@ -25,7 +25,7 @@ interface Props {
   adminTools?: boolean;
 }
 
-/** Review queues, reassigning from a file, the sourced-prospects export, Recotap and company search: admins only. */
+/** Review queues, reassigning from a file, the sourced-prospects export and Recotap: admins only. */
 function AdminTools({ onReassign }: { onReassign: () => void }) {
   const navigate = useNavigate();
   const refresh = useRefreshAccounts();
@@ -43,35 +43,28 @@ function AdminTools({ onReassign }: { onReassign: () => void }) {
   });
 
   return (
-    <>
-      <Menu>
-        <MenuTrigger asChild>
-          <Button size="sm" variant="ghost" aria-label="More account tools">
-            <Ellipsis />
-          </Button>
-        </MenuTrigger>
-        <MenuContent>
-          <MenuItem onSelect={() => navigate("/accounts/review")}>
-            <ListChecks /> Needs review
-          </MenuItem>
-          <MenuItem onSelect={onReassign}>
-            <Users /> Reassign from a file
-          </MenuItem>
-          <MenuItem disabled={prospects.isPending} onSelect={() => prospects.mutate()}>
-            <Download /> Export sourced prospects
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem disabled={recotap.isPending} onSelect={() => recotap.mutate()}>
-            <RefreshCw /> Sync Recotap intent
-          </MenuItem>
-        </MenuContent>
-      </Menu>
-      <Button asChild size="sm">
-        <Link to="/accounts/find">
-          <Sparkles /> Find companies
-        </Link>
-      </Button>
-    </>
+    <Menu>
+      <MenuTrigger asChild>
+        <Button size="sm" variant="ghost" aria-label="More account tools">
+          <Ellipsis />
+        </Button>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuItem onSelect={() => navigate("/accounts/review")}>
+          <ListChecks /> Needs review
+        </MenuItem>
+        <MenuItem onSelect={onReassign}>
+          <Users /> Reassign from a file
+        </MenuItem>
+        <MenuItem disabled={prospects.isPending} onSelect={() => prospects.mutate()}>
+          <Download /> Export sourced prospects
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem disabled={recotap.isPending} onSelect={() => recotap.mutate()}>
+          <RefreshCw /> Sync Recotap intent
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }
 
@@ -120,7 +113,6 @@ export function AccountsActions({ team, origin, onViewImport, adminTools = true 
       ) : null}
       {showing === "imports" ? (
         <ImportsSheet
-          isAdmin
           origin={origin}
           onClose={close}
           onImport={() => setOpen("import")}

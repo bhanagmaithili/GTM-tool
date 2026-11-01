@@ -1,6 +1,6 @@
 /**
  * A company's details from its LinkedIn page, as the CRM's account fields, and the writes that save them. Values
- * saved from LinkedIn are marked so (source "linkedin"), and the CRM's research leaves them alone.
+ * saved from LinkedIn are marked so (source "linkedin").
  */
 import { getAccount, updateAccount } from "@/shared/api/generated/accounts/accounts";
 import type { AccountListItem, AccountPatch } from "@/shared/api/generated/model";
@@ -69,7 +69,7 @@ async function saveFromLinkedIn(accountId: string, details: Partial<CompanyDetai
   await updateAccount(accountId, { version, ...patch }, { source: "linkedin" });
 }
 
-/** Add the account (the CRM researches it, as any new account), then save what LinkedIn shows about it. */
+/** Add the account, then save what LinkedIn shows about it. */
 export async function addAccountWithDetails(details: CompanyDetails): Promise<string> {
   const batch = await addAccount({ name: details.name.trim(), domain: details.domain?.trim() || null });
   const accountId = batch.meta?.company_id;

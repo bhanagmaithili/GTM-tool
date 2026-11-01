@@ -6,6 +6,6 @@
  */
 
 /**
- * Recotap's intent score, 1-100; None until Recotap scores the account.
+ * Recotap's intent score, 1-100: one input to Intent 1, not its answer. None until Recotap scores the account.
  */
 export type AccountListItemIntentScore = number | null;

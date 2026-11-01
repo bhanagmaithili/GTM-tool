@@ -153,7 +153,7 @@ async def test_a_run_keeps_what_it_can_source_and_fills_only_fields_nobody_typed
     assert len(client.requests) == 2  # the paused turn was continued, not nudged
 
 
-async def test_the_api_starts_one_run_and_reads_it_back(api, db_session):
+async def test_the_api_starts_no_new_run_and_still_reads_the_old_one(api, db_session):
     rep = await make_user(db_session, role="ae", name="Rae Rep")
     account = await make_account(db_session, name="Quiet Co", assigned_to_id=rep)
     token = token_for(rep)
@@ -161,14 +161,10 @@ async def test_the_api_starts_one_run_and_reads_it_back(api, db_session):
     empty = (await api.get(f"/api/v2/accounts/{account}/research", headers=bearer(token))).json()
     assert empty["run"] is None and empty["brief"] is None and empty["sources"] == []
 
-    started = await api.post(f"/api/v2/accounts/{account}/research", headers=bearer(token))
-    assert started.status_code == 202, started.text
-    # No AI key in tests: the background run fails and says why, instead of hanging.
+    refused = await api.post(f"/api/v2/accounts/{account}/research", headers=bearer(token))
+    assert refused.status_code == 410 and "agents" in refused.json()["detail"]
     after = (await api.get(f"/api/v2/accounts/{account}/research", headers=bearer(token))).json()
-    assert after["run"]["status"] == "failed" and "AI" in after["run"]["error"] and after["run"]["requested_by"]["name"] == "Rae Rep"
-
-    outsider = token_for(await make_user(db_session, role="sdr"), "sdr")
-    assert (await api.post(f"/api/v2/accounts/{account}/research", headers=bearer(outsider))).status_code == 403
+    assert after["run"] is None
     assert (await api.get(f"/api/v2/accounts/{uuid.uuid4()}/research", headers=bearer(token))).status_code == 404
 
 

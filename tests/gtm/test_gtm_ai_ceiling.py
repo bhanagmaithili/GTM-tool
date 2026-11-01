@@ -9,7 +9,10 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+from gtm.modules.research import budget
 from gtm.platform import ai
+from gtm.platform.auth import Actor
+from gtm.platform.errors import Forbidden
 from tests.gtm.factories import bearer, make_account, make_user, token_for
 
 
@@ -38,17 +41,17 @@ async def test_the_ceiling_counts_everyones_spend_and_stops_new_work_a_little_sh
     assert await ai.workspace_blocked(db_session, Decimal(0)) is None  # a request already under way may still finish
 
 
-async def test_research_is_refused_for_everyone_once_the_ceiling_is_spent(api, db_session, monkeypatch):
+async def test_research_is_refused_for_everyone_once_the_ceiling_is_spent(db_session, monkeypatch):
     rep = await make_user(db_session, role="ae")
-    account = await make_account(db_session, name="Capped Co", assigned_to_id=rep)
     await _spend(db_session, "4.90")
     _limit(monkeypatch, 5.0)
 
-    refused = await api.post(f"/api/v2/accounts/{account}/research", headers=bearer(token_for(rep)))
-    assert refused.status_code == 403 and "AI budget for the month" in refused.text
+    actor = Actor(user_id=rep, email="rep@beacon.li", name="Rep", role="ae")
+    with pytest.raises(Forbidden, match="AI budget for the month"):
+        await budget.check(db_session, actor)
 
     _limit(monkeypatch, 50.0)
-    assert (await api.post(f"/api/v2/accounts/{account}/research", headers=bearer(token_for(rep)))).status_code == 202
+    await budget.check(db_session, actor)
 
 
 async def test_no_model_request_leaves_once_the_ceiling_is_spent(db_session, monkeypatch):

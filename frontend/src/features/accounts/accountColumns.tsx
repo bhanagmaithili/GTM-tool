@@ -6,8 +6,8 @@ import type { ColumnOption } from "@/shared/lib/columns";
 import { formatNumber, formatRelative } from "@/shared/lib/format";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { ChannelCell } from "@/features/marketing/ChannelCell";
-import { OwnerCell, StatusCell } from "./AccountCells";
-import { INTENT_LABELS, dispositionColor, intentColor, labelFor, tierColor } from "./labels";
+import { FitTag, IntentCell, OwnerCell, StatusCell } from "./AccountCells";
+import { dispositionColor, labelFor } from "./labels";
 
 export interface ColumnContext {
   options: AccountOptions | undefined;
@@ -74,14 +74,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       id: "icp_desc",
       header: "ICP fit",
       enableSorting: true,
-      cell: ({ row: { original: a } }) =>
-        a.icp_score === null ? (
-          <span className="text-fg-subtle">Unscored</span>
-        ) : (
-          <Tag color={tierColor(a.icp_tier)}>
-            {labelFor(ctx.options?.tiers, a.icp_tier) ?? "Scored"} · {a.icp_score}
-          </Tag>
-        ),
+      cell: ({ row: { original: a } }) => <FitTag account={a} />,
     },
     {
       id: "channel",
@@ -93,21 +86,7 @@ export function accountColumns(ctx: ColumnContext): ColumnDef<AccountListItem, u
       id: "intent",
       header: "Intent",
       enableSorting: true,
-      cell: ({ row: { original: a } }) =>
-        a.intent || a.journey_stage ? (
-          <Tooltip content="Recotap's read of their buying intent, and where they are in the journey">
-            <span className="flex flex-col items-start gap-0.5">
-              {a.intent ? (
-                <Tag color={intentColor(a.intent)}>
-                  {INTENT_LABELS[a.intent]} · {a.intent_score}
-                </Tag>
-              ) : null}
-              {a.journey_stage ? <span className="text-xs text-fg-muted">{a.journey_stage}</span> : null}
-            </span>
-          </Tooltip>
-        ) : (
-          <span className="text-fg-subtle">—</span>
-        ),
+      cell: ({ row: { original: a } }) => <IntentCell account={a} />,
     },
     {
       id: "status",

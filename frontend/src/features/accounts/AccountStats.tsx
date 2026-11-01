@@ -23,31 +23,41 @@ interface Stat {
 
 const STATS: Stat[] = [
   {
-    key: "hot",
-    label: "Hot fit",
-    hint: "ICP fit score 75 or more",
-    dot: "bg-tag-orange-fg",
-    isActive: (s) => s.tier.length === 1 && s.tier[0] === "hot",
-    apply: { tier: ["hot"] },
-    clear: { tier: [] },
+    key: "tier_a",
+    label: "Tier A",
+    hint: "Sourcing 1 put them in tier A: strong fit and intent",
+    dot: "bg-tag-green-fg",
+    isActive: (s) => s.fit.join() === "A",
+    apply: { fit: ["A"] },
+    clear: { fit: [] },
   },
   {
-    key: "warm",
-    label: "Warm fit",
-    hint: "ICP fit score 50 to 74",
-    dot: "bg-tag-amber-fg",
-    isActive: (s) => s.tier.length === 1 && s.tier[0] === "warm",
-    apply: { tier: ["warm"] },
-    clear: { tier: [] },
+    key: "tier_b",
+    label: "Tier B",
+    hint: "Sourcing 1 put them in tier B",
+    dot: "bg-tag-blue-fg",
+    isActive: (s) => s.fit.join() === "B",
+    apply: { fit: ["B"] },
+    clear: { fit: [] },
+  },
+  {
+    key: "intent_high",
+    label: "High intent",
+    hint: "Intent 1's latest score is 6 or more",
+    dot: "bg-tag-red-fg",
+    isActive: (s) => s.agent_intent.join() === "high",
+    apply: { agent_intent: ["high"] },
+    clear: { agent_intent: [] },
   },
   {
     key: "intent_hot",
-    label: "Hot intent",
-    hint: "Recotap sees them researching the problem now (ads, website, G2, Bombora)",
-    dot: "bg-tag-red-fg",
+    label: "Recotap hot",
+    hint: "Recotap sees them researching the problem now (ads, website, G2, Bombora). It's one input to Intent 1.",
+    dot: "bg-tag-orange-fg",
     isActive: (s) => s.intent.join() === "hot",
     apply: { intent: ["hot"] },
     clear: { intent: [] },
+    hideWhenZero: true,
   },
   {
     key: "engaged",
@@ -68,51 +78,14 @@ const STATS: Stat[] = [
     clear: { touched: "" },
   },
   {
-    key: "researched",
-    label: "Researched",
-    hint: "The AI research has run: thesis, why now and buying signals are filled in",
-    dot: "bg-tag-purple-fg",
-    isActive: (s) => s.researched === "true",
-    apply: { researched: "true" },
-    clear: { researched: "" },
-  },
-  {
-    key: "target",
-    label: "Target",
-    hint: "Verdict Target: the AI research's, or the one in the imported file",
-    dot: "bg-tag-green-fg",
-    isActive: (s) => s.verdict.join() === "target",
-    apply: { verdict: ["target"] },
-    clear: { verdict: [] },
-  },
-  {
-    key: "watch",
-    label: "Watch",
-    hint: "Verdict Watch: not a target yet, worth keeping an eye on",
-    dot: "bg-tag-amber-fg",
-    isActive: (s) => s.verdict.join() === "watch",
-    apply: { verdict: ["watch"] },
-    clear: { verdict: [] },
-    hideWhenZero: true,
-  },
-  {
     key: "unresolved_domains",
     label: "No real domain",
-    hint: "Still on a placeholder domain: add the real website so enrichment and prospect matching work",
+    hint: "Still on a placeholder domain: add the real website so prospect matching works",
     dot: "bg-tag-red-fg",
     isActive: (s) => s.unresolved === "true",
     apply: { unresolved: "true" },
     clear: { unresolved: "" },
     hideWhenZero: true,
-  },
-  {
-    key: "unenriched",
-    label: "Not enriched",
-    hint: "Never enriched from a data provider. Select them and choose Enrich.",
-    dot: "bg-tag-gray-fg",
-    isActive: (s) => s.enriched === "false",
-    apply: { enriched: "false" },
-    clear: { enriched: "" },
   },
 ];
 
@@ -124,14 +97,14 @@ interface Props {
   actions?: ReactNode;
 }
 
-/** Recotap's journey stages over the filtered list; shown once Recotap has staged any of them. */
+/** Recotap's journey stages over the filtered list, an input to Intent 1; shown once Recotap has staged any of them. */
 function JourneyStrip({ summary, state, update }: Omit<Props, "actions">) {
   const stages = summary?.journey ?? [];
   if (!stages.some((stage) => stage.count)) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5 border-b border-line px-4 py-1.5 text-sm md:px-6">
       <Tooltip content="Where each account is in its buying journey: a live deal's stage, or Recotap's read of their intent">
-        <span className="mr-2 text-fg-muted">Journey</span>
+        <span className="mr-2 text-fg-muted">Recotap journey</span>
       </Tooltip>
       {stages.map(({ stage, count }, index) => {
         const active = state.journey.length === 1 && state.journey[0] === stage;

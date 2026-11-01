@@ -54,6 +54,11 @@ class Conflict(Problem):
     title = "Conflict"
 
 
+class Gone(Problem):
+    status = 410
+    title = "This has moved"
+
+
 class Unprocessable(Problem):
     status = 422
     title = "Invalid request"

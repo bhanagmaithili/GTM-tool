@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts import repo, summary
+from gtm.modules.accounts.agents import sourcing_facts, sourcing_marks
 from gtm.modules.accounts.icp import Firmographics, score
 from gtm.modules.accounts.marketing import is_shared, may_edit
 from gtm.modules.accounts.models import AccountRecord, AccountStatusChange, SourcingBatch
@@ -44,16 +45,22 @@ def _person(user: UserRecord | None) -> PersonRef | None:
 
 def _list_item(row: ListRow) -> AccountListItem:
     account = row.account
+    facts = sourcing_facts(row.agents)
     return AccountListItem(
         id=account.id,
         name=account.name,
         domain=account.domain,
         domain_unresolved=account.domain.endswith(UNRESOLVED_DOMAIN_SUFFIX),
-        industry=account.industry,
-        headquarters=account.headquarters,
-        employee_count=account.employee_count,
-        funding_stage=account.funding_stage,
+        industry=account.industry or facts["industry"],
+        headquarters=account.headquarters or facts["headquarters"],
+        employee_count=account.employee_count if account.employee_count is not None else facts["employee_count"],
+        funding_stage=account.funding_stage or facts["funding_stage"],
         icp_score=account.icp_score,
+        sourcing_tier=row.agents.tier,
+        sourcing_fit=row.agents.fit,
+        agent_intent_score=row.agents.intent_score,
+        agent_intent_trend=row.agents.intent_trend,
+        high_intent_title=row.agents.alert_title,
         icp_tier=account.icp_tier,
         account_status=account.account_status,
         disposition=account.disposition,
@@ -145,7 +152,8 @@ async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDe
         raise NotFound("This account doesn't exist or was deleted.")
     account, owner, sdr = found
     prospects, deals = await repo.counts_for(session, account_id)
-    base = _list_item(ListRow(account, owner, sdr, prospects, *await repo.signals_for(session, account_id))).model_dump()
+    row = ListRow(account, owner, sdr, prospects, *await repo.signals_for(session, account_id))
+    base = _list_item(row).model_dump()
     pair = [account.marketing_ae_id, account.marketing_sdr_id] if is_shared(account) else []
     people = {u.id: u for u in await session.scalars(select(UserRecord).where(UserRecord.id.in_([i for i in pair if i])))} if any(pair) else {}
     return AccountDetail(
@@ -170,7 +178,7 @@ async def get_account(session: AsyncSession, account_id: uuid.UUID) -> AccountDe
         use_case=[str(u) for u in account.use_case or []],
         created_by_name=account.created_by_name,
         deal_count=deals,
-        provenance=provenance_of(account),
+        provenance={**sourcing_marks(account, row.agents), **provenance_of(account)},
         version=account.version,
     )
 

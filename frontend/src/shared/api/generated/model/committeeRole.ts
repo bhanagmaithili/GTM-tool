@@ -8,7 +8,7 @@ import type { CommitteeRoleHint } from './committeeRoleHint';
 import type { CommitteeMember } from './committeeMember';
 
 /**
- * One buying role from the workspace's persona picklist, with the account's prospects in it.
+ * One buying role, as Prospecting 1 sets it or else from the persona picklist, with the account's prospects in it.
  */
 export interface CommitteeRole {
   hint: CommitteeRoleHint;

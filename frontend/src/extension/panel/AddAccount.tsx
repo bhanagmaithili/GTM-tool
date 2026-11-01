@@ -37,7 +37,7 @@ interface AddProps {
   onAdded: () => void;
 }
 
-/** Not in the CRM: add the company as an account with what its LinkedIn page shows; the CRM researches the rest. */
+/** Not in the CRM: add the company as an account with what its LinkedIn page shows. */
 export function AddAccount({ context, tabId, onAdded }: AddProps) {
   // A company page brings its About tab's details; a website brings its own domain.
   const captured: CompanyDetails =
@@ -50,7 +50,7 @@ export function AddAccount({ context, tabId, onAdded }: AddProps) {
     setSaving(true);
     try {
       await addAccountWithDetails({ ...captured, name: draft.name.trim(), domain: draft.domain.trim() || undefined });
-      toast.success(`${draft.name.trim()} added. The CRM is researching the rest.`);
+      toast.success(`${draft.name.trim()} added.`);
       onAdded();
     } catch (error) {
       toast.error(isApiError(error) ? error.message : error instanceof Error ? error.message : "It wasn't added. Try again.");
@@ -63,7 +63,7 @@ export function AddAccount({ context, tabId, onAdded }: AddProps) {
       <Field label="Company">
         <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
       </Field>
-      <Field label="Website" hint="New accounts are researched like an import, which uses data credits.">
+      <Field label="Website" hint="Prospects match the account by this domain.">
         <Input value={draft.domain} onChange={(e) => setDraft({ ...draft, domain: e.target.value })} placeholder="acme.com" />
       </Field>
       <Captured details={captured} />

@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { ListAccountsSort } from './listAccountsSort';
+import type { ListAccountsFitItem } from './listAccountsFitItem';
+import type { ListAccountsAgentIntentItem } from './listAccountsAgentIntentItem';
 import type { ListAccountsIntentItem } from './listAccountsIntentItem';
 import type { ListAccountsHqItem } from './listAccountsHqItem';
 import type { ListAccountsVerdictItem } from './listAccountsVerdictItem';
@@ -27,6 +29,17 @@ channel?: string[];
 origin?: 'marketing' | 'all' | null;
 batch_id?: string | null;
 enriched?: boolean | null;
+/**
+ * Sourcing 1's tier.
+ */
+fit?: ListAccountsFitItem[];
+/**
+ * Intent 1's latest score: high is 6 or more; __empty__ = not checked.
+ */
+agent_intent?: ListAccountsAgentIntentItem[];
+/**
+ * Recotap's intent level.
+ */
 intent?: ListAccountsIntentItem[];
 journey?: string[];
 touched?: 'never' | 'quiet' | 'recent' | null;

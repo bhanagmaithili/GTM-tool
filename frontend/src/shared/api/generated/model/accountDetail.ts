@@ -7,6 +7,8 @@
 import type { AccountDetailAccountStatus } from './accountDetailAccountStatus';
 import type { AccountDetailAccountStatusReason } from './accountDetailAccountStatusReason';
 import type { AccountDetailAccountThesis } from './accountDetailAccountThesis';
+import type { AccountDetailAgentIntentScore } from './accountDetailAgentIntentScore';
+import type { AccountDetailAgentIntentTrend } from './accountDetailAgentIntentTrend';
 import type { AccountDetailBeaconAngle } from './accountDetailBeaconAngle';
 import type { AccountDetailCreatedByName } from './accountDetailCreatedByName';
 import type { AccountDetailDescription } from './accountDetailDescription';
@@ -15,6 +17,7 @@ import type { AccountDetailEmployeeCount } from './accountDetailEmployeeCount';
 import type { AccountDetailEnrichedAt } from './accountDetailEnrichedAt';
 import type { AccountDetailFundingStage } from './accountDetailFundingStage';
 import type { AccountDetailHeadquarters } from './accountDetailHeadquarters';
+import type { AccountDetailHighIntentTitle } from './accountDetailHighIntentTitle';
 import type { AccountDetailIcpScore } from './accountDetailIcpScore';
 import type { AccountDetailIcpTier } from './accountDetailIcpTier';
 import type { AccountDetailIndustry } from './accountDetailIndustry';
@@ -36,6 +39,8 @@ import type { AccountDetailRecommendedOutreachLane } from './accountDetailRecomm
 import type { AccountDetailRegion } from './accountDetailRegion';
 import type { AccountDetailRepFeedback } from './accountDetailRepFeedback';
 import type { AccountDetailSdr } from './accountDetailSdr';
+import type { AccountDetailSourcingFit } from './accountDetailSourcingFit';
+import type { AccountDetailSourcingTier } from './accountDetailSourcingTier';
 import type { AccountDetailStrategicInvestors } from './accountDetailStrategicInvestors';
 import type { AccountDetailVcInvestors } from './accountDetailVcInvestors';
 import type { AccountDetailVertical } from './accountDetailVertical';
@@ -46,6 +51,9 @@ export interface AccountDetail {
   account_status_reason: AccountDetailAccountStatusReason;
   account_thesis: AccountDetailAccountThesis;
   additional_domains: string[];
+  /** Intent 1's latest score, 0-10; 6 or more is high intent. None until it has checked the account. */
+  agent_intent_score: AccountDetailAgentIntentScore;
+  agent_intent_trend: AccountDetailAgentIntentTrend;
   beacon_angle: AccountDetailBeaconAngle;
   created_at: string;
   created_by_name: AccountDetailCreatedByName;
@@ -61,12 +69,15 @@ export interface AccountDetail {
   headquarters: AccountDetailHeadquarters;
   /** The migration's prospecting is holding it until its rep's data is in (spec 31.17). */
   held_for_rep_data?: boolean;
+  /** The open high-intent alert on the account, if there is one. */
+  high_intent_title: AccountDetailHighIntentTitle;
+  /** The old scorer's fit, 0-100. Sourcing 1's fit is sourcing_fit. */
   icp_score: AccountDetailIcpScore;
   icp_tier: AccountDetailIcpTier;
   id: string;
   industry: AccountDetailIndustry;
   intent: AccountDetailIntent;
-  /** Recotap's intent score, 1-100; None until Recotap scores the account. */
+  /** Recotap's intent score, 1-100: one input to Intent 1, not its answer. None until Recotap scores the account. */
   intent_score: AccountDetailIntentScore;
   /** Recotap journey stage (a live deal's stage first). */
   journey_stage: AccountDetailJourneyStage;
@@ -95,6 +106,10 @@ export interface AccountDetail {
   sdr: AccountDetailSdr;
   /** A regular account that is also in Marketing Inbound, where its own marketing AE and SDR work it. */
   shared: boolean;
+  /** Sourcing 1's ICP fit, 0-10. */
+  sourcing_fit: AccountDetailSourcingFit;
+  /** Sourcing 1's tier, A, B or C, from its latest run on the account. */
+  sourcing_tier: AccountDetailSourcingTier;
   strategic_investors: AccountDetailStrategicInvestors;
   tech_stack: string[];
   updated_at: string;

@@ -9,7 +9,7 @@ interface Range {
   pmax: string;
 }
 
-// Coverage at a glance: nobody yet (go find people), thin, working, well covered.
+// Coverage at a glance: nobody yet, thin, working, well covered.
 const PRESETS: (Range & { label: string })[] = [
   { label: "None yet", pmin: "", pmax: "0" },
   { label: "1 to 3", pmin: "1", pmax: "3" },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { coverage, memberTouches, roleSearch } from "./committee";
+import { coverage, memberTouches } from "./committee";
 
 const role = (persona: string, people = 0) => ({
   persona,
@@ -15,11 +15,6 @@ describe("buying committee", () => {
   it("counts the named roles that have someone, leaving out the unknown bucket", () => {
     const committee = [role("economic_buyer", 1), role("champion"), role("technical_evaluator", 2), role("unknown", 5)];
     expect(coverage({ committee, missing_roles: ["champion"] })).toEqual({ covered: 2, total: 3 });
-  });
-
-  it("suggests a starting search per role, and falls back to the role's name", () => {
-    expect(roleSearch({ persona: "economic_buyer", label: "Economic Buyer" }).seniorities).toContain("c_suite");
-    expect(roleSearch({ persona: "procurement", label: "Procurement" })).toEqual({ keywords: "Procurement" });
   });
 
   it("reads a person's touches on both sides, and nothing for someone untouched", () => {

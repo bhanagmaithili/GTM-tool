@@ -26,7 +26,6 @@ import { AccountTimeline } from "./AccountTimeline";
 import { EditAccountDialog } from "./EditAccountDialog";
 import { StatusDialog } from "./StatusDialog";
 import { useAccountPatch } from "./useAccountPatch";
-import { useResearchAccount } from "./useResearchAccount";
 
 const TABS = ["overview", "activity", "meetings", "prospects", "deals", "tasks", "history"] as const;
 type Tab = (typeof TABS)[number];
@@ -47,7 +46,6 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
   const [changingStatus, setChangingStatus] = useState(false);
   const [dialog, setDialog] = useState<AccountDialog | null>(null);
   const save = useAccountPatch(account);
-  const research = useResearchAccount(account.id);
 
   const isAdmin = Boolean(me?.is_admin && !me.impersonated_by);
   // The server's rules (access.ts): its owners or an admin edit it, and the marketing role works Marketing Inbound's accounts.
@@ -77,7 +75,6 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
         backTo={backTo}
         onChangeStatus={() => setChangingStatus(true)}
         onEditAll={() => setEditingAll(true)}
-        onResearch={() => research.mutate()}
         onDialog={setDialog}
       />
       <div className="flex flex-1 flex-col lg:flex-row">
@@ -104,8 +101,6 @@ function AccountRecord({ account, options, team, me, backTo }: RecordProps) {
                 canWriteBrief={Boolean(me && !me.impersonated_by)}
                 save={save}
                 openTab={openTab}
-                onResearch={() => research.mutate()}
-                researching={research.isPending}
               />
             </TabsContent>
             <TabsContent value="activity" className="flex flex-col gap-4 py-5">

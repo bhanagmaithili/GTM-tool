@@ -6,4 +6,7 @@
  */
 import type { RecotapIntent } from './recotapIntent';
 
+/**
+ * An input to Intent 1, not its answer.
+ */
 export type AccountSignalsRecotap = RecotapIntent | null;

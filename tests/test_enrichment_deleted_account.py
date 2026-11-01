@@ -1,38 +1,32 @@
-"""Enrichment is not queued for a soft-deleted account (paid Apollo/Hunter calls
-on an account nobody can see)."""
-from datetime import datetime
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+"""Company enrichment is retired: the route refuses and a task already queued spends nothing."""
+from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 
 import app.tasks.enrichment as enrichment_tasks
 from app.api.v1.endpoints import enrichment
-from app.core.exceptions import NotFoundError
-from app.models.company import Company
 
 
-async def test_deleted_account_is_not_enriched(monkeypatch):
-    company = Company(id=uuid4(), name="Gone", domain="gone.com", deleted_at=datetime(2026, 10, 1))
-    monkeypatch.setattr(enrichment.CompanyRepository, "get_or_raise", AsyncMock(return_value=company))
+async def test_the_route_refuses_and_queues_nothing(monkeypatch):
     delay = MagicMock()
     monkeypatch.setattr(enrichment_tasks.enrich_company_task, "delay", delay)
 
-    with pytest.raises(NotFoundError):
-        await enrichment.trigger_company_enrichment(company.id, SimpleNamespace(), SimpleNamespace())
+    with pytest.raises(HTTPException) as refused:
+        await enrichment.trigger_company_enrichment(uuid4(), object())
+
+    assert refused.value.status_code == 410
     delay.assert_not_called()
 
 
-async def test_live_account_is_queued(monkeypatch):
-    company = Company(id=uuid4(), name="Acme", domain="acme.com")
-    monkeypatch.setattr(enrichment.CompanyRepository, "get_or_raise", AsyncMock(return_value=company))
-    delay = MagicMock(return_value=SimpleNamespace(id="task-1"))
-    monkeypatch.setattr(enrichment_tasks.enrich_company_task, "delay", delay)
+@pytest.mark.parametrize("name", ["enrich_company_task", "re_enrich_company_task", "icp_research_batch_task", "icp_research_free_task", "icp_research_single_task"])
+def test_a_queued_paid_task_does_nothing(monkeypatch, name):
+    """An old task, or an open system task someone accepts, must not reach Apollo, Hunter or Claude."""
+    ran = MagicMock()
+    monkeypatch.setattr(enrichment_tasks, "_run_async", ran)
 
-    requester = uuid4()
-    result = await enrichment.trigger_company_enrichment(company.id, SimpleNamespace(), SimpleNamespace(id=requester))
+    result = getattr(enrichment_tasks, name).run(str(uuid4()))
 
-    assert result["task_id"] == "task-1"
-    # The worker credits the enrichment to whoever asked for it, as the request itself would be.
-    delay.assert_called_once_with(str(company.id), requested_by=str(requester))
+    assert result["status"] == "retired"
+    ran.assert_not_called()

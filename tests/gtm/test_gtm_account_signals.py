@@ -1,4 +1,4 @@
-"""Account signals: Recotap intent and journey on the list and the record, news, research, warm intros, notes and the Zippy ID."""
+"""Account signals: Recotap intent and journey on the list and the record, warm intros, notes and the Zippy ID."""
 from __future__ import annotations
 
 import uuid
@@ -51,15 +51,10 @@ async def test_the_list_reads_recotap_intent_journey_and_the_last_touch(api, db_
     assert {row["stage"]: row["count"] for row in summary["journey"]}["Opportunity"] == 1
 
 
-async def test_signals_bring_recotap_news_research_and_warm_intros_together(api, db_session):
+async def test_signals_bring_recotap_and_warm_intros_together(api, db_session):
     token = token_for(await make_user(db_session))
     account = await make_account(db_session, name="Intro Co")
-    await db_session.execute(
-        text("UPDATE companies SET intent_signals = CAST(:signals AS jsonb) WHERE id = :id"),
-        {"id": account, "signals": '{"generated_signals": {"positive": [{"label": "PS hiring", "value": "Hiring 12 implementation consultants"}], "negative": []}, "generated_classification": "Target"}'},
-    )
     await _recotap(db_session, account, score=74, journey_stage="Consideration", website_intent_score=61, g2_intent_score=12, source="seed")
-    await insert_row(db_session, "signals", company_id=account, signal_type="funding", source="google_news", title="Intro Co raises Series C", url="https://news.example/c")
     cfo = await make_prospect(db_session, account, first_name="Cara", last_name="Fin", title="CFO")
     angel = await insert_row(db_session, "angel_investors", name="Ada Angel", current_role="Partner", current_company="Seed Fund")
     await insert_row(db_session, "angel_mappings", contact_id=cfo, company_id=account, angel_investor_id=angel, strength=4, rank=1, connection_path="Board seat together")
@@ -70,9 +65,6 @@ async def test_signals_bring_recotap_news_research_and_warm_intros_together(api,
         "score": 74, "engagement": "hot", "journey_stage": "Consideration", "journey_source": "recotap", "recotap_stage": "Consideration",
         "icp_fit": None, "website": 61, "g2": 12, "bombora": None, "advertising": None, "last_activity_at": None, "synced_at": None, "sample": True,
     }  # fmt: skip
-    assert [news["title"] for news in body["news"]] == ["Intro Co raises Series C"]
-    assert body["research"]["positive"] == [{"label": "PS hiring", "detail": "Hiring 12 implementation consultants"}]
-    assert body["research"]["classification"] == "Target"
     intro = body["warm_intros"][0]
     assert (intro["through"], intro["through_role"], intro["to"]["name"], intro["strength"]) == ("Ada Angel", "Partner at Seed Fund", "Cara Fin", 4)
 

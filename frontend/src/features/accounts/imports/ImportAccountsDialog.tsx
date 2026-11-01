@@ -24,7 +24,7 @@ export function ImportAccountsDialog({ onClose, onImported, origin }: Props) {
     mutationFn: (picked: File) => uploadAccounts(picked, origin),
     onSuccess: (batch) => {
       toast.success(`Importing ${batch.total_rows} row${batch.total_rows === 1 ? "" : "s"} from ${batch.filename}`, {
-        description: batch.requires_confirmation ? "Some rows aren't Target verdicts: review them before research starts." : "New accounts are researched in the background.",
+        description: "New accounts are saved as they are in the file.",
       });
       onImported(batch);
     },
@@ -36,7 +36,7 @@ export function ImportAccountsDialog({ onClose, onImported, origin }: Props) {
       open
       onOpenChange={(open) => !open && onClose()}
       title={origin === "marketing" ? "Import Marketing Inbound accounts" : "Import accounts"}
-      description="Accounts already in the CRM are skipped. Each new account is researched with Apollo, Hunter and Claude, which uses credits; a file with non-Target verdicts waits for your go-ahead first."
+      description="Accounts already in the CRM are skipped. New accounts are saved as they are in the file, and no research or lookups run on them."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>

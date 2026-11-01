@@ -1,23 +1,21 @@
-"""Why an account might be ready: Recotap intent, news, the AI research's signals and warm intros.
+"""Why an account might be ready: Intent 1's read, the Recotap activity that feeds it, and warm intros.
 
 Recotap scores accounts 0-100 from ad, website, G2 and Bombora activity (0 means
 "not scored yet", not "no intent"). An account can carry more than one Recotap
 row (one per domain); they merge as the classic app merges them: the highest
 score, and the furthest journey stage, where the stage derived from a live deal
-wins over Recotap's own. News comes from Google News (free); the research
-signals from the ICP research run (web search and Claude); warm intros from the
-angel investor mappings.
+wins over Recotap's own. Warm intros come from the angel investor mappings.
 """
 from __future__ import annotations
 
 import uuid
-from typing import Any
 
 from sqlalchemy import Integer, String, column, func, select, table
-from sqlalchemy.dialects.postgresql import JSONB, UUID, array
+from sqlalchemy.dialects.postgresql import UUID, array
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gtm.modules.accounts.schemas import AccountSignals, NewsSignal, RecotapIntent, ResearchSignal, ResearchSignals, WarmIntro, WarmIntroPerson
+from gtm.modules.accounts.agents import account_intent
+from gtm.modules.accounts.schemas import AccountSignals, RecotapIntent, WarmIntro, WarmIntroPerson
 from gtm.modules.accounts.vocabulary import JOURNEY_STAGES, engagement_of
 from gtm.platform.errors import NotFound
 
@@ -26,11 +24,7 @@ _recotap = table(
     column("score", Integer), column("icp_fit", String), column("advertising_activity_score", Integer), column("website_intent_score", Integer),
     column("g2_intent_score", Integer), column("bombora_intent_score", Integer), column("last_account_date"), column("pulled_at"), column("source", String),
 )  # fmt: skip
-_signals = table(
-    "signals", column("id", UUID), column("company_id", UUID), column("signal_type", String), column("source", String), column("title", String),
-    column("url", String), column("summary", String), column("published_at"), column("created_at"),
-)  # fmt: skip
-_companies = table("companies", column("id", UUID), column("intent_signals", JSONB), column("deleted_at"))
+_companies = table("companies", column("id", UUID), column("domain", String), column("deleted_at"))
 _angels = table("angel_investors", column("id", UUID), column("name", String), column("current_role", String), column("current_company", String), column("linkedin_url", String))
 _mappings = table(
     "angel_mappings", column("id", UUID), column("contact_id", UUID), column("company_id", UUID), column("angel_investor_id", UUID), column("strength", Integer),
@@ -38,7 +32,6 @@ _mappings = table(
 )  # fmt: skip
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name", String), column("last_name", String), column("title", String))
 
-NEWS_SHOWN = 8
 _STAGES = array(JOURNEY_STAGES)
 
 
@@ -88,31 +81,6 @@ async def _recotap_intent(session: AsyncSession, account_id: uuid.UUID) -> Recot
     )
 
 
-def _research(intent_signals: Any) -> ResearchSignals | None:
-    """The latest research run's signals (or the imported analyst's when it hasn't run)."""
-    if not isinstance(intent_signals, dict):
-        return None
-    found = intent_signals.get("generated_signals") or intent_signals.get("uploaded_signals") or {}
-
-    def read(items: Any) -> list[ResearchSignal]:
-        return [
-            ResearchSignal(label=str(item.get("label") or item.get("key") or "Signal"), detail=str(item["value"]))
-            for item in items if isinstance(item, dict) and item.get("value")
-        ] if isinstance(items, list) else []  # fmt: skip
-
-    positive, negative = read(found.get("positive")), read(found.get("negative"))
-    classification = intent_signals.get("generated_classification") or intent_signals.get("uploaded_classification")
-    if not (positive or negative or classification):
-        return None
-    return ResearchSignals(
-        positive=positive,
-        negative=negative,
-        classification=classification,
-        confidence=intent_signals.get("generated_confidence") or intent_signals.get("uploaded_confidence"),
-        evidence=intent_signals.get("research_evidence_level"),
-    )
-
-
 async def _warm_intros(session: AsyncSession, account_id: uuid.UUID) -> list[WarmIntro]:
     m, a, c = _mappings, _angels, _contacts
     rows = (
@@ -141,21 +109,11 @@ async def _warm_intros(session: AsyncSession, account_id: uuid.UUID) -> list[War
 
 
 async def account_signals(session: AsyncSession, account_id: uuid.UUID) -> AccountSignals:
-    company = (await session.execute(select(_companies.c.intent_signals).where(_companies.c.id == account_id, _companies.c.deleted_at.is_(None)))).first()
-    if company is None:
+    domain = await session.scalar(select(_companies.c.domain).where(_companies.c.id == account_id, _companies.c.deleted_at.is_(None)))
+    if domain is None:
         raise NotFound("This account doesn't exist or was deleted.")
-    s = _signals
-    news = (
-        await session.execute(
-            select(s).where(s.c.company_id == account_id).order_by(func.coalesce(s.c.published_at, s.c.created_at).desc()).limit(NEWS_SHOWN)
-        )
-    ).all()
     return AccountSignals(
+        intent=await account_intent(session, account_id, domain),
         recotap=await _recotap_intent(session, account_id),
-        news=[
-            NewsSignal(id=row.id, kind=row.signal_type, source=row.source, title=row.title, url=row.url, summary=row.summary, published_at=row.published_at or row.created_at)
-            for row in news
-        ],
-        research=_research(company.intent_signals),
         warm_intros=await _warm_intros(session, account_id),
     )

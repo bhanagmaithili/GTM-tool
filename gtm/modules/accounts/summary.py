@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from gtm.modules.accounts.agents import HIGH_INTENT, LATEST_SCORE, LATEST_SOURCING
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.facets import researched_expr, verdict_expr
 from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
@@ -66,7 +67,21 @@ async def summarize(session: AsyncSession, filters: AccountFilters) -> dict:
         "target": target,
         "watch": watch,
         **await _recotap_counts(session, filters),
+        **await _agent_counts(session, filters),
     }
+
+
+async def _agent_counts(session: AsyncSession, filters: AccountFilters) -> dict:
+    by_fit = _filtered(replace(filters, fit=())).subquery()
+    tier = LATEST_SOURCING.c.tier
+    tier_a, tier_b = (
+        await session.execute(select(_n(tier == "A"), _n(tier == "B")).select_from(by_fit.outerjoin(LATEST_SOURCING, LATEST_SOURCING.c.company_id == by_fit.c.id)))
+    ).one()
+    by_intent = _filtered(replace(filters, agent_intent=())).subquery()
+    high = await session.scalar(
+        select(_n(LATEST_SCORE.c.score >= HIGH_INTENT)).select_from(by_intent.outerjoin(LATEST_SCORE, LATEST_SCORE.c.domain == func.lower(by_intent.c.domain)))
+    )
+    return {"tier_a": int(tier_a or 0), "tier_b": int(tier_b or 0), "intent_high": int(high or 0)}
 
 
 async def _recotap_counts(session: AsyncSession, filters: AccountFilters) -> dict:
