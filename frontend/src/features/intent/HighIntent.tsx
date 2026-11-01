@@ -157,7 +157,7 @@ export function Blinker({ dealId, title, kind, blinking = true, withTitle = fals
   return (
     <>
       <Tooltip content={title || "High intent"}>
-        <button type="button" onClick={click} aria-label={`High intent: ${title || "see the alert"}`} className="-m-1 inline-flex min-w-0 items-center gap-1.5 rounded-sm p-1 text-xs text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <button type="button" onClick={click} aria-label={`High intent: ${title || "see the alert"}`} className="-m-2 inline-flex min-w-0 items-center gap-1.5 rounded-sm p-2 text-xs text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           <span aria-hidden className="relative inline-flex size-2.5 shrink-0">
             {blinking ? <span data-testid="blink" className={cn("absolute inline-flex size-full rounded-full opacity-70 motion-safe:animate-ping", color)} /> : null}
             <span className={cn("relative inline-flex size-2.5 rounded-full", color)} />
