@@ -32,9 +32,9 @@ function brief(item: Meeting) {
 }
 
 describe("Today's meetings", () => {
-  it("opens the Deal Assistant's brief on the deal", () => {
+  it("opens the Deal Assistant's brief on the meeting's own page", () => {
     brief(meeting({ has_brief: true, deal: { id: "d1", name: "Acme - Beacon" } }));
-    expect(screen.getByRole("link", { name: /Read the brief/ }).getAttribute("href")).toBe("/deals/d1?tab=cycle");
+    expect(screen.getByRole("link", { name: /Read the brief/ }).getAttribute("href")).toBe("/meetings/m1");
   });
 
   it("offers prep on the meeting page while there's no brief", () => {

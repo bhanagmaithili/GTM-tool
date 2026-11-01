@@ -29,12 +29,14 @@ def meeting_url(meeting_id: uuid.UUID | str) -> str:
     return events.crm_url(f"/meetings/{meeting_id}")
 
 
-async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal_id: uuid.UUID | None, now: datetime, *, dedupe: str | None = None) -> bool:
+async def bell(session: AsyncSession, user_id: uuid.UUID | None, kind: str, title: str, body: str, deal_id: uuid.UUID | None, now: datetime, *, dedupe: str | None = None, meeting_id: uuid.UUID | str | None = None) -> bool:
     if user_id is None:
         return False
     if dedupe and await session.scalar(select(_bell.c.id).where(_bell.c.user_id == user_id, _bell.c.dedup_key == dedupe).limit(1)):
         return False
     payload: dict[str, Any] = {"deal_id": str(deal_id)} if deal_id else {}
+    if meeting_id:
+        payload["meeting_id"] = str(meeting_id)
     await session.execute(_bell.insert().values(id=uuid.uuid4(), user_id=user_id, type=kind, title=title[:300], body=body, action_payload=payload, dedup_key=dedupe, created_at=now, updated_at=now))
     return True
 

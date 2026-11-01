@@ -32,6 +32,22 @@ async def _note(db, user, kind: str, title: str, payload: dict | None = None, **
     return str(await insert_row(db, "notifications", user_id=user, type=kind, title=title, action_payload=json.dumps(payload) if payload else None, **columns))
 
 
+async def test_a_brief_opens_on_its_meeting_and_stays_filed_under_the_deal(api, db_session):
+    me = await make_user(db_session, role="ae")
+    account = await make_account(db_session, name="Acme", domain="acme.example")
+    deal = await make_deal(db_session, account, name="Acme - Beacon")
+    meeting = "ebe60d94-4eeb-4f0d-97d7-7c9fbcd7269a"
+    new = await _note(db_session, me, "deal_brief_ready", "Brief ready", {"deal_id": str(deal), "meeting_id": meeting})
+    old = await _note(db_session, me, "deal_brief_ready", "Brief ready, from before meetings were linked", {"deal_id": str(deal)})
+    garbled = await _note(db_session, me, "deal_brief_ready", "Brief ready, with a bad id", {"deal_id": str(deal), "meeting_id": "not-an-id"})
+
+    items = {item["id"]: item for item in (await api.get("/api/v2/inbox?box=action", headers=bearer(token_for(me, "ae")))).json()["items"]}
+
+    assert items[new]["link"] == f"/meetings/{meeting}"
+    assert items[old]["link"] == items[garbled]["link"] == f"/deals/{deal}"
+    assert all(item["record"]["type"] == "deal" and item["record"]["id"] == str(deal) for item in items.values())
+
+
 async def test_the_inbox_splits_what_needs_you_from_news_and_snoozes_and_finishes_items(api, db_session):
     me = await make_user(db_session, role="ae", name="Pravalika")
     other = token_for(await make_user(db_session, role="ae"), "ae")

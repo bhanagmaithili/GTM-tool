@@ -18,6 +18,7 @@ from sqlalchemy import DateTime, String, Text, and_, case, column, func, or_, se
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.dealcycle.vocabulary import BELL_BRIEF
 from gtm.modules.inbox.kinds import kind_of, kinds_in
 from gtm.modules.inbox.schemas import InboxBox, InboxCounts, InboxItem, InboxPage, InboxRecord
 
@@ -91,6 +92,9 @@ def _link(row: Any, ref: tuple[str, uuid.UUID, str] | None) -> str | None:
     if row.type == SUGGEST_DEAL:
         return None
     payload = row.action_payload if isinstance(row.action_payload, dict) else {}
+    # A brief is filed under its deal, and opens on the meeting it's for.
+    if row.type == BELL_BRIEF and (meeting := _uuid(payload.get("meeting_id"))):
+        return f"/meetings/{meeting}"
     if ref is not None:
         return f"{ref[2]}{ref[1]}"
     url = payload.get("url")
