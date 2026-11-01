@@ -74,7 +74,7 @@ export function NewLeads({ leads, now, onCall }: { leads: NewLead[]; now: Date; 
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-xs text-fg-muted">No prospects on it yet: find people on the account.</p>
+                <p className="mt-1 text-xs text-fg-muted">No prospects on it yet.</p>
               )}
             </li>
           );
