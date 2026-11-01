@@ -43,7 +43,7 @@ export function MyDayCycle() {
           <ul className={ROWS}>
             {data.briefs.map((row) => (
               <li key={row.meeting_id} className="flex flex-col gap-1 px-3 py-2">
-                <Link to={`/deals/${row.deal_id}?tab=cycle`} className="break-words font-medium text-fg hover:underline" data-tour="myday-brief-link">
+                <Link to={`/meetings/${row.meeting_id}`} className="break-words font-medium text-fg hover:underline" data-tour="myday-brief-link">
                   {row.title ?? row.deal_name}
                 </Link>
                 <span className="text-xs text-fg-muted">

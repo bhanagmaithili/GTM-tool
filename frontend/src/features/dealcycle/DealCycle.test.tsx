@@ -181,6 +181,7 @@ describe("My day", () => {
     };
     show(<MyDayCycle />);
     expect(screen.getByText("VP joining")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Acme call" })).toHaveAttribute("href", "/meetings/m2");
     expect(screen.getByText(/No transcript found for Globex call/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Initech" })).toHaveAttribute("href", "/deals/d3?tab=cycle");
     expect(screen.getByText("Next: Call them")).toBeInTheDocument();

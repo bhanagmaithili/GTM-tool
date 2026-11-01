@@ -77,7 +77,7 @@ export function MeetingsToday({ meetings, now }: { meetings: Meeting[]; now: Dat
                 </Button>
               ) : null}
               <Button asChild size="sm">
-                <Link to={past ? `/meetings/${m.id}?tab=outcome` : m.has_brief && m.deal ? `/deals/${m.deal.id}?tab=cycle` : `/meetings/${m.id}`} state={FROM_MY_DAY}>
+                <Link to={`/meetings/${m.id}${past ? "?tab=outcome" : ""}`} state={FROM_MY_DAY}>
                   <FileText /> {past ? "Log the outcome" : m.has_brief ? "Read the brief" : "Prep"}
                 </Link>
               </Button>

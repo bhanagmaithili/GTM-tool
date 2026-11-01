@@ -462,6 +462,8 @@ async def test_highlights_go_to_the_ae_and_the_briefing_space_and_the_brief_stay
     assert all("Long brief" not in row.body and "VP and CEO" in row.body for row in sends)
     # Both go straight to the meeting's page, where the full brief is, not the deal.
     assert all(f"/meetings/{meeting_id}" in row.body and f"/deals/{deal.id}" not in row.body for row in sends)
+    bell = (await db_session.execute(text("SELECT action_payload FROM notifications WHERE user_id = :id AND type = 'deal_brief_ready'"), {"id": ae.user_id})).scalar()
+    assert bell == {"deal_id": str(deal.id), "meeting_id": str(meeting_id)}
     email = next(row for row in sends if row.channel == "email")
     assert email.recipients == [ae.email.lower()]
 
