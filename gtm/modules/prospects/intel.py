@@ -13,9 +13,9 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
-from gtm.modules.context.service import events_of
 from gtm.modules.deals import stages
 from gtm.modules.deals.models import DealRecord
+from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.intent.models import IntentAlertRecord, IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
 from gtm.modules.prospect_runs.payload import latest_research
 from gtm.modules.prospects.models import ProspectRecord
@@ -24,6 +24,7 @@ from gtm.modules.sourcing.queue_fields import latest_signals
 
 SIGNAL_WINDOW = timedelta(days=90)
 MAX_SIGNALS = 8
+MAX_EVENTS = 5
 _deal_contacts = Table("deal_contacts", MetaData(), Column("deal_id", UUID(as_uuid=True)), Column("contact_id", UUID(as_uuid=True)))
 
 
@@ -79,9 +80,16 @@ async def _open_deals(session: AsyncSession, prospect: ProspectRecord, account: 
     return [IntelDeal(id=deal.id, name=deal.name, stage=pipeline.label(deal.stage), on_deal=deal.id in linked) for deal in deals]
 
 
+async def _events(session: AsyncSession, account: AccountRecord) -> list[IntelEvent]:
+    rows = await session.execute(
+        select(EventParticipationRecord, EventRecord).join(EventRecord, EventRecord.id == EventParticipationRecord.event_id)
+        .where(EventParticipationRecord.company_id == account.id, EventParticipationRecord.confirmed.is_(True), EventParticipationRecord.rejected.is_(False)).order_by(EventRecord.date_start.desc().nulls_last()).limit(MAX_EVENTS)
+    )  # fmt: skip
+    return [IntelEvent(name=event.name, date=event.date_start.isoformat() if event.date_start else None, role=item.role, edition_year=item.edition_year, url=item.source_url) for item, event in rows.all()]
+
+
 async def for_prospect(session: AsyncSession, prospect: ProspectRecord, now: datetime) -> ProspectIntel:
     account = await session.get(AccountRecord, prospect.company_id) if prospect.company_id else None
     if account is None or account.deleted_at is not None:
         return ProspectIntel(research=None, intent=None, signals=await recent_signals(session, prospect, None, now), events=[], deals=[])
-    events = [IntelEvent(name=item["name"], date=item["date"], role=item["role"], edition_year=item["edition_year"], url=item["source_url"]) for item in await events_of(session, account.id)]
-    return ProspectIntel(research=await _research(session, account), intent=await _intent(session, account), signals=await recent_signals(session, prospect, account, now), events=events[:5], deals=await _open_deals(session, prospect, account))
+    return ProspectIntel(research=await _research(session, account), intent=await _intent(session, account), signals=await recent_signals(session, prospect, account, now), events=await _events(session, account), deals=await _open_deals(session, prospect, account))

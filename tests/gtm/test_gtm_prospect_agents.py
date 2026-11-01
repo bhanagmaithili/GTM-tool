@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from sqlalchemy import select
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.events.models import EventParticipationRecord, EventRecord
 from gtm.modules.intent.models import IntentAlertRecord, IntentSignalRecord, IntentWatchRecord
 from gtm.modules.research import call
 from gtm.modules.research.sources import Registry
@@ -105,6 +106,11 @@ async def test_intel_reads_the_agents_not_the_old_score(api, db_session):
     db_session.add(IntentSignalRecord(contact_id=other, company_id=account, source="salesnav", polarity="positive", type="post", detail="Dismissed one", is_trigger=False, triage="dismissed", created_at=now))
     await make_deal(db_session, account, name="Acme deal", stage="demo_done")
     await make_deal(db_session, account, name="Old deal", stage="closed_lost")
+    event = EventRecord(name="TSIA Interact", beacon_attending=True, date_start=date(2026, 11, 20), pre_alerts_sent=[])
+    db_session.add(event)
+    await db_session.flush()
+    db_session.add(EventParticipationRecord(event_id=event.id, company_id=account, edition_year=2026, role="sponsor", confirmed=True, rejected=False))
+    db_session.add(EventParticipationRecord(event_id=event.id, company_id=account, edition_year=2025, role="exhibitor", confirmed=True, rejected=True))
     await db_session.flush()
 
     body = (await api.get(f"/api/v2/prospects/{person}/intel", headers=bearer(token))).json()
@@ -113,6 +119,7 @@ async def test_intel_reads_the_agents_not_the_old_score(api, db_session):
     assert body["intent"]["score"] == 7 and body["intent"]["segment"] == "hot" and body["intent"]["alert"] == "New VP of Services"
     assert [signal["detail"] for signal in body["signals"]] == ["Moved into the VP role", "Hiring 3 PS leads"] and body["signals"][0]["about_them"] is True
     assert [deal["name"] for deal in body["deals"]] == ["Acme deal"] and body["deals"][0]["on_deal"] is False
+    assert [(event["name"], event["role"], event["edition_year"], event["date"]) for event in body["events"]] == [("TSIA Interact", "sponsor", 2026, "2026-11-20")]
 
 
 async def test_asking_for_more_contacts_starts_one_run_and_spends_nothing_twice(api, db_session):
