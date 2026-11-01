@@ -33,7 +33,7 @@ def subject_of(template: str, tokens: dict[str, str]) -> str:
     return " ".join(_TOKEN.sub(lambda match: tokens.get(match.group(1)) or "", template).split())
 
 
-def _linked(line: str) -> str:
+def linked(line: str) -> str:
     """Escape everything, then make links of web addresses only."""
     parts, last = [], 0
     for match in _LINK.finditer(line):
@@ -45,9 +45,28 @@ def _linked(line: str) -> str:
     return "".join(parts)
 
 
-def email_html(body: str, url: str | None, why: str | None) -> str:
+def _paragraphs(body: str) -> str:
+    return "".join(f'<p style="margin:0 0 8px">{linked(line)}</p>' for line in body.splitlines() if line.strip())
+
+
+def laid_out(template: str, tokens: dict[str, str], shaped: dict[str, str]) -> str | None:
+    """The email's body when its sender has laid a token out as HTML and made it safe itself. A line that's only that token takes the markup, and a line carrying the link goes, as the button has it. None if the template doesn't use it."""
+    lines = template.splitlines()
+    if not any((whole := _TOKEN.fullmatch(line.strip())) and shaped.get(whole.group(1)) for line in lines):
+        return None
+    parts = []
+    for line in lines:
+        whole = _TOKEN.fullmatch(line.strip())
+        if whole and shaped.get(whole.group(1)):
+            parts.append(shaped[whole.group(1)])
+        elif "{url}" not in line:
+            parts.append(_paragraphs(fill(line, tokens)))
+    return "".join(parts)
+
+
+def email_html(body: str, url: str | None, why: str | None, *, shaped_body: str | None = None) -> str:
     """The same sections, the CRM link as a button, and a line on why the reader got it."""
-    paragraphs = "".join(f'<p style="margin:0 0 8px">{_linked(line)}</p>' for line in body.splitlines() if line.strip())
+    paragraphs = shaped_body or _paragraphs(body)
     button = (
         f'<p style="margin:16px 0"><a href="{html.escape(url, quote=True)}" style="background:#111;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;display:inline-block">{BUTTON_LABEL}</a></p>'
         if url and url.startswith(("http://", "https://"))
