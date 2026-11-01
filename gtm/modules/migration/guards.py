@@ -19,7 +19,14 @@ DEFAULT_BUDGETS: dict[str, int] = {
     "fullenrich_per_day": 5_000, "fullenrich_per_account_stop": 300,
 }  # fmt: skip
 _RECENT_USAGE = text("SELECT usage FROM studio_run_log WHERE usage IS NOT NULL AND coalesce(ended_at, started_at, queued_at) >= :since")
-_LATEST_TOKENS = text("SELECT usage FROM studio_run_log WHERE usage ? :key ORDER BY coalesce(ended_at, started_at, queued_at) DESC LIMIT 1")
+# The newest run that said how many are left, in its total or for any of its accounts.
+_LATEST_TOKENS = text(
+    """
+    SELECT usage, counts->'account_usage' AS accounts FROM studio_run_log
+    WHERE usage ? :key OR jsonb_path_exists(counts, '$.account_usage.*.moltsets_tokens_left')
+    ORDER BY coalesce(ended_at, started_at, queued_at) DESC LIMIT 1
+    """
+)
 
 
 def budgets_of(state: MigrationSettingsRecord) -> dict[str, int]:
@@ -48,9 +55,13 @@ async def _used_since(session: AsyncSession, since: datetime, name: str) -> int:
 
 
 async def tokens_left(session: AsyncSession) -> int | None:
-    """The last count Studio reported, if it has."""
-    latest = await session.scalar(_LATEST_TOKENS, {"key": TOKENS_LEFT})
-    return number(latest.get(TOKENS_LEFT)) if latest is not None else None
+    """The lowest count in the last run that reported one, as each account looked it up in turn. It arrives when the run ends, so what's already in Studio finishes (spec 31.10)."""
+    row = (await session.execute(_LATEST_TOKENS, {"key": TOKENS_LEFT})).first()
+    if row is None:
+        return None
+    accounts = row.accounts if isinstance(row.accounts, dict) else {}
+    found = [source[TOKENS_LEFT] for source in (row.usage, *accounts.values()) if isinstance(source, dict) and TOKENS_LEFT in source]
+    return min(number(value) for value in found) if found else None
 
 
 async def out_of_room(session: AsyncSession, state: MigrationSettingsRecord, now: datetime) -> str | None:
@@ -65,9 +76,9 @@ async def out_of_room(session: AsyncSession, state: MigrationSettingsRecord, now
     credits = await _used_since(session, now - timedelta(days=1), FULLENRICH)
     if credits >= budgets["fullenrich_per_day"]:
         return f"FullEnrich: {credits} credits in the last day, at the budget of {budgets['fullenrich_per_day']}."
-    latest = await session.scalar(_LATEST_TOKENS, {"key": TOKENS_LEFT})
-    if latest is not None and number(latest.get(TOKENS_LEFT)) <= budgets["moltsets_tokens_floor"]:
-        return f"MoltSets: {number(latest.get(TOKENS_LEFT))} phone tokens left, at the floor of {budgets['moltsets_tokens_floor']}."
+    left = await tokens_left(session)
+    if left is not None and left <= budgets["moltsets_tokens_floor"]:
+        return f"MoltSets: {left} phone tokens left, at the floor of {budgets['moltsets_tokens_floor']}."
     return None
 
 

@@ -25,9 +25,9 @@ def _pacific(*when: int) -> datetime:
     return datetime(*when, tzinfo=_PACIFIC).astimezone(UTC).replace(tzinfo=None)
 
 
-# Rakesh has the first pass of sheets by Saturday noon, and M2 closes on Sunday noon (spec 31.4). A rep's accounts only wait if Rakesh holds them (spec 31.17).
-SHEETS_DUE = _pacific(2026, 10, 31, 12)
+# M2 closes on Sunday noon (spec 31.4). The dedupe waits for the folder to be imported or an admin to say the sheets are in, and no longer than that, so it counts what's imported and nothing merges just because M0 was confirmed. A rep's accounts only wait if Rakesh holds them (spec 31.17).
 SHEETS_LAST = _pacific(2026, 11, 1, 12)
+SHEETS_DUE = SHEETS_LAST
 # Monday's drafts start by Sunday night, whatever hasn't finished by then (spec 31.2).
 DRAFTS_AT = _pacific(2026, 11, 1, 18)
 

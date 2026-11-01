@@ -31,7 +31,7 @@ alembic upgrade head
 Production is at alembic 155, so this runs every migration from 156 to head. Then on Settings → Migration:
 
 1. Confirm the snapshot. M0 compares the counts with the dump.
-2. Press "Sheets are in", or let Saturday noon pass.
+2. Import the folder (M2b) or press "Sheets are in". M3 waits for one of them, and starts by itself at Sunday noon if neither has happened.
 3. Let M3, M4 and M5 run. Each writes its dry run first. M3 stops before merging anything if a batch would merge more than 25% of its contacts, if any merge group has more than 5 records, or if a merge crosses company domains with no matching LinkedIn link. If it stops, read its report before changing a line. Note what it stopped on, as the lines were set before anyone had counted real duplicates.
 4. Read "Done means" items 2 to 4, and note how long each job took from its row.
 5. Try Undo on M3, then Resume it.
@@ -56,7 +56,7 @@ Upload the dump and its manifest to the same Drive folder, then delete the local
 
 ## 5. Start the migration
 
-Deploy, confirm the snapshot on Settings → Migration, and report the counts to Rakesh. M0 to M5 are CRM-only.
+Deploy, confirm the snapshot on Settings → Migration, and report the counts to Rakesh. Confirming only does M0 and M1: nothing merges until the folder's imported, "Sheets are in" is pressed or Sunday noon comes. M0 to M5 are CRM-only.
 
 ## 6. Studio jobs wait
 
@@ -79,6 +79,8 @@ What it does: no contacts is `new`, 1 or 2 is `fill`, 3 or more with something m
 5. Release held accounts (Rakesh only) opens the estimate for the held accounts, then runs only them. It stays locked until M3 to M5 have caught up.
 
 Older accounts (spec 31.18): M5 sends an account with no live deal to Annie as `older_review` if the latest of its SDR's date, its AE's date and its created date is before 2026-09-01. Marketing leads count as no deal, so one beside a past-stage deal leaves the account past. The AE's date comes from the audit trail, so an assignment before the trail began counts as no date. M7 never takes them, and M6 checks them after Agency. In Sales Account Sourcing, Account Research, "Older accounts to review", Approve runs one through normal prospecting with the credit guards and no start button (production only; it waits on staging). Stopping M7 stops those runs too. Not now and Drop spend nothing. They get no Monday drafts unless approved.
+
+The 10-token guard reads the lowest `moltsets_tokens_left` in the last run that reported one, from its total and from each account's usage. It arrives when a run ends, so up to three batches already in Studio finish after it trips. After a top-up nothing runs to report the new figure, so M7 stays paused: lower "Stop at this many phone tokens left" below the last figure, let one batch report the new count, then put it back to 10.
 
 M4 needs Instantly (`secrets.instantlyApiKey`), and only reads from it. While M4 is stopped M5 can't run, so there's no estimate and Start prospecting stays locked.
 

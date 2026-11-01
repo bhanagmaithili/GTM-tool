@@ -206,6 +206,8 @@ async def test_rows_find_a_company_with_a_www_domain_and_a_longer_name(db_sessio
     await _read_and_import(db_session, admin, OwnedFolder({"f1": ("Sams list", XLSX, book)}, owner="samantha@example.com"))
     people = (await db_session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company).execution_options(populate_existing=True))).all()
     assert {person.last_name for person in people} == {"Emailed", "Nameonly"}
+    # And with the folder in, the dedupe has what it was waiting for.
+    assert (await db_session.get(MigrationSettingsRecord, 1, populate_existing=True)).sheets_in_at is not None
     assert await db_session.scalar(text("SELECT count(*) FROM companies WHERE lower(name) LIKE 'fernhill%'")) == 1
 
 

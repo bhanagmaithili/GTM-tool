@@ -243,6 +243,36 @@ async def test_exa_and_fullenrich_per_day_and_tokens_left_also_pause_it(db_sessi
     assert await guards.out_of_room(db_session, await service.settings_of(db_session), later) is None
 
 
+async def test_the_token_guard_reads_each_accounts_figure_and_takes_the_lowest(db_session):
+    await start(db_session)
+    companies = [(await rep_account(db_session, f"Tokens {number}"))[0] for number in range(31)]
+    await db_session.commit()
+    await tick(db_session)
+    first = await queued_runs(db_session)
+    assert len(first) == 3 and await guards.tokens_left(db_session) is None
+    wanted = first[0].request["company_ids"]
+    # Studio's total can say nothing, and an earlier account's figure is higher than a later one's.
+    await end_with(db_session, FakeStudio(), first[0], {"accounts": [{"company_id": company, "contacts": [], "usage": {"moltsets_tokens_left": 40 - position * 4}} for position, company in enumerate(wanted)], "usage": {"moltsets_records": 10}})
+    await db_session.commit()
+    assert await guards.tokens_left(db_session) == 4
+    await tick(db_session)
+    state = await job(db_session, "M7")
+    assert state.status == "paused_budget" and "4 phone tokens left, at the floor of 10" in state.stop_reason
+    # What's in Studio finishes, and no new batch goes.
+    assert len(await queued_runs(db_session)) == 3 and len(companies) == 31
+    # The panel shows the same figure.
+    view = await service.overview(db_session, await rakesh(db_session))
+    assert view.estimate.moltsets_tokens_left == 4
+    # After a top-up, a run that reports more clears it.
+    await end_with(db_session, FakeStudio(), first[1], {"accounts": [{"company_id": company, "contacts": [], "usage": {"moltsets_tokens_left": 500}} for company in first[1].request["company_ids"]], "usage": {"moltsets_tokens_left": 500}}, when=NOW + timedelta(minutes=5))
+    await db_session.commit()
+    assert await guards.tokens_left(db_session) == 500
+    # A total and an account that disagree: the lowest counts, and a figure of nought isn't taken for nothing.
+    await end_with(db_session, FakeStudio(), first[2], {"accounts": [{"company_id": company, "contacts": [], "usage": {"moltsets_tokens_left": 0}} for company in first[2].request["company_ids"][:1]], "usage": {"moltsets_tokens_left": 300}}, when=NOW + timedelta(minutes=6))
+    await db_session.commit()
+    assert await guards.tokens_left(db_session) == 0
+
+
 @pytest.mark.parametrize(("usage", "counts", "says"), [
     ({"moltsets_records": 500}, {"account_usage": {"a": {"moltsets_records": 401}}}, "401 MoltSets records on account a"),
     ({"exa_searches": 30}, {"account_usage": {"a": {"exa_searches": 9}}}, "9 Exa searches on account a"),

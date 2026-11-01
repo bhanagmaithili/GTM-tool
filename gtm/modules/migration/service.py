@@ -283,7 +283,7 @@ async def change_settings(session: AsyncSession, actor: Actor, body: MigrationSe
 
 
 async def sheets_are_in(session: AsyncSession, actor: Actor, now: datetime) -> MigrationOverview:
-    """The first pass of sheets is done, so the dedupe needn't wait for Saturday noon."""
+    """The first pass of sheets is done, so the dedupe needn't wait for the folder or Sunday noon."""
     require_admin(actor)
     row = await settings_of(session)
     if row.snapshot_confirmed_at is None:

@@ -19,7 +19,7 @@ class MigrationSettingsRecord(Base):
     snapshot_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
     snapshot_confirmed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     snapshot_note: Mapped[str | None] = mapped_column(Text)
-    # When an admin said the first pass of sheets is in. Otherwise that's Saturday noon (spec 31.4).
+    # When the folder's import finished or an admin said the sheets are in. Otherwise that's Sunday noon (spec 31.4).
     sheets_in_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Who's running the jobs: a tick holds this while it works, so two never overlap.
     tick_until: Mapped[datetime | None] = mapped_column(DateTime)

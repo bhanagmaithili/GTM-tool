@@ -246,7 +246,9 @@ async def _overlaps(session: AsyncSession, touched: dict[str, dict[str, Any]]) -
 
 
 async def _again_with_what_came_in(session: AsyncSession, now: datetime) -> None:
-    """Dedupe, history and eligibility run again, so they count the imported data (spec 31.16). What's stopped stays stopped until someone resumes it."""
+    """Dedupe, history and eligibility run again, so they count the imported data (spec 31.16). What's stopped stays stopped until someone resumes it. The first time, this is what they've been waiting for."""
+    state = await session.get(MigrationSettingsRecord, 1)
+    state.sheets_in_at, state.updated_at = state.sheets_in_at or now, now
     for key in (M3, M4, M5):
         job = await session.get(MigrationJobRecord, key, with_for_update=True, populate_existing=True)
         if job.status != STOPPED:

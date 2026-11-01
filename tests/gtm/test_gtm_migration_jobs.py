@@ -735,9 +735,40 @@ async def test_which_accounts_prospecting_may_run_for(db_session):
     assert reasons["agency"] == 1 and reasons["owner_not_ae_or_sdr"] == 2 and reasons["do_not_target"] == 1 and reasons["unknown_domain"] == 1
 
 
+async def test_confirming_m0_only_does_m0_and_m1_and_nothing_merges_until_the_sheets_are_in(db_session):
+    saturday_night = datetime(2026, 11, 1, 4, 30)
+    await confirmed(db_session, saturday_night)
+    company, _ = await _rep_account(db_session, "Twice Co")
+    for email in ("one@twice-co.com", "two@twice-co.com"):
+        await make_prospect(db_session, company, first_name="Same", last_name="Person", title="VP Services", email=email, linkedin_url="https://linkedin.com/in/same-person")
+    await db_session.commit()
+    await tick(db_session, when=saturday_night)
+    assert (await job(db_session, "M0")).status == "done" and (await job(db_session, "M1")).status == "done"
+    for key in ("M3", "M4", "M5"):
+        assert (await job(db_session, key)).status == "not_started", key
+    assert await db_session.scalar(text("SELECT count(*) FROM contacts WHERE company_id = :c"), {"c": company}) == 2
+    # Sunday noon Pacific is the latest it waits, the clocks having gone back that morning.
+    await tick(db_session, when=datetime(2026, 11, 1, 19, 59))
+    assert (await job(db_session, "M3")).status == "not_started"
+    await tick(db_session, when=datetime(2026, 11, 1, 20, 0))
+    assert (await job(db_session, "M3")).status != "not_started"
+
+
+async def test_sheets_are_in_lets_the_dedupe_start_on_saturday_night(db_session):
+    saturday_night = datetime(2026, 11, 1, 4, 30)
+    admin = await confirmed(db_session, saturday_night)
+    await db_session.commit()
+    await tick(db_session, when=saturday_night)
+    assert (await job(db_session, "M3")).status == "not_started"
+    await service.sheets_are_in(db_session, admin, saturday_night)
+    await tick(db_session, when=saturday_night)
+    assert (await job(db_session, "M3")).status != "not_started"
+
+
 async def test_a_late_sheet_replans_and_nobody_waits_for_a_sheet_they_arent_held_for(db_session):
     saturday = datetime(2026, 10, 31, 22, 0)
     admin = await confirmed(db_session, saturday)
+    await service.sheets_are_in(db_session, admin, saturday)
     company, rep = await _rep_account(db_session, "Waiting Co")
     await db_session.commit()
     await tick(db_session, when=saturday)
