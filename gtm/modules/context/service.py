@@ -29,6 +29,8 @@ MAX_TOUCHES = 200
 MAX_MEETINGS = 50
 _MATCH_CALL = timedelta(hours=3)
 _RESEARCH_FIELDS = ("verdict", "tier", "icp_fit", "intent", "reason", "fit_type", "category", "key_signals", "icp_why", "intent_why")
+# On the account from the old research or a rep's edits, not from today's agents, so it's labelled that way for whoever reads it.
+_OLDER_RESEARCH_FIELDS = ("account_thesis", "why_now", "beacon_angle")
 _CONTACT_FIELDS = (
     "first_name", "last_name", "title", "seniority", "email", "phone", "linkedin_url", "persona", "buying_role", "persona_match", "prospect_status", "email_grade", "email_source", "email_status", "phone_type", "phone_source",
     "phone_status", "role_verified_at", "prospected_at", "rank", "why_this_person", "evidence_url", "do_not_contact", "do_not_contact_reason", "do_not_contact_at", "timezone", "last_touched_at", "touch_count", "last_channel", "history_outcome", "cooldown_until", "past_companies", "sequence_status", "linkedin_status",
@@ -69,6 +71,7 @@ async def _account(session: AsyncSession, company: AccountRecord) -> dict[str, A
     research = row.research if row is not None and isinstance(row.research, dict) else {}
     return {
         "company_id": str(company.id), "name": company.name, "domain": company.domain, "research_summary": {name: research[name] for name in _RESEARCH_FIELDS if research.get(name) not in (None, "", [])},
+        "older_research": {name: getattr(company, name) for name in _OLDER_RESEARCH_FIELDS if getattr(company, name)},
         "bucket": research.get("bucket"), "motion": row.motion if row is not None else None, "lead_package": row.lead_package if row is not None else None, "personas": research.get("personas") if isinstance(research.get("personas"), list) else [],
         "prospected_at": _iso(company.prospected_at),
     }  # fmt: skip

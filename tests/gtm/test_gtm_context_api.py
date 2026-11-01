@@ -9,6 +9,7 @@ import httpx
 import pytest
 from sqlalchemy import text
 
+from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service
 from gtm.modules.deals.stage_notes import StageNoteRecord
 from gtm.modules.intent.models import IntentSignalRecord
@@ -69,6 +70,19 @@ async def test_a_contacts_context_has_everything_about_them_in_one_object(db_ses
     assert found["meetings"][0]["title"] == "Demo" and found["meetings"][0]["summary"] == "Good demo"
     assert found["stage_notes"][0]["to_stage"] == "demo_done"
     assert found["drafts"] == [] and found["engagement"] == []
+
+
+async def test_an_accounts_thesis_reaches_the_agents_labelled_as_older_research(db_session):
+    company = await make_account(db_session, name="Older", domain="older.com")
+    person = await make_prospect(db_session, company, first_name="Kim", last_name="Ng", email="kim@older.com", title="VP")
+    record = await db_session.get(AccountRecord, company)
+    record.account_thesis, record.why_now, record.beacon_angle = "A new partnership", "A new CTO", ""
+    await db_session.flush()
+
+    found = await service.for_contact(db_session, person, NOW)
+
+    assert found["account"]["older_research"] == {"account_thesis": "A new partnership", "why_now": "A new CTO"}
+    assert found["account"]["research_summary"] == {}
 
 
 async def test_an_accounts_context_covers_everyone_on_it(db_session):
