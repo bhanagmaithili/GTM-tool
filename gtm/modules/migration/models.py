@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -124,8 +124,12 @@ class MigrationAccountPlanRecord(Base):
     owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     mode: Mapped[str] = mapped_column(String(8))
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
-    status: Mapped[str] = mapped_column(String(10), default="planned")
+    status: Mapped[str] = mapped_column(String(16), default="planned")
     run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     tries: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime)
+    # Annie's call on an older account (spec 31.18).
+    revisit_on: Mapped[date | None] = mapped_column(Date)
+    reviewed_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)

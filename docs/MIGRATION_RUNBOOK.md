@@ -72,11 +72,13 @@ What M7 may run on: open deals at Demo scheduled, Demo done or Qualified lead, a
 
 What it does: no contacts is `new`, 1 or 2 is `fill`, 3 or more with something missing is `enrich` (no search), and 3 or more with nothing missing is `skip`.
 
-1. Compare the panel with the 31 Oct export after M2b. The page shows each export number beside the CRM's. Report any big difference in the handoff doc.
+1. Compare the panel with the 31 Oct export after M2b. The page shows each export number beside the CRM's, for the run and for the older accounts on their own (spec 31.18). Report any big difference in the handoff doc.
 2. In the Start prospecting dialog, leave "Hold accounts owned by" empty for this migration: Bhavya's sheet is imported, so nobody is held (spec v3.5). The list stays for later runs, and each side of the estimate follows what's ticked.
 3. Start runs Part 1. Held accounts show "held - waiting for rep data" here and in the account list. M6 isn't held.
 4. When the late sheet arrives, add it to the folder and read it again. Only new or changed files are offered, and M3 to M5 run again over them.
 5. Release held accounts (Rakesh only) opens the estimate for the held accounts, then runs only them. It stays locked until M3 to M5 have caught up.
+
+Older accounts (spec 31.18): M5 sends an account with no live deal to Annie as `older_review` if the latest of its SDR's date, its AE's date and its created date is before 2026-09-01. Marketing leads count as no deal. The AE's date comes from the audit trail, so an assignment before the trail began counts as no date. M7 never takes them, and M6 checks them after Agency. In Sales Account Sourcing, Account Research, "Older accounts to review", Approve runs one through normal prospecting with the credit guards and no start button (production only; it waits on staging). Stopping M7 stops those runs too. Not now and Drop spend nothing. They get no Monday drafts unless approved.
 
 M4 needs Instantly (`secrets.instantlyApiKey`), and only reads from it. While M4 is stopped M5 can't run, so there's no estimate and Start prospecting stays locked.
 

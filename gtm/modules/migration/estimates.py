@@ -1,4 +1,4 @@
-"""The estimate panel (spec 31.16, 31.17): Part 1 and the held accounts side by side, read before anything spends. The spend is the most the per-account guards allow, not a forecast."""
+"""The estimate panel (spec 31.16, 31.17, 31.18): Part 1, the held accounts and the older ones side by side, read before anything spends. The spend is the most the per-account guards allow, not a forecast."""
 from __future__ import annotations
 
 from typing import Any, NamedTuple
@@ -18,9 +18,10 @@ from gtm.platform.identity import UserRecord
 SHOWN_ACCOUNTS = 10
 # What FullEnrich charges for each find, on the look-ups MoltSets can't answer. A miss costs nothing, so this is the ceiling.
 FULLENRICH_PER_EMAIL, FULLENRICH_PER_MOBILE = 1, 10
-# Spec 31.17's sanity check (v3.5, with nobody held): Claude's consolidated export of 31 Oct. The CRM should land close to these after M2b.
+# Spec 31.18's sanity check (v3.6, with nobody held): Claude's consolidated export of 31 Oct. The CRM should land close to these after M2b.
 EXPORT_31_OCT: dict[str, dict[str, int]] = {
-    "part_1": {"accounts": 567, "new": 185, "fill": 49, "enrich": 255, "skip": 78, "contacts_with_gaps": 945, "directors_missing_phone": 558},
+    "part_1": {"accounts": 312, "new": 139, "fill": 28, "enrich": 112, "skip": 33, "contacts_with_gaps": 438, "directors_missing_phone": 272},
+    "older_review": {"accounts": 255, "new": 46, "fill": 21, "enrich": 143, "skip": 45, "contacts_with_gaps": 507, "directors_missing_phone": 286},
     "left_out": {eligibility.SKIP_LATE: 26, eligibility.SKIP_PAST: 791, eligibility.SKIP_UNASSIGNED: 74},
 }
 _p = MigrationAccountPlanRecord
@@ -55,7 +56,7 @@ def _add(side: EstimateSide, reps: dict[str, RepEstimate], spends: list[AccountS
     setattr(rep, plan.mode, getattr(rep, plan.mode) + 1)
     for field, key in (("contacts_with_gaps", "contacts_with_gaps"), ("missing_emails", "missing_emails"), ("missing_phones", "missing_phones"), ("missing_linkedin", "missing_linkedin"), ("directors_missing_phone", "missing_mobiles")):
         setattr(side, field, getattr(side, field) + int(detail.get(key) or 0))
-    if plan.status not in (eligibility.PLANNED, eligibility.HELD) or eligibility.resting_status(plan.mode, detail) != eligibility.PLANNED:
+    if plan.status not in (eligibility.PLANNED, eligibility.HELD, *eligibility.OLDER_WAITING) or eligibility.resting_status(plan.mode, detail) != eligibility.PLANNED:
         return
     used = expected(plan.mode, detail, employees, budgets)
     for target in (side, rep):
@@ -80,13 +81,21 @@ async def build(session: AsyncSession, state: MigrationSettingsRecord, hold: set
     """Accounts by mode and rep on each side, and what the rest of them could cost. ``hold`` is a list Rakesh is still choosing: what's already held stays held whatever it says."""
     budgets = guards.budgets_of(state)
     rows = (await session.execute(select(_p, AccountRecord.name, AccountRecord.employee_count, UserRecord.name).join(AccountRecord, AccountRecord.id == _p.company_id).outerjoin(UserRecord, UserRecord.id == _p.owner_id))).all()
-    first, held = EstimateSide(), EstimateSide()
+    first, held, older = EstimateSide(), EstimateSide(), EstimateSide()
     first_reps: dict[str, RepEstimate] = {}
     held_reps: dict[str, RepEstimate] = {}
+    older_reps: dict[str, RepEstimate] = {}
     first_spends: list[AccountSpend] = []
     held_spends: list[AccountSpend] = []
+    older_spends: list[AccountSpend] = []
     for row in rows:
         plan = row[0]
+        if plan.status in eligibility.OLDER_WAITING:
+            _add(older, older_reps, older_spends, row, budgets)
+            continue
+        if (plan.detail or {}).get("older_review"):
+            # Annie's decided it, so it isn't waiting, and it was never part of this run (spec 31.18).
+            continue
         waits = plan.status == eligibility.HELD or (plan.status in (eligibility.PLANNED, eligibility.SKIPPED) and eligibility.is_held_by(plan.detail, hold or set()))
         if waits:
             _add(held, held_reps, held_spends, row, budgets)
@@ -94,10 +103,11 @@ async def build(session: AsyncSession, state: MigrationSettingsRecord, hold: set
             _add(first, first_reps, first_spends, row, budgets)
     first = _finish(first, first_reps, first_spends, budgets)
     held = _finish(held, held_reps, held_spends, budgets)
+    older = _finish(older, older_reps, older_spends, budgets)
     left = await guards.tokens_left(session)
     wanted = first.moltsets_phone_tokens + held.moltsets_phone_tokens
     warning = None
     if left is not None and wanted > left:
         warning = f"These could use up to {wanted:,} phone tokens, and {left:,} are left. The run still stops at the {budgets['moltsets_tokens_floor']}-token guard."
     planning = await session.get(MigrationJobRecord, M5)
-    return ProspectingEstimate(part_1=first, held=held, left_out=(planning.report or {}).get("left_out_by_reason") or {} if planning is not None else {}, moltsets_tokens_left=left, tokens_warning=warning, export_31_oct=EXPORT_31_OCT)
+    return ProspectingEstimate(part_1=first, held=held, older_review=older, left_out=(planning.report or {}).get("left_out_by_reason") or {} if planning is not None else {}, moltsets_tokens_left=left, tokens_warning=warning, export_31_oct=EXPORT_31_OCT)

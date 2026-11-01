@@ -3610,6 +3610,25 @@
         "title": "AlertView",
         "type": "object"
       },
+      "ApproveOlderAccounts": {
+        "properties": {
+          "company_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Company Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company_ids"
+        ],
+        "title": "ApproveOlderAccounts",
+        "type": "object"
+      },
       "AssignAccounts": {
         "properties": {
           "ae_id": {
@@ -22251,6 +22270,225 @@
         "title": "Objection",
         "type": "object"
       },
+      "OlderAccount": {
+        "description": "One row in Annie's \"Older accounts to review\" (spec 31.18).",
+        "properties": {
+          "ae": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ae"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "contacts": {
+            "title": "Contacts",
+            "type": "integer"
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/OlderDeal"
+            },
+            "title": "Deals",
+            "type": "array"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "high_intent": {
+            "default": false,
+            "title": "High Intent",
+            "type": "boolean"
+          },
+          "intent_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Checked At"
+          },
+          "intent_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Score"
+          },
+          "intent_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Title"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "missing_emails": {
+            "title": "Missing Emails",
+            "type": "integer"
+          },
+          "missing_linkedin": {
+            "title": "Missing Linkedin",
+            "type": "integer"
+          },
+          "missing_phones": {
+            "title": "Missing Phones",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "recent_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Date"
+          },
+          "revisit_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revisit On"
+          },
+          "sdr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdr"
+          },
+          "signals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company_id",
+          "company",
+          "domain",
+          "status",
+          "mode",
+          "contacts",
+          "missing_emails",
+          "missing_phones",
+          "missing_linkedin"
+        ],
+        "title": "OlderAccount",
+        "type": "object"
+      },
+      "OlderAccounts": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OlderAccount"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OlderAccounts",
+        "type": "object"
+      },
+      "OlderAccountsApproved": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "integer"
+          },
+          "nothing_to_do": {
+            "description": "Approved, but with nothing to look up, so nothing runs.",
+            "title": "Nothing To Do",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "approved",
+          "nothing_to_do"
+        ],
+        "title": "OlderAccountsApproved",
+        "type": "object"
+      },
+      "OlderDeal": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "stage"
+        ],
+        "title": "OlderDeal",
+        "type": "object"
+      },
       "Option": {
         "properties": {
           "label": {
@@ -27175,6 +27413,10 @@
             "description": "The last count Studio reported, if it has.",
             "title": "Moltsets Tokens Left"
           },
+          "older_review": {
+            "$ref": "#/components/schemas/EstimateSide",
+            "description": "Older accounts waiting for Annie, separate from the run. The spend is what they'd use if she approved them all (spec 31.18)."
+          },
           "part_1": {
             "$ref": "#/components/schemas/EstimateSide"
           },
@@ -27193,6 +27435,7 @@
         "required": [
           "part_1",
           "held",
+          "older_review",
           "left_out",
           "export_31_oct"
         ],
@@ -47253,6 +47496,150 @@
           }
         },
         "summary": "Save Migration Linkedin",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/older-accounts": {
+      "get": {
+        "operationId": "list_older_accounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OlderAccounts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Older Accounts",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/older-accounts/approve": {
+      "post": {
+        "operationId": "approve_older_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveOlderAccounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OlderAccountsApproved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Older Accounts",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/older-accounts/{company_id}/drop": {
+      "post": {
+        "operationId": "drop_older_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Older Account",
+        "tags": [
+          "migration"
+        ]
+      }
+    },
+    "/api/v2/migration/older-accounts/{company_id}/not-now": {
+      "post": {
+        "operationId": "older_account_not_now",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "company_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Company Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisitAgencyAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Older Account Not Now",
         "tags": [
           "migration"
         ]

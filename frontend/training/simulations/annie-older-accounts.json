@@ -1,0 +1,178 @@
+{
+  "id": "annie-older-accounts",
+  "title": "Review older accounts",
+  "personas": [
+    "annie",
+    "admin"
+  ],
+  "feature": "account_research",
+  "spec_sections": [
+    "31.18"
+  ],
+  "release": "v3.6",
+  "version": "v3.6",
+  "duration_min": 3,
+  "sandbox": "older_accounts_v1",
+  "routes": [
+    "/sales-sourcing"
+  ],
+  "summary": "Accounts assigned before September with no live deal wait for you and the reps, high intent first. Only Approve spends anything.",
+  "learned": [
+    "Where the older accounts wait, and why they aren't in the migration run",
+    "Reading a row, with high intent first",
+    "What Approve, Not now and Drop each do"
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "route": "/sales-sourcing",
+      "target": "older-accounts-tab",
+      "text": "Accounts assigned before September, with no live deal, aren't prospected in the migration. They wait here for you to check with the reps.",
+      "action": "click"
+    },
+    {
+      "id": "s2",
+      "target": "older-row-0",
+      "text": "High intent comes first, with its signals in the row. The intent check still runs on these accounts. You also see the owner, the recent date, the contacts and what they're missing, the last activity and any deals.",
+      "action": "next"
+    },
+    {
+      "id": "s3",
+      "target": "older-approve-0",
+      "text": "The rep wants this one. Approve sends it through normal prospecting, within the credit budgets. There's no other step before it starts.",
+      "action": "click",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/migration/older-accounts": {
+              "items": [
+                {
+                  "company_id": "10000000-0000-4000-8000-000000000002",
+                  "company": "Harbor Claims",
+                  "domain": "harbor-claims.example",
+                  "ae": "Jo Tan",
+                  "sdr": null,
+                  "recent_date": "2026-04-03",
+                  "status": "older_review",
+                  "revisit_on": null,
+                  "mode": "fill",
+                  "contacts": 2,
+                  "missing_emails": 1,
+                  "missing_phones": 2,
+                  "missing_linkedin": 0,
+                  "last_activity_at": "2026-05-20T15:00:00Z",
+                  "deals": [],
+                  "intent_score": 42,
+                  "intent_checked_at": "2026-11-01T14:10:00Z",
+                  "high_intent": false,
+                  "intent_title": null,
+                  "signals": []
+                },
+                {
+                  "company_id": "10000000-0000-4000-8000-000000000003",
+                  "company": "Fernhill Logistics",
+                  "domain": "fernhill-logistics.example",
+                  "ae": null,
+                  "sdr": "Lee Park",
+                  "recent_date": "2026-02-18",
+                  "status": "older_review",
+                  "revisit_on": null,
+                  "mode": "new",
+                  "contacts": 0,
+                  "missing_emails": 0,
+                  "missing_phones": 0,
+                  "missing_linkedin": 0,
+                  "last_activity_at": null,
+                  "deals": [],
+                  "intent_score": 12,
+                  "intent_checked_at": "2026-11-01T14:20:00Z",
+                  "high_intent": false,
+                  "intent_title": null,
+                  "signals": []
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s4",
+      "target": "older-not-now-0",
+      "text": "This rep isn't ready. Not now keeps it here with a date, and spends nothing.",
+      "action": "click"
+    },
+    {
+      "id": "s5",
+      "target": "older-not-now-date",
+      "text": "Pick when to look at it again. It sits below the others until that day.",
+      "action": "next"
+    },
+    {
+      "id": "s6",
+      "target": "older-not-now-save",
+      "text": "Set the date.",
+      "action": "click",
+      "after": {
+        "update_sandbox": {
+          "set": {
+            "/api/v2/migration/older-accounts": {
+              "items": [
+                {
+                  "company_id": "10000000-0000-4000-8000-000000000003",
+                  "company": "Fernhill Logistics",
+                  "domain": "fernhill-logistics.example",
+                  "ae": null,
+                  "sdr": "Lee Park",
+                  "recent_date": "2026-02-18",
+                  "status": "older_review",
+                  "revisit_on": null,
+                  "mode": "new",
+                  "contacts": 0,
+                  "missing_emails": 0,
+                  "missing_phones": 0,
+                  "missing_linkedin": 0,
+                  "last_activity_at": null,
+                  "deals": [],
+                  "intent_score": 12,
+                  "intent_checked_at": "2026-11-01T14:20:00Z",
+                  "high_intent": false,
+                  "intent_title": null,
+                  "signals": []
+                },
+                {
+                  "company_id": "10000000-0000-4000-8000-000000000002",
+                  "company": "Harbor Claims",
+                  "domain": "harbor-claims.example",
+                  "ae": "Jo Tan",
+                  "sdr": null,
+                  "recent_date": "2026-04-03",
+                  "status": "not_now",
+                  "revisit_on": "2027-01-15",
+                  "mode": "fill",
+                  "contacts": 2,
+                  "missing_emails": 1,
+                  "missing_phones": 2,
+                  "missing_linkedin": 0,
+                  "last_activity_at": "2026-05-20T15:00:00Z",
+                  "deals": [],
+                  "intent_score": 42,
+                  "intent_checked_at": "2026-11-01T14:10:00Z",
+                  "high_intent": false,
+                  "intent_title": null,
+                  "signals": []
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "s7",
+      "target": "older-export",
+      "text": "Export takes this list to the reps. You can also tick several and approve them together. Drop is the rep's call: it comes off their list, stays in the CRM, and spends nothing.",
+      "action": "next"
+    }
+  ]
+}

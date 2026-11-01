@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({ can: true, overview: null as SectionOverview |
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@/shared/session/me", () => ({ useMe: () => ({ isLoading: false }), useCan: () => state.can }));
+vi.mock("@/shared/api/generated/migration/migration", () => ({ useListOlderAccounts: () => ({ data: { items: [{ company_id: "a1" }, { company_id: "a2" }] } }) }));
+vi.mock("./OlderAccounts", () => ({ OlderAccounts: () => <div>Older list</div> }));
 vi.mock("./ResearchQueue", () => ({ ResearchQueue: ({ motion }: { motion: string }) => <div>Queue for {motion}</div> }));
 vi.mock("./RunLog", () => ({ RunLog: () => null }));
 vi.mock("./SignalsTab", () => ({ SignalsTab: () => <div>Signals list</div> }));

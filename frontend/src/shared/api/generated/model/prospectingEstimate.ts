@@ -21,6 +21,8 @@ export interface ProspectingEstimate {
   left_out: ProspectingEstimateLeftOut;
   /** The last count Studio reported, if it has. */
   moltsets_tokens_left?: ProspectingEstimateMoltsetsTokensLeft;
+  /** Older accounts waiting for Annie, separate from the run. The spend is what they'd use if she approved them all (spec 31.18). */
+  older_review: EstimateSide;
   part_1: EstimateSide;
   tokens_warning?: ProspectingEstimateTokensWarning;
 }

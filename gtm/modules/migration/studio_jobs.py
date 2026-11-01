@@ -13,9 +13,9 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.intent import schedule as intent_schedule
 from gtm.modules.intent.models import IntentWatchRecord
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
-from gtm.modules.migration import agency, eligibility, guards, journal, starts, unknown_domains
+from gtm.modules.migration import agency, eligibility, guards, journal, older_review, starts, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
-from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M1, M5, M6, M7, M8, NOT_STARTED, PAUSED_BUDGET, RUNNING, STOPPED
+from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M1, M5, M6, M7, M8, MAX_RUNS_AT_ONCE, NOT_STARTED, PAUSED_BUDGET, PROSPECT_BATCH, RUNNING, STOPPED
 from gtm.modules.notifications import service as notifications
 from gtm.modules.notifications.events import crm_url
 from gtm.modules.notifications.vocabulary import MIGRATION_STOPPED
@@ -26,8 +26,6 @@ from gtm.modules.sourcing.names import root_domain
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES, RESEARCH_SLOT
 
 logger = logging.getLogger(__name__)
-PROSPECT_BATCH = 10
-MAX_RUNS_AT_ONCE = 3
 BASELINE_CAP = 400
 FAILED_IN_A_ROW = 3
 _ENDED_FAILED = ("failed", "failed_to_start", "no_result")
@@ -158,7 +156,8 @@ async def reconcile(session: AsyncSession, state: MigrationSettingsRecord, now: 
         if failed:
             _bump(job, runs_failed=1)
         reason = guards.abnormal(run, budgets)
-        if job.status in (RUNNING, PAUSED_BUDGET):
+        # A run Annie approved goes beside M7, whatever state it's in, and stopping M7 is what stops those too.
+        if job.status in (RUNNING, PAUSED_BUDGET) or (run.request or {}).get("older_review"):
             if reason:
                 await _stop(session, job, reason, now)
             elif in_a_row >= FAILED_IN_A_ROW:
@@ -178,8 +177,9 @@ async def _budget_says_go(session: AsyncSession, state: MigrationSettingsRecord,
 
 
 async def _prospect_report(session: AsyncSession) -> dict[str, Any]:
-    rows = (await session.execute(select(_p.mode, _p.status, func.count()).group_by(_p.mode, _p.status))).all()
-    report = {**dict.fromkeys(eligibility.RUNS, 0), "held": 0}
+    rows = (await session.execute(select(_p.mode, _p.status, func.count()).where(_p.detail["older_review"].astext.is_(None)).group_by(_p.mode, _p.status))).all()
+    older = await session.scalar(select(func.count()).select_from(_p).where(_p.status.in_(eligibility.OLDER_WAITING))) or 0
+    report = {**dict.fromkeys(eligibility.RUNS, 0), "held": 0, "older_review": older}
     for mode, status, number in rows:
         if status == eligibility.HELD:
             report["held"] += number
@@ -261,8 +261,9 @@ async def run_intent(session: AsyncSession, state: MigrationSettingsRecord, now:
         return
     agency_rows = await _agency_rows(session)
     with_domain = [(row, root_domain(row.domain)) for row in agency_rows]
+    older_rows = [(row, root_domain(row.domain)) for row in await older_review.waiting_accounts(session)]
     if job.status in (NOT_STARTED, DRY_RUN_DONE):
-        job.report = {"agency": sum(1 for _, domain in with_domain if domain), "agency_unknown_domain": sum(1 for _, domain in with_domain if not domain), "baseline": len(await _baseline_rows(session)), "baseline_cap": BASELINE_CAP}
+        job.report = {"agency": sum(1 for _, domain in with_domain if domain), "agency_unknown_domain": sum(1 for _, domain in with_domain if not domain), "older_review": sum(1 for _, domain in older_rows if domain), "baseline": len(await _baseline_rows(session)), "baseline_cap": BASELINE_CAP}
         job.status, job.updated_at = DRY_RUN_DONE, now
     if not _can_go(state.intent_started_at, job, now) or not await _budget_says_go(session, state, job, now):
         await session.commit()
@@ -290,7 +291,20 @@ async def run_intent(session: AsyncSession, state: MigrationSettingsRecord, now:
             watch.queued_run_id = run.id
         sent |= {domain for _, domain in chosen}
         active += 1
-    if not agency_left:
+    # Annie sorts the older accounts by what this finds (spec 31.18). They come after Agency, and don't count against the baseline's cap.
+    older_left = [(row, domain) for row, domain in older_rows if domain and domain not in sent]
+    while not agency_left and older_left and active < MAX_RUNS_AT_ONCE:
+        chosen, older_left = older_left[:size], older_left[size:]
+        watches = [await _watch_for(session, row, domain, now) for row, domain in chosen]
+        run = intent_schedule.queue_run(session, slot, watches, "baseline", now + timedelta(microseconds=order))
+        order += 1
+        run.request = {**run.request, "migration_job": M6}
+        await session.flush()
+        for watch in watches:
+            watch.queued_run_id = run.id
+        sent |= {domain for _, domain in chosen}
+        active += 1
+    if not agency_left and not older_left:
         base_sent = int(cursor.get("baseline_sent") or 0)
         rows = [row for row in await _baseline_rows(session) if row.domain not in sent][: max(0, BASELINE_CAP - base_sent)]
         while rows and active < MAX_RUNS_AT_ONCE:

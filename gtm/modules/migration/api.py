@@ -6,8 +6,8 @@ import uuid
 
 from fastapi import APIRouter, File, Form, Query, UploadFile
 
-from gtm.modules.migration import agency, service, sheet_service
-from gtm.modules.migration.schemas import AssignAgencyAccount, ExistingFolder, ExistingImport, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, ProspectingEstimate, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm, StartRun
+from gtm.modules.migration import agency, older_review, service, sheet_service
+from gtm.modules.migration.schemas import ApproveOlderAccounts, AssignAgencyAccount, ExistingFolder, ExistingImport, LinkedInSetup, MapRow, MigrationOverview, MigrationSettingsChange, OlderAccounts, OlderAccountsApproved, ProspectingEstimate, RevisitAgencyAccount, SheetPreview, SheetResult, SnapshotConfirm, StartRun
 from gtm.modules.migration.sheets import MAX_BYTES
 from gtm.platform.errors import Unprocessable
 from gtm.platform.auth import CurrentActor
@@ -135,6 +135,26 @@ async def ignore_agency_account(row_id: uuid.UUID, session: DbSession, actor: Cu
 @router.post("/agency/{row_id}/revisit", status_code=204)
 async def revisit_agency_account(row_id: uuid.UUID, body: RevisitAgencyAccount, session: DbSession, actor: CurrentActor) -> None:
     await agency.revisit(session, actor, row_id, body.on, utc_now_naive())
+
+
+@router.get("/older-accounts", response_model=OlderAccounts)
+async def list_older_accounts(session: DbSession, actor: CurrentActor) -> OlderAccounts:
+    return await older_review.listing(session, actor, utc_now_naive().date())
+
+
+@router.post("/older-accounts/approve", response_model=OlderAccountsApproved)
+async def approve_older_accounts(body: ApproveOlderAccounts, session: DbSession, actor: CurrentActor) -> OlderAccountsApproved:
+    return await older_review.approve(session, actor, body.company_ids, utc_now_naive())
+
+
+@router.post("/older-accounts/{company_id}/not-now", status_code=204)
+async def older_account_not_now(company_id: uuid.UUID, body: RevisitAgencyAccount, session: DbSession, actor: CurrentActor) -> None:
+    await older_review.not_now(session, actor, company_id, body.on, utc_now_naive())
+
+
+@router.post("/older-accounts/{company_id}/drop", status_code=204)
+async def drop_older_account(company_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
+    await older_review.drop(session, actor, company_id, utc_now_naive())
 
 
 @router.put("/linkedin", response_model=MigrationOverview)

@@ -143,6 +143,7 @@ class ProspectingEstimate(BaseModel):
 
     part_1: EstimateSide
     held: EstimateSide
+    older_review: EstimateSide = Field(description="Older accounts waiting for Annie, separate from the run. The spend is what they'd use if she approved them all (spec 31.18).")
     left_out: dict[str, int] = Field(description="Accounts M5 left out, by reason.")
     moltsets_tokens_left: int | None = Field(default=None, description="The last count Studio reported, if it has.")
     tokens_warning: str | None = None
@@ -258,6 +259,49 @@ class AssignAgencyAccount(BaseModel):
 
 class RevisitAgencyAccount(BaseModel):
     on: date
+
+
+class OlderDeal(BaseModel):
+    name: str
+    stage: str
+
+
+class OlderAccount(BaseModel):
+    """One row in Annie's "Older accounts to review" (spec 31.18)."""
+
+    company_id: uuid.UUID
+    company: str
+    domain: str
+    ae: str | None = None
+    sdr: str | None = None
+    recent_date: date | None = None
+    status: str
+    revisit_on: date | None = None
+    mode: str
+    contacts: int
+    missing_emails: int
+    missing_phones: int
+    missing_linkedin: int
+    last_activity_at: UtcDatetime | None = None
+    deals: list[OlderDeal] = Field(default_factory=list)
+    intent_score: int | None = None
+    intent_checked_at: UtcDatetime | None = None
+    high_intent: bool = False
+    intent_title: str | None = None
+    signals: list[str] = Field(default_factory=list)
+
+
+class OlderAccounts(BaseModel):
+    items: list[OlderAccount]
+
+
+class ApproveOlderAccounts(BaseModel):
+    company_ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
+
+
+class OlderAccountsApproved(BaseModel):
+    approved: int
+    nothing_to_do: int = Field(description="Approved, but with nothing to look up, so nothing runs.")
 
 
 class LinkedInSetup(BaseModel):

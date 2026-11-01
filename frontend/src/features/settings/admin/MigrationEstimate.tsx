@@ -5,7 +5,7 @@ import { SettingsCard } from "@/features/settings/ui/SettingsCard";
 
 const number = (value: number) => value.toLocaleString("en-US");
 
-type SideKey = "part_1" | "held";
+type SideKey = "part_1" | "held" | "older_review";
 
 const ROWS: [string, keyof EstimateSide][] = [
   ["Accounts", "accounts"],
@@ -34,16 +34,16 @@ const REASONS: Record<string, string> = {
   owner_not_ae_or_sdr: "Owner isn't an AE or SDR",
 };
 
-const SIDE_LABEL: Record<SideKey, string> = { part_1: "Part 1", held: "Held (Part 2)" };
+const SIDE_LABEL: Record<SideKey, string> = { part_1: "Part 1", held: "Held (Part 2)", older_review: "Older, if Annie approves all" };
 
 /** Accounts by mode, gaps and the most it could spend, for one side or both, with what the 31 Oct export said beside it (spec 31.17). */
-export function EstimateNumbers({ estimate, sides = ["part_1", "held"] }: { estimate: ProspectingEstimate; sides?: SideKey[] }) {
+export function EstimateNumbers({ estimate, sides = ["part_1", "held", "older_review"] }: { estimate: ProspectingEstimate; sides?: SideKey[] }) {
   const exported = estimate.export_31_oct;
   return (
     <div className="flex flex-col gap-3 text-sm">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <caption className="sr-only">{sides.length > 1 ? "Part 1 and the held accounts, side by side" : "The held accounts"}</caption>
+          <caption className="sr-only">{sides.length > 1 ? "Part 1, the held accounts and the older accounts, side by side" : "The held accounts"}</caption>
           <thead className="text-fg-muted">
             <tr>
               <th scope="col" className="py-1 pr-3 font-medium">
@@ -171,8 +171,8 @@ function LeftOut({ estimate }: { estimate: ProspectingEstimate }) {
 /** What Rakesh reads before Start prospecting (spec 31.16, 31.17). The spend is a ceiling, not a forecast. */
 export function EstimatePanel({ view }: { view: MigrationOverview }) {
   const { estimate } = view;
-  const { part_1: first, held } = estimate;
-  const any = first.accounts || held.accounts;
+  const { part_1: first, held, older_review: older } = estimate;
+  const any = first.accounts || held.accounts || older.accounts;
   return (
     <SettingsCard tour="migration-estimate" title="Before prospecting: the estimate" icon={<Calculator aria-hidden className="size-4 text-fg-muted" />} description="The most this could use for accounts still to go, from the per-account guards. Real use is usually lower. Each number's beside what the 31 Oct export said.">
       {any ? (
@@ -181,10 +181,13 @@ export function EstimatePanel({ view }: { view: MigrationOverview }) {
           <ul className="flex flex-col gap-1 text-fg">
             <Budgets side={first} label="Part 1" />
             <Budgets side={held} label="Held" />
+            <Budgets side={older} label="Older, if Annie approves all" />
           </ul>
+          {older.accounts ? <p className="text-fg">The {number(older.accounts ?? 0)} older accounts aren't part of this run. They wait for Annie in Account Research, and only what she approves runs, with no start button.</p> : null}
           <LeftOut estimate={estimate} />
           {first.by_rep?.length ? <RepTable title="Part 1 by rep" reps={first.by_rep} /> : null}
           {held.by_rep?.length ? <RepTable title="Held by rep" reps={held.by_rep} /> : null}
+          {older.by_rep?.length ? <RepTable title="Older accounts by rep" reps={older.by_rep} /> : null}
           <Largest side={first} title="Part 1: the accounts that could cost the most" />
           <Largest side={held} title="Held: the accounts that could cost the most" />
           {view.held_accounts.length ? (

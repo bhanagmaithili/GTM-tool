@@ -3,6 +3,7 @@ import { Download, History, Radar, Search, ShieldAlert, TestTube2 } from "lucide
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { useListOlderAccounts } from "@/shared/api/generated/migration/migration";
 import { exportSourcingQueue, getExportSourcingQueueXlsxUrl, getGetSourcingOverviewQueryKey, getListSourcingRunsQueryKey, startSourcingRun, useGetSourcingOverview } from "@/shared/api/generated/sourcing/sourcing";
 import type { GetSourcingOverviewSection, MotionOverview } from "@/shared/api/generated/model";
 import { apiBlob, isApiError } from "@/shared/api/http";
@@ -11,6 +12,7 @@ import { formatRelative } from "@/shared/lib/format";
 import { useCan, useMe } from "@/shared/session/me";
 import { Badge, Button, Dialog, EmptyState, ErrorState, IconMark, Menu, MenuContent, MenuItem, MenuTrigger, Page, PageHeader, Segmented, Skeleton, Tabs, TabsList, TabsTrigger, Tag, toast } from "@/shared/ui";
 import { BacklogTab } from "./BacklogTab";
+import { OlderAccounts } from "./OlderAccounts";
 import { RUN_STATUS_LABEL, runSummary, runTone } from "./runLabels";
 import { queueFiltersFrom } from "./queueFilters";
 import { ResearchQueue } from "./ResearchQueue";
@@ -19,6 +21,7 @@ import { SignalsTab } from "./SignalsTab";
 import { TestRunDialog } from "./TestRunDialog";
 
 const CAPABILITY: Record<GetSourcingOverviewSection, string> = { sales: "review_sales_sourcing", partner: "review_partner_sourcing" };
+const OLDER_VIEW = "older";
 
 /** The motion's run going now, or how its last one ended. */
 function RunLine({ motion }: { motion: MotionOverview }) {
@@ -46,6 +49,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const overview = useGetSourcingOverview({ section }, { query: { enabled: allowed, refetchInterval: 30_000 } });
+  const older = useListOlderAccounts({ query: { enabled: allowed && section === "sales", refetchInterval: 60_000 } });
   const [testing, setTesting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -106,6 +110,9 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
     }
   };
   const runActive = Boolean(current.active_run && !current.active_run.is_test);
+  // Accounts assigned long ago that wait for Annie and the reps (spec 31.18). Sales only, as the migration is.
+  const olderView = section === "sales" && params.get("motion") === OLDER_VIEW;
+  const olderWaiting = older.data?.items.length ?? 0;
 
   return (
     <Page className="md:h-full">
@@ -129,7 +136,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                 ...(section === "sales" ? [{ value: "signals" as const, label: "Signals" }] : []),
               ]}
             />
-            {tab === "research" ? (
+            {tab === "research" && !olderView ? (
               <>
                 <Button size="sm" variant="ghost" onClick={() => setLogOpen(true)}>
                   <History aria-hidden className="size-3.5" /> Run log
@@ -169,7 +176,7 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
         <>
           <div className="border-b border-line px-4 pt-1 md:px-6">
             <Tabs
-              value={current.motion}
+              value={olderView ? OLDER_VIEW : current.motion}
               onValueChange={(motion) =>
                 setParams((before) => {
                   const next = new URLSearchParams(before);
@@ -185,13 +192,25 @@ export default function SourcingPage({ section }: { section: GetSourcingOverview
                     {motion.pending_review + motion.resubmitted > 0 ? <Tag className="tabular-nums">{motion.pending_review + motion.resubmitted}</Tag> : null}
                   </TabsTrigger>
                 ))}
+                {section === "sales" ? (
+                  <TabsTrigger value={OLDER_VIEW} data-tour="older-accounts-tab">
+                    Older accounts to review
+                    {olderWaiting > 0 ? <Tag className="tabular-nums">{olderWaiting}</Tag> : null}
+                  </TabsTrigger>
+                ) : null}
               </TabsList>
             </Tabs>
           </div>
-          <div className="border-b border-line px-4 py-2 md:px-6">
-            <RunLine motion={current} />
-          </div>
-          <ResearchQueue key={current.motion} section={section} motion={current.motion} ignoreDefaults={view.ignore_defaults} />
+          {olderView ? (
+            <OlderAccounts />
+          ) : (
+            <>
+              <div className="border-b border-line px-4 py-2 md:px-6">
+                <RunLine motion={current} />
+              </div>
+              <ResearchQueue key={current.motion} section={section} motion={current.motion} ignoreDefaults={view.ignore_defaults} />
+            </>
+          )}
         </>
       )}
       <TestRunDialog motion={testing ? current.motion : null} label={current.label} defaults={view.test_defaults} onClose={() => setTesting(false)} onStarted={refresh} />

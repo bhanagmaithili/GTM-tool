@@ -14,6 +14,8 @@ DONE = "done"
 
 M0, M1, M2, M2B, M3, M4, M5, M6, M7, M8, M9, M10 = "M0", "M1", "M2", "M2b", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10"
 INTENT, RESOURCING, PROSPECTING = "intent", "resourcing", "prospecting"
+PROSPECT_BATCH = 10
+MAX_RUNS_AT_ONCE = 3
 
 
 _PACIFIC = ZoneInfo("America/Los_Angeles")

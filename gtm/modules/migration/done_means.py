@@ -38,7 +38,7 @@ _OUT_OF_SCOPE_PROSPECTED = text(
 _HELD_SENT = text(
     """
     SELECT count(DISTINCT p.company_id) FROM migration_account_plan p JOIN studio_run_log r ON r.request->>'migration_job' = 'M7' AND r.request->'company_ids' ? p.company_id::text
-    WHERE p.status = 'held'
+    WHERE p.status IN ('held', 'older_review', 'not_now', 'dropped')
     """
 )
 _AGENCY_UNDECIDED = text(
@@ -55,7 +55,7 @@ _SENT_UNAPPROVED = text("SELECT count(*) FROM outreach_draft WHERE status = 'sen
 _REPS_WITH_NONE = text(
     """
     SELECT count(*) FROM users u WHERE u.is_active AND u.role IN ('ae', 'sdr')
-      AND EXISTS (SELECT 1 FROM migration_account_plan p WHERE p.owner_id = u.id AND p.status <> 'held' AND p.detail->>'deal_stage' IS NULL)
+      AND EXISTS (SELECT 1 FROM migration_account_plan p WHERE p.owner_id = u.id AND p.status NOT IN ('held', 'older_review', 'not_now', 'dropped') AND p.detail->>'deal_stage' IS NULL)
       AND NOT EXISTS (SELECT 1 FROM enrollments e JOIN outreach_draft d ON d.enrollment_id = e.id WHERE e.sender_id = u.id AND d.status = 'draft')
     """
 )

@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApproveOlderAccounts,
   AssignAgencyAccount,
   BodyImportRepSheet,
   BodyPreviewRepSheet,
@@ -35,6 +36,8 @@ import type {
   MapRow,
   MigrationOverview,
   MigrationSettingsChange,
+  OlderAccounts,
+  OlderAccountsApproved,
   ProspectingEstimate,
   RevisitAgencyAccount,
   SheetPreview,
@@ -1039,6 +1042,319 @@ export const useSaveMigrationLinkedin = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getSaveMigrationLinkedinMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary List Older Accounts
+ */
+export const getListOlderAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/older-accounts`
+}
+
+export const listOlderAccounts = async ( options?: RequestInit): Promise<OlderAccounts> => {
+  
+  return apiFetch<OlderAccounts>(getListOlderAccountsUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListOlderAccountsQueryKey = () => {
+    return [
+    `/api/v2/migration/older-accounts`
+    ] as const;
+    }
+
+    
+export const getListOlderAccountsQueryOptions = <TData = Awaited<ReturnType<typeof listOlderAccounts>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOlderAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOlderAccountsQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOlderAccounts>>> = ({ signal }) => listOlderAccounts({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOlderAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOlderAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof listOlderAccounts>>>
+export type ListOlderAccountsQueryError = unknown
+
+
+export function useListOlderAccounts<TData = Awaited<ReturnType<typeof listOlderAccounts>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOlderAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOlderAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listOlderAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOlderAccounts<TData = Awaited<ReturnType<typeof listOlderAccounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOlderAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOlderAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listOlderAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOlderAccounts<TData = Awaited<ReturnType<typeof listOlderAccounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOlderAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Older Accounts
+ */
+
+export function useListOlderAccounts<TData = Awaited<ReturnType<typeof listOlderAccounts>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOlderAccounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOlderAccountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * @summary Approve Older Accounts
+ */
+export const getApproveOlderAccountsUrl = () => {
+
+
+  
+
+  return `/api/v2/migration/older-accounts/approve`
+}
+
+export const approveOlderAccounts = async (approveOlderAccounts: ApproveOlderAccounts, options?: RequestInit): Promise<OlderAccountsApproved> => {
+  
+  return apiFetch<OlderAccountsApproved>(getApproveOlderAccountsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveOlderAccounts,)
+  }
+);}
+
+
+
+
+export const getApproveOlderAccountsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveOlderAccounts>>, TError,{data: ApproveOlderAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveOlderAccounts>>, TError,{data: ApproveOlderAccounts}, TContext> => {
+
+const mutationKey = ['approveOlderAccounts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveOlderAccounts>>, {data: ApproveOlderAccounts}> = (props) => {
+          const {data} = props ?? {};
+
+          return  approveOlderAccounts(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveOlderAccountsMutationResult = NonNullable<Awaited<ReturnType<typeof approveOlderAccounts>>>
+    export type ApproveOlderAccountsMutationBody = ApproveOlderAccounts
+    export type ApproveOlderAccountsMutationError = HTTPValidationError
+
+    /**
+ * @summary Approve Older Accounts
+ */
+export const useApproveOlderAccounts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveOlderAccounts>>, TError,{data: ApproveOlderAccounts}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveOlderAccounts>>,
+        TError,
+        {data: ApproveOlderAccounts},
+        TContext
+      > => {
+
+      const mutationOptions = getApproveOlderAccountsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Drop Older Account
+ */
+export const getDropOlderAccountUrl = (companyId: string,) => {
+
+
+  
+
+  return `/api/v2/migration/older-accounts/${companyId}/drop`
+}
+
+export const dropOlderAccount = async (companyId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getDropOlderAccountUrl(companyId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getDropOlderAccountMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dropOlderAccount>>, TError,{companyId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dropOlderAccount>>, TError,{companyId: string}, TContext> => {
+
+const mutationKey = ['dropOlderAccount'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dropOlderAccount>>, {companyId: string}> = (props) => {
+          const {companyId} = props ?? {};
+
+          return  dropOlderAccount(companyId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DropOlderAccountMutationResult = NonNullable<Awaited<ReturnType<typeof dropOlderAccount>>>
+    
+    export type DropOlderAccountMutationError = HTTPValidationError
+
+    /**
+ * @summary Drop Older Account
+ */
+export const useDropOlderAccount = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dropOlderAccount>>, TError,{companyId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dropOlderAccount>>,
+        TError,
+        {companyId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDropOlderAccountMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Older Account Not Now
+ */
+export const getOlderAccountNotNowUrl = (companyId: string,) => {
+
+
+  
+
+  return `/api/v2/migration/older-accounts/${companyId}/not-now`
+}
+
+export const olderAccountNotNow = async (companyId: string,
+    revisitAgencyAccount: RevisitAgencyAccount, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getOlderAccountNotNowUrl(companyId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      revisitAgencyAccount,)
+  }
+);}
+
+
+
+
+export const getOlderAccountNotNowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof olderAccountNotNow>>, TError,{companyId: string;data: RevisitAgencyAccount}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof olderAccountNotNow>>, TError,{companyId: string;data: RevisitAgencyAccount}, TContext> => {
+
+const mutationKey = ['olderAccountNotNow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof olderAccountNotNow>>, {companyId: string;data: RevisitAgencyAccount}> = (props) => {
+          const {companyId,data} = props ?? {};
+
+          return  olderAccountNotNow(companyId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OlderAccountNotNowMutationResult = NonNullable<Awaited<ReturnType<typeof olderAccountNotNow>>>
+    export type OlderAccountNotNowMutationBody = RevisitAgencyAccount
+    export type OlderAccountNotNowMutationError = HTTPValidationError
+
+    /**
+ * @summary Older Account Not Now
+ */
+export const useOlderAccountNotNow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof olderAccountNotNow>>, TError,{companyId: string;data: RevisitAgencyAccount}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof olderAccountNotNow>>,
+        TError,
+        {companyId: string;data: RevisitAgencyAccount},
+        TContext
+      > => {
+
+      const mutationOptions = getOlderAccountNotNowMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

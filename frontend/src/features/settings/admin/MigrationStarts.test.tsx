@@ -12,7 +12,7 @@ vi.mock("@/shared/api/generated/migration/migration", () => ({
   startMigrationRun: api.start,
 }));
 
-const emptyEstimate = (fields: Partial<ProspectingEstimate> = {}): ProspectingEstimate => ({ part_1: { accounts: 0 }, held: { accounts: 0 }, left_out: {}, moltsets_tokens_left: null, tokens_warning: null, export_31_oct: {}, ...fields });
+const emptyEstimate = (fields: Partial<ProspectingEstimate> = {}): ProspectingEstimate => ({ part_1: { accounts: 0 }, held: { accounts: 0 }, older_review: { accounts: 0 }, left_out: {}, moltsets_tokens_left: null, tokens_warning: null, export_31_oct: {}, ...fields });
 const start = (key: string, label: string, jobKey: string, fields: Partial<StartButton> = {}): StartButton => ({ key, label, job: jobKey, started_at: null, can_click: false, why_not: null, ...fields });
 const overview = (fields: Partial<MigrationOverview> = {}) => ({ estimate: emptyEstimate(), starts: [], hold_choices: [], held_users: [], release_held: null, held_accounts: [], ...fields }) as unknown as MigrationOverview;
 const page = (view: MigrationOverview) => render(<MigrationStarts view={view} busy={false} onAct={(work) => work().then(() => undefined)} />);
@@ -36,8 +36,8 @@ describe("MigrationStarts", () => {
     expect(dialog.getByRole("group", { name: "Hold accounts owned by" })).toBeTruthy();
     fireEvent.click(dialog.getByRole("checkbox", { name: "Bhavya Mukkera" }));
     expect(api.estimate).toHaveBeenLastCalledWith({ hold: ["u1"] });
-    const numbers = within(dialog.getByRole("table", { name: "Part 1 and the held accounts, side by side" }));
-    expect(within(numbers.getByRole("row", { name: /^Accounts/ })).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["6", "4"]);
+    const numbers = within(dialog.getByRole("table", { name: "Part 1, the held accounts and the older accounts, side by side" }));
+    expect(within(numbers.getByRole("row", { name: /^Accounts/ })).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["6", "4", "0"]);
     fireEvent.click(dialog.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(api.start).toHaveBeenCalledWith("prospecting", { held_user_ids: ["u1"] }));
   });

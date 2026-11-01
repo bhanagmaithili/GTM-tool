@@ -298,9 +298,11 @@ async def retry_account(session: AsyncSession, actor: Actor, company_id: uuid.UU
     plan = await session.get(MigrationAccountPlanRecord, company_id, with_for_update=True)
     if plan is None or plan.status != "failed":
         raise NotFound("That account isn't waiting for a retry.")
-    plan.status, plan.error, plan.run_id, plan.updated_at = "planned", None, None, now
+    # One Annie approved goes back to her queue of approved runs, which M7's start button has nothing to do with (spec 31.18).
+    older = bool((plan.detail or {}).get("older_review"))
+    plan.status, plan.error, plan.run_id, plan.updated_at = eligibility.APPROVED if older else "planned", None, None, now
     job = await session.get(_j, "M7", with_for_update=True)
-    if job.status == DONE:
+    if job.status == DONE and not older:
         job.status, job.finished_at, job.updated_at = RUNNING, None, now
     await session.commit()
     return await overview(session, actor)

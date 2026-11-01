@@ -1,0 +1,114 @@
+{
+  "me": {
+    "role": "admin",
+    "is_admin": true
+  },
+  "reads": {
+    "/api/v2/sourcing/overview": {
+      "section": "sales",
+      "label": "Sales Account Sourcing",
+      "can_run": false,
+      "can_set_up": false,
+      "connected": true,
+      "motions": [
+        {
+          "motion": "M1",
+          "label": "M1 Enterprise",
+          "pending_review": 2,
+          "resubmitted": 0
+        },
+        {
+          "motion": "M2",
+          "label": "M2 Mid-market & SMB",
+          "pending_review": 1,
+          "resubmitted": 0
+        },
+        {
+          "motion": "M4",
+          "label": "M4 Support automation",
+          "pending_review": 1,
+          "resubmitted": 0
+        }
+      ]
+    },
+    "/api/v2/migration/older-accounts": {
+      "items": [
+        {
+          "company_id": "10000000-0000-4000-8000-000000000001",
+          "company": "Northwind Payroll",
+          "domain": "northwind-payroll.example",
+          "ae": "Sam Rivera",
+          "sdr": "Lee Park",
+          "recent_date": "2026-06-12",
+          "status": "older_review",
+          "revisit_on": null,
+          "mode": "enrich",
+          "contacts": 4,
+          "missing_emails": 0,
+          "missing_phones": 2,
+          "missing_linkedin": 1,
+          "last_activity_at": "2026-05-20T15:00:00Z",
+          "deals": [],
+          "intent_score": 78,
+          "intent_checked_at": "2026-11-01T14:00:00Z",
+          "high_intent": true,
+          "intent_title": "Hiring a head of implementation",
+          "signals": [
+            "Opened a services team in Austin",
+            "New VP of Professional Services"
+          ]
+        },
+        {
+          "company_id": "10000000-0000-4000-8000-000000000002",
+          "company": "Harbor Claims",
+          "domain": "harbor-claims.example",
+          "ae": "Jo Tan",
+          "sdr": null,
+          "recent_date": "2026-04-03",
+          "status": "older_review",
+          "revisit_on": null,
+          "mode": "fill",
+          "contacts": 2,
+          "missing_emails": 1,
+          "missing_phones": 2,
+          "missing_linkedin": 0,
+          "last_activity_at": "2026-05-20T15:00:00Z",
+          "deals": [],
+          "intent_score": 42,
+          "intent_checked_at": "2026-11-01T14:10:00Z",
+          "high_intent": false,
+          "intent_title": null,
+          "signals": []
+        },
+        {
+          "company_id": "10000000-0000-4000-8000-000000000003",
+          "company": "Fernhill Logistics",
+          "domain": "fernhill-logistics.example",
+          "ae": null,
+          "sdr": "Lee Park",
+          "recent_date": "2026-02-18",
+          "status": "older_review",
+          "revisit_on": null,
+          "mode": "new",
+          "contacts": 0,
+          "missing_emails": 0,
+          "missing_phones": 0,
+          "missing_linkedin": 0,
+          "last_activity_at": null,
+          "deals": [],
+          "intent_score": 12,
+          "intent_checked_at": "2026-11-01T14:20:00Z",
+          "high_intent": false,
+          "intent_title": null,
+          "signals": []
+        }
+      ]
+    }
+  },
+  "writes": {
+    "POST /api/v2/migration/older-accounts/approve": {
+      "approved": 1,
+      "nothing_to_do": 0
+    }
+  }
+}

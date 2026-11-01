@@ -15,7 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.google_workspace import Workspace
-from gtm.modules.migration import dedupe, eligibility, existing_import, history, history_fields, journal, linkedin, monday_drafts, studio_jobs
+from gtm.modules.migration import dedupe, eligibility, existing_import, history, history_fields, journal, linkedin, monday_drafts, older_review, studio_jobs
 from gtm.modules.migration.matching import load_people
 from gtm.modules.migration.models import MigrationBatchRecord, MigrationJobRecord, MigrationSettingsRecord
 from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, M2, M2B, M3, M4, M5, NOT_STARTED, RUNNING, SHEETS_DUE, SHEETS_LAST, STOPPED
@@ -229,7 +229,7 @@ async def run_eligibility(session: AsyncSession, now: datetime) -> None:
     _begin(job, now)
     batch = await journal.open_batch(session, M5, "Prospecting eligibility", None, now)
     await eligibility.save(session, batch, plan, now, eligibility.held_users(await session.get(_s, 1)))
-    _count(job, **{name: report[name] for name in ("eligible", *eligibility.MODES, "left_out")})
+    _count(job, **{name: report[name] for name in ("eligible", "older_review", *eligibility.MODES, "left_out")})
     batch.counts = dict(job.counts)
     _finish(job, now)
     await session.commit()
@@ -256,6 +256,7 @@ async def tick(sessions: Any, source: history.HistorySource | None, now: datetim
             await studio_jobs.reconcile(session, state, now)
             await studio_jobs.run_intent(session, state, now)
             await studio_jobs.run_prospecting(session, state, now)
+            await older_review.run_approved(session, state, now)
             await studio_jobs.run_domains(session, state, now)
             await linkedin.run_mapping(session, state, linkedin.source_of(state), now, deadline)
             await monday_drafts.run_drafts(session, state, now)

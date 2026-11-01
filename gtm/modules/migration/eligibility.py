@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import select, text
@@ -24,14 +24,21 @@ RUNS = (NEW, FILL, ENRICH)
 PLANNED, SKIPPED, QUEUED, RUNNING, DONE, FAILED, HELD = "planned", "skipped", "queued", "running", "done", "failed", "held"
 HELD_LABEL = "held - waiting for rep data"
 SKIP_LATE, SKIP_PAST, SKIP_UNASSIGNED = "skip_late_stage", "skip_past", "skip_unassigned"
+# Waiting for Annie, or her call on it (spec 31.18). Approved goes to Studio as soon as the guards allow. The other three never do.
+OLDER, NOT_NOW, DROPPED, APPROVED = "older_review", "not_now", "dropped", "approved"
+OLDER_WAITING = (OLDER, NOT_NOW)
+OLDER_NOT_RUN = (*OLDER_WAITING, DROPPED)
+RECENT_FROM = date(2026, 9, 1)
 REP_ROLES = frozenset({"ae", "sdr"})
 ELIGIBLE_STAGES = frozenset({"demo_scheduled", "demo_done", "qualified_lead", MQL_STAGE})
 LATE_STAGES = frozenset({"poc_agreed", "poc_wip", "poc_done", "commercial_negotiation", "workshop", "msa_review", "closed_won"})
 PAST_STATUSES = frozenset({"not_a_fit", "cold", "dnd", "reach_out_later"})
 # Once it's been to Studio, or failed and is waiting for a retry, a new pass leaves it alone: nothing runs twice (spec 31.17).
-_STARTED = (QUEUED, RUNNING, DONE, FAILED)
+_STARTED = (QUEUED, RUNNING, DONE, FAILED, APPROVED)
 _p = MigrationAccountPlanRecord
-_COMPANIES = text("SELECT id, name, domain, assigned_to_id, sdr_id, disposition, account_status FROM companies WHERE deleted_at IS NULL")
+_COMPANIES = text("SELECT id, name, domain, assigned_to_id, sdr_id, disposition, account_status, created_at, sdr_assigned_at FROM companies WHERE deleted_at IS NULL")
+# Only the audit trail says when an AE got an account, and only since it was turned on. The latest change is to whoever has it now.
+_AE_ASSIGNED = text("SELECT DISTINCT ON (row_id) row_id, occurred_at AT TIME ZONE 'UTC' AS at FROM audit_log WHERE table_name = 'companies' AND changes ? 'assigned_to_id' ORDER BY row_id, occurred_at DESC")
 _DEALS = text("SELECT company_id, stage, assigned_to_id, sdr_id, deleted_at IS NULL AS live FROM deals WHERE company_id IS NOT NULL")
 
 
@@ -43,6 +50,7 @@ class AccountPlan:
     mode: str
     detail: dict[str, Any]
     classify: list[tuple[uuid.UUID, str, str]] = field(default_factory=list)
+    older: bool = False
 
 
 @dataclass
@@ -53,11 +61,12 @@ class Plan:
     def report(self) -> dict[str, Any]:
         modes = dict.fromkeys(MODES, 0)
         reps: dict[str, dict[str, int]] = {}
-        for account in self.accounts:
+        run = [account for account in self.accounts if not account.older]
+        for account in run:
             modes[account.mode] += 1
             rep = reps.setdefault(account.owner_name, dict.fromkeys(MODES, 0))
             rep[account.mode] += 1
-        return {"eligible": len(self.accounts), **modes, "left_out": sum(self.left_out.values()), "left_out_by_reason": self.left_out, "by_rep": [{"name": name, **numbers} for name, numbers in sorted(reps.items())]}
+        return {"eligible": len(self.accounts), "older_review": len(self.accounts) - len(run), **modes, "left_out": sum(self.left_out.values()), "left_out_by_reason": self.left_out, "by_rep": [{"name": name, **numbers} for name, numbers in sorted(reps.items())]}
 
 
 def _deciding_deal(deals: list[Any]) -> Any | None:
@@ -91,6 +100,20 @@ def _left_out(company: Any, roles: dict[uuid.UUID, str], deals: list[Any]) -> st
     if not owners:
         return SKIP_UNASSIGNED
     return None if REP_ROLES & set(owners) else "owner_not_ae_or_sdr"
+
+
+def recent_date(company: Any, ae_assigned: dict[uuid.UUID, datetime]) -> date | None:
+    """The latest of when its current SDR and AE got it and when it was created (spec 31.18)."""
+    found = (company.created_at, company.sdr_assigned_at if company.sdr_id else None, ae_assigned.get(company.id) if company.assigned_to_id else None)
+    dates = [when for when in found if when]
+    return max(dates).date() if dates else None
+
+
+def _is_older(deal: Any | None, recent: date | None) -> bool:
+    """A live deal always runs, whatever its dates. A Marketing lead counts as no deal, as it does in 31.17."""
+    if deal is not None and deal.stage != MQL_STAGE:
+        return False
+    return recent is None or recent < RECENT_FROM
 
 
 def _open_deals(deals: list[Any]) -> list[Any]:
@@ -162,6 +185,7 @@ async def build(session: AsyncSession, now: datetime) -> Plan:
     deals: dict[uuid.UUID, list[Any]] = {}
     for deal in (await session.execute(_DEALS)).all():
         deals.setdefault(deal.company_id, []).append(deal)
+    ae_assigned = {row.row_id: row.at for row in (await session.execute(_AE_ASSIGNED)).all()}
     candidates = []
     for company in (await session.execute(_COMPANIES)).all():
         reason = _left_out(company, roles, deals.get(company.id, []))
@@ -179,8 +203,10 @@ async def build(session: AsyncSession, now: datetime) -> Plan:
         owners = _owners(company, deals.get(company.id, []))
         owner = _rep_of(owners, roles)
         deal = _deciding_deal(deals.get(company.id, []))
-        detail = {**detail, "owners": [str(person) for person in owners], "deal_stage": deal.stage if deal is not None else None}
-        plan.accounts.append(AccountPlan(company.id, owner, names.get(owner, "Unassigned"), mode, detail, classify))
+        recent = recent_date(company, ae_assigned)
+        older = _is_older(deal, recent)
+        detail = {**detail, "owners": [str(person) for person in owners], "deal_stage": deal.stage if deal is not None else None, "recent_date": recent.isoformat() if recent else None, **({"older_review": True} if older else {})}
+        plan.accounts.append(AccountPlan(company.id, owner, names.get(owner, "Unassigned"), mode, detail, classify, older))
     return plan
 
 
@@ -202,9 +228,12 @@ async def save(session: AsyncSession, batch: MigrationBatchRecord, plan: Plan, n
     """Each account's plan, with anything already under way left as it is. Contacts it read a status for are journaled, so Undo takes that back."""
     keep = plan.accounts
     wanted = {account.company_id for account in keep}
-    stale = (await session.scalars(select(_p).where(_p.status.in_((PLANNED, HELD, SKIPPED))))).all()
-    for row in stale:
-        if row.company_id not in wanted:
+    decided: dict[uuid.UUID, str] = {}
+    for row in (await session.scalars(select(_p).where(_p.status.in_((PLANNED, HELD, SKIPPED, *OLDER_NOT_RUN))))).all():
+        if row.company_id in wanted:
+            if row.status in (NOT_NOW, DROPPED):
+                decided[row.company_id] = row.status
+        elif row.status != DROPPED:
             await session.delete(row)
     for account in keep:
         for contact_id, match, role in account.classify:
@@ -213,7 +242,8 @@ async def save(session: AsyncSession, batch: MigrationBatchRecord, plan: Plan, n
                 continue
             changes = {"prospect_status": titles.status_for(match), "persona_match": current.get("persona_match") or match, "buying_role": current.get("buying_role") or role, "migration_batch_id": str(batch.id), "updated_at": now.isoformat()}
             await journal.update_row(session, batch, "contacts", {"id": str(contact_id)}, changes, now)
-        status = HELD if is_held_by(account.detail, held) else resting_status(account.mode, account.detail)
+        # Annie's call stands while it's still an older account. Given a live deal or a new rep, it runs like any other.
+        status = decided.get(account.company_id, OLDER) if account.older else HELD if is_held_by(account.detail, held) else resting_status(account.mode, account.detail)
         statement = insert(_p).values(company_id=account.company_id, owner_id=account.owner_id, mode=account.mode, detail=account.detail, status=status, tries=0, updated_at=now)
         await session.execute(statement.on_conflict_do_update(
             index_elements=[_p.company_id],

@@ -221,7 +221,7 @@ async def test_the_estimate_shows_both_parts_side_by_side_while_rakesh_chooses(d
     chosen = await service.estimate_with(db_session, admin, [people["bhavya"], people["dyuthith"]])
     assert chosen.part_1.accounts == 2 and chosen.held.accounts == 5 and chosen.held.skip == 1 and chosen.held.new == 4
     assert chosen.held.moltsets_records == 4 * 400 and chosen.held.exa_searches == 4 * 6 and chosen.part_1.moltsets_records == 2 * 400
-    assert chosen.tokens_warning is None and chosen.export_31_oct["part_1"]["accounts"] == 567 and "held" not in chosen.export_31_oct
+    assert chosen.tokens_warning is None and chosen.export_31_oct["part_1"]["accounts"] == 312 and chosen.export_31_oct["older_review"]["accounts"] == 255
     # Nothing changed, and only Start does that.
     assert (await service.overview(db_session, admin)).estimate.held.accounts == 0
 
