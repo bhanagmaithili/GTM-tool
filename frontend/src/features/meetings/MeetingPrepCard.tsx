@@ -21,16 +21,20 @@ import { MeetingPrepDetail } from "./MeetingPrepDetail";
 interface Props {
   meetingId: string;
   canPrepare: boolean;
+  /** The Deal Assistant has written a brief, so this card keeps to the rep's own notes. */
+  briefed: boolean;
 }
 
-/** The researched prep for this meeting: the summary to read first, who's in the room, their situation and the pains to
- * test, then the plan. Facts are numbered to their sources; pains are hypotheses. It's prepared when someone asks (each run
- * costs AI, and admins see every one in Settings → AI usage). A rep can keep their own notes beside it, pasted in. */
-export function MeetingPrepCard({ meetingId, canPrepare }: Props) {
+/** The fallback for a meeting with no brief from the Deal Assistant: the summary to read first, who's in the room, their
+ * situation and the pains to test, then the plan. Facts are numbered to their sources; pains are hypotheses. It's prepared
+ * when someone asks (each run costs AI, and admins see every one in Settings → AI usage). A rep can keep their own notes
+ * beside it, pasted in. */
+export function MeetingPrepCard({ meetingId, canPrepare, briefed }: Props) {
   const queryClient = useQueryClient();
   const prep = useGetMeetingPrep(meetingId, { query: { refetchInterval: (query) => (query.state.data?.run?.status === "running" ? 5000 : false) } });
   const [showSources, setShowSources] = useState(false);
   const [plan, setPlan] = useState(true);
+  const [earlier, setEarlier] = useState(false);
   const view = prep.data;
   const running = view?.run?.status === "running";
   const show = (next: MeetingPrepView) => queryClient.setQueryData(getGetMeetingPrepQueryKey(meetingId), next);
@@ -52,16 +56,16 @@ export function MeetingPrepCard({ meetingId, canPrepare }: Props) {
         title={
           <span className="inline-flex flex-wrap items-center gap-x-2">
             <span className="inline-flex items-center gap-2">
-              <ClipboardCheck aria-hidden className="size-4 text-fg-muted" /> Meeting prep
+              <ClipboardCheck aria-hidden className="size-4 text-fg-muted" /> {briefed ? "Your prep notes" : "Meeting prep"}
             </span>
             <span className="text-xs font-normal text-fg-subtle">
-              {view.prepared_at ? [`Prepared ${formatRelative(view.prepared_at)}`, `${view.sources.length} sources`].join(" · ") : ""}
+              {briefed ? "" : view.prepared_at ? [`Prepared ${formatRelative(view.prepared_at)}`, `${view.sources.length} sources`].join(" · ") : "If the Deal Assistant hasn't written a brief"}
             </span>
           </span>
         }
         actions={
-          canPrepare ? (
-            <Tooltip content="Researches every attendee and builds on the account's research, the deal and earlier calls: a minute or three and roughly $0.50 of AI, counted to your monthly allowance">
+          canPrepare && !briefed ? (
+            <Tooltip content="The CRM's own AI, not the Deal Assistant. It researches every attendee and builds on what the agents know: a minute or three and roughly $0.50 of AI, counted to your monthly allowance">
               <Button size="sm" variant="ghost" loading={running} disabled={running} onClick={() => void prepare()}>
                 {brief ? <RefreshCw /> : <Sparkles />} {running ? "Preparing…" : brief ? "Prepare again" : "Prepare"}
               </Button>
@@ -76,7 +80,7 @@ export function MeetingPrepCard({ meetingId, canPrepare }: Props) {
           </p>
         ) : null}
         {view.run?.status === "failed" && !running ? <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">The last prep didn't finish: {view.run.error}</p> : null}
-        {!brief && !running && !view.notes && view.run?.status !== "failed" ? <p className="text-sm text-fg-muted">No prep yet.</p> : null}
+        {!brief && !running && !view.notes && !briefed && view.run?.status !== "failed" ? <p className="text-sm text-fg-muted">No prep yet.</p> : null}
         <PrepNotes
           notes={view.notes}
           save={(text) => saveMeetingPrepNotes(meetingId, { text }).then(show)}
@@ -85,7 +89,12 @@ export function MeetingPrepCard({ meetingId, canPrepare }: Props) {
           canEdit={canPrepare}
         />
 
-        {brief ? (
+        {briefed && brief ? (
+          <button type="button" className="self-start text-xs font-medium text-accent hover:underline" aria-expanded={earlier} onClick={() => setEarlier(!earlier)}>
+            {earlier ? "Hide the earlier prep" : "The prep written before the brief"}
+          </button>
+        ) : null}
+        {brief && (!briefed || earlier) ? (
           <>
             <div className="grid gap-2 rounded-lg border border-accent/30 bg-accent/5 px-3.5 py-3 text-sm sm:grid-cols-2">
               <div className="sm:col-span-2">

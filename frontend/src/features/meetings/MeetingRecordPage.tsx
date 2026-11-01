@@ -110,7 +110,7 @@ function MeetingRecord({ meeting: m }: { meeting: MeetingDetail }) {
               {m.account ? <TabsTrigger value="activity">Account activity</TabsTrigger> : null}
             </TabsList>
             <TabsContent value="prep">
-              <MeetingPrep meeting={m} options={options} ai={ai} canEdit={canEdit} canIntel={canIntel} now={now} onLink={() => setLinking(true)} onAttendees={() => openTab("attendees")} />
+              <MeetingPrep meeting={m} options={options} canEdit={canEdit} canIntel={canIntel} now={now} onLink={() => setLinking(true)} onAttendees={() => openTab("attendees")} />
             </TabsContent>
             <TabsContent value="attendees">
               <MeetingAttendees meeting={m} actions={actions} canEdit={canEdit} />
