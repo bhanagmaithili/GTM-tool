@@ -97,6 +97,21 @@ class Objection(BaseModel):
     response: str
 
 
+class BriefCampaign(BaseModel):
+    """Where their outreach stands, from every touch we've logged."""
+
+    step: int | None = Field(description="The furthest campaign step they've had, counted from 0.")
+    emails_sent: int
+    last_subject: str | None
+    linkedin_status: str | None
+
+
+class BriefReply(BaseModel):
+    at: str | None
+    category: str | None
+    summary: str | None
+
+
 class CallBrief(BaseModel):
     """What to know before dialling, assembled from the CRM alone so it's instant."""
 
@@ -111,3 +126,9 @@ class CallBrief(BaseModel):
     linkedin_message: str | None = Field(description="The AI LinkedIn message drafted for this prospect, to copy.")
     first_email_subject: str | None
     first_email_snippet: str | None
+    buying_role: str | None
+    why_this_person: str | None
+    evidence_url: str | None
+    campaign: BriefCampaign
+    last_reply: BriefReply | None
+    last_call_summary: str | None = Field(description="The AI summary of their latest recorded call.")

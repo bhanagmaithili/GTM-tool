@@ -93,7 +93,7 @@ async def _signals(session: AsyncSession, company: AccountRecord | None, contact
     ]  # fmt: skip
 
 
-async def _events(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str, Any]]:
+async def events_of(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str, Any]]:
     rows = await session.execute(
         select(EventParticipationRecord, EventRecord).join(EventRecord, EventRecord.id == EventParticipationRecord.event_id)
         .where(EventParticipationRecord.company_id == company_id, EventParticipationRecord.confirmed.is_(True), EventParticipationRecord.rejected.is_(False)).order_by(EventRecord.date_start.desc().nulls_last())
@@ -170,7 +170,7 @@ async def _build(session: AsyncSession, company: AccountRecord | None, contact: 
         "contact": _contact_view(contact) if contact is not None else None,
         "other_contacts": [{"contact_id": str(person.id), "name": person.name, "title": person.title, "buying_role": person.buying_role, "status": person.prospect_status} for person in others],
         "signals": await _signals(session, company, contact, deal, now),
-        "events": await _events(session, company.id) if company is not None else [],
+        "events": await events_of(session, company.id) if company is not None else [],
         "touches": parts["touches"],
         "drafts": await _drafts(session, contact_ids),
         "pauses": await pause_notes.for_context(session, contact_ids),

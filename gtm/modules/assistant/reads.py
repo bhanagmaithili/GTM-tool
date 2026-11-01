@@ -14,10 +14,12 @@ from gtm.modules.deals import board, files, record
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.filters import DealFilters
 from gtm.modules.meetings import api as meetings
+from gtm.modules.prospects import intel
 from gtm.modules.prospects import service as prospects
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.timeline import api as timeline
 from gtm.platform.pagination import PageParams
+from gtm.platform.types import utc_now_naive
 
 Kind = Literal["account", "prospect", "deal", "meeting"]
 
@@ -176,11 +178,14 @@ class ProspectParams(BaseModel):
 async def get_prospect(ctx: ToolContext, p: ProspectParams) -> dict[str, Any]:
     x = await prospects.get_prospect(ctx.session, p.prospect_id)
     events = await timeline.get_prospect_timeline(p.prospect_id, ctx.session, ctx.actor, cursor=None, limit=12)
-    out = x.model_dump(mode="json", exclude={"version", "provenance", "domain_mismatch", "additional_phones", "first_name", "last_name"})
+    # persona is the old keyword guess, and lane, opens and verified come from before the agents. buying_role and email_sendable say it now.
+    out = x.model_dump(mode="json", exclude={"version", "provenance", "domain_mismatch", "additional_phones", "first_name", "last_name", "persona", "outreach_lane", "email_opens", "email_verified", "instantly_status", "conversation_starter", "talking_points", "personalization_notes"})
     out.update(
         url=ctx.ref("prospect", x.id, x.name), ae=_name(x.owner), sdr=_name(x.sdr), owner=None,
         account={"name": x.account.name, "url": ctx.ref("account", x.account.id, x.account.name)} if x.account else None,
         recent=await _events(events.items, ctx),
+        agents_on_the_account=(await intel.for_prospect(ctx.session, await prospects.load(ctx.session, x.id), utc_now_naive())).model_dump(mode="json"),
+        older_research_may_be_out_of_date={"opener": x.conversation_starter, "talking_points": x.talking_points, "notes": x.personalization_notes},
     )  # fmt: skip
     return out
 
@@ -285,8 +290,8 @@ TOOLS = [
          "Reading a deal", lambda p: "Read the deal"),
     Tool("get_account", "Everything about one account: firmographics, status, owners, intent and journey, research, its prospects, "
          "deals and recent activity.", AccountParams, get_account, "Reading an account", lambda p: "Read the account"),
-    Tool("get_prospect", "Everything about one prospect: title, status, persona, sequence, calls and dispositions, follow-up, talking "
-         "points and recent touches.", ProspectParams, get_prospect, "Reading a prospect", lambda p: "Read the prospect"),
+    Tool("get_prospect", "Everything about one prospect: title, status, buying role, why prospecting picked them, whether campaigns can email them, calls and dispositions, "
+         "follow-up, what the agents say about the account, older research and recent touches.", ProspectParams, get_prospect, "Reading a prospect", lambda p: "Read the prospect"),
     Tool("list_accounts", "List accounts by owner, status, intent or how recently the team touched them.", AccountListParams, list_accounts,
          "Looking at accounts", lambda p: "Looked at accounts"),
     Tool("list_prospects", "List prospects by owner, status, follow-up due, never called, sequence status or account.", ProspectListParams,

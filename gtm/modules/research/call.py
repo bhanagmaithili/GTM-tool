@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.context import service as context_service
 from gtm.modules.engagement import store as engagement_store
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.research import agent, beacon, history, notes, runs
@@ -160,12 +161,43 @@ def account_claims(brief: ResearchBrief | None, registry: Registry) -> str:
 def _person(prospect: ProspectRecord, account: AccountRecord | None) -> str:
     data = prospect.enrichment_data if isinstance(prospect.enrichment_data, dict) else {}
     workbook = data.get("workbook") if isinstance(data.get("workbook"), dict) else {}
-    facts = [("Name", prospect.name), ("Title", prospect.title), ("Seniority", prospect.seniority), ("Persona", prospect.persona),
+    facts = [("Name", prospect.name), ("Title", prospect.title), ("Seniority", prospect.seniority), ("Buying role", prospect.buying_role),
+             ("Why prospecting picked them", prospect.why_this_person), ("Evidence of their role", prospect.evidence_url),
              ("Company", account.name if account else None), ("Domain", account.domain if account else None), ("LinkedIn", prospect.linkedin_url),
-             ("Time zone", prospect.timezone), ("Conversation starter on file", prospect.conversation_starter),
-             ("Personalization notes", prospect.personalization_notes)]  # fmt: skip
+             ("Time zone", prospect.timezone), ("Do not contact", prospect.do_not_contact_reason or "Yes" if prospect.do_not_contact else None),
+             ("What their campaign history came to", prospect.history_outcome), ("In email cool-down until", prospect.cooldown_until),
+             ("Older conversation starter, possibly out of date", prospect.conversation_starter),
+             ("Older personalization notes, possibly out of date", prospect.personalization_notes)]  # fmt: skip
     facts += [(key.replace("_", " ").capitalize(), workbook.get(key)) for key in WORKBOOK]
     return "\n".join(f"{label}: {value}" for label, value in facts if value)
+
+
+def agents_context(context: dict[str, Any] | None, registry: Registry) -> str:
+    """What the agents have found since (spec 27): the Sourcing Qualifier's research, the last 90 days of signals, events,
+    what reps said at stage changes and why campaigns were paused, each keyed for citing."""
+    if context is None:
+        return ""
+
+    def keyed(kind: str, index: Any, title: str, url: str | None = None) -> str:
+        source = Source(f"crm:{kind}:{index}", "crm", title, url)
+        registry.add(source)
+        return f"[{source.key}]"
+
+    parts: list[str] = []
+    account = context["account"] or {}
+    research = account.get("research_summary") or {}
+    if research:
+        key = keyed("sourcing", account["company_id"], f"Sourcing research on {account['name']}")
+        parts += [f"Sourcing research on the account {key}:", *(f"- {name.replace('_', ' ')}: {value}" for name, value in research.items())]
+    if context["signals"]:
+        parts += ["Signals in the last 90 days:", *(f"- {row['type'] or row['source']}: {row['detail']} ({row['date'] or row['seen_at']}) {keyed('signal', index, row['detail'] or row['source'], row['source_url'])}" for index, row in enumerate(context["signals"][:10]))]
+    if context["events"]:
+        parts += ["Events they're at:", *(f"- {row['name']} {row['edition_year'] or ''} {row['role'] or ''} {keyed('event', index, row['name'], row['source_url'])}" for index, row in enumerate(context["events"][:5]))]
+    if context["stage_notes"]:
+        parts += [f"What reps said at stage changes {keyed('stage_notes', account['company_id'], 'Stage notes')}:", *(f"- {note}" for note in context["stage_notes"][:5])]
+    if context["pauses"]:
+        parts += [f"Why campaigns were paused {keyed('pauses', context['contact']['contact_id'], 'Campaign pauses')}:", *(f"- {pause}" for pause in context["pauses"][:5])]
+    return "\n".join(parts)
 
 
 def content(prep: Prep, registry: Registry) -> dict[str, Any]:
@@ -212,12 +244,15 @@ async def _facts(session: AsyncSession, prospect: ProspectRecord, actor: Actor, 
     research = await runs.latest(session, "account", ready=True, account_id=account.id) if account else None
     past = await history.for_prospect(session, prospect.id, prospect.email, registry)
     mentions = [c.get("text", "") for c in (research.content or {}).get("competitors", [])] if research else []
-    topics = [f"cold call {prospect.persona or prospect.title or ''}", "objection handling not interested bad timing", "build vs buy in-house",
+    topics = [f"cold call {prospect.buying_role or prospect.title or ''}", "objection handling not interested bad timing", "build vs buy in-house",
               f"case study {account.industry if account else ''} implementation", "discovery questions professional services"]  # fmt: skip
     knowledge = "\n\n".join(part for part in (await beacon.library(session, actor, topics, registry),
                                               await beacon.battlecards(session, registry, mentions)) if part)  # fmt: skip
+    fresh = agents_context(await context_service.for_contact(session, prospect.id, utc_now_naive()), registry)
     facts = f"""The person, as our CRM has them:
 {_person(prospect, account)}
+
+{fresh or "The agents have nothing new on this account yet."}
 
 {account_claims(research, registry)}
 

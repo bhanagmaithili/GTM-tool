@@ -10,12 +10,14 @@ from gtm.modules.engagement import store as engagement_store
 from gtm.modules.engagement.schemas import EngagementDetail
 from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
-from gtm.modules.prospects import commands, history, service
+from gtm.modules.prospect_runs.schemas import FindStarted
+from gtm.modules.prospects import commands, history, intel, more_contacts, service
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
     DeletedProspect,
     ProspectDetail,
     ProspectHistoryEntry,
+    ProspectIntel,
     ProspectListItem,
     ProspectOptions,
     ProspectPatch,
@@ -42,6 +44,8 @@ def prospect_filters(
     status: Many = [],
     account_status: Many = [],
     persona: Many = [],
+    role: Annotated[list[str], Query(description="Buying role, or none.")] = [],
+    prospect_status: Annotated[list[str], Query(description="ready, pending_review, rejected, suppressed, none, or do_not_contact.")] = [],
     sequence: Many = [],
     call: Many = [],
     linkedin: Many = [],
@@ -66,6 +70,8 @@ def prospect_filters(
         statuses=tuple(status),
         account_statuses=tuple(account_status),
         personas=tuple(persona),
+        buying_roles=tuple(role),
+        prospect_statuses=tuple(prospect_status),
         sequence_statuses=tuple(sequence),
         call_outcomes=tuple(call),
         linkedin_statuses=tuple(linkedin),
@@ -144,6 +150,20 @@ async def get_prospect_meetings(prospect_id: uuid.UUID, session: DbSession, _act
     tl;dv's notes, the next steps and the result. A recorded call shows once, as its calendar meeting."""
     prospect = await service.load(session, prospect_id)
     return await meeting_records.for_record(session, meeting_records.prospect_scope(prospect_id, prospect.email), utc_now_naive())
+
+
+@router.get("/{prospect_id}/intel", response_model=ProspectIntel)
+async def get_prospect_intel(prospect_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> ProspectIntel:
+    """What the agents say about them and their account: the Sourcing Qualifier's research, the Intent agent's latest check,
+    recent signals, events, and any open deal. Empty until those have run."""
+    return await intel.for_prospect(session, await service.load(session, prospect_id), utc_now_naive())
+
+
+@router.post("/accounts/{account_id}/more-contacts", response_model=FindStarted, status_code=202)
+async def ask_for_more_contacts(account_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> FindStarted:
+    """Run the Prospecting Agent on this account again, leaving out the people it already has. Spends MoltSets credits,
+    and starts within a minute. New people arrive ready or waiting for review, like any prospecting result."""
+    return await more_contacts.ask(session, actor, account_id, utc_now_naive())
 
 
 @router.get("/{prospect_id}/history", response_model=list[ProspectHistoryEntry])

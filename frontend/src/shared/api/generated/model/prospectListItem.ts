@@ -5,8 +5,11 @@
  * OpenAPI spec version: 2
  */
 import type { ProspectListItemAccount } from './prospectListItemAccount';
+import type { ProspectListItemBuyingRole } from './prospectListItemBuyingRole';
 import type { ProspectListItemCallDisposition } from './prospectListItemCallDisposition';
+import type { ProspectListItemCooldownUntil } from './prospectListItemCooldownUntil';
 import type { ProspectListItemEmail } from './prospectListItemEmail';
+import type { ProspectListItemEmailGrade } from './prospectListItemEmailGrade';
 import type { ProspectListItemLastTouchAt } from './prospectListItemLastTouchAt';
 import type { ProspectListItemLeadOrigin } from './prospectListItemLeadOrigin';
 import type { ProspectListItemLinkedinStatus } from './prospectListItemLinkedinStatus';
@@ -16,6 +19,8 @@ import type { ProspectListItemNextFollowupAt } from './prospectListItemNextFollo
 import type { ProspectListItemOwner } from './prospectListItemOwner';
 import type { ProspectListItemPersona } from './prospectListItemPersona';
 import type { ProspectListItemPhone } from './prospectListItemPhone';
+import type { ProspectListItemPhoneType } from './prospectListItemPhoneType';
+import type { ProspectListItemProspectStatus } from './prospectListItemProspectStatus';
 import type { ProspectListItemSdr } from './prospectListItemSdr';
 import type { ProspectListItemSeniority } from './prospectListItemSeniority';
 import type { ProspectListItemSequenceStatus } from './prospectListItemSequenceStatus';
@@ -25,14 +30,25 @@ import type { ProspectListItemTitle } from './prospectListItemTitle';
 
 export interface ProspectListItem {
   account: ProspectListItemAccount;
+  /** The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent. */
+  buying_role: ProspectListItemBuyingRole;
   call_disposition: ProspectListItemCallDisposition;
   /** Calls since the current SDR took the prospect. */
   calls: number;
+  /** Emailed recently: no new campaign before this date. */
+  cooldown_until: ProspectListItemCooldownUntil;
   created_at: string;
+  do_not_contact: boolean;
   /** The email's domain isn't one of the account's: check the mapping. */
   domain_mismatch: boolean;
   email: ProspectListItemEmail;
+  /** A to F as graded. No grade on an existing email counts as B; a found email with no grade is stored as C. */
+  email_grade: ProspectListItemEmailGrade;
   email_opens: number;
+  /** A campaign may email this address: graded A or B, not bounced or at another company, and not do not contact. */
+  email_sendable: boolean;
+  /** valid, unknown, bounced, or elsewhere (prospecting found their address at another company). */
+  email_status: string;
   email_verified: boolean;
   events: string[];
   id: string;
@@ -47,6 +63,12 @@ export interface ProspectListItem {
   owner: ProspectListItemOwner;
   persona: ProspectListItemPersona;
   phone: ProspectListItemPhone;
+  /** valid, invalid or unknown. */
+  phone_status: string;
+  /** mobile, direct or hq, when prospecting found the number. */
+  phone_type: ProspectListItemPhoneType;
+  /** ready, pending_review, rejected or suppressed. Only ready people get campaign drafts. */
+  prospect_status: ProspectListItemProspectStatus;
   sdr: ProspectListItemSdr;
   seniority: ProspectListItemSeniority;
   sequence_status: ProspectListItemSequenceStatus;

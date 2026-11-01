@@ -29,12 +29,16 @@ from gtm.modules.prospects.vocabulary import (
     ROLE_EMAIL_PATTERNS,
     UNREVIEWED,
 )
+from gtm.modules.sequences.rules import SENDABLE_GRADES, UNSENDABLE_EMAIL_STATUSES
 from gtm.platform.identity import UserRecord
 
 UNASSIGNED = "__unassigned__"
 EMPTY = "__empty__"
 UNSET = "unset"
 NO_ACCOUNT_STATUS = "none"
+NO_ROLE = "none"
+NOT_PROSPECTED = "none"
+MARKED_DO_NOT_CONTACT = "do_not_contact"
 
 _activities = table(
     "activities", column("id"), column("contact_id"), column("type"), column("call_id"), column("created_at")
@@ -51,6 +55,8 @@ class ProspectFilters:
     statuses: tuple[str, ...] = ()  # the prospect's own status
     account_statuses: tuple[str, ...] = ()  # the account's status
     personas: tuple[str, ...] = ()
+    buying_roles: tuple[str, ...] = ()
+    prospect_statuses: tuple[str, ...] = ()
     sequence_statuses: tuple[str, ...] = ()
     call_outcomes: tuple[str, ...] = ()
     linkedin_statuses: tuple[str, ...] = ()
@@ -175,6 +181,27 @@ def _search(q: str):
     return matches, rank
 
 
+def sendable_email():
+    """The same rule as ``sequences.rules.can_be_emailed``, for filtering: no grade counts as B."""
+    return and_(
+        P.email.is_not(None),
+        P.email != "",
+        or_(P.email_grade.is_(None), P.email_grade.in_(tuple(SENDABLE_GRADES))),
+        func.coalesce(P.email_status, "unknown").not_in(tuple(UNSENDABLE_EMAIL_STATUSES)),
+        P.do_not_contact.is_not(True),
+    )
+
+
+def _prospecting_clause(values: tuple[str, ...]):
+    named = [v for v in values if v not in (NOT_PROSPECTED, MARKED_DO_NOT_CONTACT)]
+    clauses = [P.prospect_status.in_(named)] if named else []
+    if NOT_PROSPECTED in values:
+        clauses.append(P.prospect_status.is_(None))
+    if MARKED_DO_NOT_CONTACT in values:
+        clauses.append(P.do_not_contact.is_(True))
+    return or_(*clauses)
+
+
 def origin_gate(marketing_view: bool):
     """Marketing Inbound's people: a prospect with the marketing mark, or anyone at a marketing-only account. The
     default list leaves them out, bar unmarked people at an old account an SDR worked (accounts/marketing.py)."""
@@ -215,12 +242,15 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
     for values, col, empty, empties in (
         (f.statuses, P.account_status, UNSET, ("",)),
         (f.personas, P.persona, "unknown", ("", "unknown")),
+        (f.buying_roles, P.buying_role, NO_ROLE, ("",)),
         (f.call_outcomes, P.call_disposition, UNREVIEWED, ("",)),
         (f.linkedin_statuses, P.linkedin_status, NOT_CONTACTED, ("", "none")),
     ):
         clause = _with_empty(tuple(values), col, empty, empties) if values else None
         if clause is not None:
             stmt = stmt.where(clause)
+    if f.prospect_statuses:
+        stmt = stmt.where(_prospecting_clause(f.prospect_statuses))
     if f.sequence_statuses:
         stmt = stmt.where(P.sequence_status.in_(f.sequence_statuses))
     if f.channels:
@@ -236,6 +266,8 @@ def apply_filters(stmt: Select, f: ProspectFilters) -> Select:
         "missing_email": or_(P.email.is_(None), P.email == ""),
         "verified": P.email_verified.is_(True),
         "unverified": P.email_verified.is_(False),
+        "sendable": sendable_email(),
+        "do_not_send": and_(P.email.is_not(None), P.email != "", ~sendable_email()),
     }
     chosen = [email_clauses[s] for s in f.email_states if s in email_clauses]
     if chosen:

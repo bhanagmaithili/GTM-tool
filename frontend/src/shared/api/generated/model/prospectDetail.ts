@@ -6,55 +6,100 @@
  */
 import type { ProspectDetailAccount } from './prospectDetailAccount';
 import type { PhoneNumber } from './phoneNumber';
+import type { ProspectDetailBuyingRole } from './prospectDetailBuyingRole';
 import type { ProspectDetailCallDisposition } from './prospectDetailCallDisposition';
+import type { FieldConflict } from './fieldConflict';
 import type { ProspectDetailConversationStarter } from './prospectDetailConversationStarter';
+import type { ProspectDetailCooldownUntil } from './prospectDetailCooldownUntil';
+import type { ProspectDetailDoNotContactReason } from './prospectDetailDoNotContactReason';
 import type { ProspectDetailEmail } from './prospectDetailEmail';
+import type { ProspectDetailEmailGrade } from './prospectDetailEmailGrade';
+import type { ProspectDetailEmailOtherCompany } from './prospectDetailEmailOtherCompany';
+import type { ProspectDetailEmailSource } from './prospectDetailEmailSource';
 import type { ProspectDetailEnrichedAt } from './prospectDetailEnrichedAt';
+import type { ProspectDetailEvidenceUrl } from './prospectDetailEvidenceUrl';
+import type { ProspectDetailHistoryOutcome } from './prospectDetailHistoryOutcome';
 import type { ProspectDetailInstantlyStatus } from './prospectDetailInstantlyStatus';
+import type { ProspectDetailLastChannel } from './prospectDetailLastChannel';
 import type { ProspectDetailLastTouchAt } from './prospectDetailLastTouchAt';
+import type { ProspectDetailLastTouchedAt } from './prospectDetailLastTouchedAt';
 import type { ProspectDetailLeadOrigin } from './prospectDetailLeadOrigin';
 import type { ProspectDetailLinkedinStatus } from './prospectDetailLinkedinStatus';
 import type { ProspectDetailLinkedinUrl } from './prospectDetailLinkedinUrl';
+import type { ProspectDetailLocation } from './prospectDetailLocation';
 import type { ProspectDetailMarketingChannel } from './prospectDetailMarketingChannel';
 import type { ProspectDetailNextFollowupAt } from './prospectDetailNextFollowupAt';
 import type { ProspectNote } from './prospectNote';
 import type { ProspectDetailOutreachLane } from './prospectDetailOutreachLane';
 import type { ProspectDetailOwner } from './prospectDetailOwner';
 import type { ProspectDetailPersona } from './prospectDetailPersona';
+import type { ProspectDetailPersonaMatch } from './prospectDetailPersonaMatch';
 import type { ProspectDetailPersonalizationNotes } from './prospectDetailPersonalizationNotes';
 import type { ProspectDetailPhone } from './prospectDetailPhone';
+import type { ProspectDetailPhoneSource } from './prospectDetailPhoneSource';
+import type { ProspectDetailPhoneType } from './prospectDetailPhoneType';
+import type { ProspectDetailProspectStatus } from './prospectDetailProspectStatus';
+import type { ProspectDetailProspectedAt } from './prospectDetailProspectedAt';
 import type { ProspectDetailProvenance } from './prospectDetailProvenance';
+import type { ProspectDetailRank } from './prospectDetailRank';
+import type { ProspectDetailRoleVerifiedAt } from './prospectDetailRoleVerifiedAt';
 import type { ProspectDetailSdr } from './prospectDetailSdr';
 import type { ProspectDetailSeniority } from './prospectDetailSeniority';
 import type { ProspectDetailSequenceStatus } from './prospectDetailSequenceStatus';
+import type { ProspectDetailSourceDetail } from './prospectDetailSourceDetail';
 import type { ProspectDetailStatus } from './prospectDetailStatus';
 import type { ProspectDetailStatusReason } from './prospectDetailStatusReason';
 import type { ProspectDetailTimezone } from './prospectDetailTimezone';
 import type { ProspectDetailTitle } from './prospectDetailTitle';
+import type { ProspectDetailTouchCount } from './prospectDetailTouchCount';
+import type { ProspectDetailWhyThisPerson } from './prospectDetailWhyThisPerson';
 
 export interface ProspectDetail {
   account: ProspectDetailAccount;
   additional_phones: PhoneNumber[];
+  /** The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent. */
+  buying_role: ProspectDetailBuyingRole;
   call_disposition: ProspectDetailCallDisposition;
   /** Calls since the current SDR took the prospect. */
   calls: number;
+  conflicts: FieldConflict[];
   conversation_starter: ProspectDetailConversationStarter;
+  /** Emailed recently: no new campaign before this date. */
+  cooldown_until: ProspectDetailCooldownUntil;
   created_at: string;
+  do_not_contact: boolean;
+  do_not_contact_reason: ProspectDetailDoNotContactReason;
   /** The email's domain isn't one of the account's: check the mapping. */
   domain_mismatch: boolean;
   email: ProspectDetailEmail;
+  /** A to F as graded. No grade on an existing email counts as B; a found email with no grade is stored as C. */
+  email_grade: ProspectDetailEmailGrade;
   email_opens: number;
+  /** The address prospecting found at another company; it's never used to send. */
+  email_other_company: ProspectDetailEmailOtherCompany;
+  /** A campaign may email this address: graded A or B, not bounced or at another company, and not do not contact. */
+  email_sendable: boolean;
+  email_source: ProspectDetailEmailSource;
+  /** valid, unknown, bounced, or elsewhere (prospecting found their address at another company). */
+  email_status: string;
   email_verified: boolean;
   enriched_at: ProspectDetailEnrichedAt;
   events: string[];
+  evidence_url: ProspectDetailEvidenceUrl;
   first_name: string;
+  /** What their campaign history came to: no_reply, replied_positive, replied_negative, opted_out, bounced, out_of_office or none. */
+  history_outcome: ProspectDetailHistoryOutcome;
   id: string;
   instantly_status: ProspectDetailInstantlyStatus;
+  last_channel: ProspectDetailLastChannel;
   last_name: string;
   last_touch_at: ProspectDetailLastTouchAt;
+  last_touched_at: ProspectDetailLastTouchedAt;
   lead_origin: ProspectDetailLeadOrigin;
+  left_company_suspected: boolean;
   linkedin_status: ProspectDetailLinkedinStatus;
   linkedin_url: ProspectDetailLinkedinUrl;
+  location: ProspectDetailLocation;
   /** The marketing channel they came from, as stored: a key, or key:option. */
   marketing_channel: ProspectDetailMarketingChannel;
   name: string;
@@ -63,18 +108,36 @@ export interface ProspectDetail {
   notes: ProspectNote[];
   outreach_lane: ProspectDetailOutreachLane;
   owner: ProspectDetailOwner;
+  past_companies: string[];
   persona: ProspectDetailPersona;
+  /** core or adjacent. Adjacent people wait for a person's review. */
+  persona_match: ProspectDetailPersonaMatch;
   personalization_notes: ProspectDetailPersonalizationNotes;
   phone: ProspectDetailPhone;
+  phone_source: ProspectDetailPhoneSource;
+  /** valid, invalid or unknown. */
+  phone_status: string;
+  /** mobile, direct or hq, when prospecting found the number. */
+  phone_type: ProspectDetailPhoneType;
+  /** ready, pending_review, rejected or suppressed. Only ready people get campaign drafts. */
+  prospect_status: ProspectDetailProspectStatus;
+  prospected_at: ProspectDetailProspectedAt;
   provenance: ProspectDetailProvenance;
+  /** Where the Prospecting Agent ranked them at the account; 1 is the best fit. */
+  rank: ProspectDetailRank;
+  role_verified_at: ProspectDetailRoleVerifiedAt;
   sdr: ProspectDetailSdr;
   seniority: ProspectDetailSeniority;
   sequence_status: ProspectDetailSequenceStatus;
+  /** Where the record came from, such as whose sheet it was on. */
+  source_detail: ProspectDetailSourceDetail;
   status: ProspectDetailStatus;
   status_reason: ProspectDetailStatusReason;
   talking_points: string[];
   timezone: ProspectDetailTimezone;
   title: ProspectDetailTitle;
+  touch_count: ProspectDetailTouchCount;
   updated_at: string;
   version: number;
+  why_this_person: ProspectDetailWhyThisPerson;
 }
