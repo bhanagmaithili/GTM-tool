@@ -83,8 +83,11 @@ def _left_out(company: Any, roles: dict[uuid.UUID, str], deals: list[Any]) -> st
     owners = [roles.get(owner) for owner in (company.assigned_to_id, company.sdr_id) if owner]
     if "agency" in owners:
         return "agency"
-    if deal is not None:
+    if deal is not None and deal.stage != MQL_STAGE:
         return None
+    # A Marketing lead only counts once someone's on it, on the account or its deal, as with no deal at all (spec 31.17).
+    if deal is not None:
+        owners += [roles.get(owner) for owner in (deal.assigned_to_id, deal.sdr_id) if owner]
     if not owners:
         return SKIP_UNASSIGNED
     return None if REP_ROLES & set(owners) else "owner_not_ae_or_sdr"

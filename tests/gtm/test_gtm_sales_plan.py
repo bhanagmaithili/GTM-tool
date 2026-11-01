@@ -22,8 +22,13 @@ def days_ago(n: int) -> datetime:
     return (datetime.now(UTC) - timedelta(days=n)).replace(tzinfo=None, hour=15, minute=0, second=0, microsecond=0)
 
 
+def _earlier_this_month(days: int = 1) -> datetime:
+    """That many days ago, unless that's last month: a month's points only count that month's meetings, so these would fail early in a month. They stay in order."""
+    return max(days_ago(days), days_ago(0).replace(day=1, hour=3 - days, minute=0, second=0, microsecond=0))
+
+
 async def _meeting(db, account, deal=None, at: datetime | None = None, status: str = "completed", **columns) -> str:
-    row = await insert_row(db, "meetings", title=columns.pop("title", "Discovery call"), company_id=account, deal_id=deal, scheduled_at=at or days_ago(1),
+    row = await insert_row(db, "meetings", title=columns.pop("title", "Discovery call"), company_id=account, deal_id=deal, scheduled_at=at or _earlier_this_month(),
                            status=status, manually_linked=False, **columns)  # fmt: skip
     return str(row)
 
@@ -70,9 +75,9 @@ async def test_an_account_earns_once_in_its_window_and_a_no_show_or_a_no_leaves_
     sdr = await make_user(db_session, role="sdr")
     await _on_plan(api, admin, (sdr, "sdr", None))
     account = await make_account(db_session, name="Globex", domain="globex.example", sdr_id=sdr, motion="M2")
-    no_show = await _meeting(db_session, account, at=days_ago(3), status="no_show")
-    director = await _meeting(db_session, account, at=days_ago(2))
-    vp = await _meeting(db_session, account, at=days_ago(1))
+    no_show = await _meeting(db_session, account, at=_earlier_this_month(3), status="no_show")
+    director = await _meeting(db_session, account, at=_earlier_this_month(2))
+    vp = await _meeting(db_session, account, at=_earlier_this_month(1))
     later = await _meeting(db_session, account, at=days_ago(0))
 
     assert (await api.get(f"/api/v2/plan/meetings/{no_show}", headers=bearer(admin))).json()["first_meeting"]["status"] == "no_show"

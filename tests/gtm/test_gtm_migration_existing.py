@@ -717,4 +717,4 @@ async def test_with_nothing_planned_the_estimate_is_empty(db_session):
     estimate = await estimates.build(db_session, await service.settings_of(db_session))
     for side in (estimate.part_1, estimate.held):
         assert side.accounts == 0 and side.moltsets_records == 0 and side.largest == [] and side.by_rep == []
-    assert estimate.export_31_oct["part_1"]["accounts"] == 434 and estimate.export_31_oct["left_out"]["skip_past"] == 791
+    assert estimate.export_31_oct["part_1"]["accounts"] == 567 and estimate.export_31_oct["left_out"]["skip_past"] == 791

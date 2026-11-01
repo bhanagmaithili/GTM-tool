@@ -53,6 +53,8 @@
         "exa_per_account": 6,
         "exa_per_account_stop": 8,
         "exa_per_day": 2000,
+        "fullenrich_per_day": 5000,
+        "fullenrich_per_account_stop": 300,
         "heyreach_actions": 0
       },
       "merge_stop_percent": 25,
@@ -414,6 +416,8 @@
         "exa_per_account": 6,
         "exa_per_account_stop": 8,
         "exa_per_day": 2000,
+        "fullenrich_per_day": 5000,
+        "fullenrich_per_account_stop": 300,
         "heyreach_actions": 0
       },
       "merge_stop_percent": 25,
@@ -673,6 +677,8 @@
         "exa_per_account": 6,
         "exa_per_account_stop": 8,
         "exa_per_day": 2000,
+        "fullenrich_per_day": 5000,
+        "fullenrich_per_account_stop": 300,
         "heyreach_actions": 0
       },
       "merge_stop_percent": 25,

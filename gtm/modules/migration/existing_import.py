@@ -194,8 +194,8 @@ async def _take_file(session: AsyncSession, job: MigrationJobRecord, batch: Migr
         batch.rep_id = rep.id
         await session.commit()
     rep_id = rep.id if rep is not None else None
-    # A row already waiting isn't added again. The same place in a sheet that's since changed is a different row.
-    waiting = {(item.tab, item.row_number): _who(item.data or {}) for item in (await session.scalars(select(_u).where(_u.file_name == entry["name"], _u.rep_id.is_not_distinct_from(rep_id)))).all()}
+    # A row already waiting isn't added again. The same place in a sheet that's since changed is a different row. A row whose import was undone never happened, so it goes in like any other.
+    waiting = {(item.tab, item.row_number): _who(item.data or {}) for item in (await session.scalars(select(_u).where(_u.file_name == entry["name"], _u.rep_id.is_not_distinct_from(rep_id), sheet_import.not_undone()))).all()}
     tally = existing_rows.Tally()
     roles = chosen.get("roles") or {}
     # Contacts first: they know each company's real domain, and an account list only has its name.

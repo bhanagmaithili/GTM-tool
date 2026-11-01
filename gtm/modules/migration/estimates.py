@@ -18,10 +18,9 @@ from gtm.platform.identity import UserRecord
 SHOWN_ACCOUNTS = 10
 # What FullEnrich charges for each find, on the look-ups MoltSets can't answer. A miss costs nothing, so this is the ceiling.
 FULLENRICH_PER_EMAIL, FULLENRICH_PER_MOBILE = 1, 10
-# Spec 31.17's sanity check (v3.4, with only Bhavya held): Claude's consolidated export of 31 Oct. The CRM should land close to these after M2b.
+# Spec 31.17's sanity check (v3.5, with nobody held): Claude's consolidated export of 31 Oct. The CRM should land close to these after M2b.
 EXPORT_31_OCT: dict[str, dict[str, int]] = {
-    "part_1": {"accounts": 434, "new": 137, "fill": 39, "enrich": 201, "skip": 57, "contacts_with_gaps": 783, "directors_missing_phone": 485},
-    "held": {"accounts": 133, "new": 48, "fill": 10, "enrich": 54, "skip": 21, "contacts_with_gaps": 162, "directors_missing_phone": 73},
+    "part_1": {"accounts": 567, "new": 185, "fill": 49, "enrich": 255, "skip": 78, "contacts_with_gaps": 945, "directors_missing_phone": 558},
     "left_out": {eligibility.SKIP_LATE: 26, eligibility.SKIP_PAST: 791, eligibility.SKIP_UNASSIGNED: 74},
 }
 _p = MigrationAccountPlanRecord

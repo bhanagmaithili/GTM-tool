@@ -1,6 +1,7 @@
 """The real rep sheets' shapes (handoff log, 2026-10-31 15:00), with made-up people: their headers, their blocks, their phone marks and their account lists."""
 from __future__ import annotations
 
+import asyncio
 import re
 import uuid
 from datetime import timedelta
@@ -120,14 +121,14 @@ async def _contact(session, first: str) -> ProspectRecord | None:
 
 async def test_the_real_workbooks_go_in_as_the_handoff_log_says(db_session):
     admin = await confirmed(db_session)
-    rep = await make_user(db_session, role="ae", name="Pravalika Jamalpur", email="pravalika@beacon.li")
+    rep = await make_user(db_session, role="ae", name="Samantha Example", email="samantha@example.com")
     await db_session.commit()
-    google = OwnedFolder({"amj": ("AMJ - Accounts/Prospects_Pravs ", XLSX, _amj_book()), "sept": ("Pravs - Sept Accounts", XLSX, _sept_book()), "july": ("Copy of Pravs_July Accounts ", XLSX, _july_book())}, owner="pravalika@beacon.li")
+    google = OwnedFolder({"amj": ("AMJ - Accounts/Prospects_Sams ", XLSX, _amj_book()), "sept": ("Sams - Sept Accounts", XLSX, _sept_book()), "july": ("Copy of Sams_July Accounts ", XLSX, _july_book())}, owner="samantha@example.com")
     report = await _read_and_import(db_session, admin, google)
     state = await job(db_session, "M2b")
     assert state.status == "done", state.stop_reason
 
-    # Her files say "Pravs", so it's whose Drive they're in that says whose they are.
+    # The files say "Sams", so it's whose Drive they're in that says whose they are.
     assert {item["rep_id"] for item in report["files"]} == {str(rep)}
     tabs = {(item["id"], tab["name"]): tab for item in report["files"] for tab in item["tabs"]}
     assert tabs["amj", "Accounts"]["role"] == "accounts" and tabs["amj", "Contacts "]["role"] == "import" and tabs["amj", "Prospects research "]["role"] == "skip" and tabs["amj", "Accounts - investors "]["role"] == "skip"
@@ -174,10 +175,10 @@ async def test_the_real_workbooks_go_in_as_the_handoff_log_says(db_session):
 async def test_an_account_on_a_list_keeps_the_owner_it_has(db_session):
     admin = await confirmed(db_session)
     owner = await make_user(db_session, role="sdr", name="Someone Else", email="someone-else@beacon.li")
-    await make_user(db_session, role="ae", name="Pravalika Jamalpur", email="pravalika@beacon.li")
+    await make_user(db_session, role="ae", name="Samantha Example", email="samantha@example.com")
     existing = await make_account(db_session, name="Zuoraa", domain="zuoraa.com", sdr_id=owner)
     await db_session.commit()
-    google = OwnedFolder({"f1": ("Pravs list", XLSX, workbook({"Accounts": [["Accounts Names"], ["Zuoraa"]]}))}, owner="pravalika@beacon.li")
+    google = OwnedFolder({"f1": ("Sams list", XLSX, workbook({"Accounts": [["Accounts Names"], ["Zuoraa"]]}))}, owner="samantha@example.com")
     await _read_and_import(db_session, admin, google)
     found = await _company(db_session, "zuoraa.com")
     assert found.id == existing and found.sdr_id == owner and found.assigned_to_id is None
@@ -185,9 +186,9 @@ async def test_an_account_on_a_list_keeps_the_owner_it_has(db_session):
 
 async def test_undoing_a_list_takes_its_companies_and_notes_back(db_session):
     admin = await confirmed(db_session)
-    await make_user(db_session, role="ae", name="Pravalika Jamalpur", email="pravalika@beacon.li")
+    await make_user(db_session, role="ae", name="Samantha Example", email="samantha@example.com")
     await db_session.commit()
-    google = OwnedFolder({"f1": ("Pravs list", XLSX, workbook({"Accounts": [["Accounts", "Status"], ["Revalize", "WIP"]]}))}, owner="pravalika@beacon.li")
+    google = OwnedFolder({"f1": ("Sams list", XLSX, workbook({"Accounts": [["Accounts", "Status"], ["Revalize", "WIP"]]}))}, owner="samantha@example.com")
     await _read_and_import(db_session, admin, google)
     assert await _company(db_session, "revalize.unknown") is not None
     await service.undo_batch(db_session, admin, (await job(db_session, "M2b")).cursor["imported"]["f1"]["batch"], NOW)
@@ -215,16 +216,19 @@ async def test_a_worker_that_died_mid_tick_doesnt_leave_jobs_running_for_long(db
 
 
 async def test_a_working_tick_keeps_its_lease_and_says_it_was_here(db_session, monkeypatch):
-    import asyncio
-
     await confirmed(db_session)
     await db_session.execute(text("UPDATE migration_settings SET tick_until = :at, last_tick_at = NULL"), {"at": NOW})
     await db_session.commit()
-    monkeypatch.setattr(runner, "RENEW_SECONDS", 0.01)
-    renewing = asyncio.create_task(runner._keep_lease(sessions_of(db_session), NOW))
-    await asyncio.sleep(0.2)
-    renewing.cancel()
-    await asyncio.gather(renewing, return_exceptions=True)
+    waits = iter((None, asyncio.CancelledError()))
+
+    async def one_renewal(_seconds: float) -> None:
+        # In a real tick renewal has its own session. Here it shares the test's, so it's stopped between renewals, never during one.
+        if (stop := next(waits)) is not None:
+            raise stop
+
+    monkeypatch.setattr(runner.asyncio, "sleep", one_renewal)
+    with pytest.raises(asyncio.CancelledError):
+        await runner._keep_lease(sessions_of(db_session), NOW)
     state = await db_session.get(MigrationSettingsRecord, 1, populate_existing=True)
     assert state.tick_until >= NOW + runner.LEASE and state.last_tick_at >= NOW
 
@@ -317,3 +321,36 @@ async def test_a_contact_with_no_company_gets_the_one_on_the_sheet(db_session):
     state = await job(db_session, "M2b")
     contact = await db_session.get(ProspectRecord, person, populate_existing=True)
     assert contact.company_id == known and not state.counts.get("different_company")
+
+
+async def test_a_row_held_by_an_import_that_was_undone_goes_in_again(db_session):
+    admin = await confirmed(db_session)
+    rep = await make_user(db_session, role="ae", name="Samantha Example", email="samantha@example.com")
+    await db_session.commit()
+    book = workbook({"Contacts": [["Company", "Name", "Title", "Email", "Website"], ["Nowhere Yet", "Ada Lee", "VP", "", ""], ["Kept Co", "Bo Lee", "VP", "bo@kept-real.com", "kept-real.com"]]})
+    google = OwnedFolder({"f1": ("Sams list", XLSX, book)}, owner="samantha@example.com")
+    await _read_and_import(db_session, admin, google)
+    first = await job(db_session, "M2b")
+    assert first.counts["rows"] == 2 and first.counts["unmatched"] == 1 and await _contact(db_session, "Ada") is None
+    await service.undo_batch(db_session, admin, first.cursor["imported"]["f1"]["batch"], NOW)
+    assert await _contact(db_session, "Bo") is None
+
+    # The company turns up, and the same file goes in again. Neither row's skipped, and the one that couldn't go in before does now.
+    await make_account(db_session, name="Nowhere Yet", domain="nowhere-real.com", sdr_id=rep)
+    await db_session.commit()
+    await _read_and_import(db_session, admin, google)
+    assert (await job(db_session, "M2b")).status == "done"
+    assert await _contact(db_session, "Ada") is not None and await _contact(db_session, "Bo") is not None
+    assert (await db_session.execute(text("SELECT count(*) FROM migration_unmatched_row WHERE data->>'first_name' = 'Ada' AND status = 'open'"))).scalar() == 0
+
+
+async def test_a_row_still_waiting_isnt_added_twice(db_session):
+    admin = await confirmed(db_session)
+    await make_user(db_session, role="ae", name="Samantha Example", email="samantha@example.com")
+    await db_session.commit()
+    book = workbook({"Contacts": [["Company", "Name", "Title", "Email", "Website"], ["Nowhere Yet", "Ada Lee", "VP", "", ""]]})
+    google = OwnedFolder({"f1": ("Sams list", XLSX, book)}, owner="samantha@example.com")
+    await _read_and_import(db_session, admin, google)
+    await _read_and_import(db_session, admin, google)
+    assert (await db_session.execute(text("SELECT count(*) FROM migration_unmatched_row WHERE data->>'first_name' = 'Ada' AND status = 'open'"))).scalar() == 1
+

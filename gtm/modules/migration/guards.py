@@ -16,6 +16,7 @@ TOKENS_LEFT = "moltsets_tokens_left"
 DEFAULT_BUDGETS: dict[str, int] = {
     "moltsets_records_per_5_hours": 12_000, "moltsets_records_per_account_stop": 400, "moltsets_tokens_floor": 10,
     "exa_per_account": 6, "exa_per_account_stop": 8, "exa_per_day": 2_000, "heyreach_actions": 0,
+    "fullenrich_per_day": 5_000, "fullenrich_per_account_stop": 300,
 }  # fmt: skip
 _RECENT_USAGE = text("SELECT usage FROM studio_run_log WHERE usage IS NOT NULL AND coalesce(ended_at, started_at, queued_at) >= :since")
 _LATEST_TOKENS = text("SELECT usage FROM studio_run_log WHERE usage ? :key ORDER BY coalesce(ended_at, started_at, queued_at) DESC LIMIT 1")
@@ -61,6 +62,9 @@ async def out_of_room(session: AsyncSession, state: MigrationSettingsRecord, now
     searches = await _used_since(session, now - timedelta(days=1), EXA)
     if searches >= budgets["exa_per_day"]:
         return f"Exa: {searches} searches in the last day, at the budget of {budgets['exa_per_day']}."
+    credits = await _used_since(session, now - timedelta(days=1), FULLENRICH)
+    if credits >= budgets["fullenrich_per_day"]:
+        return f"FullEnrich: {credits} credits in the last day, at the budget of {budgets['fullenrich_per_day']}."
     latest = await session.scalar(_LATEST_TOKENS, {"key": TOKENS_LEFT})
     if latest is not None and number(latest.get(TOKENS_LEFT)) <= budgets["moltsets_tokens_floor"]:
         return f"MoltSets: {number(latest.get(TOKENS_LEFT))} phone tokens left, at the floor of {budgets['moltsets_tokens_floor']}."
@@ -80,12 +84,16 @@ def abnormal(run: StudioRunRecord, budgets: dict[str, int]) -> str | None:
             return f"Run {run.id} used {number(used.get(RECORDS))} MoltSets records on account {company_id}, over the line of {budgets['moltsets_records_per_account_stop']}."
         if number(used.get(EXA)) > budgets["exa_per_account_stop"]:
             return f"Run {run.id} used {number(used.get(EXA))} Exa searches on account {company_id}, over the line of {budgets['exa_per_account_stop']}."
+        if number(used.get(FULLENRICH)) > budgets["fullenrich_per_account_stop"]:
+            return f"Run {run.id} used {number(used.get(FULLENRICH))} FullEnrich credits on account {company_id}, over the line of {budgets['fullenrich_per_account_stop']}."
     if not per_account:
         # Studio only gave a total, so this is the most it could be over on average.
         if number(usage.get(RECORDS)) > budgets["moltsets_records_per_account_stop"] * accounts:
             return f"Run {run.id} used {number(usage.get(RECORDS))} MoltSets records on {accounts} accounts, over the line of {budgets['moltsets_records_per_account_stop']} each."
         if number(usage.get(EXA)) > budgets["exa_per_account_stop"] * accounts:
             return f"Run {run.id} used {number(usage.get(EXA))} Exa searches on {accounts} accounts, over the line of {budgets['exa_per_account_stop']} each."
+        if number(usage.get(FULLENRICH)) > budgets["fullenrich_per_account_stop"] * accounts:
+            return f"Run {run.id} used {number(usage.get(FULLENRICH))} FullEnrich credits on {accounts} accounts, over the line of {budgets['fullenrich_per_account_stop']} each."
     directors = counts.get("directors_sent")
     created = number(counts.get("created"))
     if directors is not None and number(usage.get(TOKENS)) > number(directors) + created:

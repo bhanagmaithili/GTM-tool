@@ -694,6 +694,14 @@ async def test_which_accounts_prospecting_may_run_for(db_session):
     deal_ae = await make_user(db_session, role="ae", name="Deal AE")
     deal_only = await make_account(db_session, name="Deal Only Co", domain="deal-only-co.com")
     await make_deal(db_session, deal_only, name="Deal only", stage="qualified_lead", assigned_to_id=deal_ae)
+    # A Marketing lead needs someone on it: the account or its deal, and a rep rather than anyone else.
+    mql_owned = await make_account(db_session, name="Owned Lead Co", domain="owned-lead-co.com")
+    await make_deal(db_session, mql_owned, name="Owned lead", stage="new_stage_18", assigned_to_id=deal_ae)
+    mql_nobody = await make_account(db_session, name="Nobody Lead Co", domain="nobody-lead-co.com")
+    await make_deal(db_session, mql_nobody, name="Nobody's lead", stage="new_stage_18")
+    head_lead = await make_user(db_session, role="sales_head", name="Lead Head")
+    mql_head = await make_account(db_session, name="Head Lead Co", domain="head-lead-co.com")
+    await make_deal(db_session, mql_head, name="Head's lead", stage="new_stage_18", assigned_to_id=head_lead)
     # And these are left out as they always were.
     agency, _ = await _rep_account(db_session, "Agency Co", role="agency")
     head, _ = await _rep_account(db_session, "Head Co", role="sales_head")
@@ -710,15 +718,15 @@ async def test_which_accounts_prospecting_may_run_for(db_session):
         plan = await plan_of(db_session, company)
         assert plan is not None and plan.detail["deal_stage"] == stage, stage
     assert (await plan_of(db_session, no_deal)).detail["deal_stage"] is None
-    for company in (working, second_try, deal_only):
+    for company in (working, second_try, deal_only, mql_owned):
         assert await plan_of(db_session, company) is not None
     deal_plan = await plan_of(db_session, deal_only)
     assert deal_plan.owner_id == deal_ae and deal_plan.detail["owners"] == [str(deal_ae)]
-    for company in (*late, *past, trashed, *parked, moved_on, agency, head, unowned, blocked, unknown):
+    for company in (*late, *past, trashed, *parked, moved_on, agency, head, unowned, blocked, unknown, mql_nobody, mql_head):
         assert await plan_of(db_session, company) is None
     reasons = state.report["left_out_by_reason"]
-    assert reasons["skip_late_stage"] == 8 and reasons["skip_past"] == 13 and reasons["skip_unassigned"] == 1
-    assert reasons["agency"] == 1 and reasons["owner_not_ae_or_sdr"] == 1 and reasons["do_not_target"] == 1 and reasons["unknown_domain"] == 1
+    assert reasons["skip_late_stage"] == 8 and reasons["skip_past"] == 13 and reasons["skip_unassigned"] == 2
+    assert reasons["agency"] == 1 and reasons["owner_not_ae_or_sdr"] == 2 and reasons["do_not_target"] == 1 and reasons["unknown_domain"] == 1
 
 
 async def test_a_late_sheet_replans_and_nobody_waits_for_a_sheet_they_arent_held_for(db_session):

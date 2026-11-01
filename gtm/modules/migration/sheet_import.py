@@ -234,6 +234,11 @@ async def _note(sheet: Sheet, person: Person, row: Row) -> None:
     sheet.tally.notes += 1
 
 
+def not_undone() -> Any:
+    """Held rows that still count: Undo takes a batch's rows back, and they mustn't stop the same rows going in again."""
+    return _u.batch_id.not_in(select(MigrationBatchRecord.id).where(MigrationBatchRecord.status == "undone"))
+
+
 def hold(sheet: Sheet, row: Row, reason: str, row_number: int | None) -> None:
     sheet.session.add(_u(id=uuid.uuid4(), batch_id=sheet.batch.id, rep_id=sheet.rep_id, file_name=sheet.file_name, tab=sheet.tab, row_number=row_number, data=asdict(row), reason=reason, status="open", created_at=sheet.now))
     sheet.tally.unmatched += 1
@@ -274,7 +279,7 @@ async def import_tabs(session: AsyncSession, batch: MigrationBatchRecord, rep_id
     tally = Tally()
     companies = await load_companies(session)
     index = Index(await load_people(session))
-    done = set((await session.execute(select(_u.tab, _u.row_number).where(_u.file_name == file_name, _u.rep_id == rep_id))).all())
+    done = set((await session.execute(select(_u.tab, _u.row_number).where(_u.file_name == file_name, _u.rep_id == rep_id, not_undone()))).all())
     for tab in tabs:
         mapping = mappings.get(tab.name)
         if mapping is None:

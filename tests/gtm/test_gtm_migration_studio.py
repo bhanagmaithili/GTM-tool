@@ -228,9 +228,11 @@ async def test_a_budget_pauses_the_job_and_it_carries_on_when_the_window_allows(
     assert state.status == "running" and state.stop_reason is None and len(await queued_runs(db_session)) == 1
 
 
-async def test_exa_per_day_and_tokens_left_also_pause_it(db_session):
+async def test_exa_and_fullenrich_per_day_and_tokens_left_also_pause_it(db_session):
     admin = await start(db_session, go=False)
     state = await service.settings_of(db_session)
+    await _used(db_session, fullenrich_credits=5_000)
+    assert "FullEnrich: 5000 credits" in await guards.out_of_room(db_session, state, NOW)
     await _used(db_session, exa_searches=2_000)
     assert "Exa" in await guards.out_of_room(db_session, state, NOW)
     later = NOW + timedelta(days=1, minutes=1)
@@ -244,6 +246,8 @@ async def test_exa_per_day_and_tokens_left_also_pause_it(db_session):
 @pytest.mark.parametrize(("usage", "counts", "says"), [
     ({"moltsets_records": 500}, {"account_usage": {"a": {"moltsets_records": 401}}}, "401 MoltSets records on account a"),
     ({"exa_searches": 30}, {"account_usage": {"a": {"exa_searches": 9}}}, "9 Exa searches on account a"),
+    ({"fullenrich_credits": 900}, {"account_usage": {"a": {"fullenrich_credits": 301}}}, "301 FullEnrich credits on account a"),
+    ({"fullenrich_credits": 301}, {}, "FullEnrich credits on 1 accounts, over the line of 300 each"),
     ({"moltsets_records": 401}, {}, "over the line of 400 each"),
     ({"heyreach_actions": 1}, {}, "HeyReach"),
     ({"moltsets_phone_tokens": 5}, {"directors_sent": 2, "created": 1}, "5 phone tokens"),
@@ -254,7 +258,7 @@ def test_what_counts_as_abnormal(usage, counts, says):
 
 
 def test_ordinary_use_isnt_abnormal():
-    run = StudioRunRecord(id=uuid.uuid4(), usage={"moltsets_records": 3000, "exa_searches": 50, "moltsets_phone_tokens": 3, "heyreach_actions": 0}, counts={"directors_sent": 2, "created": 4}, request={"company_ids": [str(number) for number in range(10)]})
+    run = StudioRunRecord(id=uuid.uuid4(), usage={"moltsets_records": 3000, "exa_searches": 50, "moltsets_phone_tokens": 3, "heyreach_actions": 0, "fullenrich_credits": 1200}, counts={"directors_sent": 2, "created": 4}, request={"company_ids": [str(number) for number in range(10)]})
     assert guards.abnormal(run, guards.DEFAULT_BUDGETS) is None
 
 

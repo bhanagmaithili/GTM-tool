@@ -294,6 +294,8 @@ async def test_new_people_wait_for_room_and_follow_ups_go_first(db_session):
 
     # Tomorrow, one follow-up of theirs is due from earlier: it takes one of the two places, and the waiting one takes the other.
     tomorrow = now() + timedelta(days=1)
+    # Two's first email lands in the next sending window, which can be tomorrow, depending on when this runs. Moved out of the way, so tomorrow only has the one.
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE enrollment_id IN (SELECT id FROM enrollments WHERE contact_id = :two)"), {"due": tomorrow + timedelta(days=5), "two": people[1]})
     await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE enrollment_id IN (SELECT id FROM enrollments WHERE contact_id = :one)"), {"due": tomorrow, "one": people[0]})
     assert await capacity.room_today(db_session, rep.user_id, await engine.settings(db_session), tomorrow) == 1
     assert await campaign.release_queued(db_session, tomorrow) == 1
@@ -320,6 +322,8 @@ async def test_someone_waiting_can_leave_and_a_stop_reason_ends_them(db_session)
     waiting = await db_session.scalar(select(EnrollmentRecord).where(EnrollmentRecord.status == "queued"))
     contact = await db_session.get(ProspectRecord, second)
     contact.do_not_contact = True
+    # First's email lands in the next sending window, which can be tomorrow, depending on when this runs, and that would leave no room to look at who's waiting.
+    await db_session.execute(text("UPDATE sequence_step_runs SET due_at = :due WHERE enrollment_id IN (SELECT id FROM enrollments WHERE contact_id = :first)"), {"due": now() + timedelta(days=6), "first": first})
     await db_session.flush()
     assert await campaign.release_queued(db_session, now() + timedelta(days=1)) == 0
     await db_session.refresh(waiting)
