@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from decimal import Decimal
 
 import anthropic
@@ -10,7 +11,10 @@ import pytest
 from sqlalchemy import text
 
 from gtm.modules.assistant import engine
+from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord
+from gtm.modules.intent.models import IntentAlertRecord
 from gtm.platform import ai
+from gtm.platform.types import utc_now_naive
 from tests.gtm.factories import bearer, make_account, make_deal, make_user, token_for
 
 
@@ -98,6 +102,56 @@ async def test_zippy_reads_the_crm_streams_and_links_what_it_used(api, db_sessio
     stored = (await db_session.execute(text("SELECT title FROM assistant_threads WHERE id = :t"), {"t": thread})).scalar()
     calls = (await db_session.execute(text("SELECT count(*), sum(cost_usd) FROM ai_calls WHERE feature = 'zippy.deal_brief'"))).one()
     assert stored == "Brief me on this deal." and calls[0] == 2 and calls[1] > 0
+
+
+async def test_zippy_reads_what_the_agents_wrote_on_a_deal_and_is_told_what_they_have_not(api, db_session, claude):
+    rep = token_for(await make_user(db_session, role="ae"), "ae")
+    account = await make_account(db_session, name="Acme")
+    deal, untouched = await make_deal(db_session, account, name="Acme – Beacon", stage="poc_wip"), await make_deal(db_session, account, name="Acme – New")
+    now = utc_now_naive()
+    note = {"stands": "Waiting on numbers from Dana", "next_action": "Call Dana on Tuesday"}
+    db_session.add_all([
+        DealStateRecord(deal_id=deal, deal_note=note, note_at=now, brief="## The whole brief", highlights="A VP is joining", brief_at=now, assessed_at=now,
+                        assessment={"learned": "40 people in services", "meddpicc": {"paper_process": {"score": 2, "evidence": "Weeks lost", "gap": "Who signs"}, "champion": {"score": 1}}}),
+        CommitmentRecord(deal_id=deal, owner_side="prospect", text="Send the numbers", due_at=now - timedelta(days=1)),
+        CommitmentRecord(deal_id=deal, owner_side="beacon", text="Share the deck", status="done"),
+        IntentAlertRecord(idempotency_key="older", domain="acme.example", deal_id=deal, title="Older news", created_at=now - timedelta(days=3)),
+        IntentAlertRecord(idempotency_key="newest", domain="acme.example", deal_id=deal, kind="hiring", title="Hiring a VP of Services", created_at=now,
+                          payload={"why_now": "Posted this week", "suggested_next_step": "Call Dana"}),
+        IntentAlertRecord(idempotency_key="dealt", domain="acme.example", deal_id=deal, title="Dealt with", status="resolved", created_at=now + timedelta(days=1)),
+        IntentAlertRecord(idempotency_key="snoozed", domain="acme.example", deal_id=deal, title="Snoozed", snoozed_until=now.date() + timedelta(days=5), created_at=now + timedelta(days=1)),
+        IntentAlertRecord(idempotency_key="silent", domain="acme.example", deal_id=deal, title="Silent", silent=True, created_at=now + timedelta(days=1)),
+    ])  # fmt: skip
+    await db_session.commit()
+    thread = await _thread(api, rep)
+    claude.script = [
+        _stream({"type": "tool_use", "id": "toolu_1", "name": "get_deal", "input": {"deal_id": str(deal)}},
+                {"type": "tool_use", "id": "toolu_2", "name": "get_deal", "input": {"deal_id": str(untouched)}}, stop="tool_use"),  # fmt: skip
+        _stream({"type": "text", "text": "Dana owes us the numbers."}),
+    ]
+
+    events = _events((await api.post(f"/api/v2/assistant/threads/{thread}/messages", json={"text": "How are these going?"}, headers=bearer(rep))).text)
+
+    assert "not_written_yet" in claude.requests[0]["body"]["system"][0]["text"]
+    written, unwritten = claude.requests[1]["body"]["messages"][-1]["content"]
+    read = json.loads(written["content"])
+    agent = read["deal_assistant"]
+    # Ahead of the rest, as a long result is cut from the end.
+    assert written["content"].startswith('{"deal_assistant":') and "is_error" not in written
+    assert agent["note"] == note and agent["learned"] == "40 people in services" and agent["highlights"] == "A VP is joining"
+    assert agent["note_at"] and agent["assessed_at"] and agent["brief_at"] and "not_written_yet" not in agent
+    # The gap the agent wrote, without its score: MEDDPICC levels stay the deal's own. The full brief isn't sent.
+    assert agent["gaps"] == ["paper process: Who signs"] and '"score"' not in written["content"] and "The whole brief" not in written["content"]
+    commitment = agent["open_commitments"]
+    assert [(c["text"], c["side"], c["overdue"]) for c in commitment] == [("Send the numbers", "prospect", True)] and commitment[0]["due"]
+    alert = read["high_intent_alert"]
+    assert {key: alert[key] for key in ("title", "kind", "why_now", "next_step")} == {"title": "Hiring a VP of Services", "kind": "hiring", "why_now": "Posted this week", "next_step": "Call Dana"}
+    assert alert["raised"]
+    quiet = json.loads(unwritten["content"])
+    assert "is_error" not in unwritten and quiet["high_intent_alert"] == "None open."
+    assert quiet["deal_assistant"] == {"open_commitments": "None on record.", "not_written_yet": ["deal note", "what was learned", "gaps", "brief highlights"]}
+    # Reading changes nothing and proposes nothing.
+    assert await db_session.get(DealStateRecord, untouched) is None and not [e for e in events if e["type"] == "card"]
 
 
 async def test_zippy_reads_an_account_without_writing_and_text_around_tools_stays_in_paragraphs(api, db_session, claude):
