@@ -23,7 +23,7 @@ _RECENT_USAGE = text("SELECT usage FROM studio_run_log WHERE usage IS NOT NULL A
 _LATEST_TOKENS = text(
     """
     SELECT usage, counts->'account_usage' AS accounts FROM studio_run_log
-    WHERE usage ? :key OR jsonb_path_exists(counts, '$.account_usage.*.moltsets_tokens_left')
+    WHERE usage->>:key IS NOT NULL OR jsonb_path_exists(counts, '$.account_usage.* ? (@.moltsets_tokens_left != null)')
     ORDER BY coalesce(ended_at, started_at, queued_at) DESC LIMIT 1
     """
 )
@@ -60,7 +60,8 @@ async def tokens_left(session: AsyncSession) -> int | None:
     if row is None:
         return None
     accounts = row.accounts if isinstance(row.accounts, dict) else {}
-    found = [source[TOKENS_LEFT] for source in (row.usage, *accounts.values()) if isinstance(source, dict) and TOKENS_LEFT in source]
+    # Studio can send the key with nothing in it. That says nothing, and isn't none left.
+    found = [source[TOKENS_LEFT] for source in (row.usage, *accounts.values()) if isinstance(source, dict) and source.get(TOKENS_LEFT) is not None]
     return min(number(value) for value in found) if found else None
 
 

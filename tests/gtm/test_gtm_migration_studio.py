@@ -291,6 +291,22 @@ async def test_the_token_guard_reads_each_accounts_figure_and_takes_the_lowest(d
     assert await guards.tokens_left(db_session) == 0
 
 
+async def test_a_blank_token_figure_says_nothing_and_doesnt_pause_the_job(db_session):
+    await start(db_session)
+    for number in range(31):
+        await rep_account(db_session, f"Blank {number}")
+    await db_session.commit()
+    await tick(db_session)
+    first = await queued_runs(db_session)
+    await end_with(db_session, FakeStudio(), first[0], {"accounts": [{"company_id": company, "contacts": [], "usage": {"moltsets_tokens_left": 935}} for company in first[0].request["company_ids"]], "usage": {"moltsets_records": 10}})
+    # A later run whose accounts and total both carry the key with nothing in it.
+    await end_with(db_session, FakeStudio(), first[1], {"accounts": [{"company_id": company, "contacts": [], "usage": {"moltsets_tokens_left": None}} for company in first[1].request["company_ids"]], "usage": {"moltsets_tokens_left": None}}, when=NOW + timedelta(minutes=6))
+    await db_session.commit()
+    assert await guards.tokens_left(db_session) == 935
+    await tick(db_session, NOW + timedelta(minutes=7))
+    assert (await job(db_session, "M7")).status == "running"
+
+
 @pytest.mark.parametrize(("usage", "counts", "says"), [
     ({"moltsets_records": 500}, {"account_usage": {"a": {"moltsets_records": 401}}}, "401 MoltSets records on account a"),
     ({"exa_searches": 30}, {"account_usage": {"a": {"exa_searches": 9}}}, "9 Exa searches on account a"),
