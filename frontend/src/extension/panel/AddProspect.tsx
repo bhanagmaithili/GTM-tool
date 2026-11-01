@@ -64,7 +64,7 @@ export function AddProspect({ context, company, onAdded }: Props) {
       <Field label="Title">
         <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
       </Field>
-      <Field label="Email" hint="Optional. Leave it for Find people in the CRM if you don't have it.">
+      <Field label="Email" hint="Optional.">
         <Input type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} placeholder="name@company.com" />
       </Field>
       <div className="flex justify-end">
