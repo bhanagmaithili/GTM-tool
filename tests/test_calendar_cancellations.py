@@ -190,12 +190,20 @@ NOW = datetime(2026, 11, 3, 16, 0)
     [
         ("rescheduled", NOW + timedelta(days=2), "scheduled", None),
         ("rescheduled", NOW - timedelta(hours=1), "rescheduled", "manual"),
-        ("no_show", NOW + timedelta(days=2), "no_show", "manual"),
+        ("no_show", NOW + timedelta(days=2), "scheduled", None),
+        ("no_show", NOW - timedelta(hours=1), "no_show", "manual"),
         ("completed", NOW + timedelta(days=2), "completed", "manual"),
     ],
-    ids=["moved ahead", "moved into the past", "a no-show keeps its outcome", "held keeps its outcome"],
+    ids=["moved ahead", "moved into the past", "a no-show moved ahead", "a no-show moved into the past", "held keeps its outcome"],
 )
-def test_only_a_rescheduled_meeting_moved_ahead_goes_back_to_scheduled(status, moved_to, then, source):
+def test_only_a_rescheduled_or_no_show_meeting_moved_ahead_goes_back_to_scheduled(status, moved_to, then, source):
     meeting = SimpleNamespace(status=status, outcome_source="manual")
     calendar_sync.reopen_if_moved_ahead(meeting, moved_to, NOW)
     assert meeting.status == then and meeting.outcome_source == source
+
+
+def test_a_cancellation_of_a_no_shows_new_time_is_seen():
+    meeting = SimpleNamespace(status="no_show", outcome_source="manual", owner_user_id=None)
+    assert calendar_sync.should_cancel_meeting(meeting, uuid4()) is False
+    calendar_sync.reopen_if_moved_ahead(meeting, NOW + timedelta(days=2), NOW)
+    assert calendar_sync.should_cancel_meeting(meeting, uuid4()) is True

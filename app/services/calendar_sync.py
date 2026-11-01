@@ -165,14 +165,17 @@ def should_cancel_meeting(meeting: Meeting, owner_user_id: UUID | None) -> bool:
 
 
 def reopen_if_moved_ahead(meeting: Meeting, scheduled_at: datetime, now: datetime) -> None:
-    """A meeting logged as rescheduled that the calendar now has at a new time still ahead is on again.
+    """A meeting logged as rescheduled or a no-show that the calendar now has at a new time still ahead is on again.
 
     It's the same event on the same row, so the old outcome would keep the real
-    meeting off every upcoming list. A no-show or a held meeting keeps its
-    outcome, as those say what happened. The outcome source goes too, so the
-    job that marks meetings held can act on the new time.
+    meeting off every upcoming list, hide a cancellation of the new time (see
+    should_cancel_meeting) and call the new time missed even if it's held.
+    Engagement dates a no-show by the row's time, so the move has already taken
+    it off the old time. A held meeting keeps its outcome, as that says what
+    happened. The outcome source goes too, so the job that marks meetings held
+    can act on the new time.
     """
-    if meeting.status == "rescheduled" and scheduled_at > now:
+    if meeting.status in ("rescheduled", "no_show") and scheduled_at > now:
         meeting.status = "scheduled"
         meeting.outcome_source = None
 

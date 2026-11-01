@@ -4,10 +4,12 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select, text
 
+from app.services.calendar_sync import reopen_if_moved_ahead
 from gtm.integrations.google_workspace import GoogleError
 from gtm.modules.dealcycle import calendar, commitments, dayreview, documents, drafts, guards, intake, ladder, meetings, mermaid, momentum, notes, payload, stages, store, views
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord, ReminderRecord
@@ -919,6 +921,182 @@ async def test_a_meeting_whose_invite_moves_starts_over_at_the_new_time_however_
     # Nothing's come in from the new time, so that's what the rep's asked about.
     assert (await notes.check(db_session, FakeWorkspace(), new_time + timedelta(hours=3)))["notes_asked"] == 1
     assert state.notes_state == MISSING and len(await asked_for_a_transcript(db_session, ae)) == (2 if chased_first else 1)
+
+
+# A no-show whose invite then moves: the deal.no_show draft offers times, they pick one, and deal.reschedule_confirm moves the same event.
+
+MOVED_AT = datetime(2026, 11, 4, 20, 0)
+NEW_TIME = datetime(2026, 11, 9, 18, 0)  # Monday, 10:00 in Los Angeles.
+EITHER_PAGE = pytest.mark.parametrize("on_the_meeting_page", [False, True], ids=["on the deal page", "on the meeting page"])
+
+
+async def said_no_show(session, ae, meeting_id, on_the_meeting_page, at=NOW):
+    """The deal page's button leaves the meeting row as it was. The meeting page logs it there, and the tick reads it."""
+    if on_the_meeting_page:
+        await logged(session, meeting_id, at=at, status="no_show", outcome_source="manual")
+        assert (await notes.check(session, FakeWorkspace(), at))["no_shows"] == 1
+    else:
+        await notes.no_show(session, ae, meeting_id, at)
+
+
+async def invite_moved(session, meeting_id, at=MOVED_AT, when=NEW_TIME):
+    """What the calendar sync leaves on the row when it sees the event at a new time."""
+    row = (await session.execute(text("SELECT status, outcome_source FROM meetings WHERE id = :id"), {"id": meeting_id})).one()
+    seen = SimpleNamespace(status=row.status, outcome_source=row.outcome_source)
+    reopen_if_moved_ahead(seen, when, at)
+    await logged(session, meeting_id, at=at, status=seen.status, outcome_source=seen.outcome_source, scheduled_at=when, ends_at=when + timedelta(minutes=30))
+
+
+async def asks_for_new_times(session, meeting_id):
+    runs = (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == SINGLE_SLOT))).all()
+    return [run for run in runs if run.request["prompt_key"] == "deal.no_show" and run.request["meeting_id"] == str(meeting_id)]
+
+
+async def no_show_then_moved(session, on_the_meeting_page):
+    ae, _, _, deal = await scene(session)
+    meeting_id, state = await held_meeting(session, deal)
+    await said_no_show(session, ae, meeting_id, on_the_meeting_page)
+    assert state.notes_state == NO_SHOW and await calendar.process_pending(session, FakeWorkspace(), NOW) == 1
+    await invite_moved(session, meeting_id)
+    assert await meetings.keep_in_step(session, MOVED_AT) == 1
+    return ae, deal, meeting_id, state
+
+
+@EITHER_PAGE
+async def test_a_no_show_whose_invite_moves_is_back_on_track_at_the_new_time(db_session, on_the_meeting_page):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    # The old time had its refresh and follow-up, and the rep was asked for its notes before saying it didn't happen.
+    state.brief_requested_at, state.evening_refresh_at, state.day_before_at = NOW - timedelta(days=2), NOW - timedelta(days=1), NOW - timedelta(days=1)
+    assert (await notes.check(db_session, FakeWorkspace(), NOW))["notes_asked"] == 1
+    await ladder.sync(db_session, NOW)
+    said = NOW + timedelta(hours=1)
+    await said_no_show(db_session, ae, meeting_id, on_the_meeting_page, at=said)
+    assert state.notes_state == NO_SHOW and await calendar.process_pending(db_session, FakeWorkspace(), said) == 1
+    assert len(await asks_for_new_times(db_session, meeting_id)) == 1
+    await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
+
+    await invite_moved(db_session, meeting_id)
+    assert await meetings.keep_in_step(db_session, MOVED_AT) == 1
+    assert await meetings.keep_in_step(db_session, MOVED_AT) == 0
+    assert state.notes_state == "waiting" and state.scheduled_at == NEW_TIME and state.ends_at == NEW_TIME + timedelta(minutes=30)
+    assert state.evening_refresh_at is None and state.day_before_at is None and state.missing_told_at is None
+    assert await db_session.scalar(text("SELECT status FROM meetings WHERE id = :id"), {"id": meeting_id}) == "scheduled"
+
+    # The follow-up and the refresh, on the new time's clock.
+    assert (await meetings.before_meetings(db_session, datetime(2026, 11, 6, 15, 0)))["followups"] == 0  # 07:00 PT on the Friday before.
+    assert (await meetings.before_meetings(db_session, datetime(2026, 11, 6, 17, 0)))["followups"] == 1  # 09:00 PT.
+    assert (await run_of(db_session, "day_before")).request["meeting_id"] == str(meeting_id)
+    await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
+    assert (await meetings.before_meetings(db_session, datetime(2026, 11, 7, 1, 30)))["refreshes"] == 1  # 17:30 PT that evening.
+    assert (await run_of(db_session, "brief_refresh")).request["meeting_id"] == str(meeting_id)
+    await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
+
+    # After the new time, it's asked about like any other meeting, and not as a second no-show.
+    after = NEW_TIME + timedelta(hours=3)
+    assert await notes.check(db_session, FakeWorkspace(), after) == {"notes_found": 0, "notes_asked": 1, "no_shows": 0}
+    assert state.notes_state == MISSING and len(await asked_for_a_transcript(db_session, ae)) == 2 and deal.stage == "demo_scheduled"
+    await ladder.sync(db_session, after)
+    assert await db_session.scalar(select(ReminderRecord).where(ReminderRecord.item_id == str(meeting_id), ReminderRecord.resolved_at.is_(None))) is not None
+    assert await calendar.process_pending(db_session, FakeWorkspace(), after) == 0
+    assert len(await asks_for_new_times(db_session, meeting_id)) == 1
+
+
+@EITHER_PAGE
+async def test_only_what_came_in_after_the_new_time_began_is_its_notes(db_session, on_the_meeting_page):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+
+    async def emailed(message_id, received_at, body):
+        await insert_row(db_session, "meeting_notes", meeting_id=meeting_id, user_id=ae.user_id, provider="gemini", message_id=message_id, subject="Notes", sender="gemini-notes@google.com", received_at=received_at, text=body, matched_by="title", created_at=received_at)
+
+    # The notetaker sat in the empty call, and the rep wrote down why.
+    await emailed("empty-call", NOW - timedelta(hours=2), "Nobody else joined the call.")
+    await logged(db_session, meeting_id, raw_notes="They didn't turn up, so new times are going out.")
+    await said_no_show(db_session, ae, meeting_id, on_the_meeting_page)
+    await invite_moved(db_session, meeting_id)
+    await meetings.keep_in_step(db_session, MOVED_AT)
+    after = NEW_TIME + timedelta(hours=3)
+    assert (await notes.check(db_session, FakeWorkspace(), after))["notes_found"] == 0
+    assert state.notes_state == MISSING and deal.stage == "demo_scheduled"
+    await emailed("real-call", NEW_TIME + timedelta(hours=1), "The whole call, as Gemini heard it.")
+    assert (await notes.check(db_session, FakeWorkspace(), after + timedelta(minutes=31)))["notes_found"] == 1
+    assert state.notes_text == "The whole call, as Gemini heard it." and deal.stage == "demo_done"
+
+
+@EITHER_PAGE
+async def test_another_no_show_at_the_new_time_asks_for_new_times_once_more(db_session, on_the_meeting_page):
+    ae, _, meeting_id, state = await no_show_then_moved(db_session, on_the_meeting_page)
+    missed_again = NEW_TIME + timedelta(hours=1)
+    await said_no_show(db_session, ae, meeting_id, on_the_meeting_page, at=missed_again)
+    await notes.no_show(db_session, ae, meeting_id, missed_again)
+    assert state.notes_state == NO_SHOW and await calendar.process_pending(db_session, FakeWorkspace(), missed_again) == 1
+    later = missed_again + timedelta(hours=1)
+    assert (await notes.check(db_session, FakeWorkspace(), later))["no_shows"] == 0 and await meetings.keep_in_step(db_session, later) == 0
+    assert await calendar.process_pending(db_session, FakeWorkspace(), later) == 0
+    assert len(await asks_for_new_times(db_session, meeting_id)) == 2
+
+
+@EITHER_PAGE
+async def test_a_moved_no_show_whose_new_time_is_cancelled_needs_nothing_more(db_session, on_the_meeting_page):
+    _, _, meeting_id, state = await no_show_then_moved(db_session, on_the_meeting_page)
+    await logged(db_session, meeting_id, at=MOVED_AT, status="cancelled")
+    assert await meetings.keep_in_step(db_session, MOVED_AT) == 1
+    assert state.notes_state == "skipped"
+    assert await meetings.before_meetings(db_session, datetime(2026, 11, 7, 1, 30)) == {"briefs": 0, "refreshes": 0, "followups": 0}
+
+
+@EITHER_PAGE
+async def test_a_no_show_moved_before_its_new_times_were_looked_for_doesnt_ask_for_them(db_session, on_the_meeting_page):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, _ = await held_meeting(db_session, deal)
+    await said_no_show(db_session, ae, meeting_id, on_the_meeting_page)
+    cycle = await db_session.get(DealStateRecord, deal.id)
+    other = {"kind": "reschedule", "meeting_id": str(uuid.uuid4()), "proposed": []}
+    cycle.pending_calendar = [*cycle.pending_calendar, other]
+    await invite_moved(db_session, meeting_id)
+    assert await meetings.keep_in_step(db_session, MOVED_AT) == 1
+    assert cycle.pending_calendar == [other]
+
+
+@pytest.mark.parametrize("moved_to, by_the_calendar", [(None, False), (NOW - timedelta(hours=1), True), (NEW_TIME, False)], ids=["not moved", "moved to a time already gone", "moved with the row still saying no-show"])
+async def test_a_no_show_stands_unless_the_invite_moves_ahead_and_the_row_agrees(db_session, moved_to, by_the_calendar):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id, state = await held_meeting(db_session, deal)
+    await said_no_show(db_session, ae, meeting_id, True)
+    assert await calendar.process_pending(db_session, FakeWorkspace(), NOW) == 1
+    if by_the_calendar:
+        await invite_moved(db_session, meeting_id, when=moved_to)
+    elif moved_to is not None:
+        await logged(db_session, meeting_id, at=MOVED_AT, scheduled_at=moved_to, ends_at=moved_to + timedelta(minutes=30))
+    assert await meetings.keep_in_step(db_session, MOVED_AT) == 0
+    assert state.notes_state == NO_SHOW and state.scheduled_at == NOW - timedelta(hours=3)
+    assert await db_session.scalar(text("SELECT status FROM meetings WHERE id = :id"), {"id": meeting_id}) == "no_show"
+    assert (await notes.check(db_session, FakeWorkspace(), NEW_TIME + timedelta(hours=3)))["no_shows"] == 0
+    assert await calendar.process_pending(db_session, FakeWorkspace(), NEW_TIME + timedelta(hours=3)) == 0
+    assert len(await asks_for_new_times(db_session, meeting_id)) == 1
+
+
+async def test_a_moved_meetings_refresh_tells_the_rep_again(db_session):
+    ae, _, _, deal = await scene(db_session)
+    meeting_id = await meeting(db_session, deal, when=datetime(2026, 11, 5, 17, 0))
+    await meetings.scan_booked(db_session, NOW)
+    state = await db_session.get(MeetingStateRecord, meeting_id)
+    state.answered_at = NOW
+    await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
+
+    async def refreshed(at):
+        assert (await meetings.before_meetings(db_session, at))["refreshes"] == 1
+        await intake.finish(db_session, await run_of(db_session, "brief_refresh"), status="succeeded", output={"brief": {"brief_markdown": "Long brief", "highlights_text": "Short card"}}, error=None, now=at)
+        told = await db_session.execute(text("SELECT title FROM notifications WHERE user_id = :id AND type = 'deal_brief_ready'"), {"id": ae.user_id})
+        sent = await db_session.scalars(select(NotificationSendRecord).where(NotificationSendRecord.event == "deal.highlights", NotificationSendRecord.channel == "email"))
+        return len(told.all()), len(sent.all())
+
+    assert await refreshed(datetime(2026, 11, 5, 1, 30)) == (1, 1)
+    new_time = datetime(2026, 11, 12, 17, 0)
+    await logged(db_session, meeting_id, at=datetime(2026, 11, 5, 2, 0), scheduled_at=new_time, ends_at=new_time + timedelta(minutes=30))
+    assert await meetings.keep_in_step(db_session, datetime(2026, 11, 5, 2, 0)) == 1
+    assert await refreshed(datetime(2026, 11, 12, 1, 30)) == (2, 2)
 
 
 # Replies.
