@@ -6,13 +6,16 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, String, Text, column, func, or_, select, table
+from sqlalchemy import Boolean, String, Text, and_, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
+from gtm.modules.dealcycle.vocabulary import MISSING, WAITING
 from gtm.modules.deals import stages as pipeline_settings
+from gtm.modules.inbox.schemas import InboxItem
 from gtm.modules.myday.schemas import Callable, FollowUp, Meeting, NewLead, Ref, Reply, Suggestion
+from gtm.modules.plan.schemas import FirstMeeting
 from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES, REPLY_KEY
 from gtm.modules.prospects import followups as followups_done
 from gtm.platform.clock import LocalDay
@@ -53,6 +56,7 @@ _assignments = table(
     column("id", UUID), column("company_id", UUID), column("user_id", UUID), column("assigned_at"), column("remind_at"), column("status", String),
 )  # fmt: skip
 _tasks = table("tasks", column("system_key", String), column("status", String))
+_cycle_meetings = table("deal_cycle_meetings", column("deal_id", UUID), column("scheduled_at"), column("notes_state", String))
 _notifications = table(
     "notifications",
     column("id", UUID), column("user_id", UUID), column("type", String), column("title", String), column("body", Text),
@@ -286,3 +290,23 @@ async def suggestions(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> li
         out.append(Suggestion(notification_id=row.id, type=row.type, title=row.title, body=row.body, prospect_id=prospect_id, at=row.created_at,
                               has_open_deal=await _has_open_deal(session, prospect_id, closed)))  # fmt: skip
     return out
+
+
+async def without_doubles(
+    session: AsyncSession, items: list[InboxItem], *, replies: list[Reply], new_leads: list[NewLead], first_meetings: list[FirstMeeting], now: datetime,
+) -> list[InboxItem]:  # fmt: skip
+    """Takes out an alert about what a panel on this page already lists. One about a teammate's lead or meeting stays, as no panel shows it."""
+    leads = {lead.account.id for lead in new_leads}
+    shown: dict[str, set[uuid.UUID]] = {
+        "reply_received": {reply.prospect.id for reply in replies},
+        "marketing_assignment_untouched": leads,
+        "lead_pickup_overdue": leads,
+        "first_meeting_unmarked": {meeting.meeting_id for meeting in first_meetings},
+    }
+    deals = {item.record.id for item in items if item.record and item.kind in ("deal_notes_missing", "deal_brief_ready")}
+    if deals:
+        m = _cycle_meetings
+        found = (await session.execute(select(m.c.deal_id, m.c.notes_state).where(m.c.deal_id.in_(deals), or_(m.c.notes_state == MISSING, and_(m.c.notes_state == WAITING, m.c.scheduled_at > now))))).all()
+        shown["deal_notes_missing"] = {row.deal_id for row in found if row.notes_state == MISSING}
+        shown["deal_brief_ready"] = {row.deal_id for row in found if row.notes_state == WAITING}
+    return [item for item in items if not (item.record and item.record.id in shown.get(item.kind, ()))]

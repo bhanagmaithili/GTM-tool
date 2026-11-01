@@ -138,6 +138,10 @@ async def get_my_day(
     older_tasks, oldest_task = (await session.execute(select(func.count(), func.min(tasks.c.due_at)).where(*mine, tasks.c.due_at < since))).one()
     older_followups, oldest_followup = await sources.followups_before(session, me, since)
     meetings = await sources.meetings(session, me, day)
+    first_meetings = await plan.waiting_on(session, me)
+    new_leads = await sources.new_leads(session, me, day)
+    replies = await sources.replies(session, me, day)
+    alerts = await inbox.to_do(session, me, SHOWN_ON_MY_DAY) if me == actor.user_id and not actor.impersonated_by else []
     due = [row.due_at for row in task_rows] + [f.due_at.replace(tzinfo=None) for f in followups]
     return MyDay(
         person=PersonRef(id=me, name=name),
@@ -146,13 +150,13 @@ async def get_my_day(
         tasks=await repo.to_items(session, actor, task_rows),
         meetings=meetings,
         to_close=await sources.to_close(session, me, day),
-        first_meetings=await plan.waiting_on(session, me),
+        first_meetings=first_meetings,
         deals=await _deals(session, me, tz, day.now),
         close_dates=await _close_dates(session, me, tz),
-        new_leads=await sources.new_leads(session, me, day),
-        replies=await sources.replies(session, me, day),
+        new_leads=new_leads,
+        replies=replies,
         suggestions=await sources.suggestions(session, me, day),
-        inbox=await inbox.to_do(session, me, SHOWN_ON_MY_DAY) if me == actor.user_id and not actor.impersonated_by else [],
+        inbox=await sources.without_doubles(session, alerts, replies=replies, new_leads=new_leads, first_meetings=first_meetings, now=day.now),
         catch_up=CatchUp(tasks=older_tasks, followups=older_followups, oldest=min((at for at in (oldest_task, oldest_followup) if at), default=None)),
         counts=DayCounts(
             overdue=sum(1 for at in due if at < day.now),

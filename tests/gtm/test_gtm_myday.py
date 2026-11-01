@@ -160,6 +160,43 @@ async def test_new_leads_unanswered_replies_and_decisions_waiting_on_me(api, db_
     assert [(s["notification_id"], s["prospect_id"]) for s in body["suggestions"]] == [(str(waiting), str(replier))]
 
 
+async def test_my_inbox_panel_leaves_out_alerts_a_panel_here_already_lists(api, db_session):
+    me = await make_user(db_session, role="ae")
+    now = utc_now_naive()
+    mine = await make_account(db_session, name="Lead Co")
+    theirs = await make_account(db_session, name="Teammate Lead Co")
+    await insert_row(db_session, "marketing_assignment_reminders", company_id=mine, user_id=me, role="ae", assigned_at=now - timedelta(hours=2), remind_at=now + timedelta(hours=22), status="pending")
+    replier = await make_prospect(db_session, None, first_name="Ria", assigned_to_id=me)
+    await add_activity(db_session, contact_id=replier, type="email", metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=1))
+    missing_deal = await make_deal(db_session, mine, name="Missing notes", assigned_to_id=me)
+    coming_deal = await make_deal(db_session, mine, name="Coming up", assigned_to_id=me)
+    quiet_deal = await make_deal(db_session, mine, name="Recording failed", assigned_to_id=me)
+
+    async def tracked(deal, state, at):
+        meeting = await insert_row(db_session, "meetings", title="Call", company_id=mine, deal_id=deal, scheduled_at=at, manually_linked=False)
+        await db_session.execute(text("INSERT INTO deal_cycle_meetings (meeting_id, deal_id, scheduled_at, ends_at, notes_state) VALUES (:meeting, :deal, :at, :at, :state)"), {"meeting": meeting, "deal": deal, "at": at, "state": state})
+
+    await tracked(missing_deal, "missing", now - timedelta(days=1))
+    await tracked(coming_deal, "waiting", now + timedelta(days=1))
+
+    async def alert(kind, title, **payload):
+        await insert_row(db_session, "notifications", user_id=me, type=kind, title=title, action_payload=json.dumps({key: str(value) for key, value in payload.items()}), created_at=now)
+
+    await alert("reply_received", "Listed reply", contact_id=replier)
+    await alert("reply_received", "Reply to a teammate's prospect", contact_id=await make_prospect(db_session, None, first_name="Tess"))
+    await alert("lead_pickup_overdue", "Listed lead", company_id=mine)
+    await alert("marketing_assignment_untouched", "Teammate's lead", company_id=theirs)
+    await alert("deal_notes_missing", "Listed notes", deal_id=missing_deal)
+    await alert("deal_notes_missing", "Recording couldn't be written out", deal_id=quiet_deal)
+    await alert("deal_brief_ready", "Listed brief", deal_id=coming_deal)
+    await alert("at_risk", "Retired card", deal_id=quiet_deal)
+    await alert("deal_update_asked", "Update asked for", deal_id=coming_deal)
+
+    titles = {item["title"] for item in (await _my_day(api, me, "ae")).json()["inbox"]}
+
+    assert titles == {"Reply to a teammate's prospect", "Teammate's lead", "Recording couldn't be written out", "Update asked for"}
+
+
 async def test_a_booked_meeting_asks_to_open_the_deal_it_already_has_rather_than_create_one(api, db_session):
     me = await make_user(db_session, role="sdr")
     now = utc_now_naive()
