@@ -16,6 +16,7 @@ from gtm.modules.prospects.models import ProspectRecord
 _SENIOR = re.compile(r"\b(vp|svp|evp|vice president|head|director|chief)\b", re.IGNORECASE)
 _RELEVANT = re.compile(r"professional services|implementation|delivery|onboarding|customer success|services|operations", re.IGNORECASE)
 _activities = table("activities", column("contact_id", UUID), column("source", String), column("type", String), column("metadata", JSONB))
+ALERT_CONTACTS = 3
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,27 @@ def _is_key_title(title: str | None) -> bool:
     return bool(title and _SENIOR.search(title) and _RELEVANT.search(title))
 
 
+async def _engaged(session: AsyncSession, prospect_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    """Who has met or replied to us."""
+    return set((await session.scalars(
+        select(_activities.c.contact_id).where(
+            _activities.c.contact_id.in_(prospect_ids),
+            or_(_activities.c.source == "email_reply", _activities.c.metadata["event_type"].astext == "reply_received", _activities.c.type == "meeting"),
+        )
+    )).all()) if prospect_ids else set()  # fmt: skip
+
+
+async def who_to_contact(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str, Any]]:
+    """For an alert that names nobody: who we've already talked to, then senior people in the teams we sell to, with how to reach them. Nobody else, so it never names someone at random, and never anyone marked do not contact."""
+    people = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company_id, ProspectRecord.do_not_contact.is_not(True), or_(ProspectRecord.email.is_not(None), ProspectRecord.phone.is_not(None), ProspectRecord.linkedin_url.is_not(None))))).all()
+    engaged = await _engaged(session, [person.id for person in people])
+    chosen = sorted((person for person in people if person.id in engaged or _is_key_title(person.title)), key=lambda person: (person.id not in engaged, not _is_key_title(person.title)))
+    return [
+        {"name": person.name or person.email, "title": person.title, "phone": person.phone, "email": person.email, "linkedin_url": person.linkedin_url}
+        for person in chosen[:ALERT_CONTACTS]
+    ]  # fmt: skip
+
+
 async def key_people(session: AsyncSession, company_ids: set[uuid.UUID]) -> dict[uuid.UUID, list[KeyPerson]]:
     """Three to five people with a LinkedIn address: those who've met or replied to us, then senior people in the teams we sell to.
 
@@ -42,12 +64,7 @@ async def key_people(session: AsyncSession, company_ids: set[uuid.UUID]) -> dict
         select(ProspectRecord.id, ProspectRecord.company_id, ProspectRecord.first_name, ProspectRecord.last_name, ProspectRecord.title, ProspectRecord.linkedin_url)
         .where(ProspectRecord.company_id.in_(company_ids), ProspectRecord.linkedin_url.is_not(None), ProspectRecord.linkedin_url != "")
     )).all())  # fmt: skip
-    engaged = set((await session.scalars(
-        select(_activities.c.contact_id).where(
-            _activities.c.contact_id.in_([person.id for person in people]),
-            or_(_activities.c.source == "email_reply", _activities.c.metadata["event_type"].astext == "reply_received", _activities.c.type == "meeting"),
-        )
-    )).all()) if people else set()  # fmt: skip
+    engaged = await _engaged(session, [person.id for person in people])
     grouped: dict[uuid.UUID, list[Any]] = {}
     for person in people:
         grouped.setdefault(person.company_id, []).append(person)

@@ -11,6 +11,7 @@ from sqlalchemy.orm import aliased
 
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentAlertRecord
+from gtm.modules.intent.people import who_to_contact
 from gtm.modules.intent.schemas import AlertContact, AlertEvidence, AlertView
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform.errors import NotFound, Unprocessable
@@ -67,10 +68,14 @@ async def blinking(session: AsyncSession, deal_ids: list[uuid.UUID], today: date
 
 async def for_deal(session: AsyncSession, deal_id: uuid.UUID, today: date) -> AlertView:
     """The alert behind the deal's blinker. The one that's blinking comes first, then any other that's still open."""
-    row = (await session.execute(select(_x, DealRecord.name).join(DealRecord, DealRecord.id == _x.deal_id).where(_x.deal_id == deal_id, _x.status == "open").order_by(_not_snoozed(today).desc(), _x.silent, _x.created_at.desc()).limit(1))).first()
+    row = (await session.execute(select(_x, DealRecord.name, DealRecord.company_id).join(DealRecord, DealRecord.id == _x.deal_id).where(_x.deal_id == deal_id, _x.status == "open").order_by(_not_snoozed(today).desc(), _x.silent, _x.created_at.desc()).limit(1))).first()
     if row is None:
         raise NotFound("This deal has no open alert.")
-    return view(row[0], row[1])
+    found = view(row[0], row[1])
+    # An alert from before the CRM filled these in.
+    if not found.contacts and row[2]:
+        found.contacts = _contacts(await who_to_contact(session, row[2]))
+    return found
 
 
 async def newest_open(session: AsyncSession, deal_id: uuid.UUID, today: date) -> AlertView | None:
