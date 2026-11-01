@@ -56,9 +56,9 @@ export function PrepTag({ meeting }: { meeting: Pick<MeetingListItem, "prep" | "
     <Tag color="green">
       <FileCheck2 className="size-3" /> {meeting.prep.agent_brief ? "Brief ready" : "Prep ready"}
     </Tag>
-  ) : (
+  ) : meeting.prep.brief_due ? (
     <Tag>No brief yet</Tag>
-  );
+  ) : null;
 }
 
 export function OutcomeTag({ status, outcomes }: { status: string; outcomes: PicklistOption[] | undefined }) {

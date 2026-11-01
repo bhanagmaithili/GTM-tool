@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import text
 
-from gtm.modules.dealcycle.models import DealStateRecord
+from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.meetings.levels import seniority, suggest_level
 from gtm.modules.research.models import ResearchBrief
@@ -74,7 +74,7 @@ async def test_filters_search_types_levels_prep_and_the_24_hour_review(api, db_s
     assert await ids(q="buyer.example") == [str(unlinked)]
     assert await ids(type="demo") == [str(briefed)]
     assert await ids(level="none") == [str(unlinked)]
-    assert await ids(prep="ready") == [str(briefed)] and await ids(prep="missing") == [str(unlinked)]
+    assert await ids(prep="ready") == [str(briefed)] and await ids(prep="missing") == []
     assert await ids(prep="review") == [str(unlinked)]
     body = await _list(api, me)
     assert body["review_soon"] == 1
@@ -88,28 +88,39 @@ async def test_prep_counts_the_agents_brief_and_the_fallback_prep_not_what_older
     now = utc_now_naive()
     soon = now + timedelta(days=1)
 
-    async def on_a_deal(title, brief_at=None, **columns):
-        deal = await make_deal(db_session, account, assigned_to_id=me)
+    async def on_a_deal(title, brief_at=None, stage="demo_scheduled", notes_state="waiting", **columns):
+        deal = await make_deal(db_session, account, assigned_to_id=me, stage=stage)
         meeting = await _meeting(db_session, title, scheduled_at=soon, company_id=account, deal_id=deal, created_at=now, **columns)
         if brief_at:
             db_session.add(DealStateRecord(deal_id=deal, highlights="Who's coming.", brief_at=brief_at))
+        if notes_state:
+            db_session.add(MeetingStateRecord(meeting_id=meeting, deal_id=deal, scheduled_at=soon, ends_at=soon + timedelta(hours=1), is_first=True, notes_state=notes_state))
         return meeting
 
     written = await on_a_deal("Brief since booked", brief_at=now + timedelta(minutes=5))
     earlier = await on_a_deal("Brief from an earlier meeting", brief_at=now - timedelta(days=3))
     old = await on_a_deal("Only old tools", pre_brief="Old brief.", demo_strategy="Old story.", research_data={"executive_briefing": "Old intel."}, meeting_score=70)
     fallback = await on_a_deal("Fallback prep")
+    customer = await on_a_deal("A customer's daily sync", stage="closed_won", notes_state=None)
+    followed_won = await on_a_deal("Followed before the deal was won", stage="closed_won")
+    repeat = await on_a_deal("A repeat of a series", notes_state="skipped")
+    by_hand = await on_a_deal("Added by hand", notes_state=None)
     db_session.add(ResearchBrief(kind="meeting", meeting_id=fallback, status="ready", content={"goal": "Agree a pilot."}))
     await db_session.flush()
 
     body = await _list(api, me)
     assert {m["id"]: m["prep"] for m in body["items"]} == {
-        str(written): {"agent_brief": True, "researched": False},
-        str(earlier): {"agent_brief": False, "researched": False},
-        str(old): {"agent_brief": False, "researched": False},
-        str(fallback): {"agent_brief": False, "researched": True},
+        str(written): {"agent_brief": True, "researched": False, "brief_due": True},
+        str(earlier): {"agent_brief": False, "researched": False, "brief_due": True},
+        str(old): {"agent_brief": False, "researched": False, "brief_due": True},
+        str(fallback): {"agent_brief": False, "researched": True, "brief_due": True},
+        str(customer): {"agent_brief": False, "researched": False, "brief_due": False},
+        str(followed_won): {"agent_brief": False, "researched": False, "brief_due": False},
+        str(repeat): {"agent_brief": False, "researched": False, "brief_due": False},
+        str(by_hand): {"agent_brief": False, "researched": False, "brief_due": False},
     }
     assert {m["id"] for m in (await _list(api, me, prep="ready"))["items"]} == {str(written), str(fallback)}
+    # "No brief yet" is only what's still owed one, the same as the tag says.
     assert {m["id"] for m in (await _list(api, me, prep="missing"))["items"]} == {str(earlier), str(old)}
 
 
@@ -140,7 +151,7 @@ async def test_a_meeting_shows_who_is_in_the_room_its_prep_its_outcome_and_the_e
     assert d["attendees"][0]["prospect_id"] == str(known) and d["attendees"][0]["title"] == "VP Professional Services"
     assert d["top_seniority"] == "exec" and d["external_count"] == 2
     assert d["level"]["suggestion"]["level"] == "L3" and d["level"]["suggestion"]["confidence"] == "high"
-    assert d["research"] is None and d["prep"] == {"agent_brief": False, "researched": False} and d["recording"]["follow_up_email_draft"] == "Hi Kim"
+    assert d["research"] is None and d["prep"] == {"agent_brief": False, "researched": False, "brief_due": False} and d["recording"]["follow_up_email_draft"] == "Hi Kim"
     assert d["join_url"] is None and d["recording_page"] == "https://tldv.io/app/meetings/abc" and d["has_recording"] is True
     assert d["outcome"]["notes"] == "They want a PoC." and d["outcome"]["score"] == 80 and d["outcome"]["next_steps"] == "Send the scope."
     assert [(p["id"], p["summary"]) for p in d["previous"]] == [(str(earlier), "Agreed to a demo.")]
