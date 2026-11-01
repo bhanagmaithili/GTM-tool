@@ -263,9 +263,13 @@ async def test_someone_at_another_account_isnt_moved_or_duplicated(db_session, s
 async def test_only_good_emails_can_be_sent_and_a_bad_address_stays_marked(db_session, studio):
     await set_slot(db_session)
     company = await make_account(db_session, name="Acme", domain="acme.com")
-    await run_mode(db_session, studio, company, result(person("Good", "Grade", email_grade="B"), person("Weak", "Grade", email_grade="C")))
+    await run_mode(db_session, studio, company, result(person("Good", "Grade", email_grade="B"), person("Weak", "Grade", email_grade="C"), person("Not", "Graded", email_grade=None)))
     people = await contacts_at(db_session, company)
     assert review.sendable(people["Good Grade"]) and not review.sendable(people["Weak Grade"])
+    # Studio found it and didn't grade it, which isn't the same as an email from before grades.
+    assert people["Not Graded"].email_grade == "C" and not review.sendable(people["Not Graded"])
+    older = await db_session.get(ProspectRecord, await make_prospect(db_session, company, first_name="Old", last_name="Timer", email="old-timer@acme.com"))
+    assert older.email_grade is None and review.sendable(older)
     assert people["Weak Grade"].email_status == "unknown" and people["Weak Grade"].email == "weak-grade@acme.com"
     good = people["Good Grade"]
     good.email_status = "bounced"

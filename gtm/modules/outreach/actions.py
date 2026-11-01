@@ -15,7 +15,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.outreach import drafter, inbox_limits, making, page, sender, system_tasks, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import BulkApprove, BulkResult, BulkSkipped, DraftCard, DraftDetail, DraftEdit, ManualSend, RegenerateDraft
-from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, LINKEDIN_CHANNELS, MAX_LINKS, WRITTEN_CHANNELS, link_count
+from gtm.modules.outreach.vocabulary import CONNECT_NOTE_LIMIT, EMAIL_CHANNELS, LINKEDIN_CHANNELS, MAX_LINKS, REPLY_EMAIL, WRITTEN_CHANNELS, link_count
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import actions as sequence_actions
 from gtm.modules.sequences import engine, rules
@@ -57,7 +57,7 @@ def _approvable(draft: OutreachDraftRecord, contact: ProspectRecord | None) -> s
         return f"A connection note has to be under {CONNECT_NOTE_LIMIT} characters." if len(words) >= CONNECT_NOTE_LIMIT else None
     if not words:
         return "There's nothing to send yet. Regenerate it, or write your own."
-    if draft.channel == "email":
+    if draft.channel in EMAIL_CHANNELS:
         if contact is None or not rules.can_be_emailed(contact):
             return "Their email can't be sent to: it isn't graded A or B, or it bounced."
         if draft.thread == "new" and not (draft.subject or "").strip():
@@ -228,12 +228,14 @@ async def send_manually(session: AsyncSession, actor: Actor, draft_id: uuid.UUID
     """Gmail's compose window, filled in (spec 22.3). Reading what left the inbox is what marks it sent and links it back here."""
     draft, enrollment = await _draft(session, actor, draft_id)
     contact = await session.get(ProspectRecord, draft.contact_id)
-    if draft.channel != "email" or draft.status != "approved":
+    if draft.channel not in EMAIL_CHANNELS or draft.status != "approved":
         raise Unprocessable("Only an approved email can be sent by hand.")
     if contact is None or not may_reach(contact.email):
         raise Unprocessable(BLOCKED_NOTE)
     subject = draft.subject
-    if draft.thread == "reply":
+    if draft.channel == REPLY_EMAIL:
+        subject = sender.subject_of_answer(draft)
+    elif draft.thread == "reply":
         last = await sender.last_sent(session, enrollment.id)
         original = (last.subject or "").strip() if last is not None else ""
         subject = original if original.lower().startswith("re:") else f"Re: {original}" if original else None

@@ -323,11 +323,14 @@ async def test_who_gets_a_draft_and_who_doesnt(db_session):
     others = {}
     for name, fields in extras.items():
         others[name] = await make_prospect(db_session, company, first_name=name, last_name="X", **{"email": f"{name}@x-m10.example", "email_grade": "A", "email_status": "valid", "prospect_status": "ready", **fields})
+    # An email from before grades has none, and counts as B.
+    ungraded = await make_prospect(db_session, company, first_name="Ungraded", last_name="X", email="ungraded@x-m10.example", email_status="valid", prospect_status="ready")
     no_plan = await make_account(db_session, name="Unplanned", domain="unplanned.com", sdr_id=rep)
     outside = await make_prospect(db_session, no_plan, first_name="Out", email="out@x-m10.example", email_grade="A", email_status="valid", prospect_status="ready")
     await _ready_jobs(db_session)
     await monday_drafts.run_drafts(db_session, await service.settings_of(db_session), NOW)
     assert (await _enrolled(db_session, ok[0])).sender_id == rep
+    assert (await _enrolled(db_session, ungraded)).sender_id == rep
     for name, person in others.items():
         assert await _enrolled(db_session, person) is None, name
     assert await _enrolled(db_session, outside) is None

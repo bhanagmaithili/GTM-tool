@@ -31,6 +31,7 @@ _RECIPIENT = re.compile(r"(?:final-recipient:\s*rfc822;\s*|wasn't delivered to\s
 _ADDRESS = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
 _MESSAGE_ID = re.compile(r"message-id:\s*(<[^>\s]+>)", re.I)
 LONGEST_PAUSE = timedelta(days=30)
+COLLEAGUE_REPLIED = "Someone at their company replied"
 
 
 def is_bounce(from_addr: str, subject: str) -> bool:
@@ -102,7 +103,7 @@ async def on_reply(session: AsyncSession, contact_id: uuid.UUID, *, at: datetime
         if enrollment.group_id:
             for sibling in (await session.scalars(select(EnrollmentRecord).where(
                     EnrollmentRecord.group_id == enrollment.group_id, EnrollmentRecord.status == "active"))).all():  # fmt: skip
-                await engine.pause(session, sibling, until=None, reason="Someone at their company replied")
+                await engine.pause(session, sibling, until=None, reason=COLLEAGUE_REPLIED)
         if scope == "company":
             contact = await session.get(ProspectRecord, contact_id)
             colleagues = [] if contact is None or contact.company_id is None else list((await session.scalars(

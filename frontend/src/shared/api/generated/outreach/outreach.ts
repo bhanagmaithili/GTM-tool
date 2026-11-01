@@ -45,6 +45,7 @@ import type {
   PauseBody,
   PauseView,
   RegenerateDraft,
+  ReplyChoice,
   ResumeBody,
   ReviewCount,
   ReviewPage,
@@ -1969,6 +1970,79 @@ export const useResumeCampaign = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getResumeCampaignMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * What happens to a campaign now that they've replied. Only the rep it's assigned to, or an admin.
+ * @summary Decide Outreach Reply
+ */
+export const getDecideOutreachReplyUrl = (taskId: string,) => {
+
+
+  
+
+  return `/api/v2/outreach/replies/${taskId}/decide`
+}
+
+export const decideOutreachReply = async (taskId: string,
+    replyChoice: ReplyChoice, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getDecideOutreachReplyUrl(taskId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      replyChoice,)
+  }
+);}
+
+
+
+
+export const getDecideOutreachReplyMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideOutreachReply>>, TError,{taskId: string;data: ReplyChoice}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideOutreachReply>>, TError,{taskId: string;data: ReplyChoice}, TContext> => {
+
+const mutationKey = ['decideOutreachReply'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideOutreachReply>>, {taskId: string;data: ReplyChoice}> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  decideOutreachReply(taskId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideOutreachReplyMutationResult = NonNullable<Awaited<ReturnType<typeof decideOutreachReply>>>
+    export type DecideOutreachReplyMutationBody = ReplyChoice
+    export type DecideOutreachReplyMutationError = HTTPValidationError
+
+    /**
+ * @summary Decide Outreach Reply
+ */
+export const useDecideOutreachReply = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideOutreachReply>>, TError,{taskId: string;data: ReplyChoice}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideOutreachReply>>,
+        TError,
+        {taskId: string;data: ReplyChoice},
+        TContext
+      > => {
+
+      const mutationOptions = getDecideOutreachReplyMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

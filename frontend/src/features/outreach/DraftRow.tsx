@@ -50,7 +50,7 @@ export function DraftRow({ card, open, selected, readOnly, onToggle, onTick, onD
           {card.account ? <span className="min-w-0 text-sm break-words text-fg-muted">· {card.account.name}</span> : null}
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
             <Tag>{card.channel_label}</Tag>
-            {card.step_index ? <span>Step {card.step_index} of {card.step_total}</span> : <Tag color="purple">Signal touch</Tag>}
+            {card.step_index ? <span>Step {card.step_index} of {card.step_total}</span> : card.channel === "reply_email" || card.channel === "reply_linkedin" ? null : <Tag color="purple">Signal touch</Tag>}
             {card.updated_with_signal ? <Tag color="purple">Updated with new signal</Tag> : null}
             {card.drafting ? <Badge tone="info">Being written</Badge> : null}
             {card.status === "draft" && card.channel !== "call_task" && card.body === null && !card.drafting ? <Badge tone="neutral">No draft yet</Badge> : null}

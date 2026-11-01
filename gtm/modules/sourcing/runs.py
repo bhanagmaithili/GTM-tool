@@ -32,8 +32,9 @@ from gtm.modules.intent import watchlist as intent_watchlist
 from gtm.modules.intent.vocabulary import SLOT as INTENT_SLOT
 from gtm.modules.notifications import events as notification_events
 from gtm.modules.outreach import drafter as outreach_drafter
+from gtm.modules.outreach import replies as outreach_replies
 from gtm.modules.outreach import tick as outreach_tick
-from gtm.modules.outreach.vocabulary import DRAFTER_SLOT
+from gtm.modules.outreach.vocabulary import DRAFTER_SLOT, REPLY_SLOT
 from gtm.modules.migration import unknown_domains
 from gtm.modules.prospect_runs import batches as prospect_batches
 from gtm.modules.prospect_runs import payload as prospect_payload
@@ -146,6 +147,8 @@ async def _after_failure(session: AsyncSession, run: StudioRunRecord, now: datet
         await (prospect_batches.note_failure(session, run) if prospect_batches.is_batch(run) else prospect_results.note_failure(session, run))
     elif run.job_slot == DRAFTER_SLOT:
         await outreach_drafter.note_failure(session, run)
+    elif run.job_slot == REPLY_SLOT:
+        await outreach_replies.note_failure(session, run, now)
     elif run.job_slot in DEAL_CYCLE_SLOTS:
         await deal_cycle_intake.note_failure(session, run)
     elif run.job_slot == rework.SLOT:
@@ -163,6 +166,8 @@ async def _payload_for(session: AsyncSession, run: StudioRunRecord, now: datetim
         return unknown_domains.build(run)
     if run.job_slot == DRAFTER_SLOT:
         return await outreach_drafter.build(session, run, now)
+    if run.job_slot == REPLY_SLOT:
+        return await outreach_replies.build(session, run, now)
     if run.job_slot in DEAL_CYCLE_SLOTS:
         return await deal_cycle_payload.build(session, run, now)
     if run.job_slot == rework.SLOT:
@@ -258,7 +263,7 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
     if run.job_slot in PROSPECT_SLOTS:
         ending = prospect_batches.finish if prospect_batches.is_batch(run) else prospect_results.finish
     else:
-        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, DRAFTER_SLOT: outreach_drafter.finish, rework.SLOT: rework.finish, **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
+        ending = {INTENT_SLOT: intent_results.finish, event_sweeps.SLOT: event_sweeps.finish, DRAFTER_SLOT: outreach_drafter.finish, REPLY_SLOT: outreach_replies.finish, rework.SLOT: rework.finish, **dict.fromkeys(DEAL_CYCLE_SLOTS, deal_cycle_intake.finish)}.get(run.job_slot)
     if ending is not None:
         await ending(session, run, status=status, output=output, error=error, now=now, partial=partial)
         return

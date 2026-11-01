@@ -348,6 +348,10 @@ async def test_the_endpoint_takes_a_result_with_the_token(v1_api, db_session, st
     assert [row.domain for row in await rows(db_session)] == ["acme.com"]
     unknown = await v1_api.post("/api/v1/studio/results", json={"crm_run_id": str(uuid.uuid4()), "output": "{}"}, headers={"Authorization": f"Bearer {made.token}"})
     assert unknown.status_code == 404
+    # What a test post with a made-up ID gets back: a clear refusal, never a 500.
+    for body in ({"crm_run_id": "connector-test-1"}, {}):
+        refused = await v1_api.post("/api/v1/studio/results", json=body, headers={"Authorization": f"Bearer {made.token}"})
+        assert refused.status_code == 422 and "no crm_run_id" in refused.text
 
 
 # Telling people

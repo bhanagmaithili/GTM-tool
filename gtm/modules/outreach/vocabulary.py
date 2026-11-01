@@ -12,6 +12,10 @@ CHANNEL_LABELS: dict[str, str] = {
 # The channels Studio writes words for. A call is a task with a button.
 WRITTEN_CHANNELS = ("email", "linkedin_connect", "linkedin_message", "reply_email", "reply_linkedin")
 LINKEDIN_CHANNELS = ("linkedin_connect", "linkedin_message", "reply_linkedin")
+REPLY_EMAIL = "reply_email"
+REPLY_CHANNELS = (REPLY_EMAIL, "reply_linkedin")
+# What goes through an outreach inbox.
+EMAIL_CHANNELS = ("email", REPLY_EMAIL)
 OPEN_DRAFT = ("draft", "approved", "scheduled", "held")
 # A LinkedIn invite's limit.
 CONNECT_NOTE_LIMIT = 200
@@ -38,6 +42,16 @@ INBOX_WARMING = "warming"
 INBOX_PAUSED = "paused"
 INBOX_DISCONNECTED = "disconnected"
 BOUNCE_HOLD = "Their email bounced. Prospecting is looking for a new one."
+
+# A reply, and what the rep does about it (spec 24).
+REPLY_SLOT = "reply_agent"
+REPLY_HOLD = "Reply waiting for your decision"
+REPLY_KEY = "reply:"
+REPLY_CATEGORIES: dict[str, str] = {
+    "interested": "Interested", "meeting_request": "Wants a meeting", "question": "Has a question", "objection": "An objection", "not_now": "Not now", "referral": "Referred someone", "wrong_person": "Wrong person", "out_of_office": "Out of office", "opt_out": "Opted out", "other": "Something else",
+}  # fmt: skip
+REPLY_ACTIONS = ("pause_campaign", "continue", "reschedule_after", "create_referral_contact", "mark_meeting_booked", "replace_contact")
+OPTED_OUT_ACTION = "reply_opted_out"
 _LINK = re.compile(r"https?://\S+|\bwww\.\S+", re.I)
 
 

@@ -16,9 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, HistoryTooOld, MailMessage
 from gtm.modules.outreach import inbox_health, inbox_limits as limits
-from gtm.modules.outreach import touches
+from gtm.modules.outreach import replies, touches
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
-from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, INBOX_DISCONNECTED
+from gtm.modules.outreach.vocabulary import BOUNCE_HOLD, EMAIL_CHANNELS, INBOX_DISCONNECTED
 from gtm.modules.prospect_runs import queueing
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, inbound, sending
@@ -95,7 +95,7 @@ async def _on_bounce(session: AsyncSession, inbox: OutreachInboxRecord, message:
     if run is not None:
         run.status, run.bounced_at, run.updated_at = "bounced", now, now
     contact.email_status, contact.updated_at = "bounced", now
-    waiting = (await session.scalars(select(_d).where(_d.contact_id == contact.id, _d.channel == "email", _d.status.in_(("draft", "approved", "scheduled")), _d.claimed_at.is_(None)))).all()
+    waiting = (await session.scalars(select(_d).where(_d.contact_id == contact.id, _d.channel.in_(EMAIL_CHANNELS), _d.status.in_(("draft", "approved", "scheduled")), _d.claimed_at.is_(None)))).all()
     for other in waiting:
         other.status, other.hold_reason, other.scheduled_for, other.capacity_wait, other.send_note, other.updated_at = "held", BOUNCE_HOLD, None, False, None, now
     await _fix_contact(session, contact, now)
@@ -120,7 +120,7 @@ async def _on_sent(session: AsyncSession, inbox: OutreachInboxRecord, message: M
         return
     limits.roll(inbox, limits.today_of(conf, now))
     inbox.sent_today_manual += 1
-    draft = await session.scalar(select(_d).where(_d.contact_id == contact.id, _d.channel == "email", _d.status == "approved", _d.manual_opened_at.is_not(None), _d.outreach_inbox_id == inbox.id).order_by(_d.manual_opened_at.desc()).limit(1))
+    draft = await session.scalar(select(_d).where(_d.contact_id == contact.id, _d.channel.in_(EMAIL_CHANNELS), _d.status == "approved", _d.manual_opened_at.is_not(None), _d.outreach_inbox_id == inbox.id).order_by(_d.manual_opened_at.desc()).limit(1))
     activity_id = await touches.log_email(
         session, contact_id=contact.id, by=inbox.user_id, source="campaign" if draft is not None else "manual", content=message.text, subject=message.header("subject"), sender=inbox.email, to=contact.email, message_id=rfc,
         metadata={"event": "email_sent_manually", "inbox_id": str(inbox.id), "gmail_id": message.id, "thread_id": message.thread_id, **({"draft_id": str(draft.id), "step_index": draft.step_index} if draft is not None else {})}, now=now,
@@ -148,12 +148,13 @@ async def _on_inbound(session: AsyncSession, inbox: OutreachInboxRecord, message
     if _is_auto(message):
         await inbound.on_auto_reply(session, contact.id, back=inbound.return_date(f"{message.header('subject')}\n{message.text}", now.date()))
         return
-    await touches.log_email(
+    activity_id = await touches.log_email(
         session, contact_id=contact.id, by=None, source="campaign", content=message.text, subject=message.header("subject"), sender=sender, to=inbox.email, message_id=rfc,
         metadata={"event": "reply_received", "inbox_id": str(inbox.id), "gmail_id": message.id, "thread_id": message.thread_id, **({"draft_id": str(draft.id)} if draft is not None else {})}, now=now,
     )  # fmt: skip
-    # Until the reply agent arrives, a reply ends their campaign as it does everywhere else.
-    await inbound.on_reply(session, contact.id, at=now)
+    # With no agent to read it, a reply ends their campaign as it does everywhere else.
+    if not await replies.received(session, contact, draft, activity_id=activity_id, inbox=inbox, message=message, sender=sender, now=now):
+        await inbound.on_reply(session, contact.id, at=now)
 
 
 async def handle(session: AsyncSession, inbox: OutreachInboxRecord, message: MailMessage, conf: dict[str, Any], now: datetime) -> None:

@@ -171,7 +171,9 @@ async def _write_person(session: AsyncSession, fields: _Fields, item: dict[str, 
         if contact.email != email and await email_taken(session, email, except_id=contact.id):
             fields.disagree("email", contact.email, email)
         elif fields.take("email", email):
-            contact.email_grade, contact.email_source = grade, _text(item.get("email_source"))
+            # No grade counts as B, so what Studio found without grading gets a C, and what it only passed back keeps its own.
+            contact.email_grade = grade or ("C" if "email" in fields.changed else contact.email_grade)
+            contact.email_source = _text(item.get("email_source"))
             if "email" in fields.changed or contact.email_status != "bounced":
                 contact.email_status = "valid" if grade in SENDABLE_GRADES else "unknown"
                 contact.email_verified = grade in SENDABLE_GRADES

@@ -27,7 +27,8 @@ _TRAILING_ID = re.compile(r"(-[0-9a-f]{6,}|-\d+)$")
 
 
 def sendable(contact: ProspectRecord) -> bool:
-    return contact.email_grade in SENDABLE_GRADES and contact.email_status != "bounced" and not contact.do_not_contact
+    good = contact.email_grade is None or contact.email_grade in SENDABLE_GRADES
+    return good and contact.email_status != "bounced" and not contact.do_not_contact
 
 
 def _view(contact: ProspectRecord) -> BacklogContact:

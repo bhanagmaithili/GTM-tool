@@ -27,7 +27,7 @@ export interface BacklogContact {
   do_not_contact: boolean;
   email: BacklogContactEmail;
   email_grade: BacklogContactEmailGrade;
-  /** Graded A or B, and hasn't bounced. Anything else is kept, and never sent to. */
+  /** Graded A or B, or from before grades, which counts as B, and hasn't bounced. Anything else is kept, and never sent to. */
   email_sendable: boolean;
   email_status: string;
   evidence_url: BacklogContactEvidenceUrl;

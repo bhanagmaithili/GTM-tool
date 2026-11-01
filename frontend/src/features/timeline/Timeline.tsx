@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import type { GetProspectTimelineKindItem, TimelineEvent, TimelinePage } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime, formatRelative, humanize } from "@/shared/lib/format";
-import { Button, EmptyState, ErrorState, Skeleton, Tooltip } from "@/shared/ui";
+import { Button, EmptyState, ErrorState, Skeleton, Tag, Tooltip } from "@/shared/ui";
 
 const ICONS: Record<string, LucideIcon> = {
   call: Phone,
@@ -90,6 +90,7 @@ function EventRow({ event, showProspect }: { event: TimelineEvent; showProspect:
           ) : (
             <span className="font-medium text-fg">{event.title}</span>
           )}
+          {text(event.details.reply_category) ? <Tag>{text(event.details.reply_category)}</Tag> : null}
           <span className="text-xs text-fg-subtle">
             {humanize(event.kind)}
             {duration ? ` · ${duration} min` : ""}

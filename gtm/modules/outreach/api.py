@@ -5,10 +5,10 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from gtm.modules.outreach import actions, campaign, page
+from gtm.modules.outreach import actions, campaign, page, replies
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.schemas import (
-    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, FinishedChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
+    BulkApprove, BulkResult, DraftCard, DraftDetail, DraftEdit, FinishedChoice, ReplyChoice, OutreachSettings, OutreachSettingsView, ManualSend, RegenerateDraft, ReviewCount, ReviewPage, StartCampaign, StartResult,
 )  # fmt: skip
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
@@ -85,6 +85,12 @@ async def start_outreach_campaign(task_id: uuid.UUID, body: StartCampaign, sessi
 @router.post("/campaign-starts/{task_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)
 async def dismiss_outreach_campaign(task_id: uuid.UUID, session: DbSession, actor: CurrentActor) -> None:
     await campaign.dismiss_start(session, actor, task_id, utc_now_naive())
+
+
+@router.post("/replies/{task_id}/decide", status_code=status.HTTP_204_NO_CONTENT)
+async def decide_outreach_reply(task_id: uuid.UUID, body: ReplyChoice, session: DbSession, actor: CurrentActor) -> None:
+    """What happens to a campaign now that they've replied. Only the rep it's assigned to, or an admin."""
+    await replies.decide(session, actor, task_id, body, utc_now_naive())
 
 
 @router.post("/finished/{task_id}", status_code=status.HTTP_204_NO_CONTENT)

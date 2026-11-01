@@ -4058,7 +4058,7 @@
             "title": "Email Grade"
           },
           "email_sendable": {
-            "description": "Graded A or B, and hasn't bounced. Anything else is kept, and never sent to.",
+            "description": "Graded A or B, or from before grades, which counts as B, and hasn't bounced. Anything else is kept, and never sent to.",
             "title": "Email Sendable",
             "type": "boolean"
           },
@@ -29291,6 +29291,195 @@
         "title": "Reply",
         "type": "object"
       },
+      "ReplyChoice": {
+        "properties": {
+          "choice": {
+            "enum": [
+              "pause",
+              "continue",
+              "reschedule",
+              "meeting_booked",
+              "referral",
+              "replace",
+              "acknowledge"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When Reschedule brings the campaign back.",
+            "title": "On"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "ReplyChoice",
+        "type": "object"
+      },
+      "ReplyDecision": {
+        "description": "Someone replied, and the rep decides what happens to their campaign (spec 24.2).",
+        "properties": {
+          "campaign_waiting": {
+            "description": "Their campaign is paused until this is decided.",
+            "title": "Campaign Waiting",
+            "type": "boolean"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the reply agent says it is. Empty when it couldn't read it.",
+            "title": "Category"
+          },
+          "category_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Label"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "contact_name": {
+            "title": "Contact Name",
+            "type": "string"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The start of what they wrote.",
+            "title": "Excerpt"
+          },
+          "held": {
+            "description": "Drafts held until this is decided.",
+            "title": "Held",
+            "type": "integer"
+          },
+          "opted_out": {
+            "description": "Already handled: they're do not contact, and the rep can only look.",
+            "title": "Opted Out",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the agent suggests what it does.",
+            "title": "Reason"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "referral_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referral Name"
+          },
+          "return_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Date"
+          },
+          "suggested_action": {
+            "title": "Suggested Action",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "contact_id",
+          "contact_name",
+          "company_name",
+          "suggested_action",
+          "opted_out",
+          "campaign_waiting",
+          "held"
+        ],
+        "title": "ReplyDecision",
+        "type": "object"
+      },
       "ReportEmail": {
         "properties": {
           "html": {
@@ -30208,6 +30397,13 @@
             "title": "Replies",
             "type": "array"
           },
+          "reply_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyDecision"
+            },
+            "title": "Reply Decisions",
+            "type": "array"
+          },
           "sent_today": {
             "items": {
               "$ref": "#/components/schemas/DraftCard"
@@ -30239,6 +30435,7 @@
           "rep",
           "can_choose_rep",
           "paused",
+          "reply_decisions",
           "starts",
           "finished",
           "replies",
@@ -49916,6 +50113,53 @@
           }
         },
         "summary": "Resume Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/replies/{task_id}/decide": {
+      "post": {
+        "description": "What happens to a campaign now that they've replied. Only the rep it's assigned to, or an admin.",
+        "operationId": "decide_outreach_reply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Outreach Reply",
         "tags": [
           "outreach"
         ]

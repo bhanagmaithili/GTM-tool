@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,7 +36,7 @@ async def _candidates(session: AsyncSession) -> dict[uuid.UUID, list[ProspectRec
     joined = select(_e.contact_id).where(_e.status.in_(OPEN_ENROLLMENT))
     rows = (await session.execute(
         select(_p, _a.owner_id).join(_a, _a.company_id == _p.company_id)
-        .where(_p.prospect_status == "ready", _p.email_grade.in_(tuple(SENDABLE_GRADES)), _p.do_not_contact.is_(False), _p.email_status != "bounced", _p.email.is_not(None), _a.owner_id.is_not(None), _a.status.in_((eligibility.DONE, eligibility.SKIPPED)), _a.detail["deal_stage"].astext.is_(None), _p.id.not_in(joined))
+        .where(_p.prospect_status == "ready", or_(_p.email_grade.is_(None), _p.email_grade.in_(tuple(SENDABLE_GRADES))), _p.do_not_contact.is_(False), _p.email_status != "bounced", _p.email.is_not(None), _a.owner_id.is_not(None), _a.status.in_((eligibility.DONE, eligibility.SKIPPED)), _a.detail["deal_stage"].astext.is_(None), _p.id.not_in(joined))
         .order_by(_p.rank.asc().nulls_last(), _p.created_at)
     )).all()  # fmt: skip
     found: dict[uuid.UUID, list[ProspectRecord]] = {}

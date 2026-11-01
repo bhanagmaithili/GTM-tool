@@ -9,6 +9,7 @@ import type { FinishedCampaign } from './finishedCampaign';
 import type { ReviewPageInboxNote } from './reviewPageInboxNote';
 import type { PauseView } from './pauseView';
 import type { PersonRef } from './personRef';
+import type { ReplyDecision } from './replyDecision';
 import type { CampaignStart } from './campaignStart';
 
 export interface ReviewPage {
@@ -22,6 +23,7 @@ export interface ReviewPage {
   paused: PauseView[];
   rep: PersonRef;
   replies: DraftCard[];
+  reply_decisions: ReplyDecision[];
   sent_today: DraftCard[];
   starts: CampaignStart[];
   upcoming: DraftCard[];

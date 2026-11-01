@@ -16,18 +16,24 @@
   "routes": [
     "/review-send"
   ],
-  "summary": "When someone replies, the campaign stops and a suggested answer waits here for you.",
+  "summary": "When someone replies, their campaign waits and a suggested answer is here for you.",
   "learned": [
     "Reading the reply agent's suggestion",
-    "Pausing or carrying on",
+    "Pausing, carrying on or rescheduling",
     "Opt-outs are handled for you"
   ],
   "steps": [
     {
-      "id": "s1",
+      "id": "s0",
       "route": "/review-send",
+      "target": "reply-decision-0",
+      "text": "Dana replied. The reply agent says what kind of reply it is and suggests what to do. Their drafts are held until you decide.",
+      "action": "next"
+    },
+    {
+      "id": "s1",
       "target": "review-replies",
-      "text": "Dana replied. Replies wait at the top, because they matter most.",
+      "text": "The answer it wrote for you waits just below.",
       "action": "next"
     },
     {

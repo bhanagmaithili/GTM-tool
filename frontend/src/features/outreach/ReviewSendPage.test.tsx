@@ -45,7 +45,7 @@ const card = (fields: Partial<DraftCard> = {}): DraftCard => ({
   account: { id: "a1", name: "Acme", domain: "acme.com" }, ...fields,
 }); // prettier-ignore
 
-const page = (fields: Partial<ReviewPage> = {}): ReviewPage => ({ rep: { id: "u1", name: "Ada" }, can_choose_rep: false, paused: [], starts: [], finished: [], replies: [], due_today: [], overdue: [], approved: [], upcoming: [], sent_today: [], waiting_for_room: 0, ...fields });
+const page = (fields: Partial<ReviewPage> = {}): ReviewPage => ({ rep: { id: "u1", name: "Ada" }, can_choose_rep: false, reply_decisions: [], paused: [], starts: [], finished: [], replies: [], due_today: [], overdue: [], approved: [], upcoming: [], sent_today: [], waiting_for_room: 0, ...fields });
 
 function show() {
   render(
@@ -270,6 +270,12 @@ describe("Review & send", () => {
     expect(screen.getByText("Signal touch")).toBeTruthy();
     openCard();
     expect(screen.getByText("Studio didn't write this one.")).toBeTruthy();
+  });
+
+  it("doesn't call an answer to a reply a signal touch", () => {
+    api.data = page({ replies: [card({ channel: "reply_email", channel_label: "Email reply", step_index: null, thread: "reply" })] });
+    show();
+    expect(screen.queryByText("Signal touch")).toBeNull();
   });
 
   const start: CampaignStart = {

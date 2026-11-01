@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.context import service as context_service
-from gtm.modules.outreach import campaign, capacity, pauses
+from gtm.modules.outreach import campaign, capacity, pauses, replies
 from gtm.modules.outreach.models import OutreachDraftRecord, OutreachInboxRecord
 from gtm.modules.outreach.schemas import DraftAccount, DraftCard, DraftContact, DraftDetail, ReviewPage
-from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, OPEN_DRAFT, SHOWN_UPCOMING
+from gtm.modules.outreach.vocabulary import CHANNEL_LABELS, OPEN_DRAFT, REPLY_CHANNELS, REPLY_KEY, SHOWN_UPCOMING
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sequences import engine, rules, timing
 from gtm.modules.sequences.models import EnrollmentRecord, RunRecord, SequenceRecord, StepRecord
@@ -89,7 +89,8 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     end = start + timedelta(days=1)
     # A send that failed needs someone, until they try again or skip it.
     needs_someone = or_(_d.status.in_(OPEN_DRAFT), and_(_d.status == "failed", _d.bounced_at.is_(None), RunRecord.status == "attention"))
-    rows = (await session.execute(_select().where(_e.sender_id == rep, _e.status == "active", SequenceRecord.reviewed.is_(True), needs_someone).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
+    # An answer to a reply waits here whatever's become of the campaign.
+    rows = (await session.execute(_select().where(_e.sender_id == rep, or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), needs_someone).order_by(func.coalesce(RunRecord.due_at, _d.created_at)))).all()
     sent = (await session.execute(_select().where(_e.sender_id == rep, SequenceRecord.reviewed.is_(True), or_(_d.status == "sent", _d.bounced_at.is_not(None)), _d.sent_at >= start).order_by(_d.sent_at.desc()))).all()
     totals = await _totals(session, [*rows, *sent])
     groups: dict[str, list[DraftCard]] = {"replies": [], "due_today": [], "overdue": [], "approved": [], "upcoming": []}
@@ -98,7 +99,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
         due = row[4].due_at if row[4] is not None else row[0].created_at
         if card.status in ("approved", "scheduled"):
             groups["approved"].append(card)
-        elif card.channel in ("reply_email", "reply_linkedin"):
+        elif card.channel in REPLY_CHANNELS:
             groups["replies"].append(card)
         elif due is not None and due < start:
             groups["overdue"].append(card)
@@ -110,7 +111,7 @@ async def build(session: AsyncSession, actor: Actor, rep_id: uuid.UUID | None, t
     conf = await engine.settings(session)
     able = await capacity.daily_capacity(session, rep, conf, now)
     return ReviewPage(
-        paused=await pauses.open_for_rep(session, rep),
+        paused=await pauses.open_for_rep(session, rep), reply_decisions=await replies.for_rep(session, rep),
         rep=PersonRef(id=person.id, name=person.name), can_choose_rep=actor.is_admin, starts=await campaign.starts_for(session, actor, rep), finished=await campaign.finished_for(session, rep), replies=groups["replies"], due_today=groups["due_today"], overdue=groups["overdue"],
         approved=groups["approved"], upcoming=groups["upcoming"][:SHOWN_UPCOMING], sent_today=[_card(row, totals) for row in sent], waiting_for_room=waiting, inbox_note=None if able else "None of these inboxes can send today, so emails and new campaigns wait. Connect one or check its warm-up in Settings → My outreach inboxes.",
     )  # fmt: skip
@@ -121,8 +122,8 @@ async def count_for(session: AsyncSession, actor: Actor, tz_name: str | None, no
     end = timing.day_start(now, timing.zone(tz_name)) + timedelta(days=1)
     drafts = await session.scalar(
         select(func.count()).select_from(_d).join(_e, _e.id == _d.enrollment_id).join(SequenceRecord, SequenceRecord.id == _e.sequence_id).outerjoin(RunRecord, RunRecord.id == _d.run_id)
-        .where(_e.sender_id == actor.user_id, _e.status == "active", SequenceRecord.reviewed.is_(True), _d.status == "draft", func.coalesce(RunRecord.due_at, _d.created_at) < end)
+        .where(_e.sender_id == actor.user_id, or_(_e.status == "active", _d.channel.in_(REPLY_CHANNELS)), SequenceRecord.reviewed.is_(True), _d.status == "draft", func.coalesce(RunRecord.due_at, _d.created_at) < end)
     ) or 0  # fmt: skip
     tasks = campaign.tasks
-    decisions = await session.scalar(select(func.count()).select_from(tasks).where(tasks.c.source == campaign.TASK_SOURCE, tasks.c.status == "open", tasks.c.assigned_to_id == actor.user_id, tasks.c.recommended_action.in_((campaign.START_ACTION, campaign.FINISHED_ACTION)))) or 0
+    decisions = await session.scalar(select(func.count()).select_from(tasks).where(tasks.c.source == campaign.TASK_SOURCE, tasks.c.status == "open", tasks.c.assigned_to_id == actor.user_id, or_(tasks.c.recommended_action.in_((campaign.START_ACTION, campaign.FINISHED_ACTION)), tasks.c.system_key.like(f"{REPLY_KEY}%")))) or 0
     return drafts + decisions

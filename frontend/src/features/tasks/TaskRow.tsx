@@ -14,7 +14,7 @@ import { useRefreshTasks, type TaskActions } from "./useTaskActions";
 const RECORD_ICON = { contact: User, deal: Handshake, company: Building2 } as const;
 
 // A campaign's tasks are decided on Review & send, where the choices are.
-const CAMPAIGN_ACTIONS = new Set(["start_campaign", "campaign_finished", "add_signal_touch"]);
+const CAMPAIGN_ACTIONS = new Set(["start_campaign", "campaign_finished", "add_signal_touch", "pause_campaign", "continue", "reschedule_after", "create_referral_contact", "mark_meeting_booked", "replace_contact", "reply_opted_out"]);
 
 interface Props {
   task: TaskItem;

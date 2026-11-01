@@ -22,7 +22,7 @@ class BacklogContact(BaseModel):
     email: str | None
     email_grade: str | None
     email_status: str
-    email_sendable: bool = Field(description="Graded A or B, and hasn't bounced. Anything else is kept, and never sent to.")
+    email_sendable: bool = Field(description="Graded A or B, or from before grades, which counts as B, and hasn't bounced. Anything else is kept, and never sent to.")
     phone: str | None
     phone_type: str | None
     phone_status: str

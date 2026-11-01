@@ -102,8 +102,9 @@ SENDABLE_GRADES = frozenset({"A", "B"})
 
 
 def can_be_emailed(contact: Any) -> bool:
-    """A campaign only emails an address graded A or B that hasn't bounced (spec 20.5)."""
-    return bool((contact.email or "").strip()) and contact.email_grade in SENDABLE_GRADES and contact.email_status != "bounced" and not contact.do_not_contact
+    """A campaign only emails an address graded A or B that hasn't bounced (spec 20.5). An email from before grades has none, and counts as B."""
+    good = contact.email_grade is None or contact.email_grade in SENDABLE_GRADES
+    return bool((contact.email or "").strip()) and good and contact.email_status != "bounced" and not contact.do_not_contact
 
 
 def history_hold(contact: Any, now: datetime) -> str | None:

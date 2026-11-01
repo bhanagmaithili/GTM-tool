@@ -164,10 +164,37 @@ class PauseAllResult(BaseModel):
     skipped: int
 
 
+class ReplyDecision(BaseModel):
+    """Someone replied, and the rep decides what happens to their campaign (spec 24.2)."""
+
+    task_id: uuid.UUID
+    contact_id: uuid.UUID
+    contact_name: str
+    company_name: str | None
+    category: str | None = Field(None, description="What the reply agent says it is. Empty when it couldn't read it.")
+    category_label: str | None = None
+    summary: str | None = None
+    reason: str | None = Field(None, description="Why the agent suggests what it does.")
+    excerpt: str | None = Field(None, description="The start of what they wrote.")
+    suggested_action: str
+    return_date: date | None = None
+    referral_name: str | None = None
+    opted_out: bool = Field(description="Already handled: they're do not contact, and the rep can only look.")
+    campaign_waiting: bool = Field(description="Their campaign is paused until this is decided.")
+    held: int = Field(description="Drafts held until this is decided.")
+    received_at: UtcDatetime | None = None
+
+
+class ReplyChoice(BaseModel):
+    choice: Literal["pause", "continue", "reschedule", "meeting_booked", "referral", "replace", "acknowledge"]
+    on: date | None = Field(None, description="When Reschedule brings the campaign back.")
+
+
 class ReviewPage(BaseModel):
     rep: PersonRef
     can_choose_rep: bool
     paused: list[PauseView]
+    reply_decisions: list[ReplyDecision]
     starts: list[CampaignStart]
     finished: list[FinishedCampaign]
     replies: list[DraftCard]

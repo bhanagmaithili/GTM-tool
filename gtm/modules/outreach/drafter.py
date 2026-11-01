@@ -19,7 +19,7 @@ from gtm.integrations.studio import StudioError
 from gtm.modules.context import service as context_service
 from gtm.modules.outreach import settings as outreach_settings_module
 from gtm.modules.outreach.models import OutreachDraftRecord
-from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOT, STYLE_EXAMPLES, WRITTEN_CHANNELS
+from gtm.modules.outreach.vocabulary import DRAFT_BATCH, DRAFTER_SLOT, REPLY_CHANNELS, STYLE_EXAMPLES, WRITTEN_CHANNELS
 from gtm.modules.prompts import service as prompts
 from gtm.modules.prompts import versions as prompt_versions
 from gtm.modules.prompts.vocabulary import EMAIL_NEW, EMAIL_REPLY, LINKEDIN_CONNECT, LINKEDIN_MESSAGE, SIGNAL_TOUCH, VOICE
@@ -40,6 +40,8 @@ NIGHTLY_HOUR = 1
 
 def prompt_key(draft: OutreachDraftRecord) -> str:
     """Which of Settings → Prompts this piece of text follows."""
+    if draft.channel in REPLY_CHANNELS:
+        return EMAIL_REPLY
     if draft.run_id is None:
         return SIGNAL_TOUCH
     if draft.channel == "linkedin_connect":
@@ -150,7 +152,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
         key = prompt_key(draft)
         items.append({
             "draft_id": str(draft.id), "enrollment_id": str(draft.enrollment_id), "contact_id": str(draft.contact_id), "account_company_id": str(draft.account_company_id) if draft.account_company_id else None, "step_index": draft.step_index, "channel": draft.channel,
-            "thread": draft.thread, "goal": step.goal if step is not None else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
+            "thread": draft.thread, "goal": step.goal if step is not None else "Answer their reply." if draft.channel in REPLY_CHANNELS else "A short touch built around the new signal.", "prompt_hint": step.ai_instructions if step is not None else None, "prompt_key": key, "team_prompt": prompts.compose(written[VOICE], written[key], template=template),
             "signal_id": str(draft.signal_id) if draft.signal_id else None, "context": await context_service.for_contact(session, draft.contact_id, now),
         })  # fmt: skip
     data = {"rep": {"id": str(rep.id), "name": rep.name, "email": rep.email} if rep else None, "rep_style_examples": await _style_examples(session, rep_id), "instruction": request.get("instruction"), "items": items}
@@ -187,7 +189,10 @@ async def finish(session: AsyncSession, run: StudioRunRecord, *, status: str, ou
         draft.edited, draft.edit_distance, draft.error = False, None, None
         draft.prompt_key = prompt_key(draft)
         draft.prompt_version = (request.get("prompt_versions") or {}).get(draft.prompt_key)
+        answers = (draft.inputs or {}).get("answers")
         draft.inputs = item.get("inputs") if item and isinstance(item.get("inputs"), dict) else None
+        if answers:
+            draft.inputs = {**(draft.inputs or {}), "answers": answers}
         if draft.needs_refresh:
             draft.updated_with_signal = True
         draft.needs_refresh = False

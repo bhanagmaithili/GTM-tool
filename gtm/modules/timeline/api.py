@@ -19,6 +19,7 @@ from sqlalchemy.orm import aliased
 from gtm.modules.meetings import recordings
 from gtm.modules.meetings import repo as meetings_repo
 from gtm.modules.meetings.records import prospect_scope
+from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import BadRequest
@@ -200,6 +201,7 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
                 "source": row.source, "medium": row.medium, "call_duration": row.call_duration,
                 "call_outcome": row.call_outcome, "recording_url": row.recording_url, "email_from": row.email_from,
                 "email_to": row.email_to or None, "email_cc": row.email_cc or None,
+                "reply_category": REPLY_CATEGORIES.get((row.metadata or {}).get("reply_category")) if isinstance(row.metadata, dict) else None,
             }.items() if v is not None},
         )))  # fmt: skip
     if meets is not None:
