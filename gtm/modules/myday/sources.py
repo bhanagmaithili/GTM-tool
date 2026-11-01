@@ -194,7 +194,12 @@ async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list
         )
     ).all()
     leads = []
+    seen: set[uuid.UUID] = set()
     for row in rows:
+        # Someone who's both the AE and the SDR on a lead has a reminder for each, and it's still one lead to pick up.
+        if row.company_id in seen:
+            continue
+        seen.add(row.company_id)
         touched = await session.scalar(
             select(func.count()).select_from(_activities).where(
                 _activities.c.created_by_id == me, _activities.c.created_at >= row.assigned_at,
