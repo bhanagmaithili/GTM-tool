@@ -99,6 +99,99 @@ async def no_picture(code: str) -> bytes:
 # Booked.
 
 
+async def _ask_ended(session, deal, status="no_result"):
+    """A meeting four days out whose brief was asked for at NOW, and how that run ended."""
+    meeting_id = await meeting(session, deal, when=NOW + timedelta(days=4))
+    await meetings.scan_booked(session, NOW)
+    (await run_of(session, BOOKED)).status = status
+    await session.flush()
+    return meeting_id
+
+
+async def _booked_runs(session) -> int:
+    return len([row for row in (await session.scalars(select(StudioRunRecord).where(StudioRunRecord.job_slot == SLOT))).all() if (row.request or {}).get("event") == BOOKED])
+
+
+@pytest.mark.parametrize("status", ["no_result", "failed"])
+async def test_a_brief_ask_that_ended_with_nothing_is_asked_again_after_six_hours(db_session, status):
+    _, _, _, deal = await scene(db_session)
+    meeting_id = await _ask_ended(db_session, deal, status)
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=5, minutes=59)))["briefs"] == 0
+    later = NOW + timedelta(hours=6)
+    assert (await meetings.before_meetings(db_session, later))["briefs"] == 1
+    run = await run_of(db_session, BOOKED)
+    assert run.status == "queued" and run.request["meeting_id"] == str(meeting_id)
+    assert (await db_session.get(MeetingStateRecord, meeting_id)).brief_requested_at == later
+
+
+async def test_a_broken_workflow_gets_three_retries_six_hours_apart_and_no_more(db_session):
+    _, _, _, deal = await scene(db_session)
+    await _ask_ended(db_session, deal)
+    for hours in (6, 12, 18):
+        assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=hours)))["briefs"] == 1
+        # Not again straight away, whatever the run does.
+        (await run_of(db_session, BOOKED)).status = "no_result"
+        await db_session.flush()
+        assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=hours, minutes=1)))["briefs"] == 0
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=24)))["briefs"] == 0
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=48)))["briefs"] == 0
+    assert await _booked_runs(db_session) == 4
+
+
+@pytest.mark.parametrize("status", ["queued", "running", "succeeded"])
+async def test_a_brief_ask_still_going_or_that_worked_isnt_repeated(db_session, status):
+    _, _, _, deal = await scene(db_session)
+    await _ask_ended(db_session, deal, status)
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=7)))["briefs"] == 0
+    assert await _booked_runs(db_session) == 1
+
+
+@pytest.mark.parametrize(("written", "asked_again"), [(timedelta(hours=1), 0), (-timedelta(days=1), 1)])
+async def test_only_a_brief_written_since_the_ask_stops_the_retry(db_session, written, asked_again):
+    _, _, _, deal = await scene(db_session)
+    await _ask_ended(db_session, deal)
+    (await store.state_of(db_session, deal.id)).brief_at = NOW + written
+    await db_session.flush()
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=7)))["briefs"] == asked_again
+
+
+@pytest.mark.parametrize("stage", ["closed_won", "closed_lost", "cold", "not_a_fit"])
+async def test_a_closed_deal_isnt_asked_again(db_session, stage):
+    _, _, _, deal = await scene(db_session)
+    await _ask_ended(db_session, deal)
+    deal.stage = stage
+    await db_session.flush()
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=7)))["briefs"] == 0
+    assert await _booked_runs(db_session) == 1
+
+
+async def test_a_customers_open_deal_isnt_asked_again_so_it_gets_no_intro(db_session):
+    """A deal opened by mistake beside the account's won one: a retry would draft the customer an intro."""
+    ae, _, company, deal = await scene(db_session)
+    await _ask_ended(db_session, deal)
+    await make_deal(db_session, company, name="Acme", stage="closed_won", assigned_to_id=ae.user_id)
+    await db_session.flush()
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=7)))["briefs"] == 0
+    assert await _booked_runs(db_session) == 1 and await db_session.scalar(select(_d.id).where(_d.deal_id == deal.id)) is None
+
+
+async def test_a_repeating_invite_retries_only_its_earliest_meeting(db_session):
+    _, _, _, deal = await scene(db_session)
+    ids = await _repeating(db_session, deal, "Daily standup", "abc123", (3, 4))
+    for days, meeting_id in zip((3, 4), ids, strict=True):
+        when = NOW + timedelta(days=days)
+        db_session.add(MeetingStateRecord(meeting_id=meeting_id, deal_id=deal.id, scheduled_at=when, ends_at=when + timedelta(hours=1), is_first=False, brief_requested_at=NOW, notes_state="waiting", created_at=NOW))
+        (await fake_run(db_session, deal, BOOKED, meeting_id=str(meeting_id))).status = "no_result"
+    await db_session.flush()
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=7)))["briefs"] == 1
+    assert (await run_of(db_session, BOOKED)).request["meeting_id"] == str(ids[0])
+    (await run_of(db_session, BOOKED)).status = "no_result"
+    await db_session.flush()
+    # The later meeting is still in step for its own day, and is never asked for itself.
+    assert (await meetings.before_meetings(db_session, NOW + timedelta(hours=8)))["briefs"] == 0
+    assert (await db_session.get(MeetingStateRecord, ids[1])).brief_requested_at == NOW
+
+
 async def test_a_new_meeting_on_a_deal_asks_for_the_brief_once(db_session):
     _, _, _, deal = await scene(db_session)
     meeting_id = await meeting(db_session, deal)

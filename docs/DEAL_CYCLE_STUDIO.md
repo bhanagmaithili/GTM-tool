@@ -24,6 +24,8 @@ The IDs are seeded. The webhook is pasted in Settings → Agents & Workflows, an
 | `day_before` | Their questions are unanswered, on the morning of the prospect's day before |
 | `refresh` | Refresh deal on the deal page |
 
+A `meeting_booked` run that ends `no_result` or `failed` with no brief written since is sent again, once every 6 hours and at most 3 times per meeting. A repeating invite retries only its earliest meeting. A closed deal, or a deal whose company already has a won deal, isn't sent again.
+
 `day_before` and `refresh` weren't in Studio's confirmation. The CRM reads the usual fields from them. **Studio to confirm.**
 
 ### When the deal watch runs
