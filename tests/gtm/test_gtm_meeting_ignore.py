@@ -63,6 +63,39 @@ async def test_a_customers_calls_leave_the_lists_and_can_still_be_found(api, db_
     assert detail["hidden"]["kind"] == "customer"
 
 
+async def test_whats_before_the_win_is_the_sale_and_stays_on_the_lists_and_in_the_counts(api, db_session):
+    rep = await make_user(db_session, role="ae")
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Customer Co", assigned_to_id=rep)
+    await make_deal(db_session, account, name="Customer Co - Beacon", stage="closed_won", stage_entered_at=now - timedelta(days=5))
+    since, until = now - timedelta(days=30), now + timedelta(days=1)
+    await _meeting(db_session, "Discovery", now - timedelta(days=20), company_id=account, status="completed", owner_user_id=rep)
+    await _repeat(db_session, "POC working session", "poc", now - timedelta(days=10), company_id=account, status="completed", owner_user_id=rep)
+    await _repeat(db_session, "Daily standup", "daily", now - timedelta(days=2), company_id=account, status="completed", owner_user_id=rep)
+
+    past = (await _list(api, rep, view="past"))["items"]
+    assert sorted(item["title"] for item in past) == ["Discovery", "POC working session"]
+    assert [item["title"] for item in (await _list(api, rep, view="past", hidden="only"))["items"]] == ["Daily standup"]
+    assert sorted(row.title for row in await first_meeting_rows(db_session, since, until)) == ["Discovery", "POC working session"]
+
+
+async def test_ignoring_a_series_leaves_earlier_repeats_someone_logged_as_held(api, db_session):
+    rep = await make_user(db_session, role="ae")
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Live Co", assigned_to_id=rep)
+    since, until = now - timedelta(days=30), now + timedelta(days=30)
+    await _repeat(db_session, "Weekly sync", "weekly", now - timedelta(days=14), company_id=account, status="completed", owner_user_id=rep)
+    never_logged = await _repeat(db_session, "Weekly sync", "weekly", now - timedelta(days=7), company_id=account, owner_user_id=rep)
+    coming = await _repeat(db_session, "Weekly sync", "weekly", now + timedelta(days=7), company_id=account, owner_user_id=rep)
+
+    response = await _ignore(api, rep, coming, "forever")
+    assert response.json()["just_this_one"] is False
+
+    assert [row.title for row in await first_meeting_rows(db_session, since, until)] == ["Weekly sync"]
+    assert (await _list(api, rep, view="past"))["counts"]["needs_outcome"] == 0
+    assert (await _list(api, rep, view="past", hidden="only"))["items"][0]["id"] == str(never_logged)
+
+
 async def test_a_repeat_beside_an_open_deal_is_delivery_unless_its_title_says_its_selling(api, db_session):
     rep = await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Both Co")
