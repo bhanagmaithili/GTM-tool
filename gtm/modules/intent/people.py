@@ -10,6 +10,7 @@ from sqlalchemy import String, column, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.deals.models import DealContactRecord
 from gtm.modules.intent.vocabulary import KEY_PEOPLE, KEY_PEOPLE_AT_LEAST
 from gtm.modules.prospects.models import ProspectRecord
 
@@ -44,11 +45,12 @@ async def _engaged(session: AsyncSession, prospect_ids: list[uuid.UUID]) -> set[
     )).all()) if prospect_ids else set()  # fmt: skip
 
 
-async def who_to_contact(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str, Any]]:
-    """For an alert that names nobody: who we've already talked to, then senior people in the teams we sell to, with how to reach them. Nobody else, so it never names someone at random, and never anyone marked do not contact."""
+async def who_to_contact(session: AsyncSession, company_id: uuid.UUID, deal_id: uuid.UUID | None = None) -> list[dict[str, Any]]:
+    """For an alert that names nobody: who we've already talked to, senior people in the teams we sell to, then the deal's stakeholders, with how to reach them. Nobody else, so it never names someone at random, and never anyone marked do not contact."""
     people = (await session.scalars(select(ProspectRecord).where(ProspectRecord.company_id == company_id, ProspectRecord.do_not_contact.is_not(True), or_(ProspectRecord.email.is_not(None), ProspectRecord.phone.is_not(None), ProspectRecord.linkedin_url.is_not(None))))).all()
     engaged = await _engaged(session, [person.id for person in people])
-    chosen = sorted((person for person in people if person.id in engaged or _is_key_title(person.title)), key=lambda person: (person.id not in engaged, not _is_key_title(person.title)))
+    on_deal = set((await session.scalars(select(DealContactRecord.contact_id).where(DealContactRecord.deal_id == deal_id))).all()) if deal_id else set()
+    chosen = sorted((person for person in people if person.id in engaged or person.id in on_deal or _is_key_title(person.title)), key=lambda person: (person.id not in engaged, not _is_key_title(person.title)))
     return [
         {"name": person.name or person.email, "title": person.title, "phone": person.phone, "email": person.email, "linkedin_url": person.linkedin_url}
         for person in chosen[:ALERT_CONTACTS]

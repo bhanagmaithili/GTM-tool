@@ -21,7 +21,7 @@ from gtm.modules.sourcing import backlog, runs
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.platform.identity import UserPermissionRecord
-from tests.gtm.factories import add_activity, bearer, make_account, make_deal, make_prospect, make_user, token_for
+from tests.gtm.factories import add_activity, bearer, link_stakeholder, make_account, make_deal, make_prospect, make_user, token_for
 from tests.gtm.sourcing_helpers import FakeStudio
 
 NOW = datetime(2026, 10, 29, 12, 0)  # A Thursday.
@@ -479,9 +479,11 @@ async def test_the_people_the_agent_named_are_kept(db_session, studio):
 async def test_an_older_alert_with_nobody_named_still_says_who_to_contact(db_session):
     company, deal = await deal_on(db_session, "acme.com", "demo_done")
     await make_prospect(db_session, company, first_name="Vi", last_name="Stone", title="Head of Onboarding", email="vi@acme.com")
+    await link_stakeholder(db_session, deal, await make_prospect(db_session, company, first_name="Kim", last_name="Bell", email="kim@acme.com"))
+    await make_prospect(db_session, company, first_name="Al", last_name="Other", email="al@acme.com")
     db_session.add(IntentAlertRecord(domain="acme.com", deal_id=deal, kind="deal_risk", title="Older", silent=True, idempotency_key="older", status="open", payload={"why_now": "Earlier"}, created_at=NOW))
     await db_session.flush()
-    assert [person.name for person in (await alerts.for_deal(db_session, deal, TODAY)).contacts] == ["Vi Stone"]
+    assert [person.name for person in (await alerts.for_deal(db_session, deal, TODAY)).contacts] == ["Vi Stone", "Kim Bell"]
 
 
 async def test_a_hot_deal_with_no_active_owner_goes_on_the_action_items_card(db_session, studio):

@@ -97,7 +97,7 @@ async def _high_trigger(session: AsyncSession, event: dict[str, Any], now: datet
     # The agent doesn't always name anyone, and the chat post, the email and the alert all say who to contact.
     company_id = deal.company_id if deal is not None else row.company_id if row is not None else None
     if company_id and not alert.get("contacts"):
-        alert = {**alert, "contacts": await who_to_contact(session, company_id)}
+        alert = {**alert, "contacts": await who_to_contact(session, company_id, deal.id if deal is not None else None)}
     triggers = _list(event.get("triggers"))
     title = str(alert.get("title") or (triggers[0].get("title") if triggers and isinstance(triggers[0], dict) else (triggers[0] if triggers else "")) or "High intent")
     alert_id = uuid.uuid4()

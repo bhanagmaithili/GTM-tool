@@ -74,7 +74,7 @@ async def for_deal(session: AsyncSession, deal_id: uuid.UUID, today: date) -> Al
     found = view(row[0], row[1])
     # An alert from before the CRM filled these in.
     if not found.contacts and row[2]:
-        found.contacts = _contacts(await who_to_contact(session, row[2]))
+        found.contacts = _contacts(await who_to_contact(session, row[2], deal_id))
     return found
 
 
