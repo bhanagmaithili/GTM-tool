@@ -65,13 +65,15 @@ DEFAULT_LADDER = (1, 3, 5, 7, 10)
 AE_STEPS = 3
 RAKESH_EMAIL = "rakesh@beacon.li"
 ITEM_DRAFT, ITEM_QUALIFIED, ITEM_NOTES, ITEM_COMMITMENT, ITEM_STALLED = "draft", "qualified", "missing_notes", "commitment", "stalled"
-ITEM_LABELS = {ITEM_DRAFT: "A draft is waiting", ITEM_QUALIFIED: "Qualified decision pending", ITEM_NOTES: "Meeting notes are missing", ITEM_COMMITMENT: "A commitment is overdue", ITEM_STALLED: "The deal has stalled"}
+ITEM_LABELS = {ITEM_DRAFT: "A draft is waiting", ITEM_QUALIFIED: "Qualified decision pending", ITEM_NOTES: "Meeting notes are missing", ITEM_COMMITMENT: "A commitment is overdue", ITEM_STALLED: "No touch for 14 days and nothing booked"}
 
 # Watch rules (spec 33.4). Guidance: the agent can override with a reason.
 NO_ACTIVITY_SLOWING_DAYS = 7
 NO_ACTIVITY_STALLED_DAYS = 14
-# Reprospect and Marketing leads are parked: being quiet there is normal, so they get no marker.
+# Reprospect and Marketing leads are parked: being quiet there is normal, so they're left out of what needs a push.
 NO_MOMENTUM_STAGES = ("reprospect", "new_stage_18")
+# The tags that put a deal on Day review and My day, the most pressing first.
+PUSH_TAGS = ("gone_quiet", "chasing", "cooling")
 NO_BUYER_BY_DAY = 21
 LEGAL_STUCK_BUSINESS_DAYS = 10
 DAILY_WATCH_HOUR = 6

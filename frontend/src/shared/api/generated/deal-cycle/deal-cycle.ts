@@ -36,7 +36,6 @@ import type {
   GetDealCycleReviewParams,
   HTTPValidationError,
   LossReview,
-  MomentumRow,
   MyDealCycle,
   PastedNotes,
   QualifiedDecision
@@ -1549,107 +1548,6 @@ export function useGetMyDealCycle<TData = Awaited<ReturnType<typeof getMyDealCyc
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMyDealCycleQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
-
-
-
-
-/**
- * Which deals are slowing or stalled, for the pipeline's markers.
- * @summary Get Deal Momentum
- */
-export const getGetDealMomentumUrl = () => {
-
-
-  
-
-  return `/api/v2/deal-cycle/momentum`
-}
-
-export const getDealMomentum = async ( options?: RequestInit): Promise<MomentumRow[]> => {
-  
-  return apiFetch<MomentumRow[]>(getGetDealMomentumUrl(),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-
-
-export const getGetDealMomentumQueryKey = () => {
-    return [
-    `/api/v2/deal-cycle/momentum`
-    ] as const;
-    }
-
-    
-export const getGetDealMomentumQueryOptions = <TData = Awaited<ReturnType<typeof getDealMomentum>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMomentum>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetDealMomentumQueryKey();
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDealMomentum>>> = ({ signal }) => getDealMomentum({ signal, ...requestOptions });
-
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDealMomentum>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetDealMomentumQueryResult = NonNullable<Awaited<ReturnType<typeof getDealMomentum>>>
-export type GetDealMomentumQueryError = unknown
-
-
-export function useGetDealMomentum<TData = Awaited<ReturnType<typeof getDealMomentum>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMomentum>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getDealMomentum>>,
-          TError,
-          Awaited<ReturnType<typeof getDealMomentum>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetDealMomentum<TData = Awaited<ReturnType<typeof getDealMomentum>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMomentum>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getDealMomentum>>,
-          TError,
-          Awaited<ReturnType<typeof getDealMomentum>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetDealMomentum<TData = Awaited<ReturnType<typeof getDealMomentum>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMomentum>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Deal Momentum
- */
-
-export function useGetDealMomentum<TData = Awaited<ReturnType<typeof getDealMomentum>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDealMomentum>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetDealMomentumQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

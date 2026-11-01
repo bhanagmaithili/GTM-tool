@@ -954,27 +954,67 @@ async def test_parked_and_closed_deals_have_no_marker(db_session, stage):
     deal.last_activity_at, deal.created_at = NOW - timedelta(days=200), NOW - timedelta(days=300)
     await db_session.flush()
     reading = (await momentum.live(db_session, NOW, [deal]))[deal.id]
-    assert reading.momentum == "on_track" and reading.flags == []
-    assert all(row.deal_id != deal.id for row in await views.momentum_rows(db_session, NOW))
+    assert reading.momentum == "on_track" and reading.flags == [] and reading.engagement is None
 
 
-async def test_every_screen_reads_the_same_live_answer(db_session):
-    ae, _, _, deal = await scene(db_session, stage="demo_done")
-    deal.last_activity_at, deal.created_at = NOW - timedelta(days=20), NOW - timedelta(days=60)
+async def _email(session, deal, days, *, ours=False):
+    """An email on the deal, from our side or theirs, some days ago."""
+    await add_activity(session, deal_id=deal.id, type="email", source="gmail", email_from="ada@beacon.li" if ours else "dana@buyer.example", email_to="dana@buyer.example" if ours else "ada@beacon.li", created_at=NOW - timedelta(days=days))
+
+
+async def test_my_day_and_the_day_review_list_cooling_chasing_and_gone_quiet(db_session):
+    ae, _, company, engaged = await scene(db_session, stage="demo_done")
+
+    async def another(name, stage="demo_done"):
+        return await db_session.get(DealRecord, await make_deal(db_session, company, name=name, stage=stage, assigned_to_id=ae.user_id))
+
+    cooling, chasing, quiet, waiting, not_started, parked = [await another(name, stage) for name, stage in (("Cools", "demo_done"), ("Chased", "demo_done"), ("Silent", "qualified_lead"), ("Waits", "demo_done"), ("Fresh", "demo_done"), ("Parked", "reprospect"))]
+    await _email(db_session, engaged, 3)
+    await _email(db_session, engaged, 2, ours=True)
+    await _email(db_session, cooling, 30)
+    await _email(db_session, cooling, 29, ours=True)
+    await _email(db_session, chasing, 2, ours=True)
+    await _email(db_session, quiet, 100, ours=True)
+    await _email(db_session, waiting, 2)
+    await _email(db_session, parked, 100, ours=True)
+    (await store.state_of(db_session, quiet.id)).deal_note = {"next_action": "Call Dana"}
     await db_session.flush()
-    # Nothing stored says so: the row is still on track.
-    assert (await store.state_of(db_session, deal.id)).momentum == "on_track"
-    assert (await views.deal_view(db_session, ae, deal.id, NOW)).momentum == STALLED
-    assert any(row.deal_id == deal.id and row.momentum == STALLED for row in await views.momentum_rows(db_session, NOW))
-    assert (await views.mine(db_session, ae, NOW)).deals[0].deal_id == deal.id
-    assert any(row.deal_id == deal.id and row.momentum == STALLED for row in (await dayreview.build(db_session, NOW)).deals)
+    expected = [("Silent", "gone_quiet"), ("Chased", "chasing"), ("Cools", "cooling")]
+    mine = (await views.mine(db_session, ae, NOW)).deals
+    assert [(row.deal_name, row.engagement.state) for row in mine] == expected and mine[0].next_action == "Call Dana"
+    review = await dayreview.build(db_session, NOW)
+    assert [(row.deal_name, row.engagement.state) for row in review.deals] == expected
+    _, body = dayreview.digest(review)
+    assert "Gone quiet:\n- Silent" in body and "Chasing:\n- Chased" in body and "Cooling:\n- Cools" in body
+    assert "Stalled" not in body and "Slowing" not in body
+    assert not hasattr(await views.deal_view(db_session, ae, quiet.id, NOW), "momentum")
+    assert not_started.id not in {row.deal_id for row in review.deals}
+
+
+async def test_a_deal_nobody_touches_starts_its_reminders_and_the_stored_momentum_stays(db_session):
+    _, _, _, deal = await scene(db_session, stage="demo_done")
+    deal.last_activity_at, deal.created_at = NOW - timedelta(days=20), NOW - timedelta(days=60)
+    state = await store.state_of(db_session, deal.id)
+    state.momentum, state.momentum_reason, state.momentum_at = STALLED, "From an earlier run", NOW - timedelta(days=3)
+    await db_session.flush()
+
+    async def open_reminder():
+        return await db_session.scalar(select(ReminderRecord).where(ReminderRecord.item_id == str(deal.id), ReminderRecord.item_type == "stalled", ReminderRecord.resolved_at.is_(None)))
+
     await ladder.sync(db_session, NOW)
-    assert await db_session.scalar(select(ReminderRecord.id).where(ReminderRecord.item_id == str(deal.id), ReminderRecord.item_type == "stalled", ReminderRecord.resolved_at.is_(None)))
-    # Once they're back in touch, the reminder goes with the marker.
+    row = await open_reminder()
+    assert row.label == "No touch for 14 days and nothing booked"
+    # One opened under the old words picks up the new ones.
+    row.label = "The deal has stalled"
+    await db_session.flush()
+    await ladder.sync(db_session, NOW)
+    assert (await open_reminder()).label == "No touch for 14 days and nothing booked"
+    assert (state.momentum, state.momentum_reason) == (STALLED, "From an earlier run")
+    # Once they're back in touch, the reminder goes.
     deal.last_activity_at = NOW
     await db_session.flush()
     await ladder.sync(db_session, NOW)
-    assert await db_session.scalar(select(ReminderRecord.id).where(ReminderRecord.item_id == str(deal.id), ReminderRecord.item_type == "stalled", ReminderRecord.resolved_at.is_(None))) is None
+    assert await open_reminder() is None
 
 
 async def test_an_agents_read_with_a_reason_stands_for_a_day_then_the_rules_take_over(db_session):
@@ -996,14 +1036,16 @@ async def test_the_day_review_lists_it_all_and_asking_for_an_update_tells_the_ae
     state = await store.state_of(db_session, deal.id)
     deal.last_activity_at, deal.created_at = NOW - timedelta(days=15), NOW - timedelta(days=30)
     state.deal_note, state.qualified_status, state.qualified_due_at = {"stands": "Quiet", "next_action": "Call Dana"}, "pending", NOW - timedelta(days=1)
+    await _email(db_session, deal, 30)
+    await _email(db_session, deal, 29, ours=True)
     await commitments.take_in(db_session, deal, [{"owner_side": "beacon", "text": "Send the ROI", "due_at": "2026-11-01T00:00:00"}], {}, NOW)
     draft = await intake.save_draft(db_session, None, deal, {"prompt_key": "deal.mom", "to": ["dana@acme.example"], "subject": "Old draft", "body": "Hello"}, NOW - timedelta(days=3))
     review = await dayreview.build(db_session, NOW)
     row = next(item for item in review.deals if item.deal_id == deal.id)
-    assert row.momentum == STALLED and row.note["next_action"] == "Call Dana" and row.owner.name == "Ada"
+    assert row.engagement.state == "cooling" and row.note["next_action"] == "Call Dana" and row.owner.name == "Ada"
     assert any(item.text == "Send the ROI" for item in review.commitments) and any(item.deal_id == deal.id for item in review.decisions) and any(item.text == "Old draft" for item in review.drafts)
     count, body = dayreview.digest(review)
-    assert count >= 4 and "Stalled:" in body and "Send the ROI" in body
+    assert count >= 4 and "Cooling:" in body and "Send the ROI" in body
     assert await dayreview.can_view(db_session, john) is True and await dayreview.can_view(db_session, ae) is False
     with pytest.raises(Forbidden):
         await dayreview.ask_for_update(db_session, ae, deal.id, NOW)
@@ -1161,12 +1203,12 @@ async def test_the_deal_page_and_my_day_read_it_all(db_session):
     cycle.suggested_updates = [{"id": "u1", "field": "next_step", "value": "Call", "reason": "Why", "status": "open"}, {"id": "u2", "field": "amount", "value": 1, "status": "dismissed"}]
     await db_session.flush()
     view = await views.deal_view(db_session, ae, deal.id, NOW)
-    assert view.momentum == SLOWING and view.brief == "Brief" and [item.id for item in view.suggested_updates] == ["u1"] and len(view.meetings) == 2 and view.can_refresh is True and view.studio_ready is True
+    assert view.brief == "Brief" and [item.id for item in view.suggested_updates] == ["u1"] and len(view.meetings) == 2 and view.can_refresh is True and view.studio_ready is True
     assert any(item.can_add_notes for item in view.meetings)
     mine = await views.mine(db_session, ae, NOW)
-    assert mine.briefs[0].highlights == "Short" and mine.missing_notes[0].deal_id == deal.id and mine.decisions[0].overdue is True and mine.deals[0].next_action == "Call"
-    rows = await views.momentum_rows(db_session, NOW)
-    assert any(row.deal_id == deal.id and row.momentum == SLOWING for row in rows)
+    assert mine.briefs[0].highlights == "Short" and mine.missing_notes[0].deal_id == deal.id and mine.decisions[0].overdue is True
+    # A booked meeting makes them Engaged, so it isn't a buyer to re-engage.
+    assert mine.deals == []
 
 
 async def test_regenerating_needs_the_agent_and_marks_it_being_rewritten(db_session):
@@ -1272,7 +1314,6 @@ async def test_the_api_serves_each_page_and_checks_whos_asking(db_session, api):
     assert (await api.put("/api/v2/deal-cycle/settings", headers=mine, json={"ladder": [1, 3, 5, 7, 10], "pricing_approvers": []})).status_code == 403
     assert (await api.patch(f"/api/v2/deal-cycle/drafts/{draft.id}", headers=mine, json={"body": "Changed"})).status_code == 204
     assert (await api.post(f"/api/v2/deal-cycle/drafts/{draft.id}/approve", headers=mine)).status_code == 204
-    assert (await api.get("/api/v2/deal-cycle/momentum", headers=mine)).status_code == 200
     assert (await api.get("/api/v2/deal-cycle/mine", headers=mine)).status_code == 200
     assert (await api.get("/api/v2/sales-library", headers=mine)).json()["can_edit"] is False
     assert (await api.get("/api/v2/beacon-facts", headers=mine)).status_code == 200

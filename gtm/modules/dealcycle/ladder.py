@@ -62,6 +62,7 @@ async def sync(session: AsyncSession, now: datetime) -> int:
     made = 0
     for key, item in items.items():
         if key in current:
+            current[key].label = item["label"][:500]
             continue
         await session.execute(insert(_r).values(deal_id=item["deal_id"], item_type=key[0], item_id=key[1], label=item["label"][:500], pre_meeting=item["pre"], clock_from=item["from"], steps_sent=[], created_at=now).on_conflict_do_nothing())
         made += 1

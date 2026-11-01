@@ -3,7 +3,6 @@ import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { EngagementChip } from "@/features/engagement/EngagementChip";
-import { DealMomentum } from "@/features/dealcycle/MomentumMarker";
 import { Blinker } from "@/features/intent/HighIntent";
 import type { DealCard as Deal, DealOptions } from "@/shared/api/generated/model";
 import { isPlainClick } from "@/shared/lib/clicks";
@@ -60,9 +59,7 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
                 {d.name}
               </Link>
             </span>
-            <span className="flex items-center gap-1.5 truncate text-xs text-fg-subtle">
-              <DealMomentum dealId={d.id} /> {d.account?.name ?? "No account"}
-            </span>
+            <span className="truncate text-xs text-fg-subtle">{d.account?.name ?? "No account"}</span>
           </span>
         ),
       },

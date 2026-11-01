@@ -16,7 +16,6 @@ import type { DealCycleViewHighlights } from './dealCycleViewHighlights';
 import type { DealCycleViewLossReview } from './dealCycleViewLossReview';
 import type { DealCycleViewLossReviewConfirmedAt } from './dealCycleViewLossReviewConfirmedAt';
 import type { MeetingView } from './meetingView';
-import type { DealCycleViewMomentumReason } from './dealCycleViewMomentumReason';
 import type { DealCycleViewNote } from './dealCycleViewNote';
 import type { DealCycleViewNoteAt } from './dealCycleViewNoteAt';
 import type { DealCycleViewPrep } from './dealCycleViewPrep';
@@ -40,8 +39,6 @@ export interface DealCycleView {
   loss_review: DealCycleViewLossReview;
   loss_review_confirmed_at: DealCycleViewLossReviewConfirmedAt;
   meetings: MeetingView[];
-  momentum: string;
-  momentum_reason: DealCycleViewMomentumReason;
   note: DealCycleViewNote;
   note_at: DealCycleViewNoteAt;
   open_cards: number;

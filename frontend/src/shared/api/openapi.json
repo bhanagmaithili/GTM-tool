@@ -9030,21 +9030,6 @@
             "title": "Meetings",
             "type": "array"
           },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
-          },
-          "momentum_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Momentum Reason"
-          },
           "note": {
             "anyOf": [
               {
@@ -9144,8 +9129,6 @@
         },
         "required": [
           "deal_id",
-          "momentum",
-          "momentum_reason",
           "watch_flags",
           "note",
           "note_at",
@@ -21261,25 +21244,6 @@
         "title": "MigrationSettingsChange",
         "type": "object"
       },
-      "MomentumRow": {
-        "properties": {
-          "deal_id": {
-            "format": "uuid",
-            "title": "Deal Id",
-            "type": "string"
-          },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
-          }
-        },
-        "required": [
-          "deal_id",
-          "momentum"
-        ],
-        "title": "MomentumRow",
-        "type": "object"
-      },
       "MotionChange": {
         "properties": {
           "enabled": {
@@ -21728,9 +21692,8 @@
             "title": "Deal Name",
             "type": "string"
           },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
+          "engagement": {
+            "$ref": "#/components/schemas/EngagementBrief"
           },
           "next_action": {
             "anyOf": [
@@ -21747,7 +21710,7 @@
         "required": [
           "deal_id",
           "deal_name",
-          "momentum",
+          "engagement",
           "next_action"
         ],
         "title": "MyDeal",
@@ -30313,6 +30276,9 @@
             "title": "Deal Name",
             "type": "string"
           },
+          "engagement": {
+            "$ref": "#/components/schemas/EngagementBrief"
+          },
           "flags": {
             "items": {
               "type": "string"
@@ -30331,10 +30297,6 @@
               }
             ],
             "title": "Last Activity At"
-          },
-          "momentum": {
-            "title": "Momentum",
-            "type": "string"
           },
           "note": {
             "anyOf": [
@@ -30358,17 +30320,6 @@
               }
             ]
           },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
           "stage_label": {
             "title": "Stage Label",
             "type": "string"
@@ -30391,8 +30342,7 @@
           "deal_name",
           "stage_label",
           "owner",
-          "momentum",
-          "reason",
+          "engagement",
           "flags",
           "note",
           "last_activity_at",
@@ -42983,32 +42933,6 @@
           }
         },
         "summary": "Get My Deal Cycle",
-        "tags": [
-          "deal-cycle"
-        ]
-      }
-    },
-    "/api/v2/deal-cycle/momentum": {
-      "get": {
-        "description": "Which deals are slowing or stalled, for the pipeline's markers.",
-        "operationId": "get_deal_momentum",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MomentumRow"
-                  },
-                  "title": "Response Get Deal Momentum",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Deal Momentum",
         "tags": [
           "deal-cycle"
         ]

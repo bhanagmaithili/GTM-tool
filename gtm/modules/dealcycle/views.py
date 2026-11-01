@@ -1,4 +1,4 @@
-"""What the pages read: the Deal cycle tab, the deal page, My day and the pipeline's markers."""
+"""What the pages read: the Deal cycle tab, the deal page and My day."""
 from __future__ import annotations
 
 import uuid
@@ -12,9 +12,9 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle import momentum, store
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.schemas import (
-    CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MomentumRow, MyDeal, MyDealCycle, MyDecision, MyMeeting, MyMissingNotes, SuggestedUpdate,
+    CommitmentView, CycleAttachment, CycleCard, CyclePage, DealCycleView, MeetingView, MyDeal, MyDealCycle, MyDecision, MyMeeting, MyMissingNotes, SuggestedUpdate,
 )  # fmt: skip
-from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, MISSING, ON_TRACK, OPEN, OPEN_DRAFTS, SENT, SLOT
+from gtm.modules.dealcycle.vocabulary import ACTIVE_RUN_STATES, DOC_FAILED, DOC_PENDING, DOC_READY, MISSING, OPEN, OPEN_DRAFTS, PUSH_TAGS, SENT, SLOT
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.repo import meetings
@@ -124,7 +124,7 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     slot = await session.get(StudioJobSlotRecord, SLOT)
     reading = (await momentum.live(session, now, [deal]))[deal_id]
     return DealCycleView(
-        deal_id=deal_id, momentum=reading.momentum, momentum_reason=reading.reason, watch_flags=reading.flags, note=state.deal_note if state else None, note_at=state.note_at if state else None,
+        deal_id=deal_id, watch_flags=reading.flags, note=state.deal_note if state else None, note_at=state.note_at if state else None,
         brief=state.brief if state else None, highlights=state.highlights if state else None, attendees=(state.attendees or []) if state else [], brief_at=state.brief_at if state else None, assessment=state.assessment if state else None, assessed_at=state.assessed_at if state else None,
         suggested_updates=[SuggestedUpdate(**item) for item in (state.suggested_updates or []) if item.get("status") == "open"] if state else [], prep=state.prep if state else None, answers=(state.answers or []) if state else [], alerts=(state.alerts or []) if state else [],
         commitments=[CommitmentView(
@@ -136,16 +136,12 @@ async def deal_view(session: AsyncSession, actor: Actor, deal_id: uuid.UUID, now
     )  # fmt: skip
 
 
-async def momentum_rows(session: AsyncSession, now: datetime) -> list[MomentumRow]:
-    return [MomentumRow(deal_id=deal_id, momentum=reading.momentum) for deal_id, reading in (await momentum.live(session, now)).items() if reading.momentum != ON_TRACK]
-
-
 def _next_action(note: dict[str, Any] | None) -> str | None:
     return str(note.get("next_action") or note.get("next_best_action") or "") or None if note else None
 
 
 async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycle:
-    """For My day: briefs for what's coming up, notes it's waiting on, decisions due, and deals losing momentum."""
+    """For My day: briefs for what's coming up, notes it's waiting on, decisions due, and buyers to re-engage."""
     s = MeetingStateRecord
     upcoming = (await session.execute(
         select(s, DealRecord.name, meetings.c.title, DealStateRecord.highlights, DealStateRecord.brief).join(DealRecord, DealRecord.id == s.deal_id).join(meetings, meetings.c.id == s.meeting_id).outerjoin(DealStateRecord, DealStateRecord.deal_id == s.deal_id)
@@ -157,12 +153,11 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
     pending = (await session.execute(select(DealStateRecord, DealRecord.name).join(DealRecord, DealRecord.id == DealStateRecord.deal_id).where(_mine(actor.user_id), DealStateRecord.qualified_status == "pending", DealRecord.deleted_at.is_(None)).order_by(DealStateRecord.qualified_due_at).limit(10))).all()
     my_deals = list((await session.scalars(select(DealRecord).where(_mine(actor.user_id), DealRecord.deleted_at.is_(None)))).all())
     readings = await momentum.live(session, now, my_deals)
-    # Stalled before slowing, as the marker's stronger.
-    slowing = sorted((deal for deal in my_deals if readings[deal.id].momentum != ON_TRACK), key=lambda deal: readings[deal.id].momentum)[:10]
-    notes = {row.deal_id: row.deal_note for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_([deal.id for deal in slowing])))).all()}
+    to_push = sorted((deal for deal in my_deals if momentum.needs_a_push(readings[deal.id])), key=lambda deal: PUSH_TAGS.index(readings[deal.id].engagement.state))[:10]
+    notes = {row.deal_id: row.deal_note for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_([deal.id for deal in to_push])))).all()}
     return MyDealCycle(
         briefs=[MyMeeting(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at, highlights=highlights, brief_ready=bool(brief)) for row, name, title, highlights, brief in upcoming],
         missing_notes=[MyMissingNotes(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at) for row, name, title in missing],
         decisions=[MyDecision(deal_id=row.deal_id, deal_name=name, due_at=row.qualified_due_at, overdue=bool(row.qualified_due_at and row.qualified_due_at < now)) for row, name in pending],
-        deals=[MyDeal(deal_id=deal.id, deal_name=deal.name, momentum=readings[deal.id].momentum, next_action=_next_action(notes.get(deal.id))) for deal in slowing],
+        deals=[MyDeal(deal_id=deal.id, deal_name=deal.name, engagement=readings[deal.id].engagement, next_action=_next_action(notes.get(deal.id))) for deal in to_push],
     )  # fmt: skip

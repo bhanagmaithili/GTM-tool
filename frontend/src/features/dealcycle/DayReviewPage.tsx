@@ -2,12 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import { EngagementChip } from "@/features/engagement/EngagementChip";
 import { askDealUpdate, getGetDayReviewQueryKey, useGetDayReview } from "@/shared/api/generated/deal-cycle/deal-cycle";
 import type { ReviewItem } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { formatRelative } from "@/shared/lib/format";
+import { useNow } from "@/shared/lib/useNow";
 import { Button, EmptyState, ErrorState, IconMark, Page, PageHeader, Skeleton, toast } from "@/shared/ui";
-import { MomentumDot } from "./MomentumMarker";
 
 function Items({ title, items }: { title: string; items: ReviewItem[] }) {
   if (!items.length) return null;
@@ -39,6 +40,7 @@ function Items({ title, items }: { title: string; items: ReviewItem[] }) {
 /** Every deal that needs a push, for Rakesh and John (spec 33.4). */
 export default function DayReviewPage() {
   const queryClient = useQueryClient();
+  const now = useNow();
   const query = useGetDayReview({ query: { refetchInterval: 120_000 } });
   const ask = async (dealId: string) => {
     try {
@@ -53,25 +55,25 @@ export default function DayReviewPage() {
   const nothing = data && !data.deals.length && !data.escalations.length && !data.commitments.length && !data.decisions.length && !data.drafts.length;
   return (
     <Page>
-      <PageHeader icon={<IconMark><CalendarCheck /></IconMark>} title="Day review" description="Slowing and stalled deals, escalations, overdue commitments, pending decisions and old drafts." />
+      <PageHeader icon={<IconMark><CalendarCheck /></IconMark>} title="Day review" description="Deals cooling, being chased or gone quiet, escalations, overdue commitments, pending decisions and old drafts." />
       <div className="flex flex-col gap-5 overflow-y-auto px-4 pt-4 pb-24 md:px-6">
         {query.isLoading ? <Skeleton className="h-64" /> : null}
         {query.error ? <ErrorState title="The day review didn't load" description={isApiError(query.error) ? query.error.message : undefined} /> : null}
         {nothing ? <EmptyState title="Nothing needs a push today" /> : null}
         {data?.deals.length ? (
-          <section aria-label="Slowing and stalled" className="flex flex-col gap-2" data-tour="review-deals">
+          <section aria-label="Cooling, chasing or gone quiet" className="flex flex-col gap-2" data-tour="review-deals">
             <h2 className="text-sm font-semibold text-fg">
-              Slowing and stalled <span className="font-normal text-fg-muted tabular-nums">{data.deals.length}</span>
+              Cooling, chasing or gone quiet <span className="font-normal text-fg-muted tabular-nums">{data.deals.length}</span>
             </h2>
             <ul className="divide-y divide-line-subtle rounded-lg border border-line text-sm">
               {data.deals.map((row, index) => (
                 <li key={row.deal_id} className="flex flex-wrap items-start justify-between gap-3 px-3 py-3">
                   <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-2">
-                      <MomentumDot momentum={row.momentum} />
                       <Link to={`/deals/${row.deal_id}?tab=cycle`} className="break-words font-medium text-fg hover:underline">
                         {row.deal_name}
                       </Link>
+                      <EngagementChip engagement={row.engagement} now={now} />
                       <span className="text-xs text-fg-muted">
                         {row.stage_label}
                         {row.owner ? `, ${row.owner.name}` : ", no AE"}

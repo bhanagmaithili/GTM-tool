@@ -7,7 +7,6 @@ import type { CycleCard, DealCycleView } from "@/shared/api/generated/model";
 import DayReviewPage from "./DayReviewPage";
 import { DealCycleCard } from "./DealCycleCard";
 import { DealCyclePanel } from "./DealCyclePanel";
-import { MomentumDot } from "./MomentumMarker";
 import { MyDayCycle } from "./MyDayCycle";
 import { NotesDialog } from "./NotesDialog";
 
@@ -40,7 +39,7 @@ const card = (fields: Partial<CycleCard> = {}): CycleCard => ({
 
 const view = (fields: Partial<DealCycleView> = {}): DealCycleView =>
   ({
-    deal_id: "d1", momentum: "stalled", momentum_reason: "Nothing for 15 days", watch_flags: ["No next meeting booked"], note: { stands: "Quiet", next_action: "Call Dana" }, note_at: "2026-11-03T16:00:00Z", brief: "## Snapshot", highlights: "VP joining", attendees: [{ name: "Pat Kim", title: "CFO", why: "Holds the budget" }], brief_at: "2026-11-03T16:00:00Z", assessment: { learned: "40 people", meddpicc: { metrics: { score: 2, evidence: "Weeks lost", gap: "How many" } } }, assessed_at: "2026-11-03T16:00:00Z",
+    deal_id: "d1", watch_flags: ["No next meeting booked"], note: { stands: "Quiet", next_action: "Call Dana" }, note_at: "2026-11-03T16:00:00Z", brief: "## Snapshot", highlights: "VP joining", attendees: [{ name: "Pat Kim", title: "CFO", why: "Holds the budget" }], brief_at: "2026-11-03T16:00:00Z", assessment: { learned: "40 people", meddpicc: { metrics: { score: 2, evidence: "Weeks lost", gap: "How many" } } }, assessed_at: "2026-11-03T16:00:00Z",
     suggested_updates: [{ id: "u1", field: "next_step", value: "Send ROI", reason: "They asked", status: "open" }], prep: { objective: "Agree a pilot" }, answers: [], alerts: [], commitments: [{ id: "k1", owner_side: "beacon", owner: "Ada", text: "Send the ROI", due_at: "2026-11-01T00:00:00Z", status: "open", overdue: true, source: null }],
     meetings: [{ meeting_id: "m1", title: "Acme call", scheduled_at: "2026-11-03T17:00:00Z", notes_state: "missing", notes_source: null, notes_url: null, can_add_notes: true }], qualified_status: "pending", qualified_due_at: "2030-01-01T00:00:00Z", qualified_reason: null, loss_review: null, loss_review_confirmed_at: null, open_cards: 2, refreshing: false, can_refresh: true, studio_ready: true, ...fields,
   }) as DealCycleView; // prettier-ignore
@@ -104,23 +103,6 @@ describe("a card on the Deal cycle tab", () => {
   });
 });
 
-describe("the marker", () => {
-  it("shows for slowing and stalled, and not for on track", () => {
-    const { rerender } = render(
-      <TooltipProvider>
-        <MomentumDot momentum="on_track" />
-      </TooltipProvider>,
-    );
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    rerender(
-      <TooltipProvider>
-        <MomentumDot momentum="stalled" />
-      </TooltipProvider>,
-    );
-    expect(screen.getByRole("img", { name: "Stalled" })).toBeInTheDocument();
-  });
-});
-
 describe("the deal page's tab", () => {
   it("shows the note, flags, suggestions, commitments, brief and assessment", async () => {
     api.view = view();
@@ -128,7 +110,7 @@ describe("the deal page's tab", () => {
     expect(await screen.findByText("Pat Kim, CFO: Holds the budget")).toBeInTheDocument();
     expect(screen.getByText("Quiet")).toBeInTheDocument();
     expect(screen.getByText("No next meeting booked")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Stalled" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /stalled|slowing/i })).not.toBeInTheDocument();
     expect(screen.getByText("VP joining")).toBeInTheDocument();
     expect(screen.getByText("Weeks lost")).toBeInTheDocument();
     expect(screen.getByText("Overdue")).toBeInTheDocument();
@@ -189,18 +171,19 @@ describe("missing notes", () => {
 });
 
 describe("My day", () => {
-  it("shows what's coming up, notes it needs, decisions and deals losing momentum", () => {
+  it("shows what's coming up, notes it needs, decisions and buyers to re-engage", () => {
     api.mine = {
       briefs: [{ meeting_id: "m2", deal_id: "d1", deal_name: "Acme", title: "Acme call", scheduled_at: "2026-11-05T17:00:00Z", highlights: "VP joining", brief_ready: true }],
       missing_notes: [{ meeting_id: "m1", deal_id: "d2", deal_name: "Globex", title: "Globex call", scheduled_at: "2026-11-03T17:00:00Z" }],
       decisions: [{ deal_id: "d3", deal_name: "Initech", due_at: "2026-11-01T00:00:00Z", overdue: true }],
-      deals: [{ deal_id: "d4", deal_name: "Umbrella", momentum: "slowing", next_action: "Call them" }],
+      deals: [{ deal_id: "d4", deal_name: "Umbrella", engagement: { state: "chasing", label: "Chasing", reason: "No response yet", last_rep: null, last_client: null, since_reply: 2, last_touch_at: null, next_meeting: null }, next_action: "Call them" }],
     };
     show(<MyDayCycle />);
     expect(screen.getByText("VP joining")).toBeInTheDocument();
     expect(screen.getByText(/No transcript found for Globex call/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Initech" })).toHaveAttribute("href", "/deals/d3?tab=cycle");
     expect(screen.getByText("Next: Call them")).toBeInTheDocument();
+    expect(screen.getByText("Chasing")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add notes" }));
     expect(screen.getByRole("dialog", { name: "No transcript found for Globex call" })).toBeInTheDocument();
   });
@@ -215,12 +198,13 @@ describe("My day", () => {
 describe("the day review", () => {
   it("lists everything that needs a push, and asks the AE for an update", async () => {
     api.review = {
-      deals: [{ deal_id: "d1", deal_name: "Acme", stage_label: "Demo done", owner: { id: "u1", name: "Ada" }, momentum: "stalled", reason: null, flags: ["No activity for 15 days"], note: { stands: "Quiet", next_action: "Call Dana" }, last_activity_at: "2026-10-18T00:00:00Z", update_asked_at: null }],
+      deals: [{ deal_id: "d1", deal_name: "Acme", stage_label: "Demo done", owner: { id: "u1", name: "Ada" }, engagement: { state: "gone_quiet", label: "Gone quiet", reason: "Nothing from either side in 3 weeks", last_rep: null, last_client: null, since_reply: 0, last_touch_at: null, next_meeting: null }, flags: ["No activity for 15 days"], note: { stands: "Quiet", next_action: "Call Dana" }, last_activity_at: "2026-10-18T00:00:00Z", update_asked_at: null }],
       escalations: [{ deal_id: "d1", deal_name: "Acme", owner: null, text: "Draft waiting (John told)", since: null, days: 7 }], commitments: [{ deal_id: "d2", deal_name: "Globex", owner: null, text: "Send the ROI", since: null, days: 2 }],
       decisions: [{ deal_id: "d3", deal_name: "Initech", owner: null, text: "Qualified or not", since: null, days: 1 }], drafts: [{ deal_id: "d4", deal_name: "Umbrella", owner: null, text: "Old draft", since: null, days: 3 }],
     }; // prettier-ignore
     show(<DayReviewPage />);
     expect(screen.getByText("Quiet")).toBeInTheDocument();
+    expect(screen.getByText("Gone quiet")).toBeInTheDocument();
     for (const name of ["Escalations open", "Overdue commitments", "Qualified decisions pending", "Drafts waiting over 24 hours"]) expect(screen.getByRole("region", { name })).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Escalations open" })).getByText("7 business days")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ask AE for update" }));

@@ -19,9 +19,9 @@
     "/deals",
     "/day-review"
   ],
-  "summary": "Every open deal has a momentum status, and its note is refreshed after meetings, after replies and when something's due. When one slows down, you'll know, and after a while so will John and Rakesh.",
+  "summary": "Every open deal has a tag saying where you stand with the buyer, and its note is refreshed after meetings, after replies and when something's due. When a buyer needs a push, you'll know, and so will John and Rakesh.",
   "learned": [
-    "What the blinking marker means",
+    "What each tag asks you to do, and what the blinking dot means",
     "Where commitments and reminders live",
     "What John and Rakesh see"
   ],
@@ -29,15 +29,15 @@
     {
       "id": "s1",
       "route": "/my-day",
-      "target": "myday-momentum",
-      "text": "A blinking marker means slowing or stalled. It's on your dashboard and on the pipeline.",
+      "target": "myday-reengage",
+      "text": "Tags say where you stand with a buyer. Cooling: give them a reason to re-engage. Chasing: change the approach or the person. Gone quiet: revive it or close it. A blinking dot on a deal is different: something new just happened, so open it.",
       "action": "next"
     },
     {
       "id": "s2",
       "route": "/deals/00000000-0000-4000-8000-000000000071?tab=cycle",
       "target": "deal-flags",
-      "text": "This says what's wrong: no activity, no next meeting, an overdue promise. The agent can overrule these rules, and it has to say why.",
+      "text": "This says what's worth checking: no activity, no next meeting, an overdue promise.",
       "action": "next"
     },
     {
@@ -49,7 +49,7 @@
     {
       "id": "s4",
       "target": "deal-commitments",
-      "text": "Dana said they'd send the numbers. It's overdue, and that counts against momentum.",
+      "text": "Dana said they'd send the numbers. It's overdue, and it shows on the day review too.",
       "action": "next"
     },
     {

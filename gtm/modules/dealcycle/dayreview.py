@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle import momentum, store, tell
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, ReminderRecord
 from gtm.modules.dealcycle.schemas import DayReview, ReviewDeal, ReviewItem
-from gtm.modules.dealcycle.vocabulary import AE_STEPS, BELL_UPDATE, DOC_READY, DRAFT_WAITING_HOURS, ON_TRACK, OPEN, OPEN_DRAFTS, SLOWING, STALLED
+from gtm.modules.dealcycle.vocabulary import AE_STEPS, BELL_UPDATE, DOC_READY, DRAFT_WAITING_HOURS, OPEN, OPEN_DRAFTS, PUSH_TAGS
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.notifications.events import crm_url
@@ -38,12 +38,13 @@ async def build(session: AsyncSession, now: datetime) -> DayReview:
         return ReviewItem(deal_id=deal.id, deal_name=deal.name, owner=owner(deal), text=text, since=since, days=store.business_days_between(since, now) if since else 0)
 
     readings = await momentum.live(session, now, list(live.values()))
-    states = {row.deal_id: row for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_([deal_id for deal_id, reading in readings.items() if reading.momentum != ON_TRACK])))).all()}
+    to_push = {deal_id: reading for deal_id, reading in readings.items() if momentum.needs_a_push(reading)}
+    states = {row.deal_id: row for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_(list(to_push))))).all()}
     deals = [
-        ReviewDeal(deal_id=deal_id, deal_name=live[deal_id].name, stage_label=pipeline.label(live[deal_id].stage), owner=owner(live[deal_id]), momentum=reading.momentum, reason=reading.reason, flags=reading.flags, note=states[deal_id].deal_note if deal_id in states else None, last_activity_at=live[deal_id].last_activity_at, update_asked_at=states[deal_id].update_asked_at if deal_id in states else None)
-        for deal_id, reading in readings.items() if reading.momentum != ON_TRACK
+        ReviewDeal(deal_id=deal_id, deal_name=live[deal_id].name, stage_label=pipeline.label(live[deal_id].stage), owner=owner(live[deal_id]), engagement=reading.engagement, flags=reading.flags, note=states[deal_id].deal_note if deal_id in states else None, last_activity_at=live[deal_id].last_activity_at, update_asked_at=states[deal_id].update_asked_at if deal_id in states else None)
+        for deal_id, reading in to_push.items()
     ]  # fmt: skip
-    deals.sort(key=lambda row: (row.momentum != STALLED, row.deal_name))
+    deals.sort(key=lambda row: (PUSH_TAGS.index(row.engagement.state), row.deal_name))
     escalations = [
         item(live[row.deal_id], f"{row.label} ({(row.steps_sent or [{}])[-1].get('who', '')} told)", row.clock_from)
         for row in (await session.scalars(select(ReminderRecord).where(ReminderRecord.resolved_at.is_(None)))).all() if row.deal_id in live and len(row.steps_sent or []) > AE_STEPS
@@ -71,12 +72,11 @@ async def build(session: AsyncSession, now: datetime) -> DayReview:
 def digest(review: DayReview) -> tuple[int, str]:
     """The morning email. Nothing to say, no email."""
     lines: list[str] = []
-    stalled = [row for row in review.deals if row.momentum == STALLED]
-    slowing = [row for row in review.deals if row.momentum == SLOWING]
-    for title, rows in (("Stalled", stalled), ("Slowing", slowing)):
+    for tag in PUSH_TAGS:
+        rows = [row for row in review.deals if row.engagement.state == tag]
         if rows:
-            lines.append(f"{title}:")
-            lines += [f"- {row.deal_name} ({row.owner.name if row.owner else 'no AE'}): {'; '.join(row.flags) or row.reason or 'see the deal note'}" for row in rows]
+            lines.append(f"{rows[0].engagement.label}:")
+            lines += [f"- {row.deal_name} ({row.owner.name if row.owner else 'no AE'}): {'; '.join(row.flags) or row.engagement.reason}" for row in rows]
     for title, rows in (("Escalations open", review.escalations), ("Overdue commitments", review.commitments), ("Qualified decisions pending", review.decisions), ("Drafts waiting over 24 hours", review.drafts)):
         if rows:
             lines.append(f"{title}:")

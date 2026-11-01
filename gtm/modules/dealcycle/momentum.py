@@ -1,4 +1,4 @@
-"""Keeping deals moving (spec 33.4): a momentum status worked out when it's asked for, from what's on record right then, and a daily run only for deals with something due."""
+"""Keeping deals moving (spec 33.4): what's worth checking on a deal and its tag, worked out when they're asked for, and a daily run only for deals with something due. The momentum status stays underneath for the reminder ladder and the daily run; no screen shows it."""
 from __future__ import annotations
 
 import uuid
@@ -12,12 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle import store
 from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    DAILY_WATCH_HOUR, LEGAL_STUCK_BUSINESS_DAYS, NO_ACTIVITY_SLOWING_DAYS, NO_ACTIVITY_STALLED_DAYS, NO_BUYER_BY_DAY, NO_MOMENTUM_STAGES, ON_TRACK, OPEN, SLOWING, STALLED, WATCH, WATCH_COMMITMENT_HOURS, WATCH_JUST_ENDED_HOURS, WATCH_MEETING_SOON_HOURS,
+    DAILY_WATCH_HOUR, LEGAL_STUCK_BUSINESS_DAYS, NO_ACTIVITY_SLOWING_DAYS, NO_ACTIVITY_STALLED_DAYS, NO_BUYER_BY_DAY, NO_MOMENTUM_STAGES, ON_TRACK, OPEN, PUSH_TAGS, SLOWING, STALLED, WATCH, WATCH_COMMITMENT_HOURS, WATCH_JUST_ENDED_HOURS, WATCH_MEETING_SOON_HOURS,
     WATCH_QUIET_DAYS, WATCH_TIMEZONE,
 )  # fmt: skip
 from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.deals.models import DealContactRecord, DealRecord
 from gtm.modules.engagement import service as engagement
+from gtm.modules.engagement.schemas import EngagementBrief
 from gtm.modules.meetings.repo import meetings
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform.clock import zone_for
@@ -48,7 +49,7 @@ def rules(*, last_activity: datetime | None, created_at: datetime | None, stage:
         flags.append(f"{overdue_commitments} overdue {'commitment' if overdue_commitments == 1 else 'commitments'}")
     if close_date is not None and close_date < now.date():
         flags.append("The close date has passed")
-    # The red marker means one thing: nobody has touched this for two weeks and nothing's booked.
+    # Stalled means one thing: nobody has touched this for two weeks and nothing's booked. That's what starts its reminders.
     if quiet >= NO_ACTIVITY_STALLED_DAYS and not next_meeting:
         return flags, STALLED
     serious = quiet >= NO_ACTIVITY_SLOWING_DAYS or overdue_commitments or (close_date is not None and close_date < now.date()) or (next_step_due is not None and next_step_due < now)
@@ -91,10 +92,15 @@ class Reading:
     momentum: str
     flags: list[str]
     reason: str | None = None
+    engagement: EngagementBrief | None = None
+
+
+def needs_a_push(reading: Reading) -> bool:
+    return bool(reading.engagement and reading.engagement.state in PUSH_TAGS)
 
 
 async def live(session: AsyncSession, now: datetime, deals: list[DealRecord] | None = None) -> dict[uuid.UUID, Reading]:
-    """Every deal's momentum as of now. Touches and meetings come from what the card's engagement label reads, so the two can't disagree. An agent's read with a reason stands for a day."""
+    """Every tracked deal as of now: its tag, its flags and its momentum, all from the touches and meetings the card's tag reads, so they can't disagree. An agent's read of its momentum, with a reason, stands for a day."""
     deals = await active_deals(session) if deals is None else deals
     pipeline = await pipeline_settings.load(session)
     tracked = {stage.id for stage in pipeline.stages if stage.group == "active"} - set(NO_MOMENTUM_STAGES)
@@ -109,7 +115,7 @@ async def live(session: AsyncSession, now: datetime, deals: list[DealRecord] | N
     buyers = set((await session.scalars(select(DealContactRecord.deal_id).join(ProspectRecord, DealContactRecord.contact_id == ProspectRecord.id).where(DealContactRecord.deal_id.in_(ids), ProspectRecord.buying_role.in_(BUYER_ROLES)))).all())
     overdue = dict((await session.execute(select(CommitmentRecord.deal_id, func.count()).where(CommitmentRecord.deal_id.in_(ids), CommitmentRecord.status == OPEN, CommitmentRecord.due_at < now).group_by(CommitmentRecord.deal_id))).tuples().all())
     for deal in watched:
-        summary = summaries[deal.id][0]
+        summary, brief = summaries[deal.id]
         touches = [at for at in (deal.last_activity_at, summary.last_rep.at if summary.last_rep else None, summary.last_client.at if summary.last_client else None) if at]
         state = states.get(deal.id)
         flags, status = rules(
@@ -117,7 +123,7 @@ async def live(session: AsyncSession, now: datetime, deals: list[DealRecord] | N
             first_meeting=firsts.get(deal.id), has_buyer=deal.id in buyers, overdue_commitments=overdue.get(deal.id, 0), competitor=bool(((state.assessment if state else None) or {}).get("competitors")), now=now,
         )  # fmt: skip
         agent_said = state is not None and state.momentum_reason and state.momentum_at and now - state.momentum_at < timedelta(hours=AGENT_READ_HOURS)
-        found[deal.id] = Reading(state.momentum, flags, state.momentum_reason) if agent_said else Reading(status, flags)
+        found[deal.id] = Reading(state.momentum, flags, state.momentum_reason, brief) if agent_said else Reading(status, flags, None, brief)
     return found
 
 
@@ -138,7 +144,7 @@ async def active_deals(session: AsyncSession) -> list[DealRecord]:
 
 
 async def daily_watch(session: AsyncSession, now: datetime) -> dict[str, int]:
-    """Once a day from 06:00 PT: a run only where something's due and has changed since the last one. Runs cost credits, so this stays daily. The marker doesn't wait for it."""
+    """Once a day from 06:00 PT: a run only where something's due and has changed since the last one. Runs cost credits, so this stays daily."""
     settings = await store.settings_of(session)
     local = now.replace(tzinfo=timezone.utc).astimezone(zone_for(WATCH_TIMEZONE))
     today = local.date()
