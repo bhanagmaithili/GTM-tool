@@ -55,6 +55,9 @@ async def _deduped(session: AsyncSession, rule: NotificationRuleRecord, key: str
 def _tokens_for(details: dict[str, Any], *, chat: bool, tags: list[str], settings: NotificationSettingsRecord, test: bool = False) -> dict[str, str]:
     """The event's details as the channel should say them. In chat, outside text can't carry markup, and the owner's a mention."""
     tokens = {name: (render.chat_safe(str(value)) if chat else str(value)) for name, value in (details.get("tokens") or {}).items() if value is not None}
+    if chat:
+        # What the sender has shaped for chat and made safe itself, so its markup stands.
+        tokens.update({name: str(value) for name, value in (details.get("chat_tokens") or {}).items() if value})
     owner = details.get("owner")
     if "owner" in (details.get("tokens") or {}) or owner is not None or details.get("has_owner_line"):
         name = (owner or {}).get("name") or "none"
