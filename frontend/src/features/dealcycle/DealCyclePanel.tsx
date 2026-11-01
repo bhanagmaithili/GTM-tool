@@ -25,7 +25,7 @@ function NoteCard({ view, onRefresh, refreshing }: { view: DealCycleView; onRefr
     <Card data-tour="deal-note">
       <Head
         title="Deal note"
-        description={view.note_at ? `Rewritten ${formatRelative(view.note_at)}` : "Written after the first run."}
+        description={view.note_at ? `Rewritten ${formatRelative(view.note_at)}` : "Written after the first meeting or reply."}
         actions={
           view.can_refresh ? (
             <Button size="sm" disabled={refreshing || view.refreshing || !view.studio_ready} data-tour="deal-refresh" onClick={onRefresh}>
