@@ -30,6 +30,7 @@ import type {
   DraftCard,
   DraftDetail,
   DraftEdit,
+  DraftNow,
   FinishedChoice,
   GetReviewCountParams,
   GetReviewPageParams,
@@ -271,6 +272,78 @@ export const useDismissOutreachCampaign = <TError = HTTPValidationError,
       > => {
 
       const mutationOptions = getDismissOutreachCampaignMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * An admin's test of the drafter: one contact, at any hour. It writes a draft and sends nothing.
+ * @summary Draft Outreach Now
+ */
+export const getDraftOutreachNowUrl = () => {
+
+
+  
+
+  return `/api/v2/outreach/draft-now`
+}
+
+export const draftOutreachNow = async (draftNow: DraftNow, options?: RequestInit): Promise<DraftCard> => {
+  
+  return apiFetch<DraftCard>(getDraftOutreachNowUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      draftNow,)
+  }
+);}
+
+
+
+
+export const getDraftOutreachNowMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftOutreachNow>>, TError,{data: DraftNow}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof draftOutreachNow>>, TError,{data: DraftNow}, TContext> => {
+
+const mutationKey = ['draftOutreachNow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftOutreachNow>>, {data: DraftNow}> = (props) => {
+          const {data} = props ?? {};
+
+          return  draftOutreachNow(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DraftOutreachNowMutationResult = NonNullable<Awaited<ReturnType<typeof draftOutreachNow>>>
+    export type DraftOutreachNowMutationBody = DraftNow
+    export type DraftOutreachNowMutationError = HTTPValidationError
+
+    /**
+ * @summary Draft Outreach Now
+ */
+export const useDraftOutreachNow = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftOutreachNow>>, TError,{data: DraftNow}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof draftOutreachNow>>,
+        TError,
+        {data: DraftNow},
+        TContext
+      > => {
+
+      const mutationOptions = getDraftOutreachNowMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -904,7 +904,7 @@ async def test_the_daily_watch_runs_once_from_six_and_a_read_with_a_reason_stand
     assert state.momentum == "on_track"
 
 
-# The marker, worked out when it's asked for (Rakesh, 2026-11-01).
+# The marker, worked out when it's asked for.
 
 
 async def _marker(session, deal, now=NOW) -> str:

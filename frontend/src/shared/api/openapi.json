@@ -11049,6 +11049,22 @@
         "title": "DraftEstimate",
         "type": "object"
       },
+      "DraftNow": {
+        "properties": {
+          "email": {
+            "description": "The contact's email address.",
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "DraftNow",
+        "type": "object"
+      },
       "DraftRequest": {
         "properties": {
           "run_ids": {
@@ -49161,6 +49177,48 @@
           }
         },
         "summary": "Dismiss Outreach Campaign",
+        "tags": [
+          "outreach"
+        ]
+      }
+    },
+    "/api/v2/outreach/draft-now": {
+      "post": {
+        "description": "An admin's test of the drafter: one contact, at any hour. It writes a draft and sends nothing.",
+        "operationId": "draft_outreach_now",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftNow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Outreach Now",
         "tags": [
           "outreach"
         ]

@@ -657,6 +657,7 @@ export * from './draftDetailTouchesItem';
 export * from './draftEdit';
 export * from './draftEditSubject';
 export * from './draftEstimate';
+export * from './draftNow';
 export * from './draftRequest';
 export * from './draftSave';
 export * from './dueCount';

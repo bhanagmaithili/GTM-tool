@@ -1,8 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Plug } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import type { ConnectionView } from "@/shared/api/generated/model";
+import { draftOutreachNow } from "@/shared/api/generated/outreach/outreach";
 import { generateStudioToken, getGetStudioConnectionQueryKey, revokeStudioToken, saveStudioAgentAccess, testStudioConnection, useGetStudioConnection } from "@/shared/api/generated/sourcing/sourcing";
 import { isApiError } from "@/shared/api/http";
 import { formatDate, formatDateTime } from "@/shared/lib/format";
@@ -19,6 +21,8 @@ export function AgentStudioCard() {
   const [apiKey, setApiKey] = useState("");
   const [apiSecret, setApiSecret] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
+  const [draftEmail, setDraftEmail] = useState("");
+  const [drafting, setDrafting] = useState<string | null>(null);
   if (query.isLoading) return <Skeleton className="h-48" />;
   if (query.error || !query.data) return <ErrorState title="The Agent Studio connection didn't load" />;
   const view = query.data;
@@ -57,6 +61,12 @@ export function AgentStudioCard() {
     act(async () => {
       saved(await testStudioConnection());
     }, "The test didn't start");
+  const draftNow = () =>
+    act(async () => {
+      const card = await draftOutreachNow({ email: draftEmail.trim() });
+      setDrafting(card.contact.name);
+      setDraftEmail("");
+    }, "The draft didn't start");
   const dirty = Boolean(apiKey.trim() || apiSecret.trim() || userId !== null);
   const waiting = view.last_test?.state === "waiting";
   return (
@@ -92,6 +102,24 @@ export function AgentStudioCard() {
           </Button>
           {view.last_test ? <p className={view.last_test.state === "connected" ? "text-sm break-words text-success" : view.last_test.state === "waiting" ? "text-sm break-words text-fg-muted" : "text-sm break-words text-danger"}>{view.last_test.message}</p> : null}
           <p className="text-xs text-fg-muted">{view.last_result_at ? `Last result from Studio: ${formatDateTime(view.last_result_at)}` : "No result has come back from Studio yet."}</p>
+        </div>
+      </SettingRow>
+      <SettingRow label="Draft now" description="Starts the default campaign for one contact and writes its first draft straight away, at any hour. It lands on your own Review & send, and nothing goes without approval. Use a test contact, as they stay in the campaign until they're removed." stacked>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input aria-label="Contact's email" type="email" autoComplete="off" className="min-w-0 flex-1 basis-56" value={draftEmail} onChange={(event) => setDraftEmail(event.target.value)} placeholder="Contact's email" />
+            <Button size="sm" disabled={busy || !draftEmail.trim()} onClick={() => void draftNow()}>
+              Draft now
+            </Button>
+          </div>
+          {drafting ? (
+            <p className="text-sm break-words text-fg-muted">
+              Writing a draft for {drafting}. It usually takes under a minute.{" "}
+              <Link to="/review-send" className="text-accent hover:underline">
+                Open Review & send
+              </Link>
+            </p>
+          ) : null}
         </div>
       </SettingRow>
       <SettingRow label="runAgent API key" description={view.agent_key_set ? "Set. Paste a new one to replace it." : "From Agent Studio's Settings → API keys."} stacked>

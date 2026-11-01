@@ -185,6 +185,10 @@ class ReplyDecision(BaseModel):
     received_at: UtcDatetime | None = None
 
 
+class DraftNow(BaseModel):
+    email: str = Field(min_length=3, max_length=320, description="The contact's email address.")
+
+
 class ReplyChoice(BaseModel):
     choice: Literal["pause", "continue", "reschedule", "meeting_booked", "referral", "replace", "acknowledge"]
     on: date | None = Field(None, description="When Reschedule brings the campaign back.")

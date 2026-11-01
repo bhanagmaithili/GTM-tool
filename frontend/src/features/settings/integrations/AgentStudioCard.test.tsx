@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConnectionView } from "@/shared/api/generated/model";
 import { AgentStudioCard } from "./AgentStudioCard";
 
-const api = vi.hoisted(() => ({ data: null as unknown, generate: vi.fn(), revoke: vi.fn(), save: vi.fn(), test: vi.fn(), setQueryData: vi.fn() }));
+const api = vi.hoisted(() => ({ data: null as unknown, generate: vi.fn(), revoke: vi.fn(), save: vi.fn(), test: vi.fn(), draftNow: vi.fn(), setQueryData: vi.fn() }));
 
 vi.mock("@tanstack/react-query", async (load) => ({ ...(await load<object>()), useQueryClient: () => ({ setQueryData: api.setQueryData }) }));
 vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
@@ -16,13 +17,15 @@ vi.mock("@/shared/api/generated/sourcing/sourcing", () => ({
   testStudioConnection: api.test,
 }));
 
+vi.mock("@/shared/api/generated/outreach/outreach", () => ({ draftOutreachNow: api.draftNow }));
+
 const view = (fields: Partial<ConnectionView> = {}): ConnectionView => ({
   token_set: false, token_last4: null, token_created_at: null, token_created_by: null, agent_key_set: false, agent_secret_set: false, agent_user_id: null, results_url: "https://gtm.beacon.li/api/v1/studio/results", ...fields,
 }); // prettier-ignore
 
 describe("Settings: Agent Studio", () => {
   beforeEach(() => {
-    for (const mock of [api.generate, api.revoke, api.save, api.test, api.setQueryData]) mock.mockReset();
+    for (const mock of [api.generate, api.revoke, api.save, api.test, api.draftNow, api.setQueryData]) mock.mockReset();
     api.data = view();
   });
 
@@ -76,5 +79,35 @@ describe("Settings: Agent Studio", () => {
     render(<AgentStudioCard />);
     expect(screen.getByText("Studio didn't start the agent.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Test the connection" })).toBeTruthy();
+  });
+
+  it("writes a draft for one contact and says where to find it", async () => {
+    api.draftNow.mockResolvedValue({ id: "d1", contact: { name: "Test Person" } });
+    render(
+      <MemoryRouter>
+        <AgentStudioCard />
+      </MemoryRouter>,
+    );
+    const button = screen.getByRole("button", { name: "Draft now" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Contact's email"), { target: { value: " test@beacon.li " } });
+    fireEvent.click(button);
+    await waitFor(() => expect(api.draftNow).toHaveBeenCalledWith({ email: "test@beacon.li" }));
+    expect(await screen.findByText(/Writing a draft for Test Person/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Review & send" }).getAttribute("href")).toBe("/review-send");
+  });
+
+  it("says why when a draft can't start, and keeps what was typed", async () => {
+    api.draftNow.mockRejectedValue(new Error("Marked do not contact."));
+    render(
+      <MemoryRouter>
+        <AgentStudioCard />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Contact's email"), { target: { value: "test@beacon.li" } });
+    fireEvent.click(screen.getByRole("button", { name: "Draft now" }));
+    await waitFor(() => expect(api.draftNow).toHaveBeenCalled());
+    expect((screen.getByLabelText("Contact's email") as HTMLInputElement).value).toBe("test@beacon.li");
+    expect(screen.queryByText(/Writing a draft/)).toBeNull();
   });
 });
