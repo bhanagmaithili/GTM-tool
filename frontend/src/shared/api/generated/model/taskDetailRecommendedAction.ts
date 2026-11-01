@@ -6,6 +6,6 @@
  */
 
 /**
- * A suggested task's one-click action.
+ * A suggested task's one-click action, or what an agent or the migration left this task for.
  */
 export type TaskDetailRecommendedAction = string | null;

@@ -392,7 +392,9 @@ async def backfill_open_task_assignments(
 
     changed = 0
     for task in open_tasks:
-        if task.task_type == "system":
+        # The old auto-generated tasks follow their record's owner. What the agents and the migration
+        # leave for a person keeps that person: a hand-over, a commitment, a reply a rep is deciding.
+        if task.task_type == "system" and task.source != "outreach":
             assigned_to_id, resolved_role = await _resolve_task_assignee(
                 session,
                 entity_type=task.entity_type,
