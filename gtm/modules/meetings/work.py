@@ -41,13 +41,14 @@ def series_of(source_id: str | None) -> str | None:
 
 
 def _customer_call():
-    """After the account's deal was won, so what came before is still the sale that won it, and either nothing else is open or it's a repeating invite whose title doesn't say it's still selling. An open deal beside a won one can be a real upsell."""
+    """After the account's deal was won, so what came before is still the sale that won it. Then a repeating invite is delivery unless its title says it's still selling. A one-off is too, if nothing else is open and it isn't tied to another deal, as an open deal can be a real upsell and one that was lost or put on hold was one."""
     account = func.coalesce(_m.c.company_id, select(_d.c.company_id).where(_d.c.id == _m.c.deal_id).correlate(_m).scalar_subquery())
     live = _d.c.deleted_at.is_(None)
     since_won = select(_d.c.id).where(_d.c.company_id == account, _d.c.stage == WON_STAGE, live, or_(_d.c.stage_entered_at.is_(None), _d.c.stage_entered_at <= _m.c.scheduled_at)).correlate(_m).exists()
     nothing_open = account.not_in(select(_d.c.company_id).where(_d.c.stage.not_in(CLOSED), _d.c.company_id.is_not(None), live))
+    on_another_deal = select(_d.c.id).where(_d.c.id == _m.c.deal_id, _d.c.stage != WON_STAGE, live).correlate(_m).exists()
     repeats = and_(_m.c.external_source_id.op("~")(_REPEATS_SQL), func.coalesce(_m.c.title, "").op("!~*")(_SALE_WORDS))
-    return and_(since_won, or_(nothing_open, repeats))
+    return and_(since_won, or_(and_(nothing_open, ~on_another_deal), repeats))
 
 
 def _covers():
