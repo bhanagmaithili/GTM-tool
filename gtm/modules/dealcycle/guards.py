@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.sales_library import service as library
 
 _PRICING = re.compile(
-    r"[$£€]\s?\d|\b(usd|gbp|eur)\s?\d|\bpric(e|es|ed|ing)\b|\bdiscount|\bcommercial terms\b|\bper (seat|user|licen[cs]e|year|annum|token)\b|\b(annual|platform|licen[cs]e|subscription) (fee|cost|contract)\b|\bquote\b|\bacv\b|\border form\b",
+    r"[$£€]\s?\d|\b(usd|gbp|eur)\s?\d|\bpric(e|es|ed|ing)\b|\bdiscount|\bcommercial terms\b|\bper (seat|user|licen[cs]e|annum|token)\b|\b(\d[\d,.]*\s?[km]?|fees?|costs?|charges?|pay|paying)\s+per year\b|\b(annual|platform|licen[cs]e|subscription) (fee|cost|contract)\b|\bquote\b|\bacv\b|\border form\b",
     re.I,
 )
 _URL = re.compile(r"https?://[^\s<>\"')\]]+")
