@@ -27,7 +27,7 @@ contacts = table(
     column("company_id", UUID), column("phone", String), column("email", String), column("linkedin_url", String),
     column("timezone", String), column("account_status", String), column("sequence_status", String),
     column("linkedin_status", String), column("call_disposition", String), column("call_notes", Text),
-    column("next_followup_at"), column("sdr_id", UUID), column("assigned_to_id", UUID),
+    column("next_followup_at"), column("sdr_id", UUID), column("assigned_to_id", UUID), column("do_not_contact", Boolean),
 )  # fmt: skip
 companies = table(
     "companies", column("id", UUID), column("name", String), column("account_status", String), column("marketing_channel", String),
@@ -83,11 +83,12 @@ def owned_by(me: uuid.UUID):
 
 
 def workable():
-    """Not on a parked (not a fit, DND) account, and not finished with outreach."""
+    """Not on a parked (not a fit, DND) account, not finished with outreach, and not marked do not contact."""
     parked = select(companies.c.id).where(companies.c.account_status.in_(INACTIVE_STATUSES))
     return (
         or_(contacts.c.company_id.is_(None), contacts.c.company_id.not_in(parked)),
         func.coalesce(contacts.c.sequence_status, "").not_in(DONE_SEQUENCE_STATUSES),
+        contacts.c.do_not_contact.is_not(True),
     )
 
 
@@ -204,7 +205,7 @@ async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list
             continue
         people = (
             await session.execute(
-                select(contacts).where(contacts.c.company_id == row.company_id).order_by(contacts.c.phone.is_(None), contacts.c.last_name).limit(3)
+                select(contacts).where(contacts.c.company_id == row.company_id, contacts.c.do_not_contact.is_not(True)).order_by(contacts.c.phone.is_(None), contacts.c.last_name).limit(3)
             )
         ).all()
         by_id = await callables(session, people)
@@ -227,7 +228,7 @@ async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[R
         await session.execute(
             select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.content, act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
             .join(contacts, contacts.c.id == act.c.contact_id)
-            .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received")
+            .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received", contacts.c.do_not_contact.is_not(True))
             .order_by(act.c.created_at.desc())
             .limit(40)
         )

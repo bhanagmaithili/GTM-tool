@@ -160,6 +160,35 @@ async def test_new_leads_unanswered_replies_and_decisions_waiting_on_me(api, db_
     assert [(s["notification_id"], s["prospect_id"]) for s in body["suggestions"]] == [(str(waiting), str(replier))]
 
 
+async def test_someone_marked_do_not_contact_leaves_my_callbacks_steps_leads_and_replies(api, db_session):
+    me = await make_user(db_session, role="sdr")
+    day = local_day("UTC")
+    now = day.now
+    soon = now + (day.end - now) / 2
+    account = await make_account(db_session, name="Off Limits Co")
+    off = await make_prospect(db_session, account, first_name="Off", last_name="Limits", sdr_id=me, next_followup_at=soon, phone="+15550103", do_not_contact=True)
+    fine = await make_prospect(db_session, account, first_name="Fine", last_name="Lee", sdr_id=me, next_followup_at=soon, phone="+15550104")
+    await insert_row(db_session, "marketing_assignment_reminders", company_id=account, user_id=me, role="sdr", assigned_at=now - timedelta(hours=2), remind_at=now + timedelta(hours=22), status="pending")
+    for person in (off, fine):
+        await add_activity(db_session, contact_id=person, type="email", email_subject="Re: Hi", metadata={"event_type": "reply_received"}, created_at=now - timedelta(hours=1))
+
+    async def step(title, person, **columns):
+        return await insert_row(db_session, "tasks", title=title, entity_type="contact", entity_id=person, task_type="manual", status="open", assigned_to_id=me, due_at=soon, created_at=now, updated_at=now, **columns)
+
+    await step("Call step, off limits", off, source="cadence")
+    kept_step = await step("Call step, fine", fine, source="cadence")
+    own_task = await step("My own note on them", off)
+
+    token = bearer(token_for(me, "sdr"))
+    body = (await _my_day(api, me)).json()
+
+    assert [f["prospect"]["name"] for f in body["followups"]] == ["Fine Lee"]
+    assert [r["prospect"]["name"] for r in body["replies"]] == ["Fine Lee"]
+    assert [p["name"] for p in body["new_leads"][0]["prospects"]] == ["Fine Lee"]
+    assert {t["id"] for t in body["tasks"]} == {str(kept_step), str(own_task)}
+    assert (await api.get("/api/v2/my-day/count?tz=UTC", headers=token)).json()["due_now"] == 3
+
+
 async def test_my_inbox_panel_leaves_out_alerts_a_panel_here_already_lists(api, db_session):
     me = await make_user(db_session, role="ae")
     now = utc_now_naive()

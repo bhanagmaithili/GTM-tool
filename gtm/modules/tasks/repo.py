@@ -5,7 +5,7 @@ import uuid
 from collections import Counter
 from typing import Any, get_args
 
-from sqlalchemy import Integer, Select, String, Text, and_, case, column, func, or_, select, table, true
+from sqlalchemy import Boolean, Integer, Select, String, Text, and_, case, column, func, or_, select, table, true
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -30,7 +30,7 @@ _contacts = table(
     "contacts",
     column("id", UUID), column("first_name", String), column("last_name", String), column("title", String),
     column("company_id", UUID), column("email", String), column("phone", String), column("linkedin_url", String),
-    column("timezone", String), column("sequence_status", String), column("linkedin_status", String),
+    column("timezone", String), column("sequence_status", String), column("linkedin_status", String), column("do_not_contact", Boolean),
 )  # fmt: skip
 _deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID))
 _companies = table("companies", column("id", UUID), column("name", String), column("domain", String))
@@ -56,6 +56,12 @@ def for_a_person():
 def listed():
     """The tasks the lists show: with the old auto-generated tasks switched off, the ones people made and the ones left for a person."""
     return true() if get_settings().enable_system_tasks else or_(tasks.c.task_type == "manual", for_a_person())
+
+
+def workable():
+    """A sequence step on someone marked do not contact isn't work, even if their sequence hasn't ended."""
+    off_limits = select(_contacts.c.id).where(_contacts.c.do_not_contact.is_(True))
+    return or_(tasks.c.source.is_distinct_from("cadence"), tasks.c.entity_type != "contact", tasks.c.entity_id.not_in(off_limits))
 
 
 def kind_of(row: Any) -> str:

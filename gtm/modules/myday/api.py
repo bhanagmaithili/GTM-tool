@@ -114,7 +114,7 @@ async def get_my_day_count(session: DbSession, actor: CurrentActor, tz: str = Qu
     day = local_day(tz)
     since = day.start - CATCH_UP_AFTER
     tasks_due = await session.scalar(
-        select(func.count()).where(repo.listed(), tasks.c.assigned_to_id == actor.user_id, tasks.c.status == OPEN, tasks.c.due_at >= since, tasks.c.due_at < day.end)
+        select(func.count()).where(repo.listed(), repo.workable(), tasks.c.assigned_to_id == actor.user_id, tasks.c.status == OPEN, tasks.c.due_at >= since, tasks.c.due_at < day.end)
     )
     return DueCount(due_now=(tasks_due or 0) + await sources.followups_between(session, actor.user_id, since, day.end))
 
@@ -133,7 +133,7 @@ async def get_my_day(
     since = day.start - CATCH_UP_AFTER
     name = await session.scalar(select(UserRecord.name).where(UserRecord.id == me)) or "You"
 
-    mine = (repo.listed(), tasks.c.assigned_to_id == me, tasks.c.status == OPEN)
+    mine = (repo.listed(), repo.workable(), tasks.c.assigned_to_id == me, tasks.c.status == OPEN)
     task_rows = (
         await session.execute(repo.base_query().where(*mine, tasks.c.due_at >= since, tasks.c.due_at < day.end).order_by(*repo.open_order()))
     ).all()
