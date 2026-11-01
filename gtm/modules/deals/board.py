@@ -138,7 +138,7 @@ async def attach_engagement(session: AsyncSession, cards: list[Card], now: datet
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(authors)))).tuples().all()) if authors else {}
     for card in cards:
         card.summary, card.engagement = found[card.deal.id]
-        card.blink = blinking.get(card.deal.id) if card.deal.high_intent and not card.is_closed else None
+        card.blink = blinking.get(card.deal.id) if card.deal.high_intent else None
         note = notes.get(card.deal.id)
         if note is not None:
             card.latest_note = LatestStageNote(to_stage=note.to_stage, reason_category=note.reason_category, note=note.note, author=names.get(note.author_id), created_at=note.created_at, transcribing=note.transcript_status == "pending")

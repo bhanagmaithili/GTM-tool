@@ -153,7 +153,7 @@ async def mine(session: AsyncSession, actor: Actor, now: datetime) -> MyDealCycl
     pending = (await session.execute(select(DealStateRecord, DealRecord.name).join(DealRecord, DealRecord.id == DealStateRecord.deal_id).where(_mine(actor.user_id), DealStateRecord.qualified_status == "pending", DealRecord.deleted_at.is_(None)).order_by(DealStateRecord.qualified_due_at).limit(10))).all()
     my_deals = list((await session.scalars(select(DealRecord).where(_mine(actor.user_id), DealRecord.deleted_at.is_(None)))).all())
     readings = await momentum.live(session, now, my_deals)
-    to_push = sorted((deal for deal in my_deals if momentum.needs_a_push(readings[deal.id])), key=lambda deal: PUSH_TAGS.index(readings[deal.id].engagement.state))[:10]
+    to_push = sorted((deal for deal in my_deals if momentum.tag_of(readings[deal.id]) in PUSH_TAGS), key=lambda deal: PUSH_TAGS.index(momentum.tag_of(readings[deal.id])))[:10]
     notes = {row.deal_id: row.deal_note for row in (await session.scalars(select(DealStateRecord).where(DealStateRecord.deal_id.in_([deal.id for deal in to_push])))).all()}
     return MyDealCycle(
         briefs=[MyMeeting(meeting_id=row.meeting_id, deal_id=row.deal_id, deal_name=name, title=title, scheduled_at=row.scheduled_at, highlights=highlights, brief_ready=bool(brief)) for row, name, title, highlights, brief in upcoming],

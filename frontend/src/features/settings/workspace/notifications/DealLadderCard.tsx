@@ -43,7 +43,7 @@ export function DealLadderCard({ editable }: { editable: boolean }) {
     }
   };
   return (
-    <SettingsCard tour="deal-ladder" title="Deal cycle reminders" icon={<BellRing aria-hidden className="size-4 text-fg-muted" />} description="Business days with no action on a draft, a decision, notes, a commitment or a deal nobody has touched. Any action resets its clock.">
+    <SettingsCard tour="deal-ladder" title="Deal cycle reminders" icon={<BellRing aria-hidden className="size-4 text-fg-muted" />} description="Business days with no action on a draft, a decision, notes, a commitment or a deal nobody on our side is acting on. Any action resets its clock.">
       <div className="flex flex-col gap-3 px-4 py-3">
         <div className="flex flex-wrap gap-3">
           {STEPS.map((label, index) => (

@@ -1,4 +1,4 @@
-"""Keeping deals moving (spec 33.4): what's worth checking on a deal and its tag, worked out when they're asked for, and a daily run only for deals with something due. The momentum status stays underneath for the reminder ladder and the daily run; no screen shows it."""
+"""Keeping deals moving (spec 33.4): what's worth checking on a deal and its tag, worked out when they're asked for, and a daily run only for deals with something due. The momentum status stays underneath for the daily run; no screen shows it."""
 from __future__ import annotations
 
 import uuid
@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle import store
 from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    DAILY_WATCH_HOUR, LEGAL_STUCK_BUSINESS_DAYS, NO_ACTIVITY_SLOWING_DAYS, NO_ACTIVITY_STALLED_DAYS, NO_BUYER_BY_DAY, NO_MOMENTUM_STAGES, ON_TRACK, OPEN, PUSH_TAGS, SLOWING, STALLED, WATCH, WATCH_COMMITMENT_HOURS, WATCH_JUST_ENDED_HOURS, WATCH_MEETING_SOON_HOURS,
+    DAILY_WATCH_HOUR, LEGAL_STUCK_BUSINESS_DAYS, NO_ACTIVITY_SLOWING_DAYS, NO_ACTIVITY_STALLED_DAYS, NO_BUYER_BY_DAY, NO_MOMENTUM_STAGES, ON_TRACK, OPEN, SLOWING, STALLED, WATCH, WATCH_COMMITMENT_HOURS, WATCH_JUST_ENDED_HOURS, WATCH_MEETING_SOON_HOURS,
     WATCH_QUIET_DAYS, WATCH_TIMEZONE,
 )  # fmt: skip
 from gtm.modules.deals import stages as pipeline_settings
@@ -49,7 +49,7 @@ def rules(*, last_activity: datetime | None, created_at: datetime | None, stage:
         flags.append(f"{overdue_commitments} overdue {'commitment' if overdue_commitments == 1 else 'commitments'}")
     if close_date is not None and close_date < now.date():
         flags.append("The close date has passed")
-    # Stalled means one thing: nobody has touched this for two weeks and nothing's booked. That's what starts its reminders.
+    # Stalled means one thing: nobody has touched this for two weeks and nothing's booked.
     if quiet >= NO_ACTIVITY_STALLED_DAYS and not next_meeting:
         return flags, STALLED
     serious = quiet >= NO_ACTIVITY_SLOWING_DAYS or overdue_commitments or (close_date is not None and close_date < now.date()) or (next_step_due is not None and next_step_due < now)
@@ -95,8 +95,8 @@ class Reading:
     engagement: EngagementBrief | None = None
 
 
-def needs_a_push(reading: Reading) -> bool:
-    return bool(reading.engagement and reading.engagement.state in PUSH_TAGS)
+def tag_of(reading: Reading) -> str | None:
+    return reading.engagement.state if reading.engagement else None
 
 
 async def live(session: AsyncSession, now: datetime, deals: list[DealRecord] | None = None) -> dict[uuid.UUID, Reading]:

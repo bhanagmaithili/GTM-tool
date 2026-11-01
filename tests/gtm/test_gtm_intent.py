@@ -425,14 +425,15 @@ async def test_snoozing_or_resolving_ends_the_blink(db_session, studio):
     assert (card.high_intent, card.blinking, card.high_intent_title) == (False, False, None)
 
 
-async def test_a_closed_stage_keeps_the_alert_without_a_blink(db_session, studio):
-    _, deal = await deal_on(db_session, "acme.com", "cold")
+@pytest.mark.parametrize("stage", ["nurture", "cold", "closed_lost"])
+async def test_a_closed_lane_blinks_too(db_session, studio, stage):
+    _, deal = await deal_on(db_session, "acme.com", stage)
     await watchlist.reconcile(db_session, NOW)
     await _speak_up(db_session)
     await run_with(db_session, studio, updated(), trigger())
     db_session.expire_all()
     card = await _card(db_session, deal)
-    assert (card.high_intent, card.blinking) == (True, False)
+    assert (card.high_intent, card.blinking) == (True, True)
 
 
 async def test_the_alert_behind_the_blinker_is_the_one_blinking(db_session, studio):

@@ -65,7 +65,7 @@ class DealCard(BaseModel):
     high_intent: bool = Field(False, description="Intent tracking raised an alert nobody has dealt with yet.")
     high_intent_title: str | None = None
     high_intent_kind: str | None = Field(None, description="buying_signal, deal_acceleration, deal_risk or champion_moved.")
-    blinking: bool = Field(False, description="Something new happened: an open alert on an open stage, not snoozed and not raised in silent mode.")
+    blinking: bool = Field(False, description="Something new happened: an open alert, not snoozed and not raised in silent mode.")
     intent_score: int | None = None
     intent_trend: str | None = None
     do_not_target: bool = False

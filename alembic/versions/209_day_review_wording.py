@@ -14,7 +14,7 @@ branch_labels = None
 depends_on = None
 
 OLD = "Settings has Prompts with versions, Beacon facts and the Sales Library. The Day review lists every slowing and stalled deal."
-NEW = "Settings has Prompts with versions, Beacon facts and the Sales Library. The Day review lists every deal cooling, being chased or gone quiet."
+NEW = "Settings has Prompts with versions, Beacon facts and the Sales Library. The Day review lists every deal that isn't Engaged."
 SWAP = sa.text("UPDATE release SET notes_by_persona = jsonb_set(notes_by_persona, '{admin}', to_jsonb(CAST(:to AS text))) WHERE notes_by_persona->>'admin' = :was")
 
 

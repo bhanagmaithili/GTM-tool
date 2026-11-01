@@ -55,15 +55,15 @@ export default function DayReviewPage() {
   const nothing = data && !data.deals.length && !data.escalations.length && !data.commitments.length && !data.decisions.length && !data.drafts.length;
   return (
     <Page>
-      <PageHeader icon={<IconMark><CalendarCheck /></IconMark>} title="Day review" description="Deals cooling, being chased or gone quiet, escalations, overdue commitments, pending decisions and old drafts." />
+      <PageHeader icon={<IconMark><CalendarCheck /></IconMark>} title="Day review" description="Deals that aren't Engaged, escalations, overdue commitments, pending decisions and old drafts." />
       <div className="flex flex-col gap-5 overflow-y-auto px-4 pt-4 pb-24 md:px-6">
         {query.isLoading ? <Skeleton className="h-64" /> : null}
         {query.error ? <ErrorState title="The day review didn't load" description={isApiError(query.error) ? query.error.message : undefined} /> : null}
         {nothing ? <EmptyState title="Nothing needs a push today" /> : null}
         {data?.deals.length ? (
-          <section aria-label="Cooling, chasing or gone quiet" className="flex flex-col gap-2" data-tour="review-deals">
+          <section aria-label="Deals that aren't Engaged" className="flex flex-col gap-2" data-tour="review-deals">
             <h2 className="text-sm font-semibold text-fg">
-              Cooling, chasing or gone quiet <span className="font-normal text-fg-muted tabular-nums">{data.deals.length}</span>
+              Deals that aren't Engaged <span className="font-normal text-fg-muted tabular-nums">{data.deals.length}</span>
             </h2>
             <ul className="divide-y divide-line-subtle rounded-lg border border-line text-sm">
               {data.deals.map((row, index) => (

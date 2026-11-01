@@ -745,6 +745,8 @@ async def test_each_step_fires_on_time_to_the_right_person_and_stops_when_acted_
     settings.john_email, settings.rakesh_email = john.email.lower(), rakesh.email.lower()
     start = datetime(2026, 11, 2, 16, 0)  # Monday.
     draft = await intake.save_draft(db_session, None, deal, {"prompt_key": "deal.intro_email", "to": ["dana@acme.example"], "subject": "Hi", "body": "Hello"}, start)
+    await _email(db_session, deal, 2, now=start)
+    await _email(db_session, deal, 1, ours=True, now=start)
     await ladder.sync(db_session, start)
     assert await ladder.fire(db_session, start + timedelta(hours=23)) == 0
     assert await ladder.fire(db_session, start + timedelta(hours=25)) == 1  # 24 hours.
@@ -783,13 +785,15 @@ async def test_coming_back_from_a_long_gap_doesnt_send_every_step_at_once(db_ses
     _, _, _, deal = await scene(db_session)
     start = datetime(2026, 11, 2, 16, 0)
     await intake.save_draft(db_session, None, deal, {"prompt_key": "deal.mom", "to": ["dana@acme.example"], "subject": "Hi", "body": "Hello"}, start)
+    await _email(db_session, deal, 2, now=start)
+    await _email(db_session, deal, 1, ours=True, now=start)
     await ladder.sync(db_session, start)
     assert await ladder.fire(db_session, datetime(2026, 11, 10, 17, 0)) == 1
     row = await db_session.scalar(select(ReminderRecord))
     assert [step["who"] for step in row.steps_sent] == ["skipped", "skipped", "AE"]
 
 
-async def test_missing_notes_commitments_decisions_and_stalled_deals_each_get_a_clock_and_stop_when_gone(db_session):
+async def test_missing_notes_commitments_decisions_and_deals_nobody_acts_on_each_get_a_clock_and_stop_when_gone(db_session):
     _, _, _, deal = await scene(db_session)
     _, state = await held_meeting(db_session, deal)
     state.notes_state = MISSING
@@ -797,12 +801,14 @@ async def test_missing_notes_commitments_decisions_and_stalled_deals_each_get_a_
     cycle = await store.state_of(db_session, deal.id)
     cycle.qualified_status = "pending"
     _, _, _, quiet = await scene(db_session, stage="demo_done")
-    quiet.last_activity_at, quiet.created_at = NOW - timedelta(days=20), NOW - timedelta(days=30)
+    await _email(db_session, quiet, 100, ours=True)
     await db_session.flush()
     await ladder.sync(db_session, NOW)
     kinds = {row.item_type for row in (await db_session.scalars(select(ReminderRecord).where(ReminderRecord.resolved_at.is_(None)))).all()}
     assert kinds == {"missing_notes", "commitment", "qualified", "stalled"}
-    state.notes_state, cycle.qualified_status, quiet.last_activity_at = FOUND, "qualified", NOW
+    state.notes_state, cycle.qualified_status = FOUND, "qualified"
+    for touched in (deal, quiet):
+        await _email(db_session, touched, 1, ours=True)
     await db_session.flush()
     await ladder.sync(db_session, NOW)
     kinds = {row.item_type for row in (await db_session.scalars(select(ReminderRecord).where(ReminderRecord.resolved_at.is_(None)))).all()}
@@ -957,12 +963,12 @@ async def test_parked_and_closed_deals_have_no_marker(db_session, stage):
     assert reading.momentum == "on_track" and reading.flags == [] and reading.engagement is None
 
 
-async def _email(session, deal, days, *, ours=False):
+async def _email(session, deal, days, *, ours=False, now=NOW):
     """An email on the deal, from our side or theirs, some days ago."""
-    await add_activity(session, deal_id=deal.id, type="email", source="gmail", email_from="ada@beacon.li" if ours else "dana@buyer.example", email_to="dana@buyer.example" if ours else "ada@beacon.li", created_at=NOW - timedelta(days=days))
+    await add_activity(session, deal_id=deal.id, type="email", source="gmail", email_from="ada@beacon.li" if ours else "dana@buyer.example", email_to="dana@buyer.example" if ours else "ada@beacon.li", created_at=now - timedelta(days=days))
 
 
-async def test_my_day_and_the_day_review_list_cooling_chasing_and_gone_quiet(db_session):
+async def test_my_day_day_review_and_the_ladder_each_read_their_tags(db_session):
     ae, _, company, engaged = await scene(db_session, stage="demo_done")
 
     async def another(name, stage="demo_done"):
@@ -979,23 +985,30 @@ async def test_my_day_and_the_day_review_list_cooling_chasing_and_gone_quiet(db_
     await _email(db_session, parked, 100, ours=True)
     (await store.state_of(db_session, quiet.id)).deal_note = {"next_action": "Call Dana"}
     await db_session.flush()
-    expected = [("Silent", "gone_quiet"), ("Chased", "chasing"), ("Cools", "cooling")]
     mine = (await views.mine(db_session, ae, NOW)).deals
-    assert [(row.deal_name, row.engagement.state) for row in mine] == expected and mine[0].next_action == "Call Dana"
+    assert [(row.deal_name, row.engagement.state) for row in mine] == [("Silent", "gone_quiet"), ("Chased", "chasing"), ("Cools", "cooling")] and mine[0].next_action == "Call Dana"
     review = await dayreview.build(db_session, NOW)
-    assert [(row.deal_name, row.engagement.state) for row in review.deals] == expected
+    assert [(row.deal_name, row.engagement.state) for row in review.deals] == [("Waits", "waiting_on_us"), ("Silent", "gone_quiet"), ("Chased", "chasing"), ("Cools", "cooling"), ("Fresh", "not_started")]
     _, body = dayreview.digest(review)
-    assert "Gone quiet:\n- Silent" in body and "Chasing:\n- Chased" in body and "Cooling:\n- Cools" in body
-    assert "Stalled" not in body and "Slowing" not in body
+    assert "Waiting on us:\n- Waits" in body and "Gone quiet:\n- Silent" in body and "Chasing:\n- Chased" in body and "Cooling:\n- Cools" in body and "Not started:\n- Fresh" in body
+    assert "Stalled" not in body and "Slowing" not in body and "Engaged" not in body
     assert not hasattr(await views.deal_view(db_session, ae, quiet.id, NOW), "momentum")
-    assert not_started.id not in {row.deal_id for row in review.deals}
+    await ladder.sync(db_session, NOW)
+    reminders = dict((await db_session.execute(select(DealRecord.name, ReminderRecord.label).join(ReminderRecord, ReminderRecord.deal_id == DealRecord.id).where(ReminderRecord.item_type == "stalled", ReminderRecord.resolved_at.is_(None)))).tuples().all())
+    assert reminders == {"Waits": "A buyer is waiting on us", "Silent": "The buyer has gone quiet", "Fresh": "Nobody has started on this deal"}
+    # A touch from us changes the tag, which stops the clock.
+    await _email(db_session, quiet, 1, ours=True)
+    await db_session.flush()
+    await ladder.sync(db_session, NOW)
+    assert await db_session.scalar(select(ReminderRecord.id).where(ReminderRecord.item_id == str(quiet.id), ReminderRecord.resolved_at.is_(None))) is None
+    assert not_started.id in {row.deal_id for row in review.deals} and parked.id not in {row.deal_id for row in review.deals}
 
 
-async def test_a_deal_nobody_touches_starts_its_reminders_and_the_stored_momentum_stays(db_session):
+async def test_a_reminder_from_the_old_rule_takes_the_new_words_or_ends_and_stored_momentum_stays(db_session):
     _, _, _, deal = await scene(db_session, stage="demo_done")
-    deal.last_activity_at, deal.created_at = NOW - timedelta(days=20), NOW - timedelta(days=60)
     state = await store.state_of(db_session, deal.id)
     state.momentum, state.momentum_reason, state.momentum_at = STALLED, "From an earlier run", NOW - timedelta(days=3)
+    db_session.add(ReminderRecord(deal_id=deal.id, item_type="stalled", item_id=str(deal.id), label="The deal has stalled", pre_meeting=False, clock_from=NOW - timedelta(days=4), steps_sent=[], created_at=NOW - timedelta(days=4)))
     await db_session.flush()
 
     async def open_reminder():
@@ -1003,15 +1016,10 @@ async def test_a_deal_nobody_touches_starts_its_reminders_and_the_stored_momentu
 
     await ladder.sync(db_session, NOW)
     row = await open_reminder()
-    assert row.label == "No touch for 14 days and nothing booked"
-    # One opened under the old words picks up the new ones.
-    row.label = "The deal has stalled"
-    await db_session.flush()
-    await ladder.sync(db_session, NOW)
-    assert (await open_reminder()).label == "No touch for 14 days and nothing booked"
+    assert row.label == "Nobody has started on this deal" and row.clock_from == NOW - timedelta(days=4)
     assert (state.momentum, state.momentum_reason) == (STALLED, "From an earlier run")
-    # Once they're back in touch, the reminder goes.
-    deal.last_activity_at = NOW
+    await _email(db_session, deal, 1)
+    await _email(db_session, deal, 0.5, ours=True)
     await db_session.flush()
     await ladder.sync(db_session, NOW)
     assert await open_reminder() is None
