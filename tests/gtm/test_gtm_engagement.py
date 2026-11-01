@@ -322,7 +322,9 @@ async def test_a_deal_counts_its_accounts_people_not_a_teammate_or_another_accou
     }
     for days, (title, attendees) in enumerate(meetings.items(), start=10):
         await insert_row(db_session, "meetings", title=title, deal_id=deal, company_id=hub, scheduled_at=ago(days), attendees=attendees,
-                         manually_linked=title == "Linked by hand")  # fmt: skip
+                         manually_linked=title == "Linked by hand", external_source="tldv", external_source_id=f"tl-{days}")  # fmt: skip
+    # tl;dv's own record of the call that isn't the account's goes with it, though nothing on the record says whose it was.
+    await add_activity(db_session, deal_id=deal, type="meeting", source="tldv", metadata={"meeting_id": "tl-12"}, created_at=ago(30))
     await db_session.commit()
 
     found = await store.deal(db_session, deal, now)
