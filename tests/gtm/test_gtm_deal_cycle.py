@@ -1005,13 +1005,18 @@ async def _monday_meeting(session):
     return state
 
 
-async def test_a_monday_meeting_that_missed_its_friday_catches_up_on_sunday_evening(db_session):
+async def test_a_monday_meeting_that_missed_its_friday_catches_up_at_once_and_only_once(db_session):
     state = await _monday_meeting(db_session)
-    assert (await meetings.before_meetings(db_session, datetime(2026, 11, 1, 10, 0)))["refreshes"] == 0  # 15:30 on Sunday there.
-    done = await meetings.before_meetings(db_session, datetime(2026, 11, 1, 11, 45))  # 17:15 on Sunday there.
+    done = await meetings.before_meetings(db_session, datetime(2026, 11, 1, 10, 0))  # 15:30 on Sunday there.
     assert done["refreshes"] == 1 and state.evening_refresh_at is not None
     await db_session.execute(text("UPDATE studio_run_log SET status = 'succeeded'"))
     assert (await meetings.before_meetings(db_session, datetime(2026, 11, 1, 13, 0)))["refreshes"] == 0
+
+
+async def test_a_meeting_that_missed_every_evening_still_catches_up_on_its_own_morning(db_session):
+    state = await _monday_meeting(db_session)
+    done = await meetings.before_meetings(db_session, datetime(2026, 11, 1, 18, 43))  # 00:13 on Monday there, with no evening left before it starts.
+    assert done["refreshes"] == 1 and state.evening_refresh_at is not None
 
 
 async def test_a_monday_meeting_refreshed_on_friday_isnt_refreshed_again(db_session):

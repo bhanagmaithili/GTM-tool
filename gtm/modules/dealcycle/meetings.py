@@ -212,6 +212,11 @@ def _accepted(attendees: Any, ours: set[str]) -> bool:
     return any(item.get("response") == "accepted" for item in theirs)
 
 
+def _past_the_evening_before(local: datetime, meeting_day: Any) -> bool:
+    day_before = _previous_workday(meeting_day)
+    return local.date() > day_before or (local.date() == day_before and local.hour >= EVENING_HOUR)
+
+
 async def before_meetings(session: AsyncSession, now: datetime) -> dict[str, int]:
     """Retries of the first ask, another ask when one ended with nothing, the brief refreshed the evening before on the invite's clock, and the follow-up on the morning of the prospect's day before if their questions are unanswered."""
     rows = (await session.scalars(select(_s).where(_s.scheduled_at > now, _s.scheduled_at <= now + timedelta(days=5), _s.notes_state == WAITING))).all()
@@ -247,8 +252,8 @@ async def before_meetings(session: AsyncSession, now: datetime) -> dict[str, int
                 continue
         event_zone = zones.known_zone(invite.time_zone if invite is not None else None) or WATCH_TIMEZONE
         local = zones.in_zone(now, event_zone)
-        # A Monday meeting's day before is Friday, so one that missed its Friday catches up on any evening before it starts.
-        if state.evening_refresh_at is None and local.date() >= _previous_workday(zones.in_zone(state.scheduled_at, event_zone).date()) and local.hour >= EVENING_HOUR and await store.queue_run(session, deal, BRIEF_REFRESH, now, meeting_id=state.meeting_id) is not None:
+        # A Monday meeting's day before is Friday, so one that missed its Friday catches up at any point after that evening, until it starts. Waiting for another evening could mean there isn't one before the meeting.
+        if state.evening_refresh_at is None and _past_the_evening_before(local, zones.in_zone(state.scheduled_at, event_zone).date()) and await store.queue_run(session, deal, BRIEF_REFRESH, now, meeting_id=state.meeting_id) is not None:
             state.evening_refresh_at = now
             done["refreshes"] += 1
     await session.commit()
