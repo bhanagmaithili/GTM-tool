@@ -8446,6 +8446,12 @@
               }
             ]
           },
+          "blinking": {
+            "default": false,
+            "description": "Something new happened: an open alert on an open stage, not snoozed and not raised in silent mode.",
+            "title": "Blinking",
+            "type": "boolean"
+          },
           "close_date": {
             "anyOf": [
               {
@@ -8556,6 +8562,18 @@
             "description": "Intent tracking raised an alert nobody has dealt with yet.",
             "title": "High Intent",
             "type": "boolean"
+          },
+          "high_intent_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "buying_signal, deal_acceleration, deal_risk or champion_moved.",
+            "title": "High Intent Kind"
           },
           "high_intent_title": {
             "anyOf": [
@@ -9167,6 +9185,12 @@
               }
             ]
           },
+          "blinking": {
+            "default": false,
+            "description": "Something new happened: an open alert on an open stage, not snoozed and not raised in silent mode.",
+            "title": "Blinking",
+            "type": "boolean"
+          },
           "close_date": {
             "anyOf": [
               {
@@ -9349,6 +9373,18 @@
             "description": "Intent tracking raised an alert nobody has dealt with yet.",
             "title": "High Intent",
             "type": "boolean"
+          },
+          "high_intent_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "buying_signal, deal_acceleration, deal_risk or champion_moved.",
+            "title": "High Intent Kind"
           },
           "high_intent_title": {
             "anyOf": [
@@ -45435,7 +45471,7 @@
     },
     "/api/v2/intent/deals/{deal_id}/alert": {
       "get": {
-        "description": "What's behind a deal's High intent badge.",
+        "description": "What's behind a deal's blinker.",
         "operationId": "get_deal_intent_alert",
         "parameters": [
           {

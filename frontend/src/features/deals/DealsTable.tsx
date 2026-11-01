@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { EngagementChip } from "@/features/engagement/EngagementChip";
 import { DealMomentum } from "@/features/dealcycle/MomentumMarker";
-import { HighIntentBadge } from "@/features/intent/HighIntent";
+import { Blinker } from "@/features/intent/HighIntent";
 import type { DealCard as Deal, DealOptions } from "@/shared/api/generated/model";
 import { isPlainClick } from "@/shared/lib/clicks";
 import { formatRelative, humanize } from "@/shared/lib/format";
@@ -46,25 +46,23 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
         meta: { sticky: true, className: "min-w-60" },
         cell: ({ row: { original: d } }) => (
           <span className="flex min-w-0 flex-col py-1">
-            <Link
-              to={`/deals/${d.id}`}
-              onClick={(event) => {
-                if (!isPlainClick(event)) return;
-                event.preventDefault();
-                onOpen(d);
-              }}
-              className="truncate font-medium text-fg hover:underline"
-            >
-              {d.name}
-            </Link>
+            <span className="flex min-w-0 items-center gap-1.5">
+              {d.blinking ? <Blinker dealId={d.id} title={d.high_intent_title} kind={d.high_intent_kind} /> : null}
+              <Link
+                to={`/deals/${d.id}`}
+                onClick={(event) => {
+                  if (!isPlainClick(event)) return;
+                  event.preventDefault();
+                  onOpen(d);
+                }}
+                className="truncate font-medium text-fg hover:underline"
+              >
+                {d.name}
+              </Link>
+            </span>
             <span className="flex items-center gap-1.5 truncate text-xs text-fg-subtle">
               <DealMomentum dealId={d.id} /> {d.account?.name ?? "No account"}
             </span>
-            {d.high_intent ? (
-              <span className="mt-0.5">
-                <HighIntentBadge dealId={d.id} title={d.high_intent_title} />
-              </span>
-            ) : null}
           </span>
         ),
       },

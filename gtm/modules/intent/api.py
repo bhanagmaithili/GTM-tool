@@ -30,8 +30,8 @@ async def get_my_intent_alerts(session: DbSession, actor: CurrentActor) -> list[
 
 @router.get("/deals/{deal_id}/alert", response_model=AlertView)
 async def get_deal_intent_alert(deal_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AlertView:
-    """What's behind a deal's High intent badge."""
-    return await alerts.for_deal(session, deal_id)
+    """What's behind a deal's blinker."""
+    return await alerts.for_deal(session, deal_id, utc_now_naive().date())
 
 
 @router.post("/alerts/{alert_id}/resolve", status_code=status.HTTP_204_NO_CONTENT)

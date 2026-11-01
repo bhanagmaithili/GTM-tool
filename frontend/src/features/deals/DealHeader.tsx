@@ -8,7 +8,7 @@ import { money } from "@/shared/lib/money";
 import { colorOf, labelOf } from "@/shared/lib/picklists";
 import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tag, toast, Tooltip, type TagColor } from "@/shared/ui";
 import type { SaveDeal } from "./useDealPatch";
-import { HighIntentBadge } from "@/features/intent/HighIntent";
+import { Blinker } from "@/features/intent/HighIntent";
 import { useCheckIntent } from "@/features/intent/useCheckIntent";
 import { ZippyMenu } from "./ZippyMenu";
 
@@ -90,7 +90,7 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
                 </span>
               </Tooltip>
             ) : null}
-            {deal.high_intent ? <HighIntentBadge dealId={deal.id} title={deal.high_intent_title} /> : null}
+            {deal.high_intent ? <Blinker dealId={deal.id} title={deal.high_intent_title} kind={deal.high_intent_kind} blinking={deal.blinking} withTitle /> : null}
             {deal.do_not_target ? <Tag color="red">Do not target</Tag> : null}
             {deal.keep_watching === "no" && !deal.do_not_target ? <Tag>Not watched for intent</Tag> : null}
             {deal.keep_watching === "until" && deal.watch_until ? <Tag>Watched until {formatDay(deal.watch_until)}</Tag> : null}

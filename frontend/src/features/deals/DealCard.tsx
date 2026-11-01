@@ -11,7 +11,7 @@ import { money } from "@/shared/lib/money";
 import { colorOf } from "@/shared/lib/picklists";
 import { Avatar, Tag, Tooltip } from "@/shared/ui";
 import { DealMomentum } from "@/features/dealcycle/MomentumMarker";
-import { HighIntentBadge } from "@/features/intent/HighIntent";
+import { Blinker } from "@/features/intent/HighIntent";
 import { StageNoteHint } from "./DealStageNotes";
 import { isPast, shortDate, showsCloseDate } from "./dealSignals";
 
@@ -58,6 +58,11 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
           onChange={(event) => onSelect(event.target.checked)}
           className={cn("mt-0.5 size-3.5 shrink-0 accent-accent transition-opacity duration-(--ui-duration-fast)", selected ? "" : "opacity-0 group-hover/card:opacity-100 focus:opacity-100")}
         />
+        {deal.blinking ? (
+          <span className="mt-1 flex shrink-0">
+            <Blinker dealId={deal.id} title={deal.high_intent_title} kind={deal.high_intent_kind} />
+          </span>
+        ) : null}
         <div className="min-w-0 flex-1">
           <Link
             to={`/deals/${deal.id}`}
@@ -105,7 +110,6 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
 
       <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-          {deal.high_intent ? <HighIntentBadge dealId={deal.id} title={deal.high_intent_title} /> : null}
           {deal.latest_note ? <StageNoteHint note={deal.latest_note} /> : null}
           <EngagementChip engagement={deal.engagement} now={now} />
           {deal.tags.slice(0, 2).map((tag) => (
