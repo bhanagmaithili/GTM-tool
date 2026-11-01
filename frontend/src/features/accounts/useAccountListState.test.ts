@@ -5,10 +5,12 @@ import { DEFAULT_SORT, toQuery, type AccountListState } from "./useAccountListSt
 const empty: AccountListState = {
   status: [],
   tier: [],
+  fit: [],
   ae: [],
   sdr: [],
   disposition: [],
   event: [],
+  agent_intent: [],
   intent: [],
   journey: [],
   hq: [],
@@ -38,6 +40,10 @@ describe("toQuery", () => {
       prospects_min: 1,
       prospects_max: 3,
     });
+  });
+
+  it("asks for what the agents said under their own names, and Recotap's apart", () => {
+    expect(toQuery({ ...empty, fit: ["A"], agent_intent: ["high"], intent: ["hot"] }, false)).toEqual({ fit: ["A"], agent_intent: ["high"], intent: ["hot"] });
   });
 
   it("keeps a zero upper bound: accounts with no prospects yet", () => {

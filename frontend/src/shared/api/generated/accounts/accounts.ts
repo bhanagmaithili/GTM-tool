@@ -33,13 +33,13 @@ import type {
   AccountSignals,
   AccountSummary,
   ExportAccountsParams,
+  GetAccountSourcing200,
   GetAccountSummaryParams,
   HTTPValidationError,
   HistoryEntry,
   ListAccountsParams,
   PageAccountListItem,
   RecordMeetings,
-  ResearchRun,
   UpdateAccountParams
 } from '.././model';
 
@@ -57,7 +57,7 @@ export const getListAccountsUrl = (params?: ListAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","intent","journey","hq","verdict"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -173,7 +173,7 @@ export const getExportAccountsUrl = (params?: ExportAccountsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","intent","journey","hq","verdict"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -360,7 +360,7 @@ export const getGetAccountSummaryUrl = (params?: GetAccountSummaryParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","intent","journey","hq","verdict"];
+    const explodeParameters = ["ae","sdr","status","tier","disposition","lane","event","channel","fit","agent_intent","intent","journey","hq","verdict"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -954,8 +954,8 @@ export function useGetAccountMeetings<TData = Awaited<ReturnType<typeof getAccou
 
 
 /**
- * The latest research: who they are, why now, buying signals, the Beacon angle, how to approach them, what we've tried
-and heard, and the fit, every point numbered to its sources. While a run is under way, ``run`` says so.
+ * The CRM's earlier AI research, from before the agents: who they are, why now, buying signals, the Beacon angle, how to
+approach them, what we'd tried and heard, and the fit. Kept to read; nothing starts a new one.
  * @summary Get Account Research
  */
 export const getGetAccountResearchUrl = (accountId: string,) => {
@@ -1056,79 +1056,7 @@ export function useGetAccountResearch<TData = Awaited<ReturnType<typeof getAccou
 
 
 /**
- * Research the account with Claude on the web, our CRM history and Beacon's knowledge (no Apollo or Hunter credits; about a
-minute or two). A run already under way comes back instead of a second one.
- * @summary Start Account Research
- */
-export const getStartAccountResearchUrl = (accountId: string,) => {
-
-
-  
-
-  return `/api/v2/accounts/${accountId}/research`
-}
-
-export const startAccountResearch = async (accountId: string, options?: RequestInit): Promise<ResearchRun> => {
-  
-  return apiFetch<ResearchRun>(getStartAccountResearchUrl(accountId),
-  {      
-    ...options,
-    method: 'POST'
-    
-    
-  }
-);}
-
-
-
-
-export const getStartAccountResearchMutationOptions = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAccountResearch>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof startAccountResearch>>, TError,{accountId: string}, TContext> => {
-
-const mutationKey = ['startAccountResearch'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-      
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startAccountResearch>>, {accountId: string}> = (props) => {
-          const {accountId} = props ?? {};
-
-          return  startAccountResearch(accountId,requestOptions)
-        }
-
-        
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type StartAccountResearchMutationResult = NonNullable<Awaited<ReturnType<typeof startAccountResearch>>>
-    
-    export type StartAccountResearchMutationError = HTTPValidationError
-
-    /**
- * @summary Start Account Research
- */
-export const useStartAccountResearch = <TError = HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAccountResearch>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof startAccountResearch>>,
-        TError,
-        {accountId: string},
-        TContext
-      > => {
-
-      const mutationOptions = getStartAccountResearchMutationOptions(options);
-
-      return useMutation(mutationOptions, queryClient);
-    }
-    /**
- * Recotap intent, news, the research's buying signals and warm intros.
+ * Intent 1's score, open alert and signals, the Recotap activity that feeds it, and warm intros.
  * @summary Get Account Signals
  */
 export const getGetAccountSignalsUrl = (accountId: string,) => {
@@ -1217,6 +1145,107 @@ export function useGetAccountSignals<TData = Awaited<ReturnType<typeof getAccoun
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAccountSignalsQueryOptions(accountId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * What Sourcing 1 found when it qualified the account, for whoever works it. The reviewers' thread stays on Sales Sourcing.
+ * @summary Get Account Sourcing
+ */
+export const getGetAccountSourcingUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/accounts/${accountId}/sourcing`
+}
+
+export const getAccountSourcing = async (accountId: string, options?: RequestInit): Promise<GetAccountSourcing200> => {
+  
+  return apiFetch<GetAccountSourcing200>(getGetAccountSourcingUrl(accountId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetAccountSourcingQueryKey = (accountId?: string,) => {
+    return [
+    `/api/v2/accounts/${accountId}/sourcing`
+    ] as const;
+    }
+
+    
+export const getGetAccountSourcingQueryOptions = <TData = Awaited<ReturnType<typeof getAccountSourcing>>, TError = HTTPValidationError>(accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSourcing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountSourcingQueryKey(accountId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountSourcing>>> = ({ signal }) => getAccountSourcing(accountId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(accountId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountSourcing>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountSourcingQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountSourcing>>>
+export type GetAccountSourcingQueryError = HTTPValidationError
+
+
+export function useGetAccountSourcing<TData = Awaited<ReturnType<typeof getAccountSourcing>>, TError = HTTPValidationError>(
+ accountId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSourcing>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountSourcing>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountSourcing>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountSourcing<TData = Awaited<ReturnType<typeof getAccountSourcing>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSourcing>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountSourcing>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountSourcing>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAccountSourcing<TData = Awaited<ReturnType<typeof getAccountSourcing>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSourcing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Account Sourcing
+ */
+
+export function useGetAccountSourcing<TData = Awaited<ReturnType<typeof getAccountSourcing>>, TError = HTTPValidationError>(
+ accountId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountSourcing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountSourcingQueryOptions(accountId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

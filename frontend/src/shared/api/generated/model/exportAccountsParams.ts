@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2
  */
 import type { ExportAccountsSort } from './exportAccountsSort';
+import type { ExportAccountsFitItem } from './exportAccountsFitItem';
+import type { ExportAccountsAgentIntentItem } from './exportAccountsAgentIntentItem';
 import type { ExportAccountsIntentItem } from './exportAccountsIntentItem';
 import type { ExportAccountsHqItem } from './exportAccountsHqItem';
 import type { ExportAccountsVerdictItem } from './exportAccountsVerdictItem';
@@ -27,6 +29,17 @@ channel?: string[];
 origin?: 'marketing' | 'all' | null;
 batch_id?: string | null;
 enriched?: boolean | null;
+/**
+ * Sourcing 1's tier.
+ */
+fit?: ExportAccountsFitItem[];
+/**
+ * Intent 1's latest score: high is 6 or more; __empty__ = not checked.
+ */
+agent_intent?: ExportAccountsAgentIntentItem[];
+/**
+ * Recotap's intent level.
+ */
 intent?: ExportAccountsIntentItem[];
 journey?: string[];
 touched?: 'never' | 'quiet' | 'recent' | null;

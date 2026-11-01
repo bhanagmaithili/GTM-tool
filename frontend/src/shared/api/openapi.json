@@ -283,6 +283,29 @@
             "title": "Additional Domains",
             "type": "array"
           },
+          "agent_intent_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Intent 1's latest score, 0-10; 6 or more is high intent. None until it has checked the account.",
+            "title": "Agent Intent Score"
+          },
+          "agent_intent_trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Intent Trend"
+          },
           "beacon_angle": {
             "anyOf": [
               {
@@ -402,6 +425,18 @@
             "title": "Held For Rep Data",
             "type": "boolean"
           },
+          "high_intent_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open high-intent alert on the account, if there is one.",
+            "title": "High Intent Title"
+          },
           "icp_score": {
             "anyOf": [
               {
@@ -411,6 +446,7 @@
                 "type": "null"
               }
             ],
+            "description": "The old scorer's fit, 0-100. Sourcing 1's fit is sourcing_fit.",
             "title": "Icp Score"
           },
           "icp_tier": {
@@ -465,7 +501,7 @@
                 "type": "null"
               }
             ],
-            "description": "Recotap's intent score, 1-100; None until Recotap scores the account.",
+            "description": "Recotap's intent score, 1-100: one input to Intent 1, not its answer. None until Recotap scores the account.",
             "title": "Intent Score"
           },
           "journey_stage": {
@@ -657,6 +693,30 @@
             "title": "Shared",
             "type": "boolean"
           },
+          "sourcing_fit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sourcing 1's ICP fit, 0-10.",
+            "title": "Sourcing Fit"
+          },
+          "sourcing_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sourcing 1's tier, A, B or C, from its latest run on the account.",
+            "title": "Sourcing Tier"
+          },
           "strategic_investors": {
             "anyOf": [
               {
@@ -734,7 +794,6 @@
           "headquarters",
           "employee_count",
           "funding_stage",
-          "icp_score",
           "icp_tier",
           "account_status",
           "disposition",
@@ -750,6 +809,12 @@
           "enriched_at",
           "created_at",
           "updated_at",
+          "icp_score",
+          "sourcing_tier",
+          "sourcing_fit",
+          "agent_intent_score",
+          "agent_intent_trend",
+          "high_intent_title",
           "intent_score",
           "intent",
           "journey_stage",
@@ -794,7 +859,7 @@
             "description": "How it's going: the same model as the board and the deal."
           },
           "missing_roles": {
-            "description": "Buying roles with nobody in them yet.",
+            "description": "The roles every account needs, an economic buyer and a champion, with nobody in them yet.",
             "items": {
               "type": "string"
             },
@@ -980,6 +1045,29 @@
             ],
             "title": "Account Status"
           },
+          "agent_intent_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Intent 1's latest score, 0-10; 6 or more is high intent. None until it has checked the account.",
+            "title": "Agent Intent Score"
+          },
+          "agent_intent_trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Intent Trend"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1062,6 +1150,18 @@
             "title": "Held For Rep Data",
             "type": "boolean"
           },
+          "high_intent_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open high-intent alert on the account, if there is one.",
+            "title": "High Intent Title"
+          },
           "icp_score": {
             "anyOf": [
               {
@@ -1071,6 +1171,7 @@
                 "type": "null"
               }
             ],
+            "description": "The old scorer's fit, 0-100. Sourcing 1's fit is sourcing_fit.",
             "title": "Icp Score"
           },
           "icp_tier": {
@@ -1125,7 +1226,7 @@
                 "type": "null"
               }
             ],
-            "description": "Recotap's intent score, 1-100; None until Recotap scores the account.",
+            "description": "Recotap's intent score, 1-100: one input to Intent 1, not its answer. None until Recotap scores the account.",
             "title": "Intent Score"
           },
           "journey_stage": {
@@ -1233,6 +1334,30 @@
             "title": "Shared",
             "type": "boolean"
           },
+          "sourcing_fit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sourcing 1's ICP fit, 0-10.",
+            "title": "Sourcing Fit"
+          },
+          "sourcing_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sourcing 1's tier, A, B or C, from its latest run on the account.",
+            "title": "Sourcing Tier"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -1248,7 +1373,6 @@
           "headquarters",
           "employee_count",
           "funding_stage",
-          "icp_score",
           "icp_tier",
           "account_status",
           "disposition",
@@ -1264,6 +1388,12 @@
           "enriched_at",
           "created_at",
           "updated_at",
+          "icp_score",
+          "sourcing_tier",
+          "sourcing_fit",
+          "agent_intent_score",
+          "agent_intent_trend",
+          "high_intent_title",
           "intent_score",
           "intent",
           "journey_stage",
@@ -1998,12 +2128,15 @@
       },
       "AccountSignals": {
         "properties": {
-          "news": {
-            "items": {
-              "$ref": "#/components/schemas/NewsSignal"
-            },
-            "title": "News",
-            "type": "array"
+          "intent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentIntent"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "recotap": {
             "anyOf": [
@@ -2013,17 +2146,8 @@
               {
                 "type": "null"
               }
-            ]
-          },
-          "research": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ResearchSignals"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            ],
+            "description": "An input to Intent 1, not its answer."
           },
           "warm_intros": {
             "items": {
@@ -2034,9 +2158,8 @@
           }
         },
         "required": [
+          "intent",
           "recotap",
-          "news",
-          "research",
           "warm_intros"
         ],
         "title": "AccountSignals",
@@ -2101,6 +2224,11 @@
             "title": "Hot",
             "type": "integer"
           },
+          "intent_high": {
+            "description": "Intent 1's latest score is 6 or more.",
+            "title": "Intent High",
+            "type": "integer"
+          },
           "intent_hot": {
             "title": "Intent Hot",
             "type": "integer"
@@ -2132,6 +2260,16 @@
           "target": {
             "description": "Verdict Target: the research's, else the imported file's.",
             "title": "Target",
+            "type": "integer"
+          },
+          "tier_a": {
+            "description": "Sourcing 1 put them in tier A.",
+            "title": "Tier A",
+            "type": "integer"
+          },
+          "tier_b": {
+            "description": "Sourcing 1 put them in tier B.",
+            "title": "Tier B",
             "type": "integer"
           },
           "total": {
@@ -2170,7 +2308,10 @@
           "never_touched",
           "researched",
           "target",
-          "watch"
+          "watch",
+          "tier_a",
+          "tier_b",
+          "intent_high"
         ],
         "title": "AccountSummary",
         "type": "object"
@@ -2604,66 +2745,6 @@
         "title": "ActivityTotals",
         "type": "object"
       },
-      "AddCompaniesRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "companies": {
-            "items": {
-              "$ref": "#/components/schemas/CompanyToAdd"
-            },
-            "maxItems": 100,
-            "minItems": 1,
-            "title": "Companies",
-            "type": "array"
-          },
-          "enrich": {
-            "default": true,
-            "title": "Enrich",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "companies"
-        ],
-        "title": "AddCompaniesRequest",
-        "type": "object"
-      },
-      "AddCompaniesResult": {
-        "properties": {
-          "account_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Account Ids",
-            "type": "array"
-          },
-          "created": {
-            "title": "Created",
-            "type": "integer"
-          },
-          "enrichment_run_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Enrichment Run Ids",
-            "type": "array"
-          },
-          "skipped_existing": {
-            "title": "Skipped Existing",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "created",
-          "skipped_existing",
-          "account_ids",
-          "enrichment_run_ids"
-        ],
-        "title": "AddCompaniesResult",
-        "type": "object"
-      },
       "AddContact": {
         "properties": {
           "linkedin_url": {
@@ -3033,6 +3114,79 @@
           }
         },
         "title": "AgentAccessChange",
+        "type": "object"
+      },
+      "AgentIntent": {
+        "description": "Intent 1's read of the account.",
+        "properties": {
+          "alert": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntentAlertNote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open high-intent alert, if there is one."
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "high": {
+            "description": "A score of 6 or more.",
+            "title": "High",
+            "type": "boolean"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-10; None until it has scored the account.",
+            "title": "Score"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/IntentSignalNote"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          }
+        },
+        "required": [
+          "score",
+          "trend",
+          "checked_at",
+          "high",
+          "alert",
+          "signals"
+        ],
+        "title": "AgentIntent",
         "type": "object"
       },
       "AiSettingsRead": {
@@ -4941,26 +5095,6 @@
           "ids"
         ],
         "title": "BulkApprove",
-        "type": "object"
-      },
-      "BulkEnrichRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "account_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 100,
-            "minItems": 1,
-            "title": "Account Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "account_ids"
-        ],
-        "title": "BulkEnrichRequest",
         "type": "object"
       },
       "BulkEnrichResult": {
@@ -6953,7 +7087,7 @@
         "type": "object"
       },
       "CommitteeRole": {
-        "description": "One buying role from the workspace's persona picklist, with the account's prospects in it.",
+        "description": "One buying role, as Prospecting 1 sets it or else from the persona picklist, with the account's prospects in it.",
         "properties": {
           "hint": {
             "anyOf": [
@@ -6989,86 +7123,6 @@
           "people"
         ],
         "title": "CommitteeRole",
-        "type": "object"
-      },
-      "CompanyCandidateRead": {
-        "properties": {
-          "account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Set when an account with this domain already exists.",
-            "title": "Account Id"
-          },
-          "domain": {
-            "title": "Domain",
-            "type": "string"
-          },
-          "founded_year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Founded Year"
-          },
-          "linkedin_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linkedin Url"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "source_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Id"
-          },
-          "website": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Website"
-          }
-        },
-        "required": [
-          "name",
-          "domain",
-          "website",
-          "linkedin_url",
-          "founded_year",
-          "source_id",
-          "account_id"
-        ],
-        "title": "CompanyCandidateRead",
         "type": "object"
       },
       "CompanyCard": {
@@ -7130,162 +7184,6 @@
           "possible"
         ],
         "title": "CompanyLookup",
-        "type": "object"
-      },
-      "CompanySearchRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "employee_ranges": {
-            "items": {
-              "enum": [
-                "1,10",
-                "11,50",
-                "51,200",
-                "201,500",
-                "501,1000",
-                "1001,5000",
-                "5001,10000",
-                "10001,1000000"
-              ],
-              "type": "string"
-            },
-            "title": "Employee Ranges",
-            "type": "array"
-          },
-          "keywords": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 20,
-            "title": "Keywords",
-            "type": "array"
-          },
-          "locations": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 20,
-            "title": "Locations",
-            "type": "array"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "maxLength": 120,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "page": {
-            "default": 1,
-            "maximum": 500.0,
-            "minimum": 1.0,
-            "title": "Page",
-            "type": "integer"
-          },
-          "per_page": {
-            "default": 25,
-            "maximum": 100.0,
-            "minimum": 1.0,
-            "title": "Per Page",
-            "type": "integer"
-          }
-        },
-        "title": "CompanySearchRequest",
-        "type": "object"
-      },
-      "CompanySearchResult": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CompanyCandidateRead"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "per_page": {
-            "title": "Per Page",
-            "type": "integer"
-          },
-          "source": {
-            "$ref": "#/components/schemas/SourceInfo"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "source",
-          "items",
-          "total",
-          "page",
-          "per_page"
-        ],
-        "title": "CompanySearchResult",
-        "type": "object"
-      },
-      "CompanyToAdd": {
-        "properties": {
-          "domain": {
-            "maxLength": 253,
-            "minLength": 3,
-            "title": "Domain",
-            "type": "string"
-          },
-          "linkedin_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linkedin Url"
-          },
-          "name": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "source_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Id"
-          },
-          "website": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Website"
-          }
-        },
-        "required": [
-          "name",
-          "domain"
-        ],
-        "title": "CompanyToAdd",
         "type": "object"
       },
       "ConnectLink": {
@@ -15760,6 +15658,55 @@
         "title": "IntakeResult",
         "type": "object"
       },
+      "IntentAlertNote": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "why_now": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Now"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "why_now",
+          "next_step"
+        ],
+        "title": "IntentAlertNote",
+        "type": "object"
+      },
       "IntentOverview": {
         "properties": {
           "can_edit": {
@@ -16020,6 +15967,91 @@
           }
         },
         "title": "IntentSettingsChange",
+        "type": "object"
+      },
+      "IntentSignalNote": {
+        "description": "One thing seen about the company: by Intent 1, or by the sweep and Sales Navigator that feed it.",
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "polarity": {
+            "title": "Polarity",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "polarity",
+          "source",
+          "type",
+          "detail",
+          "date",
+          "url",
+          "strength"
+        ],
+        "title": "IntentSignalNote",
         "type": "object"
       },
       "ItemCreate": {
@@ -22136,65 +22168,6 @@
           "change_note"
         ],
         "title": "NewVersion",
-        "type": "object"
-      },
-      "NewsSignal": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "published_at": {
-            "format": "date-time",
-            "title": "Published At",
-            "type": "string"
-          },
-          "source": {
-            "title": "Source",
-            "type": "string"
-          },
-          "summary": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Summary"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Url"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "source",
-          "title",
-          "url",
-          "summary",
-          "published_at"
-        ],
-        "title": "NewsSignal",
         "type": "object"
       },
       "NotetakerNote": {
@@ -29906,85 +29879,6 @@
           "cost_usd"
         ],
         "title": "ResearchRunRow",
-        "type": "object"
-      },
-      "ResearchSignal": {
-        "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "detail"
-        ],
-        "title": "ResearchSignal",
-        "type": "object"
-      },
-      "ResearchSignals": {
-        "description": "What the ICP research (web search and Claude) found for and against buying now.",
-        "properties": {
-          "classification": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Classification"
-          },
-          "confidence": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confidence"
-          },
-          "evidence": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Evidence"
-          },
-          "negative": {
-            "items": {
-              "$ref": "#/components/schemas/ResearchSignal"
-            },
-            "title": "Negative",
-            "type": "array"
-          },
-          "positive": {
-            "items": {
-              "$ref": "#/components/schemas/ResearchSignal"
-            },
-            "title": "Positive",
-            "type": "array"
-          }
-        },
-        "required": [
-          "positive",
-          "negative",
-          "classification",
-          "confidence",
-          "evidence"
-        ],
-        "title": "ResearchSignals",
         "type": "object"
       },
       "ResearchSource": {
@@ -39061,11 +38955,54 @@
             }
           },
           {
+            "description": "Sourcing 1's tier.",
+            "in": "query",
+            "name": "fit",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Sourcing 1's tier.",
+              "items": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Fit",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Intent 1's latest score: high is 6 or more; __empty__ = not checked.",
+            "in": "query",
+            "name": "agent_intent",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Intent 1's latest score: high is 6 or more; __empty__ = not checked.",
+              "items": {
+                "enum": [
+                  "high",
+                  "low",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Agent Intent",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Recotap's intent level.",
             "in": "query",
             "name": "intent",
             "required": false,
             "schema": {
               "default": [],
+              "description": "Recotap's intent level.",
               "items": {
                 "enum": [
                   "hot",
@@ -39490,11 +39427,54 @@
             }
           },
           {
+            "description": "Sourcing 1's tier.",
+            "in": "query",
+            "name": "fit",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Sourcing 1's tier.",
+              "items": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Fit",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Intent 1's latest score: high is 6 or more; __empty__ = not checked.",
+            "in": "query",
+            "name": "agent_intent",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Intent 1's latest score: high is 6 or more; __empty__ = not checked.",
+              "items": {
+                "enum": [
+                  "high",
+                  "low",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Agent Intent",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Recotap's intent level.",
             "in": "query",
             "name": "intent",
             "required": false,
             "schema": {
               "default": [],
+              "description": "Recotap's intent level.",
               "items": {
                 "enum": [
                   "hot",
@@ -39904,11 +39884,54 @@
             }
           },
           {
+            "description": "Sourcing 1's tier.",
+            "in": "query",
+            "name": "fit",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Sourcing 1's tier.",
+              "items": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Fit",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Intent 1's latest score: high is 6 or more; __empty__ = not checked.",
+            "in": "query",
+            "name": "agent_intent",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Intent 1's latest score: high is 6 or more; __empty__ = not checked.",
+              "items": {
+                "enum": [
+                  "high",
+                  "low",
+                  "__empty__"
+                ],
+                "type": "string"
+              },
+              "title": "Agent Intent",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Recotap's intent level.",
             "in": "query",
             "name": "intent",
             "required": false,
             "schema": {
               "default": [],
+              "description": "Recotap's intent level.",
               "items": {
                 "enum": [
                   "hot",
@@ -40345,7 +40368,7 @@
     },
     "/api/v2/accounts/{account_id}/research": {
       "get": {
-        "description": "The latest research: who they are, why now, buying signals, the Beacon angle, how to approach them, what we've tried\nand heard, and the fit, every point numbered to its sources. While a run is under way, ``run`` says so.",
+        "description": "The CRM's earlier AI research, from before the agents: who they are, why now, buying signals, the Beacon angle, how to\napproach them, what we'd tried and heard, and the fit. Kept to read; nothing starts a new one.",
         "operationId": "get_account_research",
         "parameters": [
           {
@@ -40385,53 +40408,11 @@
         "tags": [
           "accounts"
         ]
-      },
-      "post": {
-        "description": "Research the account with Claude on the web, our CRM history and Beacon's knowledge (no Apollo or Hunter credits; about a\nminute or two). A run already under way comes back instead of a second one.",
-        "operationId": "start_account_research",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "account_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Account Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResearchRun"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Start Account Research",
-        "tags": [
-          "accounts"
-        ]
       }
     },
     "/api/v2/accounts/{account_id}/signals": {
       "get": {
-        "description": "Recotap intent, news, the research's buying signals and warm intros.",
+        "description": "Intent 1's score, open alert and signals, the Recotap activity that feeds it, and warm intros.",
         "operationId": "get_account_signals",
         "parameters": [
           {
@@ -40468,6 +40449,58 @@
           }
         },
         "summary": "Get Account Signals",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v2/accounts/{account_id}/sourcing": {
+      "get": {
+        "description": "What Sourcing 1 found when it qualified the account, for whoever works it. The reviewers' thread stays on Sales Sourcing.",
+        "operationId": "get_account_sourcing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SourcedAccountDetail"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Account Sourcing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Account Sourcing",
         "tags": [
           "accounts"
         ]
@@ -51258,171 +51291,6 @@
         "tags": [
           "prospecting"
         ]
-      },
-      "post": {
-        "operationId": "enrich_account",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "account_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Account Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnrichmentRunRead"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Enrich Account",
-        "tags": [
-          "prospecting"
-        ]
-      }
-    },
-    "/api/v2/prospecting/companies": {
-      "post": {
-        "operationId": "add_companies",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddCompaniesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AddCompaniesResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Companies",
-        "tags": [
-          "prospecting"
-        ]
-      }
-    },
-    "/api/v2/prospecting/companies/search": {
-      "post": {
-        "operationId": "search_companies",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CompanySearchRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompanySearchResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Search Companies",
-        "tags": [
-          "prospecting"
-        ]
-      }
-    },
-    "/api/v2/prospecting/enrichment-runs": {
-      "post": {
-        "description": "Enrich a selection: every account you may edit that isn't already enriching.",
-        "operationId": "enrich_accounts",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkEnrichRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BulkEnrichResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Enrich Accounts",
-        "tags": [
-          "prospecting"
-        ]
       }
     },
     "/api/v2/prospecting/enrichment-runs/{run_id}": {
@@ -51678,27 +51546,6 @@
           }
         },
         "summary": "Enrich Prospect",
-        "tags": [
-          "prospecting"
-        ]
-      }
-    },
-    "/api/v2/prospecting/source": {
-      "get": {
-        "operationId": "get_prospecting_source",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SourceInfo"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Prospecting Source",
         "tags": [
           "prospecting"
         ]

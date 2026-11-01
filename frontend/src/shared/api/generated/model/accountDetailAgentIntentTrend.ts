@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ResearchSignalsEvidence = string | null;
+export type AccountDetailAgentIntentTrend = string | null;

@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type CompanyCandidateReadSourceId = string | null;
+export type IntentAlertNoteNextStep = string | null;

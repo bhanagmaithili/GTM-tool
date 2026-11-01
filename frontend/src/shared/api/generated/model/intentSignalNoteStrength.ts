@@ -5,7 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export interface ResearchSignal {
-  detail: string;
-  label: string;
-}
+export type IntentSignalNoteStrength = string | null;

@@ -5,11 +5,14 @@
  * OpenAPI spec version: 2
  */
 import type { AccountListItemAccountStatus } from './accountListItemAccountStatus';
+import type { AccountListItemAgentIntentScore } from './accountListItemAgentIntentScore';
+import type { AccountListItemAgentIntentTrend } from './accountListItemAgentIntentTrend';
 import type { AccountListItemDisposition } from './accountListItemDisposition';
 import type { AccountListItemEmployeeCount } from './accountListItemEmployeeCount';
 import type { AccountListItemEnrichedAt } from './accountListItemEnrichedAt';
 import type { AccountListItemFundingStage } from './accountListItemFundingStage';
 import type { AccountListItemHeadquarters } from './accountListItemHeadquarters';
+import type { AccountListItemHighIntentTitle } from './accountListItemHighIntentTitle';
 import type { AccountListItemIcpScore } from './accountListItemIcpScore';
 import type { AccountListItemIcpTier } from './accountListItemIcpTier';
 import type { AccountListItemIndustry } from './accountListItemIndustry';
@@ -23,9 +26,14 @@ import type { AccountListItemOwner } from './accountListItemOwner';
 import type { AccountListItemPriorityTag } from './accountListItemPriorityTag';
 import type { AccountListItemRecommendedOutreachLane } from './accountListItemRecommendedOutreachLane';
 import type { AccountListItemSdr } from './accountListItemSdr';
+import type { AccountListItemSourcingFit } from './accountListItemSourcingFit';
+import type { AccountListItemSourcingTier } from './accountListItemSourcingTier';
 
 export interface AccountListItem {
   account_status: AccountListItemAccountStatus;
+  /** Intent 1's latest score, 0-10; 6 or more is high intent. None until it has checked the account. */
+  agent_intent_score: AccountListItemAgentIntentScore;
+  agent_intent_trend: AccountListItemAgentIntentTrend;
   created_at: string;
   disposition: AccountListItemDisposition;
   domain: string;
@@ -37,12 +45,15 @@ export interface AccountListItem {
   headquarters: AccountListItemHeadquarters;
   /** The migration's prospecting is holding it until its rep's data is in (spec 31.17). */
   held_for_rep_data?: boolean;
+  /** The open high-intent alert on the account, if there is one. */
+  high_intent_title: AccountListItemHighIntentTitle;
+  /** The old scorer's fit, 0-100. Sourcing 1's fit is sourcing_fit. */
   icp_score: AccountListItemIcpScore;
   icp_tier: AccountListItemIcpTier;
   id: string;
   industry: AccountListItemIndustry;
   intent: AccountListItemIntent;
-  /** Recotap's intent score, 1-100; None until Recotap scores the account. */
+  /** Recotap's intent score, 1-100: one input to Intent 1, not its answer. None until Recotap scores the account. */
   intent_score: AccountListItemIntentScore;
   /** Recotap journey stage (a live deal's stage first). */
   journey_stage: AccountListItemJourneyStage;
@@ -61,5 +72,9 @@ export interface AccountListItem {
   sdr: AccountListItemSdr;
   /** A regular account that is also in Marketing Inbound, where its own marketing AE and SDR work it. */
   shared: boolean;
+  /** Sourcing 1's ICP fit, 0-10. */
+  sourcing_fit: AccountListItemSourcingFit;
+  /** Sourcing 1's tier, A, B or C, from its latest run on the account. */
+  sourcing_tier: AccountListItemSourcingTier;
   updated_at: string;
 }

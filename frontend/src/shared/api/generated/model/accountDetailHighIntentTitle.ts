@@ -6,6 +6,6 @@
  */
 
 /**
- * Set when an account with this domain already exists.
+ * The open high-intent alert on the account, if there is one.
  */
-export type CompanyCandidateReadAccountId = string | null;
+export type AccountDetailHighIntentTitle = string | null;

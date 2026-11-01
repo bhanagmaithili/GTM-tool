@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type NewsSignalUrl = string | null;
+export type IntentSignalNoteDate = string | null;

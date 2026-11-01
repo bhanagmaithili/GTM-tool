@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type CompanyCandidateReadLinkedinUrl = string | null;
+export type AgentIntentTrend = string | null;

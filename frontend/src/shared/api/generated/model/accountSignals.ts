@@ -4,14 +4,13 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { NewsSignal } from './newsSignal';
+import type { AccountSignalsIntent } from './accountSignalsIntent';
 import type { AccountSignalsRecotap } from './accountSignalsRecotap';
-import type { AccountSignalsResearch } from './accountSignalsResearch';
 import type { WarmIntro } from './warmIntro';
 
 export interface AccountSignals {
-  news: NewsSignal[];
+  intent: AccountSignalsIntent;
+  /** An input to Intent 1, not its answer. */
   recotap: AccountSignalsRecotap;
-  research: AccountSignalsResearch;
   warm_intros: WarmIntro[];
 }

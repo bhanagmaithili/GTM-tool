@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type CompanyCandidateReadWebsite = string | null;
+export type IntentSignalNoteDetail = string | null;

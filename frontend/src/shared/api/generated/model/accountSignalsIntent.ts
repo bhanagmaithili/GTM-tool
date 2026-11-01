@@ -4,5 +4,6 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { AgentIntent } from './agentIntent';
 
-export type CompanyCandidateReadFoundedYear = number | null;
+export type AccountSignalsIntent = AgentIntent | null;

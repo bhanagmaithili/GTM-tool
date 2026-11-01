@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type CompanyToAddSourceId = string | null;
+export type IntentSignalNoteType = string | null;

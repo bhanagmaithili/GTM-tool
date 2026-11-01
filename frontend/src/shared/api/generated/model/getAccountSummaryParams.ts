@@ -4,6 +4,8 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { GetAccountSummaryFitItem } from './getAccountSummaryFitItem';
+import type { GetAccountSummaryAgentIntentItem } from './getAccountSummaryAgentIntentItem';
 import type { GetAccountSummaryIntentItem } from './getAccountSummaryIntentItem';
 import type { GetAccountSummaryHqItem } from './getAccountSummaryHqItem';
 import type { GetAccountSummaryVerdictItem } from './getAccountSummaryVerdictItem';
@@ -25,6 +27,17 @@ channel?: string[];
 origin?: 'marketing' | 'all' | null;
 batch_id?: string | null;
 enriched?: boolean | null;
+/**
+ * Sourcing 1's tier.
+ */
+fit?: GetAccountSummaryFitItem[];
+/**
+ * Intent 1's latest score: high is 6 or more; __empty__ = not checked.
+ */
+agent_intent?: GetAccountSummaryAgentIntentItem[];
+/**
+ * Recotap's intent level.
+ */
 intent?: GetAccountSummaryIntentItem[];
 journey?: string[];
 touched?: 'never' | 'quiet' | 'recent' | null;

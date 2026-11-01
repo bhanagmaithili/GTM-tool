@@ -7,7 +7,7 @@ type Touched = NonNullable<ListAccountsParams["touched"]>;
 const TOUCHED: Touched[] = ["never", "quiet", "recent"];
 
 export const PAGE_SIZE = 50;
-const LIST_FIELDS = ["status", "tier", "ae", "sdr", "disposition", "event", "intent", "journey", "hq", "channel"] as const;
+const LIST_FIELDS = ["status", "tier", "fit", "ae", "sdr", "disposition", "event", "agent_intent", "intent", "journey", "hq", "channel"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
 export interface AccountListState extends Record<ListField, string[]> {
@@ -33,7 +33,7 @@ export const ACCOUNT_SORTS: { value: ListAccountsSort; label: string }[] = [
   { value: "updated", label: "Recently updated" },
   { value: "touched_asc", label: "Work next: least recently touched" },
   { value: "touched_desc", label: "Most recently touched" },
-  { value: "intent_desc", label: "Strongest buying intent" },
+  { value: "intent_desc", label: "Highest intent first" },
   { value: "icp_desc", label: "Best ICP fit first" },
   { value: "name_asc", label: "Name A → Z" },
   { value: "name_desc", label: "Name Z → A" },

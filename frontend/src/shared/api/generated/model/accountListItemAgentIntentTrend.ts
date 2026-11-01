@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type CompanySearchRequestName = string | null;
+export type AccountListItemAgentIntentTrend = string | null;

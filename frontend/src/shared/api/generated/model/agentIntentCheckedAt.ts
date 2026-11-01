@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type CompanyToAddLinkedinUrl = string | null;
+export type AgentIntentCheckedAt = string | null;

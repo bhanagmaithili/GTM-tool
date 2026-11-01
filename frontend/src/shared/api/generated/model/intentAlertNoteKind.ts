@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type NewsSignalSummary = string | null;
+export type IntentAlertNoteKind = string | null;

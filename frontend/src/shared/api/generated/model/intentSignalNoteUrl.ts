@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type ResearchSignalsConfidence = string | null;
+export type IntentSignalNoteUrl = string | null;

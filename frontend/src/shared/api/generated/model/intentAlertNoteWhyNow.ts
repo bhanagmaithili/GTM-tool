@@ -5,4 +5,4 @@
  * OpenAPI spec version: 2
  */
 
-export type CompanyToAddWebsite = string | null;
+export type IntentAlertNoteWhyNow = string | null;

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from gtm.modules.accounts import opportunity, service
+from gtm.modules.accounts import agents, opportunity, service
 from gtm.modules.accounts.engagement import account_engagement
 from gtm.modules.accounts.export import MAX_ROWS, export_csv
 from gtm.modules.accounts.facets import CONTINENT_LABELS, VERDICT_LABELS
@@ -19,6 +19,8 @@ from gtm.modules.meetings import records as meeting_records
 from gtm.modules.meetings.records import RecordMeetings
 from gtm.modules.research import views as research_views
 from gtm.modules.research.schemas import AccountResearchView
+from gtm.modules.sourcing import queue as sourcing_queue
+from gtm.modules.sourcing.queue_schemas import SourcedAccountDetail
 from gtm.modules.accounts.schemas import (
     AccountDetail,
     AccountEngagement,
@@ -75,7 +77,9 @@ def account_filters(
     origin: Literal["marketing", "all"] | None = None,
     batch_id: uuid.UUID | None = None,
     enriched: bool | None = None,
-    intent: Annotated[list[Literal["hot", "warm", "cold", "__empty__"]], Query()] = [],
+    fit: Annotated[list[Literal["A", "B", "C", "__empty__"]], Query(description="Sourcing 1's tier.")] = [],
+    agent_intent: Annotated[list[Literal["high", "low", "__empty__"]], Query(description="Intent 1's latest score: high is 6 or more; __empty__ = not checked.")] = [],
+    intent: Annotated[list[Literal["hot", "warm", "cold", "__empty__"]], Query(description="Recotap's intent level.")] = [],
     journey: Annotated[list[str], Query()] = [],
     touched: Literal["never", "quiet", "recent"] | None = None,
     hq: Annotated[
@@ -102,6 +106,8 @@ def account_filters(
         origin=origin,
         batch_id=batch_id,
         enriched=enriched,
+        fit=tuple(fit),
+        agent_intent=tuple(agent_intent),
         intent=tuple(intent),
         journey=tuple(journey),
         touched=touched,
@@ -211,14 +217,22 @@ async def get_account_meetings(account_id: uuid.UUID, session: DbSession, _actor
 
 @router.get("/{account_id}/signals", response_model=AccountSignals)
 async def get_account_signals(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountSignals:
-    """Recotap intent, news, the research's buying signals and warm intros."""
+    """Intent 1's score, open alert and signals, the Recotap activity that feeds it, and warm intros."""
     return await account_signals(session, account_id)
+
+
+@router.get("/{account_id}/sourcing", response_model=SourcedAccountDetail | None)
+async def get_account_sourcing(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> SourcedAccountDetail | None:
+    """What Sourcing 1 found when it qualified the account, for whoever works it. The reviewers' thread stays on Sales Sourcing."""
+    row = await agents.evidence_row(session, account_id)
+    found = await sourcing_queue.detail(session, row) if row else None
+    return found.model_copy(update={"thread": [], "deliveries": [], "comments": 0}) if found else None
 
 
 @router.get("/{account_id}/research", response_model=AccountResearchView)
 async def get_account_research(account_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AccountResearchView:
-    """The latest research: who they are, why now, buying signals, the Beacon angle, how to approach them, what we've tried
-    and heard, and the fit, every point numbered to its sources. While a run is under way, ``run`` says so."""
+    """The CRM's earlier AI research, from before the agents: who they are, why now, buying signals, the Beacon angle, how to
+    approach them, what we'd tried and heard, and the fit. Kept to read; nothing starts a new one."""
     return await research_views.account(session, account_id)
 
 

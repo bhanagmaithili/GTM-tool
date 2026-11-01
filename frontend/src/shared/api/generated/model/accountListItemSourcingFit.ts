@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
-export type ResearchSignalsClassification = string | null;
+/**
+ * Sourcing 1's ICP fit, 0-10.
+ */
+export type AccountListItemSourcingFit = number | null;
