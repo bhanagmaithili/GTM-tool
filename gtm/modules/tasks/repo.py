@@ -3,14 +3,15 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from typing import Any
+from typing import Any, get_args
 
-from sqlalchemy import Integer, Select, String, Text, case, column, func, or_, select, table, true
+from sqlalchemy import Integer, Select, String, Text, and_, case, column, func, or_, select, table, true
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from gtm.modules.tasks.schemas import TaskComment, TaskItem, TaskProspect, TaskRecord, TaskStep
+from gtm.modules.outreach.vocabulary import TASK_SOURCE
+from gtm.modules.tasks.schemas import EntityType, TaskComment, TaskItem, TaskProspect, TaskRecord, TaskStep
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from gtm.platform.identity import UserRecord
@@ -43,17 +44,26 @@ _steps = table(
 OPEN = "open"
 DONE = ("completed", "dismissed")
 PRIORITY_RANK = case((tasks.c.priority == "high", 0), (tasks.c.priority == "medium", 1), else_=2)
+# What the agents and the migration leave for a person, which no other page lists: a commitment made on a deal, someone
+# to follow up personally, an agency account to revisit. A campaign's own decisions stay on Review & send.
+FOR_A_PERSON = ("deal_commitment", "follow_up_personally", "revisit_agency_account")
+
+
+def for_a_person():
+    return and_(tasks.c.task_type == "system", tasks.c.source == TASK_SOURCE, tasks.c.recommended_action.in_(FOR_A_PERSON), tasks.c.entity_type.in_(get_args(EntityType)))
 
 
 def listed():
-    """The tasks the lists show: with auto-generated tasks switched off, only the ones people made."""
-    return true() if get_settings().enable_system_tasks else tasks.c.task_type == "manual"
+    """The tasks the lists show: with the old auto-generated tasks switched off, the ones people made and the ones left for a person."""
+    return true() if get_settings().enable_system_tasks else or_(tasks.c.task_type == "manual", for_a_person())
 
 
 def kind_of(row: Any) -> str:
     if row.enrollment_id or row.source == "cadence":
         return "sequence"
-    return "suggested" if row.task_type == "system" else "task"
+    if row.task_type != "system" or (row.source == TASK_SOURCE and row.recommended_action in FOR_A_PERSON):
+        return "task"
+    return "suggested"
 
 
 def base_query() -> Select:

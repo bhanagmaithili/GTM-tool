@@ -120,3 +120,29 @@ async def test_auto_generated_tasks_come_back_as_suggestions_when_they_are_switc
     items = (await api.get("/api/v2/tasks/queue?tz=UTC&kind=suggested", headers=bearer(token_for(me, "ae")))).json()["items"]
 
     assert [(item["id"], item["kind"], item["recommended_action"]) for item in items] == [(str(suggested), "suggested", "add_contact")]
+
+
+async def test_what_the_agents_and_the_migration_leave_for_a_person_lists_as_a_task_and_old_auto_generated_ones_stay_hidden(api, db_session):
+    me = await make_user(db_session, role="ae")
+    deal = await make_deal(db_session, None)
+    prospect = await make_prospect(db_session, await make_account(db_session, name="Left Co"))
+    now = utc_now_naive()
+    left = {"task_type": "system", "source": "outreach", "assigned_to_id": me, "due_at": now}
+    promised = await _task(db_session, "Send the ROI", recommended_action="deal_commitment", entity_type="deal", entity_id=deal, **left)
+    personally = await _task(db_session, "Follow up personally: Ada", recommended_action="follow_up_personally", entity_type="contact", entity_id=prospect, **left)
+    await _task(db_session, "Start campaign for Left Co", recommended_action="start_campaign", entity_type="contact", entity_id=prospect, **left)
+    await _task(db_session, "Revisit a row with no account", recommended_action="revisit_agency_account", entity_type="sourcing_account", entity_id=prospect, **left)
+    await _task(db_session, "Add a champion", task_type="system", source="ai_emitter", recommended_action="add_contact", entity_type="deal", entity_id=deal, assigned_to_id=me, due_at=now)
+    token = bearer(token_for(me, "ae"))
+
+    items = (await api.get("/api/v2/tasks/queue?tz=UTC", headers=token)).json()["items"]
+    tasks_only = (await api.get("/api/v2/tasks/queue?tz=UTC&kind=task", headers=token)).json()["items"]
+    on_deal = (await api.get(f"/api/v2/tasks?entity_type=deal&entity_id={deal}", headers=token)).json()
+    day = (await api.get("/api/v2/my-day?tz=UTC", headers=token)).json()
+
+    wanted = {str(promised), str(personally)}
+    assert {item["id"] for item in items} == wanted and {item["id"] for item in tasks_only} == wanted
+    assert {item["kind"] for item in items} == {"task"} and {item["recommended_action"] for item in items} == {None}
+    assert [row["id"] for row in on_deal] == [str(promised)]
+    assert {task["id"] for task in day["tasks"]} == wanted
+    assert (await api.get("/api/v2/my-day/count?tz=UTC", headers=token)).json()["due_now"] == 2
