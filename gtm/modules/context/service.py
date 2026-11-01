@@ -182,6 +182,15 @@ async def _build(session: AsyncSession, company: AccountRecord | None, contact: 
     }
 
 
+async def research_of(session: AsyncSession, company_id: uuid.UUID, deal_id: uuid.UUID | None, now: datetime) -> dict[str, Any] | None:
+    """Just what the agents found about the account: the Sourcing Qualifier's research, the Intent agent's signals and the events."""
+    company = await session.get(AccountRecord, company_id)
+    if company is None or company.deleted_at is not None:
+        return None
+    deal = await session.get(DealRecord, deal_id) if deal_id else None
+    return {"account": await _account(session, company), "signals": await _signals(session, company, None, deal, now), "events": await _events(session, company.id)}
+
+
 async def for_contact(session: AsyncSession, contact_id: uuid.UUID, now: datetime) -> dict[str, Any] | None:
     contact = await session.get(ProspectRecord, contact_id)
     if contact is None:
