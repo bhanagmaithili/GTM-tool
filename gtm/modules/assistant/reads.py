@@ -10,14 +10,19 @@ from gtm.modules.accounts import service as accounts
 from gtm.modules.accounts.repo import AccountFilters
 from gtm.modules.assistant import lookup
 from gtm.modules.assistant.toolkit import Tool, ToolContext, Verbatim
+from gtm.modules.dealcycle import views as deal_cycle
+from gtm.modules.dealcycle.vocabulary import OPEN
 from gtm.modules.deals import board, files, record
 from gtm.modules.deals import stages as deal_stages
 from gtm.modules.deals.filters import DealFilters
+from gtm.modules.intent import alerts as intent_alerts
 from gtm.modules.meetings import api as meetings
+from gtm.modules.prospects import intel
 from gtm.modules.prospects import service as prospects
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.timeline import api as timeline
 from gtm.platform.pagination import PageParams
+from gtm.platform.types import utc_now_naive
 
 Kind = Literal["account", "prospect", "deal", "meeting"]
 
@@ -78,8 +83,8 @@ async def find_records(ctx: ToolContext, p: FindParams) -> dict[str, Any]:
 def _deal_row(ctx: ToolContext, d: Any, settings: Any) -> dict[str, Any]:
     return {
         "name": d.name, "url": ctx.ref("deal", d.id, d.name), "account": d.account.name if d.account else None, "stage": settings.label(d.stage),
-        "value": d.value, "currency": d.currency, "ae": _name(d.owner), "sdr": _name(d.sdr), "close": d.close_date_est,
-        "days_in_stage": d.days_in_stage, "stalled": d.stalled or None, "next_step": _clip(d.next_step, 160), "next_step_due": d.next_step_due_at,
+        "value": d.value, "currency": d.currency, "ae": _name(d.owner), "sdr": _name(d.sdr), "date_of_meeting": d.close_date_est, "close_date": d.close_date,
+        "days_in_stage": d.days_in_stage, "over_stage_limit": d.stalled or None, "next_step": _clip(d.next_step, 160), "next_step_due": d.next_step_due_at,
         "last_touch": d.engagement.last_touch_at if d.engagement else None, "forecast": d.forecast_category, "meddpicc": d.meddpicc_score,
         "engagement": f"{d.engagement.label}: {d.engagement.reason}" if d.engagement else None,
     }  # fmt: skip
@@ -90,8 +95,8 @@ class DealListParams(BaseModel):
     stages: list[str] = Field(default_factory=list, description="Stage names or ids; empty means every open stage.")
     include_closed: bool = Field(False, description="Include won, lost and other closed deals.")
     needs_attention: bool = Field(False, description="No next step, an overdue one, no contact, or no touch in 14 days.")
-    stalled: bool = Field(False, description="Past the stage's stall limit.")
-    closing: Literal["overdue", "this_week", "next_30", "missing"] | None = Field(None, description="Filter by expected close date.")
+    over_stage_limit: bool = Field(False, description="Longer in its stage than the limit set for it.")
+    closing: Literal["overdue", "this_week", "next_30", "missing"] | None = Field(None, description="Filter by date of meeting.")
     quiet_for: Literal["7d", "14d", "30d", "none"] | None = Field(None, description="No touch for 7+, 14+, 30+ days, or never touched.")
     query: str | None = Field(None, description="Deal or account name.")
     sort: Literal["value", "close", "stage_age", "quiet"] = "value"
@@ -103,7 +108,7 @@ async def list_deals(ctx: ToolContext, p: DealListParams) -> dict[str, Any]:
     settings = await deal_stages.load(ctx.session)
     wanted = await lookup.stages(ctx.session, p.stages)
     filters = DealFilters(q=p.query, stages=wanted, close=(p.closing,) if p.closing else (), activity=(p.quiet_for,) if p.quiet_for else (),
-                          needs_attention=p.needs_attention, stalled=p.stalled)  # fmt: skip
+                          needs_attention=p.needs_attention, stalled=p.over_stage_limit)  # fmt: skip
     items = (await board.board(ctx.session, filters, ctx.tz)).items
     if who is not None:
         items = [d for d in items if (d.owner and d.owner.id == who) or (d.sdr and d.sdr.id == who)]
@@ -111,7 +116,7 @@ async def list_deals(ctx: ToolContext, p: DealListParams) -> dict[str, Any]:
         items = [d for d in items if d.stage not in settings.closed_ids]
     keys = {
         "value": lambda d: -(d.value or 0),
-        "close": lambda d: str(d.close_date_est or "9999"),
+        "close": lambda d: str(d.close_date or "9999"),
         "stage_age": lambda d: -(d.days_in_stage or 0),
         "quiet": lambda d: str((d.engagement.last_touch_at if d.engagement else None) or ""),
     }
@@ -124,6 +129,31 @@ async def list_deals(ctx: ToolContext, p: DealListParams) -> dict[str, Any]:
 
 class DealParams(BaseModel):
     deal_id: uuid.UUID
+
+
+def _gaps(assessment: dict[str, Any]) -> list[str]:
+    """The gaps the agent wrote, without its scores: the deal's own MEDDPICC levels stay the only ones Zippy sees."""
+    scored = assessment.get("meddpicc")
+    return [f"{key.replace('_', ' ')}: {item['gap']}" for key, item in scored.items() if isinstance(item, dict) and item.get("gap")] if isinstance(scored, dict) else []
+
+
+async def _deal_assistant(ctx: ToolContext, deal_id: uuid.UUID) -> dict[str, Any]:
+    """The Deal cycle tab's own read, so Zippy can't contradict it. Results drop empty values, so what's unwritten is named."""
+    view = await deal_cycle.deal_view(ctx.session, ctx.actor, deal_id, utc_now_naive())
+    assessment = view.assessment or {}
+    learned, gaps = assessment.get("learned"), _gaps(assessment)
+    return {
+        "note": view.note, "note_at": view.note_at, "learned": learned, "gaps": gaps, "assessed_at": view.assessed_at, "highlights": view.highlights, "brief_at": view.brief_at,
+        "open_commitments": [{"who": c.owner, "side": c.owner_side, "text": c.text, "due": c.due_at, "overdue": c.overdue or None} for c in view.commitments if c.status == OPEN] or "None on record.",
+        "not_written_yet": [label for label, value in (("deal note", view.note), ("what was learned", learned), ("gaps", gaps), ("brief highlights", view.highlights)) if not value],
+    }  # fmt: skip
+
+
+async def _high_intent_alert(ctx: ToolContext, deal_id: uuid.UUID) -> dict[str, Any] | str:
+    alert = await intent_alerts.newest_open(ctx.session, deal_id, utc_now_naive().date())
+    if alert is None:
+        return "None open."
+    return {"title": alert.title, "kind": alert.kind, "why_now": alert.why_now, "next_step": alert.suggested_next_step, "raised": alert.created_at}
 
 
 async def get_deal(ctx: ToolContext, p: DealParams) -> dict[str, Any]:
@@ -142,7 +172,8 @@ async def get_deal(ctx: ToolContext, p: DealParams) -> dict[str, Any]:
         email_threads=[{"subject": t.subject, "latest": t.latest_at, "messages": len(t.messages)} for t in threads[:6]],
         documents=[doc.filename for doc in docs[:10]],
     )  # fmt: skip
-    return out
+    # First, as a long result is cut from the end.
+    return {"deal_assistant": await _deal_assistant(ctx, p.deal_id), "high_intent_alert": await _high_intent_alert(ctx, p.deal_id), **out}
 
 
 # ── Accounts and prospects ────────────────────────────────────────────────────
@@ -176,11 +207,14 @@ class ProspectParams(BaseModel):
 async def get_prospect(ctx: ToolContext, p: ProspectParams) -> dict[str, Any]:
     x = await prospects.get_prospect(ctx.session, p.prospect_id)
     events = await timeline.get_prospect_timeline(p.prospect_id, ctx.session, ctx.actor, cursor=None, limit=12)
-    out = x.model_dump(mode="json", exclude={"version", "provenance", "domain_mismatch", "additional_phones", "first_name", "last_name"})
+    # persona is the old keyword guess, and lane, opens and verified come from before the agents. buying_role and email_sendable say it now.
+    out = x.model_dump(mode="json", exclude={"version", "provenance", "domain_mismatch", "additional_phones", "first_name", "last_name", "persona", "outreach_lane", "email_opens", "email_verified", "instantly_status", "conversation_starter", "talking_points", "personalization_notes"})
     out.update(
         url=ctx.ref("prospect", x.id, x.name), ae=_name(x.owner), sdr=_name(x.sdr), owner=None,
         account={"name": x.account.name, "url": ctx.ref("account", x.account.id, x.account.name)} if x.account else None,
         recent=await _events(events.items, ctx),
+        agents_on_the_account=(await intel.for_prospect(ctx.session, await prospects.load(ctx.session, x.id), utc_now_naive())).model_dump(mode="json"),
+        older_research_may_be_out_of_date={"opener": x.conversation_starter, "talking_points": x.talking_points, "notes": x.personalization_notes},
     )  # fmt: skip
     return out
 
@@ -278,15 +312,16 @@ TOOLS = [
     Tool("find_records", "Find accounts, prospects, deals and meetings by name, domain, email or title. Call this first whenever the "
          "user names a company, person, deal or meeting you don't have a link for.", FindParams, find_records, "Searching the CRM",
          lambda p: f"Searched for “{p.query}”"),
-    Tool("list_deals", "List deals with the pipeline's own filters (owner, stage, stalled, needing attention, closing window, quiet). Use for "
+    Tool("list_deals", "List deals with the pipeline's own filters (owner, stage, over its stage limit, needing attention, closing window, quiet). Use for "
          "pipeline questions about many deals.", DealListParams, list_deals, "Looking at deals", lambda p: "Looked at deals"),
-    Tool("get_deal", "Everything about one deal: stage, value, close date, next step, MEDDPICC with evidence, stakeholders, recent "
-         "activity, email threads and documents. Use before advising on, summarising or changing a deal.", DealParams, get_deal,
+    Tool("get_deal", "Everything about one deal: what the agents wrote (deal note, what was learned, gaps, open commitments, brief highlights, "
+         "the open High intent alert), stage, value, close date, next step, MEDDPICC with evidence, stakeholders, recent activity, email threads "
+         "and documents. Use before advising on, summarising or changing a deal.", DealParams, get_deal,
          "Reading a deal", lambda p: "Read the deal"),
     Tool("get_account", "Everything about one account: firmographics, status, owners, intent and journey, research, its prospects, "
          "deals and recent activity.", AccountParams, get_account, "Reading an account", lambda p: "Read the account"),
-    Tool("get_prospect", "Everything about one prospect: title, status, persona, sequence, calls and dispositions, follow-up, talking "
-         "points and recent touches.", ProspectParams, get_prospect, "Reading a prospect", lambda p: "Read the prospect"),
+    Tool("get_prospect", "Everything about one prospect: title, status, buying role, why prospecting picked them, whether campaigns can email them, calls and dispositions, "
+         "follow-up, what the agents say about the account, older research and recent touches.", ProspectParams, get_prospect, "Reading a prospect", lambda p: "Read the prospect"),
     Tool("list_accounts", "List accounts by owner, status, intent or how recently the team touched them.", AccountListParams, list_accounts,
          "Looking at accounts", lambda p: "Looked at accounts"),
     Tool("list_prospects", "List prospects by owner, status, follow-up due, never called, sequence status or account.", ProspectListParams,

@@ -25,7 +25,7 @@ type?: string[];
  */
 level?: string[];
 /**
- * review: no account or no deal.
+ * missing: a brief should come and hasn't. review: no account or no deal.
  */
 prep?: 'ready' | 'missing' | 'review' | null;
 /**

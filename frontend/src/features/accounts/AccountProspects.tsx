@@ -1,10 +1,9 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { ListPlus, UserSearch } from "lucide-react";
+import { ListPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { canAssignProspect, canEditProspect, canFindPeople } from "@/features/prospects/access";
-import { FindPeopleSheet } from "@/features/prospects/FindPeopleSheet";
+import { canAssignProspect, canEditProspect } from "@/features/prospects/access";
 import { ProspectBulkBar } from "@/features/prospects/ProspectBulkBar";
 import { prospectColumns } from "@/features/prospects/prospectColumns";
 import { ProspectStatusDialog } from "@/features/prospects/ProspectStatusDialog";
@@ -28,7 +27,7 @@ interface Props {
   onSequence?: () => void;
 }
 
-/** Everyone at the account, including role mailboxes the main list hides: pick some to sequence, assign or enrich, or find more. */
+/** Everyone at the account, including role mailboxes the main list hides: pick some to sequence or assign. */
 export function AccountProspects({ account, onSequence }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -36,7 +35,6 @@ export function AccountProspects({ account, onSequence }: Props) {
   const { data: me } = useMe();
   const [offset, setOffset] = useState(0);
   const [statusFor, setStatusFor] = useState<ProspectListItem | null>(null);
-  const [finding, setFinding] = useState(false);
   const { data: options } = useGetProspectOptions({ query: { staleTime: FIVE_MINUTES } });
   const { data: team } = useListTeamMembers({ query: { staleTime: FIVE_MINUTES } });
   const filters = useMemo(() => ({ account_id: account.id }), [account.id]);
@@ -72,11 +70,6 @@ export function AccountProspects({ account, onSequence }: Props) {
               <ListPlus /> Add everyone to a sequence
             </Button>
           ) : null}
-          {canFindPeople(me) ? (
-            <Button size="sm" variant="primary" onClick={() => setFinding(true)}>
-              <UserSearch /> Find people
-            </Button>
-          ) : null}
         </div>
       </div>
       {selection.canSelectAll || selection.isAll ? (
@@ -101,8 +94,7 @@ export function AccountProspects({ account, onSequence }: Props) {
           empty={
             <EmptyState
               title="No prospects at this account yet"
-              description="Find the right people here: search by title or seniority, then add the ones worth working."
-              action={canFindPeople(me) ? <Button onClick={() => setFinding(true)}>Find people</Button> : undefined}
+              description="Prospecting 1 finds the right people when an account joins the backlog."
             />
           }
         />
@@ -110,7 +102,6 @@ export function AccountProspects({ account, onSequence }: Props) {
       </div>
       <ProspectBulkBar selection={selection} options={options} team={team} me={me} />
       {statusFor ? <ProspectStatusDialog prospect={statusFor} options={options?.statuses} open onOpenChange={(open) => !open && setStatusFor(null)} /> : null}
-      {finding ? <FindPeopleSheet open onOpenChange={setFinding} account={account} /> : null}
     </div>
   );
 }

@@ -24,6 +24,7 @@ from gtm.modules.mailboxes.schemas import (
 )
 from gtm.modules.meetings.repo import internal_domains
 from gtm.platform.auth import Actor
+from gtm.platform.domains import is_test_prospect
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
 
@@ -120,7 +121,7 @@ async def normalized(session: AsyncSession, raw: str) -> str:
     if not (_ADDRESS.match(value) or _DOMAIN.match(value)):
         raise Unprocessable("Enter an email address (someone@firm.com) or a domain (firm.com).")
     domain = value.rpartition("@")[2]
-    if any(domain == d or domain.endswith(f".{d}") for d in await internal_domains(session)):
+    if not is_test_prospect(value) and any(domain == d or domain.endswith(f".{d}") for d in await internal_domains(session)):
         raise Unprocessable("Email between teammates is never logged anyway.")
     return value
 

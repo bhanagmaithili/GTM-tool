@@ -53,6 +53,7 @@ async def run(session: AsyncSession, google: Workspace, gmail: Gmail, tokens: To
     await _safely(session, "held_by_hand", lambda: committed(stages.scan_held_by_hand(session, started_at, now)), results)
     await _safely(session, "lost", lambda: committed(stages.scan_lost(session, started_at, now)), results)
     await _safely(session, "reminders", lambda: committed(commitments.write_due_reminders(session, now)), results)
+    await _safely(session, "pricing_release", lambda: drafts.release_false_pricing(session, now), results)
     await _safely(session, "calendar", lambda: calendar.process_pending(session, google, now), results)
     await _safely(session, "watch", lambda: momentum.daily_watch(session, now), results)
     await _safely(session, "documents", lambda: documents.make_pending(session, google, render, now), results)

@@ -4,11 +4,20 @@ import { etaText, fileSlug, importErrors, importPercent, importState } from "./i
 
 describe("import progress", () => {
   it("names each import status", () => {
-    expect(importState({ status: "awaiting_confirmation" })).toBe("review");
-    expect(importState({ status: "processing" })).toBe("running");
-    expect(importState({ status: "pending" })).toBe("running");
-    expect(importState({ status: "cancelled" })).toBe("kept");
-    expect(importState({ status: "completed" })).toBe("done");
+    const updated_at = new Date().toISOString();
+    expect(importState({ status: "awaiting_confirmation", updated_at })).toBe("kept");
+    expect(importState({ status: "processing", updated_at })).toBe("running");
+    expect(importState({ status: "pending", updated_at })).toBe("running");
+    expect(importState({ status: "cancelled", updated_at })).toBe("kept");
+    expect(importState({ status: "completed", updated_at })).toBe("done");
+  });
+
+  it("calls an import that stopped moving failed, rather than saving forever", () => {
+    const now = Date.parse("2026-11-01T12:00:00Z");
+    expect(importState({ status: "pending", updated_at: "2026-10-27T09:00:00Z" }, now)).toBe("failed");
+    expect(importState({ status: "processing", updated_at: "2026-11-01T11:30:00Z" }, now)).toBe("running");
+    // A finished one stays finished however old it is.
+    expect(importState({ status: "completed", updated_at: "2026-01-01T09:00:00Z" }, now)).toBe("done");
   });
 
   it("works out progress and time left", () => {

@@ -112,7 +112,7 @@ export function AccountsPage() {
       action={<Button onClick={() => update({ mine: false })}>Show all accounts</Button>}
     />
   ) : (
-    <EmptyState title="No accounts yet" description="Add one by hand, import a file of target companies, or find companies that fit." />
+    <EmptyState title="No accounts yet" description="Add one by hand or import a file. Accounts Annie approves in Sales Sourcing land here once assigned." />
   );
 
   return (

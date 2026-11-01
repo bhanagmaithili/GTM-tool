@@ -7,6 +7,6 @@
 import type { MeetingDetailAccountResearchAnyOf } from './meetingDetailAccountResearchAnyOf';
 
 /**
- * The account's cached research: ICP analysis, intent, Hunter, competitors, news.
+ * The account's older cached research: ICP analysis, intent, competitors, news.
  */
 export type MeetingDetailAccountResearch = MeetingDetailAccountResearchAnyOf | null;

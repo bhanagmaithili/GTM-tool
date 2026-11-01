@@ -21,7 +21,6 @@ class AccountListItem(BaseModel):
     headquarters: str | None
     employee_count: int | None
     funding_stage: str | None
-    icp_score: int | None
     icp_tier: str | None
     account_status: str | None
     disposition: str | None
@@ -37,7 +36,13 @@ class AccountListItem(BaseModel):
     enriched_at: UtcDatetime | None
     created_at: UtcDatetime
     updated_at: UtcDatetime
-    intent_score: int | None = Field(description="Recotap's intent score, 1-100; None until Recotap scores the account.")
+    icp_score: int | None = Field(description="The old scorer's fit, 0-100. Sourcing 1's fit is sourcing_fit.")
+    sourcing_tier: str | None = Field(description="Sourcing 1's tier, A, B or C, from its latest run on the account.")
+    sourcing_fit: int | None = Field(description="Sourcing 1's ICP fit, 0-10.")
+    agent_intent_score: int | None = Field(description="Intent 1's latest score, 0-10; 6 or more is high intent. None until it has checked the account.")
+    agent_intent_trend: str | None
+    high_intent_title: str | None = Field(description="The open high-intent alert on the account, if there is one.")
+    intent_score: int | None = Field(description="Recotap's intent score, 1-100: one input to Intent 1, not its answer. None until Recotap scores the account.")
     intent: Literal["hot", "warm", "cold"] | None
     journey_stage: str | None = Field(description="Recotap journey stage (a live deal's stage first).")
     last_touch_at: UtcDatetime | None = Field(description="The team's latest call, email, LinkedIn or WhatsApp touch or meeting.")
@@ -64,6 +69,9 @@ class AccountSummary(BaseModel):
     researched: int = Field(description="The AI research has run on them.")
     target: int = Field(description="Verdict Target: the research's, else the imported file's.")
     watch: int = Field(description="Verdict Watch.")
+    tier_a: int = Field(description="Sourcing 1 put them in tier A.")
+    tier_b: int = Field(description="Sourcing 1 put them in tier B.")
+    intent_high: int = Field(description="Intent 1's latest score is 6 or more.")
 
 
 class AccountDetail(AccountListItem):
@@ -155,7 +163,7 @@ class CommitteeMember(BaseModel):
 
 
 class CommitteeRole(BaseModel):
-    """One buying role from the workspace's persona picklist, with the account's prospects in it."""
+    """One buying role, as Prospecting 1 sets it or else from the persona picklist, with the account's prospects in it."""
 
     persona: str
     label: str
@@ -174,7 +182,7 @@ class Relationship(BaseModel):
 class AccountEngagement(BaseModel):
     engagement: EngagementDetail = Field(description="How it's going: the same model as the board and the deal.")
     committee: list[CommitteeRole]
-    missing_roles: list[str] = Field(description="Buying roles with nobody in them yet.")
+    missing_roles: list[str] = Field(description="The roles every account needs, an economic buyer and a champion, with nobody in them yet.")
     prospects: int
     untouched: int = Field(description="Prospects nobody on our side has emailed, called, messaged or met yet.")
     relationships: list[Relationship]
@@ -198,29 +206,35 @@ class RecotapIntent(BaseModel):
     sample: bool = Field(description="Generated sandbox data, not Recotap's.")
 
 
-class NewsSignal(BaseModel):
+class IntentSignalNote(BaseModel):
+    """One thing seen about the company: by Intent 1, or by the sweep and Sales Navigator that feed it."""
+
     id: uuid.UUID
-    kind: str
+    polarity: str
     source: str
-    title: str
+    type: str | None
+    detail: str | None
+    date: str | None
     url: str | None
-    summary: str | None
-    published_at: UtcDatetime
+    strength: str | None
 
 
-class ResearchSignal(BaseModel):
-    label: str
-    detail: str
+class IntentAlertNote(BaseModel):
+    title: str
+    kind: str | None
+    why_now: str | None
+    next_step: str | None
 
 
-class ResearchSignals(BaseModel):
-    """What the ICP research (web search and Claude) found for and against buying now."""
+class AgentIntent(BaseModel):
+    """Intent 1's read of the account."""
 
-    positive: list[ResearchSignal]
-    negative: list[ResearchSignal]
-    classification: str | None
-    confidence: str | None
-    evidence: str | None
+    score: int | None = Field(description="0-10; None until it has scored the account.")
+    trend: str | None
+    checked_at: UtcDatetime | None
+    high: bool = Field(description="A score of 6 or more.")
+    alert: IntentAlertNote | None = Field(description="The open high-intent alert, if there is one.")
+    signals: list[IntentSignalNote]
 
 
 class WarmIntroPerson(BaseModel):
@@ -244,7 +258,6 @@ class WarmIntro(BaseModel):
 
 
 class AccountSignals(BaseModel):
-    recotap: RecotapIntent | None
-    news: list[NewsSignal]
-    research: ResearchSignals | None
+    intent: AgentIntent | None
+    recotap: RecotapIntent | None = Field(description="An input to Intent 1, not its answer.")
     warm_intros: list[WarmIntro]

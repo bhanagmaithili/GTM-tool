@@ -1,4 +1,4 @@
-"""Prospecting: finding companies, adding them as accounts, and enriching accounts."""
+"""Company lookups are retired on the API; what stays is the old run code and the Apollo client people search still uses."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -9,63 +9,34 @@ from sqlalchemy import text
 
 from gtm.integrations.apollo import ApolloClient, ApolloError
 from gtm.modules.prospecting import service
-from gtm.modules.prospecting.models import EnrichmentRun
-from gtm.modules.prospecting.sources import CompanyFacts, DemoSource, get_source
+from gtm.modules.prospecting.sources import CompanyFacts, get_source
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
 from tests.gtm.factories import bearer, make_account, make_user, token_for
 
 
-async def test_search_marks_companies_already_in_the_crm(api, db_session):
+async def test_finding_and_enriching_companies_is_refused_and_spends_nothing(api, db_session, monkeypatch):
+    """Sourcing 1 and Prospecting 1 do this now, so a tab left open can't start a lookup or spend a credit."""
+    def no_provider():
+        raise AssertionError("No route may reach a provider.")
+
+    monkeypatch.setattr("gtm.modules.prospecting.sources.get_source", no_provider)
     admin = await make_user(db_session, role="admin")
-    first_page, _ = await DemoSource().search(service.CompanyCriteria(keywords=("payroll",)))
-    existing = await make_account(db_session, name="Existing", domain=first_page[0].domain)
+    account = await make_account(db_session, name="Moved Co")
+    token = bearer(token_for(admin, "admin"))
 
-    response = await api.post(
-        "/api/v2/prospecting/companies/search", json={"keywords": ["payroll"]}, headers=bearer(token_for(admin, "admin"))
-    )
+    for path, body in (
+        ("companies/search", {"keywords": ["payroll"]}),
+        ("companies", {"companies": [{"name": "Fresh Co", "domain": "fresh.example"}]}),
+        (f"accounts/{account}/enrichment-runs", None),
+        ("enrichment-runs", {"account_ids": [str(account)]}),
+    ):
+        response = await api.post(f"/api/v2/prospecting/{path}", json=body, headers=token)
+        assert response.status_code == 410, path
+        assert "agents" in response.json()["detail"]
 
-    body = response.json()
-    assert response.status_code == 200
-    assert body["source"] == {"name": "demo", "is_demo": True}
-    assert body["items"][0]["account_id"] == str(existing)
-    assert all(item["account_id"] is None for item in body["items"][1:])
-
-
-async def test_finding_and_adding_companies_is_for_admins(api, db_session):
-    rep = await make_user(db_session, role="ae")
-
-    response = await api.post("/api/v2/prospecting/companies/search", json={}, headers=bearer(token_for(rep)))
-
-    assert response.status_code == 403
-
-
-async def test_adding_companies_creates_accounts_once_and_enriches_them(api, db_session):
-    admin = await make_user(db_session, role="admin")
-    await make_account(db_session, name="Taken", domain="taken.example")
-    payload = {
-        "companies": [
-            {"name": "Fresh Co", "domain": "https://www.Fresh.example/about"},
-            {"name": "Fresh Co again", "domain": "fresh.example"},
-            {"name": "Taken", "domain": "taken.example"},
-        ]
-    }
-
-    response = await api.post("/api/v2/prospecting/companies", json=payload, headers=bearer(token_for(admin, "admin")))
-
-    body = response.json()
-    assert response.status_code == 201
-    assert body["created"] == 1 and body["skipped_existing"] == 2
-    account = (await db_session.execute(
-        text("SELECT name, domain, sourcing_batch_id, industry, icp_tier FROM companies WHERE id = :id"),
-        {"id": body["account_ids"][0]},
-    )).one()  # fmt: skip
-    assert (account.name, account.domain) == ("Fresh Co", "fresh.example")
-    assert account.sourcing_batch_id is not None
-    # The demo enrichment ran after the response and scored the account.
-    assert account.industry and account.icp_tier
-    run = (await api.get(f"/api/v2/prospecting/enrichment-runs/{body['enrichment_run_ids'][0]}", headers=bearer(token_for(admin, "admin")))).json()
-    assert run["status"] == "succeeded" and "industry" in run["fields_updated"]
+    assert await db_session.scalar(text("SELECT count(*) FROM enrichment_runs WHERE account_id = :a"), {"a": account}) == 0
+    assert await db_session.scalar(text("SELECT count(*) FROM companies WHERE domain = 'fresh.example'")) == 0
 
 
 class FixedSource:
@@ -164,48 +135,3 @@ async def test_apollo_errors_become_readable_messages():
     async with ApolloClient("k", transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(ApolloError, match="rate limit"):
             await client.enrich_organization("acme.com")
-
-
-async def test_bulk_enrichment_queues_only_accounts_you_can_edit_once(api, db_session):
-    sdr = await make_user(db_session, role="sdr")
-    mine = await make_account(db_session, name="Mine", sdr_id=sdr)
-    theirs = await make_account(db_session, name="Theirs")
-    token = token_for(sdr, "sdr")
-
-    first = await api.post(
-        "/api/v2/prospecting/enrichment-runs", json={"account_ids": [str(mine), str(theirs), str(mine)]}, headers=bearer(token)
-    )
-
-    assert first.status_code == 202
-    assert first.json()["queued"] == 1 and first.json()["skipped"] == 1  # duplicates count once
-    # The demo source ran in the background: the account is enriched and leaves the "not enriched" view.
-    unenriched = (await api.get("/api/v2/accounts?enriched=false&origin=all&limit=200", headers=bearer(token))).json()
-    assert str(mine) not in {item["id"] for item in unenriched["items"]}
-    assert str(theirs) in {item["id"] for item in unenriched["items"]}
-
-
-async def test_enriching_an_account_again_while_it_runs_spends_no_second_credit(api, db_session):
-    sdr = await make_user(db_session, role="sdr")
-    account = await make_account(db_session, sdr_id=sdr)
-    under_way = EnrichmentRun(account_id=account, status="queued", source="demo", fields_updated=[])
-    db_session.add(under_way)
-    await db_session.flush()
-
-    again = await api.post(f"/api/v2/prospecting/accounts/{account}/enrichment-runs", headers=bearer(token_for(sdr, "sdr")))
-
-    assert again.status_code == 202 and again.json()["id"] == str(under_way.id)
-    runs = await db_session.scalar(text("SELECT count(*) FROM enrichment_runs WHERE account_id = :a"), {"a": account})
-    assert runs == 1
-
-
-async def test_bulk_enrichment_skips_accounts_already_enriching(api, db_session):
-    admin = await make_user(db_session, role="admin")
-    account = await make_account(db_session)
-    actor = Actor(user_id=admin, email="admin@beacon.li", name="Admin", role="admin")
-    await service.queue_enrichment(db_session, actor, account, DemoSource())
-
-    response = await api.post(
-        "/api/v2/prospecting/enrichment-runs", json={"account_ids": [str(account)]}, headers=bearer(token_for(admin, "admin"))
-    )
-
-    assert response.json() == {"queued": 0, "skipped": 1, "run_ids": []}

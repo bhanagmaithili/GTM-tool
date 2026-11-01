@@ -33,6 +33,9 @@ const LANE: Record<string, TagColor> = {
 // The research's verdict (or the imported file's).
 const VERDICT: Record<string, TagColor> = { target: "green", watch: "amber", exclude: "gray" };
 
+// Intent 1's score: 6 or more is high intent.
+export const agentIntentColor = (score: number): TagColor => (score >= 6 ? "red" : "blue");
+
 // Recotap's read of buying intent.
 const INTENT: Record<string, TagColor> = { hot: "red", warm: "amber", cold: "blue" };
 export const INTENT_LABELS: Record<string, string> = { hot: "Hot", warm: "Warm", cold: "Cold" };

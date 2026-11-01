@@ -15,6 +15,21 @@ async def _board(api, token, query=""):
     return {item["id"]: item for item in body["items"]}, body["summary"]
 
 
+async def test_close_date_passed_reads_the_real_close_date_on_open_deals(api, db_session):
+    token = token_for(await make_user(db_session, role="ae"))
+    account = await make_account(db_session, name="Dates Co")
+    yesterday = utc_now_naive().date() - timedelta(days=1)
+    await make_deal(db_session, account, stage="demo_done", close_date_est=yesterday)
+    passed = await make_deal(db_session, account, stage="demo_done", close_date=yesterday)
+    await make_deal(db_session, account, stage="demo_done", close_date=yesterday + timedelta(days=30))
+    await make_deal(db_session, account, stage="closed_won", close_date=yesterday)
+
+    _, summary = await _board(api, token, f"&account_id={account}")
+    items, _ = await _board(api, token, f"&account_id={account}&close_passed=true")
+
+    assert summary["overdue_close"] == 1 and set(items) == {str(passed)}
+
+
 async def test_the_board_shows_live_deals_and_weighs_the_funnel_per_currency(api, db_session):
     rep = await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Funnel Co")
@@ -73,7 +88,7 @@ async def test_filters_follow_the_classic_rules(api, db_session):
 async def test_the_record_carries_meddpicc_evidence_stakeholders_and_the_stage_journey(api, db_session):
     rep = await make_user(db_session, role="ae", name="Ana AE")
     account = await make_account(db_session)
-    champion = await make_prospect(db_session, account, first_name="Cam", last_name="Pion", title="Head of PS", persona="champion")
+    champion = await make_prospect(db_session, account, first_name="Cam", last_name="Pion", title="Head of PS", persona="technical_evaluator", buying_role="champion")
     entered = utc_now_naive() - timedelta(days=5)
     deal = await make_deal(
         db_session,
@@ -102,7 +117,7 @@ async def test_the_record_carries_meddpicc_evidence_stakeholders_and_the_stage_j
     assert dims["metrics"]["flag"] == "green" and dims["metrics"]["notes"] == "Saves 2 FTEs"
     assert dims["champion"]["flag"] == "yellow" and dims["champion"]["ai_reason"] == "Named in two calls"
     assert body["meddpicc"]["forecast_category"] == "pipeline" and "Economic Buyer" in body["meddpicc"]["blockers"]
-    assert body["stakeholders"] == [{"id": str(champion), "name": "Cam Pion", "title": "Head of PS", "email": body["stakeholders"][0]["email"], "persona": "champion", "role": "champion"}]
+    assert body["stakeholders"] == [{"id": str(champion), "name": "Cam Pion", "title": "Head of PS", "email": body["stakeholders"][0]["email"], "persona": "technical_evaluator", "buying_role": "champion", "role": "champion"}]
     assert [v["stage"] for v in body["journey"]] == ["demo_done", "closed_lost"]
     assert body["journey"][0]["left_at"] == body["journey"][1]["entered_at"] and body["journey"][1]["by"]["name"] == "Ana AE"
     assert (body["close_reason"], body["close_reason_detail"]) == ("pricing", "Went with a cheaper tool")

@@ -2,7 +2,7 @@
  * Bridge to the classic /api/v1 account endpoints the rebuilt Accounts pages
  * still need: imports (upload, progress, the TAL review), adding accounts by
  * hand, domains and merges, the data-health queue, Recotap, events, notes,
- * research, Instantly, deletes and bulk owner changes from a file. Imports are
+ * Instantly, deletes and bulk owner changes from a file. Imports are
  * listed here too, because the classic server works out their progress, ETA
  * and verdict counts. Each function goes when its endpoint moves to /api/v2
  * (docs/rewrite/PLAN.md §7.2).
@@ -43,11 +43,7 @@ export interface ImportBatch {
 
 const inUtc = (batch: ImportBatch): ImportBatch => ({ ...batch, created_at: utc(batch.created_at), updated_at: utc(batch.updated_at) });
 
-/**
- * A CSV or XLSX of target companies. The server skips accounts it already has,
- * then researches the new ones with Apollo, Hunter and Claude (credits), unless
- * the file's TAL verdicts need a go-ahead first.
- */
+/** A CSV or XLSX of target companies. The server skips accounts it already has and saves the new ones, with no research or lookups. */
 export function uploadAccounts(file: File, origin?: Origin) {
   const body = new FormData();
   body.append("file", file);
@@ -56,16 +52,6 @@ export function uploadAccounts(file: File, origin?: Origin) {
 
 export function listImports(origin?: Origin, limit = 30) {
   return apiFetch<ImportBatch[]>(`/api/v1/account-sourcing/batches?limit=${limit}&${withOrigin(origin)}`).then((batches) => batches.map(inUtc));
-}
-
-/** Research the whole import although some rows aren't Target verdicts (spends credits). */
-export function confirmImport(batchId: string) {
-  return apiFetch<ImportBatch>(`/api/v1/account-sourcing/batches/${batchId}/confirm`, { method: "POST", body: JSON.stringify({ force: true }) }).then(inUtc);
-}
-
-/** Keep the imported accounts without researching them. */
-export function cancelImport(batchId: string) {
-  return apiFetch<ImportBatch>(`/api/v1/account-sourcing/batches/${batchId}/cancel`, { method: "POST" }).then(inUtc);
 }
 
 export interface ManualAccount {
@@ -77,7 +63,7 @@ export interface ManualAccount {
   marketing_channel?: string | null;
 }
 
-/** One account, researched like an import row (Apollo, Hunter and Claude credits). */
+/** One account, saved with no research or lookups. */
 export function addAccount(account: ManualAccount, origin?: Origin) {
   return apiFetch<ImportBatch>(`/api/v1/account-sourcing/companies/manual?${withOrigin(origin)}`, { method: "POST", body: JSON.stringify(account) }).then(inUtc);
 }
@@ -118,11 +104,6 @@ export function exportProspectsCsv(batchId?: string) {
 /** One import's accounts with the file's own columns. */
 export function exportImportCsv(batchId: string) {
   return apiBlob(`/api/v1/account-sourcing/export?batch_id=${batchId}`);
-}
-
-/** Fetch the latest Google News items about the account (free). */
-export function refreshNews(accountId: string) {
-  return apiFetch<{ signals_created: number }>(`/api/v1/signals/company/${accountId}/refresh`, { method: "POST" });
 }
 
 export function addAccountNote(accountId: string, body: string) {

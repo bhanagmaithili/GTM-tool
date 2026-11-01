@@ -9,16 +9,19 @@ import pytest
 from sqlalchemy import select, text, update
 
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.deals import board
+from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent import alerts, schedule, sweep, watchlist
 from gtm.modules.intent.models import IntentAlertRecord, IntentScoreRecord, IntentSignalRecord, IntentWatchRecord
 from gtm.modules.intent.vocabulary import segment_of_deal
+from gtm.modules.notifications import settings as notification_settings
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.sourcing import backlog, runs
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord, StudioRunRecord
 from gtm.platform.identity import UserPermissionRecord
-from tests.gtm.factories import bearer, make_account, make_deal, make_prospect, make_user, token_for
+from tests.gtm.factories import add_activity, bearer, link_stakeholder, make_account, make_deal, make_prospect, make_user, token_for
 from tests.gtm.sourcing_helpers import FakeStudio
 
 NOW = datetime(2026, 10, 29, 12, 0)  # A Thursday.
@@ -365,6 +368,122 @@ async def test_a_high_trigger_sets_the_badge_and_the_owners_home(db_session, stu
     db_session.expire_all()
     assert (await db_session.get(DealRecord, deal)).high_intent is False
     assert await alerts.mine(db_session, ae, TODAY) == []
+
+
+async def _card(session, deal_id):
+    return next(card for card in (await board.board(session, DealFilters(), "UTC")).items if card.id == deal_id)
+
+
+async def _speak_up(session):
+    row = await notification_settings.load(session)
+    row.intent_silent_mode = False
+    await session.flush()
+
+
+@pytest.mark.parametrize("kind", ["buying_signal", "deal_acceleration", "deal_risk", "champion_moved"])
+async def test_a_new_alert_on_an_open_stage_blinks_with_its_kind(db_session, studio, kind):
+    _, deal = await deal_on(db_session, "acme.com", "reprospect")
+    await watchlist.reconcile(db_session, NOW)
+    await _speak_up(db_session)
+    alert = trigger()
+    alert["alert"] = {**alert["alert"], "kind": kind}
+    await run_with(db_session, studio, updated(), alert)
+    db_session.expire_all()
+    card = await _card(db_session, deal)
+    assert (card.blinking, card.high_intent_kind, card.high_intent_title) == (True, kind, "New VP of Implementation")
+
+
+async def test_an_alert_raised_in_silent_mode_stays_open_but_doesnt_blink(db_session, studio):
+    ae = await make_user(db_session, role="ae")
+    _, deal = await deal_on(db_session, "acme.com", "demo_done", assigned_to_id=ae)
+    await watchlist.reconcile(db_session, NOW)
+    await run_with(db_session, studio, updated(), trigger())
+    db_session.expire_all()
+    card = await _card(db_session, deal)
+    assert (card.high_intent, card.blinking, card.high_intent_kind, card.high_intent_title) == (True, False, "buying_signal", "New VP of Implementation")
+    assert [alert.silent for alert in await alerts.mine(db_session, ae, TODAY)] == [True]
+
+
+async def test_snoozing_or_resolving_ends_the_blink(db_session, studio):
+    ae = await make_user(db_session, role="ae")
+    _, deal = await deal_on(db_session, "acme.com", "demo_done", assigned_to_id=ae)
+    await watchlist.reconcile(db_session, NOW)
+    await _speak_up(db_session)
+    await run_with(db_session, studio, updated(), trigger())
+    db_session.expire_all()
+    alert_id = (await alerts.mine(db_session, ae, TODAY))[0].id
+    await alerts.snooze(db_session, alert_id, date.today() + timedelta(days=7), date.today())
+    db_session.expire_all()
+    assert (await _card(db_session, deal)).blinking is False and (await alerts.for_deal(db_session, deal, date.today())).id == alert_id
+    await alerts.snooze(db_session, alert_id, date.today() + timedelta(days=1), date.today())
+    (await db_session.get(IntentAlertRecord, alert_id)).snoozed_until = date.today()
+    await db_session.flush()
+    assert (await _card(db_session, deal)).blinking is True
+    await alerts.resolve(db_session, alert_id, ae, None, NOW)
+    db_session.expire_all()
+    card = await _card(db_session, deal)
+    assert (card.high_intent, card.blinking, card.high_intent_title) == (False, False, None)
+
+
+@pytest.mark.parametrize("stage", ["nurture", "cold", "closed_lost"])
+async def test_a_closed_lane_blinks_too(db_session, studio, stage):
+    _, deal = await deal_on(db_session, "acme.com", stage)
+    await watchlist.reconcile(db_session, NOW)
+    await _speak_up(db_session)
+    await run_with(db_session, studio, updated(), trigger())
+    db_session.expire_all()
+    card = await _card(db_session, deal)
+    assert (card.high_intent, card.blinking) == (True, True)
+
+
+async def test_the_alert_behind_the_blinker_is_the_one_blinking(db_session, studio):
+    ae = await make_user(db_session, role="ae")
+    _, deal = await deal_on(db_session, "acme.com", "demo_done", assigned_to_id=ae)
+    await watchlist.reconcile(db_session, NOW)
+    await _speak_up(db_session)
+    await run_with(db_session, studio, updated(), trigger())
+    older = (await alerts.mine(db_session, ae, TODAY))[0].id
+    db_session.add(IntentAlertRecord(domain="acme.com", deal_id=deal, kind="deal_risk", title="Newer but silent", silent=True, idempotency_key="later", status="open", payload={}, created_at=NOW + timedelta(hours=1)))
+    await db_session.flush()
+    assert (await alerts.for_deal(db_session, deal, TODAY)).id == older
+    assert (await _card(db_session, deal)).high_intent_title == "New VP of Implementation"
+
+
+async def test_an_alert_that_names_nobody_gets_the_accounts_people_and_never_a_do_not_contact(db_session, studio):
+    company, deal = await deal_on(db_session, "acme.com", "demo_done")
+    talked = await make_prospect(db_session, company, first_name="Bo", last_name="Reed", title="Manager", email="bo@acme.com")
+    await add_activity(db_session, contact_id=talked, type="meeting", created_at=NOW)
+    await make_prospect(db_session, company, first_name="Vi", last_name="Stone", title="VP of Implementation", email="vi@acme.com", phone="+15550100")
+    await make_prospect(db_session, company, first_name="No", last_name="Mail", title="VP of Delivery", email="no@acme.com", do_not_contact=True)
+    await make_prospect(db_session, company, first_name="Al", last_name="Other", title="Accountant", email="al@acme.com")
+    await watchlist.reconcile(db_session, NOW)
+    nobody = trigger()
+    nobody["alert"] = {key: value for key, value in nobody["alert"].items() if key != "contacts"}
+    await run_with(db_session, studio, updated(), nobody)
+    db_session.expire_all()
+    alert = await alerts.for_deal(db_session, deal, TODAY)
+    assert [(person.name, person.email, person.phone) for person in alert.contacts] == [("Bo Reed", "bo@acme.com", None), ("Vi Stone", "vi@acme.com", "+15550100")]
+    saved = await db_session.scalar(select(IntentAlertRecord).where(IntentAlertRecord.deal_id == deal))
+    assert [person["name"] for person in saved.payload["contacts"]] == ["Bo Reed", "Vi Stone"]
+
+
+async def test_the_people_the_agent_named_are_kept(db_session, studio):
+    company, deal = await deal_on(db_session, "acme.com", "demo_done")
+    await make_prospect(db_session, company, first_name="Vi", last_name="Stone", title="VP of Implementation", email="vi@acme.com")
+    await watchlist.reconcile(db_session, NOW)
+    await run_with(db_session, studio, updated(), trigger())
+    db_session.expire_all()
+    assert [person.name for person in (await alerts.for_deal(db_session, deal, TODAY)).contacts] == ["Dana Lee"]
+
+
+async def test_an_older_alert_with_nobody_named_still_says_who_to_contact(db_session):
+    company, deal = await deal_on(db_session, "acme.com", "demo_done")
+    await make_prospect(db_session, company, first_name="Vi", last_name="Stone", title="Head of Onboarding", email="vi@acme.com")
+    await link_stakeholder(db_session, deal, await make_prospect(db_session, company, first_name="Kim", last_name="Bell", email="kim@acme.com"))
+    await make_prospect(db_session, company, first_name="Al", last_name="Other", email="al@acme.com")
+    db_session.add(IntentAlertRecord(domain="acme.com", deal_id=deal, kind="deal_risk", title="Older", silent=True, idempotency_key="older", status="open", payload={"why_now": "Earlier"}, created_at=NOW))
+    await db_session.flush()
+    assert [person.name for person in (await alerts.for_deal(db_session, deal, TODAY)).contacts] == ["Vi Stone", "Kim Bell"]
 
 
 async def test_a_hot_deal_with_no_active_owner_goes_on_the_action_items_card(db_session, studio):

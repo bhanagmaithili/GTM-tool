@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarClock, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library } from "lucide-react";
+import { Activity, AlertTriangle, BarChart2, BellRing, BookOpen, Bot, BrainCircuit, Radar, Cable, Database, GraduationCap, CalendarDays, Clock, Inbox, Layers, PenLine, ListChecks, MessageSquare, Plug, Repeat, Route, ScrollText, Send, ShieldCheck, Target, Trash2, Users, BadgeCheck, Library } from "lucide-react";
 
 export type SectionKey =
   | "email"
@@ -22,7 +22,6 @@ export type SectionKey =
   | "events"
   | "sequences"
   | "knowledge"
-  | "meetings"
   | "reports"
   | "integrations"
   | "ai"
@@ -115,7 +114,7 @@ export const SECTIONS: SectionInfo[] = [
     label: "Pipeline",
     group: "Sales process",
     icon: Layers,
-    summary: "Deal stages, what each one asks for, when a deal stalls, its win odds and funnel step.",
+    summary: "Deal stages, what each one asks for, its time limit, its win odds and funnel step.",
     keywords: "stages lanes deal funnel tofu mofu bofu stall probability win odds forecast rules meddpicc close reason use case",
     access: "read",
   },
@@ -143,7 +142,7 @@ export const SECTIONS: SectionInfo[] = [
     label: "Alerts",
     group: "Sales process",
     icon: BellRing,
-    summary: "Which alerts the CRM sends, who hears, and who it goes to next: unmarked first meetings, stalled deals, thin pipeline, pace.",
+    summary: "Which alerts the CRM sends, who hears, and who it goes to next: unmarked first meetings, deals over their stage limit, thin pipeline, pace.",
     keywords: "alerts rules reminders escalation notify notifications inbox stalled deal review first meeting qualify pace pipeline coverage milestone pip",
     access: "read",
     capability: "manage_alerts",
@@ -229,15 +228,6 @@ export const SECTIONS: SectionInfo[] = [
     keywords: "zippy knowledge documents sop playbook training manual bdr comp plan battlecards objections scripts personas google doc pdf brief context",
     access: "read",
     capability: "manage_knowledge",
-  },
-  {
-    key: "meetings",
-    label: "Meeting prep",
-    group: "AI & knowledge",
-    icon: CalendarClock,
-    summary: "Automatic pre-meeting briefs: when they're prepared and sent.",
-    keywords: "pre-meeting brief research prep automation demo strategy",
-    access: "read",
   },
   {
     key: "reports",

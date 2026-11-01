@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AgentResearch,
   HTTPValidationError,
   ListMeetingsParams,
   MeetingDetail,
@@ -348,6 +349,107 @@ export function useGetMeeting<TData = Awaited<ReturnType<typeof getMeeting>>, TE
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMeetingQueryOptions(meetingId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * What the Sourcing Qualifier and the Intent agent found about the meeting's account, as the Deal Assistant is told it. No AI runs here.
+ * @summary Get Meeting Agent Research
+ */
+export const getGetMeetingAgentResearchUrl = (meetingId: string,) => {
+
+
+  
+
+  return `/api/v2/meetings/${meetingId}/agent-research`
+}
+
+export const getMeetingAgentResearch = async (meetingId: string, options?: RequestInit): Promise<AgentResearch> => {
+  
+  return apiFetch<AgentResearch>(getGetMeetingAgentResearchUrl(meetingId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetMeetingAgentResearchQueryKey = (meetingId?: string,) => {
+    return [
+    `/api/v2/meetings/${meetingId}/agent-research`
+    ] as const;
+    }
+
+    
+export const getGetMeetingAgentResearchQueryOptions = <TData = Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError = HTTPValidationError>(meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMeetingAgentResearchQueryKey(meetingId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeetingAgentResearch>>> = ({ signal }) => getMeetingAgentResearch(meetingId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(meetingId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMeetingAgentResearchQueryResult = NonNullable<Awaited<ReturnType<typeof getMeetingAgentResearch>>>
+export type GetMeetingAgentResearchQueryError = HTTPValidationError
+
+
+export function useGetMeetingAgentResearch<TData = Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError = HTTPValidationError>(
+ meetingId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeetingAgentResearch>>,
+          TError,
+          Awaited<ReturnType<typeof getMeetingAgentResearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMeetingAgentResearch<TData = Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError = HTTPValidationError>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeetingAgentResearch>>,
+          TError,
+          Awaited<ReturnType<typeof getMeetingAgentResearch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMeetingAgentResearch<TData = Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError = HTTPValidationError>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Meeting Agent Research
+ */
+
+export function useGetMeetingAgentResearch<TData = Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError = HTTPValidationError>(
+ meetingId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeetingAgentResearch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMeetingAgentResearchQueryOptions(meetingId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -6,12 +6,17 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, String, Text, column, func, or_, select, table
+from sqlalchemy import Boolean, String, Text, and_, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
+from gtm.modules.dealcycle.vocabulary import MISSING, WAITING
+from gtm.modules.deals import stages as pipeline_settings
+from gtm.modules.inbox.schemas import InboxItem
 from gtm.modules.myday.schemas import Callable, FollowUp, Meeting, NewLead, Ref, Reply, Suggestion
+from gtm.modules.plan.schemas import FirstMeeting
+from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES, REPLY_KEY
 from gtm.modules.prospects import followups as followups_done
 from gtm.platform.clock import LocalDay
 from gtm.platform.types import utc_now_naive
@@ -22,18 +27,24 @@ contacts = table(
     column("company_id", UUID), column("phone", String), column("email", String), column("linkedin_url", String),
     column("timezone", String), column("account_status", String), column("sequence_status", String),
     column("linkedin_status", String), column("call_disposition", String), column("call_notes", Text),
-    column("next_followup_at"), column("sdr_id", UUID), column("assigned_to_id", UUID),
+    column("next_followup_at"), column("sdr_id", UUID), column("assigned_to_id", UUID), column("do_not_contact", Boolean),
 )  # fmt: skip
 companies = table(
     "companies", column("id", UUID), column("name", String), column("account_status", String), column("marketing_channel", String),
 )  # fmt: skip
-_deals = table("deals", column("id", UUID), column("name", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("deleted_at"))
+_deals = table(
+    "deals",
+    column("id", UUID), column("name", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("deleted_at"),
+    column("company_id", UUID), column("stage", String), column("pipeline_type", String),
+)  # fmt: skip
+_deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _meetings = table(
     "meetings",
     column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
     column("status", String), column("meeting_type", String), column("call_level", String), column("meeting_url", Text),
-    column("pre_brief", Text), column("owner_user_id", UUID), column("is_internal", Boolean), column("external_source", String),
+    column("owner_user_id", UUID), column("is_internal", Boolean), column("external_source", String),
 )  # fmt: skip
+_deal_state = table("deal_cycle_state", column("deal_id", UUID), column("brief", Text))
 _activities = table(
     "activities",
     column("id", UUID), column("contact_id", UUID), column("deal_id", UUID), column("type", String), column("source", String),
@@ -44,6 +55,8 @@ _assignments = table(
     "marketing_assignment_reminders",
     column("id", UUID), column("company_id", UUID), column("user_id", UUID), column("assigned_at"), column("remind_at"), column("status", String),
 )  # fmt: skip
+_tasks = table("tasks", column("system_key", String), column("status", String))
+_cycle_meetings = table("deal_cycle_meetings", column("deal_id", UUID), column("scheduled_at"), column("notes_state", String))
 _notifications = table(
     "notifications",
     column("id", UUID), column("user_id", UUID), column("type", String), column("title", String), column("body", Text),
@@ -70,11 +83,12 @@ def owned_by(me: uuid.UUID):
 
 
 def workable():
-    """Not on a parked (not a fit, DND) account, and not finished with outreach."""
+    """Not on a parked (not a fit, DND) account, not finished with outreach, and not marked do not contact."""
     parked = select(companies.c.id).where(companies.c.account_status.in_(INACTIVE_STATUSES))
     return (
         or_(contacts.c.company_id.is_(None), contacts.c.company_id.not_in(parked)),
         func.coalesce(contacts.c.sequence_status, "").not_in(DONE_SEQUENCE_STATUSES),
+        contacts.c.do_not_contact.is_not(True),
     )
 
 
@@ -132,9 +146,10 @@ def my_deal_ids(me: uuid.UUID):
 def _meeting_rows(*where):
     m = _meetings
     return (
-        select(m, companies.c.name.label("account_name"), _deals.c.name.label("deal_name"))
+        select(m, companies.c.name.label("account_name"), _deals.c.name.label("deal_name"), _deal_state.c.brief.label("deal_brief"))
         .outerjoin(companies, companies.c.id == m.c.company_id)
         .outerjoin(_deals, _deals.c.id == m.c.deal_id)
+        .outerjoin(_deal_state, _deal_state.c.deal_id == m.c.deal_id)
         .where(m.c.is_internal.is_not(True), *where)
     )
 
@@ -145,7 +160,7 @@ def _to_meeting(r: Any) -> Meeting:
         account=Ref(id=r.company_id, name=r.account_name) if r.company_id and r.account_name else None,
         deal=Ref(id=r.deal_id, name=r.deal_name) if r.deal_id and r.deal_name else None,
         # tl;dv keeps its recording page in meeting_url, not a link to join.
-        url=None if r.external_source == "tldv" else r.meeting_url, has_brief=bool((r.pre_brief or "").strip()),
+        url=None if r.external_source == "tldv" else r.meeting_url, has_brief=bool(r.deal_name and (r.deal_brief or "").strip()),
     )  # fmt: skip
 
 
@@ -179,7 +194,12 @@ async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list
         )
     ).all()
     leads = []
+    seen: set[uuid.UUID] = set()
     for row in rows:
+        # Someone who's both the AE and the SDR on a lead has a reminder for each, and it's still one lead to pick up.
+        if row.company_id in seen:
+            continue
+        seen.add(row.company_id)
         touched = await session.scalar(
             select(func.count()).select_from(_activities).where(
                 _activities.c.created_by_id == me, _activities.c.created_at >= row.assigned_at,
@@ -190,7 +210,7 @@ async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list
             continue
         people = (
             await session.execute(
-                select(contacts).where(contacts.c.company_id == row.company_id).order_by(contacts.c.phone.is_(None), contacts.c.last_name).limit(3)
+                select(contacts).where(contacts.c.company_id == row.company_id, contacts.c.do_not_contact.is_not(True)).order_by(contacts.c.phone.is_(None), contacts.c.last_name).limit(3)
             )
         ).all()
         by_id = await callables(session, people)
@@ -202,14 +222,18 @@ async def new_leads(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list
 
 
 async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Reply]:
-    """Replies to your prospects in the last three days with nothing from you since."""
+    """Replies to your prospects in the last three days with nothing from you since, and no decision made on a campaign's.
+
+    Campaign replies from before ``event_type`` was written say ``event``. One held for the Reply Agent shows from when it
+    arrives, and its decision is on Review & send once the agent has read it.
+    """
     act = _activities
-    event = act.c.metadata["event_type"].astext
+    event = func.coalesce(act.c.metadata["event_type"].astext, act.c.metadata["event"].astext)
     rows = (
         await session.execute(
-            select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.content, act.c.created_at.label("replied_at"))
+            select(contacts, act.c.id.label("activity_id"), act.c.email_subject, act.c.content, act.c.created_at.label("replied_at"), act.c.metadata.label("said"))
             .join(contacts, contacts.c.id == act.c.contact_id)
-            .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received")
+            .where(owned_by(me), act.c.created_at >= day.now - REPLY_WINDOW, event == "reply_received", contacts.c.do_not_contact.is_not(True))
             .order_by(act.c.created_at.desc())
             .limit(40)
         )
@@ -219,16 +243,35 @@ async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[R
         newest.setdefault(row.id, row)
     waiting = []
     for row in newest.values():
+        if (row.said or {}).get("reply_decision"):
+            continue
         answered = await session.scalar(
             select(func.count()).select_from(act).where(act.c.contact_id == row.id, act.c.created_by_id == me, act.c.created_at > row.replied_at)
         )
         if not answered:
             waiting.append(row)
     people = await callables(session, waiting)
+    keys = [f"{REPLY_KEY}{row.activity_id}" for row in waiting]
+    deciding = set((await session.scalars(select(_tasks.c.system_key).where(_tasks.c.system_key.in_(keys), _tasks.c.status == "open"))).all()) if keys else set()
     return [
-        Reply(activity_id=r.activity_id, prospect=people[r.id], subject=r.email_subject, snippet=(r.content or "")[:240] or None, at=r.replied_at)
+        Reply(activity_id=r.activity_id, prospect=people[r.id], subject=r.email_subject, snippet=(r.content or "")[:240] or None, at=r.replied_at,
+              category=REPLY_CATEGORIES.get((r.said or {}).get("reply_category")), summary=(r.said or {}).get("reply_summary"), on_review_send=f"{REPLY_KEY}{r.activity_id}" in deciding)  # fmt: skip
         for r in waiting
     ]
+
+
+async def _has_open_deal(session: AsyncSession, prospect_id: uuid.UUID | None, closed: Any) -> bool:
+    """As accepting will find it: an open sales deal on their account, or one they're on. The calendar may have made it since."""
+    if prospect_id is None:
+        return False
+    account = select(contacts.c.company_id).where(contacts.c.id == prospect_id).scalar_subquery()
+    theirs = select(_deal_contacts.c.deal_id).where(_deal_contacts.c.contact_id == prospect_id)
+    found = await session.scalar(
+        select(_deals.c.id)
+        .where(_deals.c.deleted_at.is_(None), _deals.c.pipeline_type == "deal", _deals.c.stage.not_in(closed), or_(_deals.c.company_id == account, _deals.c.id.in_(theirs)))
+        .limit(1)
+    )
+    return found is not None
 
 
 async def suggestions(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Suggestion]:
@@ -242,6 +285,7 @@ async def suggestions(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> li
             .limit(20)
         )
     ).all()
+    closed = list((await pipeline_settings.load(session)).closed_ids) if rows else []
     out = []
     for row in rows:
         payload = row.action_payload if isinstance(row.action_payload, dict) else {}
@@ -249,5 +293,26 @@ async def suggestions(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> li
             prospect_id = uuid.UUID(str(payload.get("contact_id"))) if payload.get("contact_id") else None
         except ValueError:
             prospect_id = None
-        out.append(Suggestion(notification_id=row.id, type=row.type, title=row.title, body=row.body, prospect_id=prospect_id, at=row.created_at))
+        out.append(Suggestion(notification_id=row.id, type=row.type, title=row.title, body=row.body, prospect_id=prospect_id, at=row.created_at,
+                              has_open_deal=await _has_open_deal(session, prospect_id, closed)))  # fmt: skip
     return out
+
+
+async def without_doubles(
+    session: AsyncSession, items: list[InboxItem], *, replies: list[Reply], new_leads: list[NewLead], first_meetings: list[FirstMeeting], now: datetime,
+) -> list[InboxItem]:  # fmt: skip
+    """Takes out an alert about what a panel on this page already lists. One about a teammate's lead or meeting stays, as no panel shows it."""
+    leads = {lead.account.id for lead in new_leads}
+    shown: dict[str, set[uuid.UUID]] = {
+        "reply_received": {reply.prospect.id for reply in replies},
+        "marketing_assignment_untouched": leads,
+        "lead_pickup_overdue": leads,
+        "first_meeting_unmarked": {meeting.meeting_id for meeting in first_meetings},
+    }
+    deals = {item.record.id for item in items if item.record and item.kind in ("deal_notes_missing", "deal_brief_ready")}
+    if deals:
+        m = _cycle_meetings
+        found = (await session.execute(select(m.c.deal_id, m.c.notes_state).where(m.c.deal_id.in_(deals), or_(m.c.notes_state == MISSING, and_(m.c.notes_state == WAITING, m.c.scheduled_at > now))))).all()
+        shown["deal_notes_missing"] = {row.deal_id for row in found if row.notes_state == MISSING}
+        shown["deal_brief_ready"] = {row.deal_id for row in found if row.notes_state == WAITING}
+    return [item for item in items if not (item.record and item.record.id in shown.get(item.kind, ()))]

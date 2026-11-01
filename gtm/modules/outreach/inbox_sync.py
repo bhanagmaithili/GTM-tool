@@ -25,6 +25,7 @@ from gtm.modules.sequences import engine, inbound, sending
 from gtm.modules.sequences.models import RunRecord
 from gtm.modules.sequences.vocabulary import outreach_settings
 from gtm.modules.sourcing.models import SourcingAccountRecord
+from gtm.platform.domains import TEST_PROSPECT_PATTERN, could_play_a_prospect, mailbox_of, reply_sender
 
 logger = logging.getLogger(__name__)
 _d = OutreachDraftRecord
@@ -46,6 +47,16 @@ async def _contact_by_email(session: AsyncSession, address: str) -> ProspectReco
     if not address:
         return None
     return await session.scalar(select(ProspectRecord).where(func.lower(ProspectRecord.email) == address).limit(1))
+
+
+async def _test_prospect_written_to(session: AsyncSession, inbox: OutreachInboxRecord, sender: str) -> ProspectRecord | None:
+    """Whoever this inbox last wrote to at one of this person's test addresses. Their answer has no tag on it."""
+    if not could_play_a_prospect(sender):
+        return None
+    rows = (await session.scalars(
+        select(ProspectRecord).join(_d, _d.contact_id == ProspectRecord.id).where(_d.outreach_inbox_id == inbox.id, _d.sent_at.is_not(None), ProspectRecord.email.op("~*")(TEST_PROSPECT_PATTERN)).order_by(_d.sent_at.desc())
+    )).all()  # fmt: skip
+    return next((row for row in rows if mailbox_of(row.email) == sender), None)
 
 
 async def _draft_in_thread(session: AsyncSession, inbox: OutreachInboxRecord, thread_id: str | None) -> OutreachDraftRecord | None:
@@ -139,9 +150,10 @@ async def _on_inbound(session: AsyncSession, inbox: OutreachInboxRecord, message
     draft = await _draft_in_thread(session, inbox, message.thread_id)
     contact = await session.get(ProspectRecord, draft.contact_id) if draft is not None else None
     if contact is None:
-        contact = await _contact_by_email(session, sender)
+        contact = await _contact_by_email(session, sender) or await _test_prospect_written_to(session, inbox, sender)
         if contact is None or not await session.scalar(select(_d.id).where(_d.contact_id == contact.id, _d.sent_at.is_not(None)).limit(1)):
             return
+    sender = reply_sender(sender, contact.email)
     rfc = message.header("message-id") or None
     if await touches.already_logged(session, rfc):
         return
@@ -150,7 +162,7 @@ async def _on_inbound(session: AsyncSession, inbox: OutreachInboxRecord, message
         return
     activity_id = await touches.log_email(
         session, contact_id=contact.id, by=None, source="campaign", content=message.text, subject=message.header("subject"), sender=sender, to=inbox.email, message_id=rfc,
-        metadata={"event": "reply_received", "inbox_id": str(inbox.id), "gmail_id": message.id, "thread_id": message.thread_id, **({"draft_id": str(draft.id)} if draft is not None else {})}, now=now,
+        metadata={"event": "reply_received", "event_type": "reply_received", "inbox_id": str(inbox.id), "gmail_id": message.id, "thread_id": message.thread_id, **({"draft_id": str(draft.id)} if draft is not None else {})}, now=now,
     )  # fmt: skip
     # With no agent to read it, a reply ends their campaign as it does everywhere else.
     if not await replies.received(session, contact, draft, activity_id=activity_id, inbox=inbox, message=message, sender=sender, now=now):

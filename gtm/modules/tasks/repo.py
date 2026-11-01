@@ -5,11 +5,12 @@ import uuid
 from collections import Counter
 from typing import Any
 
-from sqlalchemy import Integer, Select, String, Text, case, column, func, or_, select, table, true
+from sqlalchemy import Boolean, Integer, Select, String, Text, and_, case, column, func, or_, select, table, true
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from gtm.modules.outreach.vocabulary import TASK_SOURCE
 from gtm.modules.tasks.schemas import TaskComment, TaskItem, TaskProspect, TaskRecord, TaskStep
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
@@ -29,7 +30,7 @@ _contacts = table(
     "contacts",
     column("id", UUID), column("first_name", String), column("last_name", String), column("title", String),
     column("company_id", UUID), column("email", String), column("phone", String), column("linkedin_url", String),
-    column("timezone", String), column("sequence_status", String), column("linkedin_status", String),
+    column("timezone", String), column("sequence_status", String), column("linkedin_status", String), column("do_not_contact", Boolean),
 )  # fmt: skip
 _deals = table("deals", column("id", UUID), column("name", String), column("company_id", UUID))
 _companies = table("companies", column("id", UUID), column("name", String), column("domain", String))
@@ -43,17 +44,32 @@ _steps = table(
 OPEN = "open"
 DONE = ("completed", "dismissed")
 PRIORITY_RANK = case((tasks.c.priority == "high", 0), (tasks.c.priority == "medium", 1), else_=2)
+# What the agents and the migration leave for a person, which no other page lists: a commitment made on a deal, someone
+# to follow up personally, an agency account to revisit. A campaign's own decisions stay on Review & send.
+FOR_A_PERSON = ("deal_commitment", "follow_up_personally", "revisit_agency_account")
+
+
+def for_a_person():
+    return and_(tasks.c.task_type == "system", tasks.c.source == TASK_SOURCE, tasks.c.recommended_action.in_(FOR_A_PERSON))
 
 
 def listed():
-    """The tasks the lists show: with auto-generated tasks switched off, only the ones people made."""
-    return true() if get_settings().enable_system_tasks else tasks.c.task_type == "manual"
+    """The tasks the lists show: with the old auto-generated tasks switched off, the ones people made and the ones left for a person."""
+    return true() if get_settings().enable_system_tasks else or_(tasks.c.task_type == "manual", for_a_person())
+
+
+def workable():
+    """A sequence step on someone marked do not contact isn't work, even if their sequence hasn't ended."""
+    off_limits = select(_contacts.c.id).where(_contacts.c.do_not_contact.is_(True))
+    return or_(tasks.c.source.is_distinct_from("cadence"), tasks.c.entity_type != "contact", tasks.c.entity_id.not_in(off_limits))
 
 
 def kind_of(row: Any) -> str:
     if row.enrollment_id or row.source == "cadence":
         return "sequence"
-    return "suggested" if row.task_type == "system" else "task"
+    if row.task_type != "system" or (row.source == TASK_SOURCE and row.recommended_action in FOR_A_PERSON):
+        return "task"
+    return "suggested"
 
 
 def base_query() -> Select:

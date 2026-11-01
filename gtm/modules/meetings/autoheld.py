@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.analytics.vocabulary import Stages, load_stages
 from gtm.modules.meetings import recordings, repo
+from gtm.platform.domains import is_internal_address
 
 LOOKBACK = timedelta(days=14)
 MOVED_WITHIN = timedelta(days=3)
@@ -34,7 +35,6 @@ NOT_HELD = re.compile(r"invitation|accepted:|declined|cancel|reschedul|missed|no
 FOLLOW_UP = re.compile(r"\b(recap|next steps|minutes|mom|great (speaking|talking|meeting|chatting)|thanks?( you)? for|follow[- ]?up|following up|as discussed|proposal)\b", re.I)
 # Words in nearly every meeting title, so sharing one says nothing about which meeting an email follows.
 COMMON = frozenset("beacon meeting call demo intro introduction sync discussion with and the for deep dive connect catch quick chat session review update weekly".split())
-ADDRESS = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
 
 _moves = table("deal_stage_history", column("deal_id", UUID), column("from_stage"), column("to_stage"), column("changed_at"))
 _emails = table("activities", column("type"), column("source"), column("created_at"), column("email_from"), column("email_to", Text),
@@ -62,8 +62,7 @@ def _moved_on(row: Any, moves: list[Any], stages: Stages) -> bool:
 
 
 def _ours(sender: str | None, internal: set[str]) -> bool:
-    found = ADDRESS.search(sender or "")
-    return bool(found) and found.group(0).lower().split("@", 1)[1].removeprefix("www.") in internal
+    return is_internal_address(sender, internal)
 
 
 async def evidence(session: AsyncSession, now: datetime) -> dict[uuid.UUID, str]:

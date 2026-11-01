@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -46,6 +47,15 @@ class ProspectListItem(BaseModel):
     last_touch_at: UtcDatetime | None
     next_followup_at: UtcDatetime | None
     created_at: UtcDatetime
+    buying_role: str | None = Field(description="The part they play, from the Prospecting Agent or the migration's title rule: economic_buyer, champion, second_budget, signer or adjacent.")
+    prospect_status: str | None = Field(description="ready, pending_review, rejected or suppressed. Only ready people get campaign drafts.")
+    email_grade: str | None = Field(description="A to F as graded. No grade on an existing email counts as B; a found email with no grade is stored as C.")
+    email_status: str = Field(description="valid, unknown, bounced, or elsewhere (prospecting found their address at another company).")
+    email_sendable: bool = Field(description="A campaign may email this address: graded A or B, not bounced or at another company, and not do not contact.")
+    do_not_contact: bool
+    phone_type: str | None = Field(description="mobile, direct or hq, when prospecting found the number.")
+    phone_status: str = Field(description="valid, invalid or unknown.")
+    cooldown_until: date | None = Field(description="Emailed recently: no new campaign before this date.")
 
 
 class ProspectSummary(BaseModel):
@@ -82,6 +92,14 @@ class ProspectNote(BaseModel):
     at: UtcDatetime | None
 
 
+class FieldConflict(BaseModel):
+    """A value someone else found for a field a person already set. The person's stays; this sits beside it to check."""
+
+    field: str
+    value: str
+    source: str = Field(description="Who found it: Studio, or the rep's sheet it came from.")
+
+
 class ProspectDetail(ProspectListItem):
     first_name: str
     last_name: str
@@ -97,6 +115,25 @@ class ProspectDetail(ProspectListItem):
     talking_points: list[str]
     notes: list[ProspectNote] = Field(description="Notes kept on the classic prospect page, newest first.")
     version: int
+    persona_match: str | None = Field(description="core or adjacent. Adjacent people wait for a person's review.")
+    why_this_person: str | None
+    evidence_url: str | None
+    rank: int | None = Field(description="Where the Prospecting Agent ranked them at the account; 1 is the best fit.")
+    role_verified_at: UtcDatetime | None
+    prospected_at: UtcDatetime | None
+    do_not_contact_reason: str | None
+    email_source: str | None
+    phone_source: str | None
+    location: str | None
+    left_company_suspected: bool
+    email_other_company: str | None = Field(description="The address prospecting found at another company; it's never used to send.")
+    history_outcome: str | None = Field(description="What their campaign history came to: no_reply, replied_positive, replied_negative, opted_out, bounced, out_of_office or none.")
+    touch_count: int | None
+    last_channel: str | None
+    last_touched_at: UtcDatetime | None
+    past_companies: list[str]
+    source_detail: str | None = Field(description="Where the record came from, such as whose sheet it was on.")
+    conflicts: list[FieldConflict]
 
 
 class ProspectPatch(BaseModel):
@@ -141,3 +178,67 @@ class DeletedProspect(BaseModel):
     actor_name: str | None = Field(description="Who deleted it, when there's no teammate to link.")
     via: str | None = Field(description=VIA_DESCRIPTION)
     deleted_at: UtcDatetime
+
+
+class IntelResearch(BaseModel):
+    """The Sourcing Qualifier's latest research on the account."""
+
+    verdict: str | None
+    tier: str | None
+    icp_fit: int | None
+    intent: int | None
+    motion: str | None
+    lead_package: str | None
+    reason: str | None
+    icp_why: str | None
+    intent_why: str | None
+    signals: list[str]
+    researched_at: UtcDatetime | None
+
+
+class IntelIntent(BaseModel):
+    """The Intent agent's latest check of the account."""
+
+    score: int | None
+    trend: str | None
+    segment: str
+    checked_at: UtcDatetime | None
+    alert: str | None = Field(description="The open high-intent alert's title, if there is one.")
+
+
+class IntelSignal(BaseModel):
+    source: str
+    type: str | None
+    polarity: str
+    is_trigger: bool
+    detail: str | None
+    person: str | None
+    about_them: bool = Field(description="About this prospect, not just their company.")
+    date: str | None
+    url: str | None
+    seen_at: UtcDatetime
+
+
+class IntelEvent(BaseModel):
+    name: str
+    date: str | None
+    role: str | None
+    edition_year: int | None
+    url: str | None
+
+
+class IntelDeal(BaseModel):
+    id: uuid.UUID
+    name: str
+    stage: str
+    on_deal: bool = Field(description="This prospect is linked to the deal.")
+
+
+class ProspectIntel(BaseModel):
+    """What the agents and captured signals say about a prospect and their account."""
+
+    research: IntelResearch | None
+    intent: IntelIntent | None
+    signals: list[IntelSignal]
+    events: list[IntelEvent]
+    deals: list[IntelDeal]

@@ -12,9 +12,9 @@ contents (one was missing beaconli.co for months). Import from here instead of
 adding a fifth copy.
 """
 
-# Every domain we send from: the primary plus the Instantly cold-outreach
-# lookalikes, which reps also send manual outreach from.
-BEACON_SENDING_DOMAINS = frozenset({"beacon.li", "beaconli.co", "beaconli.com"})
+# Every domain we send from: the primary plus the cold-outreach lookalikes,
+# which reps rotate through and also send manual outreach from.
+BEACON_SENDING_DOMAINS = frozenset({"beacon.li", "beaconli.co", "beaconli.com", "beaconai.co"})
 
 
 def is_zippy_address(addr: str | None) -> bool:

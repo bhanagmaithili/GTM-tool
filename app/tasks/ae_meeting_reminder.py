@@ -52,6 +52,7 @@ from sqlalchemy.orm import sessionmaker
 from app.celery_app import celery_app
 from app.config import settings
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
+from gtm.platform.domains import is_test_prospect
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ def _domain_from_email(addr: str) -> str:
 
 
 def _is_internal(email: str) -> bool:
-    return _domain_from_email(email) in BEACON_SENDING_DOMAINS
+    return not is_test_prospect(email) and _domain_from_email(email) in BEACON_SENDING_DOMAINS
 
 
 async def _get_ae_name(

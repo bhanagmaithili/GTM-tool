@@ -36,9 +36,6 @@ const AccountRecordPage = lazy(
 const NeedsReviewPage = lazy(
   () => import("@/features/accounts/review/NeedsReviewPage"),
 );
-const FindCompaniesPage = lazy(
-  () => import("@/features/prospecting/FindCompaniesPage"),
-);
 const ProspectsPage = lazy(() => import("@/features/prospects/ProspectsPage"));
 const ProspectRecordPage = lazy(
   () => import("@/features/prospects/ProspectRecordPage"),
@@ -144,7 +141,7 @@ export default function App() {
                     <Route path="accounts" element={<AccountsPage />} />
                     <Route
                       path="accounts/find"
-                      element={<FindCompaniesPage />}
+                      element={<Navigate to="/accounts" replace />}
                     />
                     <Route
                       path="accounts/review"

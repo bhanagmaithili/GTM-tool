@@ -1,7 +1,9 @@
-"""Meeting prep: what an AE or SDR reads the evening before a meeting so they walk in confident.
+"""The fallback meeting prep, for a meeting the Deal Assistant has written no brief for.
 
-It builds on the account's research, the deal (its stage and MEDDPICC), every earlier meeting, call and email with the
-people on the invite, Beacon's knowledge and battlecards, and researches each attendee on the web. It leads with a
+It builds on what the agents know (the Sourcing Qualifier's research, intent signals, events, the deal's note and
+assessment, rep notes, Beacon's approved facts and proof points), the account's research, the deal (its stage and
+MEDDPICC), every earlier meeting, call and email with the people on the invite, Beacon's knowledge and battlecards, and
+researches each attendee on the web. It leads with a
 summary (why they took the meeting, the goal, the one thing to learn, the biggest risk), then who's in the room, their
 situation, the pains to test, an agenda, discovery mapped to MEDDPICC, the talk track and demo, objections, the
 competition, proof and what success looks like. Facts cite their sources; pains are labelled as hypotheses to test.
@@ -23,7 +25,7 @@ from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings import recordings
 from gtm.modules.meetings import repo as meetings_repo
 from gtm.modules.prospects.models import ProspectRecord
-from gtm.modules.research import agent, beacon, history, notes, runs
+from gtm.modules.research import agent, agent_context, beacon, history, notes, runs
 from gtm.modules.research.account import Claim
 from gtm.modules.research.call import BattleCard, Objection, account_claims
 from gtm.modules.research.models import ResearchBrief
@@ -120,7 +122,11 @@ title, a tenure, a headcount, a funding round or a customer.
 - What we don't know becomes a question to ask, never a guess.
 - Research each attendee on the web: their role, how long they've been there, where they worked before (flag a past Beacon customer \
 or a competitor), and what they've said publicly about onboarding, implementation or services in the last few months.
-- Proof comes only from Beacon's knowledge: two customers that match them on segment, size or use case, with the metric as written.
+- Start from what the agents already found: the Sourcing Qualifier's research, intent signals, events, the deal's note and assessment, \
+and what reps wrote. Don't contradict it without a source, and don't repeat a search it already answers.
+- State about Beacon's security, deployment, data handling and company only what's in the approved facts. Anything else about Beacon \
+goes in as something for the rep to check.
+- Proof comes only from Beacon's knowledge and its proof points: two customers that match them on segment, size or use case, with the metric as written.
 - The agenda fits the meeting's length; give a version they can be sent.
 - Discovery asks about ten questions across three or four problems, mapped to the MEDDPICC gaps; with executives, fewer.
 - The demo shows the most valuable outcome for their top pain first, in at most three stops, each ending on a question.
@@ -189,6 +195,7 @@ async def _facts(session: AsyncSession, meeting: Any, actor: Actor, registry: Re
               "objection handling build vs buy", "discovery questions MEDDPICC"]  # fmt: skip
     knowledge = "\n\n".join(part for part in (await beacon.library(session, actor, topics, registry, limit=10),
                                               await beacon.battlecards(session, registry, mentions)) if part)  # fmt: skip
+    agents = await agent_context.block(session, account, deal, registry, utc_now_naive())
     when = f"{meeting.scheduled_at:%A %d %B %Y, %H:%M} UTC" if meeting.scheduled_at else "not scheduled"
     facts = f"""The meeting: {meeting.title or 'Meeting'} · {meeting.meeting_type or 'type not set'} · {when}{f' · call level {meeting.call_level}' if meeting.call_level else ''}
 Account: {account.name if account else 'not linked'}{f' ({account.domain})' if account else ''}
@@ -197,6 +204,8 @@ Who's on the invite from their side:
 {chr(10).join(people) or '- nobody matched yet'}
 
 {_deal_text(deal)}
+
+{agents}
 
 Earlier meetings:
 {chr(10).join(earlier) or '- none'}

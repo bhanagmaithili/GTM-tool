@@ -1,7 +1,9 @@
 """The Deal cycle tab's actions: edit, approve and send, skip, regenerate, and John or Rakesh's look at pricing (spec 33.3, 33.7)."""
 from __future__ import annotations
 
+import json
 import logging
+import re
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
@@ -13,11 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.integrations.gmail import Gmail, GmailError, build_raw
 from gtm.integrations.google_workspace import GoogleError, TokenSource, Workspace
-from gtm.modules.dealcycle import guards, intake, ladder, singles, store
+from gtm.modules.dealcycle import guards, intake, ladder, singles, store, tell
 from gtm.modules.dealcycle.models import DealDocumentRecord, DealDraftRecord
 from gtm.modules.dealcycle.vocabulary import APPROVED, DOC_APPROVED, DOC_PENDING, DOC_READY, DOC_SKIPPED, DRAFT, EMAIL, FAILED, INVITE, ITEM_DRAFT, NEEDS_PRICING, OPEN_DRAFTS, SENDING, SENT, SKIPPED
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sourcing.models import StudioRunRecord
 from gtm.platform.auth import Actor
 from gtm.platform.errors import Conflict, Forbidden, NotFound, Unprocessable
 from gtm.platform.identity import UserRecord
@@ -26,6 +29,7 @@ from gtm.platform.outbound import BLOCKED_NOTE, may_reach
 logger = logging.getLogger(__name__)
 _d = DealDraftRecord
 _doc = DealDocumentRecord
+_AGENT_SAID_PRICING = re.compile(r"contains_pricing\W+true", re.I)
 _connections = table("user_email_connections", column("user_id", UUID(as_uuid=True)), column("email_address", String), column("is_active", Boolean))
 _activities = table(
     "activities", column("id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("type", String), column("source", String), column("medium", String), column("content", Text), column("email_message_id", String), column("email_subject", String),
@@ -113,6 +117,27 @@ async def _pass_pricing(session: AsyncSession, actor: Actor, row: Any, title: st
     if deal is not None:
         await intake.tell_approver(session, deal, approvers[-1:], f"{actor.name} has approved the pricing in {title}. Yours is the final approval.", now, f"pricing-final:{row.id}:{now:%Y%m%d%H%M}")
     return False
+
+
+async def release_false_pricing(session: AsyncSession, now: datetime) -> int:
+    """Held for pricing by a rule that's since been narrowed, as "Projects per year" was, with nobody having passed it yet: it goes back to the rep.
+
+    What still reads like a price stays held, as does what the agent itself said has one. That isn't kept on the draft, so it's read from the run that wrote it, and with no run to read it stays held.
+    """
+    rows = (await session.scalars(select(_d).where(_d.status == NEEDS_PRICING, _d.pricing_first_by_id.is_(None), _d.pricing_approved_by_id.is_(None), _d.run_id.is_not(None)))).all()
+    released = 0
+    for row in rows:
+        if guards.mentions_pricing(row.subject, row.body, *[item.get("name") for item in row.attachments or [] if isinstance(item, dict)]):
+            continue
+        output = await session.scalar(select(StudioRunRecord.output).where(StudioRunRecord.id == row.run_id))
+        if not output or _AGENT_SAID_PRICING.search(json.dumps(output)):
+            continue
+        row.status, row.pricing_required, row.updated_at = DRAFT, False, now
+        await tell.clear_bells(session, f"pricing:{row.id}:", now)
+        await ladder.touch(session, ITEM_DRAFT, str(row.id), now)
+        released += 1
+    await session.commit()
+    return released
 
 
 async def approve_pricing(session: AsyncSession, actor: Actor, draft_id: uuid.UUID, now: datetime) -> DealDraftRecord:

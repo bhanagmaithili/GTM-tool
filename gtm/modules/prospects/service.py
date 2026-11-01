@@ -11,11 +11,13 @@ from sqlalchemy.orm import aliased
 
 from gtm.modules.accounts.marketing import MARKETING, is_marketing_role
 from gtm.modules.accounts.models import AccountRecord
+from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, PROSPECTING_KEY
 from gtm.modules.prospects import followups, repo
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.modules.prospects.repo import ProspectFilters
 from gtm.modules.prospects.schemas import (
     AccountRef,
+    FieldConflict,
     PhoneNumber,
     ProspectDetail,
     ProspectListItem,
@@ -25,8 +27,10 @@ from gtm.modules.prospects.schemas import (
     ProspectSummary,
 )
 from gtm.modules.prospects.vocabulary import ENTITY
+from gtm.modules.sequences.rules import can_be_emailed
 from gtm.platform import picklists
 from gtm.platform.auth import Actor
+from gtm.platform.domains import is_test_prospect
 from gtm.platform.errors import Forbidden, NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.pagination import Page, PageParams
@@ -34,6 +38,7 @@ from gtm.platform.schemas import FieldSource, PersonRef
 from gtm.platform.types import utc_now_naive
 
 PROVENANCE_KEY = "_provenance"
+SHEET_CONFLICTS_KEY = "migration_conflicts"
 
 
 def _person(user: UserRecord | None) -> PersonRef | None:
@@ -46,7 +51,7 @@ def _host(value: str | None) -> str:
 
 def domain_mismatch(email: str | None, domain: str | None, aliases: list[str] | None) -> bool:
     """True when the prospect's email isn't on any of the account's domains."""
-    if not email or "@" not in email or not domain:
+    if not email or "@" not in email or not domain or is_test_prospect(email):
         return False
     host = _host(email.rsplit("@", 1)[1])
     owned = {_host(domain), *(_host(alias) for alias in aliases or [])}
@@ -81,6 +86,26 @@ def notes_of(prospect: ProspectRecord) -> list[ProspectNote]:
     return notes[::-1]
 
 
+def _data(prospect: ProspectRecord) -> dict[str, Any]:
+    return prospect.enrichment_data if isinstance(prospect.enrichment_data, dict) else {}
+
+
+def conflicts_of(prospect: ProspectRecord) -> list[FieldConflict]:
+    """What Studio and the reps' sheets found for fields a person had already set, kept beside them to check (spec 20.5)."""
+    data = _data(prospect)
+    studio = data.get(CONFLICTS_KEY)
+    found = [FieldConflict(field=name, value=str(entry["studio"]), source="Studio") for name, entry in studio.items() if isinstance(entry, dict) and entry.get("studio")] if isinstance(studio, dict) else []
+    sheets = data.get(SHEET_CONFLICTS_KEY)
+    for entry in sheets if isinstance(sheets, list) else []:
+        if isinstance(entry, dict) and entry.get("field") and entry.get("value"):
+            found.append(FieldConflict(field=str(entry["field"]), value=str(entry["value"]), source=str(entry.get("from") or "A merged record")))
+    return found
+
+
+def _past_companies(prospect: ProspectRecord) -> list[str]:
+    return [str(item["name"]) for item in prospect.past_companies or [] if isinstance(item, dict) and item.get("name")]
+
+
 def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, calls, touched, mismatch) -> dict[str, Any]:
     return {
         "id": p.id,
@@ -109,6 +134,15 @@ def _item_fields(p: ProspectRecord, account: AccountRef | None, owner, sdr, call
         "last_touch_at": touched,
         "next_followup_at": p.next_followup_at,
         "created_at": p.created_at,
+        "buying_role": p.buying_role,
+        "prospect_status": p.prospect_status,
+        "email_grade": p.email_grade,
+        "email_status": p.email_status or "unknown",
+        "email_sendable": can_be_emailed(p),
+        "do_not_contact": bool(p.do_not_contact),
+        "phone_type": p.phone_type,
+        "phone_status": p.phone_status or "unknown",
+        "cooldown_until": p.cooldown_until,
     }
 
 
@@ -184,6 +218,8 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
         if isinstance(item, dict) and item.get("number")
     ]
     fields = _item_fields(p, account, owner_user, sdr_user, calls, touched, mismatch)
+    prospecting = _data(p).get(PROSPECTING_KEY)
+    prospecting = prospecting if isinstance(prospecting, dict) else {}
     if p.next_followup_at is not None:
         # An email, a LinkedIn or WhatsApp message or a meeting since it was set has met it: nothing is scheduled any more.
         met = await session.scalar(select(followups.handled(ProspectRecord.__table__, utc_now_naive())).where(ProspectRecord.id == p.id))
@@ -204,4 +240,23 @@ async def get_prospect(session: AsyncSession, prospect_id: uuid.UUID) -> Prospec
         talking_points=[str(point) for point in p.talking_points if point] if isinstance(p.talking_points, list) else [],
         notes=notes_of(p),
         version=p.version,
+        persona_match=p.persona_match,
+        why_this_person=p.why_this_person,
+        evidence_url=p.evidence_url,
+        rank=p.rank,
+        role_verified_at=p.role_verified_at,
+        prospected_at=p.prospected_at,
+        do_not_contact_reason=p.do_not_contact_reason,
+        email_source=p.email_source,
+        phone_source=p.phone_source,
+        location=prospecting.get("location"),
+        left_company_suspected=prospecting.get("left_company_suspected") is True,
+        email_other_company=prospecting.get("email_other_company"),
+        history_outcome=p.history_outcome,
+        touch_count=p.touch_count,
+        last_channel=p.last_channel,
+        last_touched_at=p.last_touched_at,
+        past_companies=_past_companies(p),
+        source_detail=p.source_detail,
+        conflicts=conflicts_of(p),
     )

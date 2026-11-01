@@ -43,7 +43,7 @@ export function PrepTag({ meeting }: { meeting: Pick<MeetingListItem, "prep" | "
   if (meeting.internal) return null;
   if (meeting.needs_review) {
     return (
-      <Tooltip content="Link the account and deal so the brief, intel and credit land in the right place">
+      <Tooltip content="Link the account and deal so the brief and the credit land in the right place">
         <span>
           <Tag color="amber">
             <CircleAlert className="size-3" /> {meeting.account ? "No deal" : "No account"}
@@ -52,14 +52,13 @@ export function PrepTag({ meeting }: { meeting: Pick<MeetingListItem, "prep" | "
       </Tooltip>
     );
   }
-  const ready = meeting.prep.brief || meeting.prep.intel || meeting.prep.story;
-  return ready ? (
+  return meeting.prep.agent_brief || meeting.prep.researched ? (
     <Tag color="green">
-      <FileCheck2 className="size-3" /> Prep ready
+      <FileCheck2 className="size-3" /> {meeting.prep.agent_brief ? "Brief ready" : "Prep ready"}
     </Tag>
-  ) : (
-    <Tag>No prep yet</Tag>
-  );
+  ) : meeting.prep.brief_due ? (
+    <Tag>No brief yet</Tag>
+  ) : null;
 }
 
 export function OutcomeTag({ status, outcomes }: { status: string; outcomes: PicklistOption[] | undefined }) {

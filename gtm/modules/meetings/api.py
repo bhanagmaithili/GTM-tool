@@ -1,8 +1,7 @@
 """Meetings: the list (upcoming, needing an outcome, past), one meeting with its prep and outcome, and the picklists.
 
-Reads only. Creating, editing, linking, outcomes, call levels, intel, briefs,
-stories and scoring write through the classic /api/v1/meetings endpoints,
-which own the calendar locks, the deal-contact linking and the AI pipelines.
+Reads, and the fallback prep. Creating, editing, linking, outcomes and call levels write through the classic
+/api/v1/meetings endpoints, which own the calendar locks and the deal-contact linking.
 """
 from __future__ import annotations
 
@@ -11,13 +10,14 @@ from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Query
-from sqlalchemy import Text, cast, func, or_, select
+from sqlalchemy import Text, and_, cast, func, or_, select
 
+from gtm.modules.context import service as context_service
 from gtm.modules.meetings import notetaker, recordings, repo, vocabulary
 from gtm.modules.meetings.levels import suggest_level
 from gtm.modules.meetings.repo import companies, meetings
 from gtm.modules.meetings.schemas import (
-    MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, NotetakerNote, PastMeeting,
+    AgentResearch, MeetingLevel, MeetingCounts, MeetingDetail, MeetingList, MeetingOptions, MeetingView, MeetingOutcome, NotetakerNote, PastMeeting,
 )  # fmt: skip
 from gtm.modules.research import budget, runs
 from gtm.modules.research import notes as prep_notes
@@ -55,7 +55,7 @@ async def list_meetings(
     q: str | None = Query(None, max_length=200, description="Title, account, or an attendee's name or email."),
     meeting_type: list[str] = Query([], alias="type"),
     level: list[str] = Query([], description='L1, L2, L3 or "none".'),
-    prep: Literal["ready", "missing", "review"] | None = Query(None, description="review: no account or no deal."),
+    prep: Literal["ready", "missing", "review"] | None = Query(None, description="missing: a brief should come and hasn't. review: no account or no deal."),
     source: list[str] = Query([], description="google_calendar, tldv, fireflies or manual."),
     internal: Literal["exclude", "only", "include"] = "exclude",
     limit: int = Query(25, ge=1, le=100),
@@ -88,7 +88,7 @@ async def list_meetings(
     if prep == "ready":
         filters.append(repo.has_prep())
     elif prep == "missing":
-        filters.append(~repo.has_prep())
+        filters.append(and_(repo.brief_due(), ~repo.has_prep()))
     elif prep == "review":
         filters.append(repo.needs_review())
     if source:
@@ -182,6 +182,20 @@ async def get_meeting(meeting_id: uuid.UUID, session: DbSession, actor: CurrentA
 async def _meeting_exists(session: DbSession, meeting_id: uuid.UUID) -> None:
     if not await session.scalar(select(meetings.c.id).where(meetings.c.id == meeting_id)):
         raise NotFound("This meeting doesn't exist.")
+
+
+@router.get("/{meeting_id}/agent-research", response_model=AgentResearch)
+async def get_meeting_agent_research(meeting_id: uuid.UUID, session: DbSession, _actor: CurrentActor) -> AgentResearch:
+    """What the Sourcing Qualifier and the Intent agent found about the meeting's account, as the Deal Assistant is told it. No AI runs here."""
+    row = (await session.execute(select(meetings.c.company_id, meetings.c.deal_id).where(meetings.c.id == meeting_id))).first()
+    if row is None:
+        raise NotFound("This meeting doesn't exist.")
+    found = await context_service.research_of(session, row.company_id, row.deal_id, utc_now_naive()) if row.company_id else None
+    account = (found or {}).get("account") or {}
+    return AgentResearch(
+        research=account.get("research_summary") or {}, motion=account.get("motion"), package=account.get("lead_package"), personas=account.get("personas") or [],
+        signals=(found or {}).get("signals") or [], events=(found or {}).get("events") or [],
+    )  # fmt: skip
 
 
 @router.get("/{meeting_id}/prep", response_model=MeetingPrepView)

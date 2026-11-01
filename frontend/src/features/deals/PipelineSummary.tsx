@@ -53,8 +53,8 @@ const TOGGLES: Toggle[] = [
   },
   {
     key: "stalled",
-    label: "Stalled",
-    hint: "Longer in their stage than the workspace's threshold (business days)",
+    label: "Over stage limit",
+    hint: "Longer in their stage than the limit set for it (business days)",
     dot: "bg-tag-amber-fg",
     isActive: (s) => s.stalled,
     apply: () => ({ stalled: true }),
@@ -62,12 +62,12 @@ const TOGGLES: Toggle[] = [
   },
   {
     key: "overdue_close",
-    label: "Date passed",
-    hint: "Open deals whose date of meeting is in the past",
+    label: "Close date passed",
+    hint: "Open deals whose close date is in the past",
     dot: "bg-tag-red-fg",
-    isActive: (s) => s.close.includes("overdue"),
-    apply: (s) => ({ close: [...without(s.close, "overdue"), "overdue"] }),
-    clear: (s) => ({ close: without(s.close, "overdue") }),
+    isActive: (s) => s.close_passed,
+    apply: () => ({ close_passed: true }),
+    clear: () => ({ close_passed: false }),
   },
   {
     key: "missing_close",

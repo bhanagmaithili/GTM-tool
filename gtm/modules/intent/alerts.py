@@ -11,6 +11,7 @@ from sqlalchemy.orm import aliased
 
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.intent.models import IntentAlertRecord
+from gtm.modules.intent.people import who_to_contact
 from gtm.modules.intent.schemas import AlertContact, AlertEvidence, AlertView
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform.errors import NotFound, Unprocessable
@@ -59,11 +60,28 @@ async def mine(session: AsyncSession, user_id: uuid.UUID, today: date) -> list[A
     return [view(alert, name) for alert, name in rows]
 
 
-async def for_deal(session: AsyncSession, deal_id: uuid.UUID) -> AlertView:
-    row = (await session.execute(select(_x, DealRecord.name).join(DealRecord, DealRecord.id == _x.deal_id).where(_x.deal_id == deal_id, _x.status == "open").order_by(_x.created_at.desc()).limit(1))).first()
+async def blinking(session: AsyncSession, deal_ids: list[uuid.UUID], today: date) -> dict[uuid.UUID, IntentAlertRecord]:
+    """Each deal's newest alert that's news: open, not snoozed, and raised with silent mode off, as a silent one is a baseline rather than something that just happened."""
+    rows = await session.scalars(select(_x).where(_x.deal_id.in_(deal_ids), _x.status == "open", _x.silent.is_(False), _not_snoozed(today)).order_by(_x.created_at))
+    return {row.deal_id: row for row in rows}
+
+
+async def for_deal(session: AsyncSession, deal_id: uuid.UUID, today: date) -> AlertView:
+    """The alert behind the deal's blinker. The one that's blinking comes first, then any other that's still open."""
+    row = (await session.execute(select(_x, DealRecord.name, DealRecord.company_id).join(DealRecord, DealRecord.id == _x.deal_id).where(_x.deal_id == deal_id, _x.status == "open").order_by(_not_snoozed(today).desc(), _x.silent, _x.created_at.desc()).limit(1))).first()
     if row is None:
         raise NotFound("This deal has no open alert.")
-    return view(row[0], row[1])
+    found = view(row[0], row[1])
+    # An alert from before the CRM filled these in.
+    if not found.contacts and row[2]:
+        found.contacts = _contacts(await who_to_contact(session, row[2], deal_id))
+    return found
+
+
+async def newest_open(session: AsyncSession, deal_id: uuid.UUID, today: date) -> AlertView | None:
+    """The alert Zippy reads on a deal: the newest open one, any snoozed or raised silently last. None rather than a 404, as most deals have none."""
+    row = await session.scalar(select(_x).where(_x.deal_id == deal_id, _x.status == "open").order_by(_not_snoozed(today).desc(), _x.silent, _x.created_at.desc()).limit(1))
+    return view(row) if row is not None else None
 
 
 async def _alert(session: AsyncSession, alert_id: uuid.UUID) -> IntentAlertRecord:

@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from gtm.modules.engagement.schemas import EngagementBrief
 from gtm.platform.schemas import PersonRef
 from gtm.platform.types import UtcDatetime
 
@@ -96,8 +97,6 @@ class SuggestedUpdate(BaseModel):
 
 class DealCycleView(BaseModel):
     deal_id: uuid.UUID
-    momentum: str
-    momentum_reason: str | None
     watch_flags: list[str]
     note: dict[str, Any] | None
     note_at: UtcDatetime | None
@@ -143,11 +142,6 @@ class LossReview(BaseModel):
     text: str = Field(min_length=1, max_length=20_000)
 
 
-class MomentumRow(BaseModel):
-    deal_id: uuid.UUID
-    momentum: str
-
-
 class MyMeeting(BaseModel):
     meeting_id: uuid.UUID
     deal_id: uuid.UUID
@@ -176,7 +170,7 @@ class MyDecision(BaseModel):
 class MyDeal(BaseModel):
     deal_id: uuid.UUID
     deal_name: str
-    momentum: str
+    engagement: EngagementBrief
     next_action: str | None
 
 
@@ -192,8 +186,7 @@ class ReviewDeal(BaseModel):
     deal_name: str
     stage_label: str
     owner: PersonRef | None
-    momentum: str
-    reason: str | None
+    engagement: EngagementBrief
     flags: list[str]
     note: dict[str, Any] | None
     last_activity_at: UtcDatetime | None

@@ -22,6 +22,7 @@ from app.models.user import User
 from app.repositories.base import BaseRepository
 from app.services.contact_tracking import apply_contact_tracking
 from app.services.marketing_visibility import worked_marketing_account
+from gtm.platform.domains import TEST_PROSPECT_PATTERN
 
 
 async def get_or_create_contact_by_email(
@@ -417,6 +418,7 @@ class ContactRepository(BaseRepository[Contact]):
                 and_(
                     Contact.email.is_not(None),
                     Contact.email != "",
+                    ~Contact.email.op("~*")(TEST_PROSPECT_PATTERN),
                     Company.domain.is_not(None),
                     Company.domain != "",
                     ~Company.domain.ilike("%.unknown"),

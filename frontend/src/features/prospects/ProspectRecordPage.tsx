@@ -14,10 +14,10 @@ import { ProspectMeetings } from "@/features/meetings/RecordMeetings";
 import { LogTouchDialog, type TouchChannel } from "@/features/sequences/LogTouchDialog";
 import { ProspectSequence } from "@/features/sequences/ProspectSequence";
 import { RecordTasks } from "@/features/tasks/RecordTasks";
-import { canAssignProspect, canDeleteProspect, canEditProspect, canFindPeople, canLogCall, isRep } from "./access";
+import { canAskForContacts, canAssignProspect, canDeleteProspect, canEditProspect, canLogCall, isRep } from "./access";
+import { AskForContacts } from "./AskForContacts";
 import { ConvertToDeal } from "./ConvertToDeal";
 import { useProspectActions } from "./useProspectActions";
-import { FindPeopleSheet } from "./FindPeopleSheet";
 import { ProspectActivity } from "./ProspectActivity";
 import { ProspectDetailsPanel } from "./ProspectDetailsPanel";
 import { ProspectHeader } from "./ProspectHeader";
@@ -58,7 +58,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
   const now = useNow();
   const [params, setParams] = useSearchParams();
   const [changingStatus, setChangingStatus] = useState(false);
-  const [finding, setFinding] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [call, setCall] = useState<CallTarget | null>(null);
   const [touch, setTouch] = useState<{ channel: TouchChannel; taskId?: string; initial?: string } | null>(null);
   const [converting, setConverting] = useState(false);
@@ -89,13 +89,13 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
         prospect={prospect}
         options={options}
         canEdit={canEdit}
-        canFindPeople={canFindPeople(me)}
+        canAskForContacts={canAskForContacts(me)}
         back={back}
         accountHref={accountHref}
         now={now}
         canCall={canCall}
         onChangeStatus={() => setChangingStatus(true)}
-        onFindPeople={() => setFinding(true)}
+        onAskForContacts={() => setAsking(true)}
         onCall={() => setCall({ prospectId: prospect.id, dialOnOpen: true })}
         onTouch={(channel) => setTouch({ channel })}
         onConvert={canAct ? () => void actions.convert() : undefined}
@@ -189,9 +189,7 @@ function ProspectRecord({ prospect, options, team, me, back }: RecordProps) {
       >
         {null}
       </Dialog>
-      {finding && prospect.account ? (
-        <FindPeopleSheet open onOpenChange={setFinding} account={{ id: prospect.account.id, name: prospect.account.name }} />
-      ) : null}
+      {asking && prospect.account ? <AskForContacts account={prospect.account} onClose={() => setAsking(false)} /> : null}
     </Page>
   );
 }

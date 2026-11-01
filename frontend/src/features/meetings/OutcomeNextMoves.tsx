@@ -1,5 +1,6 @@
 import { ArrowRightLeft, ListPlus, Mail } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { StageMoveDialog } from "@/features/deals/StageMoveDialog";
 import { useDealPatch } from "@/features/deals/useDealPatch";
@@ -71,7 +72,7 @@ export function OutcomeNextMoves({ meeting: m, held, missed, canEdit, team, meId
               <Input value={step} onChange={(e) => setStep(e.target.value)} placeholder="What happens next, and when?" aria-label="The deal's next step" className="h-7 min-w-48 flex-1" />
               {!step && m.outcome.next_steps ? (
                 <Button type="button" size="sm" variant="ghost" onClick={() => setStep((m.outcome.next_steps ?? "").split("\n")[0].slice(0, 240))}>
-                  Use the debrief's
+                  Use the meeting's
                 </Button>
               ) : null}
               <Button type="submit" size="sm" disabled={!step.trim()}>
@@ -82,6 +83,14 @@ export function OutcomeNextMoves({ meeting: m, held, missed, canEdit, team, meId
         ) : null}
         {held && !m.deal ? <p className="text-fg-muted">Link the deal to move it on and set its next step from here.</p> : null}
         {missed ? <p className="text-fg">They didn't make it. Find another time while it's fresh.</p> : null}
+        {m.deal && (held || m.status === "no_show") ? (
+          <p className="text-fg-muted">
+            {held ? "The Deal Assistant drafts the follow-up once the notes are in." : "The Deal Assistant drafts new times for you to approve."}{" "}
+            <Link to="/review-send?tab=cycle" className="text-accent hover:underline">
+              Review & send
+            </Link>
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           {to.length ? (
             <Button asChild size="sm">
@@ -89,12 +98,12 @@ export function OutcomeNextMoves({ meeting: m, held, missed, canEdit, team, meId
                 href={gmailDraft(
                   missed
                     ? { to, subject: `New time for ${m.title}?`, body: "Hi,\n\nSorry we missed each other today. Would one of these times work instead?\n\n- \n- \n\nThanks," }
-                    : { to, subject: `Thank you: ${m.title}`, body: m.outcome.minutes ?? "" },
+                    : { to, subject: `Thank you: ${m.title}`, body: "" },
                 )}
                 target="_blank"
                 rel="noreferrer"
               >
-                <Mail /> {missed ? "Email them a new time" : m.outcome.minutes ? "Email the recap" : "Email a thank-you"}
+                <Mail /> {missed ? "Email them a new time" : "Email a thank-you"}
               </a>
             </Button>
           ) : null}

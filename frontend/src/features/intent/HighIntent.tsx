@@ -1,14 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Flame } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { resolveIntentAlert, useGetDealIntentAlert } from "@/shared/api/generated/intent/intent";
+import { resolveIntentAlert, snoozeIntentAlert, useGetDealIntentAlert } from "@/shared/api/generated/intent/intent";
 import type { AlertView } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
+import { cn } from "@/shared/lib/cn";
 import { Button, Dialog, ErrorState, Skeleton, Tag, Tooltip, toast } from "@/shared/ui";
 
 const DEALS = /^\/api\/v2\/(deals|intent)/;
+const WEEK = 7 * 86_400_000;
+// Green for an opening, red for something at risk.
+const TONE: Record<string, string> = { buying_signal: "bg-success", deal_acceleration: "bg-success", deal_risk: "bg-danger", champion_moved: "bg-danger" };
 
 /** The whole alert: why now, what's known, who to reach, what to do next. */
 export function AlertDetails({ alert }: { alert: AlertView }) {
@@ -81,15 +84,15 @@ export function AlertDetails({ alert }: { alert: AlertView }) {
   );
 }
 
-function useResolve(onDone: () => void) {
+function useAlertActions(onDone: () => void) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const resolve = async (alertId: string) => {
+  const act = async (work: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try {
-      await resolveIntentAlert(alertId, {});
+      await work();
       void queryClient.invalidateQueries({ predicate: (query) => typeof query.queryKey[0] === "string" && DEALS.test(query.queryKey[0]) });
-      toast.success("Marked as dealt with");
+      toast.success(done);
       onDone();
     } catch (error) {
       toast.error(isApiError(error) ? error.message : "Couldn't update the alert");
@@ -97,29 +100,36 @@ function useResolve(onDone: () => void) {
       setBusy(false);
     }
   };
-  return { busy, resolve };
+  return {
+    busy,
+    resolve: (alertId: string) => act(() => resolveIntentAlert(alertId, {}), "Marked as dealt with"),
+    snooze: (alertId: string) => act(() => snoozeIntentAlert(alertId, { until: new Date(Date.now() + WEEK).toISOString().slice(0, 10) }), "Snoozed for a week"),
+  };
+}
+
+function AlertFooter({ alert, onClose }: { alert: AlertView | null | undefined; onClose: () => void }) {
+  const { busy, resolve, snooze } = useAlertActions(onClose);
+  return (
+    <>
+      <Button onClick={onClose}>Close</Button>
+      {alert ? (
+        <>
+          <Button disabled={busy} onClick={() => void snooze(alert.id)}>
+            Snooze a week
+          </Button>
+          <Button variant="primary" disabled={busy} onClick={() => void resolve(alert.id)}>
+            Mark as dealt with
+          </Button>
+        </>
+      ) : null}
+    </>
+  );
 }
 
 function DealAlertDialog({ dealId, onClose }: { dealId: string; onClose: () => void }) {
   const query = useGetDealIntentAlert(dealId);
-  const { busy, resolve } = useResolve(onClose);
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && onClose()}
-      title={query.data?.title ?? "High intent"}
-      description={query.data?.deal_name ?? undefined}
-      footer={
-        <>
-          <Button onClick={onClose}>Close</Button>
-          {query.data ? (
-            <Button variant="primary" disabled={busy} onClick={() => query.data && void resolve(query.data.id)}>
-              Mark as dealt with
-            </Button>
-          ) : null}
-        </>
-      }
-    >
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={query.data?.title ?? "High intent"} description={query.data?.deal_name ?? undefined} footer={<AlertFooter alert={query.data} onClose={onClose} />}>
       {query.isLoading ? <Skeleton className="h-40" /> : null}
       {query.error ? <ErrorState title="This alert didn't load" description="It may already have been dealt with." /> : null}
       {query.data ? <AlertDetails alert={query.data} /> : null}
@@ -127,9 +137,19 @@ function DealAlertDialog({ dealId, onClose }: { dealId: string; onClose: () => v
   );
 }
 
-/** Shows on a deal with an open alert: the title on hover, the alert on click. */
-export function HighIntentBadge({ dealId, title }: { dealId: string; title?: string | null }) {
+interface BlinkerProps {
+  dealId: string;
+  title?: string | null;
+  kind?: string | null;
+  /** Off for an alert that isn't news, which only the deal's own page shows. */
+  blinking?: boolean;
+  withTitle?: boolean;
+}
+
+/** Something new happened on this deal: what it was on hover, the alert on click. */
+export function Blinker({ dealId, title, kind, blinking = true, withTitle = false }: BlinkerProps) {
   const [open, setOpen] = useState(false);
+  const color = (kind && TONE[kind]) || "bg-accent";
   const click = (event: MouseEvent) => {
     event.stopPropagation();
     setOpen(true);
@@ -137,13 +157,20 @@ export function HighIntentBadge({ dealId, title }: { dealId: string; title?: str
   return (
     <>
       <Tooltip content={title || "High intent"}>
-        <button type="button" onClick={click} aria-label={`High intent: ${title || "see the alert"}`} className="inline-flex items-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-          <Tag color="red">
-            <Flame aria-hidden className="size-3" /> High intent
-          </Tag>
+        <button type="button" onClick={click} aria-label={`High intent: ${title || "see the alert"}`} className="-m-2 inline-flex min-w-0 items-center gap-1.5 rounded-sm p-2 text-xs text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+          <span aria-hidden className="relative inline-flex size-2.5 shrink-0">
+            {blinking ? <span data-testid="blink" className={cn("absolute inline-flex size-full rounded-full opacity-70 motion-safe:animate-ping", color)} /> : null}
+            <span className={cn("relative inline-flex size-2.5 rounded-full", color)} />
+          </span>
+          {withTitle ? <span className="max-w-72 truncate">{title || "High intent"}</span> : null}
         </button>
       </Tooltip>
-      {open ? <DealAlertDialog dealId={dealId} onClose={() => setOpen(false)} /> : null}
+      {/* The dialog's clicks stay out of the card or row it opened from. */}
+      {open ? (
+        <span onClick={(event) => event.stopPropagation()}>
+          <DealAlertDialog dealId={dealId} onClose={() => setOpen(false)} />
+        </span>
+      ) : null}
     </>
   );
 }
@@ -154,7 +181,6 @@ export function MyHighIntent({ alerts: all }: { alerts: AlertView[] }) {
   const anySilent = all.some((alert) => alert.silent);
   const alerts = onlySilent ? all.filter((alert) => alert.silent) : all;
   const [open, setOpen] = useState<AlertView | null>(null);
-  const { busy, resolve } = useResolve(() => setOpen(null));
   return (
     <>
       {anySilent ? (
@@ -184,20 +210,7 @@ export function MyHighIntent({ alerts: all }: { alerts: AlertView[] }) {
           </li>
         ))}
       </ul>
-      <Dialog
-        open={open !== null}
-        onOpenChange={(next) => !next && setOpen(null)}
-        title={open?.title ?? ""}
-        description={open?.deal_name ?? undefined}
-        footer={
-          <>
-            <Button onClick={() => setOpen(null)}>Close</Button>
-            <Button variant="primary" disabled={busy} onClick={() => open && void resolve(open.id)}>
-              Mark as dealt with
-            </Button>
-          </>
-        }
-      >
+      <Dialog open={open !== null} onOpenChange={(next) => !next && setOpen(null)} title={open?.title ?? ""} description={open?.deal_name ?? undefined} footer={<AlertFooter alert={open} onClose={() => setOpen(null)} />}>
         {open ? <AlertDetails alert={open} /> : null}
       </Dialog>
     </>

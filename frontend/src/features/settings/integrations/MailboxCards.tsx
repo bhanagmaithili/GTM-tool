@@ -48,7 +48,7 @@ export function ReportSenderCard({ canEdit }: { canEdit: boolean }) {
           <Tag>Not set up</Tag>
         )
       }
-      description="Every automatic email goes out from this mailbox: pod call reports, the weekly digest, the team activity report, pre-meeting briefs, stage-change alerts and account-assignment notices."
+      description="Every automatic email goes out from this mailbox: pod call reports, the weekly digest, the team activity report, stage-change alerts and account-assignment notices."
       actions={
         canEdit ? (
           <>

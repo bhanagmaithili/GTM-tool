@@ -5,14 +5,21 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import timedelta
 
+from sqlalchemy import select
+
+from gtm.modules.dealcycle.models import CommitmentRecord, DealStateRecord
+from gtm.modules.intent.models import IntentSignalRecord
 from gtm.modules.research import call as call_prep
 from gtm.modules.research import meeting as meeting_prep
 from gtm.modules.research import runs, views
 from gtm.modules.research.models import ResearchBrief
+from gtm.modules.research.sources import Registry
+from gtm.modules.sales_library.models import BeaconFactsRecord
+from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.platform import ai
 from gtm.platform.auth import Actor
 from gtm.platform.types import utc_now_naive
-from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_prospect, make_user, token_for
+from tests.gtm.factories import add_activity, bearer, insert_row, make_account, make_deal, make_prospect, make_user, token_for
 from tests.gtm.test_gtm_research import NEWS, PAGE, FakeClient
 
 
@@ -100,6 +107,30 @@ async def test_meeting_prep_keeps_only_proof_that_cites_beacon_knowledge(db_sess
     view = await views.meeting(db_session, meeting)
     assert view.brief is not None and view.brief.proof == []  # neither proof point cites anything the run saw
     assert view.brief.attendees[0].background[0].cites == [] and view.brief.attendees[0].prospect is not None
+
+
+async def test_meeting_prep_is_given_what_the_agents_know(db_session, monkeypatch):
+    rep, account, dana, actor = await _world(db_session)
+    now = utc_now_naive()
+    deal = await make_deal(db_session, account, assigned_to_id=rep)
+    meeting = await insert_row(db_session, "meetings", title="Delivery demo", company_id=account, deal_id=deal, scheduled_at=now + timedelta(days=1), status="scheduled", manually_linked=False,
+                               attendees=[{"name": "Dana Whitfield", "email": "dana@appian.example", "contact_id": str(dana)}])  # fmt: skip
+    db_session.add(SourcingAccountRecord(company_name="Appian", domain="appian.com", section="sales", company_id=account, motion="M1", lead_package="Implementation", is_test=False, status="backlog", research={"verdict": "Target", "tier": "A", "icp_fit": 8, "icp_why": "Services heavy.", "intent_why": "Hiring PS leads."}))
+    db_session.add(IntentSignalRecord(company_id=account, domain="appian.com", source="exa", type="hiring", polarity="positive", detail="Hiring a VP of Delivery", source_url="https://appian.example/jobs", created_at=now - timedelta(days=2)))
+    db_session.add(DealStateRecord(deal_id=deal, deal_note={"stands": "Waiting on their CFO."}, assessment={"learned": "Budget is in Q1."}, answers=[{"answer": "Workday"}]))
+    db_session.add(CommitmentRecord(deal_id=deal, owner_side="beacon", text="Send the ROI by Friday", status="open"))
+    db_session.add(BeaconFactsRecord(version=9001, facts=[{"category": "Security", "claim": "SOC 2 Type II."}], fx={}))
+    await db_session.flush()
+    monkeypatch.setattr(ai, "claude_client", lambda: None)
+
+    row = (await db_session.execute(select(meeting_prep._meetings).where(meeting_prep._meetings.c.id == meeting))).first()
+    registry = Registry()
+    facts, _ = await meeting_prep._facts(db_session, row, actor, registry)
+
+    for said in ("Services heavy.", "Hiring PS leads.", "Motion: M1", "Hiring a VP of Delivery", "Waiting on their CFO.", "Budget is in Q1.", "Workday", "Send the ROI by Friday", "SOC 2 Type II."):
+        assert said in facts
+    # What it's handed can be cited, and a citation of anything else is dropped.
+    assert registry.cite([f"crm:deal:{deal}", f"crm:account:{account}", "https://appian.example/jobs", "https://made-up.example"]) == [1, 2, 3]
 
 
 async def test_the_prep_endpoints_start_one_run_and_say_why_it_failed(api, db_session):

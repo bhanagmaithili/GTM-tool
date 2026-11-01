@@ -12,7 +12,7 @@ export interface AccountEngagement {
   committee: CommitteeRole[];
   /** How it's going: the same model as the board and the deal. */
   engagement: EngagementDetail;
-  /** Buying roles with nobody in them yet. */
+  /** The roles every account needs, an economic buyer and a champion, with nobody in them yet. */
   missing_roles: string[];
   prospects: number;
   relationships: Relationship[];

@@ -48,7 +48,7 @@ DEFAULT_FUNNEL: dict[str, list[str]] = {
     "bofu": ["closed_won"],
 }  # fmt: skip
 
-# Business days a deal may sit in a stage before it counts as stalled.
+# Business days a deal may sit in a stage before it's over the stage limit.
 DEFAULT_STALL_DAYS: dict[str, int] = {
     "demo_done": 7, "qualified_lead": 21, "poc_agreed": 10, "poc_wip": 14, "poc_done": 14,
     "commercial_negotiation": 21, "workshop": 21, "msa_review": 21,

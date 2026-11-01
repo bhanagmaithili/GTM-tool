@@ -1,12 +1,15 @@
 import type { ImportBatch } from "@/shared/api/legacyAccounts";
 
 /** Where an import is, in the words its card uses. */
-export type ImportState = "review" | "running" | "done" | "failed" | "kept";
+export type ImportState = "running" | "done" | "failed" | "kept";
 
-export function importState(batch: Pick<ImportBatch, "status">): ImportState {
+// Saving takes seconds now and every row updates the import, so one still "running" after this long died part-way.
+const STUCK_AFTER_MS = 60 * 60_000;
+
+export function importState(batch: Pick<ImportBatch, "status" | "updated_at">, now: number = Date.now()): ImportState {
   switch (batch.status) {
+    // Files that were waiting for a go-ahead to research: there's no research now, and their accounts are saved.
     case "awaiting_confirmation":
-      return "review";
     case "cancelled":
       return "kept";
     case "failed":
@@ -14,7 +17,7 @@ export function importState(batch: Pick<ImportBatch, "status">): ImportState {
     case "completed":
       return "done";
     default:
-      return "running";
+      return now - new Date(batch.updated_at).getTime() > STUCK_AFTER_MS ? "failed" : "running";
   }
 }
 

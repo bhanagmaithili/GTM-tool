@@ -97,12 +97,11 @@ async def lifespan(_: FastAPI):
             f"({len(secret_problems)} problem(s)). See logs above."
         )
     _log_security_warnings()
-    # Pre-meeting briefs are driven ONLY by Celery beat
-    # (app.tasks.pre_meeting_brief.send_due_pre_meeting_briefs) plus the manual
-    # "Run now" admin endpoint. The API pods used to run their own 10-minute
-    # loop here too, which meant three concurrent schedulers (2 replicas +
-    # beat) racing the same per-meeting dedup flag — the source of duplicate
-    # brief emails. Do not reintroduce an in-process scheduler.
+    # The old pre-meeting brief email runs only from the manual "Run now" admin
+    # endpoint: the Deal Assistant writes the brief now, so it's off Celery beat.
+    # The API pods used to run their own 10-minute loop here too, which meant
+    # three concurrent schedulers racing the same per-meeting dedup flag — the
+    # source of duplicate brief emails. Do not reintroduce an in-process scheduler.
     await _ensure_instantly_webhook()
     # Bridge board events across API replicas. Production runs two, and the
     # broadcaster's per-process queues mean a rep pinned to pod A never sees a

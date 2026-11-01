@@ -84,7 +84,7 @@ async def build(session: AsyncSession, run: StudioRunRecord, now: datetime) -> d
             "deal_id": str(row.deal_id) if row.deal_id else None, "deal_stage": deal.stage if deal else row.stage,
             "motion_fit": deal.motion_fit if deal and deal.stage == MQL_STAGE else None,
             "owner": {"ae": ae.name if ae else None, "sdr": sdr.name if sdr else None, "ae_active": bool(ae and ae.is_active), "sdr_active": bool(sdr and sdr.is_active)},
-            "last_checked_at": row.last_checked_at.isoformat() if row.last_checked_at else None,
+            "last_checked_at": f"{row.last_checked_at.isoformat()}Z" if row.last_checked_at else None,
             "previous_intent_score": latest_score.get(row.domain, row.last_score), "previous_signals": previous, "past_context": contexts.get(row.company_id),
             "recotap": {"stage": seen.stage, "score": seen.score} if seen else None, "contacts": [person.for_studio() for person in people.get(row.company_id, [])], "external_signals": external, "events": events.get(row.company_id, []),
             "stage_notes": notes.get(row.company_id, []),

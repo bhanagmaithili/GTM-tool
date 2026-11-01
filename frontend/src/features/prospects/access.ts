@@ -31,8 +31,13 @@ export function canDeleteProspect(me: MeRead | undefined, prospect: { lead_origi
   return Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me) || marketingLead(me, prospect)));
 }
 
-/** Finding people is rep work and may spend provider credits: AEs, SDRs and admins. */
-export function canFindPeople(me: MeRead | undefined): boolean {
+/** Find people is gone: prospecting finds them before an account reaches a rep. This stays until the Accounts tab stops importing it. */
+export function canFindPeople(_me: MeRead | undefined): boolean {
+  return false;
+}
+
+/** Asking the Prospecting Agent for more people spends credits: AEs, SDRs and admins. */
+export function canAskForContacts(me: MeRead | undefined): boolean {
   return Boolean(me && !me.impersonated_by && (me.is_admin || isRep(me)));
 }
 

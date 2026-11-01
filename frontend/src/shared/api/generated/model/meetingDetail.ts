@@ -38,7 +38,7 @@ import type { MeetingDetailType } from './meetingDetailType';
 
 export interface MeetingDetail {
   account: MeetingDetailAccount;
-  /** The account's cached research: ICP analysis, intent, Hunter, competitors, news. */
+  /** The account's older cached research: ICP analysis, intent, competitors, news. */
   account_research: MeetingDetailAccountResearch;
   added_at: MeetingDetailAddedAt;
   added_by: MeetingDetailAddedBy;

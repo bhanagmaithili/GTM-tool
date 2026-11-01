@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import UUID, array
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from gtm.modules.accounts.agents import LATEST_SCORE, LATEST_SOURCING, AgentView, fit_clause, intent_clause, view_of, with_agents
 from gtm.modules.accounts.engagement import last_touch_subquery
 from gtm.modules.accounts.facets import apply_facets
 from gtm.modules.accounts.intent import intent_score_subquery, journey_subquery
@@ -53,6 +54,9 @@ class AccountFilters:
     batch_id: uuid.UUID | None = None
     # True: enriched from a provider at least once; False: never enriched.
     enriched: bool | None = None
+    # Sourcing 1's tier (A, B, C, or EMPTY for none) and Intent 1's read (high, low, or EMPTY for not checked).
+    fit: tuple[str, ...] = ()
+    agent_intent: tuple[str, ...] = ()
     # Recotap: intent levels (hot, warm, cold, or EMPTY for not scored) and journey stages (or EMPTY).
     intent: tuple[str, ...] = ()
     journey: tuple[str, ...] = ()
@@ -80,6 +84,7 @@ class ListRow(NamedTuple):
     journey_stage: str | None = None
     last_touch_at: datetime | None = None
     held: bool = False
+    agents: AgentView = AgentView()
 
 
 def visible_accounts() -> Select[tuple[AccountRecord]]:
@@ -190,6 +195,10 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
         stmt = stmt.where(a.sourcing_batch_id == filters.batch_id)
     if filters.enriched is not None:
         stmt = stmt.where(a.enriched_at.is_not(None) if filters.enriched else a.enriched_at.is_(None))
+    if filters.fit:
+        stmt = stmt.where(fit_clause(filters.fit))
+    if filters.agent_intent:
+        stmt = stmt.where(intent_clause(filters.agent_intent))
     if filters.intent:
         score = intent_score_subquery(a.id)
         levels = {"hot": score >= INTENT_HOT, "warm": and_(score >= INTENT_WARM, score < INTENT_HOT), "cold": score < INTENT_WARM, EMPTY: score.is_(None)}
@@ -205,17 +214,22 @@ def apply_filters(stmt: Select, filters: AccountFilters) -> Select:
     return apply_facets(stmt, filters)
 
 
+# The list's own columns: the account, its two owners, prospects, intent, journey, last touch, and whether it's held. The agents' follow.
+_LIST_COLUMNS = 8
+
+
 def apply_sort(stmt: Select, sort: AccountSort) -> Select:
     a = AccountRecord
     order = {
         "recent": (a.created_at.desc(),),
         "updated": (a.updated_at.desc(),),
-        "icp_desc": (a.icp_score.desc().nulls_last(),),
+        # What the agents said first, then the old read for accounts they haven't reached.
+        "icp_desc": (LATEST_SOURCING.c.icp_fit.desc().nulls_last(), a.icp_score.desc().nulls_last()),
         "name_asc": (func.lower(a.name).asc(),),
         "name_desc": (func.lower(a.name).desc(),),
         "enriched_first": (a.enriched_at.desc().nulls_last(),),
         "unenriched_first": (a.enriched_at.asc().nulls_first(),),
-        "intent_desc": (intent_score_subquery(a.id).desc().nulls_last(),),
+        "intent_desc": (LATEST_SCORE.c.score.desc().nulls_last(), intent_score_subquery(a.id).desc().nulls_last()),
         # Work next: never-touched first, then the ones quiet longest.
         "touched_asc": (last_touch_subquery(a.id).asc().nulls_first(),),
         "touched_desc": (last_touch_subquery(a.id).desc().nulls_last(),),
@@ -234,22 +248,20 @@ async def list_page(session: AsyncSession, filters: AccountFilters, sort: Accoun
     a = AccountRecord.id
     # Waiting for Part 2 of the migration's prospecting (spec 31.17).
     held = exists().where(_prospecting_plan.c.company_id == a, _prospecting_plan.c.status == "held")
-    stmt = (
+    stmt = with_agents(
         apply_sort(filtered, sort)
         .add_columns(owner, sdr, prospects, intent_score_subquery(a), journey_subquery(a), last_touch_subquery(a), held)
         .outerjoin(owner, owner.id == owner_column("ae", filters.origin == "marketing"))
         .outerjoin(sdr, sdr.id == owner_column("sdr", filters.origin == "marketing"))
-        .limit(limit)
-        .offset(offset)
-    )
+    ).limit(limit).offset(offset)
     rows = (await session.execute(stmt)).all()
-    return [ListRow(*row) for row in rows], int(total or 0)
+    return [ListRow(*row[:_LIST_COLUMNS], agents=AgentView(*row[_LIST_COLUMNS:])) for row in rows], int(total or 0)
 
 
-async def signals_for(session: AsyncSession, account_id: uuid.UUID) -> tuple[int | None, str | None, datetime | None]:
-    """One account's intent score, journey stage and last touch, as the list shows them."""
+async def signals_for(session: AsyncSession, account_id: uuid.UUID) -> tuple[int | None, str | None, datetime | None, bool, AgentView]:
+    """One account's Recotap score, journey stage, last touch and agents' read, as the list shows them."""
     row = (await session.execute(select(intent_score_subquery(account_id), journey_subquery(account_id), last_touch_subquery(account_id)))).one()
-    return row[0], row[1], row[2]
+    return row[0], row[1], row[2], False, await view_of(session, account_id)
 
 
 async def get_with_people(

@@ -30,7 +30,7 @@ export interface StageRead {
   probability?: number;
   /** Stage-rule flags: what a deal needs at this stage. */
   rules?: StageReadRules;
-  /** Business days before a deal here counts as stalled; blank never flags it. Open stages only. */
+  /** Business days before a deal here is over its stage limit; blank never flags it. Open stages only. */
   stall_days?: StageReadStallDays;
   /** Deals in Trash still in this stage; they block removing it too. */
   trashed: number;

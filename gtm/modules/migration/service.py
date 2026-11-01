@@ -11,7 +11,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.migration import baseline, done_means, eligibility, estimates, existing_import, guards, journal, sheets, starts, unknown_domains
 from gtm.modules.migration.models import MigrationAccountPlanRecord, MigrationBatchRecord, MigrationChangeRecord, MigrationJobRecord, MigrationSettingsRecord, MigrationUnmatchedRowRecord
 from gtm.modules.migration.schemas import BatchView, DoneCheckView, ExistingFolder, ExistingImport, FailedAccount, HeldAccount, JobView, LinkedInSetup, MigrationOverview, MigrationSettingsChange, ProspectingEstimate, RepSheets, SnapshotConfirm, StartRun, UnmatchedView, WaitingDomain
-from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M2B, M5, M8, NOT_STARTED, PAUSED_BUDGET, PROSPECTING, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
+from gtm.modules.migration.vocabulary import DONE, DRY_RUN_DONE, JOBS, M0, M1, M2, M2B, M5, M8, NOT_STARTED, PAUSED_BUDGET, PROSPECTING, RESOURCING, RUNNING, SHEETS_DUE, STOPPED, STUDIO_STARTERS
 from gtm.integrations.google_workspace import file_id_of
 from gtm.modules.notifications import service as notifications
 from gtm.modules.notifications.events import crm_url
@@ -135,6 +135,8 @@ async def start_run(session: AsyncSession, actor: Actor, which: str, now: dateti
     row = await settings_of(session)
     if row.snapshot_confirmed_at is None:
         raise Conflict("Confirm the snapshot first.")
+    if which == RESOURCING:
+        raise Conflict(starts.RESOURCING_NOT_READY)
     if which == PROSPECTING:
         jobs = {job.key: job for job in (await session.scalars(select(_j))).all()}
         blocker = starts.prospecting_blocker(jobs)

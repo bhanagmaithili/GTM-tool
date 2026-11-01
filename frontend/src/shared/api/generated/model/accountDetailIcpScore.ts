@@ -5,4 +5,7 @@
  * OpenAPI spec version: 2
  */
 
+/**
+ * The old scorer's fit, 0-100. Sourcing 1's fit is sourcing_fit.
+ */
 export type AccountDetailIcpScore = number | null;

@@ -18,6 +18,7 @@ import type { DealDetailFounderRole } from './dealDetailFounderRole';
 import type { DealDetailGeography } from './dealDetailGeography';
 import type { DealDetailHealth } from './dealDetailHealth';
 import type { DealDetailHealthScore } from './dealDetailHealthScore';
+import type { DealDetailHighIntentKind } from './dealDetailHighIntentKind';
 import type { DealDetailHighIntentTitle } from './dealDetailHighIntentTitle';
 import type { DealDetailIntentScore } from './dealDetailIntentScore';
 import type { DealDetailIntentTrend } from './dealDetailIntentTrend';
@@ -45,6 +46,8 @@ import type { DealDetailWatchUntil } from './dealDetailWatchUntil';
 
 export interface DealDetail {
   account: DealDetailAccount;
+  /** Something new happened: an open alert, not snoozed and not raised in silent mode. */
+  blinking?: boolean;
   /** The real close date, set by hand. */
   close_date: DealDetailCloseDate;
   /** The date of meeting: drives analytics and the close-date filters. */
@@ -71,6 +74,8 @@ export interface DealDetail {
   health_score: DealDetailHealthScore;
   /** Intent tracking raised an alert nobody has dealt with yet. */
   high_intent?: boolean;
+  /** buying_signal, deal_acceleration, deal_risk or champion_moved. */
+  high_intent_kind?: DealDetailHighIntentKind;
   high_intent_title?: DealDetailHighIntentTitle;
   id: string;
   intent_score?: DealDetailIntentScore;

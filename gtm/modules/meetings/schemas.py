@@ -45,10 +45,9 @@ class Speaker(BaseModel):
 
 
 class MeetingPrep(BaseModel):
-    brief: bool = Field(description="An AI brief was written (pre_brief).")
-    intel: bool = Field(description="Web intel has been run (research_data).")
-    story: bool = Field(description="A demo story exists (demo_strategy).")
-    sent_at: UtcDatetime | None = Field(description="When the pre-meeting email went to the rep.")
+    agent_brief: bool = Field(description="The Deal Assistant has written the deal's brief since this meeting was booked.")
+    researched: bool = Field(description="The fallback prep has been written for this meeting.")
+    brief_due: bool = Field(description="The deal cycle follows this meeting on an open deal, so a brief should come. False for a customer's meeting, a repeat of a series or one added by hand.")
 
 
 class MeetingListItem(BaseModel):
@@ -143,12 +142,23 @@ class MeetingDetail(MeetingListItem):
     notes: str | None = Field(description="tl;dv's own notes, markdown.")
     notetaker_notes: list[NotetakerNote] = Field(default_factory=list, description="Notes notetakers emailed the team after this call, newest first.")
     duration_minutes: int | None
-    account_research: dict[str, Any] | None = Field(description="The account's cached research: ICP analysis, intent, Hunter, competitors, news.")
+    account_research: dict[str, Any] | None = Field(description="The account's older cached research: ICP analysis, intent, competitors, news.")
     outcome: MeetingOutcome
     manually_linked: bool
     added_by: PersonRef | None
     added_at: UtcDatetime | None
     previous: list[PastMeeting] = Field(description="Earlier meetings with the same account (or deal), newest first.")
+
+
+class AgentResearch(BaseModel):
+    """What the agents found about a meeting's account: the read the Deal Assistant is sent."""
+
+    research: dict[str, Any] = Field(description="The Sourcing Qualifier's read: verdict, tier, fit, intent, why, key signals. Empty until it has researched the account.")
+    motion: str | None
+    package: str | None
+    personas: list[Any] = Field(description="Who to reach there, as the Sourcing Qualifier listed them.")
+    signals: list[dict[str, Any]] = Field(description="The Intent agent's and the sweeps' signals from the last 90 days, newest first.")
+    events: list[dict[str, Any]] = Field(description="Events they're confirmed at.")
 
 
 class MeetingOptions(BaseModel):

@@ -4,6 +4,7 @@ Persona classifier — maps contact title + seniority to one of:
 """
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -12,7 +13,7 @@ if TYPE_CHECKING:
 _ECONOMIC_BUYER = [
     "ceo", "cfo", "coo", "president", "chief executive", "chief financial",
     "chief operating", "vp finance", "vp of finance", "director of finance",
-    "founder", "owner", "managing director", "general manager",
+    "founder", "cofounder", "owner", "managing director", "general manager",
 ]
 _CHAMPION = [
     "chro", "chief people", "vp hr", "vp of hr", "vp people", "vp of people",
@@ -28,16 +29,21 @@ _TECHNICAL_EVALUATOR = [
 ]
 
 
+def _has_term(text: str, terms: list[str]) -> bool:
+    """Whole words only: "cto" is inside "director", and "coo" inside "coordinator"."""
+    return any(re.search(rf"(?<![a-z]){re.escape(term)}(?![a-z])", text) for term in terms)
+
+
 def classify_persona(contact: "Contact") -> str:
     title = (contact.title or "").lower()
 
-    if any(t in title for t in _ECONOMIC_BUYER):
+    if _has_term(title, _ECONOMIC_BUYER):
         return "economic_buyer"
 
-    if any(t in title for t in _CHAMPION):
+    if _has_term(title, _CHAMPION):
         return "champion"
 
-    if any(t in title for t in _TECHNICAL_EVALUATOR):
+    if _has_term(title, _TECHNICAL_EVALUATOR):
         return "technical_evaluator"
 
     # Fallback: use seniority level when title is ambiguous

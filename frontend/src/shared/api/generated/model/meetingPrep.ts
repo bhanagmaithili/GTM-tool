@@ -4,15 +4,12 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
-import type { MeetingPrepSentAt } from './meetingPrepSentAt';
 
 export interface MeetingPrep {
-  /** An AI brief was written (pre_brief). */
-  brief: boolean;
-  /** Web intel has been run (research_data). */
-  intel: boolean;
-  /** When the pre-meeting email went to the rep. */
-  sent_at: MeetingPrepSentAt;
-  /** A demo story exists (demo_strategy). */
-  story: boolean;
+  /** The Deal Assistant has written the deal's brief since this meeting was booked. */
+  agent_brief: boolean;
+  /** The deal cycle follows this meeting on an open deal, so a brief should come. False for a customer's meeting, a repeat of a series or one added by hand. */
+  brief_due: boolean;
+  /** The fallback prep has been written for this meeting. */
+  researched: boolean;
 }

@@ -40,6 +40,7 @@ from app.services.activity_signal_classifier import detect_latest_intent_from_se
 from app.services.reply_alerts import reply_key, tell_about_reply
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.modules.meetings import notetaker
+from gtm.platform.domains import is_test_prospect
 from app.models.user import User
 from app.models.user_email_connection import UserEmailConnection
 from app.services.tasks import refresh_system_tasks_for_entity
@@ -203,6 +204,7 @@ def _is_internal_address(addr: str, internal_domain: str) -> bool:
     return bool(
         addr
         and addr_domain
+        and not is_test_prospect(addr)
         and (addr_domain == internal_domain or addr_domain in BEACON_SENDING_DOMAINS)
     )
 
@@ -792,6 +794,7 @@ async def process_personal_emails(
     async def _handle(msg: EmailMessage) -> None:
         """Match one message and log it. The caller commits or rolls back."""
         user_domain = _domain_from_email(connection_email)
+        await mailbox_capture.tag_test_prospect_reply(session, msg, connection_email)
         # Bounces of, and out-of-office answers to, sequence emails move the sequence (stop, or pause until they're back).
         if await mailbox_capture.sequence_mail(session, msg):
             return

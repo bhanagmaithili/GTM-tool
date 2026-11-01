@@ -1,20 +1,13 @@
 import { Check, CircleDashed } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { useQueryClient } from "@tanstack/react-query";
-
-import { getGetMeetingPrepQueryKey, startMeetingPrep, useGetMeetingPrep } from "@/shared/api/generated/meetings/meetings";
 import type { MeetingDetail } from "@/shared/api/generated/model";
-import { isApiError } from "@/shared/api/http";
 import { cn } from "@/shared/lib/cn";
-import { Button, toast } from "@/shared/ui";
-import type { MeetingAi } from "./useMeetingAi";
+import { Button } from "@/shared/ui";
 
 interface Props {
   meeting: MeetingDetail;
-  ai: MeetingAi;
   canEdit: boolean;
-  canIntel: boolean;
   onLink: () => void;
   onAttendees: () => void;
 }
@@ -31,15 +24,7 @@ function Item({ done, label, detail, action }: { done: boolean; label: string; d
 }
 
 /** The SOP's prep call, as a checklist: each gap has its fix right there. */
-export function Readiness({ meeting: m, canEdit, canIntel, onLink, onAttendees }: Props) {
-  const queryClient = useQueryClient();
-  const prep = useGetMeetingPrep(m.id);
-  const prepared = Boolean(prep.data?.brief);
-  const running = prep.data?.run?.status === "running";
-  const prepare = () =>
-    startMeetingPrep(m.id)
-      .then(() => void queryClient.invalidateQueries({ queryKey: getGetMeetingPrepQueryKey(m.id) }))
-      .catch((error: unknown) => toast.error(isApiError(error) ? error.message : "Couldn't prepare the meeting"));
+export function Readiness({ meeting: m, canEdit, onLink, onAttendees }: Props) {
   const theirs = m.attendees.filter((person) => !person.internal);
   const titled = theirs.filter((person) => person.title).length;
   const steps = [
@@ -68,18 +53,17 @@ export function Readiness({ meeting: m, canEdit, canIntel, onLink, onAttendees }
       done: m.level.source === "manual",
       label: m.level.source === "manual" ? `Call level ${m.call_level} confirmed` : `Confirm the call level${m.call_level ? ` (suggested ${m.call_level})` : ""}`,
     },
-    {
-      // The researched prep covers the brief and the demo story; it runs when someone asks, as each run costs AI.
-      key: "prep",
-      done: prepared,
-      label: prepared ? "Prep ready" : running ? "Preparing the meeting…" : "Prepare the meeting",
-      action:
-        canIntel && !prepared ? (
-          <Button size="sm" loading={running} disabled={running} onClick={() => void prepare()}>
-            Prepare
-          </Button>
-        ) : null,
-    },
+    // A meeting no brief is coming for (a customer's, say) has nothing to tick off here.
+    ...(m.prep.agent_brief || m.prep.researched || m.prep.brief_due
+      ? [
+          {
+            key: "prep",
+            done: m.prep.agent_brief || m.prep.researched,
+            label: m.prep.agent_brief ? "Brief ready" : m.prep.researched ? "Prep ready" : "No brief yet",
+            detail: m.prep.agent_brief || m.prep.researched ? undefined : "From the Deal Assistant, or prepare one below",
+          },
+        ]
+      : []),
   ];
   const done = steps.filter((step) => step.done).length;
   return (

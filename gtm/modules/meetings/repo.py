@@ -5,12 +5,14 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Boolean, Integer, String, Text, and_, column, func, or_, select, table
+from sqlalchemy import Boolean, Integer, String, Text, and_, column, false, func, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from gtm.modules.dealcycle.meetings import CLOSED
 from gtm.modules.meetings.levels import seniority
 from gtm.modules.meetings.schemas import MeetingAccount, MeetingAttendee, MeetingDeal, MeetingListItem, MeetingPrep
+from gtm.platform.domains import is_internal_address
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 
@@ -37,11 +39,15 @@ contacts = table(
     "contacts", column("id", UUID), column("first_name", String), column("last_name", String), column("title", String),
     column("email", String), column("linkedin_url", String),
 )  # fmt: skip
+# What the deal cycle and the fallback prep have written, read without importing either of them.
+_cycle = table("deal_cycle_state", column("deal_id", UUID), column("brief", Text), column("highlights", Text), column("brief_at"))
+_followed = table("deal_cycle_meetings", column("meeting_id", UUID), column("notes_state", String))
+_prepared = table("research_briefs", column("meeting_id", UUID), column("kind", String), column("status", String))
 _settings = table("workspace_settings", column("id", Integer), column("internal_domains", JSONB))
 _company_cache = table("companies", column("id", UUID), column("enrichment_cache", JSONB))
 
-# The account-level research the meeting page shows, as the enrichment pipeline caches it.
-ACCOUNT_RESEARCH = ("icp_analysis", "ai_summary", "intent_signals", "hunter_contacts", "hunter_company", "competitive_landscape_v2", "google_news")
+# The older account research the meeting page folds away, as the enrichment pipeline caches it. Hunter's contacts aren't shown.
+ACCOUNT_RESEARCH = ("icp_analysis", "ai_summary", "intent_signals", "competitive_landscape_v2", "google_news")
 
 # A meeting is "in progress" for an hour after it starts; then it needs an outcome
 # for two weeks, after which it simply sits in the past.
@@ -58,9 +64,12 @@ def base_query():
             companies.c.assigned_to_id.label("account_ae_id"), companies.c.sdr_id.label("account_sdr_id"),
             deals.c.name.label("deal_name"), deals.c.stage.label("deal_stage"),
             deals.c.assigned_to_id.label("deal_ae_id"), deals.c.sdr_id.label("deal_sdr_id"),
+            agent_brief().label("agent_brief"), researched().label("researched"), brief_due().label("brief_due"),
         )
         .outerjoin(companies, companies.c.id == meetings.c.company_id)
         .outerjoin(deals, and_(deals.c.id == meetings.c.deal_id, deals.c.deleted_at.is_(None)))
+        .outerjoin(_cycle, _cycle.c.deal_id == deals.c.id)
+        .outerjoin(_followed, _followed.c.meeting_id == meetings.c.id)
     )  # fmt: skip
 
 
@@ -96,10 +105,25 @@ def _filled(col):
     return func.coalesce(func.length(func.trim(col)), 0) > 0
 
 
+def agent_brief():
+    """The Deal Assistant has written the deal's brief since this meeting was booked. A brief from before then was for an earlier meeting."""
+    return func.coalesce(and_(or_(_filled(_cycle.c.brief), _filled(_cycle.c.highlights)), _cycle.c.brief_at >= meetings.c.created_at), false())
+
+
+def researched():
+    """The fallback prep has been written for this meeting."""
+    p = _prepared.c
+    return select(p.meeting_id).where(p.meeting_id == meetings.c.id, p.kind == "meeting", p.status == "ready").exists()
+
+
+def brief_due():
+    """The deal cycle follows this meeting on an open deal, so a brief should come. It leaves customers' meetings, repeats of a series and meetings added by hand alone."""
+    return func.coalesce(and_(_followed.c.notes_state != "skipped", deals.c.stage.not_in(CLOSED)), false())
+
+
 def has_prep():
-    """A brief, a demo story or a web-intel run (a tl;dv recording's insights aren't prep)."""
-    intel = and_(func.coalesce(func.jsonb_typeof(meetings.c.research_data), "null") == "object", ~meetings.c.research_data.has_key("tldv"))
-    return or_(_filled(meetings.c.pre_brief), _filled(meetings.c.demo_strategy), intel)
+    """The Deal Assistant's brief or the fallback prep. What the older tools wrote doesn't count: none of it had the agents' context."""
+    return or_(agent_brief(), researched())
 
 
 def intel_of(row: Any) -> dict[str, Any] | None:
@@ -112,10 +136,6 @@ async def internal_domains(session: AsyncSession) -> set[str]:
     raw = await session.scalar(select(_settings.c.internal_domains).where(_settings.c.id == 1))
     domains = {str(d).strip().lower().removeprefix("www.") for d in raw or [] if str(d or "").strip()}
     return domains or {"beacon.li"}
-
-
-def _domain(email: str | None) -> str:
-    return email.split("@", 1)[1].strip().lower().removeprefix("www.") if email and "@" in email else ""
 
 
 async def prospect_lookup(session: AsyncSession, rows: list[Any]) -> dict[str, Any]:
@@ -153,7 +173,7 @@ def attendees_of(row: Any, internal: set[str], lookup: dict[str, Any]) -> list[M
         contact = lookup.get(str(raw.get("contact_id") or "")) or lookup.get((email or "").lower())
         title = raw.get("title") or (contact.title if contact else None)
         name = raw.get("name") or (" ".join(p for p in (contact.first_name, contact.last_name) if p) if contact else None)
-        is_internal = bool(email) and _domain(email) in internal
+        is_internal = is_internal_address(email, internal)
         people.append(MeetingAttendee(
             name=name or None, email=email, title=title or None, internal=is_internal, organizer=raw.get("role") == "organizer",
             seniority=None if is_internal else seniority(title), prospect_id=contact.id if contact else None,
@@ -191,7 +211,7 @@ def to_item(row: Any, attendees: list[MeetingAttendee], names: dict[uuid.UUID, s
         deal=MeetingDeal(id=row.deal_id, name=row.deal_name, stage=row.deal_stage) if row.deal_id and row.deal_name else None,
         rep=person(names, row.deal_ae_id or row.account_ae_id or row.owner_user_id), sdr=person(names, row.deal_sdr_id or row.account_sdr_id),
         attendees_preview=theirs[:PREVIEW], external_count=len(theirs), top_seniority=ranked[0] if ranked else None,
-        prep=MeetingPrep(brief=present(row.pre_brief), intel=intel_of(row) is not None, story=present(row.demo_strategy), sent_at=row.intel_email_sent_at),
+        prep=MeetingPrep(agent_brief=bool(row.agent_brief), researched=bool(row.researched), brief_due=bool(row.brief_due)),
         needs_review=not row.is_internal and not (row.company_id and row.account_name and row.deal_id and row.deal_name),
         # tl;dv stores its recording page in meeting_url, not a link to join.
         join_url=None if source == "tldv" else (row.meeting_url or "").strip() or None, source=source, score=row.meeting_score,

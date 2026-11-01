@@ -4,9 +4,11 @@
  * Beacon GTM API
  * OpenAPI spec version: 2
  */
+import type { ReplyCategory } from './replyCategory';
 import type { Callable } from './callable';
 import type { ReplySnippet } from './replySnippet';
 import type { ReplySubject } from './replySubject';
+import type { ReplySummary } from './replySummary';
 
 /**
  * A prospect wrote back and you haven't touched them since.
@@ -14,7 +16,13 @@ import type { ReplySubject } from './replySubject';
 export interface Reply {
   activity_id: string;
   at: string;
+  /** What the Reply Agent says this reply is, for a campaign reply it has read. */
+  category?: ReplyCategory;
+  /** Review & send has this reply waiting for your decision. */
+  on_review_send?: boolean;
   prospect: Callable;
   snippet: ReplySnippet;
   subject: ReplySubject;
+  /** The Reply Agent's summary of it. */
+  summary?: ReplySummary;
 }

@@ -34,7 +34,7 @@ interface Props {
   onExclusive: (flag: string) => void;
 }
 
-/** One stage: its name and colour, whether it's open, its funnel step, stall limit and win odds, and (opened) its rules. */
+/** One stage: its name and colour, whether it's open, its funnel step, stage limit and win odds, and (opened) its rules. */
 export function StageRow({ stage, groups, disabled, onChange, onRemove, onExclusive }: Props) {
   const [open, setOpen] = useState(false);
   const rules = Object.values(stage.rules ?? {}).filter(Boolean).length;
@@ -98,10 +98,10 @@ export function StageRow({ stage, groups, disabled, onChange, onRemove, onExclus
         </Select>
         {stage.group === "active" ? (
           <label className="flex items-center gap-1.5">
-            Stalls after
+            Stage limit
             <Input
               type="number"
-              aria-label="Business days before a deal stalls"
+              aria-label="Business days a deal may sit in this stage"
               placeholder="never"
               min={1}
               max={365}

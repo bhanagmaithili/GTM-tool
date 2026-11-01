@@ -2,11 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { EngagementChip } from "@/features/engagement/EngagementChip";
 import { getGetMyDealCycleQueryKey, useGetMyDealCycle } from "@/shared/api/generated/deal-cycle/deal-cycle";
 import { formatDate, formatDateTime } from "@/shared/lib/format";
+import { useNow } from "@/shared/lib/useNow";
 import { Badge, Button } from "@/shared/ui";
 import { Panel } from "@/features/myday/DayPanels";
-import { MomentumDot } from "./MomentumMarker";
 import { NotesDialog } from "./NotesDialog";
 
 const ROWS = "flex flex-col divide-y divide-line-subtle rounded-lg border border-line text-sm";
@@ -14,6 +15,7 @@ const ROWS = "flex flex-col divide-y divide-line-subtle rounded-lg border border
 /** What the deal cycle needs from a rep today, on My day (spec 33.2 to 33.6). */
 export function MyDayCycle() {
   const queryClient = useQueryClient();
+  const now = useNow();
   const { data } = useGetMyDealCycle({ query: { refetchInterval: 120_000 } });
   const [adding, setAdding] = useState<{ id: string; title: string } | null>(null);
   if (!data) return null;
@@ -70,15 +72,15 @@ export function MyDayCycle() {
         </Panel>
       ) : null}
       {data.deals.length ? (
-        <Panel title="Deals losing momentum" count={data.deals.length} className="order-2" tour="myday-momentum">
+        <Panel title="Buyers to re-engage" count={data.deals.length} className="order-2" tour="myday-reengage">
           <ul className={ROWS}>
             {data.deals.map((row) => (
               <li key={row.deal_id} className="flex flex-col gap-0.5 px-3 py-2">
-                <span className="flex items-center gap-2">
-                  <MomentumDot momentum={row.momentum} />
+                <span className="flex flex-wrap items-center gap-2">
                   <Link to={`/deals/${row.deal_id}?tab=cycle`} className="min-w-0 break-words text-fg hover:underline">
                     {row.deal_name}
                   </Link>
+                  <EngagementChip engagement={row.engagement} now={now} />
                 </span>
                 {row.next_action ? <span className="break-words text-xs text-fg-muted">Next: {row.next_action}</span> : null}
               </li>

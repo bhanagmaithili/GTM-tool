@@ -104,7 +104,7 @@ class DealParams(BaseModel):
     close_reason_detail: str | None = None
     next_step: str | None = Field(None, max_length=500)
     next_step_due: str | None = Field(None, description="YYYY-MM-DD.")
-    close_date: str | None = Field(None, description="Expected close date, YYYY-MM-DD.")
+    close_date: str | None = Field(None, description="The deal's close date, YYYY-MM-DD.")
     value: float | None = Field(None, ge=0)
     first_year_acv: float | None = Field(None, ge=0, description="What the deal's first year is worth, when the stage asks for it (Closed Won): ask the user.")
     use_cases: list[str] = Field(default_factory=list, description="Use-case values, when the stage asks for them.")
@@ -150,8 +150,8 @@ async def propose_deal_update(ctx: ToolContext, p: DealParams) -> dict[str, Any]
         changes["next_step_due_at"] = f"{_day(p.next_step_due)}T09:00:00"
         lines.append(f"Next step due {_day(p.next_step_due)}")
     if p.close_date:
-        changes["close_date_est"] = _day(p.close_date)
-        lines.append(f"Expected close: {deal.close_date_est or 'none'} → {_day(p.close_date)}")
+        changes["close_date"] = _day(p.close_date)
+        lines.append(f"Close date: {deal.close_date or 'none'} → {_day(p.close_date)}")
     if p.value is not None:
         changes["value"] = p.value
         lines.append(f"Value: {deal.value or 0:,.0f} → {p.value:,.0f} {deal.currency or 'USD'}")
@@ -310,7 +310,7 @@ async def propose_document(ctx: ToolContext, p: DocumentParams) -> dict[str, Any
 TOOLS = [
     Tool("propose_task", "Propose a task on a deal, prospect or account (the person clicks Apply to create it).", TaskParams, propose_task,
          "Drafting a task", lambda p: "Proposed a task", writes=True),
-    Tool("propose_deal_update", "Propose changes to a deal: stage move, next step and its due date, expected close, value, use cases, "
+    Tool("propose_deal_update", "Propose changes to a deal: stage move, next step and its due date, close date, value, use cases, "
          "MEDDPICC evidence. Checks the stage's rules first; the person clicks Apply.", DealParams, propose_deal_update,
          "Drafting a deal update", lambda p: "Proposed a deal update", writes=True),
     Tool("propose_note", "Propose a note on a deal, prospect or account.", NoteParams, propose_note, "Drafting a note",

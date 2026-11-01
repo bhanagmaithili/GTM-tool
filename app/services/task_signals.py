@@ -19,6 +19,8 @@ from app.models.activity import Activity
 from app.models.contact import Contact
 from app.models.deal import DEAL_STAGES
 from app.services.activity_signal_classifier import classify_activity_text
+from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
+from gtm.platform.domains import is_test_prospect
 
 
 STAGE_INDEX = {stage: idx for idx, stage in enumerate(DEAL_STAGES)}
@@ -136,9 +138,12 @@ def _health_bucket(score: int) -> str:
 
 def _email_domain(value: str | None) -> str:
     email = (value or "").strip().lower()
-    if "@" not in email:
+    # A test prospect isn't on our domain, whatever the address says.
+    if "@" not in email or is_test_prospect(email):
         return ""
-    return email.split("@", 1)[1]
+    # Everywhere we send from is our side of the conversation, whichever inbox it left.
+    domain = email.split("@", 1)[1]
+    return "beacon.li" if domain in BEACON_SENDING_DOMAINS else domain
 
 
 def _has_security_stakeholder(contacts: list[Contact]) -> bool:

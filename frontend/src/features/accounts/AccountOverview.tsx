@@ -1,13 +1,13 @@
-import { BrainCircuit } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { AccountDetail, AccountOptions, AccountPatch } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
 import { formatNumber, formatRelative, humanize } from "@/shared/lib/format";
-import { Button, EmptyState, InlineEdit, Tag } from "@/shared/ui";
+import { EmptyState, InlineEdit, Tag, Tooltip } from "@/shared/ui";
 import { AccountResearch } from "./AccountResearch";
 import { AccountEvents } from "./AccountEvents";
 import { AccountSignals } from "./AccountSignals";
+import { AccountSourcing } from "./AccountSourcing";
 import { AccountEngagementPanel, BuyingCommittee } from "./BuyingCommittee";
 import { labelFor, statusColor } from "./labels";
 
@@ -49,24 +49,23 @@ interface Props {
   canWriteBrief: boolean;
   save: (field: Exclude<keyof AccountPatch, "version">, value: string | null) => Promise<unknown>;
   openTab: (tab: string) => void;
-  /** Research the account with AI (free of provider credits); offered while the brief is empty. */
-  onResearch?: () => void;
-  researching?: boolean;
 }
 
 /** At a glance, who's in the deal and why now, then the account brief, every part of it editable in place. */
-export function AccountOverview({ account, options, canEdit, canWriteBrief, save, openTab, onResearch, researching }: Props) {
+export function AccountOverview({ account, options, canEdit, canWriteBrief, save, openTab }: Props) {
   const visible = BRIEF.filter(({ field }) => canEdit || account[field]?.trim());
   const reason = account.account_status_reason?.trim();
-  const score = account.icp_score;
+  const fit = account.sourcing_fit;
+  const score = fit !== null ? fit * 10 : account.icp_score;
+  const typed = (field: BriefField) => ["manual", "linkedin"].includes(account.provenance[field]?.source ?? "");
 
   return (
     <div className="flex flex-col gap-6 py-5">
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-        <Highlight label="ICP fit" hint={account.icp_tier ? `${labelFor(options?.tiers, account.icp_tier)} tier` : "Enrich to score"}>
+        <Highlight label="ICP fit" hint={fit !== null ? `${account.sourcing_tier ? `Tier ${account.sourcing_tier}, f` : "F"}rom Sourcing 1` : score !== null ? "Old score, from before the agents" : "Not scored"}>
           {score === null ? "—" : (
             <span className="flex items-center gap-2">
-              {score}
+              {fit !== null ? `${fit}/10` : score}
               <svg aria-hidden viewBox="0 0 100 6" preserveAspectRatio="none" className="h-1.5 flex-1">
                 <rect width="100" height="6" rx="3" className="fill-surface-overlay" />
                 <rect width={Math.min(Math.max(score, 0), 100)} height="6" rx="3" className="fill-accent" />
@@ -94,27 +93,26 @@ export function AccountOverview({ account, options, canEdit, canWriteBrief, save
         </div>
       ) : null}
 
-      <AccountResearch account={{ id: account.id, name: account.name }} canAct={canWriteBrief} onResearch={canEdit ? onResearch : undefined} researching={researching} />
+      <AccountSourcing accountId={account.id} />
+      <AccountSignals accountId={account.id} />
       <AccountEngagementPanel accountId={account.id} />
       <BuyingCommittee account={{ id: account.id, name: account.name }} openTab={openTab} />
-      <AccountSignals account={{ id: account.id, name: account.name }} />
       <AccountEvents accountId={account.id} />
-
-      {canEdit && onResearch && !account.account_thesis?.trim() && !account.why_now?.trim() ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-line px-4 py-3 text-sm">
-          <BrainCircuit aria-hidden className="size-5 text-accent" />
-          <span className="min-w-0 flex-1 text-fg-muted">No brief yet. Claude can research the company and its prospects and write the thesis, why now and Beacon angle. No Apollo or Hunter credits.</span>
-          <Button size="sm" loading={researching} onClick={onResearch}>
-            Research with AI
-          </Button>
-        </div>
-      ) : null}
 
       {visible.length ? (
         <div className="flex flex-col gap-4">
           {visible.map(({ field, label, prompt }) => (
             <section key={field}>
-              <h3 className="mb-1 text-xs font-medium text-fg-muted">{label}</h3>
+              <h3 className="mb-1 flex items-center gap-1.5 text-xs font-medium text-fg-muted">
+                {label}
+                {account[field]?.trim() && !typed(field) ? (
+                  <Tooltip content="From the old research or an import, not typed by a person. It may be out of date.">
+                    <span>
+                      <Tag>Older research</Tag>
+                    </span>
+                  </Tooltip>
+                ) : null}
+              </h3>
               <InlineEdit kind="textarea" label={label} emptyLabel={prompt} value={account[field]} readOnly={!canEdit} onSave={(value) => save(field, value)} />
             </section>
           ))}
@@ -122,6 +120,8 @@ export function AccountOverview({ account, options, canEdit, canWriteBrief, save
       ) : (
         <EmptyState title="No account brief yet" description="The AE or SDR on this account can add the thesis, why now and Beacon angle." />
       )}
+
+      <AccountResearch account={{ id: account.id, name: account.name }} canAct={canWriteBrief} />
 
       {account.use_case.length || account.events.length ? (
         <div className="flex flex-col gap-2 border-t border-line pt-4 text-sm">

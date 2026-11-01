@@ -19,6 +19,7 @@ from gtm.modules.intake.schemas import Decision, ImportRequest, InboundLead, Inb
 from gtm.modules.prospects.models import ProspectRecord
 from gtm.platform import picklists
 from gtm.platform.auth import Actor
+from gtm.platform.domains import is_test_prospect
 from gtm.platform.errors import NotFound
 from gtm.platform.identity import UserRecord
 from gtm.platform.picklists import PicklistOption
@@ -108,7 +109,7 @@ async def receive(session: AsyncSession, leads: list[LeadIn], *, key: Integratio
             result.duplicates += 1
             continue
         domain = fields["email"].split("@")[1] if fields["email"] else fields["domain"]
-        test = bool(domain) and any(domain == own or domain.endswith(f".{own}") for own in internal)
+        test = bool(domain) and not is_test_prospect(fields["email"]) and any(domain == own or domain.endswith(f".{own}") for own in internal)
         waiting = fields["email"] and await session.scalar(
             select(Lead.id).where(func.lower(Lead.email) == fields["email"], Lead.status == "pending", Lead.received_at >= since)
         )  # fmt: skip

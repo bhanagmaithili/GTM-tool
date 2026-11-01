@@ -2,37 +2,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 
-from app.core.dependencies import CurrentUser, DBSession
-from app.core.exceptions import NotFoundError
-from app.repositories.company import CompanyRepository
+from app.core.dependencies import CurrentUser
 
 router = APIRouter(prefix="/enrichment", tags=["enrichment"])
 
 
 @router.post("/company/{company_id}")
-async def trigger_company_enrichment(
-    company_id: UUID, session: DBSession, current_user: CurrentUser
-) -> dict:
-    """Queue a Celery enrichment task for the given company."""
-    company = await CompanyRepository(session).get_or_raise(company_id)
-    # A soft-deleted/merged account is gone from every surface; don't spend
-    # paid Apollo/Hunter/BuiltWith calls re-enriching it.
-    if company.deleted_at is not None:
-        raise NotFoundError(f"Company {company_id} not found")
-    try:
-        from app.tasks.enrichment import enrich_company_task
-
-        task = enrich_company_task.delay(str(company_id), requested_by=str(current_user.id))
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail="Failed to queue company enrichment") from exc
-
-    return {
-        "status": "queued",
-        "task_id": task.id,
-        "company_id": str(company_id),
-        "domain": company.domain,
-        "message": f"Enrichment queued for {company.domain}",
-    }
+async def trigger_company_enrichment(company_id: UUID, current_user: CurrentUser) -> dict:
+    """RETIRED: research comes from the agents now. Kept as an explicit 410 so a stale client gets a clear signal."""
+    raise HTTPException(status_code=410, detail="Company enrichment moved to the agents: Sourcing 1 finds and qualifies accounts, and Prospecting 1 finds their people.")
 
 
 @router.get("/task/{task_id}")

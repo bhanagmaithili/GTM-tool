@@ -9,6 +9,8 @@ import type { JourneyCount } from './journeyCount';
 export interface AccountSummary {
   engaged: number;
   hot: number;
+  /** Intent 1's latest score is 6 or more. */
+  intent_high: number;
   intent_hot: number;
   intent_warm: number;
   journey: JourneyCount[];
@@ -18,6 +20,10 @@ export interface AccountSummary {
   researched: number;
   /** Verdict Target: the research's, else the imported file's. */
   target: number;
+  /** Sourcing 1 put them in tier A. */
+  tier_a: number;
+  /** Sourcing 1 put them in tier B. */
+  tier_b: number;
   total: number;
   unenriched: number;
   unresolved_domains: number;

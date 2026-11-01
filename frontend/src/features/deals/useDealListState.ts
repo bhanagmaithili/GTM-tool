@@ -3,9 +3,9 @@ import { useSearchParams } from "react-router-dom";
 
 import type { ListDealsParams } from "@/shared/api/generated/model";
 
-const LIST_FIELDS = ["stage", "owner", "sdr", "geography", "tag", "source", "marketing", "event", "priority", "health", "close", "next_step", "activity", "engagement", "contacts"] as const;
+const LIST_FIELDS = ["stage", "owner", "sdr", "geography", "tag", "source", "marketing", "event", "priority", "close", "next_step", "activity", "engagement", "contacts"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
-const TOGGLES = ["committed", "needs_attention", "stalled", "high_intent"] as const;
+const TOGGLES = ["committed", "close_passed", "needs_attention", "stalled", "high_intent"] as const;
 type Toggle = (typeof TOGGLES)[number];
 
 /** Filters behind "More filters"; that row opens by itself when one of them is set. */
@@ -50,6 +50,7 @@ function parse(params: URLSearchParams, defaultMine: boolean): DealListState {
   return {
     ...lists,
     committed: flag(params, "committed"),
+    close_passed: flag(params, "close_passed"),
     needs_attention: flag(params, "needs_attention"),
     stalled: flag(params, "stalled"),
     high_intent: flag(params, "high_intent"),

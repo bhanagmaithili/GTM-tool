@@ -1,101 +1,27 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter
 
-from gtm.modules.accounts import service as accounts
 from gtm.modules.prospecting import service
-from gtm.modules.prospecting.schemas import (
-    AddCompaniesRequest,
-    AddCompaniesResult,
-    BulkEnrichRequest,
-    BulkEnrichResult,
-    CompanySearchRequest,
-    CompanySearchResult,
-    EnrichmentRunRead,
-    SourceInfo,
-)
-from gtm.modules.prospecting.sources import CompanySource, get_source
-from gtm.platform.auth import Actor, CurrentActor
-from gtm.platform.db import BackgroundSessions, DbSession
-from gtm.platform.errors import Forbidden
+from gtm.modules.prospecting.schemas import EnrichmentRunRead
+from gtm.platform.auth import CurrentActor
+from gtm.platform.db import DbSession
+from gtm.platform.errors import Gone
 
 router = APIRouter(prefix="/prospecting", tags=["prospecting"])
 
-Source = Annotated[CompanySource, Depends(get_source)]
+MOVED = "Finding and enriching companies moved to the agents: Sourcing 1 finds and qualifies accounts, and Prospecting 1 finds their people."
 
 
-async def admin_only(actor: CurrentActor) -> Actor:
-    # Adding accounts is admin-only today (manual add and bulk import), and
-    # provider searches spend credits, so finding companies follows the same rule.
-    if not actor.is_admin:
-        raise Forbidden("Only admins can find and add companies for now.")
-    return actor
-
-
-Admin = Annotated[Actor, Depends(admin_only)]
-
-
-@router.get("/source", response_model=SourceInfo)
-async def get_prospecting_source(_actor: CurrentActor, source: Source) -> SourceInfo:
-    return service.source_info(source)
-
-
-@router.post("/companies/search", response_model=CompanySearchResult)
-async def search_companies(
-    request: CompanySearchRequest, session: DbSession, _actor: Admin, source: Source
-) -> CompanySearchResult:
-    return await service.search_companies(session, source, request)
-
-
-@router.post("/companies", response_model=AddCompaniesResult, status_code=201)
-async def add_companies(
-    request: AddCompaniesRequest,
-    session: DbSession,
-    actor: Admin,
-    source: Source,
-    background: BackgroundTasks,
-    sessions: BackgroundSessions,
-) -> AddCompaniesResult:
-    result = await service.add_companies(session, actor, source, request)
-    for run_id in result.enrichment_run_ids:
-        background.add_task(service.run_enrichment, sessions, run_id, source)
-    return result
-
-
-@router.post("/accounts/{account_id}/enrichment-runs", response_model=EnrichmentRunRead, status_code=202)
-async def enrich_account(
-    account_id: uuid.UUID,
-    session: DbSession,
-    actor: CurrentActor,
-    source: Source,
-    background: BackgroundTasks,
-    sessions: BackgroundSessions,
-) -> EnrichmentRunRead:
-    await accounts.ensure_can_edit(session, actor, account_id)
-    # While a run is under way, that run comes back instead of a second one.
-    run, new = await service.start_account_enrichment(session, actor, account_id, source)
-    if new:
-        background.add_task(service.run_enrichment, sessions, run.id, source)
-    return service.run_read(run)
-
-
-@router.post("/enrichment-runs", response_model=BulkEnrichResult, status_code=202)
-async def enrich_accounts(
-    request: BulkEnrichRequest,
-    session: DbSession,
-    actor: CurrentActor,
-    source: Source,
-    background: BackgroundTasks,
-    sessions: BackgroundSessions,
-) -> BulkEnrichResult:
-    """Enrich a selection: every account you may edit that isn't already enriching."""
-    runs, skipped = await service.queue_bulk_enrichment(session, actor, request.account_ids, source)
-    if runs:
-        background.add_task(service.run_enrichment_batch, sessions, [run.id for run in runs], source)
-    return BulkEnrichResult(queued=len(runs), skipped=skipped, run_ids=[run.id for run in runs])
+@router.post("/companies/search", include_in_schema=False)
+@router.post("/companies", include_in_schema=False)
+@router.post("/accounts/{account_id}/enrichment-runs", include_in_schema=False)
+@router.post("/enrichment-runs", include_in_schema=False)
+async def company_lookups_moved(_actor: CurrentActor) -> None:
+    """Retired. An explicit 410, so a tab left open gets a clear message and spends no Apollo credit."""
+    raise Gone(MOVED)
 
 
 @router.get("/accounts/{account_id}/enrichment-runs", response_model=list[EnrichmentRunRead])

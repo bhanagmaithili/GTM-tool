@@ -52,7 +52,7 @@ PLAYBOOKS = [
              "Use list_prospects (my follow-ups due today or overdue, then ones never called with a phone). Prefer people whose time zone "
              "is in business hours now. Give up to eight, each with one line on why and what to open with.", "home", ("sdr", "agency", *ADMINS)),
     Playbook("deals_attention", "Deals that need me", "Which of my deals need attention this week?",
-             "Use list_deals with needs_attention and stalled for me. Rank by value and risk; for each give the one thing to do next. "
+             "Use list_deals with needs_attention and over_stage_limit for me. Rank by value and risk; for each give the one thing to do next. "
              "Offer next-step updates or tasks as cards only where the next move is clear.", "home", ("ae", *ADMINS)),
     Playbook("pipeline_week", "What changed this week", "What changed in the pipeline this week, and what needs my attention?",
              "Use pipeline_report movement (7 days) and risks. Lead with the numbers that moved (new, advanced, won, lost, pushed), then "
@@ -68,8 +68,9 @@ PLAYBOOKS = [
              "then leads still waiting for a first touch.", "home", ("marketing", "marketing_head", *ADMINS)),
     # Deal page.
     Playbook("deal_brief", "Brief me", "Brief me on this deal.",
-             "Use get_deal. Five lines at most: where it stands and since when, the last real touch, the next step and its date, the "
-             "biggest MEDDPICC gap, the main risk. Then the single most useful next action.", "deal"),
+             "Use get_deal and start from what the agents wrote, saying where they haven't yet. Five lines at most: where it stands and since "
+             "when, the last real touch, the next step and its date, the biggest MEDDPICC gap, the main risk, any open commitment that's overdue "
+             "and any open alert. Then the single most useful next action: the note's, unless something newer changes it.", "deal"),
     Playbook("deal_next", "What's missing?", "What's missing to move this deal to the next stage?",
              "Use get_deal and the stage rules your tools enforce. List what the next stage needs that isn't there yet (evidence, close "
              "date, next step, stakeholders) and how to get each. Offer tasks as cards.", "deal"),
@@ -79,8 +80,8 @@ PLAYBOOKS = [
              "helps the next step, link one.", "deal"),
     Playbook("deal_from_meeting", "Update from the last meeting", "Update this deal from the last meeting.",
              "Use get_deal, then get_meeting on its most recent held meeting. Propose, as cards: the meeting's outcome and next steps, the "
-             "deal's next step with a date, MEDDPICC evidence the meeting gave (quote it briefly), tasks for commitments made, and a "
-             "follow-up email. Say what you couldn't find.", "deal", deep=True),
+             "deal's next step with a date, MEDDPICC evidence the meeting gave (quote it briefly), tasks for commitments not already open on "
+             "the deal, and a follow-up email. Say what you couldn't find.", "deal", deep=True),
     # Meeting page.
     Playbook("meeting_prep", "Prep me", "Prep me for this meeting.",
              "Use get_meeting, then the account or deal, and search_knowledge for how the team runs this meeting (the SOP, the persona, the "
@@ -90,7 +91,8 @@ PLAYBOOKS = [
              "meeting"),
     Playbook("meeting_debrief", "Log it and update the deal", "Log this meeting and update the deal.",
              "Use get_meeting (with what tl;dv captured) and its deal. Propose, as cards: the outcome, notes and next steps; the deal's next "
-             "step and MEDDPICC evidence; tasks for commitments; a follow-up email. Say what you couldn't find.", "meeting", deep=True),
+             "step and MEDDPICC evidence; tasks for commitments not already open on the deal; a follow-up email. Say what you couldn't find.",
+             "meeting", deep=True),
     # Prospect page.
     Playbook("prospect_call", "Prep a call", "Prep me for a call with this prospect.",
              "Use get_prospect and their account, and search_knowledge for this persona's talking points, the must-ask qualifying "

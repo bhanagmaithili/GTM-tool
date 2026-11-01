@@ -39,7 +39,7 @@ const time = (at: string) =>
     minute: "2-digit",
   });
 
-/** Today's meetings in order, with the brief and the link to join. */
+/** Today's meetings in order, with the Deal Assistant's brief, which lives on the deal, and the link to join. */
 export function MeetingsToday({ meetings, now }: { meetings: Meeting[]; now: Date }) {
   if (!meetings.length) return <p className="text-sm text-fg-muted">No meetings today.</p>;
   return (
@@ -77,7 +77,7 @@ export function MeetingsToday({ meetings, now }: { meetings: Meeting[]; now: Dat
                 </Button>
               ) : null}
               <Button asChild size="sm">
-                <Link to={`/meetings/${m.id}${past ? "?tab=outcome" : ""}`} state={FROM_MY_DAY}>
+                <Link to={past ? `/meetings/${m.id}?tab=outcome` : m.has_brief && m.deal ? `/deals/${m.deal.id}?tab=cycle` : `/meetings/${m.id}`} state={FROM_MY_DAY}>
                   <FileText /> {past ? "Log the outcome" : m.has_brief ? "Read the brief" : "Prep"}
                 </Link>
               </Button>
@@ -89,7 +89,7 @@ export function MeetingsToday({ meetings, now }: { meetings: Meeting[]; now: Dat
   );
 }
 
-/** Decisions the CRM can't make for you: a meeting was booked, so does it need a deal? */
+/** Decisions the CRM can't make for you: a meeting was booked, so does it need a deal, or is the one it has the right one? */
 export function Suggestions({ items, now, personId }: { items: Suggestion[]; now: Date; personId?: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -99,11 +99,11 @@ export function Suggestions({ items, now, personId }: { items: Suggestion[]; now
       const result = await notifications.accept(item.notification_id);
       refresh();
       if (result.deal_id) {
-        toast.success("Deal created");
+        if (!item.has_open_deal) toast.success("Deal created");
         navigate(`/deals/${result.deal_id}`);
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The deal wasn't created");
+      toast.error(error instanceof Error ? error.message : item.has_open_deal ? "The deal didn't open" : "The deal wasn't created");
     }
   };
   const dismiss = async (item: Suggestion) => {
@@ -129,7 +129,7 @@ export function Suggestions({ items, now, personId }: { items: Suggestion[]; now
           {personId ? null : (
             <div className="mt-2 flex gap-1.5">
               <Button size="sm" variant="primary" onClick={() => void accept(item)}>
-                Create the deal
+                {item.has_open_deal ? "Open the deal" : "Create the deal"}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => void dismiss(item)}>
                 Not now

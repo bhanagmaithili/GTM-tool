@@ -15,6 +15,7 @@ from gtm.modules.prospect_runs.schemas import AccountContacts, BacklogContact, C
 from gtm.modules.prospect_runs.vocabulary import CONFLICTS_KEY, REJECT_SUPPRESS_DAYS, SENDABLE_GRADES, STUDIO_SOURCE
 from gtm.modules.prospects.commands import mark_provenance, normalize_linkedin
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.modules.sequences.rules import UNSENDABLE_EMAIL_STATUSES
 from gtm.modules.sourcing.models import SourcingAccountRecord
 from gtm.modules.watchtower.matching import person_key
 from gtm.platform.audit import bind_actor
@@ -28,7 +29,7 @@ _TRAILING_ID = re.compile(r"(-[0-9a-f]{6,}|-\d+)$")
 
 def sendable(contact: ProspectRecord) -> bool:
     good = contact.email_grade is None or contact.email_grade in SENDABLE_GRADES
-    return good and contact.email_status != "bounced" and not contact.do_not_contact
+    return good and contact.email_status not in UNSENDABLE_EMAIL_STATUSES and not contact.do_not_contact
 
 
 def _view(contact: ProspectRecord) -> BacklogContact:

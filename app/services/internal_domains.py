@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.settings import WorkspaceSettings
+from gtm.platform.domains import is_internal_address
 
 
 def _normalize_domain(value: str | None) -> str:
@@ -56,8 +57,7 @@ def external_attendees(
         email = str(attendee.get("email") or "").strip().lower()
         if "@" not in email:
             continue
-        domain = _normalize_domain(email.split("@", 1)[1])
-        if domain and domain not in internal_domains:
+        if _normalize_domain(email.split("@", 1)[1]) and not is_internal_address(email, internal_domains):
             out.append(attendee)
     return out
 
@@ -75,8 +75,7 @@ def is_internal_only(attendees: Iterable[dict[str, Any]], internal_domains: set[
         if "@" not in email:
             continue
         found_any_email = True
-        domain = _normalize_domain(email.split("@", 1)[1])
-        if domain and domain not in internal_domains:
+        if _normalize_domain(email.split("@", 1)[1]) and not is_internal_address(email, internal_domains):
             found_external = True
             break
     if not found_any_email:

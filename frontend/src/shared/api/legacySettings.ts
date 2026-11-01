@@ -6,8 +6,6 @@
  */
 import { apiFetch } from "./http";
 
-const patch = (body: unknown) => ({ method: "PATCH", body: JSON.stringify(body) });
-
 // ── Analytics settings ──────────────────────────────────────────────────────
 
 export type TargetMetric = "calls_connected" | "emails_sent" | "demos_booked" | "demos_done" | "pocs_procured";
@@ -30,20 +28,3 @@ export const analyticsSettings = () => apiFetch<AnalyticsSettings>("/api/v1/perf
 export const setAnalyticsSettings = (changes: Partial<AnalyticsSettings>) =>
   apiFetch<AnalyticsSettings>("/api/v1/performance/settings", { method: "PUT", body: JSON.stringify(changes) });
 
-// ── Meeting prep ────────────────────────────────────────────────────────────
-
-export interface MeetingPrep {
-  enabled: boolean;
-  send_mode: "hours_before" | "daily_time";
-  /** HH:MM, in `timezone`. */
-  send_time: string;
-  timezone: string;
-  send_hours_before: number;
-  generate_hours_before: number;
-  auto_generate_if_missing: boolean;
-}
-
-export const meetingPrep = () => apiFetch<MeetingPrep>("/api/v1/settings/pre-meeting-automation");
-export const setMeetingPrep = (settings: MeetingPrep) => apiFetch<MeetingPrep>("/api/v1/settings/pre-meeting-automation", patch(settings));
-export const runMeetingPrep = () =>
-  apiFetch<{ checked: number; generated: number; emailed: number; skipped: number }>("/api/v1/settings/pre-meeting-automation/run-now", { method: "POST" });

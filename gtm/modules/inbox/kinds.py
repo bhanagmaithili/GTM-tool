@@ -70,8 +70,8 @@ RETIRED: dict[str, Kind] = {
 }
 LABELS: dict[str, Kind] = {**RETIRED, **KINDS}
 # Needs action kinds My day already lists from the records themselves (the follow-up, the deal's next step, the suggested
-# deal), so its inbox panel leaves them out rather than show the same work twice.
-SHOWN_ON_MY_DAY = frozenset({"prospect_followup_due", "next_step_due", "meeting_booked_suggest_deal"})
+# deal), so its inbox panel leaves them out rather than show the same work twice. Retired kinds go too: nothing here acts on them.
+SHOWN_ON_MY_DAY = frozenset({"prospect_followup_due", "next_step_due", "meeting_booked_suggest_deal", *RETIRED})
 NEWS = Kind("Update", "updates", "fyi")
 
 

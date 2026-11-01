@@ -22,7 +22,7 @@ interface Props {
   initialName?: string;
 }
 
-/** One account by name (and website), with its owners; Beacon researches it like an imported row. */
+/** One account by name (and website), with its owners. It is saved and stops there; the agents do the research and find the people. */
 export function AddAccountDialog({ onClose, team, origin, initialName = "" }: Props) {
   const navigate = useNavigate();
   const refresh = useRefreshAccounts();
@@ -42,7 +42,7 @@ export function AddAccountDialog({ onClose, team, origin, initialName = "" }: Pr
       addAccount({ name: name.trim(), domain: domain.trim() || null, assigned_to_id: ae || null, sdr_id: sdr || null, marketing_channel: marketing ? tidyChannel(channel) : null }, origin),
     onSuccess: (batch) => {
       refresh();
-      toast.success(`${batch.meta?.company_name ?? name.trim()} added`, { description: "Research runs in the background; the brief and ICP score fill in shortly." });
+      toast.success(`${batch.meta?.company_name ?? name.trim()} added`, { description: "Nothing runs on it automatically. Add its website so prospects match it." });
       onClose();
       if (batch.meta?.company_id) navigate(`/accounts/${batch.meta.company_id}`);
     },
@@ -67,7 +67,7 @@ export function AddAccountDialog({ onClose, team, origin, initialName = "" }: Pr
       open
       onOpenChange={(open) => !open && onClose()}
       title={marketing ? "Add a Marketing Inbound account" : "Add an account"}
-      description="If it's already in the CRM, the existing account is used. New accounts are researched with Apollo, Hunter and Claude, which uses a few credits."
+      description="If it's already in the CRM, the existing account is used. A new account is saved as you enter it, and no research or lookups run on it."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -87,7 +87,7 @@ export function AddAccountDialog({ onClose, team, origin, initialName = "" }: Pr
         <Field label="Company name">
           <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Acme Corp" />
         </Field>
-        <Field label="Website" hint="Its domain finds the right company and matches prospects' emails to it.">
+        <Field label="Website" hint="Prospects match the account by this domain.">
           <Input value={domain} onChange={(event) => setDomain(event.target.value)} placeholder="acme.com" inputMode="url" />
         </Field>
         <div className="grid grid-cols-2 gap-3">

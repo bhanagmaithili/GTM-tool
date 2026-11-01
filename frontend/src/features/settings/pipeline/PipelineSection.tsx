@@ -19,7 +19,7 @@ const drafts = (data: PipelineRead | undefined): StageDraft[] | undefined => dat
 const USES = [
   { title: "Open or closed", text: "Open stages are the live pipeline and the forecast; a closed stage ends the deal." },
   { title: "Funnel step", text: "Groups the pipeline summary on the Deals page into TOFU, MOFU and BOFU." },
-  { title: "Stalls after", text: "A deal sitting longer is flagged in deal health, the Monday brief and the risk list." },
+  { title: "Stage limit", text: "A deal sitting longer shows as Over stage limit, and is flagged in the Monday brief and the risk list." },
   { title: "Win odds", text: "Weights each deal's value in the forecast." },
 ];
 

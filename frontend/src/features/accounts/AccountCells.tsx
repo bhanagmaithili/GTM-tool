@@ -1,12 +1,69 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type { AccountOptions, PersonRef, TeamMember } from "@/shared/api/generated/model";
+import { tierColor as sourcingTierColor } from "@/features/sourcing/runLabels";
+import type { AccountListItem, AccountOptions, PersonRef, TeamMember } from "@/shared/api/generated/model";
 import { isApiError } from "@/shared/api/http";
 import { assignAccount } from "@/shared/api/legacy";
-import { Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, toast } from "@/shared/ui";
-import { labelFor, statusColor } from "./labels";
+import { Person, PersonPicker, Popover, PopoverContent, PopoverTrigger, Tag, Tooltip, toast } from "@/shared/ui";
+import { INTENT_LABELS, agentIntentColor, labelFor, statusColor } from "./labels";
 import { useRefreshAccounts } from "./useRefreshAccounts";
+
+const OLD_FIT = "From the old scorer, before the agents. It isn't the qualification rule Sourcing 1 uses.";
+
+/** Sourcing 1's fit where it has run on the account; otherwise the old scorer's, labelled so nobody reads it as the agent's. */
+export function FitTag({ account }: { account: Pick<AccountListItem, "sourcing_tier" | "sourcing_fit" | "icp_score"> }) {
+  const { sourcing_tier: tier, sourcing_fit: fit, icp_score: old } = account;
+  if (tier || fit !== null) {
+    return (
+      <Tooltip content="Sourcing 1's read, from its research on this account">
+        <span>
+          <Tag color={sourcingTierColor(tier)}>{[tier ? `Tier ${tier}` : null, fit !== null ? `${fit}/10` : null].filter(Boolean).join(" · ")}</Tag>
+        </span>
+      </Tooltip>
+    );
+  }
+  if (old === null) return <span className="text-fg-subtle">Unscored</span>;
+  return (
+    <Tooltip content={OLD_FIT}>
+      <span className="text-xs whitespace-nowrap text-fg-muted">Old fit {old}</span>
+    </Tooltip>
+  );
+}
+
+/** Intent 1's score and any open alert, with Recotap's read beneath as the input it is. */
+export function IntentCell({ account }: { account: Pick<AccountListItem, "agent_intent_score" | "agent_intent_trend" | "high_intent_title" | "intent" | "intent_score" | "journey_stage"> }) {
+  const { agent_intent_score: score, agent_intent_trend: trend, high_intent_title: alert, intent, intent_score: recotap, journey_stage: journey } = account;
+  if (score === null && !alert && !intent && !journey) return <span className="text-fg-subtle">—</span>;
+  return (
+    <span className="flex flex-col items-start gap-0.5">
+      {alert ? (
+        <Tooltip content={alert}>
+          <span>
+            <Tag color="red">High intent</Tag>
+          </span>
+        </Tooltip>
+      ) : null}
+      {score !== null ? (
+        <Tooltip content="Intent 1's latest score. 6 or more is high intent.">
+          <span>
+            <Tag color={agentIntentColor(score)}>
+              {score}/10{trend ? ` · ${trend}` : ""}
+            </Tag>
+          </span>
+        </Tooltip>
+      ) : null}
+      {intent || journey ? (
+        <Tooltip content="Recotap's read of their activity, and where they are in the journey: one input to Intent 1, not its answer">
+          <span className="text-xs whitespace-nowrap text-fg-muted">
+            Recotap{intent ? ` ${INTENT_LABELS[intent]} ${recotap}` : ""}
+            {journey ? ` · ${journey}` : ""}
+          </span>
+        </Tooltip>
+      ) : null}
+    </span>
+  );
+}
 
 interface OwnerCellProps {
   accountId: string;

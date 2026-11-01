@@ -24,6 +24,8 @@ The IDs are seeded. The webhook is pasted in Settings → Agents & Workflows, an
 | `day_before` | Their questions are unanswered, on the morning of the prospect's day before |
 | `refresh` | Refresh deal on the deal page |
 
+A `meeting_booked` run that ends `no_result` or `failed` with no brief written since is sent again, once every 6 hours and at most 3 times per meeting. A repeating invite retries only its earliest meeting. A closed deal, or a deal whose company already has a won deal, isn't sent again.
+
 `day_before` and `refresh` weren't in Studio's confirmation. The CRM reads the usual fields from them. **Studio to confirm.**
 
 ### When the deal watch runs
@@ -39,7 +41,9 @@ A deal where nothing has changed since its last finished run is skipped. A faile
 
 ## The payload
 
-`event`, `crm_run_id`, `deal` (with `owner`, `sdr`, `motion`, `package`, `industry`), `account`, `contacts`, `meetings` (with `start`, `end`, `time_zone`, `notes`, `transcript`, `notes_url`, `attachments`), `emails`, `activities`, `commitments`, `stage_notes`, `previous_assessment`, `prompts`, `sales_library`, `beacon_facts`, `fx`, `proof_points`, `beacon_team`, `prospect_timezone`.
+`event`, `crm_run_id`, `deal` (with `owner`, `sdr`, `motion`, `package`, `industry`, `close_date`, `date_of_meeting`), `account`, `contacts`, `meetings` (with `start`, `end`, `time_zone`, `notes`, `transcript`, `notes_url`, `attachments`), `emails`, `activities`, `commitments`, `stage_notes`, `previous_assessment`, `prompts`, `sales_library`, `beacon_facts`, `fx`, `proof_points`, `beacon_team`, `prospect_timezone`.
+
+`deal.close_date` is the real close date, set by hand or by accepting a suggested `close_date`, and it's empty on many deals. `deal.date_of_meeting` is the field every screen calls Date of meeting.
 
 The CRM also sends `previous_note`, `pauses`, `meeting_id` and, on a watch run, `watch_reasons`. A `deal_cycle.single` run also has `mode: "single"`, `prompt_key`, and any of `instruction`, `slots`, `to` and `cc`.
 

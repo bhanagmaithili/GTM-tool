@@ -41,7 +41,6 @@
     },
     "/api/v2/deal-cycle/deals/{id}": {
       "deal_id": "00000000-0000-4000-8000-000000000071",
-      "momentum": "on_track",
       "watch_flags": [],
       "note": {
         "stands": "Demo booked for Tuesday.",

@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sparkles, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck } from "lucide-react";
+import { BriefcaseBusiness, Building2, Calculator, CalendarDays, CalendarPlus, ChartColumnBig, CheckSquare, Database, Inbox, KanbanSquare, ListChecks, Megaphone, Radar, Repeat, Sun, Target, UserPlus, Users, type LucideIcon, ClipboardCheck, CalendarCheck } from "lucide-react";
 
 export interface CreateAction {
   label: string;
@@ -15,7 +15,6 @@ export const CREATE_ACTIONS: CreateAction[] = [
   { label: "Prospect", hint: "Add a person to work", icon: UserPlus, to: "/prospects?new=prospect" },
   { label: "Meeting", hint: "Log or schedule a call", icon: CalendarPlus, to: "/meetings?new=meeting" },
   { label: "Task", hint: "Assign a follow-up", icon: CheckSquare, to: "/tasks?new=task" },
-  { label: "Companies", hint: "Find companies and add them as accounts", icon: Sparkles, to: "/accounts/find", adminOnly: true },
 ];
 
 export function createActionsFor(isAdmin: boolean): CreateAction[] {

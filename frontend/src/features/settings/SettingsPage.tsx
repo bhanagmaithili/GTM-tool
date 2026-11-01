@@ -27,7 +27,6 @@ import { GROUPS, SECTIONS, searchSections, type SectionInfo, type SectionKey } f
 import { TeamSection } from "./team/TeamSection";
 import { GeneralSection } from "./workspace/GeneralSection";
 import { PermissionsSection } from "./workspace/PermissionsSection";
-import { MeetingsSection } from "./workspace/MeetingsSection";
 import { SequencesSection } from "./workspace/SequencesSection";
 import { AgentsSection } from "./workspace/agents/AgentsSection";
 import { EventsSection } from "./workspace/events/EventsSection";
@@ -61,7 +60,6 @@ const PAGES: Record<SectionKey, ComponentType<SectionProps>> = {
   routing: LeadRoutingSection,
   sequences: SequencesSection,
   knowledge: KnowledgeSection,
-  meetings: MeetingsSection,
   reports: ReportsSection,
   integrations: IntegrationsSection,
   ai: AiUsageSection,

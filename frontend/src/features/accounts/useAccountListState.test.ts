@@ -5,22 +5,20 @@ import { DEFAULT_SORT, toQuery, type AccountListState } from "./useAccountListSt
 const empty: AccountListState = {
   status: [],
   tier: [],
+  fit: [],
   ae: [],
   sdr: [],
   disposition: [],
-  lane: [],
   event: [],
+  agent_intent: [],
   intent: [],
   journey: [],
   hq: [],
-  verdict: [],
   channel: [],
   q: "",
   mine: false,
   origin: "",
-  enriched: "",
   touched: "",
-  researched: "",
   unresolved: "",
   pmin: "",
   pmax: "",
@@ -34,16 +32,18 @@ describe("toQuery", () => {
     expect(toQuery(empty, false)).toEqual({});
   });
 
-  it("maps continent, verdict, research, domain and prospect-count filters to the API's names", () => {
-    const state = { ...empty, hq: ["europe", "__empty__"], verdict: ["target"], researched: "false" as const, unresolved: "true" as const, pmin: "1", pmax: "3" };
+  it("maps continent, domain and prospect-count filters to the API's names", () => {
+    const state = { ...empty, hq: ["europe", "__empty__"], unresolved: "true" as const, pmin: "1", pmax: "3" };
     expect(toQuery(state, false)).toEqual({
       hq: ["europe", "__empty__"],
-      verdict: ["target"],
-      researched: false,
       domain_unresolved: true,
       prospects_min: 1,
       prospects_max: 3,
     });
+  });
+
+  it("asks for what the agents said under their own names, and Recotap's apart", () => {
+    expect(toQuery({ ...empty, fit: ["A"], agent_intent: ["high"], intent: ["hot"] }, false)).toEqual({ fit: ["A"], agent_intent: ["high"], intent: ["hot"] });
   });
 
   it("keeps a zero upper bound: accounts with no prospects yet", () => {

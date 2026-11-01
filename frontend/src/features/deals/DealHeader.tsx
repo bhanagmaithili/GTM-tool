@@ -5,10 +5,10 @@ import { Link } from "react-router-dom";
 import type { DealDetail, DealOptions } from "@/shared/api/generated/model";
 import { formatDay, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
-import { colorOf, labelOf } from "@/shared/lib/picklists";
+import { colorOf } from "@/shared/lib/picklists";
 import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tag, toast, Tooltip, type TagColor } from "@/shared/ui";
 import type { SaveDeal } from "./useDealPatch";
-import { HighIntentBadge } from "@/features/intent/HighIntent";
+import { Blinker } from "@/features/intent/HighIntent";
 import { useCheckIntent } from "@/features/intent/useCheckIntent";
 import { ZippyMenu } from "./ZippyMenu";
 
@@ -77,12 +77,6 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
               {stage?.label ?? humanize(deal.stage)}
             </Tag>
             {deal.priority ? <Tag color={colorOf(options?.priorities, deal.priority)}>{deal.priority}</Tag> : null}
-            {deal.health ? (
-              <Tag color={colorOf(options?.healths, deal.health)} dot>
-                Health {labelOf(options?.healths, deal.health)}
-                {deal.health_score !== null ? ` · ${deal.health_score}` : ""}
-              </Tag>
-            ) : null}
             {forecast ? (
               <Tooltip content={forecast.hint}>
                 <span>
@@ -90,12 +84,12 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
                 </span>
               </Tooltip>
             ) : null}
-            {deal.high_intent ? <HighIntentBadge dealId={deal.id} title={deal.high_intent_title} /> : null}
+            {deal.high_intent ? <Blinker dealId={deal.id} title={deal.high_intent_title} kind={deal.high_intent_kind} blinking={deal.blinking} withTitle /> : null}
             {deal.do_not_target ? <Tag color="red">Do not target</Tag> : null}
             {deal.keep_watching === "no" && !deal.do_not_target ? <Tag>Not watched for intent</Tag> : null}
             {deal.keep_watching === "until" && deal.watch_until ? <Tag>Watched until {formatDay(deal.watch_until)}</Tag> : null}
             {deal.commit ? <Tag color="green">Committed</Tag> : null}
-            {deal.stalled ? <Tag color="amber">Stalled · {deal.days_in_stage}d in stage</Tag> : null}
+            {deal.stalled ? <Tag color="amber">Over stage limit · {deal.days_in_stage}d in stage</Tag> : null}
             {deal.is_marketing_lead ? <Tag color="green">Marketing lead</Tag> : null}
           </div>
         </div>

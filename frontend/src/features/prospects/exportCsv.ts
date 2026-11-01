@@ -1,23 +1,27 @@
 import type { ProspectListItem, ProspectOptions } from "@/shared/api/generated/model";
 import { toCsv } from "@/shared/lib/csv";
 import { labelOf } from "@/shared/lib/picklists";
+import { emailState, prospectStateLabel, roleOf } from "./agentFields";
 
 export function prospectsCsv(rows: ProspectListItem[], options: ProspectOptions | undefined): string {
   const header = [
-    "Name", "Title", "Email", "Email verified", "Phone", "LinkedIn", "Account", "Account domain", "Status", "Persona", "Seniority",
+    "Name", "Title", "Email", "Email grade", "Campaigns can email", "Do not contact", "Phone", "LinkedIn", "Account", "Account domain", "Status", "Buying role", "Prospecting", "Seniority",
     "Sequence", "Last call", "Calls", "LinkedIn status", "AE", "SDR", "Time zone", "Events", "Next follow-up", "Last touch", "Source", "Added",
   ];
   const lines = rows.map((p) => [
     p.name,
     p.title,
     p.email,
-    p.email ? (p.email_verified ? "Yes" : "No") : "",
+    p.email ? emailState(p).label : "",
+    p.email ? (p.email_sendable ? "Yes" : "No") : "",
+    p.do_not_contact ? "Yes" : "",
     p.phone,
     p.linkedin_url,
     p.account?.name,
     p.account?.domain,
     labelOf(options?.statuses, p.status),
-    labelOf(options?.personas, p.persona),
+    roleOf(p.buying_role)?.label,
+    prospectStateLabel(p.prospect_status),
     p.seniority,
     labelOf(options?.sequence_statuses, p.sequence_status),
     labelOf(options?.call_outcomes, p.call_disposition),

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from gtm.modules.dealcycle import momentum, store, tell
 from gtm.modules.dealcycle.models import CommitmentRecord, DealDocumentRecord, DealDraftRecord, DealStateRecord, MeetingStateRecord, ReminderRecord
 from gtm.modules.dealcycle.vocabulary import (
-    AE_STEPS, BELL_NUDGE, DOC_READY, ITEM_COMMITMENT, ITEM_DRAFT, ITEM_LABELS, ITEM_NOTES, ITEM_QUALIFIED, ITEM_STALLED, MISSING, OPEN, OPEN_DRAFTS, PROSPECT, STALLED,
+    AE_STEPS, BELL_NUDGE, DOC_READY, ITEM_COMMITMENT, ITEM_DRAFT, ITEM_LABELS, ITEM_NOTES, ITEM_QUALIFIED, ITEM_TAG, LADDER_TAGS, MISSING, OPEN, OPEN_DRAFTS, PROSPECT,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 
@@ -53,8 +53,9 @@ async def sync(session: AsyncSession, now: datetime) -> int:
         side = "They" if row.owner_side == PROSPECT else "We"
         items[(ITEM_COMMITMENT, str(row.id))] = {"deal_id": row.deal_id, "label": f"{side} said: {row.text}", "pre": False, "from": row.due_at}
     for deal_id, reading in (await momentum.live(session, now)).items():
-        if reading.momentum == STALLED:
-            items[(ITEM_STALLED, str(deal_id))] = {"deal_id": deal_id, "label": ITEM_LABELS[ITEM_STALLED], "pre": False, "from": now}
+        label = LADDER_TAGS.get(momentum.tag_of(reading))
+        if label:
+            items[(ITEM_TAG, str(deal_id))] = {"deal_id": deal_id, "label": label, "pre": False, "from": now}
     current = {(row.item_type, row.item_id): row for row in (await session.scalars(select(_r).where(_r.resolved_at.is_(None)))).all()}
     for key, row in current.items():
         if key not in items:
@@ -62,6 +63,7 @@ async def sync(session: AsyncSession, now: datetime) -> int:
     made = 0
     for key, item in items.items():
         if key in current:
+            current[key].label = item["label"][:500]
             continue
         await session.execute(insert(_r).values(deal_id=item["deal_id"], item_type=key[0], item_id=key[1], label=item["label"][:500], pre_meeting=item["pre"], clock_from=item["from"], steps_sent=[], created_at=now).on_conflict_do_nothing())
         made += 1

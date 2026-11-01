@@ -26,6 +26,7 @@ import type {
 import type {
   DeletedProspect,
   EngagementDetail,
+  FindStarted,
   GetProspectSummaryParams,
   HTTPValidationError,
   ListDeletedProspectsParams,
@@ -33,6 +34,7 @@ import type {
   PageProspectListItem,
   ProspectDetail,
   ProspectHistoryEntry,
+  ProspectIntel,
   ProspectOptions,
   ProspectPatch,
   ProspectSummary,
@@ -54,7 +56,7 @@ export const getListProspectsUrl = (params?: ListProspectsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","sequence","call","linkedin","email","event","channel"];
+    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","role","prospect_status","sequence","call","linkedin","email","event","channel"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -163,6 +165,78 @@ export function useListProspects<TData = Awaited<ReturnType<typeof listProspects
 
 
 /**
+ * Run the Prospecting Agent on this account again, leaving out the people it already has. Spends MoltSets credits,
+and starts within a minute. New people arrive ready or waiting for review, like any prospecting result.
+ * @summary Ask For More Contacts
+ */
+export const getAskForMoreContactsUrl = (accountId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/accounts/${accountId}/more-contacts`
+}
+
+export const askForMoreContacts = async (accountId: string, options?: RequestInit): Promise<FindStarted> => {
+  
+  return apiFetch<FindStarted>(getAskForMoreContactsUrl(accountId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getAskForMoreContactsMutationOptions = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForMoreContacts>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof askForMoreContacts>>, TError,{accountId: string}, TContext> => {
+
+const mutationKey = ['askForMoreContacts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askForMoreContacts>>, {accountId: string}> = (props) => {
+          const {accountId} = props ?? {};
+
+          return  askForMoreContacts(accountId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskForMoreContactsMutationResult = NonNullable<Awaited<ReturnType<typeof askForMoreContacts>>>
+    
+    export type AskForMoreContactsMutationError = HTTPValidationError
+
+    /**
+ * @summary Ask For More Contacts
+ */
+export const useAskForMoreContacts = <TError = HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForMoreContacts>>, TError,{accountId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askForMoreContacts>>,
+        TError,
+        {accountId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getAskForMoreContactsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Prospects deleted for good, newest first: who deleted each, and when (admins, for Settings → Trash).
  * @summary List Deleted Prospects
  */
@@ -377,7 +451,7 @@ export const getGetProspectSummaryUrl = (params?: GetProspectSummaryParams,) => 
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","sequence","call","linkedin","email","event","channel"];
+    const explodeParameters = ["owner","ae","sdr","status","account_status","persona","role","prospect_status","sequence","call","linkedin","email","event","channel"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -849,6 +923,108 @@ export function useGetProspectHistory<TData = Awaited<ReturnType<typeof getProsp
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetProspectHistoryQueryOptions(prospectId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * What the agents say about them and their account: the Sourcing Qualifier's research, the Intent agent's latest check,
+recent signals, events, and any open deal. Empty until those have run.
+ * @summary Get Prospect Intel
+ */
+export const getGetProspectIntelUrl = (prospectId: string,) => {
+
+
+  
+
+  return `/api/v2/prospects/${prospectId}/intel`
+}
+
+export const getProspectIntel = async (prospectId: string, options?: RequestInit): Promise<ProspectIntel> => {
+  
+  return apiFetch<ProspectIntel>(getGetProspectIntelUrl(prospectId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getGetProspectIntelQueryKey = (prospectId?: string,) => {
+    return [
+    `/api/v2/prospects/${prospectId}/intel`
+    ] as const;
+    }
+
+    
+export const getGetProspectIntelQueryOptions = <TData = Awaited<ReturnType<typeof getProspectIntel>>, TError = HTTPValidationError>(prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectIntel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProspectIntelQueryKey(prospectId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProspectIntel>>> = ({ signal }) => getProspectIntel(prospectId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(prospectId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProspectIntel>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProspectIntelQueryResult = NonNullable<Awaited<ReturnType<typeof getProspectIntel>>>
+export type GetProspectIntelQueryError = HTTPValidationError
+
+
+export function useGetProspectIntel<TData = Awaited<ReturnType<typeof getProspectIntel>>, TError = HTTPValidationError>(
+ prospectId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectIntel>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectIntel>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectIntel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectIntel<TData = Awaited<ReturnType<typeof getProspectIntel>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectIntel>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProspectIntel>>,
+          TError,
+          Awaited<ReturnType<typeof getProspectIntel>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProspectIntel<TData = Awaited<ReturnType<typeof getProspectIntel>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectIntel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Prospect Intel
+ */
+
+export function useGetProspectIntel<TData = Awaited<ReturnType<typeof getProspectIntel>>, TError = HTTPValidationError>(
+ prospectId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProspectIntel>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProspectIntelQueryOptions(prospectId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

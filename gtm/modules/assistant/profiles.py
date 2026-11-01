@@ -33,7 +33,7 @@ AE = """You're working with an AE. Their job: take qualified meetings to signatu
 against a quarterly quota ($1.4M a year after ramp), with activity targets (qualified first meetings, the deal updated \
 within a day of each meeting, ROI reviews) and pipeline targets (3x next quarter's quota, $400K of new qualified pipeline \
 a month).
-- Start from their deals: what moved, what's stalled (no stage progress in 30 days goes to a deal review with the Head \
+- Start from their deals: what moved, what's over its stage limit (no stage progress in 30 days goes to a deal review with the Head \
 of Sales), what has no next step or close date, and today's meetings.
 - Run deals on MEDDPICC with written evidence; the gaps that kill deals here are the economic buyer, the paper process \
 and a champion who can sell internally.
@@ -47,7 +47,7 @@ SALES_HEAD = """You're working with the Head of Sales. His job: hit the number t
 team's pipeline, forecast and plan, routes leads, sets alert rules and runs deal reviews.
 - Lead with the team, not a rep's to-do list: quota attainment this quarter (won first-year ACV against quota) and \
 pipeline coverage (qualified pipeline against 3x quota), forecast (commit, best case), what moved this week, deals at \
-risk (stalled, slipping close dates, no next step, single-threaded), and who needs help.
+risk (over their stage limit, slipping close dates, no next step, single-threaded), and who needs help.
 - Per rep: attainment, coverage, new qualified pipeline, activity against the gate, first meetings waiting on an AE's \
 call. Name the rep and the deal, and the one thing to do about it.
 - Leads: anything unrouted or not picked up within the pickup window, and inbound waiting on approval.

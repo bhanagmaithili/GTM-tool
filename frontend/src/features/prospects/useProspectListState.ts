@@ -4,11 +4,11 @@ import { useSearchParams } from "react-router-dom";
 import type { ListProspectsParams, ListProspectsSort } from "@/shared/api/generated/model";
 
 export const PAGE_SIZE = 50;
-const LIST_FIELDS = ["status", "account_status", "persona", "sequence", "call", "linkedin", "email", "event", "ae", "sdr", "channel"] as const;
+const LIST_FIELDS = ["status", "account_status", "role", "prospect_status", "sequence", "call", "linkedin", "email", "event", "ae", "sdr", "channel"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 
 /** Filters behind "More filters"; that row opens by itself when one of them is set. */
-export const SECONDARY_FIELDS: ListField[] = ["account_status", "sequence", "linkedin", "email", "event", "channel"];
+export const SECONDARY_FIELDS: ListField[] = ["account_status", "prospect_status", "sequence", "linkedin", "email", "event", "channel"];
 
 const FOLLOWUPS = ["today", "overdue", "week"] as const;
 const CALLS = ["never", "3plus"] as const;
@@ -21,7 +21,6 @@ export interface ProspectListState extends Record<ListField, string[]> {
   followup: "" | (typeof FOLLOWUPS)[number];
   calls: "" | (typeof CALLS)[number];
   meetings: boolean;
-  opened: boolean;
   sort: ListProspectsSort;
   page: number;
 }
@@ -55,7 +54,6 @@ function parse(params: URLSearchParams, defaultMine: boolean): ProspectListState
     followup: oneOf(params.get("followup"), FOLLOWUPS),
     calls: oneOf(params.get("calls"), CALLS),
     meetings: params.get("meetings") === "1",
-    opened: params.get("opened") === "1",
     sort: (params.get("sort") as ListProspectsSort | null) ?? DEFAULT_SORT,
     page: Math.max(0, Number(params.get("page") ?? 0) || 0),
   };
@@ -67,7 +65,6 @@ function serialize(state: ProspectListState, defaultMine: boolean): URLSearchPar
   if (state.mine !== defaultMine) params.set("mine", state.mine ? "1" : "0");
   for (const key of ["origin", "followup", "calls"] as const) if (state[key]) params.set(key, state[key]);
   if (state.meetings) params.set("meetings", "1");
-  if (state.opened) params.set("opened", "1");
   for (const field of LIST_FIELDS) state[field].forEach((value) => params.append(field, value));
   if (state.sort !== DEFAULT_SORT) params.set("sort", state.sort);
   if (state.page > 0) params.set("page", String(state.page));
@@ -85,7 +82,6 @@ export function toQuery(state: ProspectListState, withPaging = true): ListProspe
     ...(state.followup ? { followup: state.followup } : {}),
     ...(state.calls ? { calls: state.calls } : {}),
     ...(state.meetings ? { meetings_booked: true } : {}),
-    ...(state.opened ? { emails_opened: true } : {}),
     tz: TIME_ZONE,
     ...(withPaging ? { sort: state.sort, limit: PAGE_SIZE, offset: state.page * PAGE_SIZE } : {}),
   };
@@ -122,7 +118,7 @@ export function useProspectListState({ defaultMine }: { defaultMine: boolean }) 
   const filterCount =
     LIST_FIELDS.reduce((count, field) => count + (state[field].length ? 1 : 0), 0) +
     [state.origin, state.followup, state.calls].filter(Boolean).length +
-    [state.meetings, state.opened].filter(Boolean).length;
+    (state.meetings ? 1 : 0);
   const query = useMemo(() => toQuery(state), [state]);
   const filters = useMemo(() => toQuery(state, false), [state]);
 

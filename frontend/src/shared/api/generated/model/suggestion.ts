@@ -13,6 +13,8 @@ import type { SuggestionProspectId } from './suggestionProspectId';
 export interface Suggestion {
   at: string;
   body: SuggestionBody;
+  /** They already have an open deal, so accepting opens it rather than creating one. */
+  has_open_deal?: boolean;
   notification_id: string;
   prospect_id: SuggestionProspectId;
   title: string;
