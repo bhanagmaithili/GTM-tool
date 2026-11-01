@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import String, Text, column, select, table
+from sqlalchemy import String, Text, and_, column, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +14,7 @@ from gtm.integrations.google_workspace import GoogleError, Workspace, file_id_of
 from gtm.modules.dealcycle import ladder, replies, stages, store, tell
 from gtm.modules.dealcycle.models import MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NOTES, ENDED, FIRST_DEAL_STAGE, FOUND, ITEM_NOTES, MAX_NOTES_CHARS, MISSING, MISSING_AFTER_HOURS, NO_SHOW, NOTES_CHECK_MINUTES, NOTES_WINDOW_HOURS, PASTED, WAITING,
+    BELL_NOTES, ENDED, FIRST_DEAL_STAGE, FOUND, ITEM_NOTES, MAX_NOTES_CHARS, MIN_NOTES_CHARS, MISSING, MISSING_AFTER_HOURS, NO_SHOW, NOTES_CHECK_MINUTES, NOTES_WINDOW_HOURS, PASTED, WAITING,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.meetings.notetaker import notes_table
@@ -45,8 +45,19 @@ async def _read_doc(google: Workspace, user_id: Any, url: str | None) -> str | N
         return None
 
 
-async def _find(session: AsyncSession, google: Workspace, state: MeetingStateRecord) -> tuple[str, str, str | None] | None:
-    """(text, source, link): Gemini's or a notetaker's email, the doc it points at, then tl;dv's copy of the call."""
+async def _typed(session: AsyncSession, state: MeetingStateRecord, now: datetime) -> str | None:
+    """The meeting page's Notes box. Notes once taken stay, so a transcript gets until the rep would be asked for one. Anything saved before the meeting began was prep."""
+    if now - state.ends_at < timedelta(hours=MISSING_AFTER_HOURS):
+        return None
+    row = (await session.execute(select(meetings.c.raw_notes, meetings.c.updated_at).where(meetings.c.id == state.meeting_id))).first()
+    typed = (row.raw_notes or "").strip() if row is not None else ""
+    if len(typed) < MIN_NOTES_CHARS or (row.updated_at is not None and row.updated_at < state.scheduled_at):
+        return None
+    return typed
+
+
+async def _find(session: AsyncSession, google: Workspace, state: MeetingStateRecord, now: datetime) -> tuple[str, str, str | None] | None:
+    """(text, source, link): Gemini's or a notetaker's email, the doc it points at, tl;dv's copy of the call, then what the rep typed on the meeting page."""
     n = notes_table.c
     written = (await session.execute(select(n.provider, n.text, n.doc_url, n.user_id).where(n.meeting_id == state.meeting_id).order_by(n.received_at.desc()))).all()
     for provider, text, doc_url, user_id in written:
@@ -65,12 +76,13 @@ async def _find(session: AsyncSession, google: Workspace, state: MeetingStateRec
         body = body or (twin.raw_notes or twin.ai_summary or "").strip()
         if body:
             return body[:MAX_NOTES_CHARS], "tldv", twin.recording_url
-    return None
+    typed = await _typed(session, state, now)
+    return (typed[:MAX_NOTES_CHARS], "typed", None) if typed else None
 
 
 async def take(session: AsyncSession, state: MeetingStateRecord, deal: DealRecord, text: str, source: str, url: str | None, now: datetime) -> None:
     """The notes are in: on the deal, new people added, the first move made, and the next-step pack asked for."""
-    state.notes_state, state.notes_source, state.notes_text, state.notes_url, state.notes_found_at = (PASTED if source in ("pasted", "voice") else FOUND), source, text, url, now
+    state.notes_state, state.notes_source, state.notes_text, state.notes_url, state.notes_found_at = (PASTED if source in ("pasted", "voice", "typed") else FOUND), source, text, url, now
     await session.execute(_activities.insert().values(
         id=uuid.uuid4(), deal_id=deal.id, type="transcript", source="deal_cycle", content=text, ai_summary=text[:SUMMARY_CHARS], external_source="deal_cycle", external_source_id=f"notes:{state.meeting_id}", created_at=now, metadata={"provider": source, "meeting_id": str(state.meeting_id)},
     ))  # fmt: skip
@@ -86,11 +98,21 @@ async def take(session: AsyncSession, state: MeetingStateRecord, deal: DealRecor
         state.ended_run_at = now
 
 
+async def _mark_no_show(session: AsyncSession, state: MeetingStateRecord, deal: DealRecord, now: datetime) -> None:
+    """It didn't happen: the no-show draft, with new slots (spec 33.2)."""
+    state.notes_state = NO_SHOW
+    await ladder.resolve(session, ITEM_NOTES, str(state.meeting_id), now)
+    row = await store.state_of(session, deal.id)
+    row.pending_calendar = [*(row.pending_calendar or []), {"kind": "no_show", "meeting_id": str(state.meeting_id)}]
+
+
 async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict[str, int]:
     since = now - timedelta(hours=NOTES_WINDOW_HOURS)
     last_look = now - timedelta(minutes=NOTES_CHECK_MINUTES)
-    query = select(_s).where(_s.notes_state.in_((WAITING, MISSING)), _s.ends_at <= now, _s.ends_at >= since, (_s.notes_checked_at.is_(None)) | (_s.notes_checked_at <= last_look)).order_by(_s.ends_at).limit(BATCH)
-    found = told = 0
+    # The ladder keeps asking about missing notes after the day of looking, so what the rep then records on the meeting page still counts.
+    recorded = select(meetings.c.id).where(or_(meetings.c.status.in_(("cancelled", NO_SHOW)), meetings.c.raw_notes.is_not(None)))
+    query = select(_s).where(_s.notes_state.in_((WAITING, MISSING)), _s.ends_at <= now, or_(_s.ends_at >= since, and_(_s.notes_state == MISSING, _s.meeting_id.in_(recorded))), (_s.notes_checked_at.is_(None)) | (_s.notes_checked_at <= last_look)).order_by(_s.ends_at).limit(BATCH)
+    found = told = no_shows = 0
     for state in (await session.scalars(query)).all():
         state.notes_checked_at = now
         deal = await session.get(DealRecord, state.deal_id)
@@ -98,7 +120,12 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
         if deal is None or deal.deleted_at is not None or status == "cancelled":
             state.notes_state = "skipped"
             continue
-        notes = await _find(session, google, state)
+        if status == NO_SHOW:
+            await _mark_no_show(session, state, deal, now)
+            no_shows += 1
+            await session.commit()
+            continue
+        notes = await _find(session, google, state, now)
         if notes is not None:
             await take(session, state, deal, notes[0], notes[1], notes[2], now)
             found += 1
@@ -110,7 +137,7 @@ async def check(session: AsyncSession, google: Workspace, now: datetime) -> dict
             )  # fmt: skip
             told += 1
         await session.commit()
-    return {"notes_found": found, "notes_asked": told}
+    return {"notes_found": found, "notes_asked": told, "no_shows": no_shows}
 
 
 async def _state_for(session: AsyncSession, actor: Actor, meeting_id: uuid.UUID) -> tuple[MeetingStateRecord, DealRecord]:
@@ -127,7 +154,7 @@ async def paste(session: AsyncSession, actor: Actor, meeting_id: uuid.UUID, text
     """Pasted or typed, it's handled like a transcript (spec 33.6)."""
     state, deal = await _state_for(session, actor, meeting_id)
     cleaned = text.strip()
-    if len(cleaned) < 10:
+    if len(cleaned) < MIN_NOTES_CHARS:
         raise Unprocessable("Say a little more about what happened and what's next.")
     if state.notes_state in (FOUND, PASTED):
         raise Conflict("This meeting already has notes.")
@@ -159,11 +186,9 @@ async def finish_transcript(session: AsyncSession, audio_id: uuid.UUID, text: st
 
 
 async def no_show(session: AsyncSession, actor: Actor, meeting_id: uuid.UUID, now: datetime) -> None:
-    """The AE says it didn't happen: the no-show draft, with new slots (spec 33.2)."""
+    """The AE says it didn't happen. Logging it on the meeting page gets here by way of check too, so saying it twice still asks once."""
     state, deal = await _state_for(session, actor, meeting_id)
     if state.notes_state in (FOUND, PASTED):
         raise Conflict("This meeting has notes, so it happened.")
-    state.notes_state = NO_SHOW
-    await ladder.resolve(session, ITEM_NOTES, str(meeting_id), now)
-    row = await store.state_of(session, deal.id)
-    row.pending_calendar = [*(row.pending_calendar or []), {"kind": "no_show", "meeting_id": str(meeting_id)}]
+    if state.notes_state != NO_SHOW:
+        await _mark_no_show(session, state, deal, now)
