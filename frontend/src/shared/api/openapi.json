@@ -8448,7 +8448,7 @@
           },
           "blinking": {
             "default": false,
-            "description": "Something new happened: an open alert on an open stage, not snoozed and not raised in silent mode.",
+            "description": "Something new happened: an open alert, not snoozed and not raised in silent mode.",
             "title": "Blinking",
             "type": "boolean"
           },
@@ -9170,7 +9170,7 @@
           },
           "blinking": {
             "default": false,
-            "description": "Something new happened: an open alert on an open stage, not snoozed and not raised in silent mode.",
+            "description": "Something new happened: an open alert, not snoozed and not raised in silent mode.",
             "title": "Blinking",
             "type": "boolean"
           },
@@ -43373,6 +43373,18 @@
             "schema": {
               "default": false,
               "title": "Committed",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Open deals whose real close date is in the past.",
+            "in": "query",
+            "name": "close_passed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Open deals whose real close date is in the past.",
+              "title": "Close Passed",
               "type": "boolean"
             }
           },

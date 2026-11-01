@@ -29,7 +29,7 @@ interface Props {
 /** What an AE scans for: value, how long it's sat, what's next, and who touched it last. */
 export function DealCard({ deal, options, now, selected, active = false, onSelect, onOpen, onDragStart }: Props) {
   const closeVisible = deal.close_date && showsCloseDate(options?.stage_rules, deal.stage);
-  // A closed deal's close date is history, not a warning.
+  // A closed deal's close date is history, not a warning, and there's no buyer to stand with.
   const open = options?.stages.find((stage) => stage.id === deal.stage)?.group !== "closed";
   const openCard = (event: MouseEvent<HTMLElement>) => {
     if (!(event.target as HTMLElement).closest("a, button, input, label")) onOpen();
@@ -109,10 +109,7 @@ export function DealCard({ deal, options, now, selected, active = false, onSelec
       <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 flex-wrap gap-1">
           {deal.latest_note ? <StageNoteHint note={deal.latest_note} /> : null}
-          <EngagementChip engagement={deal.engagement} now={now} />
-          {deal.tags.slice(0, 2).map((tag) => (
-            <Tag key={tag}>{tag}</Tag>
-          ))}
+          {open ? <EngagementChip engagement={deal.engagement} now={now} /> : null}
         </div>
         <Tooltip content={deal.owner ? `AE: ${deal.owner.name}` : "No AE"}>
           <span>

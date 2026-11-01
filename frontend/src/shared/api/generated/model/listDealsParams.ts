@@ -54,6 +54,10 @@ engagement?: ListDealsEngagementItem[];
 contacts?: ListDealsContactsItem[];
 committed?: boolean;
 /**
+ * Open deals whose real close date is in the past.
+ */
+close_passed?: boolean;
+/**
  * Open deals with no next step or contact, an overdue next step, a client waiting on us, or no touch in 14 days.
  */
 needs_attention?: boolean;

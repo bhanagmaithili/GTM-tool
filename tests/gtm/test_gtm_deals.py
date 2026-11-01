@@ -15,6 +15,21 @@ async def _board(api, token, query=""):
     return {item["id"]: item for item in body["items"]}, body["summary"]
 
 
+async def test_close_date_passed_reads_the_real_close_date_on_open_deals(api, db_session):
+    token = token_for(await make_user(db_session, role="ae"))
+    account = await make_account(db_session, name="Dates Co")
+    yesterday = utc_now_naive().date() - timedelta(days=1)
+    await make_deal(db_session, account, stage="demo_done", close_date_est=yesterday)
+    passed = await make_deal(db_session, account, stage="demo_done", close_date=yesterday)
+    await make_deal(db_session, account, stage="demo_done", close_date=yesterday + timedelta(days=30))
+    await make_deal(db_session, account, stage="closed_won", close_date=yesterday)
+
+    _, summary = await _board(api, token, f"&account_id={account}")
+    items, _ = await _board(api, token, f"&account_id={account}&close_passed=true")
+
+    assert summary["overdue_close"] == 1 and set(items) == {str(passed)}
+
+
 async def test_the_board_shows_live_deals_and_weighs_the_funnel_per_currency(api, db_session):
     rep = await make_user(db_session, role="ae")
     account = await make_account(db_session, name="Funnel Co")

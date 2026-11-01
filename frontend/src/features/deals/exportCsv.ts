@@ -8,7 +8,7 @@ import { labelOf } from "@/shared/lib/picklists";
 export function dealsCsv(rows: DealCard[], options: DealOptions | undefined): string {
   const stage = (id: string) => options?.stages.find((s) => s.id === id)?.label ?? humanize(id);
   const header = [
-    "Deal Name", "Company", "Stage", "Value", "Currency", "Owner", "SDR", "Geography", "Health", "Health Score", "Priority", "Commit",
+    "Deal Name", "Company", "Stage", "Value", "Currency", "Owner", "SDR", "Geography", "Priority", "Commit",
     "Date of Meeting", "Close Date", "Days In Stage", "Over Stage Limit", "Last Activity", "Contacts", "Tags", "Next Step", "Source",
     "Marketing Lead", "Marketing Source", "Forecast", "MEDDPICC Score", "Deal ID", "Created",
     "Engagement", "Engagement Reason", "Last Touch From Us", "Last Touch From Them",
@@ -22,8 +22,6 @@ export function dealsCsv(rows: DealCard[], options: DealOptions | undefined): st
     d.owner?.name,
     d.sdr?.name,
     d.region || d.geography,
-    labelOf(options?.healths, d.health),
-    d.health_score,
     d.priority,
     d.commit ? "Yes" : "No",
     d.close_date_est,

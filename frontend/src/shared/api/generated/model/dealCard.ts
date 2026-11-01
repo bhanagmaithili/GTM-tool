@@ -34,7 +34,7 @@ import type { DealCardWatchUntil } from './dealCardWatchUntil';
 
 export interface DealCard {
   account: DealCardAccount;
-  /** Something new happened: an open alert on an open stage, not snoozed and not raised in silent mode. */
+  /** Something new happened: an open alert, not snoozed and not raised in silent mode. */
   blinking?: boolean;
   /** The real close date, set by hand. */
   close_date: DealCardCloseDate;

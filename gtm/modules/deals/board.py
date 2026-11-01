@@ -196,7 +196,7 @@ def summarize(cards: list[Card], settings: PipelineSettings, today: date, now: d
         buckets=buckets,
         needs_attention=sum(1 for card in cards if needs_attention(card, now)),
         stalled=sum(1 for card in cards if card.stalled),
-        overdue_close=sum(1 for card in open_cards if card.deal.close_date_est and card.deal.close_date_est < today),
+        overdue_close=sum(1 for card in open_cards if card.deal.close_date and card.deal.close_date < today),
         missing_close=sum(1 for card in open_cards if not card.deal.close_date_est),
         committed=sum(1 for card in cards if card.commit),
         engagement=[EngagementCount(state=state, label=label, count=states[state]) for state, label in STATES.items()],  # type: ignore[arg-type]

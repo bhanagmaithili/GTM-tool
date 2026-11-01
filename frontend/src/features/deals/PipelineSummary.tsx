@@ -62,12 +62,12 @@ const TOGGLES: Toggle[] = [
   },
   {
     key: "overdue_close",
-    label: "Date passed",
-    hint: "Open deals whose date of meeting is in the past",
+    label: "Close date passed",
+    hint: "Open deals whose close date is in the past",
     dot: "bg-tag-red-fg",
-    isActive: (s) => s.close.includes("overdue"),
-    apply: (s) => ({ close: [...without(s.close, "overdue"), "overdue"] }),
-    clear: (s) => ({ close: without(s.close, "overdue") }),
+    isActive: (s) => s.close_passed,
+    apply: () => ({ close_passed: true }),
+    clear: () => ({ close_passed: false }),
   },
   {
     key: "missing_close",

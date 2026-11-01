@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import type { DealDetail, DealOptions } from "@/shared/api/generated/model";
 import { formatDay, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
-import { colorOf, labelOf } from "@/shared/lib/picklists";
+import { colorOf } from "@/shared/lib/picklists";
 import { Button, InlineEdit, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tag, toast, Tooltip, type TagColor } from "@/shared/ui";
 import type { SaveDeal } from "./useDealPatch";
 import { Blinker } from "@/features/intent/HighIntent";
@@ -77,12 +77,6 @@ export function DealHeader({ deal, options, canEdit, isAdmin, back, toolbar, sav
               {stage?.label ?? humanize(deal.stage)}
             </Tag>
             {deal.priority ? <Tag color={colorOf(options?.priorities, deal.priority)}>{deal.priority}</Tag> : null}
-            {deal.health ? (
-              <Tag color={colorOf(options?.healths, deal.health)} dot>
-                Health {labelOf(options?.healths, deal.health)}
-                {deal.health_score !== null ? ` · ${deal.health_score}` : ""}
-              </Tag>
-            ) : null}
             {forecast ? (
               <Tooltip content={forecast.hint}>
                 <span>

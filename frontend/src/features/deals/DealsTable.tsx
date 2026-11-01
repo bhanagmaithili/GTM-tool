@@ -8,7 +8,7 @@ import type { DealCard as Deal, DealOptions } from "@/shared/api/generated/model
 import { isPlainClick } from "@/shared/lib/clicks";
 import { formatRelative, humanize } from "@/shared/lib/format";
 import { money } from "@/shared/lib/money";
-import { colorOf, labelOf } from "@/shared/lib/picklists";
+import { colorOf } from "@/shared/lib/picklists";
 import { DataTable, Person, Tag, type RowSelection, type TagColor } from "@/shared/ui";
 import { isPast, shortDate } from "./dealSignals";
 import { sortDeals } from "./stageOrder";
@@ -35,8 +35,8 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
   const rows = useMemo(() => (deals ? sortDeals(deals, sort, options) : undefined), [deals, options, sort]);
   const columns = useMemo<ColumnDef<Deal, unknown>[]>(() => {
     const stage = (id: string) => options?.stages.find((s) => s.id === id);
-    // A past date only matters on an open deal.
-    const late = (d: Deal) => isPast(d.close_date_est, now) && stage(d.stage)?.group !== "closed";
+    // A past meeting date only needs a look while the deal still says the demo's ahead.
+    const late = (d: Deal) => d.stage === "demo_scheduled" && isPast(d.close_date_est, now);
     return [
       {
         id: "name",
@@ -77,19 +77,6 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
       { id: "priority", header: "Priority", cell: ({ row: { original: d } }) => (d.priority ? <Tag color={colorOf(options?.priorities, d.priority)}>{d.priority}</Tag> : <span className="text-fg-subtle">—</span>) },
       { id: "owner", header: "AE", meta: { className: "min-w-32" }, cell: ({ row: { original: d } }) => <Person name={d.owner?.name} /> },
       {
-        id: "health",
-        header: "Health",
-        cell: ({ row: { original: d } }) =>
-          d.health ? (
-            <Tag color={colorOf(options?.healths, d.health)} dot>
-              {labelOf(options?.healths, d.health)}
-              {d.health_score !== null ? ` · ${d.health_score}` : ""}
-            </Tag>
-          ) : (
-            <span className="text-fg-subtle">—</span>
-          ),
-      },
-      {
         id: "close",
         header: "Date of meeting",
         enableSorting: true,
@@ -101,12 +88,15 @@ export function DealsTable({ deals, options, sort, onSort, now, isLoading, error
       {
         id: "engagement",
         header: "Engagement",
-        cell: ({ row: { original: d } }) => (
-          <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <EngagementChip engagement={d.engagement} now={now} />
-            {d.engagement?.last_touch_at ? <span className="text-xs text-fg-subtle">{formatRelative(d.engagement.last_touch_at, now)}</span> : null}
-          </span>
-        ),
+        cell: ({ row: { original: d } }) =>
+          stage(d.stage)?.group === "closed" ? (
+            <span className="text-fg-subtle">—</span>
+          ) : (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <EngagementChip engagement={d.engagement} now={now} />
+              {d.engagement?.last_touch_at ? <span className="text-xs text-fg-subtle">{formatRelative(d.engagement.last_touch_at, now)}</span> : null}
+            </span>
+          ),
       },
       { id: "updated", header: "Updated", enableSorting: true, cell: ({ row: { original: d } }) => <span className="whitespace-nowrap text-fg-muted">{formatRelative(d.updated_at, now)}</span> },
     ];

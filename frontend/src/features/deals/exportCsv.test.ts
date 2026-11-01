@@ -18,6 +18,7 @@ describe("deals CSV", () => {
   it("writes labels and keeps formulas inert", () => {
     const [header, line] = dealsCsv([deal], options).split("\r\n");
     expect(header.startsWith("Deal Name,Company,Stage,Value")).toBe(true);
+    expect(header).not.toContain("Health");
     expect(line.startsWith("'=Acme - Beacon,Acme,POC WIP,45000,USD,Ana AE")).toBe(true);
     expect(line).toContain("America");
     expect(line).toContain("expansion; q4");
