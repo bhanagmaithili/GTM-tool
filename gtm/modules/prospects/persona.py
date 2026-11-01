@@ -1,9 +1,11 @@
 """Buying-committee persona from title and seniority, ported from app/services/persona_classifier.py."""
 from __future__ import annotations
 
+import re
+
 _ECONOMIC_BUYER = (
     "ceo", "cfo", "coo", "president", "chief executive", "chief financial", "chief operating", "vp finance",
-    "vp of finance", "director of finance", "founder", "owner", "managing director", "general manager",
+    "vp of finance", "director of finance", "founder", "cofounder", "owner", "managing director", "general manager",
 )  # fmt: skip
 _CHAMPION = (
     "chro", "chief people", "vp hr", "vp of hr", "vp people", "vp of people", "head of hr", "head of people",
@@ -17,14 +19,19 @@ _TECHNICAL_EVALUATOR = (
 )  # fmt: skip
 
 
+def _has_term(text: str, terms: tuple[str, ...]) -> bool:
+    """Whole words only: "cto" is inside "director", and "coo" inside "coordinator"."""
+    return any(re.search(rf"(?<![a-z]){re.escape(term)}(?![a-z])", text) for term in terms)
+
+
 def classify_persona(title: str | None, seniority: str | None) -> str:
     """economic_buyer, champion, technical_evaluator or unknown."""
     text = (title or "").lower()
-    if any(term in text for term in _ECONOMIC_BUYER):
+    if _has_term(text, _ECONOMIC_BUYER):
         return "economic_buyer"
-    if any(term in text for term in _CHAMPION):
+    if _has_term(text, _CHAMPION):
         return "champion"
-    if any(term in text for term in _TECHNICAL_EVALUATOR):
+    if _has_term(text, _TECHNICAL_EVALUATOR):
         return "technical_evaluator"
     # An ambiguous title falls back to seniority.
     level = (seniority or "").lower()

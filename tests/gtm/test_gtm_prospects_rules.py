@@ -11,6 +11,9 @@ from gtm.modules.prospects.persona import classify_persona
 from gtm.modules.prospects.timezones import infer_timezone
 
 PEOPLE = [
+    ("Senior Director of Professional Services", "director"),
+    ("Implementation Coordinator", "entry"),
+    ("Cofounder", None),
     ("Chief Financial Officer", None),
     ("VP of People", None),
     ("Head of Engineering", None),
