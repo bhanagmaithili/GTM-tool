@@ -7,7 +7,7 @@ import { useGetAccount } from "@/shared/api/generated/accounts/accounts";
 import { useGetProspectEngagement } from "@/shared/api/generated/prospects/prospects";
 import type { ProspectDetail, ProspectOptions } from "@/shared/api/generated/model";
 import { cn } from "@/shared/lib/cn";
-import { formatDateTime, formatNumber, formatRelative } from "@/shared/lib/format";
+import { formatDate, formatDateTime, formatNumber, formatRelative } from "@/shared/lib/format";
 import { labelOf } from "@/shared/lib/picklists";
 import { Button } from "@/shared/ui";
 import { EMAIL_ELSEWHERE, emailState, roleOf } from "./agentFields";
@@ -87,7 +87,11 @@ function WhyThisPerson({ prospect: p }: { prospect: ProspectDetail }) {
           <p className="whitespace-pre-line text-fg">{p.why_this_person}</p>
         ) : (
           <p className="text-fg-subtle">
-            {roleOf(p.buying_role) ? "The role comes from their title. The Prospecting Agent hasn't looked at them yet." : "The Prospecting Agent hasn't looked at them yet."}
+            {p.prospected_at
+              ? `The Prospecting Agent checked their details on ${formatDate(p.prospected_at)}. It only gives a reason for people it finds itself.`
+              : roleOf(p.buying_role)
+                ? "The role comes from their title. The Prospecting Agent hasn't looked at them yet."
+                : "The Prospecting Agent hasn't looked at them yet."}
           </p>
         )}
         {p.evidence_url ? (
