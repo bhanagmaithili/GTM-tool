@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import String, Text, column, func, or_, select, table
+from sqlalchemy import Boolean, String, Text, column, func, or_, select, table
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +22,7 @@ from gtm.modules.outreach import pause_notes
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospect_runs.payload import latest_research
 from gtm.modules.prospects.models import ProspectRecord
+from gtm.platform import account_check
 from gtm.platform.identity import UserRecord
 
 SIGNAL_WINDOW = timedelta(days=90)
@@ -39,10 +40,11 @@ _TOUCH_TYPES = ("email", "call", "linkedin", "whatsapp", "sms")
 
 _activities = table(
     "activities", column("id", UUID(as_uuid=True)), column("type", String), column("medium", String), column("source", String), column("content", Text), column("ai_summary", Text), column("created_at"), column("created_by_id", UUID(as_uuid=True)),
-    column("contact_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("call_outcome", String), column("email_subject", String), column("email_from", String), column("metadata", JSONB),
+    column("contact_id", UUID(as_uuid=True)), column("deal_id", UUID(as_uuid=True)), column("call_outcome", String), column("email_subject", String), column("email_from", String), column("email_to", Text), column("email_cc", Text), column("metadata", JSONB),
 )  # fmt: skip
 _recordings = table("call_recordings", column("contact_id", UUID(as_uuid=True)), column("ai_disposition", String), column("ai_summary", Text), column("created_at"), column("deleted_at"))
-_meetings = table("meetings", column("title", String), column("company_id", UUID(as_uuid=True)), column("scheduled_at"), column("status", String), column("ai_summary", Text), column("is_internal"))
+_meetings = table("meetings", column("title", String), column("company_id", UUID(as_uuid=True)), column("scheduled_at"), column("status", String), column("ai_summary", Text), column("is_internal"), column("attendees", JSONB), column("manually_linked", Boolean))
+AUTOMATIC_MAIL = frozenset({"gmail_sync", "personal_email_sync"})  # mail a sync filed, which can be filed on the wrong deal
 _runs = table("sequence_step_runs", column("activity_id", UUID(as_uuid=True)), column("step_number"))
 
 
@@ -110,10 +112,18 @@ async def _activity_parts(session: AsyncSession, contact_ids: list[uuid.UUID], d
     if not who:
         return empty
     channel = func.coalesce(_activities.c.medium, _activities.c.type)
-    rows = (await session.execute(
+    accounts = await account_check.load(session, deal_ids)
+
+    def ours(row: Any) -> bool:
+        """Mail a sync filed on a deal for other accounts' people is not this account's history."""
+        account = accounts.get(row.deal_id)
+        return account is None or (row.source or "") not in AUTOMATIC_MAIL or account.mail_belongs(row.contact_id, row.email_from, row.email_to, row.email_cc)
+
+    query = (
         select(_activities, _runs.c.step_number).outerjoin(_runs, _runs.c.activity_id == _activities.c.id).where(or_(*who), or_(_activities.c.type.in_(_TOUCH_TYPES), channel.in_(_TOUCH_TYPES)))
-        .order_by(_activities.c.created_at.desc()).limit(MAX_TOUCHES)
-    )).all()  # fmt: skip
+        .order_by(_activities.c.created_at.desc())
+    )  # fmt: skip
+    rows = await account_check.first_kept(session, query, MAX_TOUCHES, ours)
     authors = {row.created_by_id for row in rows if row.created_by_id}
     names = dict((await session.execute(select(UserRecord.id, UserRecord.name).where(UserRecord.id.in_(authors)))).tuples().all()) if authors else {}
     recordings = (await session.execute(select(_recordings).where(_recordings.c.contact_id.in_(contact_ids), _recordings.c.deleted_at.is_(None)).order_by(_recordings.c.created_at.desc()))).all() if contact_ids else []
@@ -146,9 +156,9 @@ async def _drafts(session: AsyncSession, contact_ids: list[uuid.UUID]) -> list[d
 
 
 async def _meetings_of(session: AsyncSession, company_id: uuid.UUID) -> list[dict[str, Any]]:
-    rows = (await session.execute(
-        select(_meetings).where(_meetings.c.company_id == company_id, _meetings.c.is_internal.is_not(True), func.coalesce(_meetings.c.status, "scheduled") != "cancelled").order_by(_meetings.c.scheduled_at.desc().nulls_last()).limit(MAX_MEETINGS)
-    )).all()  # fmt: skip
+    account = await account_check.load_company(session, company_id)
+    query = select(_meetings).where(_meetings.c.company_id == company_id, _meetings.c.is_internal.is_not(True), func.coalesce(_meetings.c.status, "scheduled") != "cancelled").order_by(_meetings.c.scheduled_at.desc().nulls_last())
+    rows = await account_check.first_kept(session, query, MAX_MEETINGS, lambda r: account.meeting_belongs(r.attendees, r.manually_linked))  # a call linked to the wrong account stays in the data
     return [{"date": _iso(row.scheduled_at), "title": row.title, "summary": row.ai_summary} for row in rows]
 
 

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.deals import meddpicc, stage_notes
 from gtm.modules.deals.board import Card, attach_engagement, load_cards, to_card
+from gtm.platform import account_check
 from gtm.modules.deals.models import DealContactRecord, DealRecord, StageHistoryRecord
 from gtm.modules.deals.schemas import DealDetail, Meddpicc, MeddpiccDimension, StageNoteView, Stakeholder, StageVisit
 from gtm.modules.deals.stages import PipelineSettings
@@ -51,6 +52,8 @@ def _meddpicc(qualification: Any) -> Meddpicc:
 
 
 async def _stakeholders(session: AsyncSession, deal_id: uuid.UUID) -> list[Stakeholder]:
+    """The deal's people. A wrong one a sync added stays in the data and just doesn't show (``gtm.platform.account_check``)."""
+    account = (await account_check.load(session, [deal_id]))[deal_id]
     rows = await session.execute(
         select(DealContactRecord.role, ProspectRecord)
         .join(ProspectRecord, ProspectRecord.id == DealContactRecord.contact_id)
@@ -60,6 +63,7 @@ async def _stakeholders(session: AsyncSession, deal_id: uuid.UUID) -> list[Stake
     return [
         Stakeholder(id=p.id, name=p.name or p.email or "Unnamed", title=p.title, email=p.email, persona=p.persona, buying_role=p.buying_role, role=role)
         for role, p in rows.all()
+        if account.person_belongs(p.email, p.company_id, p.id)
     ]
 
 

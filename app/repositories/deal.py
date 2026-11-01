@@ -868,7 +868,7 @@ class DealRepository(BaseRepository[Deal]):
             self.session.add(deal)
 
     async def add_contact(self, deal_id: UUID, contact_id: UUID, role: Optional[str] = None) -> DealContact:
-        dc = DealContact(deal_id=deal_id, contact_id=contact_id, role=role, added_at=datetime.utcnow())
+        dc = DealContact(deal_id=deal_id, contact_id=contact_id, role=role, added_at=datetime.utcnow(), by_person=True)
         self.session.add(dc)
         await self.session.flush()
         await self._refresh_stakeholder_count(deal_id)

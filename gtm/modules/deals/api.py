@@ -10,6 +10,7 @@ from gtm.modules.deals.filters import DealFilters
 from gtm.modules.deals.models import DealRecord
 from gtm.modules.deals.schemas import DealBoard, DealDetail, DealOptions, StageNoteView, WatchingChange
 from gtm.modules.engagement import service as engagement_service
+from gtm.platform import account_check
 from gtm.modules.engagement import store as engagement_store
 from gtm.modules.engagement.schemas import EngagementDetail, State
 from gtm.modules.meetings import records as meeting_records
@@ -101,7 +102,8 @@ async def get_deal_meetings(deal_id: uuid.UUID, session: DbSession, _actor: Curr
     """The deal's meetings: what's coming up, and what happened at each call, with who was there, who spoke, tl;dv's
     notes, the next steps and the result. A recorded call shows once, as its calendar meeting."""
     await record.require_deal(session, deal_id)
-    return await meeting_records.for_record(session, meeting_records.deal_scope(deal_id), utc_now_naive())
+    account = (await account_check.load(session, [deal_id]))[deal_id]
+    return await meeting_records.for_record(session, meeting_records.deal_scope(deal_id), utc_now_naive(), account)
 
 
 @router.get("/{deal_id}/stage-notes", response_model=list[StageNoteView])

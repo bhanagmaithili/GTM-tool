@@ -293,9 +293,10 @@ async def _accept_meeting_booked(session, user, notification: Notification) -> d
             )
         )).scalar_one_or_none()
         if existing_link is None:
-            session.add(DealContact(deal_id=UUID(str(target_deal_id)), contact_id=contact_id, role="primary"))
-        elif existing_link.role not in ("primary", "champion"):
-            existing_link.role = "primary"
+            session.add(DealContact(deal_id=UUID(str(target_deal_id)), contact_id=contact_id, role="primary", by_person=True))
+        elif existing_link.role not in ("primary", "champion") or not existing_link.by_person:
+            existing_link.role = existing_link.role if existing_link.role in ("primary", "champion") else "primary"
+            existing_link.by_person = True
             session.add(existing_link)
         await _backfill_call_activity_deal_id(session, payload, UUID(str(target_deal_id)))
         return {"deal_id": str(target_deal_id)}
@@ -350,7 +351,7 @@ async def _accept_meeting_booked(session, user, notification: Notification) -> d
     await session.flush()
 
     # Link the contact as the primary stakeholder.
-    session.add(DealContact(deal_id=deal.id, contact_id=contact.id, role="primary"))
+    session.add(DealContact(deal_id=deal.id, contact_id=contact.id, role="primary", by_person=True))
 
     session.add(Activity(
         deal_id=deal.id,

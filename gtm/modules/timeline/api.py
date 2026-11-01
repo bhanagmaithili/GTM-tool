@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
-from sqlalchemy import Select, String, Text, column, false, func, or_, select, table, tuple_
+from sqlalchemy import Boolean, Select, String, Text, column, false, func, or_, select, table, tuple_
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import aliased
 
@@ -20,6 +20,8 @@ from gtm.modules.meetings import recordings
 from gtm.modules.meetings import repo as meetings_repo
 from gtm.modules.meetings.records import prospect_scope
 from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES
+from gtm.platform import account_check
+from gtm.platform.account_check import Account
 from gtm.platform.auth import CurrentActor
 from gtm.platform.db import DbSession
 from gtm.platform.errors import BadRequest
@@ -57,7 +59,7 @@ _meetings = table(
     "meetings", column("id", UUID), column("title", String), column("company_id", UUID),
     column("scheduled_at"), column("created_at"), column("status", String), column("meeting_type", String),
     column("ai_summary", Text), column("owner_user_id", UUID), column("deal_id", UUID), column("attendees", JSONB),
-    column("external_source", String), column("is_internal"),
+    column("external_source", String), column("is_internal"), column("manually_linked", Boolean),
 )  # fmt: skip
 _contacts = table("contacts", column("id", UUID), column("company_id", UUID), column("first_name"), column("last_name"), column("email"))
 _deals = table("deals", column("id", UUID), column("company_id", UUID), column("name", String), column("deleted_at"))
@@ -125,6 +127,23 @@ def _activity_title(row: Any) -> str:
     return kind.capitalize()
 
 
+AUTOMATIC_MAIL = ("gmail_sync", "personal_email_sync")  # mail a sync filed, which can be filed on the wrong deal
+
+
+def _keeps(account: Account):
+    """Whether a row on a deal's timeline is the deal's account's: its contact is one of its people, and mail nobody linked to a
+    person has an address that is. Rows that aren't a sync's to get wrong (a rep's call, a note) pass."""
+
+    def keep(row: Any) -> bool:
+        if row.contact_id is not None:
+            return account.person_belongs(row.contact_email, row.contact_company, row.contact_id)
+        if row.type == "email" and (row.source or "").lower() in AUTOMATIC_MAIL:
+            return account.mail_belongs(None, row.email_from, row.email_to, row.email_cc)
+        return True
+
+    return keep
+
+
 def _activities_query(scope) -> Select:
     a, user = _activities, aliased(UserRecord)
     return (
@@ -134,6 +153,8 @@ def _activities_query(scope) -> Select:
             user.name.label("actor_name"),
             _contacts.c.first_name,
             _contacts.c.last_name,
+            _contacts.c.email.label("contact_email"),
+            _contacts.c.company_id.label("contact_company"),
             _deals.c.name.label("deal_name"),
         )
         .outerjoin(user, user.id == a.c.created_by_id)
@@ -169,7 +190,8 @@ def _account_log(cache: Any) -> list[tuple[datetime, str, TimelineEvent]]:
     return events
 
 
-async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int, extra=(), kinds: list[Kind] | None = None) -> TimelinePage:
+async def _page(session, acts: Select, meets: Select | None, cursor: str | None, limit: int, extra=(), kinds: list[Kind] | None = None,
+                account: Account | None = None) -> TimelinePage:  # fmt: skip
     """Merge activities (and meetings, and any extra events) newest first, cursor-paged on (time, id)."""
     before = _decode(cursor) if cursor else None
     if kinds:
@@ -183,10 +205,10 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
         acts = acts.where(tuple_(_activities.c.created_at, func.cast(_activities.c.id, String)) < (at, key))
         if meets is not None:
             meets = meets.where(tuple_(meetings_at, func.cast(_meetings.c.id, String)) < (at, key))
-    acts = acts.order_by(_activities.c.created_at.desc(), _activities.c.id.desc()).limit(limit + 1)
+    acts = acts.order_by(_activities.c.created_at.desc(), _activities.c.id.desc())
 
     events: list[tuple[datetime, str, TimelineEvent]] = []
-    for row in (await session.execute(acts)).all():
+    for row in (await account_check.first_kept(session, acts, limit + 1, _keeps(account)) if account is not None else (await session.execute(acts.limit(limit + 1))).all()):
         prospect_name = " ".join(p for p in (row.first_name, row.last_name) if p)
         events.append((row.created_at, str(row.id), TimelineEvent(
             id=f"activity:{row.id}",
@@ -208,7 +230,8 @@ async def _page(session, acts: Select, meets: Select | None, cursor: str | None,
         meets = meets.where(_meetings.c.is_internal.is_not(True)).order_by(meetings_at.desc(), _meetings.c.id.desc()).limit(limit + 1)
         internal = await meetings_repo.internal_domains(session)
         # Board meetings and events (three or more outside companies) stay off records, as on the Meetings tab.
-        rows = [row for row in (await session.execute(meets)).all() if recordings.outside_companies(row, internal) < 3]
+        rows = [row for row in (await session.execute(meets)).all() if recordings.outside_companies(row, internal) < 3
+                and (account is None or account.meeting_belongs(row.attendees, row.manually_linked))]  # fmt: skip
         twins = recordings.pair(rows, internal)
         by_id = {row.id: row for row in rows}
         for row in rows:
@@ -285,4 +308,5 @@ async def get_deal_timeline(
     acts = _activities_query(or_(_activities.c.deal_id == deal_id, _activities.c.contact_id.in_(stakeholders)))
     meetings_at = func.coalesce(_meetings.c.scheduled_at, _meetings.c.created_at)
     meets = select(_meetings, meetings_at.label("at")).where(_meetings.c.deal_id == deal_id)
-    return await _page(session, acts, meets, cursor, limit, kinds=kind)
+    account = (await account_check.load(session, [deal_id]))[deal_id]
+    return await _page(session, acts, meets, cursor, limit, kinds=kind, account=account)

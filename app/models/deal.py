@@ -394,6 +394,8 @@ class DealContact(SQLModel, table=True):
     contact_id: UUID = Field(foreign_key="contacts.id", primary_key=True)
     role: Optional[str] = None
     added_at: datetime = Field(default_factory=datetime.utcnow)
+    # A person put them here (not a sync): they belong to the deal however their address looks.
+    by_person: bool = Field(default=False, sa_column_kwargs={"server_default": "false"})
 
 
 class DealContactCreate(SQLModel):

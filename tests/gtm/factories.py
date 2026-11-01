@@ -135,10 +135,11 @@ async def make_deal(session: AsyncSession, account_id: uuid.UUID | None, *, name
     return deal_id
 
 
-async def link_stakeholder(session: AsyncSession, deal_id: uuid.UUID, contact_id: uuid.UUID, role: str | None = None) -> None:
+async def link_stakeholder(session: AsyncSession, deal_id: uuid.UUID, contact_id: uuid.UUID, role: str | None = None, by_person: bool | None = None) -> None:
+    """A stakeholder; a role someone chose (anything but the account linker's) means a person put them there, as the migration read it."""
     await session.execute(
-        text("INSERT INTO deal_contacts (deal_id, contact_id, role, added_at) VALUES (:d, :c, :r, now())"),
-        {"d": deal_id, "c": contact_id, "r": role},
+        text("INSERT INTO deal_contacts (deal_id, contact_id, role, added_at, by_person) VALUES (:d, :c, :r, now(), :p)"),
+        {"d": deal_id, "c": contact_id, "r": role, "p": (role not in (None, "auto_linked")) if by_person is None else by_person},
     )
 
 

@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.visibility import unscoped_for_background_job
 from app.services.log_safety import safe_error_message
+from gtm.modules.deals.stakeholders import add_stakeholder
 
 logger = logging.getLogger(__name__)
 
@@ -648,9 +649,7 @@ async def _auto_link_attendees_to_deal(
                 DealContact.contact_id == contact.id,
             )
         )
-        if not existing_link.scalar_one_or_none():
-            session.add(DealContact(deal_id=deal_id, contact_id=contact.id))
-            await session.flush()
+        if not existing_link.scalar_one_or_none() and await add_stakeholder(session, deal_id, contact.id):
             linked += 1
 
     if linked or attendees_changed:

@@ -36,11 +36,11 @@ from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.models.task import Task
 from app.services import mailbox_capture
-from app.services.deal_linker import contact_fits_deal
 from app.services.activity_signal_classifier import detect_latest_intent_from_segments
 from app.services.reply_alerts import reply_key, tell_about_reply
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.modules.meetings import notetaker
+from gtm.modules.deals.stakeholders import add_stakeholder
 from gtm.platform.domains import is_test_prospect
 from app.models.user import User
 from app.models.user_email_connection import UserEmailConnection
@@ -555,18 +555,8 @@ async def _ensure_deal_contact(
     deal_id: UUID,
     contact_id: UUID,
 ) -> None:
-    """Link a contact to a deal if not already linked, unless they are a teammate or another account's contact."""
-    if not await contact_fits_deal(session, deal_id, contact_id):
-        return
-    existing = await session.execute(
-        select(DealContact).where(
-            DealContact.deal_id == deal_id,
-            DealContact.contact_id == contact_id,
-        )
-    )
-    if not existing.scalar_one_or_none():
-        session.add(DealContact(deal_id=deal_id, contact_id=contact_id))
-        await session.flush()
+    """Link a contact to a deal if not already linked, unless they are a teammate or not the account's."""
+    await add_stakeholder(session, deal_id, contact_id)
 
 
 async def _ensure_meeting_for_deal(

@@ -86,6 +86,7 @@ class DealContactRecord(Base):
     contact_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contacts.id"), primary_key=True)
     role: Mapped[str | None] = mapped_column(String)
     added_at: Mapped[datetime | None] = mapped_column(DateTime)
+    by_person: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class StageHistoryRecord(Base):

@@ -33,7 +33,7 @@ from app.models.contact import Contact
 from app.models.deal import Deal, DealContact
 from app.models.meeting import Meeting
 from app.services.call_levels import apply_auto_call_level
-from app.services.deal_linker import contact_fits_deal
+from gtm.modules.deals.stakeholders import add_stakeholder
 from app.services.tldv_sync import is_multi_party_event
 from app.services.zippy_tagging import BEACON_SENDING_DOMAINS
 from gtm.platform.domains import is_test_prospect, mailbox_of
@@ -66,16 +66,7 @@ def _infer_display_name(addr: str) -> str:
 
 
 async def _ensure_deal_contact(session: AsyncSession, deal_id: UUID, contact_id: UUID) -> None:
-    if not await contact_fits_deal(session, deal_id, contact_id):
-        return
-    existing = await session.execute(
-        select(DealContact).where(
-            DealContact.deal_id == deal_id,
-            DealContact.contact_id == contact_id,
-        )
-    )
-    if not existing.scalar_one_or_none():
-        session.add(DealContact(deal_id=deal_id, contact_id=contact_id))
+    await add_stakeholder(session, deal_id, contact_id)
 
 
 def _title_company_match(
