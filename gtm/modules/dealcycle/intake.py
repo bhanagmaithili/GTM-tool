@@ -243,7 +243,9 @@ async def apply(session: AsyncSession, run: StudioRunRecord, deal: DealRecord, o
         await replies.add_attendees(session, deal, reading.attendees, now)
     if highlights and request.get("event") in (BOOKED, BRIEF_REFRESH):
         title = deal.name
-        dedupe = f"highlights:{request.get('meeting_id') or deal.id}:{request.get('event')}"
+        # With the meeting's time in it, so one that moved tells the rep about its new refresh too.
+        when = f":{meeting_state.scheduled_at:%Y%m%d%H%M}" if meeting_state is not None else ""
+        dedupe = f"highlights:{request.get('meeting_id') or deal.id}:{request.get('event')}{when}"
         await tell.bell(session, deal.assigned_to_id, BELL_BRIEF, f"Brief ready: {title}", highlights, deal.id, now, dedupe=dedupe)
         await tell.highlights(session, deal, title, highlights, now, dedupe=dedupe)
         if meeting_state is not None:

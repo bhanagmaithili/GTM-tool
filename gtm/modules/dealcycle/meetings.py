@@ -14,7 +14,7 @@ from gtm.modules.accounts.models import AccountRecord
 from gtm.modules.dealcycle import store, tell, zones
 from gtm.modules.dealcycle.models import DealStateRecord, MeetingStateRecord
 from gtm.modules.dealcycle.vocabulary import (
-    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, MISSING, NOT_QUALIFIED_STAGES, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
+    BELL_NUDGE, BOOKED, BRIEF_REFRESH, FIRST_DEAL_STAGE, FOLLOWUP, IMPORTED_SOURCE, MISSING, NO_SHOW, NOT_QUALIFIED_STAGES, REPLY, SLOT, WAITING, WATCH_TIMEZONE, WON_STAGE, LOST_STAGE,
 )  # fmt: skip
 from gtm.modules.deals.models import DealRecord, StageHistoryRecord
 from gtm.modules.sourcing.models import StudioRunRecord
@@ -182,15 +182,24 @@ async def scan_moved_to_demo(session: AsyncSession, started_at: datetime | None,
     return queued
 
 
+async def _forget_asking_for_new_times(session: AsyncSession, state: MeetingStateRecord) -> None:
+    cycle = await session.get(DealStateRecord, state.deal_id)
+    if cycle is not None and cycle.pending_calendar:
+        cycle.pending_calendar = [item for item in cycle.pending_calendar if item.get("kind") != NO_SHOW or item.get("meeting_id") != str(state.meeting_id)]
+
+
 async def keep_in_step(session: AsyncSession, now: datetime) -> int:
-    """A meeting that moved takes its clocks with it, and however late it moves, asking for the old time's notes stops and the new time starts over. One that's been cancelled needs nothing more."""
-    rows = (await session.execute(select(_s, _m.c.scheduled_at, _m.c.ends_at, _m.c.status).join(_m, _m.c.id == _s.meeting_id).where(or_(and_(_s.scheduled_at > now - timedelta(days=1), _s.notes_state == WAITING), and_(_m.c.scheduled_at > now, _s.notes_state.in_((WAITING, MISSING))))))).all()
+    """A meeting that moved takes its clocks with it, and however late it moves, asking for the old time's notes stops and the new time starts over. So does a no-show moved ahead, once its row's back to scheduled, as notes.check would take a waiting meeting whose row says no-show for a new one. One that's been cancelled needs nothing more."""
+    on_again = and_(_s.notes_state == NO_SHOW, func.coalesce(_m.c.status, "scheduled") == "scheduled")
+    rows = (await session.execute(select(_s, _m.c.scheduled_at, _m.c.ends_at, _m.c.status).join(_m, _m.c.id == _s.meeting_id).where(or_(and_(_s.scheduled_at > now - timedelta(days=1), _s.notes_state == WAITING), and_(_m.c.scheduled_at > now, or_(_s.notes_state.in_((WAITING, MISSING)), on_again)))))).all()
     changed = 0
     for state, scheduled_at, ends_at, status in rows:
         if status == "cancelled":
             state.notes_state = "skipped"
             changed += 1
         elif scheduled_at is not None and scheduled_at != state.scheduled_at:
+            if state.notes_state == NO_SHOW:
+                await _forget_asking_for_new_times(session, state)
             state.scheduled_at, state.ends_at, state.evening_refresh_at, state.day_before_at = scheduled_at, ends_at or scheduled_at + DEFAULT_LENGTH, None, None
             state.notes_state, state.missing_told_at = WAITING, None
             changed += 1

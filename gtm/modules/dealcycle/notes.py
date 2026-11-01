@@ -58,9 +58,9 @@ async def _typed(session: AsyncSession, state: MeetingStateRecord, now: datetime
 
 
 async def _find(session: AsyncSession, google: Workspace, state: MeetingStateRecord, now: datetime) -> tuple[str, str, str | None] | None:
-    """(text, source, link): Gemini's or a notetaker's email, the doc it points at, tl;dv's copy of the call, then what the rep typed on the meeting page."""
+    """(text, source, link): Gemini's or a notetaker's email, the doc it points at, tl;dv's copy of the call, then what the rep typed on the meeting page. An email from before this time began is about an earlier one, like a notetaker's from a no-show whose invite then moved."""
     n = notes_table.c
-    written = (await session.execute(select(n.provider, n.text, n.doc_url, n.user_id).where(n.meeting_id == state.meeting_id).order_by(n.received_at.desc()))).all()
+    written = (await session.execute(select(n.provider, n.text, n.doc_url, n.user_id).where(n.meeting_id == state.meeting_id, n.received_at >= state.scheduled_at).order_by(n.received_at.desc()))).all()
     for provider, text, doc_url, user_id in written:
         full = await _read_doc(google, user_id, doc_url) if doc_url else None
         body = full or (text or "").strip()
