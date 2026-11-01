@@ -79,6 +79,26 @@ async def test_whats_before_the_win_is_the_sale_and_stays_on_the_lists_and_in_th
     assert sorted(row.title for row in await first_meeting_rows(db_session, since, until)) == ["Discovery", "POC working session"]
 
 
+async def test_a_one_off_on_an_upsell_since_lost_was_a_sale_and_stays_counted(api, db_session):
+    rep = await make_user(db_session, role="ae")
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Customer Co", assigned_to_id=rep)
+    won = await make_deal(db_session, account, name="Customer Co - Beacon", stage="closed_won", stage_entered_at=now - timedelta(days=200))
+    lost = await make_deal(db_session, account, name="Customer Co - Upsell", stage="closed_lost")
+    parked = await make_deal(db_session, account, name="Customer Co - Second upsell", stage="on_hold")
+    since, until = now - timedelta(days=60), now
+    held = {"company_id": account, "status": "completed", "owner_user_id": rep}
+    await _meeting(db_session, "Upsell workshop", now - timedelta(days=30), deal_id=lost, **held)
+    await _meeting(db_session, "Second upsell POC", now - timedelta(days=20), deal_id=parked, **held)
+    await _meeting(db_session, "Kickoff", now - timedelta(days=12), deal_id=won, **held)
+    await _meeting(db_session, "Support catch up", now - timedelta(days=10), **held)
+    await _repeat(db_session, "Weekly status", "weekly", now - timedelta(days=5), deal_id=lost, **held)
+
+    assert sorted(item["title"] for item in (await _list(api, rep, view="past"))["items"]) == ["Second upsell POC", "Upsell workshop"]
+    assert sorted(item["title"] for item in (await _list(api, rep, view="past", hidden="only"))["items"]) == ["Kickoff", "Support catch up", "Weekly status"]
+    assert sorted(row.title for row in await first_meeting_rows(db_session, since, until)) == ["Second upsell POC", "Upsell workshop"]
+
+
 async def test_ignoring_a_series_leaves_earlier_repeats_someone_logged_as_held(api, db_session):
     rep = await make_user(db_session, role="ae")
     now = utc_now_naive()
