@@ -93,10 +93,7 @@ export function MeetingRow({ meeting: m, view, now, options, stageLabel, actions
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
         {view === "past" || !open ? (
-          <>
-            {m.score !== null && m.score !== undefined ? <span className="text-xs text-fg-muted tabular-nums">Score {m.score}</span> : null}
-            <OutcomeTag status={m.status} outcomes={options?.outcomes} />
-          </>
+          <OutcomeTag status={m.status} outcomes={options?.outcomes} />
         ) : late || view === "needs_outcome" ? (
           <OutcomeQuick meetingId={m.id} status={m.status} outcomes={options?.outcomes} actions={actions} disabled={!canAct} />
         ) : (

@@ -86,7 +86,6 @@ export function MeetingHeader({ meeting: m, options, actions, canEdit, now, back
             <SeniorityTag seniority={m.top_seniority} />
             {m.internal ? <Tag>Internal</Tag> : null}
             {m.source ? <Tag>{SOURCE_TAGS[m.source] ?? m.source}</Tag> : null}
-            {m.score !== null && m.score !== undefined ? <Tag color="green">Score {m.score}</Tag> : null}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
