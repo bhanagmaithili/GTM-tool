@@ -5,17 +5,18 @@ import json
 import logging
 import uuid
 from datetime import timedelta
+from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy import select, text
 
-from gtm.integrations.studio import AgentAccess, StudioClient, StudioError
+from gtm.integrations.studio import AgentAccess, StudioClient, StudioError, StudioNotConnected
 from gtm.modules.notifications.models import NotificationSendRecord
 from gtm.modules.outreach import drafter
 from gtm.modules.outreach.models import OutreachDraftRecord
 from gtm.modules.prospect_runs import payload as prospect_payload
-from gtm.modules.sourcing import connection, results, runs
+from gtm.modules.sourcing import connection, connection_api, results, runs
 from gtm.modules.sourcing import settings as sourcing_settings
 from gtm.modules.sourcing.models import StudioConnectionRecord, StudioJobSlotRecord, StudioRunRecord
 from gtm.modules.sourcing.schemas import AgentAccessChange, SlotChange
@@ -421,7 +422,132 @@ async def test_the_connection_test_can_tell_an_answer_it_couldnt_read(v1_api, db
     assert answer.status_code == 200
     db_session.expire_all()
     found = (await connection.view(db_session)).last_test
-    assert found.state == "unreadable" and "couldn't be read" in found.message and "requestMetadata" in found.message and "happy to help" not in found.message
+    assert found.state == "unreadable" and "couldn't be read" in found.message and "requestMetadata" in found.message
+
+
+@pytest.mark.parametrize("field", ["api_key", "api_secret"])
+async def test_a_key_that_cant_go_in_a_request_says_so_and_never_shows_it(field):
+    pasted = "On production, it\u2019s the wrong thing to paste"
+    client = StudioClient("https://external.beacon.li/", httpx.MockTransport(lambda request: httpx.Response(200)))
+    access = AgentAccess(**{"api_key": "key-1", "api_secret": "secret-1", "user_id": None, "callback_url": ACCESS.callback_url, "callback_token": "service-1", field: pasted})
+    with pytest.raises(StudioNotConnected) as caught:
+        await client.run_agent(access, agent_id="agent-1", query="{}", metadata={})
+    assert "Paste it again" in str(caught.value) and pasted not in str(caught.value)
+
+
+@pytest.mark.parametrize("field", ["api_key", "api_secret"])
+@pytest.mark.parametrize("pasted", ["On production, please set the secret", "it\u2019s-curly", "two words"])
+async def test_saving_refuses_what_isnt_a_key(db_session, field, pasted):
+    admin = await admin_of(db_session)
+    await connection.save_agent_access(db_session, admin, AgentAccessChange(**{field: "good-Key_1.2"}), NOW)
+    with pytest.raises(Unprocessable, match="doesn't look like"):
+        await connection.save_agent_access(db_session, admin, AgentAccessChange(**{field: pasted}), NOW)
+    row = await db_session.get(StudioConnectionRecord, 1)
+    assert unseal(row.agent_key_sealed if field == "api_key" else row.agent_secret_sealed) == "good-Key_1.2"
+
+
+@pytest.mark.parametrize("answers,state,words", [(200, "waiting", "accepted"), (401, "refused", "401")])
+async def test_the_button_works_with_the_real_client(api, db_session, monkeypatch, answers, state, words):
+    admin = await _ready_for_a_test(db_session)
+    await db_session.commit()
+    monkeypatch.setattr(connection_api, "studio_client", lambda: StudioClient("https://external.beacon.li", httpx.MockTransport(lambda request: httpx.Response(answers, json={}))))
+    answer = await api.post("/api/v2/studio-connection/test", headers=bearer(token_for(admin.user_id, "admin")))
+    assert answer.status_code == 200 and answer.json()["last_test"]["state"] == state and words in answer.json()["last_test"]["message"]
+
+
+async def test_the_button_says_what_went_wrong_when_a_saved_key_is_bad(api, db_session, monkeypatch):
+    """What production did: a saved key that can't go in a header, which used to be a 500."""
+    admin = await _ready_for_a_test(db_session)
+    pasted = "it\u2019s a pasted sentence"
+    (await db_session.get(StudioConnectionRecord, 1)).agent_key_sealed = pasted
+    await db_session.commit()
+    monkeypatch.setattr(connection_api, "studio_client", lambda: StudioClient("https://external.beacon.li", httpx.MockTransport(lambda request: httpx.Response(200))))
+    answer = await api.post("/api/v2/studio-connection/test", headers=bearer(token_for(admin.user_id, "admin")))
+    found = answer.json()["last_test"]
+    assert answer.status_code == 200 and found["state"] == "refused" and "Paste it again" in found["message"] and pasted not in answer.text
+
+
+async def test_the_button_survives_anything_else_and_names_only_the_kind_of_error(db_session):
+    admin = await _ready_for_a_test(db_session)
+
+    class Broken(FakeStudio):
+        async def run_agent(self, access, *, agent_id, query, metadata):
+            raise RuntimeError("something quoting a secret-value")
+
+    found = (await connection.start_test(db_session, admin, Broken(), NOW)).last_test
+    assert found.state == "refused" and "RuntimeError" in found.message and "secret-value" not in found.message
+
+
+async def test_a_run_with_a_key_that_cant_be_sent_stops_rather_than_retrying_for_a_day(db_session, monkeypatch):
+    await wire_agents(db_session, "outreach_drafter")
+
+    async def payload(session, run, now):
+        return {"mode": "single", "data": "{}"}
+
+    monkeypatch.setattr(runs.outreach_drafter, "build", payload)
+    client = StudioClient("https://external.beacon.li", httpx.MockTransport(lambda request: httpx.Response(200)))
+    (await db_session.get(StudioConnectionRecord, 1)).agent_key_sealed = "it\u2019s a pasted sentence"
+    run = StudioRunRecord(id=uuid.uuid4(), job_slot="outreach_drafter", workflow_id="x", status="queued", is_test=False, queued_at=NOW, counts={}, skipped=[], request={"mode": "batch", "draft_ids": [str(uuid.uuid4())]})
+    db_session.add(run)
+    await db_session.flush()
+    await runs.tick(db_session, client, NOW)
+    await db_session.refresh(run)
+    assert run.status == "failed_to_start" and "Paste it again" in run.error
+
+
+async def test_runagents_accepted_is_a_start_not_a_failure():
+    """Studio answers 202. Treating that as a failure would start every agent up to four times."""
+    client = StudioClient("https://external.beacon.li/", httpx.MockTransport(lambda request: httpx.Response(202, json={"ok": True})))
+    await client.run_agent(ACCESS, agent_id="agent-1", query="{}", metadata={})
+    refusing = StudioClient("https://external.beacon.li/", httpx.MockTransport(lambda request: httpx.Response(401, json={})))
+    with pytest.raises(StudioError, match="401"):
+        await refusing.run_agent(ACCESS, agent_id="agent-1", query="{}", metadata={})
+
+
+def _callback(run_id: str, answer: Any) -> dict[str, Any]:
+    """As Studio sends it: seen on production on 2026-11-01."""
+    return {"agent_response": answer, "metadata": {"crm_run_id": run_id, "job": "outreach_drafter"}}
+
+
+@pytest.mark.parametrize("answer", [
+    '{"ok": true}', '```json\n{"ok": true}\n```', 'Here you go: {"ok": true} Thanks!', {"ok": True}, {"text": '{"ok": true}'}, {"output": '{"ok": true}'}, {"content": [{"type": "text", "text": '{"ok": true}'}]}, [{"type": "text", "text": '{"ok": true}'}],
+])
+async def test_an_agents_answer_is_read_however_studio_wraps_it(v1_api, db_session, answer):
+    admin = await _ready_for_a_test(db_session)
+    studio = FakeStudio()
+    await connection.start_test(db_session, admin, studio, NOW)
+    run_id = studio.agent_calls[0]["metadata"]["crm_run_id"]
+    token = (await connection.agent_access(db_session)).callback_token
+    got = await v1_api.post("/api/v1/studio/results", json=_callback(run_id, answer), headers={"Authorization": f"Bearer {token}"})
+    assert got.status_code == 200
+    db_session.expire_all()
+    assert (await connection.view(db_session)).last_test.state == "connected"
+
+
+async def test_a_real_callback_ends_the_run_as_succeeded(v1_api, db_session):
+    rep = await admin_of(db_session)
+    await wire_agents(db_session, "outreach_drafter")
+    made = await connection.generate_token(db_session, rep, NOW)
+    run_id = uuid.uuid4()
+    run = StudioRunRecord(id=run_id, job_slot="outreach_drafter", workflow_id="x", status="running", is_test=False, queued_at=NOW, started_at=NOW, counts={}, skipped=[], request={"mode": "single", "draft_ids": []})
+    db_session.add(run)
+    await db_session.commit()
+    got = await v1_api.post("/api/v1/studio/results", json=_callback(str(run_id), '{"subject": "Hi", "body": "Hello"}'), headers={"Authorization": f"Bearer {made.token}"})
+    assert got.status_code == 200 and got.json() == {"ok": True}
+    db_session.expire_all()
+    assert (await db_session.get(StudioRunRecord, run_id)).status == "succeeded"
+
+
+async def test_a_test_answer_that_cant_be_read_shows_what_the_agent_said(v1_api, db_session):
+    admin = await _ready_for_a_test(db_session)
+    studio = FakeStudio()
+    await connection.start_test(db_session, admin, studio, NOW)
+    run_id = studio.agent_calls[0]["metadata"]["crm_run_id"]
+    token = (await connection.agent_access(db_session)).callback_token
+    await v1_api.post("/api/v1/studio/results", json=_callback(run_id, "Sure, happy to help"), headers={"Authorization": f"Bearer {token}"})
+    db_session.expire_all()
+    found = (await connection.view(db_session)).last_test
+    assert found.state == "unreadable" and "happy to help" in found.message and "agent_response" in found.message
 
 
 async def test_only_an_admin_tests_the_connection_and_it_needs_an_agent(api, db_session):

@@ -8,6 +8,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta
@@ -22,13 +24,16 @@ from gtm.modules.sourcing.schemas import AgentAccessChange, ConnectionTest, Conn
 from gtm.modules.sourcing.vocabulary import ACTIVE_RUN_STATES
 from gtm.platform.auth import Actor
 from gtm.platform.config import get_settings
-from gtm.platform.errors import Conflict, Forbidden
+from gtm.platform.errors import Conflict, Forbidden, Unprocessable
 from gtm.platform.identity import UserRecord
 from gtm.platform.schemas import PersonRef
 from gtm.platform.secrets import seal, unseal
 
+logger = logging.getLogger(__name__)
 _c = StudioConnectionRecord
 _r = StudioRunRecord
+# What can go in a request header: one word of plain characters. A sentence pasted by mistake can't.
+_KEY_SHAPE = re.compile(r"[\x21-\x7e]+")
 _PREFIX = "bstudio_"
 _TEST_MODE = "connection_test"
 # Someone who clicks twice doesn't start two. One that never answered stops holding up the next try.
@@ -93,7 +98,9 @@ def _test_view(run: StudioRunRecord) -> ConnectionTest:
         state, message = "connected", f"Connected: Studio started the agent and its answer came back{f' in {seconds}s' if seconds is not None else ''}."
     else:
         fields = ", ".join(sorted(run.output)) if isinstance(run.output, dict) else "nothing"
-        state, message = "unreadable", f"The answer came back with the token accepted, so they can talk, but the CRM couldn't use it: {run.error}. It held: {fields}."
+        # A test has no customer data behind it, so what the agent said can be shown.
+        said = str(run.output.get("agent_response"))[:200] if isinstance(run.output, dict) and run.output.get("agent_response") is not None else None
+        state, message = "unreadable", f"The answer came back with the token accepted, so they can talk, but the CRM couldn't use it: {(run.error or '').rstrip('.')}. It held: {fields}.{f' The agent said: {said}' if said else ''}"
     return ConnectionTest(state=state, message=message, started_at=run.started_at or run.queued_at, ended_at=run.ended_at)
 
 
@@ -109,11 +116,16 @@ async def start_test(session: AsyncSession, actor: Actor, studio: Studio, now: d
     run = _r(id=uuid.uuid4(), job_slot=DRAFTER_SLOT, workflow_id=slot.studio_id, execution_id=None, status="running", is_test=True, started_by_id=actor.user_id, queued_at=now, started_at=now, counts={}, skipped=[], request={"mode": _TEST_MODE})
     run.execution_id = str(run.id)
     session.add(run)
+    await session.flush()
     query = {"mode": _TEST_MODE, "crm_run_id": str(run.id), "instruction": 'A connection test from the CRM: there is no contact and nothing to write. Use no tools, and answer with exactly this JSON and nothing else: {"ok": true}'}
     try:
         await studio.run_agent(await agent_access(session), agent_id=slot.studio_id, query=json.dumps(query), metadata={"crm_run_id": str(run.id), "job": DRAFTER_SLOT, "entity_type": "", "entity_id": ""})
     except StudioError as exc:
         run.status, run.error, run.ended_at = "failed_to_start", str(exc), now
+    except Exception as exc:
+        # This button is how someone finds out what's wrong, so it says, rather than failing itself. Only the kind of error: never its text, which could quote a key.
+        logger.exception("The Agent Studio connection test couldn't make its call.")
+        run.status, run.error, run.ended_at = "failed_to_start", f"The CRM couldn't make the call ({type(exc).__name__}).", now
     await session.commit()
     return await view(session)
 
@@ -143,6 +155,9 @@ async def save_agent_access(session: AsyncSession, actor: Actor, body: AgentAcce
     _can_seal()
     row = await _row(session)
     fields = body.model_dump(exclude_unset=True)
+    for name, label in (("api_key", "API key"), ("api_secret", "API secret")):
+        if (fields.get(name) or "").strip() and not _KEY_SHAPE.fullmatch(fields[name].strip()):
+            raise Unprocessable(f"That doesn't look like the runAgent {label}: it has spaces or characters a key can't have. Copy it again from Agent Studio's Settings → API keys.")
     if (fields.get("api_key") or "").strip():
         row.agent_key_sealed = seal(fields["api_key"].strip())
     if (fields.get("api_secret") or "").strip():

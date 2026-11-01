@@ -34,8 +34,20 @@ def parse_output(value: Any) -> dict[str, Any] | None:
         try:
             value = json.loads(_FENCE.sub("", value))
         except ValueError:
-            return None
+            return _object_inside(value)
     return value if isinstance(value, dict) else None
+
+
+def _object_inside(text: str) -> dict[str, Any] | None:
+    """An agent that put words around its JSON."""
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        found = json.loads(text[start : end + 1])
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None
 
 
 def _list(value: Any) -> list[Any]:

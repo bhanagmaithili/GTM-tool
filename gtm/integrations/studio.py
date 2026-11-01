@@ -59,7 +59,11 @@ class StudioClient:
                 response = await client.post(url, json=body, headers=headers)
         except httpx.HTTPError as exc:
             raise StudioError(f"Studio couldn't be reached when {doing} ({type(exc).__name__})") from None
-        if response.status_code != 200:
+        except (httpx.InvalidURL, ValueError) as exc:
+            # What's saved can't go in a request at all, as with text pasted by mistake. Trying again won't help, and the message never holds the value.
+            raise StudioNotConnected(f"A saved key or address can't be used when {doing} ({type(exc).__name__}). Paste it again in Settings.") from None
+        # A webhook answers 200, and runAgent 202: it's accepted the job, and the answer comes back on its own.
+        if not response.is_success:
             raise StudioError(f"Studio answered {response.status_code} when {doing}")
 
     async def trigger_workflow(self, url: str, body: dict[str, Any]) -> None:
