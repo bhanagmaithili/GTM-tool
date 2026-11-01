@@ -160,6 +160,27 @@ async def test_new_leads_unanswered_replies_and_decisions_waiting_on_me(api, db_
     assert [(s["notification_id"], s["prospect_id"]) for s in body["suggestions"]] == [(str(waiting), str(replier))]
 
 
+async def test_a_booked_meeting_asks_to_open_the_deal_it_already_has_rather_than_create_one(api, db_session):
+    me = await make_user(db_session, role="sdr")
+    now = utc_now_naive()
+    account = await make_account(db_session, name="Booked Co")
+    on_account = await make_prospect(db_session, account, first_name="Open")
+    await make_deal(db_session, account, name="Booked Co - Beacon")
+    on_deal = await make_prospect(db_session, await make_account(db_session, name="Other Co"), first_name="Linked")
+    third = await make_deal(db_session, await make_account(db_session, name="Third Co"), name="Third Co - Beacon")
+    await db_session.execute(text("INSERT INTO deal_contacts (deal_id, contact_id, added_at) VALUES (:deal, :contact, now())"), {"deal": third, "contact": on_deal})
+    closed = await make_account(db_session, name="Lost Co")
+    only_lost = await make_prospect(db_session, closed, first_name="Lost")
+    await make_deal(db_session, closed, name="Lost Co - Beacon", stage="closed_lost")
+    none = await make_prospect(db_session, await make_account(db_session, name="New Co"), first_name="None")
+    for person in (on_account, on_deal, only_lost, none):
+        await insert_row(db_session, "notifications", user_id=me, type="meeting_booked_suggest_deal", title=str(person), action_payload=json.dumps({"contact_id": str(person)}), created_at=now)
+
+    found = {s["prospect_id"]: s["has_open_deal"] for s in (await _my_day(api, me)).json()["suggestions"]}
+
+    assert found == {str(on_account): True, str(on_deal): True, str(only_lost): False, str(none): False}
+
+
 async def test_a_campaign_reply_shows_what_the_reply_agent_made_of_it_and_leaves_once_its_decided(api, db_session):
     me = await make_user(db_session, role="sdr")
     now = utc_now_naive()

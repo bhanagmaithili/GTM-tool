@@ -36210,6 +36210,12 @@
             ],
             "title": "Body"
           },
+          "has_open_deal": {
+            "default": false,
+            "description": "They already have an open deal, so accepting opens it rather than creating one.",
+            "title": "Has Open Deal",
+            "type": "boolean"
+          },
           "notification_id": {
             "format": "uuid",
             "title": "Notification Id",

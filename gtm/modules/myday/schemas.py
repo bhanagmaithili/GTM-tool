@@ -115,6 +115,7 @@ class Suggestion(BaseModel):
     body: str | None
     prospect_id: uuid.UUID | None
     at: UtcDatetime
+    has_open_deal: bool = Field(False, description="They already have an open deal, so accepting opens it rather than creating one.")
 
 
 class DayCounts(BaseModel):

@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from gtm.modules.accounts.vocabulary import INACTIVE_STATUSES
+from gtm.modules.deals import stages as pipeline_settings
 from gtm.modules.myday.schemas import Callable, FollowUp, Meeting, NewLead, Ref, Reply, Suggestion
 from gtm.modules.outreach.vocabulary import REPLY_CATEGORIES, REPLY_KEY
 from gtm.modules.prospects import followups as followups_done
@@ -28,7 +29,12 @@ contacts = table(
 companies = table(
     "companies", column("id", UUID), column("name", String), column("account_status", String), column("marketing_channel", String),
 )  # fmt: skip
-_deals = table("deals", column("id", UUID), column("name", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("deleted_at"))
+_deals = table(
+    "deals",
+    column("id", UUID), column("name", String), column("assigned_to_id", UUID), column("sdr_id", UUID), column("deleted_at"),
+    column("company_id", UUID), column("stage", String), column("pipeline_type", String),
+)  # fmt: skip
+_deal_contacts = table("deal_contacts", column("deal_id", UUID), column("contact_id", UUID))
 _meetings = table(
     "meetings",
     column("id", UUID), column("title", String), column("company_id", UUID), column("deal_id", UUID), column("scheduled_at"),
@@ -244,6 +250,20 @@ async def replies(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[R
     ]
 
 
+async def _has_open_deal(session: AsyncSession, prospect_id: uuid.UUID | None, closed: Any) -> bool:
+    """As accepting will find it: an open sales deal on their account, or one they're on. The calendar may have made it since."""
+    if prospect_id is None:
+        return False
+    account = select(contacts.c.company_id).where(contacts.c.id == prospect_id).scalar_subquery()
+    theirs = select(_deal_contacts.c.deal_id).where(_deal_contacts.c.contact_id == prospect_id)
+    found = await session.scalar(
+        select(_deals.c.id)
+        .where(_deals.c.deleted_at.is_(None), _deals.c.pipeline_type == "deal", _deals.c.stage.not_in(closed), or_(_deals.c.company_id == account, _deals.c.id.in_(theirs)))
+        .limit(1)
+    )
+    return found is not None
+
+
 async def suggestions(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> list[Suggestion]:
     n = _notifications
     rows = (
@@ -255,6 +275,7 @@ async def suggestions(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> li
             .limit(20)
         )
     ).all()
+    closed = list((await pipeline_settings.load(session)).closed_ids) if rows else []
     out = []
     for row in rows:
         payload = row.action_payload if isinstance(row.action_payload, dict) else {}
@@ -262,5 +283,6 @@ async def suggestions(session: AsyncSession, me: uuid.UUID, day: LocalDay) -> li
             prospect_id = uuid.UUID(str(payload.get("contact_id"))) if payload.get("contact_id") else None
         except ValueError:
             prospect_id = None
-        out.append(Suggestion(notification_id=row.id, type=row.type, title=row.title, body=row.body, prospect_id=prospect_id, at=row.created_at))
+        out.append(Suggestion(notification_id=row.id, type=row.type, title=row.title, body=row.body, prospect_id=prospect_id, at=row.created_at,
+                              has_open_deal=await _has_open_deal(session, prospect_id, closed)))  # fmt: skip
     return out
